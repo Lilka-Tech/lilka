@@ -32,6 +32,24 @@ function currentAcpId(agent: AgentResponse): string {
   return String(agent.executionSequence?.find((entry) => entry.type === 'acp')?.id ?? agent.acpProvider?.id ?? '');
 }
 
+/**
+ * Execution type is a UI-only dimension of the persisted backend. It never changes the server
+ * schema (modelId/fallbackModelIds/executionSequence/acp): System 1 vs System 2 is derived from
+ * the primary model's interactionKind, and ACP from the presence of an acp entry.
+ */
+type ExecType = 'system1' | 'system2' | 'acp';
+
+/** System 1 models decide via a typed choice; everything else (generative or unknown) is System 2. */
+function isChoiceModel(model?: RuntimeModel): boolean {
+  return model?.interactionKind === 'choice';
+}
+
+/** Derive the execution type from the current sequence/acp so the selector reflects saved state. */
+function deriveExecType(acpId: string, primaryModel?: RuntimeModel): ExecType {
+  if (acpId) return 'acp';
+  return isChoiceModel(primaryModel) ? 'system1' : 'system2';
+}
+
 export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionProps) {
   const runtime = trpc.agentRouter.queryAgentEffectiveRuntime.useQuery({ agentId: agent.id, projectId }, { enabled: Boolean(agent.id && projectId) });
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
@@ -41,14 +59,24 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   const utils = trpc.useUtils();
   const [modelSequence, setModelSequence] = useState<string[]>(() => currentModelSequence(agent));
   const [acpId, setAcpId] = useState<string>(currentAcpId(agent));
-  const [backendKind, setBackendKind] = useState<'model' | 'acp'>(currentAcpId(agent) ? 'acp' : 'model');
   const [errors, setErrors] = useState<string[]>([]);
   const save = trpc.agentRouter.updateAgent.useMutation();
   const primaryModel = models.find((model) => model.id === modelSequence[0]);
+  // Execution type is UI state derived from the persisted backend. When a model sequence is
+  // present its System 1/System 2 nature comes from the primary model's interactionKind; when an
+  // ACP is selected it is 'acp'. It is kept in state so switching System 1 ⇄ System 2 (which does
+  // not change the persisted schema) can re-filter the model list and reset incompatible picks.
+  const [execType, setExecType] = useState<ExecType>(() =>
+    deriveExecType(
+      currentAcpId(agent),
+      models.find((model) => model.id === currentModelSequence(agent)[0]),
+    ),
+  );
+  const backendKind: 'model' | 'acp' = execType === 'acp' ? 'acp' : 'model';
   // Decision Card v2 (Phase G) — a System 1 model decides via a single embedded Decision.
   // The Decision is edited directly on the Agent (agent.decisionGraph), defaulting to the
   // single-Decision preset when the agent has none yet.
-  const isSystemOne = backendKind === 'model' && primaryModel?.interactionKind === 'choice';
+  const isSystemOne = execType === 'system1';
   const [decisionGraph, setDecisionGraph] = useState<DecisionGraphV1>(() => agent.decisionGraph ?? createSystemOneGraphPreset());
   // Authorized tool names for the Decision editor's tool pickers, taken from the effective
   // runtime capability scope (dynamic catalog) when available.
@@ -58,11 +86,26 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   }, [runtime.data]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Agent identity changes reset this selection; background refetch must not interrupt it.
   useEffect(() => {
-    setModelSequence(currentModelSequence(agent));
-    setAcpId(currentAcpId(agent));
-    setBackendKind(currentAcpId(agent) ? 'acp' : 'model');
+    const nextSequence = currentModelSequence(agent);
+    const nextAcpId = currentAcpId(agent);
+    setModelSequence(nextSequence);
+    setAcpId(nextAcpId);
+    setExecType(
+      deriveExecType(
+        nextAcpId,
+        models.find((model) => model.id === nextSequence[0]),
+      ),
+    );
     setDecisionGraph(agent.decisionGraph ?? createSystemOneGraphPreset());
   }, [agent.id]);
+
+  // Models can load after the first render; once the primary model's interactionKind is known,
+  // reconcile the derived execution type for a model backend (ACP stays authoritative).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Only re-derive when the primary model resolves; user toggles between system1/system2 are preserved by the model filter, which keeps the sequence compatible.
+  useEffect(() => {
+    if (execType === 'acp' || !primaryModel) return;
+    setExecType(isChoiceModel(primaryModel) ? 'system1' : 'system2');
+  }, [primaryModel?.id, primaryModel?.interactionKind]);
 
   const saveModelSequence = async (nextSequence: string[]) => {
     const previousSequence = modelSequence;
@@ -103,6 +146,24 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
     }
   };
 
+  // Switching execution type is UI-only: it re-filters the offered models and, when moving between
+  // System 1 (choice) and System 2 (generative) with an incompatible current sequence, resets the
+  // sequence so the primary and every fallback share the selected model type. ACP is unchanged.
+  const changeExecType = (next: ExecType) => {
+    if (next === execType) return;
+    setExecType(next);
+    if (next === 'acp') return;
+    const wantChoice = next === 'system1';
+    // If any selected model no longer matches the target type, drop the whole sequence and persist
+    // the empty backend so the user re-picks compatible models. Compatible sequences are kept.
+    const stillCompatible = modelSequence.every((id) => isChoiceModel(models.find((model) => model.id === id)) === wantChoice);
+    if (modelSequence.length && !stillCompatible) void saveModelSequence([]);
+  };
+
+  // The picker only lists/accepts models matching the selected System type (choice ⇒ System 1,
+  // generative/unknown ⇒ System 2). This is what prevents adding a fallback of a different type.
+  const modelFilter = (model: RuntimeModel): boolean => (execType === 'system1' ? isChoiceModel(model) : !isChoiceModel(model));
+
   // Persist the embedded Decision to the Agent. Optimistic: apply locally, roll back on error,
   // then invalidate the project agents list and refetch the effective runtime like the other
   // sections do so the read-only inspection reflects the saved graph.
@@ -131,8 +192,9 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
         acpProviders={acpProviders}
         modelSequence={modelSequence}
         acpId={acpId}
-        backendKind={backendKind}
-        onBackendKindChange={setBackendKind}
+        execType={execType}
+        onExecTypeChange={changeExecType}
+        modelFilter={modelFilter}
         busy={save.isPending}
         loading={modelsQuery.isLoading}
         onChangeModelSequence={saveModelSequence}
@@ -172,8 +234,9 @@ function RuntimeModelSelector({
   acpProviders,
   modelSequence,
   acpId,
-  backendKind,
-  onBackendKindChange,
+  execType,
+  onExecTypeChange,
+  modelFilter,
   busy,
   loading,
   onChangeModelSequence,
@@ -183,8 +246,9 @@ function RuntimeModelSelector({
   acpProviders: AcpBackend[];
   modelSequence: string[];
   acpId: string;
-  backendKind: 'model' | 'acp';
-  onBackendKindChange: (kind: 'model' | 'acp') => void;
+  execType: ExecType;
+  onExecTypeChange: (execType: ExecType) => void;
+  modelFilter: (model: RuntimeModel) => boolean;
   busy: boolean;
   loading: boolean;
   onChangeModelSequence: (sequence: string[]) => void;
@@ -197,16 +261,17 @@ function RuntimeModelSelector({
       <select
         id="agent-runtime-backend"
         aria-label={uiText('agentRuntime.selector.executionType')}
-        value={backendKind}
+        value={execType}
         disabled={busy}
-        onChange={(event) => onBackendKindChange(event.target.value as 'model' | 'acp')}
+        onChange={(event) => onExecTypeChange(event.target.value as ExecType)}
       >
-        <option value="model">{uiText('agentRuntime.selector.optionModel')}</option>
+        <option value="system1">{uiText('agentRuntime.selector.optionSystem1')}</option>
+        <option value="system2">{uiText('agentRuntime.selector.optionSystem2')}</option>
         <option value="acp" disabled={!acpProviders.length}>
           {acpProviders.length ? uiText('agentRuntime.selector.optionAcp') : uiText('agentRuntime.selector.optionAcpNoProvider')}
         </option>
       </select>
-      {backendKind === 'acp' ? (
+      {execType === 'acp' ? (
         <>
           <label htmlFor="agent-runtime-acp">{uiText('agentRuntime.selector.acpLabel')}</label>
           <select
@@ -228,7 +293,14 @@ function RuntimeModelSelector({
           <p>{uiText('agentRuntime.selector.acpNote')}</p>
         </>
       ) : (
-        <ModelSequencePicker models={models} sequence={modelSequence} busy={busy} loading={loading} onChange={onChangeModelSequence} />
+        <ModelSequencePicker
+          models={models}
+          modelFilter={modelFilter}
+          sequence={modelSequence}
+          busy={busy}
+          loading={loading}
+          onChange={onChangeModelSequence}
+        />
       )}
     </section>
   );
@@ -236,12 +308,14 @@ function RuntimeModelSelector({
 
 function ModelSequencePicker({
   models,
+  modelFilter,
   sequence,
   busy,
   loading,
   onChange,
 }: {
   models: RuntimeModel[];
+  modelFilter: (model: RuntimeModel) => boolean;
   sequence: string[];
   busy: boolean;
   loading: boolean;
@@ -255,13 +329,19 @@ function ModelSequencePicker({
   const availableModels = useMemo(
     () =>
       models
+        // Only offer models compatible with the selected System type, so the primary and every
+        // fallback share the same interactionKind (a fallback cannot differ from the primary).
+        .filter((model) => modelFilter(model))
         .filter((model) => !selectedSet.has(model.id))
         .filter((model) => !query || `${model.name} ${model.provider?.name ?? ''}`.toLowerCase().includes(query)),
-    [models, selectedSet, query],
+    [models, modelFilter, selectedSet, query],
   );
 
   const add = (id: string) => {
     if (busy || selectedSet.has(id)) return;
+    // Guard against adding a model of the wrong type even if the id is passed directly.
+    const model = modelById.get(id);
+    if (model && !modelFilter(model)) return;
     onChange([...sequence, id]);
   };
   const remove = (id: string) => {

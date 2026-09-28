@@ -100,16 +100,50 @@ async function pickModel(root: HTMLDivElement, modelName: string) {
   await act(async () => option.click());
 }
 
-it('keeps all models filterable in the list and persists only the model backend', async () =>
+it('offers three execution types: System 1, System 2 and ACP', async () =>
   mount(async (root) => {
+    const selector = root.querySelector<HTMLSelectElement>(`[aria-label="${uiText('agentRuntime.selector.executionType')}"]`)!;
+    const options = [...selector.querySelectorAll('option')].map((option) => option.value);
+    expect(options).toEqual(['system1', 'system2', 'acp']);
+    const labels = [...selector.querySelectorAll('option')].map((option) => option.textContent);
+    expect(labels).toContain(uiText('agentRuntime.selector.optionSystem1'));
+    expect(labels).toContain(uiText('agentRuntime.selector.optionSystem2'));
+  }, false));
+
+it('lists only choice models in System 1 and persists only the model backend', async () =>
+  mount(async (root, browser) => {
+    // A generative-primary (empty) agent starts on System 2; switch to System 1 to see choice models.
+    await select(root, browser, uiText('agentRuntime.selector.executionType'), 'system1');
     const list = root.querySelector<HTMLUListElement>(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)!;
     const names = [...list.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
-    expect(names).toContain('Text model');
-    // No model chosen yet → the model is not System 1, so no embedded Decision editor.
-    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
+    expect(names).toContain('Laya typed');
+    expect(names).not.toContain('Text model');
+    expect(names).not.toContain('jev-1.13-free');
     await pickModel(root, 'Laya typed');
     expect(writes.at(-1)).toMatchObject({ executionSequence: [{ type: 'model', id: 'choice-model' }] });
   }, false));
+
+it('lists only generative models in System 2', async () =>
+  mount(async (root) => {
+    // Empty agent defaults to System 2 (no choice primary).
+    const list = root.querySelector<HTMLUListElement>(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)!;
+    const names = [...list.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
+    expect(names).toContain('Text model');
+    expect(names).toContain('jev-1.13-free');
+    expect(names).not.toContain('Laya typed');
+    // System 2 is not System 1, so no embedded Decision editor.
+    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
+  }, false));
+
+it('cannot add a fallback of a different type than the primary', async () =>
+  mount(async (root) => {
+    // The choice-model agent is System 1; the available list must never offer generative models,
+    // so a mismatched fallback cannot be added.
+    const list = root.querySelector<HTMLUListElement>(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)!;
+    const names = [...list.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
+    expect(names).not.toContain('Text model');
+    expect(names).not.toContain('jev-1.13-free');
+  }));
 
 it('embeds the single-Decision editor when the model is System 1 and persists decisionGraph edits', async () =>
   mount(async (root, browser) => {
@@ -133,6 +167,16 @@ it('embeds the single-Decision editor when the model is System 1 and persists de
     expect(writes.at(-1)?.decisionGraph).toBeDefined();
   }));
 
+it('shows the Questions & Decision section only for System 1', async () =>
+  mount(async (root, browser) => {
+    // Starts on System 1 (choice-model primary) → section present.
+    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).not.toBeNull();
+    // Switching to System 2 drops the incompatible choice sequence and hides the section.
+    await select(root, browser, uiText('agentRuntime.selector.executionType'), 'system2');
+    expect(writes.at(-1)).toMatchObject({ executionSequence: [] });
+    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
+  }));
+
 it('permits switching a model Agent to ACP', async () =>
   mount(async (root, browser) => {
     await select(root, browser, uiText('agentRuntime.selector.executionType'), 'acp');
@@ -143,17 +187,18 @@ it('permits switching a model Agent to ACP', async () =>
     expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
   }));
 
-it('lets the user add a primary model and an ordered fallback', async () =>
+it('lets the user add a primary model and an ordered fallback of the same type', async () =>
   mount(async (root) => {
-    await pickModel(root, 'Laya typed');
-    expect(writes.at(-1)).toMatchObject({ executionSequence: [{ type: 'model', id: 'choice-model' }] });
+    // Empty agent defaults to System 2; both generative models can form primary + fallback.
     await pickModel(root, 'Text model');
+    expect(writes.at(-1)).toMatchObject({ executionSequence: [{ type: 'model', id: 'text-model' }] });
+    await pickModel(root, 'jev-1.13-free');
     expect(writes.at(-1)).toMatchObject({
       executionSequence: [
-        { type: 'model', id: 'choice-model' },
         { type: 'model', id: 'text-model' },
+        { type: 'model', id: 'jev-opencode' },
       ],
-      fallbackModelIds: ['text-model'],
+      fallbackModelIds: ['jev-opencode'],
     });
   }, false));
 
