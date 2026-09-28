@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
@@ -14,8 +14,6 @@ import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AgentEntity } from '../entities/agent.entity';
-import { DecisionEngineEntity } from '../entities/decision-engine.entity';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -56,13 +54,10 @@ export class UpdateAgentUseCase {
   private async executeCoordinated(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence', 'decisionEngineId', 'decisionGraph'].some(
+    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence', 'decisionGraph'].some(
       (key) => data[key as keyof AgentMutationData] !== undefined,
     );
     const identity = changesIdentity ? await this.agentRepository.findAgentById(id) : null;
-    if (data.decisionGraph !== undefined && identity?.decisionEngineId && data.decisionEngineId === undefined && !options.nativeIdentityMigration) {
-      throw new BadRequestException('Edite o fluxo na engine do Workshop ou escolha outra engine para este Agent');
-    }
     if (identity && !options.nativeIdentityMigration) assertAgentIdentityUpdate(identity, data);
 
     const needsCurrent =
@@ -100,16 +95,6 @@ export class UpdateAgentUseCase {
         id,
       );
       mutationData = { ...data, name: data.name.trim() };
-    }
-    if (mutationData.decisionEngineId && this.database) {
-      const targetModelId = (mutationData.executionSequence as ExecutionBackendEntry[] | undefined)?.find((entry) => entry.type === 'model')?.id ?? identity?.model?.id;
-      const targetModel = targetModelId ? await this.database.getRepository(ModelEntity).findOneBy({ id: targetModelId as UUID }) : null;
-      if (targetModel?.interactionKind !== 'choice') throw new BadRequestException('Engine de decisão exige um modelo System 1');
-      const engine = await this.database.getRepository(DecisionEngineEntity).findOneBy({ id: String(mutationData.decisionEngineId) });
-      if (!engine || (engine.projectId !== null && engine.projectId !== (identity?.scopeProjectId ?? currentForPermissions?.scopeProjectId ?? null))) {
-        throw new BadRequestException('Engine de decisão indisponível neste projeto');
-      }
-      mutationData = { ...mutationData, decisionGraph: structuredClone(engine.graph) };
     }
     const normalizedData = this.normalizeExecutionData(mutationData);
     // Backend selection must not turn a system-owned agent into an ordinary one.

@@ -40,7 +40,9 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
   const config = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
 
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: resourceType === 'agents', staleTime: 30_000 });
-  const enginesQuery = trpc.decisionEngineRouter.list.useQuery({ projectId }, { enabled: resourceType === 'engines' });
+  // NOTE(Phase F — Decision Card v2): the Workshop "engines" resource was removed in Phase D. The
+  // 'engines' branch is now inert; Phase F drops it from WORKSHOP_RESOURCE_TYPES entirely.
+  const enginesQuery = { data: [] as unknown[], isLoading: false } as const;
   const agenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery({ projectId }, { enabled: resourceType === 'agencies', staleTime: 30_000 });
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: resourceType === 'commands', staleTime: 10_000 });
   const toolsQuery = trpc.customToolRouter.list.useQuery({ projectId }, { enabled: resourceType === 'tools', staleTime: 30_000 });
@@ -83,12 +85,8 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
       toast.showSuccess(uiText('workshop.command.created.complete.the.configuration.c9c635'));
     },
   });
-  const createEngine = trpc.decisionEngineRouter.create.useMutation({
-    onSuccess: (engine) => {
-      void utils.decisionEngineRouter.list.invalidate({ projectId });
-      onResourceCreated(engine.id);
-    },
-  });
+  // NOTE(Phase F — Decision Card v2): engine creation was removed with the Workshop Engine resource.
+  const createEngine = { mutate: (_input: { projectId: string; name: string; description: string }) => undefined };
   const saveTool = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: (tool) => {
       void utils.customToolRouter.list.invalidate({ projectId });

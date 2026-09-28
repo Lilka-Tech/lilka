@@ -16,7 +16,6 @@ type RuntimeModel = {
   provider?: { name?: string | null } | null;
 };
 type AcpBackend = { id: string; name: string; command: string };
-type DecisionEngine = { id: string; name: string; description: string; isDefault: boolean };
 
 /** Ordered list of model ids: the first entry is the primary, the rest are fallbacks in order. */
 function currentModelSequence(agent: AgentResponse): string[] {
@@ -40,20 +39,14 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   const [modelSequence, setModelSequence] = useState<string[]>(() => currentModelSequence(agent));
   const [acpId, setAcpId] = useState<string>(currentAcpId(agent));
   const [backendKind, setBackendKind] = useState<'model' | 'acp'>(currentAcpId(agent) ? 'acp' : 'model');
-  const [decisionEngineId, setDecisionEngineId] = useState<string>(() => String(agent.decisionEngineId ?? ''));
   const [errors, setErrors] = useState<string[]>([]);
   const save = trpc.agentRouter.updateAgent.useMutation();
   const primaryModel = models.find((model) => model.id === modelSequence[0]);
-  const isSystemOne = backendKind === 'model' && primaryModel?.interactionKind === 'choice';
-  const enginesQuery = trpc.decisionEngineRouter.list.useQuery({ projectId }, { enabled: Boolean(projectId) && isSystemOne });
-  const engines = (enginesQuery.data ?? []) as DecisionEngine[];
-  const effectiveEngineId = decisionEngineId || engines.find((engine) => engine.isDefault)?.id || '';
   // biome-ignore lint/correctness/useExhaustiveDependencies: Agent identity changes reset this selection; background refetch must not interrupt it.
   useEffect(() => {
     setModelSequence(currentModelSequence(agent));
     setAcpId(currentAcpId(agent));
     setBackendKind(currentAcpId(agent) ? 'acp' : 'model');
-    setDecisionEngineId(String(agent.decisionEngineId ?? ''));
   }, [agent.id]);
 
   const saveModelSequence = async (nextSequence: string[]) => {
@@ -73,21 +66,6 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
     } catch (error) {
       setModelSequence(previousSequence);
       setErrors([error instanceof Error ? error.message : uiText('agentRuntime.saveModelFailed')]);
-    }
-  };
-
-  const saveEngine = async (nextEngineId: string) => {
-    if (!nextEngineId) return;
-    const previousEngineId = decisionEngineId;
-    setDecisionEngineId(nextEngineId);
-    try {
-      await save.mutateAsync({ id: agent.id, decisionEngineId: nextEngineId } as never);
-      setErrors([]);
-      await utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
-      await runtime.refetch();
-    } catch (error) {
-      setDecisionEngineId(previousEngineId);
-      setErrors([error instanceof Error ? error.message : uiText('agentRuntime.saveEngineFailed')]);
     }
   };
 
@@ -128,9 +106,8 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
         onChangeModelSequence={saveModelSequence}
         onSelectAcp={saveAcp}
       />
-      {isSystemOne ? (
-        <EnginePicker engines={engines} selectedEngineId={effectiveEngineId} busy={save.isPending} loading={enginesQuery.isLoading} onSelect={saveEngine} />
-      ) : null}
+      {/* TODO(Phase G — Decision Card v2): the EnginePicker was removed with the Workshop Engine.
+          A "Perguntas & Decisão" layout that edits agent.decisionGraph directly replaces it here. */}
       {backendKind === 'model' ? <RuntimeModelNotice primaryModel={primaryModel} fallbackCount={Math.max(0, modelSequence.length - 1)} /> : null}
       {errors.length ? <p role="alert">{errors.join('; ')}</p> : null}
     </div>
@@ -366,93 +343,5 @@ function ModelSequencePicker({
         </ul>
       </div>
     </div>
-  );
-}
-
-function EnginePicker({
-  engines,
-  selectedEngineId,
-  busy,
-  loading,
-  onSelect,
-}: {
-  engines: DecisionEngine[];
-  selectedEngineId: string;
-  busy: boolean;
-  loading: boolean;
-  onSelect: (id: string) => void;
-}) {
-  const [search, setSearch] = useState('');
-  const selectedEngine = engines.find((engine) => engine.id === selectedEngineId);
-  const query = search.trim().toLowerCase();
-  const visibleEngines = useMemo(
-    () => engines.filter((engine) => !query || `${engine.name} ${engine.description}`.toLowerCase().includes(query)),
-    [engines, query],
-  );
-
-  return (
-    <section className="lk-model-picker" aria-label={uiText('agentRuntime.engine.label')}>
-      <span className="lk-model-picker__label">{uiText('agentRuntime.engine.title')}</span>
-      <p className="lk-model-picker__hint">
-        {uiText('agentRuntime.engine.hintBefore')} <strong>{uiText('agentRuntime.engine.hintFlow')}</strong> {uiText('agentRuntime.engine.hintAfter')}
-      </p>
-
-      {selectedEngine ? (
-        <div className="lk-model-picker__selected">
-          <div className="lk-model-picker__selected-item" data-primary="true">
-            <span className="lk-model-picker__badge">{uiText('agentRuntime.engine.badge')}</span>
-            <span className="lk-model-picker__selected-name" title={selectedEngine.name}>
-              {selectedEngine.name}
-              {selectedEngine.isDefault ? uiText('agentRuntime.engine.default') : ''}
-            </span>
-          </div>
-        </div>
-      ) : (
-        <p className="lk-model-picker__empty">{loading ? uiText('agentRuntime.engine.loading') : uiText('agentRuntime.engine.emptySelected')}</p>
-      )}
-
-      <div className="lk-model-picker__list-wrap">
-        <input
-          className="lk-model-picker__search"
-          type="search"
-          aria-label={uiText('agentRuntime.engine.filterAria')}
-          value={search}
-          placeholder={loading ? uiText('agentRuntime.engine.loading') : uiText('agentRuntime.engine.searchPlaceholder', { count: engines.length })}
-          onChange={(event) => setSearch(event.currentTarget.value)}
-        />
-        <ul className="lk-model-picker__list" aria-label={uiText('agentRuntime.engine.availableAria')}>
-          {loading ? (
-            <li className="lk-model-picker__list-empty">{uiText('agentRuntime.engine.loading')}</li>
-          ) : visibleEngines.length ? (
-            visibleEngines.map((engine) => {
-              const active = engine.id === selectedEngineId;
-              return (
-                <li key={engine.id}>
-                  <button
-                    type="button"
-                    className="lk-model-picker__option"
-                    aria-pressed={active}
-                    data-active={active}
-                    disabled={busy}
-                    onClick={() => onSelect(engine.id)}
-                  >
-                    <span className="lk-model-picker__option-name">
-                      {engine.name}
-                      {engine.isDefault ? uiText('agentRuntime.engine.default') : ''}
-                    </span>
-                    {engine.description ? <span className="lk-model-picker__option-provider">{engine.description}</span> : null}
-                    <span className="lk-model-picker__option-add" aria-hidden="true">
-                      {active ? uiText('agentRuntime.engine.selected') : uiText('agentRuntime.engine.use')}
-                    </span>
-                  </button>
-                </li>
-              );
-            })
-          ) : (
-            <li className="lk-model-picker__list-empty">{query ? uiText('agentRuntime.engine.noMatch') : uiText('agentRuntime.engine.noneAvailable')}</li>
-          )}
-        </ul>
-      </div>
-    </section>
   );
 }

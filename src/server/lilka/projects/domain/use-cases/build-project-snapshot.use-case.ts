@@ -5,7 +5,6 @@ import type { Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
-import { DecisionEngineEntity } from '@/server/lilka/agents/domain/entities/decision-engine.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
@@ -89,21 +88,7 @@ export class BuildProjectSnapshotUseCase {
     @Optional() private readonly guides?: GuideService,
     @Optional() @InjectRepository(AcpProviderEntity) private readonly cognitiveAcpProviders?: Repository<AcpProviderEntity>,
     @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
-    @Optional() @InjectRepository(DecisionEngineEntity) private readonly decisionEngines?: Repository<DecisionEngineEntity>,
   ) {}
-
-  private async portableEngineMetadata(id: string) {
-    const engine = await this.decisionEngines!.findOneBy({ id });
-    return engine
-      ? {
-          decisionEngine: {
-            name: redactProjectSnapshotText(engine.name),
-            description: redactProjectSnapshotText(engine.description),
-            revision: engine.revision,
-          },
-        }
-      : {};
-  }
 
   async execute(projectId: string, options: { includePortableKnowledge?: boolean; automaticSharing?: boolean } = {}): Promise<ProjectSnapshot> {
     const project = await this.projectRepository.findById(projectId);
@@ -283,7 +268,9 @@ export class BuildProjectSnapshotUseCase {
               )
             : undefined,
           decisionGraph: agent.decisionGraph ?? null,
-          ...(agent.decisionEngineId && this.decisionEngines ? await this.portableEngineMetadata(agent.decisionEngineId) : {}),
+          // NOTE(Phase E — Decision Card v2): the Workshop Engine was removed in Phase D; snapshots
+          // now carry only the embedded `decisionGraph`. The portable `decisionEngine` metadata is no
+          // longer emitted. The snapshot schema still accepts the optional field for backward compat.
           // Definitions stay local; built-ins are rebound by their stable product name.
           toolPermissionRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.toolId && toolRefs.has(permission.toolId) ? [toolRefs.get(permission.toolId) as string] : [],

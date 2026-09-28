@@ -17,9 +17,7 @@ import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
-import { DecisionEngineEntity } from '../entities/decision-engine.entity';
 import { AgentRepository } from '../repositories/agent.repository';
-import { ensurePortableDecisionEngine } from '../services/ensure-portable-decision-engine';
 import { CreateAgentUseCase } from './create-agent.use-case';
 
 @Injectable()
@@ -233,16 +231,6 @@ export class CopyAgentToProjectUseCase {
       const targetAgents = await this.agentRepository.findByProjectId(targetProjectId);
       const targetProject = await this.projectRepository?.findById(targetProjectId);
       const uniqueName = resolveUniqueResourceName(portableText('name') as string, targetAgents, { projectName: targetProject?.name });
-      const sourceEngine =
-        source.decisionEngineId && this.dataSource
-          ? await this.dataSource.getRepository(DecisionEngineEntity).findOneBy({ id: source.decisionEngineId })
-          : null;
-      const decisionEngineId =
-        sourceEngine && source.decisionGraph && this.dataSource
-          ? sourceEngine.isDefault
-            ? sourceEngine.id
-            : await ensurePortableDecisionEngine(this.dataSource.getRepository(DecisionEngineEntity), targetProjectId, sourceEngine, source.decisionGraph)
-          : null;
       copy = await this.createAgent.execute({
         type: source.type,
         name: uniqueName,
@@ -250,7 +238,6 @@ export class CopyAgentToProjectUseCase {
         systemPrompt: portableText('systemPrompt'),
         defaultResponses: source.defaultResponses ?? [],
         decisionGraph: source.decisionGraph ? structuredClone(source.decisionGraph) : source.decisionGraph,
-        ...(decisionEngineId ? { decisionEngineId: decisionEngineId as UUID } : {}),
         acpCommand: portableLaunchField('acpCommand'),
         acpArgs: portableLaunchField('acpArgs'),
         // ACP environment values are credentials/configuration owned by the source.

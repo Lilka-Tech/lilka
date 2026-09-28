@@ -15,6 +15,17 @@ import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identi
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
+/**
+ * INERT stub for the removed Workshop Engine create/delete mutations (Decision Card v2, Phase D).
+ * Kept at module scope so it is referentially stable across renders (safe as a hook dependency).
+ * The 'engines' resource type is removed entirely in Phase F.
+ */
+const INERT_ENGINE_MUTATION = {
+  mutate: (_input: { projectId: string; id?: string; name?: string; description?: string }) => undefined,
+  isPending: false as boolean,
+  error: null as { message: string } | null,
+};
+
 const explorerStyle: CSSProperties = {
   width: 280,
   minWidth: 240,
@@ -266,13 +277,10 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       toast.showSuccess(uiText('workshop.command.created.complete.the.configuration.c9c635'));
     },
   });
-  const createEngine = trpc.decisionEngineRouter.create.useMutation({
-    onSuccess: (engine) => {
-      void utils.decisionEngineRouter.list.invalidate({ projectId });
-      onSelectResource(engine.id);
-      toast.showSuccess(uiText('workshop.engine.created'));
-    },
-  });
+  // NOTE(Phase F — Decision Card v2): engine create/delete were removed with the Workshop Engine
+  // resource in Phase D. Module-scoped no-op stubs (INERT_ENGINE_MUTATION) keep the 'engines'
+  // branch compiling and referentially stable until Phase F drops it entirely.
+  const createEngine = INERT_ENGINE_MUTATION;
   const saveTool = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: (tool) => {
       void utils.customToolRouter.list.invalidate({ projectId });
@@ -316,14 +324,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       toast.showInfo(uiText('components.command.deleted.716ad5'));
     },
   });
-  const deleteEngine = trpc.decisionEngineRouter.remove.useMutation({
-    onSuccess: () => {
-      setDeleteConfirm(null);
-      void utils.decisionEngineRouter.list.invalidate({ projectId });
-      onSelectResource('');
-      toast.showInfo(uiText('workshop.engine.deleted'));
-    },
-  });
+  const deleteEngine = INERT_ENGINE_MUTATION;
   const deleteTool = trpc.customToolRouter.remove.useMutation({
     onSuccess: () => {
       setDeleteConfirm(null);
@@ -380,7 +381,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     else if (type === 'commands') deleteCommand.mutate({ projectId, id });
     else if (type === 'tools' && id.startsWith('pack:')) deleteToolPack.mutate({ projectId, packRef: id.slice(5), force: false });
     else if (type === 'tools') deleteTool.mutate({ projectId, toolRef: id, force: false });
-  }, [deleteConfirm, deleteAgent, deleteEngine, deleteAgency, deleteCommand, deleteTool, deleteToolPack, projectId]);
+  }, [deleteConfirm, deleteAgent, deleteAgency, deleteCommand, deleteTool, deleteToolPack, projectId]);
 
   const handleCancelDelete = useCallback(() => {
     setDeleteConfirm(null);
@@ -756,7 +757,13 @@ function EngineExplorerList({
   search: string;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
-  const query = trpc.decisionEngineRouter.list.useQuery({ projectId });
+  // NOTE(Phase F — Decision Card v2): the Workshop Engine list was removed in Phase D. This section
+  // renders empty until Phase F drops the 'engines' resource type from the Workshop entirely.
+  const query = {
+    data: [] as Array<{ id: string; name: string; description: string; isDefault: boolean; revision: number }>,
+    isLoading: false,
+    isError: false,
+  };
   if (query.isLoading)
     return (
       <InlineStatus icon="Refresh" compact>
@@ -766,7 +773,13 @@ function EngineExplorerList({
   if (query.isError) return <p role="alert">{uiText('workshop.engine.loadFailed')}</p>;
   const engines = (query.data ?? []).filter((engine) => `${engine.name} ${engine.description}`.toLowerCase().includes(search.toLowerCase()));
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label={uiText('workshop.engine.listLabel')}>
+    <div
+      style={{ ...listStyle, padding: undefined }}
+      className={harnessStyles.workshopList}
+      role="listbox"
+      aria-label={uiText('workshop.engine.listLabel')}
+      data-project-id={projectId}
+    >
       {engines.map((engine) => (
         <ResourceListItem
           key={engine.id}

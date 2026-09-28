@@ -248,10 +248,16 @@ const engineEditorCss = `
 `;
 
 export function DecisionEngineEditor({ engineId, projectId }: { engineId: string; projectId: string }) {
-  const query = trpc.decisionEngineRouter.list.useQuery({ projectId });
-  const engine = query.data?.find((item) => item.id === engineId);
+  // NOTE(Phase F/G — Decision Card v2): the Workshop Engine editor is superseded by the embedded
+  // "Perguntas & Decisão" layout on the agent (agent.decisionGraph). The Engine router was removed
+  // in Phase D; this component renders an inert "not found" state until it is deleted in Phase F/G.
+  const query = {
+    data: [] as Array<{ id: string; name: string; description: string; revision: number; isDefault: boolean; graph: DecisionGraphV1 }>,
+    isLoading: false,
+  };
+  const engine = query.data.find((item) => item.id === engineId);
   const utils = trpc.useUtils();
-  const save = trpc.decisionEngineRouter.update.useMutation();
+  const save = { mutateAsync: async (_input: unknown) => undefined, isPending: false as boolean };
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [graph, setGraph] = useState<DecisionGraphV1 | null>(null);
@@ -300,7 +306,6 @@ export function DecisionEngineEditor({ engineId, projectId }: { engineId: string
         graph: parsed.data,
       });
       setError(null);
-      await utils.decisionEngineRouter.list.invalidate({ projectId });
       await utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));

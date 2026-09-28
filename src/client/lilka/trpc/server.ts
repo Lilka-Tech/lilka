@@ -21,7 +21,6 @@ import { ConversationProcessingRunSchema } from "@/server/shared/types/conversat
 import { AgencyVersionListResponseSchema, AgencyVersionResponseSchema, QueryAgencyVersionByIdSchema, QueryAgencyVersionsByAgencyIdSchema, SaveAsNewAgencyVersionSchema, SetCurrentAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
 import { AgentListResponseSchema, AgentResponseSchema, CopyAgentToProjectSchema, CreateAgentSchema, DeleteAgentSchema, QueryAgentByIdSchema, QueryAgentsByIdsSchema, QueryAgentsByProjectSchema, UpdateAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
 import { RuntimeInspectionSchema } from "../../../server/lilka/agents/inbound/routers/../../application/services/agent-runtime-inspection.service";
-import { DecisionGraphV1Schema } from "@/server/shared/types/decision-graph";
 import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema, DeleteAppearanceBackgroundResponseSchema, SaveAppearanceBackgroundInputSchema } from "../../../server/lilka/appearance-backgrounds/inbound/routers/../dtos/appearance-background.dto";
 import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, AppearanceIconResponseSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema, SaveAppearanceIconInputSchema } from "../../../server/lilka/appearance-icons/inbound/routers/../dtos/appearance-icon.dto";
 import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
@@ -250,48 +249,6 @@ const appRouter = t.router({
     copyAgentToProject: publicProcedure
       .input(CopyAgentToProjectSchema)
       .output(AgentResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  decisionEngineRouter: t.router({
-    list: publicProcedure
-      .input(z.object({ projectId: UuidSchema }))
-      .output(z.array(z.object({
-  id: UuidSchema,
-  name: z.string(),
-  description: z.string(),
-  projectId: UuidSchema.nullable(),
-  isDefault: z.boolean(),
-  revision: z.number().int(),
-  graph: DecisionGraphV1Schema,
-})))
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    create: publicProcedure
-      .input(z.object({ projectId: UuidSchema }).extend({ name: z.string().trim().min(1).max(160), description: z.string().max(2_000).default('') }))
-      .output(z.object({
-  id: UuidSchema,
-  name: z.string(),
-  description: z.string(),
-  projectId: UuidSchema.nullable(),
-  isDefault: z.boolean(),
-  revision: z.number().int(),
-  graph: DecisionGraphV1Schema,
-}))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    update: publicProcedure
-      .input(z.object({ id: UuidSchema, projectId: UuidSchema, expectedRevision: z.number().int().min(1), name: z.string().trim().min(1).max(160), description: z.string().max(2_000), graph: DecisionGraphV1Schema }))
-      .output(z.object({
-  id: UuidSchema,
-  name: z.string(),
-  description: z.string(),
-  projectId: UuidSchema.nullable(),
-  isDefault: z.boolean(),
-  revision: z.number().int(),
-  graph: DecisionGraphV1Schema,
-}))
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    remove: publicProcedure
-      .input(z.object({ id: UuidSchema, projectId: UuidSchema }))
-      .output(z.object({ deleted: z.boolean() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   appearanceBackgroundRouter: t.router({

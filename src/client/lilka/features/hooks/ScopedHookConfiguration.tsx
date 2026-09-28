@@ -60,7 +60,7 @@ function useHookActionOptions(owner: HookOwner) {
           name: agent.displayName ?? agent.name,
           engine: agent.executionSequence?.map((step) => String(step.name)).join(' → ') || String(agent.model?.name ?? '—'),
           // System 2 = multi-engine / decision loop; System 1 = single engine.
-          system: ((agent.executionSequence?.length ?? 0) > 1 || agent.decisionEngineId ? 'system2' : 'system1') as 'system1' | 'system2',
+          system: ((agent.executionSequence?.length ?? 0) > 1 ? 'system2' : 'system1') as 'system1' | 'system2',
         })),
     [agents, projectId],
   );

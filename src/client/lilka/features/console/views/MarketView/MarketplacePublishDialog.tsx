@@ -300,19 +300,19 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
         const tools = await localClient.toolRouter.queryTools.query();
         if (type === 'agent') {
           const agent = await localClient.agentRouter.queryAgentById.query({ id: trimmedEntityId });
-          const engines = await localClient.decisionEngineRouter.list.query({ projectId: agent.scopeProjectId || projectId || '00000000-0000-4000-8000-000000000000' });
-          const portable = buildAgentPublication(agent, tools, engines.find((engine) => engine.id === agent.decisionEngineId));
+          // NOTE(Phase E — Decision Card v2): the Workshop Engine was removed in Phase D; publications
+          // now carry only the embedded agent.decisionGraph, so no engine metadata is attached.
+          const portable = buildAgentPublication(agent, tools);
           artifact = { manifestVersion: '1.0', entrypoint: { kind: 'agent', name: portable.name }, agent: portable };
         } else {
           const agency = await localClient.agencyRouter.queryAgencyById.query({ id: trimmedEntityId });
           const steps = await localClient.stepRouter.queryStepsByAgency.query(trimmedEntityId);
           const agentIds = [...new Set(steps.flatMap((step) => (step.agentId ? [step.agentId] : [])))];
           const agents = await Promise.all(agentIds.map((id) => localClient.agentRouter.queryAgentById.query({ id })));
-          const engines = await localClient.decisionEngineRouter.list.query({ projectId: projectId || '00000000-0000-4000-8000-000000000000' });
           artifact = {
             manifestVersion: '2.0',
             agency: buildAgencyPublication(agency as unknown as Record<string, unknown>, steps as unknown as Array<Record<string, unknown>>, agents),
-            agents: agents.map((agent) => buildAgentPublication(agent, tools, engines.find((engine) => engine.id === agent.decisionEngineId))),
+            agents: agents.map((agent) => buildAgentPublication(agent, tools)),
           };
         }
       } else if (type === 'plugin') {

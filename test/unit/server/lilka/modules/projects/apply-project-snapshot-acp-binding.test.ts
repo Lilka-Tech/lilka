@@ -79,13 +79,11 @@ it('binds only an explicitly selected local ACP and preserves it on reapply', as
   expect(f.agents.size).toBe(1);
   expect(f.agents.get('owned-agent').executionSequence[0].id).toBe(localId);
 });
-it('clears an old Engine association when a legacy snapshot supplies only a graph', async () => {
+it('carries the embedded graph when a legacy snapshot supplies only a graph', async () => {
   const f = fixture();
   f.snapshot.harness.agents[0].decisionGraph = createSystemOneGraphPreset();
   await f.useCase.execute(projectId, f.snapshot, { acpBindings: { [ref]: localId } });
-  f.agents.get('owned-agent').decisionEngineId = 'old-engine';
   await f.useCase.execute(projectId, f.snapshot);
-  expect(f.agents.get('owned-agent').decisionEngineId).toBeNull();
   expect(f.agents.get('owned-agent').decisionGraph).toEqual(createSystemOneGraphPreset());
 });
 it('rejects a deleted or unknown destination binding without writes, including legacy snapshots', async () => {

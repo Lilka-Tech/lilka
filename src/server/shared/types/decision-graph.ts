@@ -260,7 +260,20 @@ const decisionNode = z.object({
   questions: z.array(decisionQuestion).min(1).max(16),
   assembly: assembly.optional(),
 });
+// Decision Card v2 (Phase A) — the FULL node union kept ONLY as the runtime/router/runner
+// type surface. The engine adapter, router, and runner still narrow on `choice`/`noul`/
+// `score`/`group`/`tool` to execute legacy in-memory graphs, so this union must keep every
+// kind for them to typecheck. It is DORMANT for authoring: no persisted graph accepts these
+// kinds at the top level anymore — see `TopLevelDecisionGraphNodeSchema` below.
 export const DecisionGraphNodeSchema = z.discriminatedUnion('kind', [choiceNode, noulNode, scoreNode, groupNode, toolNode, terminalNode, decisionNode]);
+
+// Decision Card v2 (Phase A / approach A1) — the ONLY node kinds a persisted graph accepts
+// at the TOP level: a single `decision` (N typed questions + assembly + routes) and one or
+// more `terminal` end states. `choice`/`noul`/`score` survive ONLY as question TYPES inside a
+// decision (see `decisionQuestion`); `group`/`tool` top-level nodes are gone. Restricting the
+// authoring surface here (not the runtime union above) is deliberate: runtime execution of the
+// removed kinds stays intact but unreachable for new graphs.
+export const TopLevelDecisionGraphNodeSchema = z.discriminatedUnion('kind', [decisionNode, terminalNode]);
 export const DecisionGraphEdgeSchema = z.object({
   id,
   from: id,
@@ -270,38 +283,16 @@ export const DecisionGraphEdgeSchema = z.object({
   enabled: z.boolean(),
 });
 type GraphNode = z.infer<typeof DecisionGraphNodeSchema>;
+// Decision Card v2 (Phase A) — the node kinds a persisted graph may hold at the TOP level.
+// The Zod element stays the FULL union (so the dormant runtime/router/UI keep narrowing on
+// every kind), and `validateNodes` REJECTS any top-level node outside this set at parse time.
+const TOP_LEVEL_KINDS = ['decision', 'terminal'] as const;
 type GraphEdge = z.infer<typeof DecisionGraphEdgeSchema>;
 
-function validateChoice(node: Extract<GraphNode, { kind: 'choice' }>, index: number, ctx: z.RefinementCtx): void {
-  const seen = new Set<string>();
-  node.options.forEach((option, optionIndex) => {
-    if (seen.has(option.id))
-      ctx.addIssue({
-        code: 'custom',
-        path: ['nodes', index, 'options', optionIndex, 'id'],
-        message: 'Duplicate option ID',
-      });
-    seen.add(option.id);
-  });
-}
-
-function validateScore(node: Extract<GraphNode, { kind: 'score' }>, index: number, ctx: z.RefinementCtx): void {
-  node.ranges.forEach((range, rangeIndex) => {
-    if (range.minimum > range.maximum)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['nodes', index, 'ranges', rangeIndex],
-        message: 'Invalid score range',
-      });
-    if (node.ranges.some((earlier, earlierIndex) => earlierIndex < rangeIndex && range.minimum <= earlier.maximum && earlier.minimum <= range.maximum)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['nodes', index, 'ranges', rangeIndex],
-        message: 'Overlapping score range',
-      });
-    }
-  });
-}
+// Decision Card v2 (Phase A) — `validateChoice`/`validateScore`/`validateGroup` were removed:
+// choice/score/group are no longer top-level nodes, so no schema-time validation runs for
+// them. Their answer-port helpers (`memberPorts`, `questionPorts`, `validGroupPort`) survive
+// because the dormant runtime and the exported port helpers still reference them.
 
 type GroupMember = z.infer<typeof memberQuestion>;
 
@@ -322,54 +313,9 @@ function questionPorts(question: DecisionQuestion): string[] {
   return ['error', 'abstain', ...question.options.map((option) => option.id)];
 }
 
-/**
- * A group's valid ports: group-level `error`/`abstain` (a failed/abstained provider
- * call for the whole group) plus every composite `${memberId}:${port}` where `port`
- * is a valid answer port of that member's type. Composite ports let one group answer
- * route each member independently.
- */
-function validateGroup(node: Extract<GraphNode, { kind: 'group' }>, index: number, ctx: z.RefinementCtx): void {
-  const seen = new Set<string>();
-  node.members.forEach((member, memberIndex) => {
-    if (seen.has(member.id))
-      ctx.addIssue({
-        code: 'custom',
-        path: ['nodes', index, 'members', memberIndex, 'id'],
-        message: 'Duplicate member ID',
-      });
-    seen.add(member.id);
-    // v1: members are PURE questions. A choice member selecting dynamic candidates would
-    // explode into runtime-derived ids and per-node execution the single-call group cannot
-    // disambiguate, so forbid non-empty `sources`.
-    if (member.kind === 'choice' && member.sources.length > 0)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['nodes', index, 'members', memberIndex, 'sources'],
-        message: 'Group members cannot select dynamic candidates',
-      });
-    if (member.kind === 'choice') {
-      const optionIds = new Set<string>();
-      member.options.forEach((option, optionIndex) => {
-        if (optionIds.has(option.id))
-          ctx.addIssue({
-            code: 'custom',
-            path: ['nodes', index, 'members', memberIndex, 'options', optionIndex, 'id'],
-            message: 'Duplicate option ID',
-          });
-        optionIds.add(option.id);
-      });
-    }
-    if (member.kind === 'score')
-      member.ranges.forEach((range, rangeIndex) => {
-        if (range.minimum > range.maximum)
-          ctx.addIssue({
-            code: 'custom',
-            path: ['nodes', index, 'members', memberIndex, 'ranges', rangeIndex],
-            message: 'Invalid score range',
-          });
-      });
-  });
-}
+// Decision Card v2 (Phase A) — `validateGroup` removed: `group` is no longer a top-level
+// node kind, so no schema-time group validation runs. `validGroupPort`/`memberPorts` remain
+// (referenced by the dormant runtime port logic and the exported `groupMemberPorts`).
 
 /**
  * A decision's answers must be internally consistent: unique question ids (and unique
@@ -487,11 +433,21 @@ function validateNodes(nodes: GraphNode[], entryNodeId: string | null, ctx: z.Re
         message: 'Duplicate node ID',
       });
     byId.set(node.id, node);
-    if (node.kind === 'choice') validateChoice(node, index, ctx);
-    if (node.kind === 'score') validateScore(node, index, ctx);
-    if (node.kind === 'group') validateGroup(node, index, ctx);
+    // Decision Card v2 (Phase A / A1) — restrict the AUTHORING surface: only `decision` and
+    // `terminal` are legal top-level nodes. choice/noul/score/group/tool survive in the union
+    // ONLY for the dormant runtime; a persisted graph carrying one at the top level is rejected
+    // here (not by the element schema, so the runtime's type narrowing stays intact).
+    if (!(TOP_LEVEL_KINDS as readonly string[]).includes(node.kind))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['nodes', index, 'kind'],
+        message: 'Only decision and terminal nodes are allowed at the top level',
+      });
+    // Only `decision` carries inner structure to validate; `terminal` is a leaf.
     if (node.kind === 'decision') validateDecision(node, index, ctx);
   });
+  // Entry must resolve to a top-level node (which — once the check above passes — is a
+  // decision or terminal).
   if (entryNodeId !== null && !byId.has(entryNodeId))
     ctx.addIssue({
       code: 'custom',
@@ -569,6 +525,8 @@ function validateEdge(edge: GraphEdge, index: number, nodes: Map<string, GraphNo
       path: ['edges', index, 'to'],
       message: 'Target node is missing',
     });
+  // Only a `decision` can have outgoing edges; a `terminal` is a leaf (validPort returns
+  // false for it, surfaced as a `from`-field issue).
   const source = nodes.get(edge.from);
   if (!validPort(source, edge.port))
     ctx.addIssue({
@@ -610,6 +568,11 @@ export const DecisionGraphV1Schema = z
 
 export type DecisionGraphV1 = z.infer<typeof DecisionGraphV1Schema>;
 export type DecisionGraphNode = z.infer<typeof DecisionGraphNodeSchema>;
+// Decision Card v2 (Phase A) — the semantic subset of node kinds a persisted graph is
+// ALLOWED to hold at the top level (decision|terminal). `DecisionGraphV1['nodes']` stays typed
+// as the full `DecisionGraphNode[]` so the dormant runtime keeps compiling; the restriction is
+// enforced at parse time by `validateNodes`. Use this type when constructing top-level nodes.
+export type TopLevelDecisionGraphNode = z.infer<typeof TopLevelDecisionGraphNodeSchema>;
 export type DecisionGraphEdge = z.infer<typeof DecisionGraphEdgeSchema>;
 export type DecisionGraphGroupMember = z.infer<typeof memberQuestion>;
 

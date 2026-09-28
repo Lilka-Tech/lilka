@@ -60,10 +60,6 @@ export class AgentEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, DecisionGraphV1Schema.nullable().optional())
   decisionGraph?: DecisionGraphV1 | null;
 
-  /** Reusable Workshop engine whose current graph is snapshotted into decisionGraph for each run. */
-  @ZodColumn({ type: 'varchar', nullable: true }, NullableUuidSchema)
-  decisionEngineId?: UUID | null;
-
   @ZodColumn({ nullable: true }, NullableStringSchema)
   acpCommand?: string | null;
 

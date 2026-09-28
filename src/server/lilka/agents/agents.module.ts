@@ -12,8 +12,6 @@ import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entiti
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
 import { AgentRuntimeInspector } from './application/services/agent-runtime-inspection.service';
 import { AgentEntity } from './domain/entities/agent.entity';
-import { DecisionEngineEntity } from './domain/entities/decision-engine.entity';
-import { DecisionEngineRouter } from './inbound/routers/decision-engine.router';
 import { AgentRepository } from './domain/repositories/agent.repository';
 import { CopyAgentToProjectUseCase } from './domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from './domain/use-cases/create-agent.use-case';
@@ -26,12 +24,12 @@ import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { AdvisorToolsMigrationSeed } from './outbound/seed/advisor-tools-migration.seed';
 import { AgentDecisionGraphMigrationSeed } from './outbound/seed/agent-decision-graph-migration.seed';
-import { DecisionEngineMigrationSeed } from './outbound/seed/decision-engine-migration.seed';
 import { AgentDefaultResponsesMigrationSeed } from './outbound/seed/agent-default-responses-migration.seed';
-import { EngineDefaultResponsesMigrationSeed } from './outbound/seed/engine-default-responses-migration.seed';
+import { AgentEmbeddedDecisionGraphMigrationSeed } from './outbound/seed/agent-embedded-decision-graph-migration.seed';
 import { AgentTopologyRemovalMigrationSeed } from './outbound/seed/agent-topology-removal-migration.seed';
 import { AgentSeed } from './outbound/seed/agents.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
+import { DecisionEngineRemovalMigrationSeed } from './outbound/seed/decision-engine-removal-migration.seed';
 import { EntityEmojiRemovalSeed } from './outbound/seed/entity-emoji-removal.seed';
 import { ExecutionSequenceMigrationSeed } from './outbound/seed/execution-sequence-migration.seed';
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
@@ -41,7 +39,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AgentEntity, DecisionEngineEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity, StepEntity, TriggerEntity, HookDefinitionEntity]),
+    TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity, StepEntity, TriggerEntity, HookDefinitionEntity]),
     ToolsModule,
     forwardRef(() => ProjectsModule),
     SkillsModule,
@@ -49,7 +47,6 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
   ],
   providers: [
     AgentRouter,
-    DecisionEngineRouter,
     { provide: AgentRuntimeInspector, useFactory: () => new AgentRuntimeInspector() },
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },
     QueryAgentsUseCase,
@@ -62,8 +59,8 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     AgentSeed,
     AgentDefaultResponsesMigrationSeed,
     AgentDecisionGraphMigrationSeed,
-    DecisionEngineMigrationSeed,
-    EngineDefaultResponsesMigrationSeed,
+    AgentEmbeddedDecisionGraphMigrationSeed,
+    DecisionEngineRemovalMigrationSeed,
     AdvisorToolsMigrationSeed,
     InjectionTogglesMigrationSeed,
     EntityEmojiRemovalSeed,

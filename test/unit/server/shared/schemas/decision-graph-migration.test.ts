@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { type DecisionGraphNode, type DecisionGraphV1, DecisionGraphV1Schema, groupNodeToDecisionNode } from '@/server/shared/types/decision-graph';
+import {
+  createSystemOneGraphPreset,
+  type LegacyDecisionGraph,
+  legacyGraphToSingleDecision,
+} from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { type DecisionGraphNode, DecisionGraphV1Schema, groupNodeToDecisionNode } from '@/server/shared/types/decision-graph';
 
 // A group node with one member of EACH type. A choice member always has empty `sources`
-// (enforced by validateGroup), so the migration is a direct copy — no assembly needed.
+// (validated at authoring time), so the migration is a direct copy — no assembly needed.
 const groupNode = (): Extract<DecisionGraphNode, { kind: 'group' }> => ({
   id: 'triage',
   kind: 'group',
@@ -39,30 +44,7 @@ const groupNode = (): Extract<DecisionGraphNode, { kind: 'group' }> => ({
   ],
 });
 
-// The full group graph whose edges leave the group by composite `${memberId}:${port}`.
-const groupGraph = (): DecisionGraphV1 =>
-  DecisionGraphV1Schema.parse({
-    version: 1,
-    revision: 0,
-    entryNodeId: 'triage',
-    maxSteps: 16,
-    maxProviderCalls: 8,
-    nodes: [
-      groupNode(),
-      { id: 'a', kind: 'noul', prompt: 'A?', enabled: true, order: 0, threshold: 0.5 },
-      { id: 'b', kind: 'noul', prompt: 'B?', enabled: true, order: 1, threshold: 0.5 },
-      { id: 'end', kind: 'terminal', result: 'completed' },
-    ],
-    edges: [
-      { id: 'urgent_yes', from: 'triage', port: 'urgent:match', to: 'a', priority: 0, enabled: true },
-      { id: 'topic_billing', from: 'triage', port: 'topic:billing', to: 'b', priority: 1, enabled: true },
-      { id: 'risk_hi', from: 'triage', port: 'risk:hi', to: 'end', priority: 2, enabled: true },
-      { id: 'group_error', from: 'triage', port: 'error', to: 'end', priority: 3, enabled: true },
-      { id: 'group_abstain', from: 'triage', port: 'abstain', to: 'end', priority: 4, enabled: true },
-    ],
-  });
-
-describe('groupNodeToDecisionNode (Phase 5 pure migration)', () => {
+describe('groupNodeToDecisionNode (pure node conversion)', () => {
   test('produces a decision node preserving id, ordering, and presentational fields', () => {
     const decision = groupNodeToDecisionNode(groupNode());
     expect(decision.kind).toBe('decision');
@@ -72,7 +54,6 @@ describe('groupNodeToDecisionNode (Phase 5 pure migration)', () => {
     expect(decision.order).toBe(3);
     expect(decision.groupId).toBe('lane-1');
     expect(decision.groupOrder).toBe(2);
-    // No assembly is synthesized — a migrated group is a decision WITHOUT assembly.
     expect(decision.assembly).toBeUndefined();
   });
 
@@ -107,22 +88,6 @@ describe('groupNodeToDecisionNode (Phase 5 pure migration)', () => {
     });
   });
 
-  test('the migrated node is a valid DecisionGraphV1 whose composite ports match the group edges', () => {
-    const original = groupGraph();
-    // Swap ONLY the node kind; keep the SAME edges (which route by composite ports).
-    const migrated: DecisionGraphV1 = {
-      ...original,
-      nodes: original.nodes.map((node) => (node.kind === 'group' ? groupNodeToDecisionNode(node) : node)),
-    };
-    const result = DecisionGraphV1Schema.safeParse(migrated);
-    expect(result.success).toBe(true);
-    // Every composite `${memberId}:${port}` edge that was valid on the group is still valid
-    // on the decision (schema accepted the graph without rewriting any edge).
-    const migratedNode = migrated.nodes.find((node) => node.id === 'triage');
-    expect(migratedNode?.kind).toBe('decision');
-    expect(migrated.edges.map((edge) => edge.port).sort()).toEqual(['abstain', 'error', 'risk:hi', 'topic:billing', 'urgent:match']);
-  });
-
   test('is data-preserving: does not mutate the input group node', () => {
     const group = groupNode();
     const snapshot = structuredClone(group);
@@ -140,7 +105,91 @@ describe('groupNodeToDecisionNode (Phase 5 pure migration)', () => {
     });
     expect(decision.questions).toHaveLength(1);
     expect(decision.questions[0]).toEqual({ id: 'only', kind: 'noul', prompt: 'Done?', threshold: 0.5 });
-    // A group with no `prompt` yields a decision with no `prompt` (optional, omitted).
     expect(decision.prompt).toBeUndefined();
+  });
+});
+
+// A LEGACY multi-node graph: a top-level group, two top-level choice questions, a tool, and a
+// terminal, wired by legacy composite/per-question ports. This shape is NO LONGER valid under
+// the Phase A top-level schema; the helper encapsulates it into a single decision.
+const legacyGraph = (): LegacyDecisionGraph => ({
+  version: 1,
+  revision: 4,
+  entryNodeId: 'triage',
+  maxSteps: 32,
+  maxProviderCalls: 16,
+  defaultResponses: [],
+  nodes: [
+    groupNode(),
+    { id: 'pick', kind: 'choice', prompt: 'Next?', enabled: true, order: 1, options: [{ id: 'go', description: 'Go' }], sources: ['authorized_tools'] },
+    { id: 'gate', kind: 'noul', prompt: 'Safe?', enabled: true, order: 2, threshold: 0.5 },
+    { id: 'run', kind: 'tool', toolId: 'search', argumentSource: 'fixed' },
+    { id: 'end', kind: 'terminal', result: 'completed' },
+  ],
+});
+
+describe('legacyGraphToSingleDecision (Phase A pure conversion)', () => {
+  test('a legacy multi-question graph becomes a valid single-decision graph', () => {
+    const converted = legacyGraphToSingleDecision(legacyGraph());
+    expect(DecisionGraphV1Schema.safeParse(converted).success).toBe(true);
+    // Exactly one decision (entry) + terminals at the top level.
+    expect(converted.nodes.filter((node) => node.kind === 'decision')).toHaveLength(1);
+    expect(converted.nodes.every((node) => node.kind === 'decision' || node.kind === 'terminal')).toBe(true);
+    expect(converted.entryNodeId).toBe('decision');
+  });
+
+  test('collects every legacy question (top-level + group members) into the single decision', () => {
+    const converted = legacyGraphToSingleDecision(legacyGraph());
+    const decision = converted.nodes.find((node) => node.id === 'decision');
+    expect(decision?.kind).toBe('decision');
+    if (decision?.kind === 'decision')
+      // top-level choice `pick`, top-level noul `gate`, then the group members urgent/topic/risk.
+      expect(decision.questions.map((question) => question.id)).toEqual(['pick', 'gate', 'urgent', 'topic', 'risk']);
+  });
+
+  test('is pure: does not mutate the input legacy graph', () => {
+    const graph = legacyGraph();
+    const snapshot = structuredClone(graph);
+    legacyGraphToSingleDecision(graph);
+    expect(graph).toEqual(snapshot);
+  });
+
+  test('a graph already in single-decision shape passes through unchanged (re-validated)', () => {
+    const preset = createSystemOneGraphPreset();
+    const converted = legacyGraphToSingleDecision(preset);
+    expect(converted).toEqual(preset);
+  });
+
+  test('an empty / entry-less graph falls back to the preset', () => {
+    const preset = createSystemOneGraphPreset();
+    expect(legacyGraphToSingleDecision({ ...legacyGraph(), entryNodeId: null, nodes: [] })).toEqual(preset);
+    expect(legacyGraphToSingleDecision({ ...legacyGraph(), entryNodeId: null })).toEqual(preset);
+  });
+
+  test('a graph with no convertible questions (only tool/terminal) falls back to the preset', () => {
+    const preset = createSystemOneGraphPreset();
+    const graph: LegacyDecisionGraph = {
+      ...legacyGraph(),
+      entryNodeId: 'run',
+      nodes: [
+        { id: 'run', kind: 'tool', toolId: 'search', argumentSource: 'fixed' },
+        { id: 'end', kind: 'terminal', result: 'completed' },
+      ],
+    };
+    expect(legacyGraphToSingleDecision(graph)).toEqual(preset);
+  });
+
+  test('duplicate question ids across legacy nodes fall back to the preset (cannot merge losslessly)', () => {
+    const preset = createSystemOneGraphPreset();
+    const graph: LegacyDecisionGraph = {
+      ...legacyGraph(),
+      entryNodeId: 'a',
+      nodes: [
+        { id: 'a', kind: 'noul', prompt: 'A?', enabled: true, order: 0, threshold: 0.5 },
+        { id: 'a', kind: 'noul', prompt: 'A again?', enabled: true, order: 1, threshold: 0.5 },
+        { id: 'end', kind: 'terminal', result: 'completed' },
+      ],
+    };
+    expect(legacyGraphToSingleDecision(graph)).toEqual(preset);
   });
 });

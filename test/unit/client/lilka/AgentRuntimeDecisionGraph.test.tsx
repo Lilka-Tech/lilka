@@ -104,16 +104,6 @@ async function pickModel(root: HTMLDivElement, modelName: string) {
   await act(async () => option.click());
 }
 
-/** Clicks an engine option in the engine picker, matched by the leading text of its visible name. */
-async function pickEngine(root: HTMLDivElement, engineName: string) {
-  const list = root.querySelector<HTMLUListElement>('[aria-label="Engines disponíveis"]')!;
-  const option = [...list.querySelectorAll('button')].find((button) =>
-    button.querySelector('.lk-model-picker__option-name')?.textContent?.startsWith(engineName),
-  );
-  if (!option) throw new Error(`Engine option not found: ${engineName}`);
-  await act(async () => option.click());
-}
-
 it('keeps all models filterable in the list and persists only the model backend', async () =>
   mount(async (root) => {
     const list = root.querySelector<HTMLUListElement>('[aria-label="Modelos disponíveis"]')!;
@@ -156,17 +146,6 @@ it('describes the selected model backend without claiming typed decisions', asyn
     expect(root.textContent).not.toContain('interface tipada de decisão');
     expect(root.querySelector('[aria-label="Engine de decisão"]')).toBeNull();
   }, false));
-
-it('surfaces a filterable engine picker for a System 1 model and persists the chosen engine', async () =>
-  mount(async (root) => {
-    // The agent starts on the System 1 (choice) model, so the engine picker is shown.
-    const picker = root.querySelector('[aria-label="Engine de decisão"]')!;
-    expect(picker).not.toBeNull();
-    // The default engine is pre-selected.
-    expect(picker.querySelector('.lk-model-picker__selected-name')?.textContent).toContain('System 1 padrão');
-    await pickEngine(root, 'Triagem rápida');
-    expect(writes.at(-1)).toMatchObject({ decisionEngineId: 'engine-custom' });
-  }));
 
 it('does not render the effective-configuration status text', async () =>
   mount(async (root) => {

@@ -1,19 +1,69 @@
 import { describe, expect, it } from 'bun:test';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { jsonSchema } from '@ai-sdk/provider-utils';
-import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
-import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
-import { ProjectRouter } from '@/server/lilka/projects/inbound/routers/project.router';
-import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
-import { createTestApp, modules } from '../setup';
 
 const engine = new SystemOneEngineAdapter();
+
+// Decision Card v2 (Phase A) — the shipped `createSystemOneGraphPreset()` is now
+// SINGLE-DECISION and no longer drives the runtime's legacy `next_action` choice/tool loop.
+// That loop stays DORMANT (the runtime code is untouched) and still executes legacy in-memory
+// graphs. This suite reproduces the pre-Phase-A "next_action" preset as a RAW inline fixture
+// (route (a): a legacy fixture, not schema-validated — the top-level schema now rejects the
+// choice/tool kinds) so the dormant runtime behavior it asserts remains covered without any
+// dependency on the shipped preset. Mirrors `system-one-engine.adapter.test.ts`.
+const legacyPreset = (): DecisionGraphV1 =>
+  ({
+    version: 1,
+    revision: 0,
+    entryNodeId: 'next_action',
+    maxSteps: 12,
+    maxProviderCalls: 48,
+    nodes: [
+      {
+        id: 'next_action',
+        kind: 'choice',
+        prompt: 'Choose the next action that best serves the user request.',
+        enabled: true,
+        order: 0,
+        options: [{ id: 'blocked', description: 'Stop because no authorized action can make progress' }],
+        sources: ['authorized_tools', 'default_responses', 'prior_results'],
+      },
+      {
+        id: 'arguments',
+        kind: 'choice',
+        prompt: 'Choose schema-derived arguments for the selected Tool.',
+        enabled: true,
+        order: 1,
+        options: [],
+        sources: ['schema_arguments'],
+      },
+      { id: 'invoke_tool', kind: 'tool', toolId: 'selected', selectedCandidate: true, argumentSource: 'schema_choice' },
+      { id: 'return_default', kind: 'terminal', result: 'completed', selectedCandidate: 'default_response', reason: 'Entregar a resposta pronta escolhida.' },
+      {
+        id: 'return_result',
+        kind: 'terminal',
+        result: 'completed',
+        selectedCandidate: 'prior_result',
+        reason: 'Entregar o resultado de uma Tool já executada.',
+      },
+      { id: 'blocked', kind: 'terminal', result: 'blocked', reason: 'Não foi possível atender ao pedido com as Tools disponíveis.' },
+    ],
+    edges: [
+      { id: 'choose_tool', from: 'next_action', port: 'authorized_tools', to: 'arguments', priority: 0, enabled: true },
+      { id: 'choose_default', from: 'next_action', port: 'default_responses', to: 'return_default', priority: 1, enabled: true },
+      { id: 'choose_result', from: 'next_action', port: 'prior_results', to: 'return_result', priority: 2, enabled: true },
+      { id: 'choose_blocked', from: 'next_action', port: 'blocked', to: 'blocked', priority: 3, enabled: true },
+      { id: 'next_action_error', from: 'next_action', port: 'error', to: 'blocked', priority: 4, enabled: true },
+      { id: 'next_action_abstain', from: 'next_action', port: 'abstain', to: 'blocked', priority: 5, enabled: true },
+      { id: 'arguments_ready', from: 'arguments', port: 'selected', to: 'invoke_tool', priority: 0, enabled: true },
+      { id: 'arguments_error', from: 'arguments', port: 'error', to: 'blocked', priority: 1, enabled: true },
+      { id: 'arguments_abstain', from: 'arguments', port: 'abstain', to: 'blocked', priority: 2, enabled: true },
+      { id: 'repeat_after_tool', from: 'invoke_tool', port: 'success', to: 'next_action', priority: 0, enabled: true },
+      { id: 'repeat_after_error', from: 'invoke_tool', port: 'error', to: 'next_action', priority: 1, enabled: true },
+    ],
+    defaultResponses: [],
+  }) as DecisionGraphV1;
 const edge = (id: string, from: string, port: string, to: string, priority = 0) => ({ id, from, port, to, priority, enabled: true });
 const terminal = (id: string, reason = id) => ({
   id,
@@ -72,97 +122,57 @@ const run = async (graph: DecisionGraphV1, answers: Record<string, unknown>, ext
 };
 
 describe('configured System 1 execution', () => {
-  it('copies a custom graph across projects and exposes missing Tool repair through Agent inspection (CSOL-24)', async () => {
-    const sourcePath = mkdtempSync(join(tmpdir(), 'lilka-graph-source-'));
-    const targetPath = mkdtempSync(join(tmpdir(), 'lilka-graph-target-'));
-    execFileSync('git', ['init', '--quiet', sourcePath]);
-    execFileSync('git', ['init', '--quiet', targetPath]);
-    const { app } = await createTestApp([modules.projects, modules.agents, modules.models, modules.providers, modules.tools]);
-    try {
-      const projects = app.get(ProjectRouter);
-      const sourceProject = await projects.createProject({ name: 'Graph source', localFolderPath: sourcePath });
-      const targetProject = await projects.createProject({ name: 'Graph destination', localFolderPath: targetPath });
-      const provider = await app.get(CreateProviderUseCase).execute({ name: 'Copy graph provider', baseUrl: 'https://api.test.com' });
-      const model = await app.get(CreateModelUseCase).execute({ providerId: provider.id, name: 'Copy graph model', interactionKind: 'choice' });
-      const agents = app.get(AgentRouter);
-      const graph = base(
-        [
-          { id: 'check', kind: 'noul', prompt: 'Remember?', enabled: true, order: 0, threshold: 0.8 },
-          { id: 'remember', kind: 'tool', toolId: 'memory_write', argumentSource: 'fixed', arguments: {} },
-          terminal('done'),
-        ],
-        [edge('yes', 'check', 'match', 'remember'), edge('saved', 'remember', 'success', 'done')],
-      );
-      const source = await agents.createAgent({
-        name: 'Portable graph',
-        modelId: model.id,
-        scopeProjectId: sourceProject.id,
-        scopeType: 'project' as never,
-        decisionGraph: graph,
-      });
-      const copied = await agents.copyAgentToProject({ agentId: source.id, targetProjectId: targetProject.id });
-      expect(copied.decisionGraph).toEqual(graph);
-      expect((await agents.queryAgentById({ id: copied.id })).decisionGraph?.nodes.find((node) => node.id === 'check')).toMatchObject({
-        kind: 'noul',
-        prompt: 'Remember?',
-      });
-      const inspected = await agents.queryAgentEffectiveRuntime({ agentId: copied.id, projectId: targetProject.id });
-      expect(inspected.decisionGraph?.diagnostics).toContainEqual({
-        code: 'unavailable_tool_reference',
-        message: 'remember: Tool memory_write is unavailable in this Agent',
-      });
-      expect(inspected.operations[0]?.status).toBe('incompatible');
-    } finally {
-      await app.close();
-      rmSync(sourcePath, { recursive: true, force: true });
-      rmSync(targetPath, { recursive: true, force: true });
-    }
+  it('finishes on an unavailable Tool reference when the dormant runtime executes a custom graph (CSOL-24)', async () => {
+    // Phase B — CSOL-24 originally saved a legacy noul→tool graph through the Agent API and
+    // asserted the inspection `unavailable_tool_reference` diagnostic. Persistence/inspection of a
+    // top-level `tool` node is Phase D/E surface and no longer accepted under the Phase A schema.
+    // The dormant runtime equivalent is preserved here (route (a)): the engine executes the legacy
+    // graph directly and finishes on the unavailable Tool reference instead of running it.
+    const graph = base(
+      [
+        { id: 'check', kind: 'noul', prompt: 'Remember?', enabled: true, order: 0, threshold: 0.8 },
+        { id: 'remember', kind: 'tool', toolId: 'memory_write', argumentSource: 'fixed', arguments: {} },
+        terminal('done'),
+      ],
+      [edge('yes', 'check', 'match', 'remember'), edge('saved', 'remember', 'success', 'done')],
+    );
+    const { result, path } = await run(
+      graph,
+      { check: { type: 'noul', noul: 0.91 } },
+      { resolveTools: async () => ({}) },
+    );
+    // The graph references `memory_write`, which is not available to the Agent: the runtime must
+    // surface the unavailable reference rather than execute a missing Tool.
+    expect(result.providerMetadata?.terminal).toMatchObject({ code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE', toolName: 'memory_write' });
+    expect(path.some((step) => step.nodeId === 'remember' && step.effect === 'stop')).toBe(false);
   });
 
-  it('executes the graph saved through the Agent API and keeps the selected route after reload', async () => {
-    const { app } = await createTestApp([modules.agents, modules.models, modules.providers, modules.tools]);
-    try {
-      const provider = await app.get(CreateProviderUseCase).execute({
-        name: 'Graph execution provider',
-        baseUrl: 'https://api.test.com',
-      });
-      const model = await app.get(CreateModelUseCase).execute({
-        providerId: provider.id,
-        name: 'Graph execution model',
-        interactionKind: 'choice',
-      });
-      const router = app.get(AgentRouter);
-      const created = await router.createAgent({
-        name: 'Configured graph agent',
-        modelId: model.id,
-      });
-      const graph = base(
-        [
-          {
-            id: 'decide',
-            kind: 'choice',
-            prompt: 'Answer?',
-            enabled: true,
-            order: 0,
-            options: [{ id: 'yes', description: 'Yes' }],
-            sources: [],
-          },
-          terminal('done', 'via saved graph'),
-        ],
-        [edge('api-route', 'decide', 'yes', 'done')],
-      );
-      await router.updateAgent({ id: created.id, decisionGraph: graph, decisionEngineId: null });
-      const reloaded = await router.queryAgentById({ id: created.id });
-      expect(reloaded.decisionGraph).toEqual(graph);
-      const { result, path } = await run(reloaded.decisionGraph!, {
-        decide: { type: 'choice', choice: 'yes' },
-      });
-      expect(result.text).toBe('via saved graph');
-      expect(result.providerMetadata?.graphRevision).toBe(7);
-      expect(path.find((step) => step.kind === 'route')?.routeId).toBe('api-route');
-    } finally {
-      await app.close();
-    }
+  it('executes a configured single-question graph and keeps the selected route (dormant runtime)', async () => {
+    // Phase B — the dormant runtime executes an in-memory legacy graph directly through the
+    // engine (route (a)); the Agent API persistence round-trip is Phase D/E surface and no longer
+    // accepts a top-level `choice` node under the Phase A schema. Coverage of the runtime route
+    // selection + revision is preserved by feeding the graph straight to `engine.run`.
+    const graph = base(
+      [
+        {
+          id: 'decide',
+          kind: 'choice',
+          prompt: 'Answer?',
+          enabled: true,
+          order: 0,
+          options: [{ id: 'yes', description: 'Yes' }],
+          sources: [],
+        },
+        terminal('done', 'via saved graph'),
+      ],
+      [edge('api-route', 'decide', 'yes', 'done')],
+    );
+    const { result, path } = await run(graph, {
+      decide: { type: 'choice', choice: 'yes' },
+    });
+    expect(result.text).toBe('via saved graph');
+    expect(result.providerMetadata?.graphRevision).toBe(7);
+    expect(path.find((step) => step.kind === 'route')?.routeId).toBe('api-route');
   });
 
   it('routes a custom Choice answer to its configured terminal and records Engine and revision', async () => {
@@ -362,7 +372,7 @@ describe('configured System 1 execution', () => {
   });
 
   it('does not restore a removed preset route during execution', async () => {
-    const graph = createSystemOneGraphPreset();
+    const graph = legacyPreset();
     graph.edges = graph.edges.filter((route) => route.id !== 'choose_blocked');
     const { result } = await run(graph, {
       next_action: { type: 'choice', choice: 'blocked' },

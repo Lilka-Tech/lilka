@@ -174,7 +174,6 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const [backendKind, setBackendKind] = useState<'none' | 'model' | 'acp'>('none');
   const [selectedModelId, setSelectedModelId] = useState('');
   const [selectedAcpProviderId, setSelectedAcpProviderId] = useState('');
-  const [selectedDecisionEngineId, setSelectedDecisionEngineId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
@@ -187,12 +186,8 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
   const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
   const systemOneSelected = backendKind === 'model' && models.some((model) => model.id === selectedModelId && model.interactionKind === 'choice');
-  const enginesQuery = trpc.decisionEngineRouter.list.useQuery(
-    { projectId: scopeProjectId ?? '00000000-0000-4000-8000-000000000000' },
-    { enabled: systemOneSelected },
-  );
-  const engines = enginesQuery.data ?? [];
-  const effectiveEngineId = selectedDecisionEngineId || engines.find((engine) => engine.isDefault)?.id;
+  // NOTE(Phase G — Decision Card v2): System 1 agents are born with the embedded single-Decision
+  // preset (agent.decisionGraph) on the server; the Workshop Engine picker was removed in Phase D.
 
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
@@ -241,7 +236,6 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
       name: trimmedName,
       description: trimmedDescription,
       executionSequence,
-      ...(systemOneSelected && effectiveEngineId ? { decisionEngineId: effectiveEngineId } : {}),
       ...(scopeProjectId ? { scopeProjectId } : {}),
       ...(trimmedSystemPrompt ? { systemPrompt: trimmedSystemPrompt } : {}),
       ...(backendKind === 'model' ? { temperature: 0.7, topP: 0.95, frequencyPenalty: 0 } : {}),
@@ -401,25 +395,8 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
                 {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
               </span>
             ) : null}
-            {systemOneSelected ? (
-              <label style={fieldStyle}>
-                <span style={fieldLabelStyle}>{uiText('console.newAgent.engineSystem1')}</span>
-                <select
-                  className="lk-select lk-control-compact"
-                  value={effectiveEngineId ?? ''}
-                  onChange={(event) => setSelectedDecisionEngineId(event.target.value)}
-                  style={controlStyle}
-                >
-                  {engines.map((engine) => (
-                    <option key={engine.id} value={engine.id}>
-                      {engine.name}
-                      {engine.isDefault ? uiText('console.newAgent.engineDefaultSuffix') : ''}
-                    </option>
-                  ))}
-                </select>
-                <span>{uiText('console.newAgent.engineHelp')}</span>
-              </label>
-            ) : null}
+            {/* NOTE(Phase G — Decision Card v2): the System 1 Engine picker was removed. A System 1
+                agent is created with the embedded single-Decision preset and edited in its own editor. */}
           </div>
 
           {errorMessage && (

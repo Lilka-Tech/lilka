@@ -237,7 +237,7 @@ it('keeps portable graph questions and flags a missing destination Tool before e
   expect(created.decisionGraph).toEqual(graph);
   expect(created.decisionGraph).not.toBe(graph);
   expect(created.toolCallPermissions).toEqual([]);
-  expect(copied.decisionGraph?.nodes.map((node: any) => node.id)).toContain('next_action');
+  expect(copied.decisionGraph?.nodes.map((node: any) => node.id)).toContain('decision');
   const inspection = await new AgentRuntimeInspector().inspect({ projectId: targetProjectId, agent: copied });
   expect(inspection.decisionGraph?.diagnostics).toContainEqual({
     code: 'unavailable_tool_reference',
