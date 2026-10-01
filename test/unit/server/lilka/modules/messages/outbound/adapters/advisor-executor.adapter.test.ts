@@ -2,15 +2,10 @@ import { describe, expect, it } from 'bun:test';
 import { AdvisorExecutorAdapter } from '@/server/lilka/messages/outbound/adapters/advisor-executor.adapter';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-const mockAiPort = { getModelInstanceAsync: async () => ({}) } as any;
 const mockToolSetBuilder = { buildToolSet: async () => ({}) } as any;
-const mockProgressiveInstructions = {
-  queryToolInstructions: async () => '',
-  querySkillInstructions: async () => '',
-  queryMcpInstructions: async () => '',
-} as any;
+
 const mockCapabilityResolver = { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any;
-const mockGithubCopilot = { stream: async function* () {} } as any;
+
 const mockUserSettings = { defaultTimeout: 30000 } as any;
 
 const llmModel = { id: 'model-1', name: 'gpt', provider: { name: 'openai', apiKey: 'key' } };
@@ -31,15 +26,7 @@ function makeAdvisor(overrides: Record<string, unknown> = {}) {
 }
 
 function createAdapter(repo: any) {
-  return new AdvisorExecutorAdapter(
-    createPinoLoggerMock() as any,
-    mockAiPort,
-    mockToolSetBuilder,
-    mockProgressiveInstructions,
-    mockCapabilityResolver,
-    repo,
-    mockGithubCopilot,
-  );
+  return new AdvisorExecutorAdapter(createPinoLoggerMock() as any, mockToolSetBuilder, mockCapabilityResolver, repo);
 }
 
 async function drain(stream: AsyncGenerator<any, any, any>) {
@@ -62,7 +49,13 @@ describe('AdvisorExecutorAdapter guards', () => {
   it('errors when depth has reached MAX_DEPTH', async () => {
     const adapter = createAdapter({ findAgentById: async () => makeAdvisor() });
     const { events, result } = await drain(
-      adapter.consultAdvisorStream({ callerAgent: caller, advisorRef: { id: 'advisor-1' }, question: 'q', depth: 3, userSettings: mockUserSettings }),
+      adapter.consultAdvisorStream({
+        callerAgent: caller,
+        advisorRef: { id: 'advisor-1' },
+        question: 'q',
+        depth: 3,
+        userSettings: mockUserSettings,
+      }),
     );
     expect(events[0].type).toBe('advisor-error');
     expect(result.errorCode).toBe('ADVISOR_MAX_DEPTH');
@@ -75,7 +68,13 @@ describe('AdvisorExecutorAdapter guards', () => {
       },
     });
     const { result } = await drain(
-      adapter.consultAdvisorStream({ callerAgent: caller, advisorRef: { id: 'missing' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
+      adapter.consultAdvisorStream({
+        callerAgent: caller,
+        advisorRef: { id: 'missing' },
+        question: 'q',
+        depth: 1,
+        userSettings: mockUserSettings,
+      }),
     );
     expect(result.errorCode).toBe('ADVISOR_NOT_FOUND');
   });
@@ -84,7 +83,13 @@ describe('AdvisorExecutorAdapter guards', () => {
     const selfAdvisor = makeAdvisor({ id: 'caller-1' });
     const adapter = createAdapter({ findAgentById: async () => selfAdvisor });
     const { result } = await drain(
-      adapter.consultAdvisorStream({ callerAgent: caller, advisorRef: { id: 'caller-1' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
+      adapter.consultAdvisorStream({
+        callerAgent: caller,
+        advisorRef: { id: 'caller-1' },
+        question: 'q',
+        depth: 1,
+        userSettings: mockUserSettings,
+      }),
     );
     expect(result.errorCode).toBe('ADVISOR_SELF_CONSULT');
   });
@@ -93,7 +98,13 @@ describe('AdvisorExecutorAdapter guards', () => {
     const acpAdvisor = makeAdvisor({ model: null, resolvedExecutionSequence: [{ type: 'acp', id: 'acp-1', entity: {} }] });
     const adapter = createAdapter({ findAgentById: async () => acpAdvisor });
     const { result } = await drain(
-      adapter.consultAdvisorStream({ callerAgent: caller, advisorRef: { id: 'advisor-1' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
+      adapter.consultAdvisorStream({
+        callerAgent: caller,
+        advisorRef: { id: 'advisor-1' },
+        question: 'q',
+        depth: 1,
+        userSettings: mockUserSettings,
+      }),
     );
     expect(result.errorCode).toBe('ADVISOR_NOT_LLM');
   });
@@ -101,7 +112,13 @@ describe('AdvisorExecutorAdapter guards', () => {
   it('errors when the question is empty', async () => {
     const adapter = createAdapter({ findAgentById: async () => makeAdvisor() });
     const { result } = await drain(
-      adapter.consultAdvisorStream({ callerAgent: caller, advisorRef: { id: 'advisor-1' }, question: '   ', depth: 1, userSettings: mockUserSettings }),
+      adapter.consultAdvisorStream({
+        callerAgent: caller,
+        advisorRef: { id: 'advisor-1' },
+        question: '   ',
+        depth: 1,
+        userSettings: mockUserSettings,
+      }),
     );
     expect(result.errorCode).toBe('ADVISOR_EMPTY_QUESTION');
   });
@@ -111,7 +128,13 @@ describe('AdvisorExecutorAdapter guards', () => {
     const projectCaller = { id: 'caller-1', scopeProjectId: 'project-A' } as any;
     const adapter = createAdapter({ findAgentById: async () => foreignAdvisor });
     const { result } = await drain(
-      adapter.consultAdvisorStream({ callerAgent: projectCaller, advisorRef: { id: 'advisor-1' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
+      adapter.consultAdvisorStream({
+        callerAgent: projectCaller,
+        advisorRef: { id: 'advisor-1' },
+        question: 'q',
+        depth: 1,
+        userSettings: mockUserSettings,
+      }),
     );
     expect(result.errorCode).toBe('ADVISOR_OUT_OF_SCOPE');
   });
@@ -120,7 +143,13 @@ describe('AdvisorExecutorAdapter guards', () => {
     const projectCaller = { id: 'caller-1', scopeProjectId: 'project-A' } as any;
     const adapter = createAdapter({ findAgentById: async () => makeAdvisor({ scopeProjectId: null }) });
     const { result } = await drain(
-      adapter.consultAdvisorStream({ callerAgent: projectCaller, advisorRef: { id: 'advisor-1' }, question: 'q', depth: 1, userSettings: mockUserSettings }),
+      adapter.consultAdvisorStream({
+        callerAgent: projectCaller,
+        advisorRef: { id: 'advisor-1' },
+        question: 'q',
+        depth: 1,
+        userSettings: mockUserSettings,
+      }),
     );
     expect(result.errorCode).toBe('ADVISOR_OUT_OF_SCOPE');
   });
@@ -189,15 +218,9 @@ describe('AdvisorExecutorAdapter happy path', () => {
         return {};
       },
     };
-    const adapter = new AdvisorExecutorAdapter(
-      createPinoLoggerMock() as any,
-      mockAiPort,
-      toolSetBuilder as any,
-      mockProgressiveInstructions,
-      mockCapabilityResolver,
-      { findAgentById: async () => makeAdvisor({ scopeProjectId: 'owner-project' }) } as any,
-      mockGithubCopilot,
-    );
+    const adapter = new AdvisorExecutorAdapter(createPinoLoggerMock() as any, toolSetBuilder as any, mockCapabilityResolver, {
+      findAgentById: async () => makeAdvisor({ scopeProjectId: 'owner-project' }),
+    } as any);
     await (adapter as any).buildAdvisorTools(makeAdvisor(), { toolPermissions: [], skills: [] }, undefined, {
       projectId: 'active-project',
       conversationId: 'active-conversation',
@@ -208,5 +231,96 @@ describe('AdvisorExecutorAdapter happy path', () => {
     expect(seenOptions.subagentToolNames).toEqual([]);
     expect(seenOptions.advisorBindings).toEqual({});
     expect(seenOptions.maxDepth).toBe(3);
+  });
+});
+
+describe('Advisor shared Action Surface runtime', () => {
+  it('routes an ordinary advisor through AiContract with lazy authorized tools, output budget, usage and cancellation', async () => {
+    const { AiContract } = await import('@/server/lilka/messages/domain/contracts/ai.contract');
+    const { MemoryContextContract } = await import('@/server/lilka/messages/domain/contracts/memory-context.contract');
+    const { KnowledgeContextContract } = await import('@/server/lilka/messages/domain/contracts/knowledge-context.contract');
+    const { CognitiveContextSelectionContract } = await import('@/server/lilka/messages/domain/contracts/cognitive-context-selection.contract');
+    const { resolveAdvisorPolicy } = await import('@/server/shared/types/advisor-policy');
+    type Input = Parameters<AiContract['generateStream']>[0];
+    let request: Input | undefined;
+    let builds = 0;
+    const controller = new AbortController();
+    const child = makeAdvisor();
+    const policy = resolveAdvisorPolicy({ permissions: { toolNames: ['safe'] }, limits: { maxOutputTokens: 256 } } as never);
+    const binding = { kind: 'advisor', advisorAgentId: child.id, advisorPolicy: policy };
+    const caller = { id: 'caller', toolCallPermissions: [binding, { kind: 'tool', tool: { name: 'safe' } }] };
+    const capabilities = {
+      resolve: async (id: string) => ({
+        skills: id === caller.id ? [] : [{ id: 'private-skill', name: 'Private skill', description: 'not granted', files: [] }],
+        toolPermissions:
+          id === caller.id
+            ? caller.toolCallPermissions
+            : [
+                { kind: 'tool', tool: { name: 'safe' } },
+                { kind: 'tool', tool: { name: 'ungranted' } },
+              ],
+      }),
+    };
+    const runtime = {
+      generateStream: async function* (input: Input) {
+        request = input;
+        expect(builds).toBe(0);
+        await input.childExecution!.buildTools();
+        yield { type: 'text-delta' as const, text: 'bounded answer' };
+        return {
+          text: 'bounded answer',
+          streamParts: [],
+          finishReason: 'stop',
+          usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6 },
+        };
+      },
+    };
+    const moduleRef = {
+      get: (token: unknown) => {
+        if (token === AiContract) return runtime;
+        if (token === MemoryContextContract) return { buildContext: async () => ({}) };
+        if (token === KnowledgeContextContract) return { prepareContext: async () => ({ context: '', citations: [] }) };
+        if (token === CognitiveContextSelectionContract)
+          return { select: async (input: Input) => ({ memoryContext: input.memoryContext, knowledge: { context: '', citations: [] } }) };
+        throw new Error('Unexpected dependency');
+      },
+    };
+    const adapter = new AdvisorExecutorAdapter(
+      createPinoLoggerMock() as never,
+      {
+        buildToolSet: async (permissions: typeof caller.toolCallPermissions, options: Record<string, unknown>) => {
+          builds++;
+          expect(permissions.map((permission) => ('tool' in permission ? permission.tool.name : ''))).toEqual(['safe']);
+          expect(options.mcpUseMode).toBe('progressive');
+          expect(options.workspaceCwd).toBe('/allowed/workspace');
+          return { safe: {} };
+        },
+      } as never,
+      capabilities as never,
+      { findAgentById: async () => child } as never,
+      undefined,
+      moduleRef as never,
+    );
+    const { result } = await drain(
+      adapter.consultAdvisorStream({
+        callerAgent: caller as never,
+        advisorRef: { id: child.id },
+        question: 'inspect safely',
+        executionContext: { workspaceRoot: '/allowed/workspace' },
+        depth: 1,
+        userSettings: mockUserSettings,
+        abortSignal: controller.signal,
+      }),
+    );
+    expect(result.text).toBe('bounded answer');
+    expect(result.usage.totalTokens).toBe(6);
+    expect(builds).toBe(1);
+    expect(request!.childExecution!.maxOutputTokens).toBe(256);
+    expect(request!.childExecution!.delegation).toBe('runtime');
+    expect(request!.childExecution!.attachedSkills).toEqual([]);
+    expect(request!.context?.currentPath).toBe('/allowed/workspace');
+    expect(request!.abortSignal!.aborted).toBe(false);
+    controller.abort();
+    expect(request!.abortSignal!.aborted).toBe(true);
   });
 });

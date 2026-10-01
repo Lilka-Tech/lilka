@@ -1,6 +1,7 @@
 import { type CSSProperties, createContext, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ActionSurfaceDetails } from '@/client/lilka/components/molecules/ActionSurfaceDetails';
 import { AgentMsgPartsList } from '@/client/lilka/components/molecules/AgentMsg';
 import type { AgentMsgPart } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
 import {
@@ -17,6 +18,7 @@ import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/
 import { sortStepExecutions } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { parseActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
 import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
@@ -520,6 +522,19 @@ export function expandMessageStreamToTimelineItems(
     if (part.type === 'activity') {
       const occurredAt = new Date(cursor + 1);
       cursor = occurredAt.getTime();
+      if (part.activity.kind === 'action-surface') {
+        items.push({
+          id: `action-surface:${part.activity.id}`,
+          occurredAt,
+          order: 100_000 + index * 100 + partIndex,
+          stepId,
+          attemptHint,
+          kind: 'system',
+          title: `Action Surface · ${part.activity.payload.phase}`,
+          content: <ActionSurfaceDetails activity={part.activity} />,
+        });
+        continue;
+      }
       if (part.activity.kind === 'cognitive-operation') {
         if (events.some((event) => event.type === 'cognitive.operation' && event.payload?.eventId === part.activity.id)) continue;
         const event = { type: 'cognitive.operation', payload: part.activity.payload };
@@ -936,6 +951,20 @@ export function expandResponsePartBatches(
 
     flushPendingNarrative();
 
+    if (part.type === 'action-surface') {
+      const activity = parseActionSurfaceActivity(payload);
+      if (activity && !items.some((item) => item.id === `action-surface:${activity.id}`))
+        items.push({
+          id: `action-surface:${activity.id}`,
+          occurredAt,
+          order,
+          stepId,
+          kind: 'system',
+          title: `Action Surface · ${activity.payload.phase}`,
+          content: <ActionSurfaceDetails activity={activity} />,
+        });
+      continue;
+    }
     if (part.type === 'cognitive-operation') {
       const activity = parseCognitiveOperationActivity(payload);
       if (!activity || events.some((event) => event.type === 'cognitive.operation' && event.payload?.eventId === activity.id)) continue;

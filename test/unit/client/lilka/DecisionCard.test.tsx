@@ -198,6 +198,74 @@ it('reflects the decision route/plan ports in the orphan-and-unreachable flow va
   }
 });
 
+it('disables the "tool from question" source until a choice question offers authorized_tools, then keeps the toolRef schema-valid (Fix 1 / BUG 400)', async () => {
+  const browser = mountWindow();
+  const { DecisionGraphEditor } = await import('@/client/lilka/features/workshop/editors/agents/DecisionGraphEditor');
+  // A decision with a single tool plan but NO choice question offering authorized_tools:
+  // the choice question here drops the `authorized_tools` catalog, so `fromQuestion` is
+  // invalid (the schema rejects it with "toolRef question must offer authorized_tools").
+  const graph = decisionGraph({ toolPlans: [{ id: 'call', toolRef: { kind: 'fixed', toolId: 'fs.read' }, arguments: {} }], routes: [] });
+  (graph.nodes[0] as DecisionGraphDecisionNode).questions[0] = {
+    id: 'which_tool',
+    kind: 'choice',
+    prompt: 'Which tool?',
+    options: [{ id: 'a', description: 'A' }],
+    sources: [],
+  };
+  const { root, app, state } = renderEditor(graph);
+  const rerender = async () =>
+    act(async () =>
+      app.render(
+        <DecisionGraphEditor
+          graph={state.graph}
+          availableTools={['fs.read']}
+          onChange={(next) => {
+            state.graph = next;
+          }}
+        />,
+      ),
+    );
+  const toolSourceSelect = () => root.querySelector<HTMLSelectElement>(`select[aria-label="${uiText('decisionFlow.decisionPlanToolSource')}"]`)!;
+  const fromQuestionOption = () => [...toolSourceSelect().options].find((option) => option.value === 'fromQuestion')!;
+  try {
+    await rerender();
+    await act(async () => root.querySelector<HTMLButtonElement>('[aria-label="decision decide"]')!.click());
+
+    // (b) No valid question yet → the "tool from question" option is DISABLED with its hint.
+    expect(fromQuestionOption().disabled).toBe(true);
+    expect(root.textContent).toContain(uiText('decisionFlow.decisionToolFromQuestionDisabled'));
+
+    // Enable the `authorized_tools` catalog on the choice question so a valid target exists.
+    (state.graph.nodes[0] as DecisionGraphDecisionNode).questions[0] = {
+      id: 'which_tool',
+      kind: 'choice',
+      prompt: 'Which tool?',
+      options: [{ id: 'a', description: 'A' }],
+      sources: ['authorized_tools'],
+    };
+    await rerender();
+
+    // Option is now enabled — switch the tool source to "from question".
+    expect(fromQuestionOption().disabled).toBe(false);
+    await act(async () => {
+      const select = toolSourceSelect();
+      Object.getOwnPropertyDescriptor(browser.HTMLSelectElement.prototype, 'value')?.set?.call(select, 'fromQuestion');
+      select.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    await rerender();
+
+    // (c) Switching picks the FIRST valid question, and (Fix 1) the resulting toolRef is
+    // schema-valid — never the "toolRef question must offer authorized_tools" error.
+    const plan = (state.graph.nodes[0] as DecisionGraphDecisionNode).assembly?.toolPlans?.[0];
+    expect(plan?.toolRef).toEqual({ kind: 'fromQuestion', questionId: 'which_tool' });
+    expect(DecisionGraphV1Schema.safeParse(state.graph).success).toBe(true);
+  } finally {
+    await act(async () => app.unmount());
+    root.remove();
+    browser.happyDOM.abort();
+  }
+});
+
 it('renders a decision read-only in preview mode with its questions and assembly', async () => {
   const browser = mountWindow();
   const { DecisionGraphEditor } = await import('@/client/lilka/features/workshop/editors/agents/DecisionGraphEditor');

@@ -16,6 +16,7 @@ import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+import { ActionSurfaceDetails } from '@/client/lilka/components/molecules/ActionSurfaceDetails';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
 import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
@@ -707,6 +708,7 @@ function PartView({
 }
 
 function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart, { type: 'activity' }>['activity']; segmentKey: string }) {
+  if (activity.kind === 'action-surface') return <ActionSurfaceDetails activity={activity} />;
   if (activity.kind === 'cognitive-operation') return <CognitiveActivityPart activity={activity} />;
   const statusLabel =
     activity.status === 'running'

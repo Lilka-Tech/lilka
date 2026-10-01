@@ -9,9 +9,9 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
-import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import type {
   AttachedSkillMetadata,
@@ -25,7 +25,6 @@ import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.ty
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
-import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { AgentCapabilityResolverService, type ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
@@ -33,7 +32,6 @@ import { resolveEffectiveContextWindow } from '../../domain/services/context-win
 import { SubagentDialogueCoordinator } from '../../domain/services/subagent-dialogue-coordinator.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { childDeniedEngines, childRuntimeModel, childRuntimeTextStream, prepareChildContext, snapshotChildAgent } from './cognitive-child-stream';
-import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 type SubagentToolCallArgs = {
   prompt?: string;
@@ -106,11 +104,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
   constructor(
     @InjectPinoLogger(SubagentExecutorAdapter.name)
     private readonly logger: PinoLogger,
-    private readonly aiPort: AiPort,
     private readonly toolSetBuilder: ToolSetBuilderContract,
-    private readonly progressiveInstructionService: ProgressiveInstructionContract,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
-    private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     private readonly advisorExecutor: AdvisorExecutorContract,
     @Optional()
     private readonly dialogueCoordinator?: SubagentDialogueCoordinator,
@@ -282,9 +277,10 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       return name !== 'rename_current_conversation' || Boolean(conversationId);
     });
     return (await this.toolSetBuilder.buildToolSet(permissions, {
-      toolUseMode: parentAgent.toolUseMode,
-      skillUseMode: parentAgent.skillUseMode,
-      mcpUseMode: parentAgent.mcpUseMode,
+      toolUseMode: AgentCapabilityMode.DIRECT,
+      skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DISCOVERY,
+      workspaceCwd: executionContext?.workspaceRoot,
       toolExecutionMode: parentAgent.toolExecutionMode ?? ToolExecutionMode.SYNC,
       skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
       attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
@@ -400,20 +396,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
      */
     priorTurns?: Array<{ role: 'assistant' | 'user'; content: string }>,
   ) {
-    const resolvedCapabilities = await this.agentCapabilityResolver.resolve(parentAgent.id);
-    const _tools = await this.buildToolsForDepth(
-      parentAgent,
-      model,
-      userSettings,
-      depth,
-      role,
-      resolvedCapabilities,
-      memoryContext,
-      sessionContext,
-      guideContext,
-      abortSignal,
-      executionContext,
-    );
+    const resolvedCapabilities = await this.agentCapabilityResolver.resolve(parentAgent.id, executionContext?.projectId as UUID | undefined);
 
     {
       const moduleRef = this.moduleRef;
@@ -437,6 +420,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             agent: child,
             model: childRuntimeModel(child, model),
             userSettings,
+            context: executionContext?.workspaceRoot ? { currentPath: executionContext.workspaceRoot } : undefined,
             parsedPrompt: [{ type: 'text', text: latest.content }],
             history: history as never[],
             memoryContext: context.memoryContext,
@@ -460,6 +444,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
               policySource: 'inherit_snapshot',
               delegation: 'caller',
               ancestorDeniedEngines: executionContext?.ancestorDeniedEngines ?? [],
+              attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
               buildTools: async () =>
                 this.buildToolsForDepth(
                   child,

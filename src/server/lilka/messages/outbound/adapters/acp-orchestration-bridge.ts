@@ -1,41 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
-import { buildSendTaskRouteCatalog, type SendTaskRouteCatalogEntry, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
+import type { ActionSurfaceConfig, ActionSurfaceTraceEvent } from '@/server/shared/types/action-surface';
+import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
+import { ActionSurfaceRuntime } from '../../domain/action-surface/action-surface-runtime';
+import { buildSendTaskRouteCatalog, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
+import { AcpActionSurfaceSession } from './acp-action-surface-session';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
+import type { AcpOrchestrationIntent, AcpOrchestrationSession } from './acp-orchestration.types';
+import { AcpOrchestrationActionProvider } from './acp-orchestration-action-provider';
 
-export type AcpOrchestrationIntent =
-  | { toolName: 'send_task'; input: { instruction: string; targetStepId?: string | null; label?: string | null } }
-  | {
-      toolName: 'post_task_comment';
-      input: {
-        body: string;
-        evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
-      };
-    }
-  | {
-      toolName: 'list_task_comments';
-      input: {
-        stepId?: string;
-        attempt?: number;
-        cursor?: string;
-        limit?: number;
-      };
-    };
+export type { AcpOrchestrationIntent, AcpOrchestrationSession } from './acp-orchestration.types';
 
 type RecordedAcpOrchestrationIntent = AcpOrchestrationIntent & { result: unknown };
-
-export type AcpOrchestrationSession = {
-  collaborationProtocolVersion?: number;
-  terminalStep: boolean;
-  completionMode?: AgencyCompletionMode;
-  finalStepId?: string | null;
-  failStepId?: string | null;
-  allowedNextStepIds?: string[];
-  stepCatalog?: SendTaskRouteCatalogEntry[];
-  postTaskComment(input: Extract<AcpOrchestrationIntent, { toolName: 'post_task_comment' }>['input']): Promise<unknown>;
-  listTaskComments(input: Extract<AcpOrchestrationIntent, { toolName: 'list_task_comments' }>['input']): Promise<unknown>;
-};
 
 export type AcpOrchestrationMcpConfig = {
   type: 'stdio';
@@ -54,11 +30,45 @@ export class AcpOrchestrationBridge {
   private readonly token = randomUUID();
   private readonly intents: RecordedAcpOrchestrationIntent[] = [];
   private server: Server | null = null;
+  private readonly actionSession: AcpActionSurfaceSession;
 
   constructor(
     private readonly session: AcpOrchestrationSession,
-    private readonly hooks?: { onExecuteStart?: () => void; onExecuteEnd?: () => void },
-  ) {}
+    private readonly hooks?: {
+      onExecuteStart?: () => void;
+      onExecuteEnd?: () => void;
+      onTrace?: (event: ActionSurfaceTraceEvent) => void | Promise<void>;
+      config?: Partial<ActionSurfaceConfig> | null;
+    },
+  ) {
+    const provider = new AcpOrchestrationActionProvider(session);
+    const runtime = new ActionSurfaceRuntime({
+      system: 'system2',
+      userMessages: ['Coordinate the current task'],
+      providers: [provider],
+      config: { ...hooks?.config, enabledProviders: ['orchestration'] },
+      resolveTools: async () =>
+        Object.fromEntries(
+          ['send_task', 'post_task_comment', 'list_task_comments'].map((toolName) => [
+            toolName,
+            {
+              inputSchema: { type: 'object' },
+              execute: async (input: Record<string, unknown>) => {
+                this.hooks?.onExecuteStart?.();
+                try {
+                  const recorded = await this.parseIntent({ toolName, input });
+                  this.intents.push(recorded);
+                  return recorded.result;
+                } finally {
+                  this.hooks?.onExecuteEnd?.();
+                }
+              },
+            },
+          ]),
+        ) as DomainToolSet,
+    });
+    this.actionSession = new AcpActionSurfaceSession(runtime, hooks?.onTrace, hooks?.config?.maxSteps);
+  }
 
   async open(): Promise<AcpOrchestrationMcpConfig> {
     if (this.server) throw new Error('ACP orchestration bridge is already open');
@@ -96,20 +106,26 @@ export class AcpOrchestrationBridge {
   }
 
   private async handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    if (request.method !== 'POST' || request.url !== '/intent' || request.headers.authorization !== `Bearer ${this.token}`) {
-      this.respond(response, 404, { error: 'Not found' });
+    if (request.headers.authorization !== `Bearer ${this.token}`) {
+      this.respond(response, 401, { error: 'Unauthorized' });
       return;
     }
     try {
-      const raw = await this.readBody(request);
-      this.hooks?.onExecuteStart?.();
-      const recorded = await this.parseIntent(JSON.parse(raw));
-      this.intents.push(recorded);
-      this.respond(response, 200, { accepted: true, result: recorded.result });
+      if (request.method === 'GET' && request.url === '/tools') {
+        this.respond(response, 200, { tools: await this.actionSession.tools() });
+        return;
+      }
+      if (request.method !== 'POST' || request.url !== '/intent') {
+        this.respond(response, 404, { error: 'Not found' });
+        return;
+      }
+      const parsed = JSON.parse(await this.readBody(request)) as { name?: unknown; arguments?: unknown };
+      if (typeof parsed.name !== 'string' || !parsed.arguments || typeof parsed.arguments !== 'object' || Array.isArray(parsed.arguments))
+        throw new Error('ACTION_CHOICE_REQUIRED');
+      const result = await this.actionSession.submit(parsed.name, parsed.arguments as Record<string, unknown>);
+      this.respond(response, 200, { accepted: true, result });
     } catch (error) {
       this.respond(response, 400, { error: error instanceof Error ? error.message : String(error) });
-    } finally {
-      this.hooks?.onExecuteEnd?.();
     }
   }
 

@@ -44,12 +44,10 @@ function buildAdapter(options: { advisor?: any; captureToolOptions?: (o: any) =>
     },
   } as any;
   const capabilityResolver = { resolve: async () => ({ toolPermissions: advisor.toolCallPermissions ?? [], skills: [] }) } as any;
-  const progressive = { queryToolInstructions: async () => '', querySkillInstructions: async () => '', queryMcpInstructions: async () => '' } as any;
-  const aiPort = { getModelInstanceAsync: async () => ({}) } as any;
-  const githubCopilot = { stream: async function* () {} } as any;
+
   const logger = { info: () => {}, warn: () => {}, debug: () => {}, error: () => {} } as any;
 
-  const adapter = new AdvisorExecutorAdapter(logger, aiPort, toolSetBuilder, progressive, capabilityResolver, agentRepository, githubCopilot);
+  const adapter = new AdvisorExecutorAdapter(logger, toolSetBuilder, capabilityResolver, agentRepository);
   // Deterministic advisor turn: no real provider call.
   (adapter as any).startStream = async () => ({
     fullStream: (async function* () {
@@ -127,7 +125,9 @@ describe('ask_advisor consultation (integration)', () => {
   });
 
   it('blocks consulting an ACP-only advisor with no Lilka model', async () => {
-    const adapter = buildAdapter({ advisor: advisorAgent({ model: null, resolvedExecutionSequence: [{ type: 'acp', id: 'acp-1', entity: {} }] }) });
+    const adapter = buildAdapter({
+      advisor: advisorAgent({ model: null, resolvedExecutionSequence: [{ type: 'acp', id: 'acp-1', entity: {} }] }),
+    });
     const { result } = await collect(
       adapter.consultAdvisorStream({
         callerAgent: { id: 'caller' } as any,

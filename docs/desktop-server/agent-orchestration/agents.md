@@ -2,7 +2,7 @@
 
 ## 1. Propósito
 
-Define e persiste **agentes de IA** — entidades com prompt, seleção de Engine, modos de capacidade (tools/skills/MCPs em `direct` ou `discovery`), permissões e bindings opcionais a Knowledge Labs. Hooks de Agent configuram extensões no ciclo de vida comum.
+Define e persiste **agentes de IA** — entidades com prompt, seleção de Engine, Action Surface e descoberta de capacidades (tools/skills/MCPs), permissões e bindings opcionais a Knowledge Labs. Hooks de Agent configuram extensões no ciclo de vida comum.
 
 ## 2. Entidades principais
 
@@ -10,7 +10,8 @@ Define e persiste **agentes de IA** — entidades com prompt, seleção de Engin
 
 - Identidade: `id`, `name`, `description`, `type` (`INTERNAL`, `ACP`, `SYSTEM`, etc.)
 - Comportamento: `systemPrompt`; a seleção de Engine e os Hooks autorizados governam a execução. `executionSequence`, `contextStrategy` e `toolExecutionMode` permanecem como dados legados para migração.
-- Capacidades: `toolUseMode`, `skillUseMode`, `mcpUseMode` (`AgentCapabilityMode`)
+- Action Surface: `actionSurface` persiste providers habilitados, máximo de ações/passos e timeout de discovery. Valor `null` usa defaults explícitos mostrados no editor.
+- Capacidades: permissões de tools, skills e MCPs continuam sendo a autoridade de acesso. Discovery é obrigatório; os antigos `toolUseMode`, `skillUseMode`, `mcpUseMode` permanecem para compatibilidade de configuração/transporte.
 - Contexto: ações de Hook selecionam instruções, Knowledge e memória; os antigos flags de injeção permanecem apenas para migração.
 - ACP: `acpCommand`, `acpArgs`, `acpEnv`, `acpOptions`, relação `acpProvider`
 - Relações: `model`, `toolCallPermissions`, skills (M:N), `knowledgeLabBindings`
@@ -32,7 +33,7 @@ Define e persiste **agentes de IA** — entidades com prompt, seleção de Engin
 ## 4. Fluxos de execução
 
 1. **CRUD no Workshop/Console** — cliente chama mutations; use-cases validam conflitos de nome e escopo de projeto.
-2. **Execução em chat** — `MessagesModule` resolve agente via `AgentContract`, monta tool set conforme modos de capacidade e `toolCallPermissions`.
+2. **Execução em chat** — `MessagesModule` resolve agente via `AgentContract`, resolve executores conforme `toolCallPermissions`, configura os providers e executa o ciclo observar → descobrir → surface → choice → executar. System 2 pode gerar campos declarados após escolher a ação.
 3. **Copy cross-project** — `CopyAgentToProjectUseCase` copia comportamento e permissões, remapeia IDs de tools/MCPs locais e reseta campos project-owned.
 4. **Hooks** — ações de Agent usam a configuração validada do escopo e o Engine do Agent selecionado.
 

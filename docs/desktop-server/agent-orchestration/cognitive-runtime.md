@@ -1,15 +1,13 @@
 # Cognitive runtime
 
-O runtime de decisões fechado foi substituído por Hooks configuráveis em `src/server/lilka/hooks`. O plano efetivo é resolvido pela precedência User → Project → Agent e cada Action continua sujeita às capabilities, permissões e schemas atuais.
+O ciclo dos engines Lilka usa a [Action Surface](./action-surface.md): observation → discovery obrigatório → ações limitadas → choice → generate somente no System 2, quando declarado → execução → nova observation.
 
-- `system_2_only`: o modelo generativo controla o loop, sem System 1.
-- `system_1_first`: System 1 escolhe ações válidas; cognição aberta executa uma etapa no modelo generativo e retorna o controle.
-- `system_2_first`: o modelo generativo controla o loop; System 1 pode selecionar a primeira ação como coprocessador.
+System 1 executa ações totalmente materializadas. System 2 usa o mesmo conjunto e produz apenas campos geráveis de uma ação já selecionada. Providers conhecem seu domínio; o core e o decision engine permanecem agnósticos. Não existe fallback para tool calling livre nem outro primitive de decisão concorrente.
 
-Sem backend de decisão, o comportamento tradicional permanece. `decisionMode` controla participação (`none`, `shadow`, `authority`); System 1 First precisa de backend habilitado e autoridade para controlar decisões. ACP e Copilot possuem loops externos e informam fallback efetivo quando não suportam o controle solicitado.
+Hooks configuráveis continuam em `src/server/lilka/hooks`. O plano efetivo é resolvido pela precedência User → Project → Agent. Cada ação permanece sujeita às capabilities, permissões, schemas e hooks atuais; habilitar um provider não amplia essas permissões.
 
-`DecisionModelContract` isola implementações como Jev. O runtime materializa somente candidatos atuais e revalida permissões e schemas antes dos efeitos. Timeout, erro, baixa confiança e decisões stale retornam ao modelo configurado no Agent. O fan-out especulativo permanece no backend.
+Configurações antigas de cognitive mode, delivery DIRECT/DISCOVERY e grafos de decisão permanecem somente onde necessárias à leitura/migração. O editor explica incompatibilidades e exige restauração explícita para grafos personalizados que não usam choice. Presets históricos exatos recebem migração idempotente.
 
-Configuração: Console → Agents → Config → Agent Hooks, ou Project → Harness → Hooks para o escopo do projeto. As configurações legadas permanecem somente como entrada de migração; não existe uma segunda superfície de execução.
+ACP recebe capabilities Lilka pelo transporte de Action Surface. Capacidades que pertencem internamente a um engine ACP externo permanecem controladas por ele; essa diferença aparece na configuração do Agent.
 
-Enquanto a migração aceita dados antigos, `bun run test:cognitive-runtime:smoke` valida offline a leitura compatível de `system_2_only`, `system_1_first` e `system_2_first`; esses valores não são opções da nova UI.
+Configuração: Agent Runtime → Action Surface. Inspeção: atividades de execução → Action Surface. Providers, limites e permissões efetivas são visíveis ao usuário; eventos e resultados permanecem persistidos no fluxo normal de execução.

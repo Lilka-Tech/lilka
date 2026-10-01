@@ -7,7 +7,6 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('SubagentExecutorAdapter', () => {
-  const mockAiPort = { getModelInstance: () => ({}) } as any;
   const mockToolSetBuilder = {
     buildToolSet: () => ({}),
   } as any;
@@ -19,10 +18,6 @@ describe('SubagentExecutorAdapter', () => {
     defaultFrequencyPenalty: 0,
     defaultTimeout: 30000,
   } as any;
-  const mockProgressiveInstructions = {
-    queryToolInstructions: async () => 'progressive tool instructions',
-    querySkillInstructions: async () => 'progressive skill instructions',
-  } as any;
 
   const mockBindingResolver = {
     resolve: async () => ({
@@ -32,8 +27,6 @@ describe('SubagentExecutorAdapter', () => {
     }),
   } as any;
 
-  const mockGithubCopilotStream = { stream: async function* () {} } as any;
-
   const mockAdvisorExecutor = {
     // biome-ignore lint/correctness/useYield: fixture returns without emitting.
     consultAdvisorStream: async function* () {
@@ -41,16 +34,7 @@ describe('SubagentExecutorAdapter', () => {
     },
   } as any;
 
-  const createService = () =>
-    new SubagentExecutorAdapter(
-      createPinoLoggerMock() as any,
-      mockAiPort,
-      mockToolSetBuilder,
-      mockProgressiveInstructions,
-      mockBindingResolver,
-      mockGithubCopilotStream,
-      mockAdvisorExecutor,
-    );
+  const createService = () => new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockToolSetBuilder, mockBindingResolver, mockAdvisorExecutor);
 
   it('keeps objective, task order and active execution scope when starting a team leader', async () => {
     const service = createService();
@@ -92,7 +76,7 @@ describe('SubagentExecutorAdapter', () => {
         return {};
       },
     };
-    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, builder as any, mockProgressiveInstructions, mockBindingResolver);
+    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, builder as any, mockBindingResolver);
     await (service as any).buildToolsForDepth(
       { id: 'parent', scopeProjectId: 'owner-project' },
       {},
@@ -118,7 +102,7 @@ describe('SubagentExecutorAdapter', () => {
         return {};
       },
     };
-    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, builder as any, mockProgressiveInstructions, mockBindingResolver);
+    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, builder as any, mockBindingResolver);
     await (service as any).buildToolsForDepth(
       { id: 'parent', scopeProjectId: 'owner-project' },
       {},
@@ -143,8 +127,10 @@ describe('SubagentExecutorAdapter', () => {
         return {};
       },
     };
-    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockAiPort, builder as any, mockProgressiveInstructions, mockBindingResolver);
-    const permissions = ['search_conversations', 'read_conversation_messages', 'rename_current_conversation', 'other_tool'].map((name) => ({ tool: { name } }));
+    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, builder as any, mockBindingResolver);
+    const permissions = ['search_conversations', 'read_conversation_messages', 'rename_current_conversation', 'other_tool'].map((name) => ({
+      tool: { name },
+    }));
     await (service as any).buildToolsForDepth(
       { id: 'parent' },
       {},
@@ -191,7 +177,13 @@ describe('SubagentExecutorAdapter', () => {
     const context = { projectId: 'active-project', conversationId: 'active-conversation' };
     const discovery = (service as any).buildSubagentDiscovery({ id: 'parent' }, {}, mockUserSettings, 1, undefined, undefined, undefined, undefined, context);
     for (const name of ['spawn_subagent', 'spawn_subagent_team']) {
-      const args = { prompt: 'read history', systemPrompt: 'scoped', objective: 'history', suggestedTasks: ['read'], leaderSystemPrompt: 'scoped' };
+      const args = {
+        prompt: 'read history',
+        systemPrompt: 'scoped',
+        objective: 'history',
+        suggestedTasks: ['read'],
+        leaderSystemPrompt: 'scoped',
+      };
       await discovery.executeSubagent(name, args);
       const stream = (service as any).handleSubagentToolCall(name, args, {}, {}, mockUserSettings, 'child', 1, undefined, context);
       for await (const _event of stream) {
@@ -226,15 +218,7 @@ describe('SubagentExecutorAdapter', () => {
         return { text: 'final advice', usage: { totalTokens: 3 } };
       },
     };
-    const service = new SubagentExecutorAdapter(
-      createPinoLoggerMock() as any,
-      mockAiPort,
-      mockToolSetBuilder,
-      mockProgressiveInstructions,
-      mockBindingResolver,
-      mockGithubCopilotStream,
-      advisorExecutor as any,
-    );
+    const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockToolSetBuilder, mockBindingResolver, advisorExecutor as any);
     const result = {
       fullStream: (async function* () {
         yield { type: 'tool-call', toolCallId: 'a', toolName: 'ask_advisor', input: { advisorId: 'advisor-9', question: 'help' } };
@@ -265,7 +249,12 @@ describe('SubagentExecutorAdapter', () => {
       const result = {
         fullStream: (async function* () {
           yield { type: 'text-delta', text: 'thinking... ' };
-          yield { type: 'tool-call', toolCallId: 'p', toolName: 'ask_parent', input: { question: 'Which DB?', context: 'weighing options' } };
+          yield {
+            type: 'tool-call',
+            toolCallId: 'p',
+            toolName: 'ask_parent',
+            input: { question: 'Which DB?', context: 'weighing options' },
+          };
         })(),
       };
       const events: any[] = [];
@@ -317,11 +306,8 @@ describe('SubagentExecutorAdapter', () => {
       };
       const service = new SubagentExecutorAdapter(
         createPinoLoggerMock() as any,
-        mockAiPort,
         mockToolSetBuilder,
-        mockProgressiveInstructions,
         mockBindingResolver,
-        mockGithubCopilotStream,
         mockAdvisorExecutor,
         coordinator as any,
       );
@@ -356,15 +342,15 @@ describe('SubagentExecutorAdapter', () => {
 
     it('resolveParentAnswer returns a graceful message when the parent cancels the question', async () => {
       const coordinator = {
-        enqueueQuestionWithId: (input: any) => ({ questionId: input.questionId, promise: Promise.resolve({ status: 'cancelled', reason: 'cancelled' }) }),
+        enqueueQuestionWithId: (input: any) => ({
+          questionId: input.questionId,
+          promise: Promise.resolve({ status: 'cancelled', reason: 'cancelled' }),
+        }),
       };
       const service = new SubagentExecutorAdapter(
         createPinoLoggerMock() as any,
-        mockAiPort,
         mockToolSetBuilder,
-        mockProgressiveInstructions,
         mockBindingResolver,
-        mockGithubCopilotStream,
         mockAdvisorExecutor,
         coordinator as any,
       );
@@ -464,16 +450,7 @@ describe('SubagentExecutorAdapter', () => {
       coordinator: SubagentDialogueCoordinator,
       router: (role: string, priorTurns: any[] | undefined, prompt: string) => AsyncIterable<any>,
     ) => {
-      const service = new SubagentExecutorAdapter(
-        createPinoLoggerMock() as any,
-        mockAiPort,
-        mockToolSetBuilder,
-        mockProgressiveInstructions,
-        mockBindingResolver,
-        mockGithubCopilotStream,
-        mockAdvisorExecutor,
-        coordinator,
-      );
+      const service = new SubagentExecutorAdapter(createPinoLoggerMock() as any, mockToolSetBuilder, mockBindingResolver, mockAdvisorExecutor, coordinator);
       (service as any).startStream = async (
         _model: any,
         _systemPrompt: string,

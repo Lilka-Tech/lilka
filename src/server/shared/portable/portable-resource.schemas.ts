@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { AcpProviderRequirementSchema, BuiltinToolRequirementSchema, PortableModelRequirementSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { PortableConversationProcessingPolicySchema } from './conversation-processing.schema';
@@ -69,6 +70,7 @@ export const PortableAgentConfigSchema = z
     agentType: z.enum(AgentType).optional(),
     executionSequence: z.array(JsonValueSchema).default([]),
     decisionGraph: DecisionGraphV1Schema.nullable().optional(),
+    actionSurface: ActionSurfaceConfigSchema.nullable().optional(),
     generation: z
       .object({
         temperature: z.number().nullable().optional(),

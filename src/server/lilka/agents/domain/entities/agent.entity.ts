@@ -9,6 +9,7 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { type ActionSurfaceConfig, ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { type AgentDefaultResponse, AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
@@ -59,6 +60,9 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'simple-json', nullable: true }, DecisionGraphV1Schema.nullable().optional())
   decisionGraph?: DecisionGraphV1 | null;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, ActionSurfaceConfigSchema.nullable().optional())
+  actionSurface?: ActionSurfaceConfig | null;
 
   @ZodColumn({ nullable: true }, NullableStringSchema)
   acpCommand?: string | null;

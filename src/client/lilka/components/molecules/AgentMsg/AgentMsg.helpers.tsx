@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Components } from 'react-markdown';
-
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+import type { ActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
 import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 
@@ -38,7 +38,7 @@ export interface AgentMsgCompactionActivity {
   fallbackUsed?: boolean;
   error?: string;
 }
-export type AgentMsgActivity = AgentMsgCompactionActivity | CognitiveOperationActivity;
+export type AgentMsgActivity = AgentMsgCompactionActivity | CognitiveOperationActivity | ActionSurfaceActivity;
 
 export type AgentMsgPart =
   | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }

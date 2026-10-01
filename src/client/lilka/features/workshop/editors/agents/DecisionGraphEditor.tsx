@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import './decision-graph.css';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -13,7 +13,7 @@ import type {
   DecisionGraphToolPlan,
   DecisionGraphV1,
 } from '@/server/shared/types/decision-graph';
-import { decisionQuestionPorts, groupMemberPorts } from '@/server/shared/types/decision-graph';
+import { DECISION_QUESTION_SOURCE_KINDS, DEFAULT_CHOICE_QUESTION_SOURCES, decisionQuestionPorts, groupMemberPorts } from '@/server/shared/types/decision-graph';
 
 type Props = {
   graph: DecisionGraphV1;
@@ -21,6 +21,10 @@ type Props = {
   errors?: string[];
   preview?: boolean;
   availableTools?: string[];
+  /** Agent runtime: one fixed decision + terminals — no add-step toolbar or flow summary strip. */
+  agentRuntime?: boolean;
+  /** Replaces the graph with the shipped default engine (runtime only). */
+  onResetToDefault?: () => void;
 };
 
 type QuestionNode = Extract<DecisionGraphNode, { kind: 'choice' | 'noul' | 'score' }>;
@@ -28,6 +32,43 @@ type ChoiceNode = Extract<DecisionGraphNode, { kind: 'choice' }>;
 type ScoreNode = Extract<DecisionGraphNode, { kind: 'score' }>;
 type GroupNode = Extract<DecisionGraphNode, { kind: 'group' }>;
 type DecisionNode = DecisionGraphDecisionNode;
+
+function InlineInfoTip({ label }: { label: string }) {
+  return (
+    <button type="button" className="lk-inline-info-tip" aria-label={label} onClick={(event) => event.stopPropagation()}>
+      <Icon name="Info" size="sm" />
+      <span className="lk-inline-info-tip__panel" role="tooltip">
+        {label}
+      </span>
+    </button>
+  );
+}
+
+function SectionDivider({ label }: { label: string }) {
+  return (
+    <div className="lk-section-divider" role="presentation">
+      <span className="lk-section-divider__line" aria-hidden="true" />
+      <span className="lk-section-divider__label">{label}</span>
+      <span className="lk-section-divider__line" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** Runtime section shell — matches agent Capabilities cards (Ferramentas / Skills). */
+function RuntimeSectionCard({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="lk-runtime-section-card" aria-label={title}>
+      <header className="lk-runtime-section-card__head">
+        <div className="lk-runtime-section-card__heading">
+          <h2 className="lk-runtime-section-card__title">{title}</h2>
+          {subtitle ? <p className="lk-runtime-section-card__subtitle">{subtitle}</p> : null}
+        </div>
+        {actions}
+      </header>
+      <div className="lk-runtime-section-card__body">{children}</div>
+    </section>
+  );
+}
 type ToolNode = Extract<DecisionGraphNode, { kind: 'tool' }>;
 
 const isQuestion = (node: DecisionGraphNode): node is QuestionNode => node.kind === 'choice' || node.kind === 'noul' || node.kind === 'score';
@@ -238,9 +279,9 @@ function answerVariations(node: DecisionGraphNode): AnswerVariation[] {
           tag: uiText('decisionFlow.decisionPlanTag'),
         },
       ]),
-      // No routes → group-like composite per-question ports (migration path), so every
+      // No assembly → group-like composite per-question ports (migration path), so every
       // answer stays routable exactly like the schema's validDecisionPort allows.
-      ...(routes.length === 0
+      ...(routes.length === 0 && plans.length === 0
         ? node.questions.flatMap((question) =>
             decisionQuestionPorts(question).map((port) => ({
               port: `${question.id}:${port}`,
@@ -342,7 +383,7 @@ const newNode = (kind: 'decision' | 'terminal'): DecisionGraphNode => {
       kind,
       enabled: true,
       order: 0,
-      questions: [{ id: 'q1', kind: 'noul', prompt: 'Is this true?', threshold: 0.8 }],
+      questions: [{ id: 'q1', kind: 'choice', prompt: 'Choose the next available action.', options: [], sources: ['authorized_tools'] }],
     };
   return { id, kind, result: 'completed' };
 };
@@ -351,16 +392,29 @@ const newNode = (kind: 'decision' | 'terminal'): DecisionGraphNode => {
  * One editable graph. The single-Decision authoring model (Phase G) means the graph holds
  * exactly one `decision` (the step) plus `terminal` end states; the toolbar only adds those.
  */
-export function DecisionGraphEditor({ graph, onChange, errors = [], preview = false, availableTools }: Props) {
+export function DecisionGraphEditor({ graph, onChange, errors = [], preview = false, availableTools, agentRuntime = false, onResetToDefault }: Props) {
+  const terminalCount = graph.nodes.filter((node) => node.kind === 'terminal').length;
+  const canRemoveNode = (node: DecisionGraphNode) => {
+    if (!agentRuntime || preview) return !preview;
+    if (node.kind === 'decision') return false;
+    if (node.kind === 'terminal' && terminalCount <= 1) return false;
+    return true;
+  };
   const destinationName = (id: string) => {
     const destination = graph.nodes.find((node) => node.id === id);
     return destination ? `${KIND_BADGE[destination.kind]} · ${destination.id}` : id;
   };
   const bump = (patch: Partial<DecisionGraphV1>) => onChange({ ...graph, revision: graph.revision + 1, ...patch });
-  const updateNode = (node: DecisionGraphNode) =>
+  const updateNode = (node: DecisionGraphNode) => {
+    if (node.kind === 'decision') {
+      const next = applyDecisionNodeUpdate(graph, node);
+      bump(agentRuntime ? reconcileRuntimeLoopEdges(next, node) : next);
+      return;
+    }
     bump({
       nodes: graph.nodes.map((item) => (item.id === node.id ? node : item)),
     });
+  };
   const removeNode = (id: string) =>
     bump({
       entryNodeId: graph.entryNodeId === id ? null : graph.entryNodeId,
@@ -417,22 +471,12 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
   // A "visual group" exists once any question node carries a groupId; it only
   // changes layout — never the number of provider calls (one call per node).
   const hasGroups = graph.nodes.some((node) => isQuestion(node) && Boolean(node.groupId));
-  // Decision Card v2 (Phase G) — the model holds exactly ONE decision, so "Add decision" is
-  // disabled once one exists. New agents are born with the single-Decision preset already.
   const hasDecision = graph.nodes.some((node) => node.kind === 'decision');
 
   // Every node's card is rendered directly (no step selection). Selecting
   return (
     <section className="lk-decision-graph" aria-label={uiText('decisionFlow.diagram')}>
-      <header>
-        <h3>{uiText('decisionFlow.stepsHeading')}</h3>
-        <p>{uiText('decisionFlow.stepsHelp')}</p>
-      </header>
-      {!preview && (
-        // Decision Card v2 (Phase G) — the authored graph is a SINGLE `decision` (the step)
-        // plus one or more `terminal` end states. The toolbar exposes only those two actions:
-        // "Add decision" (disabled once a decision exists — the model holds exactly one) and
-        // "Add terminal". choice/noul/score survive ONLY as question TYPES inside the decision.
+      {!preview && !agentRuntime && (
         <div role="toolbar" aria-label={uiText('decisionFlow.addStep')}>
           <button
             type="button"
@@ -473,25 +517,27 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
         <p className="lk-decision-graph__empty">{uiText('decisionFlow.emptyCta')}</p>
       ) : (
         <>
-          <div
-            className="lk-decision-graph__problems"
-            role="status"
-            data-clean={orphanCount === 0 && unreachableCount === 0 ? true : undefined}
-            aria-label={uiText('decisionFlow.problemsLabel')}
-          >
-            {orphanCount === 0 && unreachableCount === 0 ? (
-              <span className="lk-decision-graph__problems-ok">{uiText('decisionFlow.problemsNone')}</span>
-            ) : (
-              <span className="lk-decision-graph__problems-warn">
-                ⚠{' '}
-                {uiText('decisionFlow.problemsSummary', {
-                  orphans: orphanCount,
-                  unreachable: unreachableCount,
-                })}
-              </span>
-            )}
-            <span className="lk-decision-graph__problems-terminal">{uiText('decisionFlow.terminalCutsHint')}</span>
-          </div>
+          {!agentRuntime ? (
+            <div
+              className="lk-decision-graph__problems"
+              role="status"
+              data-clean={orphanCount === 0 && unreachableCount === 0 ? true : undefined}
+              aria-label={uiText('decisionFlow.problemsLabel')}
+            >
+              {orphanCount === 0 && unreachableCount === 0 ? (
+                <span className="lk-decision-graph__problems-ok">{uiText('decisionFlow.problemsNone')}</span>
+              ) : (
+                <span className="lk-decision-graph__problems-warn">
+                  ⚠{' '}
+                  {uiText('decisionFlow.problemsSummary', {
+                    orphans: orphanCount,
+                    unreachable: unreachableCount,
+                  })}
+                </span>
+              )}
+              <span className="lk-decision-graph__problems-terminal">{uiText('decisionFlow.terminalCutsHint')}</span>
+            </div>
+          ) : null}
           {hasGroups ? (
             <p className="lk-decision-graph__group-hint" role="note" aria-label={uiText('decisionFlow.groupVisualHint')}>
               ⓘ {uiText('decisionFlow.groupVisualHint')}
@@ -504,26 +550,39 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
 			    first, then the terminal end states). Preview and edit modes share the same list;
 			    only the per-card affordances differ. */}
       <div className="lk-decision-graph__cards">
-        {graph.nodes.map((node) => (
-          <NodeCard
-            key={node.id}
-            node={node}
-            isEntry={graph.entryNodeId === node.id}
-            hasError={nodeHasError(node.id)}
-            unreachable={unreachableNodeIds.has(node.id) && node.id !== graph.entryNodeId}
-            orphanPorts={orphanPorts}
-            preview={preview}
-            nodes={graph.nodes}
-            edges={graph.edges}
-            availableTools={availableTools}
-            destinationName={destinationName}
-            onUpdate={updateNode}
-            onRemove={preview ? () => undefined : () => removeNode(node.id)}
-            onSetEntry={preview ? () => undefined : () => bump({ entryNodeId: node.id })}
-            onRoute={routeAnswer}
-            onToggleRoute={setRouteEnabled}
-          />
-        ))}
+        {graph.nodes
+          .filter((node) => !(agentRuntime && node.kind === 'terminal'))
+          .map((node) => (
+            <NodeCard
+              key={node.id}
+              node={node}
+              isEntry={graph.entryNodeId === node.id}
+              hasError={nodeHasError(node.id)}
+              unreachable={unreachableNodeIds.has(node.id) && node.id !== graph.entryNodeId}
+              orphanPorts={orphanPorts}
+              preview={preview}
+              agentRuntime={agentRuntime}
+              nodes={graph.nodes}
+              edges={graph.edges}
+              availableTools={availableTools}
+              destinationName={destinationName}
+              onUpdate={updateNode}
+              onRemove={canRemoveNode(node) ? () => removeNode(node.id) : undefined}
+              onSetEntry={preview ? () => undefined : () => bump({ entryNodeId: node.id })}
+              onRoute={routeAnswer}
+              onToggleRoute={setRouteEnabled}
+              onResetToDefault={
+                onResetToDefault
+                  ? () => {
+                      if (window.confirm(uiText('decisionFlow.resetEngineConfirm'))) onResetToDefault();
+                    }
+                  : undefined
+              }
+              onPlanFollowUpChange={
+                agentRuntime && !preview ? (decisionId, planId, mode) => bump(withPlanFollowUp(graph, decisionId, planId, mode)) : undefined
+              }
+            />
+          ))}
       </div>
     </section>
   );
@@ -536,6 +595,7 @@ function NodeCard({
   unreachable,
   orphanPorts,
   preview,
+  agentRuntime,
   nodes,
   edges,
   availableTools,
@@ -545,6 +605,8 @@ function NodeCard({
   onSetEntry,
   onRoute,
   onToggleRoute,
+  onResetToDefault,
+  onPlanFollowUpChange,
 }: {
   node: DecisionGraphNode;
   isEntry: boolean;
@@ -552,22 +614,27 @@ function NodeCard({
   unreachable: boolean;
   orphanPorts: ReadonlySet<string>;
   preview: boolean;
+  agentRuntime: boolean;
   nodes: DecisionGraphNode[];
   edges: DecisionGraphEdge[];
   availableTools?: string[];
   destinationName: (id: string) => string;
   onUpdate: (node: DecisionGraphNode) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
   onSetEntry: () => void;
   onRoute: (from: string, port: string, to: string) => void;
   onToggleRoute: (from: string, port: string, enabled: boolean) => void;
+  onResetToDefault?: () => void;
+  onPlanFollowUpChange?: (decisionId: string, planId: string, mode: PlanFollowUp) => void;
 }) {
   const variations = answerVariations(node);
+  const compactDecision = agentRuntime && node.kind === 'decision';
   return (
     <article
       className="lk-decision-card"
       data-entry={isEntry || undefined}
       data-kind={node.kind}
+      data-compact-decision={compactDecision || undefined}
       data-unreachable={unreachable || undefined}
       aria-invalid={hasError || undefined}
       aria-label={uiText('decisionFlow.nodeLabel', {
@@ -575,54 +642,67 @@ function NodeCard({
         id: node.id,
       })}
     >
-      <header className="lk-decision-card__head">
-        <div className="lk-decision-card__badges">
-          {isEntry ? <span className="lk-decision-card__entry">{uiText('decisionFlow.entryBadge')}</span> : null}
-          <span className="lk-decision-card__kind" data-kind={node.kind}>
-            {KIND_BADGE[node.kind]}
-          </span>
-          <code className="lk-decision-card__id">{node.id}</code>
-          {unreachable ? (
-            <span className="lk-decision-card__warn" role="note" aria-label={uiText('decisionFlow.warnUnreachable')}>
-              ⚠ {uiText('decisionFlow.warnUnreachable')}
+      {compactDecision ? null : (
+        <header className="lk-decision-card__head">
+          <div className="lk-decision-card__badges">
+            {isEntry ? <span className="lk-decision-card__entry">{uiText('decisionFlow.entryBadge')}</span> : null}
+            <span className="lk-decision-card__kind" data-kind={node.kind}>
+              {KIND_BADGE[node.kind]}
             </span>
-          ) : null}
-        </div>
-        {!preview ? (
-          <div className="lk-decision-card__head-actions">
-            {!isEntry ? (
-              <button type="button" onClick={onSetEntry} title={uiText('decisionFlow.makeEntry')}>
-                {uiText('decisionFlow.setEntry')}
-              </button>
+            <code className="lk-decision-card__id">{node.id}</code>
+            {unreachable ? (
+              <span className="lk-decision-card__warn" role="note" aria-label={uiText('decisionFlow.warnUnreachable')}>
+                ⚠ {uiText('decisionFlow.warnUnreachable')}
+              </span>
             ) : null}
-            <button
-              type="button"
-              className="lk-decision-card__delete lk-decision-card__icon-trash"
-              aria-label={uiText('decisionFlow.deleteStep')}
-              title={uiText('decisionFlow.deleteStep')}
-              onClick={onRemove}
-            >
-              <Icon name="Trash" size="sm" />
-            </button>
           </div>
-        ) : null}
-      </header>
+          {!preview && (onRemove || !isEntry) ? (
+            <div className="lk-decision-card__head-actions">
+              {!isEntry ? (
+                <button type="button" onClick={onSetEntry} title={uiText('decisionFlow.makeEntry')}>
+                  {uiText('decisionFlow.setEntry')}
+                </button>
+              ) : null}
+              {onRemove ? (
+                <button
+                  type="button"
+                  className="lk-decision-card__delete lk-decision-card__icon-trash"
+                  aria-label={uiText('decisionFlow.deleteStep')}
+                  title={uiText('decisionFlow.deleteStep')}
+                  onClick={onRemove}
+                >
+                  <Icon name="Trash" size="sm" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </header>
+      )}
 
-      <p className="lk-decision-card__help">{KIND_HELP[node.kind]}</p>
+      {compactDecision ? null : <p className="lk-decision-card__help">{KIND_HELP[node.kind]}</p>}
 
       {isQuestion(node) ? (
         <QuestionBody node={node} preview={preview} availableTools={availableTools} onUpdate={onUpdate} />
       ) : node.kind === 'group' ? (
         <GroupBody node={node} preview={preview} onUpdate={onUpdate} />
       ) : node.kind === 'decision' ? (
-        <DecisionBody node={node} preview={preview} availableTools={availableTools} onUpdate={onUpdate} />
+        <DecisionBody
+          node={node}
+          preview={preview}
+          agentRuntime={agentRuntime}
+          availableTools={availableTools}
+          onUpdate={onUpdate}
+          onResetToDefault={onResetToDefault}
+          planFollowUpOf={onPlanFollowUpChange ? (planId) => planFollowUp(edges, node.id, planId) : undefined}
+          onPlanFollowUpChange={onPlanFollowUpChange ? (planId, mode) => onPlanFollowUpChange(node.id, planId, mode) : undefined}
+        />
       ) : node.kind === 'tool' ? (
         <ToolBody node={node} preview={preview} availableTools={availableTools} onUpdate={onUpdate} />
       ) : node.kind === 'terminal' ? (
         <TerminalBody node={node} preview={preview} onUpdate={onUpdate} />
       ) : null}
 
-      {variations.length > 0 ? (
+      {variations.length > 0 && !(agentRuntime && node.kind === 'decision') ? (
         <AnswerRoutes
           node={node}
           variations={variations}
@@ -1108,42 +1188,105 @@ function ScoreRangesEditor({ ranges, onChange }: { ranges: ScoreRange[]; onChang
   );
 }
 
+function DynamicCatalogsEditor({
+  sources,
+  onChangeSources,
+  availableTools,
+  compact,
+  nestedInChoice,
+  sourceAriaLabel,
+}: {
+  sources: ChoiceNode['sources'];
+  onChangeSources: (sources: ChoiceNode['sources']) => void;
+  availableTools?: string[];
+  compact?: boolean;
+  nestedInChoice?: boolean;
+  sourceAriaLabel: (source: (typeof DECISION_QUESTION_SOURCE_KINDS)[number]) => string;
+}) {
+  const enabledCount = sources.length;
+  const catalogGrid = (
+    <div className="lk-decision-card__catalogs">
+      {!compact ? <span className="lk-decision-card__catalogs-help">{uiText('decisionFlow.dynamicCatalogsHelp')}</span> : null}
+      {DECISION_QUESTION_SOURCE_KINDS.filter((source) => source !== 'schema_arguments').map((source) => {
+        const checked = sources.includes(source);
+        return (
+          <label key={source} className="lk-decision-card__source-card" data-checked={checked || undefined}>
+            <input
+              type="checkbox"
+              aria-label={sourceAriaLabel(source)}
+              checked={checked}
+              onChange={(event) => onChangeSources(event.target.checked ? [...sources, source] : sources.filter((item) => item !== source))}
+            />
+            <span className="lk-decision-card__source-body">
+              <span className="lk-decision-card__source-title-row">
+                <span className="lk-decision-card__source-title">{label(source)}</span>
+                <InlineInfoTip label={sourceDescription(source)} />
+              </span>
+              {compact ? null : <span className="lk-decision-card__source-desc">{sourceDescription(source)}</span>}
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+
+  const catalogs = compact ? (
+    nestedInChoice ? (
+      <details className="lk-decision-card__catalogs-details lk-decision-card__catalogs-details--nested">
+        <summary className="lk-decision-card__catalogs-summary">
+          <span>{uiText('decisionFlow.dynamicCatalogsTitle')}</span>
+          <span className="lk-decision-card__catalogs-summary-count">
+            {uiText('decisionFlow.dynamicCatalogsEnabledCount', {
+              count: enabledCount,
+            })}
+          </span>
+        </summary>
+        {catalogGrid}
+      </details>
+    ) : (
+      <details className="lk-decision-card__catalogs-details">
+        <summary className="lk-decision-card__catalogs-summary">
+          <span>{uiText('decisionFlow.dynamicCatalogsTitle')}</span>
+          <span className="lk-decision-card__catalogs-summary-count">
+            {uiText('decisionFlow.dynamicCatalogsEnabledCount', {
+              count: enabledCount,
+            })}
+          </span>
+        </summary>
+        {catalogGrid}
+      </details>
+    )
+  ) : (
+    <>
+      <span className="lk-decision-card__catalogs-title">{uiText('decisionFlow.dynamicCatalogsTitle')}</span>
+      {catalogGrid}
+    </>
+  );
+
+  return (
+    <>
+      {catalogs}
+      {availableTools && sources.includes('authorized_tools') && availableTools.length === 0 ? (
+        <p role="note" className="lk-decision-card__meta">
+          {uiText('decisionFlow.dynamicOptions')}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 function ChoiceFields({ node, onUpdate, availableTools }: { node: ChoiceNode; onUpdate: (node: DecisionGraphNode) => void; availableTools?: string[] }) {
   const setOptions = (options: ChoiceNode['options']) => onUpdate({ ...node, options });
   return (
     <fieldset className="lk-decision-card__group">
       <legend>{uiText('decisionFlow.choiceOptions')}</legend>
       <ChoiceOptionsEditor options={node.options} onChange={setOptions} />
-      <div className="lk-decision-card__catalogs">
-        <span className="lk-decision-card__catalogs-help">{uiText('decisionFlow.dynamicCatalogsHelp')}</span>
-        {(['authorized_tools', 'default_responses', 'prior_results', 'prior_result_items', 'schema_arguments'] as const).map((source) => {
-          const checked = node.sources.includes(source);
-          return (
-            <label key={source} className="lk-decision-card__source-card" data-checked={checked || undefined}>
-              <input
-                type="checkbox"
-                aria-label={uiText('decisionFlow.sourceKind', { kind: source })}
-                checked={checked}
-                onChange={(event) =>
-                  onUpdate({
-                    ...node,
-                    sources: event.target.checked ? [...node.sources, source] : node.sources.filter((item) => item !== source),
-                  })
-                }
-              />
-              <span className="lk-decision-card__source-body">
-                <span className="lk-decision-card__source-title">{label(source)}</span>
-                <span className="lk-decision-card__source-desc">{sourceDescription(source)}</span>
-              </span>
-            </label>
-          );
-        })}
-      </div>
-      {availableTools && node.sources.includes('authorized_tools') && availableTools.length === 0 ? (
-        <p role="note" className="lk-decision-card__meta">
-          {uiText('decisionFlow.dynamicOptions')}
-        </p>
-      ) : null}
+      <DynamicCatalogsEditor
+        sources={node.sources}
+        onChangeSources={(next) => onUpdate({ ...node, sources: next })}
+        availableTools={availableTools}
+        sourceAriaLabel={(source) => uiText('decisionFlow.sourceKind', { kind: source })}
+      />
     </fieldset>
   );
 }
@@ -1281,7 +1424,7 @@ function GroupBody({ node, preview, onUpdate }: { node: GroupNode; preview: bool
       kind,
       prompt: 'Which option?',
       options: [{ id: 'option', description: 'Option' }],
-      sources: [],
+      sources: [...DEFAULT_CHOICE_QUESTION_SOURCES],
     };
   };
 
@@ -1352,9 +1495,7 @@ function GroupBody({ node, preview, onUpdate }: { node: GroupNode; preview: bool
               value={member.kind}
               onChange={(event) => updateMember(index, newMember(event.currentTarget.value as 'choice' | 'noul' | 'score', index))}
             >
-              <option value="noul">{KIND_BADGE.noul}</option>
               <option value="choice">{KIND_BADGE.choice}</option>
-              <option value="score">{KIND_BADGE.score}</option>
             </select>
             <textarea
               aria-label={uiText('decisionFlow.groupMemberPrompt')}
@@ -1438,7 +1579,7 @@ function GroupBody({ node, preview, onUpdate }: { node: GroupNode; preview: bool
           </div>
         ))}
         {members.length < 8 ? (
-          <button type="button" className="lk-decision-card__add-row" onClick={() => setMembers([...members, newMember('noul', members.length)])}>
+          <button type="button" className="lk-decision-card__add-row" onClick={() => setMembers([...members, newMember('choice', members.length)])}>
             {uiText('decisionFlow.addGroupMember')}
           </button>
         ) : null}
@@ -1447,7 +1588,6 @@ function GroupBody({ node, preview, onUpdate }: { node: GroupNode; preview: bool
   );
 }
 
-const DECISION_SOURCES = ['authorized_tools', 'default_responses', 'prior_results', 'prior_result_items', 'schema_arguments'] as const;
 const ARG_SOURCE_KINDS = ['fixed', 'fromQuestionChoice', 'fromQuestionScore', 'fromPriorResult', 'fromUserInput'] as const;
 const CONDITION_KINDS = ['noulAtLeast', 'scoreAtLeast', 'choiceIs', 'confidenceAtLeast'] as const;
 
@@ -1528,6 +1668,200 @@ function defaultCondition(questions: DecisionGraphQuestion[]): DecisionGraphCond
   return newCondition('noulAtLeast', questions);
 }
 
+/** Derive router ranges from score legend levels (runtime hides the separate ranges editor). */
+function scoreLegendToRanges(legend: ScoreLegendItem[]): ScoreRange[] {
+  if (legend.length === 0) return [{ id: 'level1', minimum: 0, maximum: 1 }];
+  const sorted = [...legend].sort((left, right) => left.value - right.value);
+  return sorted.map((item, index) => {
+    const prev = index === 0 ? sorted[0].value : sorted[index - 1].value;
+    const next = index === sorted.length - 1 ? sorted[index].value : sorted[index + 1].value;
+    const minimum = index === 0 ? prev - 1 : (prev + item.value) / 2 + 0.000001;
+    const maximum = index === sorted.length - 1 ? next + 1 : (item.value + next) / 2;
+    return { id: item.id, minimum, maximum };
+  });
+}
+
+function isCompositeQuestionPort(port: string): boolean {
+  if (port === 'error' || port === 'abstain') return false;
+  if (port.startsWith('route:') || port.startsWith('plan:')) return false;
+  return port.includes(':');
+}
+
+function conditionsFromCompositePort(port: string, questions: DecisionGraphQuestion[]): DecisionGraphCondition[] | null {
+  const separator = port.indexOf(':');
+  if (separator <= 0) return null;
+  const questionId = port.slice(0, separator);
+  const answerPort = port.slice(separator + 1);
+  const question = questions.find((item) => item.id === questionId);
+  if (!question || answerPort === 'error' || answerPort === 'abstain') return null;
+  if (question.kind === 'choice') return [{ kind: 'choiceIs', questionId, optionId: answerPort }];
+  if (question.kind === 'noul' && answerPort === 'match') return [{ kind: 'noulAtLeast', questionId, threshold: question.threshold }];
+  if (question.kind === 'score') {
+    const range = question.ranges.find((item) => item.id === answerPort);
+    if (range) return [{ kind: 'scoreAtLeast', questionId, level: range.minimum }];
+  }
+  return null;
+}
+
+/** When assembly routes take over, map legacy composite edges into IF rules + `route:<id>` edges. */
+function migrateCompositeEdgesToRoutes(node: DecisionNode, edges: DecisionGraphEdge[]): { node: DecisionNode; edges: DecisionGraphEdge[] } {
+  const composite = edges.filter((edge) => edge.from === node.id && isCompositeQuestionPort(edge.port));
+  if (composite.length === 0) return { node, edges };
+
+  const existing = node.assembly?.routes ?? [];
+  const routeIds = new Set(existing.map((route) => route.id));
+  let nextIndex = existing.length;
+  const migratedRoutes = [...existing];
+  let nextEdges = edges.filter((edge) => !(edge.from === node.id && isCompositeQuestionPort(edge.port)));
+
+  for (const edge of composite) {
+    const when = conditionsFromCompositePort(edge.port, node.questions);
+    if (!when) continue;
+    let routeId = `when${nextIndex + 1}`;
+    while (routeIds.has(routeId)) routeId = `when${++nextIndex + 1}`;
+    routeIds.add(routeId);
+    nextIndex += 1;
+    migratedRoutes.push({ id: routeId, when, to: routeId });
+    nextEdges = nextEdges.filter((item) => !(item.from === node.id && item.port === `route:${routeId}`));
+    nextEdges.push({
+      id: newId('edge'),
+      from: node.id,
+      port: `route:${routeId}`,
+      to: edge.to,
+      priority: edge.priority,
+      enabled: edge.enabled,
+    });
+  }
+
+  return {
+    node: {
+      ...node,
+      assembly: {
+        ...node.assembly,
+        toolPlans: node.assembly?.toolPlans,
+        routes: migratedRoutes,
+      },
+    },
+    edges: nextEdges,
+  };
+}
+
+function reconcileDecisionAssemblyEdges(graph: DecisionGraphV1, node: DecisionNode): DecisionGraphV1 {
+  const routes = node.assembly?.routes ?? [];
+  if (routes.length === 0) {
+    return {
+      ...graph,
+      nodes: graph.nodes.map((item) => (item.id === node.id ? node : item)),
+    };
+  }
+
+  let edges = graph.edges.filter((edge) => !(edge.from === node.id && isCompositeQuestionPort(edge.port)));
+  const routePorts = new Set(routes.map((route) => `route:${route.id}`));
+  edges = edges.filter((edge) => edge.from !== node.id || !edge.port.startsWith('route:') || routePorts.has(edge.port));
+
+  const defaultTerminal =
+    graph.nodes.find((item) => item.kind === 'terminal' && item.result === 'blocked')?.id ??
+    graph.nodes.find((item) => item.kind === 'terminal')?.id ??
+    'blocked';
+
+  for (const [index, route] of routes.entries()) {
+    const port = `route:${route.id}`;
+    const existing = edges.find((edge) => edge.from === node.id && edge.port === port);
+    if (!existing) {
+      edges.push({
+        id: newId('edge'),
+        from: node.id,
+        port,
+        to: defaultTerminal,
+        priority: index,
+        enabled: true,
+      });
+    }
+  }
+
+  return {
+    ...graph,
+    nodes: graph.nodes.map((item) => (item.id === node.id ? node : item)),
+    edges,
+  };
+}
+
+function applyDecisionNodeUpdate(graph: DecisionGraphV1, node: DecisionGraphDecisionNode): DecisionGraphV1 {
+  let decision = node;
+  let edges = graph.edges;
+  if ((decision.assembly?.routes?.length ?? 0) > 0) {
+    const hasComposite = edges.some((edge) => edge.from === decision.id && isCompositeQuestionPort(edge.port));
+    if (hasComposite) {
+      ({ node: decision, edges } = migrateCompositeEdgesToRoutes(decision, edges));
+    }
+  }
+  return reconcileDecisionAssemblyEdges({ ...graph, edges }, decision);
+}
+
+/**
+ * Runtime has no edge editor: every tool plan loops back into the decision (success and error)
+ * so the model sees the new observation and picks the next step, and a decision error/abstain
+ * ends blocked. Edges of removed plans are dropped.
+ */
+function reconcileRuntimeLoopEdges(graph: DecisionGraphV1, node: DecisionNode): DecisionGraphV1 {
+  const planIds = new Set((node.assembly?.toolPlans ?? []).map((plan) => plan.id));
+  const edges = graph.edges.filter((edge) => {
+    if (edge.from !== node.id || !edge.port.startsWith('plan:')) return true;
+    return planIds.has(edge.port.split(':')[1] ?? '');
+  });
+  const blocked =
+    graph.nodes.find((item) => item.kind === 'terminal' && item.result === 'blocked')?.id ?? graph.nodes.find((item) => item.kind === 'terminal')?.id;
+  const ensure = (port: string, to: string | undefined) => {
+    if (!to || edges.some((edge) => edge.from === node.id && edge.port === port)) return;
+    edges.push({
+      id: newId('edge'),
+      from: node.id,
+      port,
+      to,
+      priority: edges.length,
+      enabled: true,
+    });
+  };
+  for (const planId of planIds) {
+    ensure(`plan:${planId}:success`, deliverTerminalId(graph) ?? node.id);
+    ensure(`plan:${planId}:error`, node.id);
+  }
+  ensure('error', blocked);
+  ensure('abstain', blocked);
+  return { ...graph, edges };
+}
+
+const DELIVER_TERMINAL: DecisionGraphNode = {
+  id: 'deliver_result',
+  kind: 'terminal',
+  result: 'completed',
+  selectedCandidate: 'prior_result',
+  reason: 'Entregar o resultado da Tool executada.',
+};
+
+function deliverTerminalId(graph: DecisionGraphV1): string | undefined {
+  return graph.nodes.find((item) => item.kind === 'terminal' && item.selectedCandidate === 'prior_result')?.id;
+}
+
+/** What a runtime tool plan does after a successful run: deliver its result, or ask the Engine again. */
+type PlanFollowUp = 'deliver' | 'loop';
+
+function planFollowUp(edges: DecisionGraphEdge[], decisionId: string, planId: string): PlanFollowUp {
+  const edge = edges.find((item) => item.from === decisionId && item.port === `plan:${planId}:success`);
+  return edge?.to === decisionId ? 'loop' : 'deliver';
+}
+
+function withPlanFollowUp(graph: DecisionGraphV1, decisionId: string, planId: string, mode: PlanFollowUp): Partial<DecisionGraphV1> {
+  const existing = deliverTerminalId(graph);
+  const nodes = mode === 'deliver' && !existing ? [...graph.nodes, DELIVER_TERMINAL] : graph.nodes;
+  const to = mode === 'loop' ? decisionId : (existing ?? DELIVER_TERMINAL.id);
+  const port = `plan:${planId}:success`;
+  const edges = graph.edges.some((edge) => edge.from === decisionId && edge.port === port)
+    ? graph.edges.map((edge) => (edge.from === decisionId && edge.port === port ? { ...edge, to } : edge))
+    : [...graph.edges, { id: newId('edge'), from: decisionId, port, to, priority: graph.edges.length, enabled: true }];
+  return { nodes, edges };
+}
+
 /** A blank decision question of the requested type (used by "add question"). */
 function newDecisionQuestion(kind: 'choice' | 'noul' | 'score', index: number): DecisionGraphQuestion {
   const id = `q${index + 1}`;
@@ -1551,7 +1885,7 @@ function newDecisionQuestion(kind: 'choice' | 'noul' | 'score', index: number): 
     kind,
     prompt: 'Which option?',
     options: [{ id: 'option', description: 'Option' }],
-    sources: [],
+    sources: [...DEFAULT_CHOICE_QUESTION_SOURCES],
   };
 }
 
@@ -1565,13 +1899,21 @@ function newDecisionQuestion(kind: 'choice' | 'noul' | 'score', index: number): 
 function DecisionBody({
   node,
   preview,
+  agentRuntime,
   availableTools,
   onUpdate,
+  onResetToDefault,
+  planFollowUpOf,
+  onPlanFollowUpChange,
 }: {
   node: DecisionNode;
   preview: boolean;
+  agentRuntime: boolean;
   availableTools?: string[];
   onUpdate: (node: DecisionGraphNode) => void;
+  onResetToDefault?: () => void;
+  planFollowUpOf?: (planId: string) => PlanFollowUp;
+  onPlanFollowUpChange?: (planId: string, mode: PlanFollowUp) => void;
 }) {
   const questions = node.questions;
   const choiceQuestions = questions.filter((question) => question.kind === 'choice');
@@ -1647,184 +1989,295 @@ function DecisionBody({
 
   return (
     <div className="lk-decision-card__body lk-decision-card__decision">
-      <p className="lk-decision-card__meta" role="note" aria-label={uiText('decisionFlow.decisionCallHint')}>
-        ⓘ {uiText('decisionFlow.decisionCallHint')}
-      </p>
-      <div className="lk-decision-card__row lk-decision-card__group-fields">
-        <label className="lk-decision-card__inline-field">
-          {uiText('decisionFlow.order')}
-          <input
-            aria-label={uiText('decisionFlow.questionOrder')}
-            type="number"
-            min={0}
-            max={1000}
-            value={node.order}
-            onInput={(event) => onUpdate({ ...node, order: Number(event.currentTarget.value) })}
-          />
-        </label>
-        <label className="lk-decision-card__checkbox">
-          <input
-            type="checkbox"
-            aria-label={uiText('decisionFlow.questionEnabled')}
-            checked={node.enabled}
-            onChange={(event) => onUpdate({ ...node, enabled: event.target.checked })}
-          />
-          {uiText('decisionFlow.enabled')}
-        </label>
-      </div>
+      {agentRuntime ? null : (
+        <div className="lk-decision-card__row lk-decision-card__group-fields">
+          <label className="lk-decision-card__inline-field">
+            {uiText('decisionFlow.order')}
+            <input
+              aria-label={uiText('decisionFlow.questionOrder')}
+              type="number"
+              min={0}
+              max={1000}
+              value={node.order}
+              onInput={(event) => onUpdate({ ...node, order: Number(event.currentTarget.value) })}
+            />
+          </label>
+          <label className="lk-decision-card__checkbox">
+            <input
+              type="checkbox"
+              aria-label={uiText('decisionFlow.questionEnabled')}
+              checked={node.enabled}
+              onChange={(event) => onUpdate({ ...node, enabled: event.target.checked })}
+            />
+            {uiText('decisionFlow.enabled')}
+          </label>
+        </div>
+      )}
 
-      {/* Section 1 — Questions. */}
-      <fieldset className="lk-decision-card__group lk-decision-card__decision-questions">
-        <legend>{uiText('decisionFlow.decisionQuestionsHeading')}</legend>
-        {questions.map((question, index) => (
-          <DecisionQuestionRow
-            // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional while ids are being edited.
-            key={`question.${index}`}
-            question={question}
-            index={index}
-            canRemove={questions.length > 1}
-            availableTools={availableTools}
-            onChange={(next) => updateQuestion(index, next)}
-            onRemove={() => setQuestions(questions.filter((_, current) => current !== index))}
-          />
-        ))}
-        {questions.length < 16 ? (
-          <button
-            type="button"
-            className="lk-decision-card__add-row"
-            onClick={() => setQuestions([...questions, newDecisionQuestion('noul', questions.length)])}
+      {agentRuntime ? (
+        <div className="lk-decision-card__runtime-sections">
+          <RuntimeSectionCard
+            title={uiText('decisionFlow.engineHeading')}
+            subtitle={uiText('decisionFlow.engineSubtitle')}
+            actions={
+              onResetToDefault ? (
+                <button type="button" className="lk-runtime-section-card__action" onClick={onResetToDefault}>
+                  {uiText('decisionFlow.resetEngine')}
+                </button>
+              ) : null
+            }
           >
-            {uiText('decisionFlow.decisionAddQuestion')}
-          </button>
-        ) : null}
-      </fieldset>
-
-      {/* Section 2 — Assembly (tool plans + precedence routes). */}
-      <fieldset className="lk-decision-card__group lk-decision-card__decision-assembly">
-        <legend>{uiText('decisionFlow.decisionAssemblyHeading')}</legend>
-        <p className="lk-decision-card__catalogs-help">{uiText('decisionFlow.decisionAssemblyHelp')}</p>
-
-        {scoreQuestions.length ? (
-          <div className="lk-decision-card__decision-scoreports">
-            <h5>{uiText('decisionFlow.decisionScorePortsHeading')}</h5>
-            <p className="lk-decision-card__group-help">{uiText('decisionFlow.decisionScorePortsHelp')}</p>
-            {scoreQuestions.map((question) =>
-              question.kind === 'score' ? (
-                <div key={`scoreports.${question.id}`} className="lk-decision-card__decision-scoreport">
-                  <div className="lk-decision-card__decision-block-head">
-                    <div className="lk-decision-card__decision-block-heading">
-                      <span className="lk-decision-card__decision-block-eyebrow">{uiText('decisionFlow.decisionScorePortsBlockType')}</span>
-                      <span className="lk-decision-card__decision-block-title">
-                        {uiText('decisionFlow.decisionScorePortsBlockTitle', {
-                          id: question.id,
-                        })}
-                      </span>
-                      <span className="lk-decision-card__decision-block-desc">{question.prompt}</span>
-                    </div>
-                  </div>
-                  <ScoreRangesEditor ranges={question.ranges} onChange={(ranges) => setScoreRanges(question.id, ranges)} />
+            <div className="lk-decision-card__engine-stack">
+              {questions.map((question, index) => (
+                <div
+                  // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional while ids are being edited.
+                  key={`question.${index}`}
+                  className="lk-decision-card__question-panel"
+                >
+                  <SectionDivider
+                    label={uiText('decisionFlow.questionPanelTitle', {
+                      n: index + 1,
+                    })}
+                  />
+                  <DecisionQuestionRow
+                    question={question}
+                    index={index}
+                    canRemove={questions.length > 1}
+                    compactFields
+                    availableTools={availableTools}
+                    onChange={(next) => {
+                      const patched =
+                        next.kind === 'score'
+                          ? {
+                              ...next,
+                              ranges: scoreLegendToRanges(next.legend),
+                            }
+                          : next;
+                      updateQuestion(index, patched);
+                    }}
+                    onRemove={() => setQuestions(questions.filter((_, current) => current !== index))}
+                  />
                 </div>
-              ) : null,
-            )}
-          </div>
-        ) : null}
-
-        <div className="lk-decision-card__decision-plans">
-          <h5>{uiText('decisionFlow.decisionPlansHeading')}</h5>
-          {toolPlans.map((plan, index) => (
-            <DecisionPlanRow
+              ))}
+              {questions.length < 16 ? (
+                <button
+                  type="button"
+                  className="lk-decision-card__add-row"
+                  onClick={() => setQuestions([...questions, newDecisionQuestion('choice', questions.length)])}
+                >
+                  {uiText('decisionFlow.decisionAddQuestion')}
+                </button>
+              ) : null}
+            </div>
+          </RuntimeSectionCard>
+          <RuntimeSectionCard title={uiText('decisionFlow.decisionAssemblyTitle')} subtitle={uiText('decisionFlow.decisionAssemblyHelp')}>
+            <div className="lk-decision-card__runtime-assembly">
+              <SectionDivider label={uiText('decisionFlow.runtimeToolExecutionHeading')} />
+              <p className="lk-decision-card__group-help">{uiText('decisionFlow.runtimeToolExecutionHelp')}</p>
+              {toolPlans.map((plan, index) => (
+                <DecisionPlanRow
+                  // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional while ids are being edited.
+                  key={`plan.${index}`}
+                  node={node}
+                  plan={plan}
+                  choiceQuestions={choiceQuestions}
+                  availableTools={availableTools}
+                  compactPlan
+                  onChange={(next) =>
+                    setAssembly({
+                      ...assembly,
+                      toolPlans: toolPlans.map((item, current) => (current === index ? next : item)),
+                    })
+                  }
+                  onRemove={() =>
+                    setAssembly({
+                      ...assembly,
+                      toolPlans: toolPlans.filter((_, current) => current !== index),
+                    })
+                  }
+                  followUp={planFollowUpOf?.(plan.id)}
+                  onFollowUpChange={onPlanFollowUpChange ? (mode) => onPlanFollowUpChange(plan.id, mode) : undefined}
+                />
+              ))}
+              {toolPlans.length < 1 ? (
+                <button
+                  type="button"
+                  className="lk-decision-card__add-row"
+                  onClick={() => {
+                    const toolQuestion = questions.find((question) => question.kind === 'choice' && question.sources.includes('authorized_tools'));
+                    setAssembly({
+                      ...assembly,
+                      toolPlans: [
+                        {
+                          id: 'act',
+                          toolRef: { kind: 'fromQuestion', questionId: toolQuestion?.id ?? '' },
+                          arguments: {},
+                          autoArguments: true,
+                        },
+                      ],
+                    });
+                  }}
+                >
+                  {uiText('decisionFlow.runtimeAddToolExecution')}
+                </button>
+              ) : null}
+            </div>
+          </RuntimeSectionCard>
+        </div>
+      ) : (
+        <fieldset className="lk-decision-card__group lk-decision-card__decision-questions">
+          <legend>{uiText('decisionFlow.decisionQuestionsHeading')}</legend>
+          {questions.map((question, index) => (
+            <DecisionQuestionRow
               // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional while ids are being edited.
-              key={`plan.${index}`}
-              node={node}
-              plan={plan}
-              choiceQuestions={choiceQuestions}
+              key={`question.${index}`}
+              question={question}
+              index={index}
+              canRemove={questions.length > 1}
               availableTools={availableTools}
-              onChange={(next) =>
-                setAssembly({
-                  ...assembly,
-                  toolPlans: toolPlans.map((item, current) => (current === index ? next : item)),
-                })
-              }
-              onRemove={() =>
-                setAssembly({
-                  ...assembly,
-                  toolPlans: toolPlans.filter((_, current) => current !== index),
-                })
-              }
+              onChange={(next) => updateQuestion(index, next)}
+              onRemove={() => setQuestions(questions.filter((_, current) => current !== index))}
             />
           ))}
-          {toolPlans.length < 16 ? (
+          {questions.length < 16 ? (
             <button
               type="button"
               className="lk-decision-card__add-row"
-              onClick={() =>
-                setAssembly({
-                  ...assembly,
-                  toolPlans: [
-                    ...toolPlans,
-                    {
-                      id: `plan${toolPlans.length + 1}`,
-                      toolRef: { kind: 'fixed', toolId: 'tool.id' },
-                      arguments: {},
-                    },
-                  ],
-                })
-              }
+              onClick={() => setQuestions([...questions, newDecisionQuestion('choice', questions.length)])}
             >
-              {uiText('decisionFlow.decisionAddPlan')}
+              {uiText('decisionFlow.decisionAddQuestion')}
             </button>
           ) : null}
-        </div>
+        </fieldset>
+      )}
 
-        <div className="lk-decision-card__decision-routes">
-          <h5>{uiText('decisionFlow.decisionRoutesHeading')}</h5>
-          <p className="lk-decision-card__group-help">{uiText('decisionFlow.decisionRoutesHelp')}</p>
-          <ol className="lk-decision-card__decision-route-list">
-            {routes.map((route, index) => (
-              <DecisionRouteRow
+      {!agentRuntime ? (
+        <fieldset className="lk-decision-card__group lk-decision-card__decision-assembly">
+          <legend>{uiText('decisionFlow.decisionAssemblyHeading')}</legend>
+          <p className="lk-decision-card__catalogs-help">{uiText('decisionFlow.decisionAssemblyHelp')}</p>
+
+          {scoreQuestions.length ? (
+            <div className="lk-decision-card__decision-scoreports">
+              <h5>{uiText('decisionFlow.decisionScorePortsHeading')}</h5>
+              <p className="lk-decision-card__group-help">{uiText('decisionFlow.decisionScorePortsHelp')}</p>
+              {scoreQuestions.map((question) =>
+                question.kind === 'score' ? (
+                  <div key={`scoreports.${question.id}`} className="lk-decision-card__decision-scoreport">
+                    <div className="lk-decision-card__decision-block-head">
+                      <div className="lk-decision-card__decision-block-heading">
+                        <span className="lk-decision-card__decision-block-eyebrow">{uiText('decisionFlow.decisionScorePortsBlockType')}</span>
+                        <span className="lk-decision-card__decision-block-title">
+                          {uiText('decisionFlow.decisionScorePortsBlockTitle', {
+                            id: question.id,
+                          })}
+                        </span>
+                        <span className="lk-decision-card__decision-block-desc">{question.prompt}</span>
+                      </div>
+                    </div>
+                    <ScoreRangesEditor ranges={question.ranges} onChange={(ranges) => setScoreRanges(question.id, ranges)} />
+                  </div>
+                ) : null,
+              )}
+            </div>
+          ) : null}
+
+          <div className="lk-decision-card__decision-plans">
+            <h5>{uiText('decisionFlow.decisionPlansHeading')}</h5>
+            {toolPlans.map((plan, index) => (
+              <DecisionPlanRow
                 // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional while ids are being edited.
-                key={`route.${index}`}
+                key={`plan.${index}`}
                 node={node}
-                route={route}
-                index={index}
+                plan={plan}
+                choiceQuestions={choiceQuestions}
+                availableTools={availableTools}
                 onChange={(next) =>
                   setAssembly({
                     ...assembly,
-                    routes: routes.map((item, current) => (current === index ? next : item)),
+                    toolPlans: toolPlans.map((item, current) => (current === index ? next : item)),
                   })
                 }
                 onRemove={() =>
                   setAssembly({
                     ...assembly,
-                    routes: routes.filter((_, current) => current !== index),
+                    toolPlans: toolPlans.filter((_, current) => current !== index),
                   })
                 }
               />
             ))}
-          </ol>
-          {routes.length < 32 ? (
-            <button
-              type="button"
-              className="lk-decision-card__add-row"
-              onClick={() =>
-                setAssembly({
-                  ...assembly,
-                  routes: [
-                    ...routes,
-                    {
-                      id: `route${routes.length + 1}`,
-                      when: [defaultCondition(questions)],
-                      to: `route${routes.length + 1}`,
-                    },
-                  ],
-                })
-              }
-            >
-              {uiText('decisionFlow.decisionAddRoute')}
-            </button>
-          ) : null}
-        </div>
-      </fieldset>
+            {toolPlans.length < 16 ? (
+              <button
+                type="button"
+                className="lk-decision-card__add-row"
+                onClick={() =>
+                  setAssembly({
+                    ...assembly,
+                    toolPlans: [
+                      ...toolPlans,
+                      {
+                        id: `plan${toolPlans.length + 1}`,
+                        toolRef: { kind: 'fixed', toolId: 'tool.id' },
+                        arguments: {},
+                      },
+                    ],
+                  })
+                }
+              >
+                {uiText('decisionFlow.decisionAddPlan')}
+              </button>
+            ) : null}
+          </div>
+
+          <div className="lk-decision-card__decision-routes">
+            <h5>{uiText('decisionFlow.decisionRoutesHeading')}</h5>
+            <p className="lk-decision-card__group-help">{uiText('decisionFlow.decisionRoutesHelp')}</p>
+            <ol className="lk-decision-card__decision-route-list">
+              {routes.map((route, index) => (
+                <DecisionRouteRow
+                  // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional while ids are being edited.
+                  key={`route.${index}`}
+                  node={node}
+                  route={route}
+                  index={index}
+                  onChange={(next) =>
+                    setAssembly({
+                      ...assembly,
+                      routes: routes.map((item, current) => (current === index ? next : item)),
+                    })
+                  }
+                  onRemove={() =>
+                    setAssembly({
+                      ...assembly,
+                      routes: routes.filter((_, current) => current !== index),
+                    })
+                  }
+                />
+              ))}
+            </ol>
+            {routes.length < 32 ? (
+              <button
+                type="button"
+                className="lk-decision-card__add-row"
+                onClick={() =>
+                  setAssembly({
+                    ...assembly,
+                    routes: [
+                      ...routes,
+                      {
+                        id: `route${routes.length + 1}`,
+                        when: [defaultCondition(questions)],
+                        to: `route${routes.length + 1}`,
+                      },
+                    ],
+                  })
+                }
+              >
+                {uiText('decisionFlow.decisionAddRoute')}
+              </button>
+            ) : null}
+          </div>
+        </fieldset>
+      ) : null}
     </div>
   );
 }
@@ -1834,6 +2287,7 @@ function DecisionQuestionRow({
   question,
   index,
   canRemove,
+  compactFields,
   availableTools,
   onChange,
   onRemove,
@@ -1841,16 +2295,18 @@ function DecisionQuestionRow({
   question: DecisionGraphQuestion;
   index: number;
   canRemove: boolean;
+  compactFields?: boolean;
   availableTools?: string[];
   onChange: (next: DecisionGraphQuestion) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }) {
   return (
     <div className="lk-decision-card__decision-question">
       <div className="lk-decision-card__decision-question-head">
         <div className="lk-decision-card__row lk-decision-card__decision-question-fields">
           <label className="lk-decision-card__field-inline">
-            <span className="lk-sr-only">{uiText('decisionFlow.decisionQuestionId')}</span>
+            <span className="lk-decision-card__field-name">{uiText('decisionFlow.decisionQuestionId')}</span>
+            {compactFields ? null : <span className="lk-decision-card__field-desc">{uiText('decisionFlow.decisionQuestionIdDesc')}</span>}
             <input
               aria-label={uiText('decisionFlow.decisionQuestionId')}
               value={question.id}
@@ -1859,15 +2315,14 @@ function DecisionQuestionRow({
             />
           </label>
           <label className="lk-decision-card__field-inline">
-            <span className="lk-sr-only">{uiText('decisionFlow.decisionQuestionKind')}</span>
+            <span className="lk-decision-card__field-name">{uiText('decisionFlow.decisionQuestionKind')}</span>
+            {compactFields ? null : <span className="lk-decision-card__field-desc">{uiText('decisionFlow.decisionQuestionKindDesc')}</span>}
             <select
               aria-label={uiText('decisionFlow.decisionQuestionKind')}
               value={question.kind}
               onChange={(event) => onChange(newDecisionQuestion(event.currentTarget.value as 'choice' | 'noul' | 'score', index))}
             >
-              <option value="noul">{KIND_BADGE.noul}</option>
               <option value="choice">{KIND_BADGE.choice}</option>
-              <option value="score">{KIND_BADGE.score}</option>
             </select>
           </label>
         </div>
@@ -1888,7 +2343,8 @@ function DecisionQuestionRow({
         ) : null}
       </div>
       <label className="lk-decision-card__field">
-        {uiText('decisionFlow.decisionQuestionPrompt')}
+        <span className="lk-decision-card__field-name">{uiText('decisionFlow.decisionQuestionPrompt')}</span>
+        {compactFields ? null : <span className="lk-decision-card__field-desc">{uiText('decisionFlow.decisionQuestionPromptDesc')}</span>}
         <textarea
           aria-label={uiText('decisionFlow.decisionQuestionPrompt')}
           value={question.prompt}
@@ -1916,56 +2372,40 @@ function DecisionQuestionRow({
         </label>
       ) : null}
       {question.kind === 'choice' ? (
-        <>
+        <div className="lk-decision-card__sub-panel" data-subkind="choice">
+          {compactFields ? <SectionDivider label={uiText('decisionFlow.choiceOptions')} /> : null}
           <fieldset className="lk-decision-card__group">
-            <legend>{uiText('decisionFlow.choiceOptions')}</legend>
+            {compactFields ? null : <legend>{uiText('decisionFlow.choiceOptions')}</legend>}
             <ChoiceOptionsEditor options={question.options} onChange={(options) => onChange({ ...question, options })} />
+            <DynamicCatalogsEditor
+              sources={question.sources}
+              onChangeSources={(sources) => onChange({ ...question, sources })}
+              availableTools={availableTools}
+              compact={compactFields}
+              nestedInChoice={compactFields}
+              sourceAriaLabel={(source) =>
+                uiText('decisionFlow.decisionQuestionSource', {
+                  id: question.id,
+                  kind: source,
+                })
+              }
+            />
           </fieldset>
-          <div className="lk-decision-card__catalogs">
-            <span className="lk-decision-card__catalogs-help">{uiText('decisionFlow.decisionQuestionSourcesHelp')}</span>
-            {DECISION_SOURCES.map((source) => {
-              const checked = question.sources.includes(source);
-              return (
-                <label key={source} className="lk-decision-card__source-card" data-checked={checked || undefined}>
-                  <input
-                    type="checkbox"
-                    aria-label={uiText('decisionFlow.decisionQuestionSource', {
-                      id: question.id,
-                      kind: source,
-                    })}
-                    checked={checked}
-                    onChange={(event) =>
-                      onChange({
-                        ...question,
-                        sources: event.target.checked ? [...question.sources, source] : question.sources.filter((item) => item !== source),
-                      })
-                    }
-                  />
-                  <span className="lk-decision-card__source-body">
-                    <span className="lk-decision-card__source-title">{label(source)}</span>
-                    <span className="lk-decision-card__source-desc">{sourceDescription(source)}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-          {availableTools && question.sources.includes('authorized_tools') && availableTools.length === 0 ? (
-            <p role="note" className="lk-decision-card__meta">
-              {uiText('decisionFlow.dynamicOptions')}
-            </p>
-          ) : null}
-        </>
+        </div>
       ) : null}
       {question.kind === 'score' ? (
-        <fieldset className="lk-decision-card__group">
-          <legend>{uiText('decisionFlow.scoreConfig')}</legend>
-          <div className="lk-decision-card__score-section">
-            <h5>{uiText('decisionFlow.scoreLegend')}</h5>
-            <p className="lk-decision-card__group-help">{uiText('decisionFlow.scoreLegendHint')}</p>
-            <ScoreLegendEditor legend={question.legend} onChange={(legend) => onChange({ ...question, legend })} />
-          </div>
-          <p className="lk-decision-card__group-help">{uiText('decisionFlow.scoreRangesMovedHint')}</p>
-        </fieldset>
+        <div className="lk-decision-card__sub-panel" data-subkind="score">
+          {compactFields ? <SectionDivider label={uiText('decisionFlow.scoreConfig')} /> : null}
+          <fieldset className="lk-decision-card__group">
+            {compactFields ? null : <legend>{uiText('decisionFlow.scoreConfig')}</legend>}
+            <div className="lk-decision-card__score-section">
+              <h5>{uiText('decisionFlow.scoreLegend')}</h5>
+              {compactFields ? null : <p className="lk-decision-card__group-help">{uiText('decisionFlow.scoreLegendHint')}</p>}
+              <ScoreLegendEditor legend={question.legend} onChange={(legend) => onChange({ ...question, legend })} />
+            </div>
+            {compactFields ? null : <p className="lk-decision-card__group-help">{uiText('decisionFlow.scoreRangesMovedHint')}</p>}
+          </fieldset>
+        </div>
       ) : null}
     </div>
   );
@@ -1977,19 +2417,31 @@ function DecisionPlanRow({
   plan,
   choiceQuestions,
   availableTools,
+  compactPlan,
   onChange,
   onRemove,
+  followUp,
+  onFollowUpChange,
 }: {
   node: DecisionNode;
   plan: DecisionGraphToolPlan;
   choiceQuestions: DecisionGraphQuestion[];
   availableTools?: string[];
+  compactPlan?: boolean;
   onChange: (next: DecisionGraphToolPlan) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
+  followUp?: PlanFollowUp;
+  onFollowUpChange?: (mode: PlanFollowUp) => void;
 }) {
   const listId = useId();
   const argEntries = Object.entries(plan.arguments);
   const when = plan.when ?? [];
+  // Fix 1 (BUG 400) — a `fromQuestion` toolRef may ONLY point at a choice question that
+  // offers the `authorized_tools` catalog (the schema rejects anything else with
+  // "toolRef question must offer authorized_tools"). Restrict the picker to those, disable
+  // the option when none exist, and pick the FIRST valid one when switching kinds.
+  const toolChoiceQuestions = choiceQuestions.filter((question) => question.kind === 'choice' && question.sources.includes('authorized_tools'));
+  const canUseFromQuestion = toolChoiceQuestions.length > 0;
   const setArg = (name: string, source: DecisionGraphArgSource) => onChange({ ...plan, arguments: { ...plan.arguments, [name]: source } });
   const renameArg = (from: string, to: string) => {
     const next: Record<string, DecisionGraphArgSource> = {};
@@ -2001,36 +2453,75 @@ function DecisionPlanRow({
     delete next[name];
     onChange({ ...plan, arguments: next });
   };
-  return (
-    <div className="lk-decision-card__decision-plan">
-      <div className="lk-decision-card__decision-block-head">
-        <div className="lk-decision-card__decision-block-heading">
-          <span className="lk-decision-card__decision-block-eyebrow">{uiText('decisionFlow.decisionPlanBlockTitle')}</span>
-          <span className="lk-decision-card__decision-block-title">{uiText('decisionFlow.decisionPlanBlockName', { id: plan.id })}</span>
-          <span className="lk-decision-card__decision-block-desc">{uiText('decisionFlow.decisionPlanBlockDesc')}</span>
-        </div>
-        <button
-          type="button"
-          className="lk-decision-card__row-trash"
-          aria-label={uiText('decisionFlow.decisionRemovePlan', {
-            id: plan.id,
-          })}
-          title={uiText('decisionFlow.decisionRemovePlan', { id: plan.id })}
-          onClick={onRemove}
-        >
-          <Icon name="Trash" size="sm" />
-        </button>
-      </div>
-      <div className="lk-decision-card__decision-block-fields">
-        <label className="lk-decision-card__field">
-          {uiText('decisionFlow.decisionPlanId')}
-          <input
-            aria-label={uiText('decisionFlow.decisionPlanId')}
-            value={plan.id}
-            placeholder={uiText('decisionFlow.placeholderId')}
-            onInput={(event) => onChange({ ...plan, id: event.currentTarget.value.trim() })}
-          />
+  if (compactPlan)
+    return (
+      <div className="lk-decision-card__decision-plan">
+        <p>The runtime materializes arguments from the selected Action Surface candidate. System 1 does not generate arguments.</p>
+        <label>
+          {uiText('decisionFlow.decisionToolFromQuestion')}
+          <select
+            aria-label={uiText('decisionFlow.decisionPlanQuestion', { id: plan.id })}
+            value={plan.toolRef.kind === 'fromQuestion' ? plan.toolRef.questionId : ''}
+            onChange={(event) =>
+              onChange({ ...plan, toolRef: { kind: 'fromQuestion', questionId: event.currentTarget.value }, arguments: {}, autoArguments: true })
+            }
+          >
+            {toolChoiceQuestions.map((question) => (
+              <option key={question.id} value={question.id}>
+                {question.id}
+              </option>
+            ))}
+          </select>
         </label>
+        {followUp && onFollowUpChange ? (
+          <label>
+            {uiText('decisionFlow.planFollowUp')}
+            <select
+              aria-label={uiText('decisionFlow.planFollowUp')}
+              value={followUp}
+              onChange={(event) => onFollowUpChange(event.currentTarget.value as PlanFollowUp)}
+            >
+              <option value="loop">{uiText('decisionFlow.planFollowUpLoop')}</option>
+              <option value="deliver">{uiText('decisionFlow.planFollowUpDeliver')}</option>
+            </select>
+          </label>
+        ) : null}
+      </div>
+    );
+  return (
+    <div className="lk-decision-card__decision-plan" data-compact-plan={compactPlan || undefined}>
+      {compactPlan ? null : (
+        <div className="lk-decision-card__decision-block-head">
+          <div className="lk-decision-card__decision-block-heading">
+            <span className="lk-decision-card__decision-block-eyebrow">{uiText('decisionFlow.decisionPlanBlockTitle')}</span>
+            <span className="lk-decision-card__decision-block-title">{uiText('decisionFlow.decisionPlanBlockName', { id: plan.id })}</span>
+            <span className="lk-decision-card__decision-block-desc">{uiText('decisionFlow.decisionPlanBlockDesc')}</span>
+          </div>
+          <button
+            type="button"
+            className="lk-decision-card__row-trash"
+            aria-label={uiText('decisionFlow.decisionRemovePlan', {
+              id: plan.id,
+            })}
+            title={uiText('decisionFlow.decisionRemovePlan', { id: plan.id })}
+            onClick={onRemove}
+          >
+            <Icon name="Trash" size="sm" />
+          </button>
+        </div>
+      )}
+      <div className="lk-decision-card__decision-block-fields">
+        {compactPlan ? null : (
+          <label className="lk-decision-card__field">
+            {uiText('decisionFlow.decisionPlanId')}
+            <input
+              aria-label={uiText('decisionFlow.decisionPlanId')}
+              value={plan.id}
+              placeholder={uiText('decisionFlow.placeholderId')}
+              onInput={(event) => onChange({ ...plan, id: event.currentTarget.value.trim() })}
+            />
+          </label>
+        )}
         <label className="lk-decision-card__field">
           {uiText('decisionFlow.decisionPlanToolSource')}
           <select
@@ -2043,39 +2534,72 @@ function DecisionPlanRow({
                   event.currentTarget.value === 'fromQuestion'
                     ? {
                         kind: 'fromQuestion',
-                        questionId: choiceQuestions[0]?.id ?? '',
+                        questionId: toolChoiceQuestions[0]?.id ?? '',
                       }
                     : { kind: 'fixed', toolId: 'tool.id' },
               })
             }
           >
             <option value="fixed">{uiText('decisionFlow.decisionToolFixed')}</option>
-            <option value="fromQuestion">{uiText('decisionFlow.decisionToolFromQuestion')}</option>
+            <option value="fromQuestion" disabled={!canUseFromQuestion}>
+              {uiText('decisionFlow.decisionToolFromQuestion')}
+            </option>
           </select>
+          {!canUseFromQuestion ? <span className="lk-decision-card__field-desc">{uiText('decisionFlow.decisionToolFromQuestionDisabled')}</span> : null}
         </label>
       </div>
       {plan.toolRef.kind === 'fixed' ? (
-        <label className="lk-decision-card__field">
+        <div className="lk-decision-card__field">
           {uiText('decisionFlow.toolId')}
-          <input
-            aria-label={uiText('decisionFlow.decisionPlanFixedTool', {
-              id: plan.id,
-            })}
-            list={listId}
-            value={plan.toolRef.toolId}
-            onInput={(event) =>
-              onChange({
-                ...plan,
-                toolRef: { kind: 'fixed', toolId: event.currentTarget.value },
-              })
-            }
-          />
-          <datalist id={listId}>
-            {availableTools?.map((tool) => (
-              <option key={tool} value={tool} />
-            ))}
-          </datalist>
-        </label>
+          {compactPlan && availableTools?.length ? (
+            <select
+              aria-label={uiText('decisionFlow.decisionPlanFixedTool', {
+                id: plan.id,
+              })}
+              value={plan.toolRef.toolId}
+              onChange={(event) =>
+                onChange({
+                  ...plan,
+                  toolRef: {
+                    kind: 'fixed',
+                    toolId: event.currentTarget.value,
+                  },
+                })
+              }
+            >
+              <option value="">{uiText('decisionFlow.decisionPickTool')}</option>
+              {availableTools.map((tool) => (
+                <option key={tool} value={tool}>
+                  {tool}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <>
+              <input
+                aria-label={uiText('decisionFlow.decisionPlanFixedTool', {
+                  id: plan.id,
+                })}
+                list={listId}
+                value={plan.toolRef.toolId}
+                onInput={(event) =>
+                  onChange({
+                    ...plan,
+                    toolRef: {
+                      kind: 'fixed',
+                      toolId: event.currentTarget.value,
+                    },
+                  })
+                }
+              />
+              <datalist id={listId}>
+                {availableTools?.map((tool) => (
+                  <option key={tool} value={tool} />
+                ))}
+              </datalist>
+            </>
+          )}
+        </div>
       ) : (
         <label className="lk-decision-card__field">
           {uiText('decisionFlow.decisionToolFromQuestion')}
@@ -2095,7 +2619,7 @@ function DecisionPlanRow({
             }
           >
             <option value="">{uiText('decisionFlow.decisionPickQuestion')}</option>
-            {choiceQuestions.map((question) => (
+            {toolChoiceQuestions.map((question) => (
               <option key={question.id} value={question.id}>
                 {question.id}
               </option>
@@ -2105,7 +2629,23 @@ function DecisionPlanRow({
       )}
 
       <div className="lk-decision-card__decision-args">
-        <span className="lk-decision-card__group-help">{uiText('decisionFlow.decisionArgsHelp')}</span>
+        <label className="lk-decision-card__checkbox">
+          <input
+            type="checkbox"
+            aria-label={uiText('decisionFlow.decisionAutoArguments')}
+            checked={plan.autoArguments ?? false}
+            onChange={(event) =>
+              onChange({
+                ...plan,
+                autoArguments: event.currentTarget.checked || undefined,
+              })
+            }
+          />
+          {uiText('decisionFlow.decisionAutoArguments')}
+        </label>
+        <span className="lk-decision-card__group-help">
+          {plan.autoArguments ? uiText('decisionFlow.decisionAutoArgumentsHelp') : uiText('decisionFlow.decisionArgsHelp')}
+        </span>
         {argEntries.length ? (
           <div className="lk-decision-card__col-headers lk-decision-card__col-headers--arg" aria-hidden="true">
             <span>{uiText('decisionFlow.colArgName')}</span>
@@ -2217,10 +2757,25 @@ function DecisionPlanRow({
       <ConditionList
         node={node}
         conditions={when}
-        heading={uiText('decisionFlow.decisionGateHeading')}
+        heading={compactPlan ? uiText('decisionFlow.runtimeToolWhenHeading') : uiText('decisionFlow.decisionGateHeading')}
         emptyHint={uiText('decisionFlow.decisionGateEmpty')}
+        runtimeConditions={compactPlan}
         onChange={(next) => onChange({ ...plan, when: next.length ? next : undefined })}
       />
+      {followUp && onFollowUpChange ? (
+        <label className="lk-decision-card__field">
+          {uiText('decisionFlow.planFollowUp')}
+          <select
+            aria-label={uiText('decisionFlow.planFollowUp')}
+            value={followUp}
+            onChange={(event) => onFollowUpChange(event.currentTarget.value as PlanFollowUp)}
+          >
+            <option value="deliver">{uiText('decisionFlow.planFollowUpDeliver')}</option>
+            <option value="loop">{uiText('decisionFlow.planFollowUpLoop')}</option>
+          </select>
+          <span className="lk-decision-card__field-desc">{uiText('decisionFlow.planFollowUpHelp')}</span>
+        </label>
+      ) : null}
     </div>
   );
 }
@@ -2237,7 +2792,7 @@ function DecisionRouteRow({
   route: DecisionGraphRoute;
   index: number;
   onChange: (next: DecisionGraphRoute) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }) {
   return (
     <li className="lk-decision-card__decision-route">
@@ -2288,18 +2843,48 @@ function DecisionRouteRow({
   );
 }
 
+function ScoreLevelConditionValue({
+  node,
+  condition,
+  onChange,
+}: {
+  node: DecisionNode;
+  condition: Extract<DecisionGraphCondition, { kind: 'scoreAtLeast' }>;
+  onChange: (level: number) => void;
+}) {
+  const scoreQuestion = node.questions.find(
+    (item): item is Extract<DecisionGraphQuestion, { kind: 'score' }> => item.id === condition.questionId && item.kind === 'score',
+  );
+  return (
+    <select
+      aria-label={uiText('decisionFlow.decisionCondLevel')}
+      value={String(condition.level)}
+      onChange={(event) => onChange(Number(event.currentTarget.value))}
+    >
+      <option value="">{uiText('decisionFlow.decisionPickScoreLevel')}</option>
+      {scoreQuestion?.legend.map((level) => (
+        <option key={level.id} value={String(level.value)}>
+          {level.label || level.id} ({level.value})
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /** Shared editor for a list of typed conditions (used by both plan gates and routes). */
 function ConditionList({
   node,
   conditions,
   heading,
   emptyHint,
+  runtimeConditions,
   onChange,
 }: {
   node: DecisionNode;
   conditions: DecisionGraphCondition[];
   heading: string;
   emptyHint: string;
+  runtimeConditions?: boolean;
   onChange: (next: DecisionGraphCondition[]) => void;
 }) {
   const updateCondition = (index: number, next: DecisionGraphCondition) => onChange(conditions.map((item, current) => (current === index ? next : item)));
@@ -2371,18 +2956,22 @@ function ConditionList({
             />
           ) : null}
           {condition.kind === 'scoreAtLeast' ? (
-            <input
-              aria-label={uiText('decisionFlow.decisionCondLevel')}
-              type="number"
-              step={0.01}
-              value={condition.level}
-              onInput={(event) =>
-                updateCondition(index, {
-                  ...condition,
-                  level: Number(event.currentTarget.value),
-                })
-              }
-            />
+            runtimeConditions ? (
+              <ScoreLevelConditionValue node={node} condition={condition} onChange={(level) => updateCondition(index, { ...condition, level })} />
+            ) : (
+              <input
+                aria-label={uiText('decisionFlow.decisionCondLevel')}
+                type="number"
+                step={0.01}
+                value={condition.level}
+                onInput={(event) =>
+                  updateCondition(index, {
+                    ...condition,
+                    level: Number(event.currentTarget.value),
+                  })
+                }
+              />
+            )
           ) : null}
           {condition.kind === 'choiceIs' ? (
             <select

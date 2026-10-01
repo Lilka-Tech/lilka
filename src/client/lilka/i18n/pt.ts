@@ -5372,17 +5372,15 @@ export const pt: Record<string, Message> = {
   'decisionFlow.questionDisabled': 'desativada',
   'decisionFlow.conceptTitle': 'Como esta engine conduz um modelo System 1',
   'decisionFlow.conceptBody':
-    'Um modelo System 1 não escreve texto. Ele só responde escolhendo um candidato (Choice), dizendo sim/não (Bool) ou devolvendo uma pontuação (Score). Esta engine transforma isso em comportamento agêntico: a cada passo ela faz UMA pergunta ao modelo — "qual Tool serve?", "quais argumentos?" — e a RESPOSTA escolhe a porta que leva ao próximo passo. Isso se repete, um passo por vez, até chegar a um Encerrar.',
-  'decisionFlow.stepsHeading': 'Decisão — perguntas tipadas que o agente roda em loop',
-  'decisionFlow.stepsHelp':
-    'A Decisão faz suas perguntas tipadas em UMA chamada. Em seguida o agente roda em loop — executa, lê o resultado, pode agir e repete — até a condição de parada: o modelo chamar a tool que envia a resposta. Edite as perguntas, a montagem que as combina e o destino de cada resposta.',
-  'decisionFlow.canvasHint': 'Uma pergunta por passo — a resposta escolhe a porta que leva ao próximo passo.',
+    'System 1 escolhe uma ação executável na Action Surface limitada. Os providers descobrem capabilities e materializam argumentos antes da seleção. Cada choice executa uma ação e produz uma nova observation; System 1 não gera argumentos arbitrários.',
+  'decisionFlow.canvasHint': 'Cada choice seleciona uma ação e seu próximo passo.',
   'decisionFlow.emptyCta': 'Adicione o primeiro passo: uma pergunta cuja resposta escolhe o próximo passo do fluxo.',
   'decisionFlow.portLabelIf': 'Se {answer}',
   'decisionFlow.stepEntry': 'Passo 1 · Início',
   'decisionFlow.stepIndex': 'Passo {n}',
   'decisionFlow.stepTitle': 'Passo = distância desde o início (Passo 1). Cada resposta avança para o passo seguinte.',
-  'decisionFlow.sourceDescAuthorizedTools': 'Mostrar catálogo de Tools — cada Tool autorizada do Agent vira uma opção (porta: Tool autorizada).',
+  'decisionFlow.sourceDescAuthorizedTools':
+    'Mostra ações executáveis descobertas pelos providers habilitados, filtradas pelas permissões do Agent e pelos limites da surface.',
   'decisionFlow.sourceDescPriorResults':
     'Usar um resultado anterior — cada saída de Tool já executada neste turno vira UMA opção; escolher entrega esse resultado (porta: Resultado anterior). Observação: é um resultado por execução, não desmembra um array em várias opções.',
   'decisionFlow.sourceDescPriorResultItems':
@@ -5390,7 +5388,7 @@ export const pt: Record<string, Message> = {
   'decisionFlow.sourceDescDefaultResponses':
     'Respostas do agente — cada resposta da lista da engine vira uma opção entregue direto ao usuário (porta: Resposta pronta).',
   'decisionFlow.sourceDescSchemaArguments':
-    'Argumentos por schema — o modelo escolhe os argumentos da Tool selecionada a partir do schema (porta: Selecionado).',
+    'Catálogo legado de argumentos. Novas ações recebem argumentos materializados pelo provider através da Action Surface.',
   'decisionFlow.addQuestion': 'Adicionar pergunta',
   'decisionFlow.addAction': 'Adicionar ação',
   'decisionFlow.answersHeading': 'Respostas possíveis e o que cada uma faz',
@@ -5434,6 +5432,11 @@ export const pt: Record<string, Message> = {
   'decisionFlow.addChoiceOption': 'Adicionar candidato',
   'decisionFlow.removeChoiceOption': 'Remover candidato {id}',
   'decisionFlow.dynamicCatalogsHelp': 'Também deixe o modelo escolher de catálogos ao vivo:',
+  'decisionFlow.dynamicCatalogsTitle': 'Catálogos dinâmicos',
+  'decisionFlow.dynamicCatalogsEnabledCount': {
+    one: '{count} ativo',
+    other: '{count} ativos',
+  },
   'decisionFlow.scoreRangeRow': 'Faixa de pontuação e sua próxima etapa',
   'decisionFlow.scoreRangeId': 'ID da faixa',
   'decisionFlow.scoreRangeMin': 'Mínimo',
@@ -5508,11 +5511,36 @@ export const pt: Record<string, Message> = {
   'decisionFlow.addDecisionDisabled': 'Este agente já tem sua Decision. O modelo tem exatamente uma.',
   'decisionFlow.decisionCallHint': 'Todas as perguntas deste Decision vão ao modelo em UMA chamada. A montagem combina as respostas por código.',
   'decisionFlow.decisionQuestionsHeading': 'Perguntas (uma chamada)',
+  'decisionFlow.engineHeading': 'Engine',
+  'decisionFlow.engineSubtitle': 'Perguntas choice selecionam ações da Action Surface atual e limitada.',
+  'decisionFlow.decisionAssemblyTitle': 'Montagem',
+  'decisionFlow.questionPanelTitle': 'Pergunta {n}',
+  'decisionFlow.runtimeToolExecutionHeading': 'Execução de tool',
+  'decisionFlow.runtimeToolExecutionHelp':
+    'Executa a ação selecionada com argumentos materializados pelo provider. Erros viram observations para a próxima choice.',
+  'decisionFlow.runtimeAddToolExecution': 'Adicionar execução de tool',
+  'decisionFlow.planFollowUp': 'Depois de executar a tool',
+  'decisionFlow.planFollowUpDeliver': 'Entregar o resultado',
+  'decisionFlow.planFollowUpLoop': 'Perguntar à Engine de novo (vários passos)',
+  'decisionFlow.planFollowUpHelp':
+    'Vários passos permite ao modelo encadear tools. Modelos de escolha que não encadeiam bem tendem a rodar tools a mais, por isso entregar é o padrão.',
+  'decisionFlow.runtimeToolWhenHeading': 'Executar somente quando',
+  'decisionFlow.decisionAutoArguments': 'Preencher argumentos pelo schema da tool',
+  'decisionFlow.decisionAutoArgumentsHelp':
+    'Argumentos obrigatórios não mapeados abaixo são resolvidos pelo schema da tool (opções, padrões, contexto). Os mapeados têm prioridade:',
+  'decisionFlow.resetEngine': 'Restaurar padrão',
+  'decisionFlow.resetEngineConfirm': 'Substituir esta Engine pelo loop de ações padrão? As perguntas e a montagem atuais serão perdidas.',
+  'decisionFlow.decisionPickTool': 'Escolha uma tool',
+  'decisionFlow.decisionPickScoreLevel': 'Escolha um nível de score',
   'decisionFlow.decisionAddQuestion': 'Adicionar pergunta',
   'decisionFlow.decisionRemoveQuestion': 'Remover pergunta {id}',
   'decisionFlow.decisionQuestionId': 'ID da pergunta',
+  'decisionFlow.decisionQuestionIdDesc': 'Código curto que você referencia em rotas, condições e argumentos de ferramenta.',
   'decisionFlow.decisionQuestionKind': 'Tipo da pergunta',
+  'decisionFlow.decisionQuestionKindDesc':
+    'Choice é o único primitive de decisão. System 1 usa ações materializadas; System 2 pode gerar campos declarados depois da seleção.',
   'decisionFlow.decisionQuestionPrompt': 'Pergunta enviada ao modelo',
+  'decisionFlow.decisionQuestionPromptDesc': 'O texto exato que o modelo lê para produzir esta resposta.',
   'decisionFlow.decisionQuestionLabel': 'Pergunta {id} ({kind})',
   'decisionFlow.decisionQuestionSourcesHelp': 'Deixe esta escolha também usar catálogos dinâmicos (a montagem resolve a seleção):',
   'decisionFlow.decisionQuestionSource': 'Fonte {kind} da pergunta {id}',
@@ -5527,6 +5555,8 @@ export const pt: Record<string, Message> = {
   'decisionFlow.decisionPlanToolSource': 'Origem da tool',
   'decisionFlow.decisionToolFixed': 'Tool fixa',
   'decisionFlow.decisionToolFromQuestion': 'Tool escolhida por uma pergunta',
+  'decisionFlow.decisionToolFromQuestionDisabled':
+    'Adicione uma pergunta de Escolha que ofereça o catálogo "Tool autorizada" para que uma pergunta escolha a ferramenta.',
   'decisionFlow.decisionPlanFixedTool': 'Tool fixa do plano {id}',
   'decisionFlow.decisionPlanQuestion': 'Pergunta de escolha do plano {id}',
   'decisionFlow.decisionPickQuestion': 'Selecione uma pergunta',
@@ -5584,8 +5614,7 @@ export const pt: Record<string, Message> = {
   'decisionFlow.decisionPlanFromQuestion': 'tool da pergunta {id}',
   'decisionFlow.decisionPlanArgCount': '{count} argumento(s)',
   // Agent runtime (Workshop > Agents > seção Runtime)
-  'agentRuntime.header.title': 'Execução do Agent',
-  'agentRuntime.header.subtitle': 'Escolha um modelo ou um provedor ACP. O Agent usa somente o backend selecionado.',
+  'agentRuntime.header.title': 'Engine',
   'agentRuntime.saveModelFailed': 'Não foi possível salvar o modelo',
   'agentRuntime.saveEngineFailed': 'Não foi possível salvar a engine',
   'agentRuntime.saveAcpFailed': 'Não foi possível salvar o ACP',
@@ -5601,6 +5630,9 @@ export const pt: Record<string, Message> = {
   'agentRuntime.selector.label': 'Engine do Agent',
   'agentRuntime.selector.title': 'Quem executa este Agent?',
   'agentRuntime.selector.executionType': 'Tipo de execução',
+  'agentRuntime.selector.executionTypeHint':
+    'System 1 usa um modelo de decisão tipada (perguntas e roteamento numa chamada). System 2 usa modelos generativos ou um provedor ACP para execução aberta.',
+  'agentRuntime.selector.system2Backend': 'Backend do System 2',
   'agentRuntime.selector.optionModel': 'Modelo',
   'agentRuntime.selector.optionSystem1': 'System 1',
   'agentRuntime.selector.optionSystem2': 'System 2',
@@ -5611,6 +5643,12 @@ export const pt: Record<string, Message> = {
   'agentRuntime.selector.acpNote': 'O modelo interno e as opções da sessão ACP são escolhidos na conversa.',
   'agentRuntime.models.label': 'Modelo e fallbacks',
   'agentRuntime.models.hint': 'O primeiro modelo é o principal. Os demais são fallbacks, usados em ordem quando o principal falhar. Selecione quantos quiser.',
+  'agentRuntime.models.expandPickerAria': 'Expandir modelo e fallbacks',
+  'agentRuntime.models.summaryEmpty': 'Nenhum modelo selecionado',
+  'agentRuntime.models.fallbacksToggle': {
+    one: '{count} fallback',
+    other: '{count} fallbacks',
+  },
   'agentRuntime.models.badgePrimary': 'Principal',
   'agentRuntime.models.badgeFallback': 'Fallback {index}',
   'agentRuntime.models.makePrimaryAria': 'Tornar {model} principal',

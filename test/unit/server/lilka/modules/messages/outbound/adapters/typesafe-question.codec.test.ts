@@ -54,7 +54,7 @@ describe('typed TypeSafe question codec', () => {
     expect(codec.encode('state', noul, 'jev').questions.done).toEqual({
       type: 'noul',
       instructions: 'Done?',
-      criteria: {},
+      criteria: { true: 'Yes', false: 'No' },
     });
     expect(codec.decode({ answers: { done: { type: 'noul', noul: 0.92 } } }, noul)).toEqual({ kind: 'noul', probabilityTrue: 0.92 });
   });
@@ -177,7 +177,7 @@ describe('typed TypeSafe question codec', () => {
     expect(request.questions.done).toEqual({
       type: 'noul',
       instructions: 'Done?',
-      criteria: {},
+      criteria: { true: 'Yes', false: 'No' },
     });
     expect(request.questions.risk).toEqual({
       type: 'score',

@@ -268,6 +268,7 @@ export class BuildProjectSnapshotUseCase {
               )
             : undefined,
           decisionGraph: agent.decisionGraph ?? null,
+          actionSurface: agent.actionSurface ?? null,
           // NOTE(Phase E — Decision Card v2): the Workshop Engine was removed in Phase D; snapshots
           // now carry only the embedded `decisionGraph`. The portable `decisionEngine` metadata is no
           // longer emitted. The snapshot schema still accepts the optional field for backward compat.

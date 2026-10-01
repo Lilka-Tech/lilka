@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { AgentCapabilityModePicker, resolveAgentCapabilityMode } from '@/client/lilka/components/molecules/AgentCapabilityModePicker';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
@@ -16,7 +15,6 @@ import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import type { CapabilityCatalogResponse } from '@/server/lilka/tools/inbound/dtos/capability-catalog.dto';
-import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
@@ -44,6 +42,7 @@ export type ToolItem = {
   owner: CapabilityCatalogResponse[number]['owner'];
   scopes: CapabilityCatalogResponse[number]['scopes'];
   protocolEffect?: CapabilityCatalogResponse[number]['protocolEffect'];
+  actionSurface?: CapabilityCatalogResponse[number]['actionSurface'];
   revision?: CapabilityCatalogResponse[number]['revision'];
   groupId?: string | null;
   group?: { id: string; name: string; slug: string; icon: string | null } | null;
@@ -549,14 +548,6 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     });
   };
 
-  const updateCapabilityMode = (field: 'toolUseMode' | 'skillUseMode' | 'mcpUseMode', value: AgentCapabilityMode) => {
-    updateAgent.mutate({ id: agent.id, [field]: value });
-  };
-
-  const toolUseMode = resolveAgentCapabilityMode(agent.toolUseMode as string | null | undefined);
-  const skillUseMode = resolveAgentCapabilityMode(agent.skillUseMode as string | null | undefined);
-  const mcpUseMode = resolveAgentCapabilityMode(agent.mcpUseMode as string | null | undefined);
-
   return (
     <div className="lk-agent-tab-sections" style={rootStyle}>
       <style>{skillsTabCss}</style>
@@ -870,31 +861,10 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               {uiText('console.are.automatically.added.to.the.agent.s.tool.set.2b5c82')}
             </InlineStatus>
           ) : null}
-          {acpAgent ? null : (
-            <AgentCapabilityModePicker
-              label={uiText('console.tool.mode.701290')}
-              description={uiText('console.controls.native.operational.tool.calls.filesystem.git.workspace.etc.f59432')}
-              value={toolUseMode}
-              disabled={updateAgent.isPending}
-              onChange={(value) => updateCapabilityMode('toolUseMode', value)}
-            />
-          )}
-          {acpAgent ? null : (
-            <AgentCapabilityModePicker
-              label={uiText('components.mcp.mode.53c1b5')}
-              description={uiText('console.controls.how.tools.from.attached.mcp.servers.reach.the.87dd59')}
-              value={mcpUseMode}
-              disabled={updateAgent.isPending}
-              onChange={(value) => updateCapabilityMode('mcpUseMode', value)}
-            />
-          )}
-          <AgentCapabilityModePicker
-            label={uiText('components.skills.mode.77b1b1')}
-            description={uiText('console.controls.how.the.agent.discovers.and.executes.catalog.skills.c9f8c0')}
-            value={skillUseMode}
-            disabled={updateAgent.isPending}
-            onChange={(value) => updateCapabilityMode('skillUseMode', value)}
-          />
+          <InlineStatus compact>
+            Discovery is required for tools, MCPs and skills. Capabilities are revealed through search and become executable actions in the Action Surface.
+            Configure providers and surface limits in Runtime. Existing capability permissions govern access.
+          </InlineStatus>
         </div>
       </CollapsibleCard>
     </div>
@@ -1109,6 +1079,7 @@ function ToolSection({
                 >
                   {tool.name}
                 </div>
+                {tool.actionSurface ? <Chip>{tool.actionSurface.mode === 'contextual' ? 'choice / generate by context' : tool.actionSurface.mode}</Chip> : null}
                 <button type="button" className="lk-agent-tool-info" aria-label={tooltipLabel}>
                   <Icon name="Info" size="sm" />
                   <span className="lk-agent-tool-info__panel" role="tooltip">
@@ -1234,7 +1205,10 @@ function buildToolTooltip(tool: ToolItem): string {
     .filter(Boolean)
     .join(' · ');
   const footer = `${tool.reason} · owner: ${tool.owner.name ?? tool.owner.type} ${uiText('components.scope.bd99de')} ${tool.scopes.join(', ')}`;
-  return [tool.description, meta, footer].filter(Boolean).join(' — ');
+  const action = tool.actionSurface
+    ? `Provider: ${tool.actionSurface.provider}; discovery required; ${tool.actionSurface.mode}; generated fields: ${tool.actionSurface.generatedFields.join(', ') || 'none'}; System 1: ${tool.actionSurface.systemOne}. The live surface determines availability.`
+    : '';
+  return [tool.description, meta, action, footer].filter(Boolean).join(' — ');
 }
 
 export function groupTools(tools: ToolItem[], queryRaw: string): Array<Section<ToolItem>> {

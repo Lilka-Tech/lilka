@@ -2,6 +2,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
 import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
+import { type ActionSurfaceActivity, parseActionSurfaceActivity } from './action-surface-activity';
 import { type CognitiveOperationActivity, parseCognitiveOperationActivity } from './cognitive-operation-activity';
 import { inferToolOutputStatus } from './infer-tool-output-status';
 
@@ -32,7 +33,7 @@ export interface StreamUiCompactionActivity {
   fallbackUsed?: boolean;
   error?: string;
 }
-export type StreamUiActivity = StreamUiCompactionActivity | CognitiveOperationActivity;
+export type StreamUiActivity = StreamUiCompactionActivity | CognitiveOperationActivity | ActionSurfaceActivity;
 
 export interface StreamUiSubagentDialogueEntry {
   questionId: string;
@@ -100,6 +101,7 @@ export type ParsedStreamUiEvent =
   | { type: 'tool-result'; rawEvent: Record<string, unknown> }
   | { type: 'step-start'; rawEvent: Record<string, unknown> }
   | { type: 'context-compaction'; rawEvent: Record<string, unknown> }
+  | { type: 'action-surface'; activity: ActionSurfaceActivity; rawEvent: Record<string, unknown> }
   | { type: 'cognitive-operation'; activity: CognitiveOperationActivity; rawEvent: Record<string, unknown> }
   | { type: 'subagent'; rawEvent: Record<string, unknown> }
   | { type: 'finish'; usage?: StreamUiState['usage']; rawEvent: Record<string, unknown> }
@@ -175,6 +177,10 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
     return { type: 'tool-result', rawEvent: event };
   }
   if (type === 'step-start') return { type, rawEvent: event };
+  if (type === 'action-surface') {
+    const activity = parseActionSurfaceActivity(event);
+    return activity ? { type, activity, rawEvent: event } : null;
+  }
   if (type === 'cognitive-operation') {
     const activity = parseCognitiveOperationActivity(event);
     return activity ? { type, activity, rawEvent: event } : null;
@@ -249,8 +255,8 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
     return state;
   }
 
-  if (parsed.type === 'cognitive-operation') {
-    if (state.parts.some((part) => part.type === 'activity' && part.activity.kind === 'cognitive-operation' && part.activity.id === parsed.activity.id))
+  if (parsed.type === 'cognitive-operation' || parsed.type === 'action-surface') {
+    if (state.parts.some((part) => part.type === 'activity' && part.activity.kind === parsed.activity.kind && part.activity.id === parsed.activity.id))
       return state;
     state.parts.push({
       type: 'activity',

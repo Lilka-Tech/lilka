@@ -7,55 +7,6 @@ async function main(): Promise<void> {
   const token = process.env.LILKA_ORCHESTRATION_TOKEN;
   if (!endpoint || !token) throw new Error('Lilka orchestration MCP requires its session endpoint and token');
 
-  const tools = [
-    {
-      name: 'send_task',
-      description: 'Route the current agency task to an authorized next step. Lilka validates the target and owns the route.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          instruction: { type: 'string' },
-          targetStepId: { type: 'string' },
-          label: { type: 'string', enum: ['cancelado', 'concluído', 'falha'] },
-        },
-        required: ['instruction'],
-      },
-    },
-    {
-      name: 'post_task_comment',
-      description: 'Append a durable collaboration note for later agents and human readers.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          body: { type: 'string' },
-          evidence: {
-            type: 'array',
-            maxItems: 20,
-            items: {
-              type: 'object',
-              properties: { kind: { type: 'string' }, ref: { type: 'string' }, label: { type: 'string' } },
-              required: ['kind', 'ref'],
-            },
-          },
-        },
-        required: ['body'],
-      },
-    },
-    {
-      name: 'list_task_comments',
-      description: 'Read a bounded page of durable comments from the current task or workspace lineage.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          stepId: { type: 'string' },
-          attempt: { type: 'integer', minimum: 1 },
-          cursor: { type: 'string' },
-          limit: { type: 'integer', minimum: 1, maximum: 100 },
-        },
-      },
-    },
-  ];
-
   const write = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`);
   const rpcError = (id: RpcMessage['id'], message: string) => write({ jsonrpc: '2.0', id, error: { code: -32602, message } });
 
@@ -70,18 +21,29 @@ async function main(): Promise<void> {
       write({
         jsonrpc: '2.0',
         id: message.id,
-        result: { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'lilka-orchestration', version: '1.0.0' } },
+        result: {
+          protocolVersion: '2025-03-26',
+          capabilities: { tools: { listChanged: true } },
+          serverInfo: { name: 'lilka-orchestration', version: '1.0.0' },
+        },
       });
       continue;
     }
     if (message.method === 'tools/list') {
-      write({ jsonrpc: '2.0', id: message.id, result: { tools } });
+      try {
+        const response = await fetch(`${endpoint}/tools`, { headers: { authorization: `Bearer ${token}` } });
+        if (!response.ok) throw new Error('Action Surface discovery failed');
+        const data = (await response.json()) as { tools: unknown[] };
+        write({ jsonrpc: '2.0', id: message.id, result: { tools: data.tools } });
+      } catch (error) {
+        rpcError(message.id, error instanceof Error ? error.message : String(error));
+      }
       continue;
     }
     if (message.method === 'tools/call') {
       const name = message.params?.name;
       const args = message.params?.arguments;
-      if ((name !== 'send_task' && name !== 'post_task_comment' && name !== 'list_task_comments') || !args || typeof args !== 'object') {
+      if ((name !== 'choice' && name !== 'provide_generated_fields') || !args || typeof args !== 'object') {
         rpcError(message.id, 'Unknown orchestration tool');
         continue;
       }
@@ -89,11 +51,12 @@ async function main(): Promise<void> {
         const response = await fetch(`${endpoint}/intent`, {
           method: 'POST',
           headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ toolName: name, input: args }),
+          body: JSON.stringify({ name, arguments: args }),
         });
         const body = (await response.json().catch(() => ({ error: 'Bridge rejected intent' }))) as { error?: string; result?: unknown };
         if (!response.ok) throw new Error(body.error ?? 'Bridge rejected intent');
         write({ jsonrpc: '2.0', id: message.id, result: { content: [{ type: 'text', text: JSON.stringify(body.result ?? { success: true }) }] } });
+        write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
       } catch (error) {
         rpcError(message.id, error instanceof Error ? error.message : String(error));
       }

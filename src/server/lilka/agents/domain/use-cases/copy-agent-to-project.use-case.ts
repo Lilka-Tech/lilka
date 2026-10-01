@@ -237,6 +237,7 @@ export class CopyAgentToProjectUseCase {
         description: portableText('description') as string,
         systemPrompt: portableText('systemPrompt'),
         defaultResponses: source.defaultResponses ?? [],
+        actionSurface: source.actionSurface ? structuredClone(source.actionSurface) : source.actionSurface,
         decisionGraph: source.decisionGraph ? structuredClone(source.decisionGraph) : source.decisionGraph,
         acpCommand: portableLaunchField('acpCommand'),
         acpArgs: portableLaunchField('acpArgs'),

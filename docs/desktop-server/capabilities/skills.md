@@ -2,7 +2,7 @@
 
 ## 1. Propósito
 
-Gerencia **skills procedurais** — pacotes com `SKILL.md` e scripts, instalados localmente ou do marketplace cloud. Expõe `read_skill`, `execute_skill_script`, `search_skills` conforme modo do agente.
+Gerencia **skills procedurais** — pacotes com `SKILL.md` e scripts, instalados localmente ou do marketplace cloud. Expõe `read_skill`, `execute_skill_script`, `search_skills` por discovery obrigatório na Action Surface.
 
 ## 2. Entidades principais
 
@@ -30,10 +30,10 @@ Routers: `SkillRouter`, `SkillGroupRouter`.
 
 ## 4. Fluxos de execução
 
-1. **Direct mode** — metadata injetado no system prompt; `read_skill` + `execute_skill_script` scoped.
-2. **Discovery mode** — `search_skills` + proxies de leitura/execução.
+1. **Discovery obrigatório** — `search_skills` revela as skills autorizadas relevantes. O agente não começa com todos os corpos de skills no contexto.
+2. **Seleção e materialização** — escolher uma skill revela arquivos e scripts declarados. Os IDs e paths ficam fixos na ação; apenas entradas geráveis de scripts são produzidas depois da escolha, pelo System 2.
 3. **Marketplace** — download via cloud `skill-catalog`, registro local + `marketplace-catalog`.
-4. **`injectSkillMarkdown`** — quando off, só name/description no contexto.
+4. **Compatibilidade** — `injectSkillMarkdown` permanece no contrato legado; os engines Lilka carregam o conteúdo de skills através das ações de leitura e mostram esse fluxo na inspeção.
 
 ## 5. Integrações com outros módulos
 

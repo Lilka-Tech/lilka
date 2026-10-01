@@ -55,9 +55,10 @@ function encodeQuestion(question: DecisionQuestion): WireQuestion {
     return {
       type: 'noul',
       instructions: question.prompt,
+      // Providers such as Laya reject a Noul without criteria, so both sides are always described.
       criteria: {
-        ...(question.trueDescription ? { true: question.trueDescription } : {}),
-        ...(question.falseDescription ? { false: question.falseDescription } : {}),
+        true: question.trueDescription || 'Yes',
+        false: question.falseDescription || 'No',
       },
     };
   if (question.kind === 'score') {

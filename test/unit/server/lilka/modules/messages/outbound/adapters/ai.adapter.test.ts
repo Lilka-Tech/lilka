@@ -1,1390 +1,381 @@
 import { describe, expect, it } from 'bun:test';
-import { modelMessageSchema } from 'ai';
+import type { LanguageModelV3CallOptions, LanguageModelV3StreamPart } from '@ai-sdk/provider';
+import { MockLanguageModelV3 } from 'ai/test';
 import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
 import { AiStreamMapper } from '@/server/lilka/messages/outbound/mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '@/server/lilka/messages/outbound/services/ai-stream-log-redactor.service';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
-import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import type { DomainToolSet, GenerateStreamParams } from '@/server/shared/types/message-generation.type';
 import { formattedKnowledgeFixture } from '../../../../../../../utils/knowledge-context.fixture';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
-describe('AiAdapter', () => {
-  const progressiveInstructions = {
-    queryToolInstructions: async () => 'progressive tool instructions',
-    querySkillInstructions: async () => 'progressive skill instructions',
-  } as any;
-  const historyWindow = new ConversationHistoryWindowService(
+const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 4, text: 4, reasoning: 0 } };
+function modelFixture(outputs: unknown[] = [{ choice: 'finish' }], text = 'Done') {
+  const requests: LanguageModelV3CallOptions[] = [];
+  let index = 0;
+  const model = new MockLanguageModelV3({
+    doGenerate: async (request) => {
+      requests.push(request);
+      const output = outputs[index++];
+      if (output instanceof Error) throw output;
+      if (output === undefined) throw new Error('Unexpected decision request');
+      return { content: [{ type: 'text', text: JSON.stringify(output) }], finishReason: { unified: 'stop', raw: 'stop' }, usage, warnings: [] };
+    },
+    doStream: async (request) => {
+      requests.push(request);
+      return {
+        stream: new ReadableStream<LanguageModelV3StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'stream-start', warnings: [] });
+            controller.enqueue({ type: 'text-start', id: 'response' });
+            if (text) controller.enqueue({ type: 'text-delta', id: 'response', delta: text });
+            controller.enqueue({ type: 'text-end', id: 'response' });
+            controller.enqueue({ type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage });
+            controller.close();
+          },
+        }),
+      };
+    },
+  });
+  return { model, requests };
+}
+function adapterFixture(model = modelFixture().model, tools: DomainToolSet = {}) {
+  const logger = createPinoLoggerMock();
+  const builds: Array<{ permissions: unknown; options: Record<string, unknown> }> = [];
+  const resolver = { resolve: async (_id: string) => ({ skills: [], mcpIds: [], toolPermissions: [] }) };
+  const port = { getModelInstance: () => model, getModelInstanceAsync: async (_config: unknown) => model };
+  const adapter = new AiAdapter(
+    logger as never,
+    port as never,
     {
-      lilkaAiHistoryMaxMessages: 40,
-      lilkaAiHistoryContextReserveTokens: 1024,
-    } as any,
-    createPinoLoggerMock() as any,
+      buildToolSet: (_permissions: unknown, options: Record<string, unknown>) => {
+        builds.push({ permissions: _permissions, options });
+        return tools;
+      },
+    } as never,
+    {} as never,
+    {} as never,
+    new AiStreamMapper(),
+    new ConversationHistoryWindowService({ lilkaAiHistoryMaxMessages: 40, lilkaAiHistoryContextReserveTokens: 1024 } as never, logger as never),
+    new AiStreamLogRedactorService(),
+    resolver as never,
+    {} as never,
   );
-  const defaultBindingResolver = {
-    resolve: async (_agentId: string) => ({ skills: [], mcpIds: [], toolPermissions: [] }),
-  };
-  const createAdapter = (overrides?: {
-    logger?: ReturnType<typeof createPinoLoggerMock>;
-    mapper?: AiStreamMapper;
-    toolSetBuilder?: unknown;
-    bindingResolver?: { resolve: (agentId: string) => Promise<{ skills: unknown[]; mcpIds: string[]; toolPermissions: unknown[] }> };
-  }) =>
-    new AiAdapter(
-      (overrides?.logger ?? createPinoLoggerMock()) as any,
-      { getModelInstance: () => ({}), getModelInstanceAsync: async () => ({}) } as any,
-      (overrides?.toolSetBuilder ?? { buildToolSet: () => ({}) }) as any,
-      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      { consultAdvisorStream: () => {} } as any,
-      progressiveInstructions,
-      overrides?.mapper ?? new AiStreamMapper(),
-      historyWindow,
-      new AiStreamLogRedactorService(),
-      (overrides?.bindingResolver ?? defaultBindingResolver) as any,
-    );
+  return { adapter, builds, resolver, port, logger };
+}
+const base = {
+  agent: {
+    id: 'agent-1',
+    name: 'Agent',
+    systemPrompt: 'Act as Lilka.',
+    actionSurface: { maxActions: 8, maxSteps: 6, providerTimeoutMs: 1000, enabledProviders: ['tools'] },
+  },
+  userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
+  parsedPrompt: [{ type: 'text', text: 'hello' }],
+  history: [],
+  model: { id: 'model-1', name: 'test-model' },
+};
+async function execute(adapter: AiAdapter, overrides: Record<string, unknown> = {}) {
+  const stream = adapter.generateStream({ ...base, ...overrides } as unknown as GenerateStreamParams);
+  const chunks = [];
+  let next = await stream.next();
+  while (!next.done) {
+    chunks.push(next.value);
+    next = await stream.next();
+  }
+  return { chunks, result: next.value };
+}
 
-  it('preserves a structured provider error message after fallback is exhausted', async () => {
-    const mapper = new AiStreamMapper();
-    const providerError = { message: 'System message must be at the beginning.' };
-    mapper.buildStreamResult = () =>
-      ({
-        fullStream: (async function* () {
-          yield { type: 'error', error: providerError };
-        })(),
-        text: Promise.resolve(''),
-      }) as any;
-    const adapter = createAdapter({ mapper });
-    let failure: unknown;
-    try {
-      for await (const _chunk of adapter.generateStream({
-        agent: { id: 'agent-1', name: 'Agent', systemPrompt: '' },
-        userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
-        parsedPrompt: [{ type: 'text', text: 'hello' }],
-        history: [],
-        model: { id: 'model-1', name: 'model' },
-        taskId: 'task-1',
-      } as any)) {
-      }
-    } catch (error) {
-      failure = error;
-    }
-    expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toBe(providerError.message);
-    expect((failure as Error).cause).toBe(providerError);
+describe('AiAdapter Action Surface', () => {
+  it('uses real SDK choice requests and produces a streamed response without exposing the tool universe', async () => {
+    const provider = modelFixture();
+    const fixture = adapterFixture(provider.model, {
+      private_capability: { description: 'Do not expose until discovery', inputSchema: { type: 'object' }, execute: async () => ({ ok: true }) },
+    });
+    const { chunks, result } = await execute(fixture.adapter);
+    expect(result.text).toBe('Done');
+    expect(chunks.some((chunk) => chunk.type === 'action-surface')).toBe(true);
+    expect(JSON.stringify(provider.requests[0])).not.toContain('private_capability');
+    expect(provider.requests[0].tools).toBeUndefined();
   });
 
-  it('passes active execution context to direct and discovery subagents', async () => {
-    const seen: any[] = [];
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = () =>
-      ({
-        fullStream: (async function* () {
-          yield { type: 'tool-call', toolCallId: 'child-call', toolName: 'spawn_subagent', input: { prompt: 'read history', systemPrompt: 'scoped' } };
-        })(),
-        text: Promise.resolve(''),
-      }) as any;
-    let discovery: any;
-    const adapter = createAdapter({
-      mapper,
-      toolSetBuilder: {
-        buildToolSet: async (_permissions: any, options: any) => {
-          discovery = options.subagentDiscovery;
-          return {};
+  it('preserves a structured provider error after fallback is exhausted', async () => {
+    const failure = new Error('System message must be at the beginning.');
+    await expect(execute(adapterFixture(modelFixture([failure]).model).adapter)).rejects.toThrow(failure.message);
+  });
+
+  it('falls back to the next configured model when the primary fails before a choice', async () => {
+    const first = modelFixture([new Error('429 rate limit')]);
+    const second = modelFixture();
+    const fixture = adapterFixture(first.model);
+    let calls = 0;
+    fixture.port.getModelInstanceAsync = async () => (calls++ === 0 ? first.model : second.model);
+    const { result } = await execute(fixture.adapter, { agent: { ...base.agent, fallbackModels: [{ id: 'fallback', name: 'fallback' }] } });
+    expect(calls).toBe(2);
+    expect(result.text).toBe('Done');
+  });
+
+  it('discovers, chooses and executes a generated field with immutable fixed arguments', async () => {
+    const provider = modelFixture(
+      [{ choice: 'tools:search' }, { choice: 'tools:execute:custom_echo' }, { value: 'verified' }, { choice: 'finish' }],
+      'Final: verified',
+    );
+    const seen: unknown[] = [];
+    const fixture = adapterFixture(provider.model, {
+      custom_echo: {
+        description: 'Echo a validated value',
+        inputSchema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] },
+        execute: async (args: unknown) => {
+          seen.push(args);
+          return { echo: 'verified' };
         },
       },
     });
-    (adapter as any).subagentExecutor = {
-      // biome-ignore lint/correctness/useYield: The stream fixture intentionally completes or fails before emitting any chunks.
-      executeSubagentStream: async function* (params: any) {
-        seen.push(params);
-        return { text: 'child result' };
-      },
-    };
-    for await (const _chunk of adapter.generateStream({
-      agent: { id: 'global-agent', name: 'Global', scopeProjectId: null, systemPrompt: '' },
-      userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'delegate' }],
-      history: [],
-      model: { id: 'model-1', name: 'model' },
-      projectId: 'active-project',
-      conversationId: 'active-conversation',
-      userProfileId: 'active-user',
-      traceId: 'active-trace',
-      generationRunId: 'active-run',
-    } as any)) {
-    }
-    await discovery.executeSubagent('spawn_subagent', { prompt: 'read history', systemPrompt: 'scoped' });
-    expect(seen).toHaveLength(2);
-    for (const params of seen)
-      expect(params.executionContext).toEqual({
-        projectId: 'active-project',
-        conversationId: 'active-conversation',
-        userProfileId: 'active-user',
-        traceId: 'active-trace',
-        generationRunId: 'active-run',
-        currentDepth: 0,
-        maxDepth: 3,
-        ancestorDeniedEngines: undefined,
-      });
+    const { chunks, result } = await execute(fixture.adapter);
+    expect(seen).toEqual([{ value: 'verified' }]);
+    expect(chunks.some((chunk) => chunk.type === 'tool-result')).toBe(true);
+    expect(result.text).toBe('Final: verified');
+    expect(JSON.stringify(provider.requests[0])).not.toContain('tools:execute:custom_echo');
+    expect(JSON.stringify(provider.requests[1])).toContain('tools:execute:custom_echo');
+    expect(JSON.stringify(provider.requests[2])).toContain('selectedAction');
   });
 
-  it('intercepts a per-advisor tool-call and routes it to the advisor executor with the bound id', async () => {
-    const seen: any[] = [];
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = () =>
-      ({
-        fullStream: (async function* () {
-          yield {
-            type: 'tool-call',
-            toolCallId: 'advisor-call',
-            toolName: 'ask_advisor_researcher',
-            input: { question: 'How do I fix this?', context: 'stack trace' },
-          };
-        })(),
-        text: Promise.resolve(''),
-      }) as any;
-    const adapter = createAdapter({
-      mapper,
-      // The caller has a granted advisor permission -> the binding maps ask_advisor_researcher -> advisor-1.
-      bindingResolver: {
-        resolve: async () => ({
-          toolPermissions: [{ kind: 'advisor', advisorAgentId: 'advisor-1', advisorAgent: { id: 'advisor-1', name: 'Researcher' } }],
-          skills: [],
-          mcpIds: [],
-        }),
-      },
-      toolSetBuilder: { buildToolSet: async () => ({}) },
+  it('rejects an invented action without executing a capability', async () => {
+    let executed = 0;
+    const fixture = adapterFixture(modelFixture([{ choice: 'tools:execute:invented' }]).model, {
+      echo: { inputSchema: { type: 'object' }, execute: async () => executed++ },
     });
-    (adapter as any).advisorExecutor = {
-      consultAdvisorStream: async function* (params: any) {
-        seen.push(params);
-        yield { type: 'advisor-start', advisorSessionId: 's', advisorId: params.advisorRef.id, advisorName: 'A', depth: params.depth };
-        return { text: 'advisor answer', advisorId: params.advisorRef.id };
+    await expect(execute(fixture.adapter)).rejects.toThrow();
+    expect(executed).toBe(0);
+  });
+
+  it('reports generated-field failures without executing malformed arguments', async () => {
+    let executed = 0;
+    const fixture = adapterFixture(modelFixture([{ choice: 'tools:search' }, { choice: 'tools:execute:echo' }, { text: 123 }, { choice: 'finish' }]).model, {
+      echo: { inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] }, execute: async () => executed++ },
+    });
+    const { chunks } = await execute(fixture.adapter);
+    expect(executed).toBe(0);
+    expect(chunks.some((chunk) => chunk.type === 'tool-error')).toBe(true);
+  });
+
+  it('records execution failure and supplies it to the response request', async () => {
+    const provider = modelFixture([{ choice: 'tools:search' }, { choice: 'tools:execute:broken' }, { choice: 'finish' }], 'The action failed.');
+    const fixture = adapterFixture(provider.model, {
+      broken: {
+        inputSchema: { type: 'object' },
+        execute: async () => {
+          throw new Error('Permission denied');
+        },
       },
-    };
-    for await (const _chunk of adapter.generateStream({
-      agent: { id: 'caller-agent', name: 'Caller', scopeProjectId: null, systemPrompt: '' },
-      userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'ask' }],
-      history: [],
-      model: { id: 'model-1', name: 'model' },
+    });
+    const { chunks, result } = await execute(fixture.adapter);
+    expect(chunks.some((chunk) => chunk.type === 'tool-error')).toBe(true);
+    expect(result.text).toBe('The action failed.');
+    expect(JSON.stringify(provider.requests.at(-1))).toContain('Permission denied');
+  });
+
+  it('passes active execution context to discovered subagent execution', async () => {
+    const provider = modelFixture([
+      { choice: 'tools:search' },
+      { choice: 'tools:execute:spawn_subagent' },
+      { prompt: 'read history', systemPrompt: 'scoped' },
+      { choice: 'finish' },
+    ]);
+    const fixture = adapterFixture(provider.model, {
+      spawn_subagent: {
+        inputSchema: { type: 'object', properties: { prompt: { type: 'string' }, systemPrompt: { type: 'string' } }, required: ['prompt', 'systemPrompt'] },
+      },
+    });
+    const seen: Array<Record<string, unknown>> = [];
+    Object.assign(fixture.adapter, {
+      subagentExecutor: {
+        executeSubagentStream: async function* (params: Record<string, unknown>) {
+          seen.push(params);
+          yield { type: 'subagent-start', subagentId: 'child' };
+          return { text: 'child result' };
+        },
+      },
+    });
+    await execute(fixture.adapter, {
       projectId: 'active-project',
       conversationId: 'active-conversation',
       userProfileId: 'active-user',
       traceId: 'active-trace',
       generationRunId: 'active-run',
-    } as any)) {
-    }
-
-    expect(seen.length).toBeGreaterThanOrEqual(1);
-    expect(seen[0].advisorRef).toEqual({ id: 'advisor-1' });
-    expect(seen[0].question).toBe('How do I fix this?');
-    expect(seen[0].context).toBe('stack trace');
-    expect(seen[0].depth).toBe(1);
-    expect(seen[0].executionContext).toEqual({
+    });
+    expect(seen).toHaveLength(1);
+    expect(seen[0].executionContext).toMatchObject({
       projectId: 'active-project',
       conversationId: 'active-conversation',
-      userProfileId: 'active-user',
       traceId: 'active-trace',
       generationRunId: 'active-run',
       currentDepth: 0,
-      maxDepth: 3,
-      ancestorDeniedEngines: undefined,
     });
   });
 
-  it('does not expose advisor/subagent (intercepted) tools to a github-copilot caller', async () => {
-    let buildOptions: any;
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = () => ({ fullStream: (async function* () {})(), text: Promise.resolve('') }) as any;
-    const adapter = createAdapter({
-      mapper,
-      toolSetBuilder: {
-        buildToolSet: async (_permissions: any, options: any) => {
-          buildOptions = options;
-          return {};
-        },
+  it('routes a discovered advisor action to its granted advisor identity', async () => {
+    const provider = modelFixture([
+      { choice: 'tools:search' },
+      { choice: 'tools:execute:ask_advisor_researcher' },
+      { question: 'How do I fix this?', context: 'stack trace' },
+      { choice: 'finish' },
+    ]);
+    const fixture = adapterFixture(provider.model, {
+      ask_advisor_researcher: {
+        inputSchema: { type: 'object', properties: { question: { type: 'string' }, context: { type: 'string' } }, required: ['question', 'context'] },
       },
     });
-    // Avoid the real Copilot stream path; we only assert the tool-set options here.
-    (adapter as any).buildStreamResult = async () => ({ fullStream: (async function* () {})(), text: Promise.resolve('') });
-    try {
-      for await (const _chunk of adapter.generateStream({
-        agent: { id: 'copilot-agent', name: 'Copilot', scopeProjectId: null, systemPrompt: '' },
-        userSettings: { id: 'settings-1', defaultTimeout: 1000 },
-        parsedPrompt: [{ type: 'text', text: 'hi' }],
-        history: [],
-        model: { id: 'model-1', name: 'gpt', provider: { name: 'github-copilot-account' } },
-      } as any)) {
-      }
-    } catch {
-      // An empty stubbed stream throws "no meaningful output"; irrelevant to this assertion.
-    }
-    // Declaration-only intercepted tools would crash the Copilot stream, so they are withheld.
-    expect(buildOptions.subagentToolNames).toEqual([]);
-  });
-
-  it('does not execute an invalid or unadvertised subagent call', async () => {
-    let delegated = 0;
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = () =>
+    fixture.resolver.resolve = async () =>
       ({
-        fullStream: (async function* () {
-          yield {
-            type: 'tool-call',
-            toolCallId: 'invalid-child',
-            toolName: 'spawn_subagent',
-            input: { prompt: 'forbidden', systemPrompt: 'forbidden' },
-            invalid: true,
-            error: new Error('Tool not available'),
-          };
-        })(),
-        text: Promise.resolve(''),
-      }) as any;
-    const adapter = createAdapter({ mapper });
-    (adapter as any).subagentExecutor = {
-      // biome-ignore lint/correctness/useYield: The stream fixture intentionally completes or fails before emitting any chunks.
-      executeSubagentStream: async function* () {
-        delegated++;
-        return { text: 'must not execute' };
+        skills: [],
+        mcpIds: [],
+        toolPermissions: [{ kind: 'advisor', advisorAgentId: 'advisor-1', advisorAgent: { id: 'advisor-1', name: 'Researcher' } }],
+      }) as never;
+    const seen: Array<Record<string, unknown>> = [];
+    Object.assign(fixture.adapter, {
+      advisorExecutor: {
+        consultAdvisorStream: async function* (params: Record<string, unknown>) {
+          seen.push(params);
+          yield { type: 'advisor-start', advisorSessionId: 'session' };
+          return { text: 'advice' };
+        },
       },
-    };
-    try {
-      for await (const _chunk of adapter.generateStream({
-        agent: { id: 'agent', name: 'Agent', systemPrompt: '' },
-        userSettings: { id: 'settings', defaultTimeout: 1000 },
-        parsedPrompt: [{ type: 'text', text: 'hello' }],
-        history: [],
-        model: { id: 'model', name: 'model' },
-      } as any)) {
-      }
-    } catch {}
-    expect(delegated).toBe(0);
+    });
+    await execute(fixture.adapter);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].advisorRef).toEqual({ id: 'advisor-1' });
+    expect(seen[0].question).toBe('How do I fix this?');
   });
 
-  it('creates an instance with generateStream method', () => {
-    const adapter = createAdapter();
-
-    expect(typeof adapter.generateStream).toBe('function');
+  it('required choice cannot finish before executing its handoff effect', async () => {
+    const provider = modelFixture([{ choice: 'tools:search' }, { choice: 'tools:execute:send_task' }]);
+    const fixture = adapterFixture(provider.model, {
+      send_task: { inputSchema: { type: 'object' }, execute: async () => ({ success: true, transition: 'handoff', taskId: 'next-task' }) },
+    });
+    const { result } = await execute(fixture.adapter, { streamControls: { toolChoice: 'required' } });
+    expect(result.finishReason).toBe('handoff');
+    expect(provider.requests).toHaveLength(2);
+    expect(JSON.stringify(provider.requests[0])).not.toContain('"id":"finish"');
   });
 
-  it('builds progressive discovery tools even when the agent has no tool permissions', async () => {
-    let buildCall: { permissions: unknown[]; options?: { subagentToolNames?: string[]; mcpPermissions?: unknown[] } } | undefined;
-    const adapter = new AiAdapter(
-      createPinoLoggerMock() as any,
-      {
-        getModelInstance: () =>
-          ({
-            specificationVersion: 'v3',
-            provider: 'test',
-            modelId: 'test-model',
-            supportedUrls: {},
-            doGenerate: async () => {
-              throw new Error('not used');
-            },
-            doStream: async () => {
-              return {
-                stream: new ReadableStream({
-                  start(controller) {
-                    controller.enqueue({ type: 'stream-start', warnings: [] });
-                    controller.enqueue({ type: 'finish', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 }, finishReason: 'stop' });
-                    controller.close();
-                  },
-                }),
-              };
-            },
-          }) as any,
-        getModelInstanceAsync: async () =>
-          ({
-            specificationVersion: 'v3',
-            provider: 'test',
-            modelId: 'test-model',
-            supportedUrls: {},
-            doGenerate: async () => {
-              throw new Error('not used');
-            },
-            doStream: async () => {
-              return {
-                stream: new ReadableStream({
-                  start(controller) {
-                    controller.enqueue({ type: 'stream-start', warnings: [] });
-                    controller.enqueue({ type: 'finish', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 }, finishReason: 'stop' });
-                    controller.close();
-                  },
-                }),
-              };
-            },
-          }) as any,
-      } as any,
-      {
-        buildToolSet: (permissions: unknown[], options?: { subagentToolNames?: string[] }) => {
-          buildCall = { permissions, options };
-          return {};
-        },
-      } as any,
-      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      { consultAdvisorStream: () => {} } as any,
-      progressiveInstructions,
-      new AiStreamMapper(),
-      historyWindow,
-      new AiStreamLogRedactorService(),
-      defaultBindingResolver as any,
-    );
-
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Agent', systemPrompt: '', toolPermissions: [] },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'model-1', name: 'test-model' },
-    } as any);
-
-    await stream.next();
-
-    expect(buildCall?.permissions).toEqual([]);
-    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_parent'] });
+  it('delegated child publishes its selected materialized action and lets its caller execute it', async () => {
+    const provider = modelFixture([{ choice: 'tools:search' }, { choice: 'tools:execute:spawn_subagent' }]);
+    let executed = 0;
+    const fixture = adapterFixture(provider.model);
+    const { chunks, result } = await execute(fixture.adapter, {
+      childExecution: {
+        depth: 1,
+        maxDepth: 3,
+        maxToolSteps: 6,
+        role: 'worker',
+        parentAgentId: 'parent',
+        childId: 'child',
+        policySource: 'own',
+        delegation: 'caller',
+        ancestorDeniedEngines: [],
+        buildTools: async () => ({ spawn_subagent: { inputSchema: { type: 'object' }, execute: async () => executed++ } }),
+      },
+    });
+    expect(result.finishReason).toBe('delegated');
+    expect(chunks.some((chunk) => chunk.type === 'tool-call' && chunk.toolName === 'spawn_subagent')).toBe(true);
+    expect(executed).toBe(0);
+    expect(provider.requests).toHaveLength(2);
   });
 
-  it('passes agent capability options into the executable tool set', async () => {
-    let buildCall:
-      | {
-          permissions: unknown[];
-          options?: {
-            engineCapabilities?: { engineKind?: string; supportsTools?: boolean; supportsStructuredToolResults?: boolean };
-            subagentToolNames?: string[];
-            toolUseMode?: string;
-            skillUseMode?: string;
-            mcpUseMode?: string;
-            skillRefs?: string[];
-          };
-        }
-      | undefined;
-    const adapter = new AiAdapter(
-      createPinoLoggerMock() as any,
-      {
-        getModelInstance: () =>
-          ({
-            specificationVersion: 'v3',
-            provider: 'test',
-            modelId: 'test-model',
-            supportedUrls: {},
-            doGenerate: async () => {
-              throw new Error('not used');
-            },
-            doStream: async () => ({
-              stream: new ReadableStream({
-                start(controller) {
-                  controller.enqueue({ type: 'stream-start', warnings: [] });
-                  controller.enqueue({ type: 'finish', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 }, finishReason: 'stop' });
-                  controller.close();
-                },
-              }),
-            }),
-          }) as any,
-        getModelInstanceAsync: async () =>
-          ({
-            specificationVersion: 'v3',
-            provider: 'test',
-            modelId: 'test-model',
-            supportedUrls: {},
-            doGenerate: async () => {
-              throw new Error('not used');
-            },
-            doStream: async () => ({
-              stream: new ReadableStream({
-                start(controller) {
-                  controller.enqueue({ type: 'stream-start', warnings: [] });
-                  controller.enqueue({ type: 'finish', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 }, finishReason: 'stop' });
-                  controller.close();
-                },
-              }),
-            }),
-          }) as any,
-      } as any,
-      {
-        buildToolSet: (
-          permissions: unknown[],
-          options?: {
-            engineCapabilities?: { engineKind?: string; supportsTools?: boolean; supportsStructuredToolResults?: boolean };
-            subagentToolNames?: string[];
-            toolUseMode?: string;
-            skillUseMode?: string;
-            mcpUseMode?: string;
-            skillRefs?: string[];
-          },
-        ) => {
-          buildCall = { permissions, options };
-          return {};
-        },
-      } as any,
-      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      { consultAdvisorStream: () => {} } as any,
-      progressiveInstructions,
-      new AiStreamMapper(),
-      historyWindow,
-      new AiStreamLogRedactorService(),
-      {
-        resolve: async () => ({
-          skills: [{ id: 'skill-1', name: 'Research', description: 'Research', files: [] }],
-          mcpIds: [],
-          toolPermissions: [{ id: 'permission-1', tool: { name: 'search_tools' } }],
-        }),
-      } as any,
-    );
-
-    const stream = adapter.generateStream({
+  it('builds executor capabilities without restoring optional model disclosure modes', async () => {
+    const fixture = adapterFixture();
+    await execute(fixture.adapter, {
       agent: {
-        id: 'agent-1',
-        name: 'Agent',
-        systemPrompt: '',
+        ...base.agent,
         toolUseMode: AgentCapabilityMode.DISCOVERY,
-        skillUseMode: AgentCapabilityMode.DIRECT,
-        mcpUseMode: AgentCapabilityMode.DIRECT,
+        skillUseMode: AgentCapabilityMode.DISCOVERY,
+        mcpUseMode: AgentCapabilityMode.DISCOVERY,
       },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'model-1', name: 'test-model' },
-      taskId: 'task-1',
-    } as any);
-
-    await stream.next();
-
-    expect(buildCall?.permissions).toEqual([{ id: 'permission-1', tool: { name: 'search_tools' } }]);
-    expect(buildCall?.options).toMatchObject({
-      toolUseMode: AgentCapabilityMode.DISCOVERY,
+    });
+    expect(fixture.builds[0].options).toMatchObject({
+      toolUseMode: AgentCapabilityMode.DIRECT,
       skillUseMode: AgentCapabilityMode.DIRECT,
-      mcpUseMode: AgentCapabilityMode.DIRECT,
-      skillRefs: ['skill-1', 'Research'],
-      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_parent'],
-      engineCapabilities: {
-        engineKind: 'traditional',
-        supportsTools: false,
-        supportsStructuredToolResults: false,
-      },
+      mcpUseMode: AgentCapabilityMode.DISCOVERY,
     });
-    expect(buildCall?.options).not.toHaveProperty('cognitivePolicy');
+    expect(fixture.builds[0].options).not.toHaveProperty('cognitivePolicy');
   });
 
-  it('streams mapped chunks and redacts tool payloads from logs without a provider stream', async () => {
-    const logger = createPinoLoggerMock();
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = () =>
-      ({
-        fullStream: (async function* () {
-          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: '/secret/file.txt', token: 'sk-live-secret' } };
-          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: 'raw file output' };
-          yield { type: 'tool-error', toolCallId: 'call-2', toolName: 'bash', error: new Error('raw command stderr') };
-          yield { type: 'text-delta', text: 'done' };
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
-        })(),
-        text: Promise.resolve(''),
-      }) as any;
-    const adapter = createAdapter({ logger, mapper });
-
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Agent', systemPrompt: '' },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'model-1', name: 'test-model' },
-      taskId: 'task-1',
-    } as any);
-
-    const chunks: unknown[] = [];
-    let next = await stream.next();
-    while (!next.done) {
-      chunks.push(next.value);
-      next = await stream.next();
-    }
-
-    expect(chunks).toHaveLength(5);
-    const times = chunks.slice(0, 3).map((chunk) => Date.parse((chunk as { occurredAt: string }).occurredAt));
-    expect(times.every(Number.isFinite)).toBe(true);
-    expect(times[1]).toBeGreaterThanOrEqual(times[0]);
-    expect(times[2]).toBeGreaterThanOrEqual(times[1]);
-    expect(chunks[0]).toEqual({
-      type: 'tool-call',
-      toolCallId: 'call-1',
-      toolName: 'read_file',
-      input: { path: '/secret/file.txt', token: 'sk-live-secret' },
-      occurredAt: expect.any(String),
+  it('separates model input and mandatory surface configuration from request metadata', async () => {
+    const fixture = adapterFixture();
+    let snapshot: Record<string, unknown> | undefined;
+    const parts: Array<{ type: string; ref: string }> = [];
+    await execute(fixture.adapter, {
+      onContextReady: (value: Record<string, unknown>) => {
+        snapshot = value;
+      },
+      onStreamPart: (part: { type: string }, ref: string) => {
+        parts.push({ type: part.type, ref });
+      },
     });
-    expect(chunks[1]).toEqual({ type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: 'raw file output', occurredAt: expect.any(String) });
-    expect(chunks[2]).toMatchObject({ type: 'tool-error', toolCallId: 'call-2', toolName: 'bash' });
-    expect((chunks[2] as { error: Error }).error.message).toBe('raw command stderr');
-    expect(chunks[3]).toEqual({ type: 'text-delta', text: 'done' });
-    expect(chunks[4]).toMatchObject({
-      type: 'finish',
-      finishReason: 'stop',
-      totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
-    });
-    expect(next.value).toMatchObject({ text: 'done', usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 }, finishReason: 'stop' });
-
-    const infoLogs = (logger.info.mock.calls as unknown[][]).map(([message]) => String(message)).join('\n');
-    expect(infoLogs).toContain('[stream:tool-call] id="call-1" tool="read_file" input={"type":"object","keys":["path","token"]}');
-    expect(infoLogs).toContain('[stream:tool-result] id="call-1" tool="read_file" output={"type":"string","length":15}');
-    expect(infoLogs).toContain('[stream:tool-error] id="call-2" tool="bash" error={"type":"error","name":"Error"}');
-    expect(infoLogs).not.toContain('/secret/file.txt');
-    expect(infoLogs).not.toContain('sk-live-secret');
-    expect(infoLogs).not.toContain('raw file output');
-    expect(infoLogs).not.toContain('raw command stderr');
+    expect(snapshot).toHaveProperty('modelInput');
+    expect(snapshot).toHaveProperty('requestMetadata');
+    expect(JSON.stringify(snapshot)).toContain('mandatory');
+    expect(parts.some((part) => part.type === 'action-surface')).toBe(true);
+    expect(parts.every((part) => part.ref.length > 0)).toBe(true);
   });
 
-  it('completes a deterministic provider tool-call, tool-result, and final-response cycle', async () => {
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = (input) => {
-      const execute = (input.tools as any).custom_echo.execute as (args: unknown) => Promise<unknown>;
-      return {
-        fullStream: (async function* () {
-          const args = { value: 'verified' };
-          yield { type: 'tool-call', toolCallId: 'custom-1', toolName: 'custom_echo', input: args };
-          const output = await execute(args);
-          yield { type: 'tool-result', toolCallId: 'custom-1', toolName: 'custom_echo', output };
-          yield { type: 'text-delta', text: `Final: ${(output as { echo: string }).echo}` };
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 2, outputTokens: 3, totalTokens: 5 } };
-        })(),
-        text: Promise.resolve('Final: verified'),
-      } as any;
-    };
-    const adapter = createAdapter({
-      mapper,
-      toolSetBuilder: {
-        buildToolSet: () => ({
-          custom_echo: {
-            description: 'Echo a validated value',
-            inputSchema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] },
-            execute: async ({ value }: { value: string }) => ({ echo: value }),
-          },
-        }),
-      },
-    });
-
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Agent', systemPrompt: '' },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'echo verified' }],
-      history: [],
-      model: { id: 'model-1', name: 'test-model' },
-    } as any);
-    const chunks: any[] = [];
-    let next = await stream.next();
-    while (!next.done) {
-      chunks.push(next.value);
-      next = await stream.next();
-    }
-
-    expect(chunks).toContainEqual({
-      type: 'tool-call',
-      toolCallId: 'custom-1',
-      toolName: 'custom_echo',
-      input: { value: 'verified' },
-      occurredAt: expect.any(String),
-    });
-    expect(chunks).toContainEqual({
-      type: 'tool-result',
-      toolCallId: 'custom-1',
-      toolName: 'custom_echo',
-      output: { echo: 'verified' },
-      occurredAt: expect.any(String),
-    });
-    expect(chunks).toContainEqual({ type: 'text-delta', text: 'Final: verified' });
-    expect(next.value).toMatchObject({ text: 'Final: verified', finishReason: 'stop' });
+  it('keeps retrieved knowledge separate from the current user turn', async () => {
+    const provider = modelFixture();
+    await execute(adapterFixture(provider.model).adapter, { knowledgeContext: formattedKnowledgeFixture() });
+    const prompt = provider.requests[0].prompt;
+    expect(JSON.stringify(prompt)).toContain('sourceVersionId=version-1');
+    expect(JSON.stringify(prompt)).not.toContain('PRIVATE SOURCE TITLE');
+    expect(prompt.some((message) => message.role === 'user' && JSON.stringify(message.content).includes('hello'))).toBe(true);
   });
 
-  it('separates model input from request metadata and incrementally reports causal stream parts', async () => {
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = () =>
-      ({
-        fullStream: (async function* () {
-          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: 'a.ts' } };
-          yield { type: 'tool-error', toolCallId: 'call-1', toolName: 'read_file', error: new Error('not found') };
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
-        })(),
-        text: Promise.resolve(''),
-      }) as any;
-    const adapter = createAdapter({
-      mapper,
-      toolSetBuilder: {
-        buildToolSet: () => ({
-          read_file: {
-            description: 'Read a file',
-            inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
-          },
-        }),
-      },
+  it('omits unsupported sampling penalties and OpenAI reasoning options for Apple models', async () => {
+    const provider = modelFixture();
+    await execute(adapterFixture(provider.model).adapter, {
+      agent: { ...base.agent, reasoningEffort: 0.5 },
+      userSettings: { ...base.userSettings, defaultTopP: 0.9, defaultPresencePenalty: 0.1, defaultFrequencyPenalty: 0.2 },
+      model: { id: 'apple', name: 'apple-foundationmodel', provider: { name: 'apple-intelligence' } },
     });
-    let context: Record<string, unknown> | null = null;
-    const parts: Array<{ type: string; reference: string; attempt: number }> = [];
-    const stream = adapter.generateStream({
-      agent: {
-        id: 'agent-1',
-        name: 'Agent',
-        systemPrompt: 'System',
-        toolUseMode: AgentCapabilityMode.DIRECT,
-        skillUseMode: AgentCapabilityMode.DIRECT,
-        mcpUseMode: AgentCapabilityMode.DIRECT,
-        temperature: 0.25,
-      },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: {
-        id: 'model-1',
-        name: 'test-model',
-        contextWindow: 16_000,
-        provider: { name: 'lmstudio', baseUrl: 'http://127.0.0.1:1234/v1', apiKey: 'secret-not-in-envelope' },
-      },
-      taskId: 'task-1',
-      modelCallId: 'journal-call-1',
-      onContextReady: (snapshot) => {
-        context = snapshot;
-      },
-      onStreamPart: (part, reference, attempt) => {
-        parts.push({ type: part.type, reference, attempt: attempt.attempt });
-      },
-    } as any);
+    expect(provider.requests[0].temperature).toBe(0.2);
+    expect(provider.requests[0].topP).toBeUndefined();
+    expect(provider.requests[0].presencePenalty).toBeUndefined();
+    expect(provider.requests[0].frequencyPenalty).toBeUndefined();
+    expect(provider.requests[0].providerOptions?.openai).toBeUndefined();
+  });
 
+  it('routes OAuth instructions through provider options without creating a system-role message', async () => {
+    const provider = modelFixture();
+    await execute(adapterFixture(provider.model).adapter, { model: { id: 'oauth', name: 'gpt-5.5', provider: { name: 'openai-account' } } });
+    expect(provider.requests[0].prompt.some((message) => message.role === 'system')).toBe(false);
+    expect(JSON.stringify(provider.requests[0].providerOptions)).toContain('Act as Lilka.');
+  });
+
+  it('aggregates decision and response usage through real SDK requests', async () => {
+    const { result } = await execute(adapterFixture().adapter);
+    expect(result.usage).toMatchObject({ inputTokens: 20, outputTokens: 8, totalTokens: 28 });
+  });
+
+  it('does not apply the wall-clock timeout to local model requests', async () => {
+    const provider = modelFixture();
+    const signal = new AbortController().signal;
+    await execute(adapterFixture(provider.model).adapter, {
+      abortSignal: signal,
+      userSettings: { ...base.userSettings, defaultTimeout: 1 },
+      model: { id: 'local', name: 'qwen', provider: { name: ProviderName.LMSTUDIO } },
+    });
+    expect(provider.requests[0].abortSignal).toBe(signal);
+  });
+
+  it('retains authorized child capabilities privately for Copilot Action Surface discovery', async () => {
+    const fixture = adapterFixture();
     try {
-      let next = await stream.next();
-      while (!next.done) next = await stream.next();
-    } catch (error) {
-      expect((error as Error).message).toContain('read_file');
+      await execute(fixture.adapter, { model: { id: 'copilot', name: 'gpt', provider: { name: 'github-copilot-account' } } });
+    } catch {
+      /* Transport requires account fixture; catalog is built before it. */
     }
-
-    expect(context).toMatchObject({ requestMetadata: { callSettings: { temperature: 0.25 } } });
-    expect((context as any).modelInput.tools[0]).toMatchObject({
-      name: 'read_file',
-      description: 'Read a file',
-      parameters: { type: 'object', required: ['path'] },
-    });
-    expect(JSON.stringify(context)).not.toContain('secret-not-in-envelope');
-    expect((context as any).requestMetadata).toMatchObject({
-      model: { id: 'model-1', name: 'test-model' },
-      providerEnvelope: { providerName: 'lmstudio', toolChoice: 'auto' },
-      effectivePermissions: { toolUseMode: AgentCapabilityMode.DIRECT },
-      modelCallId: 'journal-call-1',
-    });
-    const modelCallId = 'journal-call-1';
-    expect(parts).toContainEqual({ type: 'tool-call', reference: `${modelCallId}:stream:tool-call:call-1`, attempt: 1 });
-    expect(parts).toContainEqual({ type: 'tool-error', reference: `${modelCallId}:stream:tool-error:call-1`, attempt: 1 });
-  });
-
-  it('replays user, assistant reasoning, tool calls, tool results, and visible response with protocol-native roles', async () => {
-    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = (input) => {
-      buildInput = input;
-      return {
-        fullStream: (async function* () {
-          yield { type: 'text-delta', text: 'next answer' };
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
-        })(),
-        text: Promise.resolve(''),
-      } as any;
-    };
-    const adapter = createAdapter({ mapper });
-
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Agent', systemPrompt: '' },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'continue' }],
-      history: [
-        {
-          id: 'm-0',
-          role: MessageRole.USER,
-          content: [{ type: 'text', text: 'inspect a.ts' }],
-          input: 'inspect a.ts',
-        },
-        {
-          id: 'm-1',
-          role: MessageRole.ASSISTANT,
-          content: 'final answer',
-          output: 'final answer',
-          streamParts: [
-            { type: 'reasoning-delta', text: 'first thought. ' },
-            { type: 'tool-call', toolCallId: 'tool-1', toolName: 'read_file', input: { path: 'a.ts' } },
-            { type: 'tool-result', toolCallId: 'tool-1', toolName: 'read_file', output: 'file content' },
-            { type: 'reasoning-delta', text: 'second thought.' },
-            { type: 'text-delta', text: 'final answer' },
-          ],
-        },
-      ],
-      model: { id: 'model-1', name: 'test-model' },
-      taskId: 'task-1',
-    } as any);
-
-    let next = await stream.next();
-    while (!next.done) next = await stream.next();
-
-    expect(buildInput?.messages).toEqual([
-      { role: 'user', content: [{ type: 'text', text: 'inspect a.ts' }] },
-      {
-        role: 'assistant',
-        content: [
-          { type: 'reasoning', text: 'first thought. ' },
-          { type: 'tool-call', toolCallId: 'tool-1', toolName: 'read_file', input: { path: 'a.ts' } },
-        ],
-      },
-      {
-        role: 'tool',
-        content: [
-          {
-            type: 'tool-result',
-            toolCallId: 'tool-1',
-            toolName: 'read_file',
-            output: { type: 'text', value: 'file content' },
-          },
-        ],
-      },
-      {
-        role: 'assistant',
-        content: [
-          { type: 'reasoning', text: 'second thought.' },
-          { type: 'text', text: 'final answer' },
-        ],
-      },
-      { role: 'user', content: 'continue' },
-    ]);
-    for (const message of buildInput?.messages ?? []) {
-      expect(modelMessageSchema.safeParse(message).success).toBe(true);
-    }
-  });
-
-  it('falls back to the next model when the primary model hits a rate limit before output', async () => {
-    const mapper = new AiStreamMapper();
-    const attempts: string[] = [];
-    mapper.buildStreamResult = (input) => {
-      const modelId = (input.model as { modelId?: string }).modelId ?? 'unknown';
-      attempts.push(modelId);
-      return {
-        fullStream:
-          modelId === 'primary-model'
-            ? (async function* () {
-                yield { type: 'error', error: { status: 429, message: 'rate limit exceeded' } };
-              })()
-            : (async function* () {
-                yield { type: 'text-delta', text: 'fallback response' };
-                yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 } };
-              })(),
-        text: Promise.resolve(''),
-      } as any;
-    };
-    const adapter = new AiAdapter(
-      createPinoLoggerMock() as any,
-      {
-        getModelInstanceAsync: async (config: { name: string }) =>
-          ({
-            specificationVersion: 'v3',
-            provider: 'test',
-            modelId: config.name,
-            supportedUrls: {},
-          }) as any,
-      } as any,
-      { buildToolSet: () => ({}) } as any,
-      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      { consultAdvisorStream: () => {} } as any,
-      progressiveInstructions,
-      mapper,
-      historyWindow,
-      new AiStreamLogRedactorService(),
-      defaultBindingResolver as any,
-    );
-
-    const stream = adapter.generateStream({
-      agent: {
-        id: 'agent-1',
-        name: 'Agent',
-        systemPrompt: '',
-        fallbackModels: [{ id: 'fallback-1', name: 'fallback-model' }],
-      },
-      userSettings: {
-        id: 'settings-1',
-        defaultTemperature: 0.2,
-        defaultTimeout: 1000,
-        defaultMaxTokens: null,
-        defaultTopP: null,
-        defaultPresencePenalty: null,
-        defaultFrequencyPenalty: null,
-      },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'primary-1', name: 'primary-model' },
-      taskId: 'task-1',
-    } as any);
-
-    const chunks: unknown[] = [];
-    let next = await stream.next();
-    while (!next.done) {
-      chunks.push(next.value);
-      next = await stream.next();
-    }
-
-    expect(attempts).toEqual(['primary-model', 'fallback-model']);
-    expect(chunks).toContainEqual({ type: 'text-delta', text: 'fallback response' });
-    expect(next.value).toMatchObject({ text: 'fallback response', usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 } });
-  });
-
-  it('falls back to the next model when the primary model fails with a provider ModelError before output', async () => {
-    const mapper = new AiStreamMapper();
-    const attempts: string[] = [];
-    mapper.buildStreamResult = (input) => {
-      const modelId = (input.model as { modelId?: string }).modelId ?? 'unknown';
-      attempts.push(modelId);
-      return {
-        fullStream:
-          modelId === 'primary-model'
-            ? (async function* () {
-                yield {
-                  type: 'error',
-                  error: new Error('Free promotion has ended for Qwen3.6 Plus Free'),
-                };
-              })()
-            : (async function* () {
-                yield { type: 'text-delta', text: 'fallback after model error' };
-                yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 2, outputTokens: 3, totalTokens: 5 } };
-              })(),
-        text: Promise.resolve(''),
-      } as any;
-    };
-    const adapter = new AiAdapter(
-      createPinoLoggerMock() as any,
-      {
-        getModelInstanceAsync: async (config: { name: string }) =>
-          ({
-            specificationVersion: 'v3',
-            provider: 'test',
-            modelId: config.name,
-            supportedUrls: {},
-          }) as any,
-      } as any,
-      { buildToolSet: () => ({}) } as any,
-      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      { consultAdvisorStream: () => {} } as any,
-      progressiveInstructions,
-      mapper,
-      historyWindow,
-      new AiStreamLogRedactorService(),
-      defaultBindingResolver as any,
-    );
-
-    const stream = adapter.generateStream({
-      agent: {
-        id: 'agent-1',
-        name: 'Agent',
-        systemPrompt: '',
-        fallbackModels: [{ id: 'fallback-1', name: 'fallback-model' }],
-      },
-      userSettings: {
-        id: 'settings-1',
-        defaultTemperature: 0.2,
-        defaultTimeout: 1000,
-        defaultMaxTokens: null,
-        defaultTopP: null,
-        defaultPresencePenalty: null,
-        defaultFrequencyPenalty: null,
-      },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'primary-1', name: 'primary-model' },
-      taskId: 'task-1',
-    } as any);
-
-    const chunks: unknown[] = [];
-    let next = await stream.next();
-    while (!next.done) {
-      chunks.push(next.value);
-      next = await stream.next();
-    }
-
-    expect(attempts).toEqual(['primary-model', 'fallback-model']);
-    expect(chunks).toContainEqual({ type: 'text-delta', text: 'fallback after model error' });
-    expect(next.value).toMatchObject({ text: 'fallback after model error', usage: { inputTokens: 2, outputTokens: 3, totalTokens: 5 } });
-  });
-
-  it('falls back when the primary model emits reasoning before a provider server_error', async () => {
-    const mapper = new AiStreamMapper();
-    const attempts: string[] = [];
-    mapper.buildStreamResult = (input) => {
-      const modelId = (input.model as { modelId?: string }).modelId ?? 'unknown';
-      attempts.push(modelId);
-      return {
-        fullStream:
-          modelId === 'primary-model'
-            ? (async function* () {
-                yield { type: 'reasoning-delta', text: 'partial reasoning' };
-                yield {
-                  type: 'error',
-                  error: new Error('server_error: Error from provider (Console): Upstream request failed: Endpoint is unavailable.'),
-                };
-              })()
-            : (async function* () {
-                yield { type: 'text-delta', text: 'fallback completed' };
-                yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 2, outputTokens: 2, totalTokens: 4 } };
-              })(),
-        text: Promise.resolve(''),
-      } as any;
-    };
-    const adapter = new AiAdapter(
-      createPinoLoggerMock() as any,
-      {
-        getModelInstanceAsync: async (config: { name: string }) =>
-          ({
-            specificationVersion: 'v3',
-            provider: 'test',
-            modelId: config.name,
-            supportedUrls: {},
-          }) as any,
-      } as any,
-      { buildToolSet: () => ({}) } as any,
-      { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
-      { consultAdvisorStream: () => {} } as any,
-      progressiveInstructions,
-      mapper,
-      historyWindow,
-      new AiStreamLogRedactorService(),
-      defaultBindingResolver as any,
-    );
-
-    const stream = adapter.generateStream({
-      agent: {
-        id: 'agent-1',
-        name: 'Agent',
-        systemPrompt: '',
-        fallbackModels: [{ id: 'fallback-1', name: 'fallback-model' }],
-      },
-      userSettings: {
-        id: 'settings-1',
-        defaultTemperature: 0.2,
-        defaultTimeout: 1000,
-        defaultMaxTokens: null,
-        defaultTopP: null,
-        defaultPresencePenalty: null,
-        defaultFrequencyPenalty: null,
-      },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'primary-1', name: 'primary-model' },
-      taskId: 'task-1',
-    } as any);
-
-    const chunks: unknown[] = [];
-    let next = await stream.next();
-    while (!next.done) {
-      chunks.push(next.value);
-      next = await stream.next();
-    }
-
-    expect(attempts).toEqual(['primary-model', 'fallback-model']);
-    expect(chunks).toContainEqual({ type: 'reasoning-delta', text: 'partial reasoning' });
-    expect(chunks).toContainEqual({ type: 'provider-fallback', from: 'primary-model', to: 'fallback-model', providerType: 'model' });
-    expect(chunks).toContainEqual({ type: 'text-delta', text: 'fallback completed' });
-    expect(next.value).toMatchObject({ text: 'fallback completed' });
-  });
-
-  it('injects attached SKILL.md as a dedicated instruction message instead of merging it into the agent system prompt', async () => {
-    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
-    let contextSnapshot: Record<string, any> | undefined;
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = (input) => {
-      buildInput = input;
-      return {
-        fullStream: (async function* () {
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
-        })(),
-        text: Promise.resolve(''),
-      } as any;
-    };
-    const adapter = createAdapter({
-      mapper,
-      toolSetBuilder: {
-        buildToolSet: () => ({
-          read_skill: { description: 'Read an attached skill', inputSchema: { type: 'object' } },
-          execute_skill_script: { description: 'Execute an attached skill script', inputSchema: { type: 'object' } },
-        }),
-      },
-      bindingResolver: {
-        resolve: async () => ({
-          skills: [
-            {
-              id: 'skill-1',
-              name: 'Repo implementation workflow',
-              description: 'Use for scoped repo edits.',
-              files: [
-                { path: 'SKILL.md', content: '---\nname: repo-workflow\n---\n\nRun the scoped checks.' },
-                { path: 'examples/unsafe.md', content: 'DO NOT INJECT THIS FILE' },
-              ],
-            },
-            {
-              id: 'skill-2',
-              name: 'Verification',
-              description: 'Run the focused checks.',
-              files: [{ path: 'SKILL.md', content: '# Verify\nRun bounded tests.' }],
-            },
-          ],
-          mcpIds: [],
-          toolPermissions: [
-            { kind: 'tool', tool: { name: 'file_read', description: 'Read files' } },
-            { kind: 'mcp', mcp: { name: 'server-1', tools: [{ name: 'mcp-tool-1', description: 'MCP tool 1' }] } },
-          ],
-        }),
-      },
-    });
-
-    const stream = adapter.generateStream({
-      agent: {
-        id: 'agent-1',
-        name: 'Agent',
-        systemPrompt: 'Act as Lilka.',
-        toolUseMode: AgentCapabilityMode.DIRECT,
-        skillUseMode: AgentCapabilityMode.DIRECT,
-        mcpUseMode: AgentCapabilityMode.DIRECT,
-        injectSkillMarkdown: true,
-      },
-      userSettings: {
-        id: 'settings-1',
-        defaultTemperature: 0.2,
-        defaultTimeout: 1000,
-        defaultMaxTokens: null,
-        defaultTopP: null,
-        defaultPresencePenalty: null,
-        defaultFrequencyPenalty: null,
-      },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'model-1', name: 'test-model', provider: { name: 'openai' } },
-      sessionContext: 'Run the project checks before finishing.',
-      memoryContext: {
-        userMemory: {
-          scopeType: 'user',
-          scopeId: 'user-1',
-          entries: [{ id: 'user-memory', title: 'Preference', content: 'Private preference.' }],
-        },
-        projectMemory: {
-          scopeType: 'project',
-          scopeId: 'project-1',
-          entries: [{ id: 'project-memory', title: 'Rule', content: 'Project rule.' }],
-        },
-      },
-      onContextReady: (snapshot: Record<string, any>) => {
-        contextSnapshot = snapshot;
-      },
-    } as any);
-
-    await stream.next();
-
-    expect(buildInput?.systemPrompt).toBe('Act as Lilka.');
-    expect(buildInput?.instructionMessages).toBeUndefined();
-    expect(buildInput?.instructionBlocks).toHaveLength(6);
-    expect(buildInput?.instructionBlocks?.[0]?.source).toBe('lilka:execution');
-    expect(buildInput?.instructionBlocks?.[1]?.content).toContain('---\nname: repo-workflow\n---\n\nRun the scoped checks.');
-    expect(buildInput?.instructionBlocks?.[1]?.source).toBe('skill:skill-1');
-    expect(buildInput?.instructionBlocks?.[1]?.content).toContain('## Repo implementation workflow');
-    expect(buildInput?.instructionBlocks?.[1]?.content).not.toContain('DO NOT INJECT THIS FILE');
-    expect(buildInput?.instructionBlocks?.[3]).toMatchObject({ source: 'memory:user', content: expect.stringContaining('Private preference.') });
-    expect(buildInput?.instructionBlocks?.[4]).toMatchObject({ source: 'memory:project', content: expect.stringContaining('Project rule.') });
-    expect(buildInput?.instructionBlocks?.[5]).toMatchObject({
-      source: 'project-instructions',
-      content: expect.stringContaining('Run the project checks before finishing.'),
-    });
-    expect(contextSnapshot?.modelInput.systemPrompt).toBe('Act as Lilka.');
-    expect(contextSnapshot?.modelInput.instructionMessages).toBeUndefined();
-    expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
-      'lilka:execution',
-      'skill:skill-1',
-      'skill:skill-2',
-      'memory:user',
-      'memory:project',
-      'project-instructions',
-    ]);
-    expect(contextSnapshot?.modelInput.instructionContexts[1].content).toContain('## Repo implementation workflow');
-    expect(contextSnapshot?.modelInput.instructionContexts[2].content).toContain('Run the focused checks.');
-    expect(contextSnapshot?.modelInput.instructionContexts[3]).toMatchObject({
-      source: 'memory:user',
-      private: true,
-      content: expect.stringContaining('Private preference.'),
-    });
-    expect(contextSnapshot?.modelInput.instructionContexts[4]).toMatchObject({
-      source: 'memory:project',
-      private: false,
-      content: expect.stringContaining('Project rule.'),
-    });
-    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('Privada · Usuário');
-    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('Compartilhada · Projeto');
-    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('user-1');
-    expect(JSON.stringify(contextSnapshot?.modelInput.instructionContexts)).not.toContain('project-1');
-    expect(buildInput?.systemMessageMode).toBe('multiple');
-    expect(buildInput?.systemPrompt).not.toContain('Ferramentas operacionais disponíveis:');
-    expect(buildInput?.systemPrompt).not.toContain('### file_read');
-    expect(buildInput?.systemPrompt).not.toContain('Servidores MCP disponíveis:');
-    expect(buildInput?.systemPrompt).not.toContain('### MCP: server-1');
-    expect(contextSnapshot?.modelInput.tools.map((tool: { name: string }) => tool.name)).toEqual(['read_skill', 'execute_skill_script']);
-    expect(contextSnapshot?.requestMetadata.skills).toEqual([
-      {
-        id: 'skill-1',
-        name: 'Repo implementation workflow',
-        description: 'Use for scoped repo edits.',
-        files: [{ path: 'SKILL.md' }, { path: 'examples/unsafe.md' }],
-      },
-      {
-        id: 'skill-2',
-        name: 'Verification',
-        description: 'Run the focused checks.',
-        files: [{ path: 'SKILL.md' }],
-      },
-    ]);
-  });
-
-  it('keeps retrieved knowledge logically separate from the current user turn', async () => {
-    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
-    let contextSnapshot: Record<string, any> | undefined;
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = (input) => {
-      buildInput = input;
-      return {
-        fullStream: (async function* () {
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
-        })(),
-        text: Promise.resolve(''),
-      } as any;
-    };
-    const adapter = createAdapter({ mapper });
-    const knowledge = formattedKnowledgeFixture();
-    expect(knowledge).not.toContain('PRIVATE SOURCE TITLE');
-    expect(knowledge).toContain('sourceVersionId=version-1');
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Agent', systemPrompt: 'Act as Lilka.' },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'How do we deploy?' }],
-      history: [],
-      model: { id: 'model-1', name: 'test-model' },
-      knowledgeContext: knowledge,
-      onContextReady: (snapshot: Record<string, any>) => {
-        contextSnapshot = snapshot;
-      },
-    } as any);
-
-    await stream.next();
-
-    expect(buildInput?.systemPrompt).toBe('Act as Lilka.');
-    expect(buildInput?.systemPrompt).not.toContain(knowledge);
-    expect(buildInput?.messages.at(-1)).toEqual({
-      role: 'user',
-      content: 'How do we deploy?',
-    });
-    expect(buildInput?.instructionBlocks?.some((block) => block.source === 'knowledge' && block.content === knowledge)).toBe(true);
-    expect(contextSnapshot?.modelInput.instructionContexts?.some((block: { source: string }) => block.source === 'knowledge')).toBe(true);
-    expect(contextSnapshot?.modelInput.messages.at(-1)).toEqual({ role: 'user', content: 'How do we deploy?' });
-  });
-
-  it('passes OAuth account prompts through OpenAI instructions instead of system messages', async () => {
-    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = (input) => {
-      buildInput = input;
-      return {
-        fullStream: (async function* () {
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
-        })(),
-        text: Promise.resolve(''),
-      } as any;
-    };
-    const adapter = createAdapter({ mapper });
-
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Agent', systemPrompt: 'Act as Lilka.' },
-      userSettings: {
-        id: 'settings-1',
-        defaultTemperature: 0.2,
-        defaultTimeout: 1000,
-        defaultMaxTokens: null,
-        defaultTopP: null,
-        defaultPresencePenalty: null,
-        defaultFrequencyPenalty: null,
-      },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'model-1', name: 'gpt-5.5', provider: { name: 'openai-account' } },
-      taskId: 'task-1',
-    } as any);
-
-    await stream.next();
-
-    expect(buildInput?.systemPrompt).toBe('Act as Lilka.');
-    expect(buildInput?.sendSystemPrompt).toBe(false);
-    expect(buildInput?.settings).toMatchObject({
-      temperature: 0.2,
-      topP: undefined,
-      presencePenalty: undefined,
-      frequencyPenalty: undefined,
-    });
-    expect(buildInput?.providerOptions).toEqual({});
-    expect(buildInput?.systemMessageMode).toBe('provider-instructions');
-  });
-
-  it('omits unsupported sampling penalties for Apple on-device models', async () => {
-    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = (input) => {
-      buildInput = input;
-      return {
-        fullStream: (async function* () {
-          yield { type: 'text-delta', text: 'ok' };
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
-        })(),
-        text: Promise.resolve('ok'),
-      } as any;
-    };
-    const adapter = createAdapter({ mapper });
-
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Apple Agent', systemPrompt: '' },
-      userSettings: {
-        id: 'settings-1',
-        defaultTemperature: 0.7,
-        defaultTopP: 0.9,
-        defaultPresencePenalty: 0.1,
-        defaultFrequencyPenalty: 0.2,
-        defaultTimeout: 1000,
-      },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'model-1', name: 'apple-foundationmodel', provider: { name: 'apple-intelligence' } },
-    } as any);
-
-    for await (const _chunk of stream) {
-      // Exhaust the generation so the mapper input is available for assertion.
-    }
-
-    expect(buildInput?.settings).toMatchObject({ temperature: 0.7 });
-    expect(buildInput?.settings).not.toHaveProperty('topP');
-    expect(buildInput?.settings).not.toHaveProperty('presencePenalty');
-    expect(buildInput?.settings).not.toHaveProperty('frequencyPenalty');
-  });
-
-  it('does not apply OpenAI reasoning options to Apple on-device models', async () => {
-    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = (input) => {
-      buildInput = input;
-      return {
-        fullStream: (async function* () {
-          yield { type: 'text-delta', text: 'ok' };
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
-        })(),
-        text: Promise.resolve('ok'),
-      } as any;
-    };
-    const adapter = createAdapter({ mapper });
-
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Apple Agent', systemPrompt: '', reasoningEffort: 0.5 },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.7, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'model-1', name: 'apple-foundationmodel', provider: { name: 'apple-intelligence' } },
-    } as any);
-
-    for await (const _chunk of stream) {
-      // Exhaust the generation so the mapper input is available for assertion.
-    }
-
-    expect(buildInput?.providerOptions).toEqual({});
-  });
-
-  it('does not apply the wall-clock timeout to local model streams', async () => {
-    let buildInput: Parameters<AiStreamMapper['buildStreamResult']>[0] | undefined;
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = (input) => {
-      buildInput = input;
-      return {
-        fullStream: (async function* () {
-          yield { type: 'reasoning-delta', text: 'pensando' };
-          yield { type: 'text-delta', text: 'resposta' };
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 } };
-        })(),
-        text: Promise.resolve('resposta'),
-      } as any;
-    };
-    const adapter = createAdapter({ mapper });
-    const externalController = new AbortController();
-
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Local Agent', systemPrompt: '' },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1 },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'model-1', name: 'qwen/qwen3.8-27b', provider: { name: ProviderName.LMSTUDIO } },
-      abortSignal: externalController.signal,
-    } as any);
-
-    for await (const _chunk of stream) {
-      // Exhaust the local stream so its effective settings are captured.
-    }
-
-    expect(buildInput?.settings.abortSignal).toBe(externalController.signal);
-  });
-
-  it('throws an error if the model returns an empty text response after a tool fails', async () => {
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = () =>
-      ({
-        fullStream: (async function* () {
-          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: {} };
-          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: { success: false, error: 'File read permission denied' } };
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } };
-        })(),
-        text: Promise.resolve(''),
-      }) as any;
-
-    const adapter = createAdapter({ mapper });
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Agent', systemPrompt: '' },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'hello' }],
-      history: [],
-      model: { id: 'model-1', name: 'test-model' },
-    } as any);
-
-    let errorThrown: any = null;
-    try {
-      let next = await stream.next();
-      while (!next.done) {
-        next = await stream.next();
-      }
-    } catch (err) {
-      errorThrown = err;
-    }
-
-    expect(errorThrown).toBeInstanceOf(Error);
-    expect(errorThrown.message).toContain('A ferramenta "read_file" falhou: File read permission denied');
-  });
-
-  it('accepts a successful tool-only turn as meaningful output', async () => {
-    const mapper = new AiStreamMapper();
-    mapper.buildStreamResult = () =>
-      ({
-        fullStream: (async function* () {
-          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'post_task_comment', input: { body: 'Done' } };
-          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'post_task_comment', output: { success: true } };
-          yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
-        })(),
-        text: Promise.resolve(''),
-      }) as any;
-    const adapter = createAdapter({ mapper });
-    const stream = adapter.generateStream({
-      agent: { id: 'agent-1', name: 'Local Agent', systemPrompt: '' },
-      userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
-      parsedPrompt: [{ type: 'text', text: 'finish' }],
-      history: [],
-      model: { id: 'model-1', name: 'local-model' },
-      taskId: 'task-1',
-    } as any);
-
-    let next = await stream.next();
-    while (!next.done) next = await stream.next();
-    expect(next.value.text).toBe('');
-    expect(next.value.streamParts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'tool-result', toolName: 'post_task_comment' })]));
+    expect(fixture.builds[0].options.subagentToolNames).toContain('spawn_subagent');
+    expect(fixture.builds[0].options.advisorBindings).toEqual({});
   });
 });

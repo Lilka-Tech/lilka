@@ -26,6 +26,7 @@ import {
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { parseActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
 import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
@@ -623,8 +624,8 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
     const part = raw as Record<string, unknown>;
     const type = typeof part.type === 'string' ? part.type : '';
 
-    if (type === 'cognitive-operation') {
-      const activity = parseCognitiveOperationActivity(part);
+    if (type === 'cognitive-operation' || type === 'action-surface') {
+      const activity = type === 'action-surface' ? parseActionSurfaceActivity(part) : parseCognitiveOperationActivity(part);
       if (!activity || activityPartById.has(activity.id)) continue;
       const next: AgentMsgPart & { type: 'activity' } = { type: 'activity', activity };
       activityPartById.set(activity.id, next);

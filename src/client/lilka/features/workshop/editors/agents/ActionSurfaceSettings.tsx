@@ -1,0 +1,115 @@
+import { useEffect, useState } from 'react';
+import { type ActionSurfaceConfig, ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
+
+/** Providers enable discovery; existing capability permissions still govern execution. */
+export function ActionSurfaceSettings({
+  value,
+  systemOne,
+  busy,
+  externalAcp = false,
+  onSave,
+}: {
+  value?: ActionSurfaceConfig | null;
+  systemOne: boolean;
+  busy: boolean;
+  externalAcp?: boolean;
+  onSave: (value: ActionSurfaceConfig) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(() => ActionSurfaceConfigSchema.parse(value ?? {}));
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setDraft(ActionSurfaceConfigSchema.parse(value ?? {}));
+  }, [value]);
+  const providers = [...new Set(['filesystem', 'tools', 'mcp', 'skills', ...draft.enabledProviders])];
+  return (
+    <section className="lk-agent-runtime__notice" aria-label="Action Surface">
+      <h3>Action Surface</h3>
+      <p>
+        Discovery is required. The runtime observes the environment and exposes a bounded set of executable actions. The engine selects one action using choice.
+      </p>
+      <p>
+        {systemOne
+          ? 'System 1 executes fully materialized choice actions. Actions requiring generated fields are unavailable.'
+          : 'System 2 selects actions using choice, then generates only the required content fields before execution.'}
+      </p>
+      {externalAcp ? (
+        <p>
+          Lilka capabilities delivered to ACP use the same choice Action Surface and generated fields. Native filesystem, terminal and raw MCP delivery are
+          disabled. The external ACP provider controls any capabilities it owns outside Lilka.
+        </p>
+      ) : null}
+      <fieldset disabled={busy} style={{ display: 'grid', gap: 8 }}>
+        <legend>Providers available for discovery</legend>
+        <p>Capability permissions in the Capabilities tab apply to every provider. Enabling a provider does not grant access.</p>
+        {providers.map((provider) => (
+          <label key={provider}>
+            <input
+              type="checkbox"
+              checked={draft.enabledProviders.includes(provider)}
+              onChange={(event) => {
+                setDraft({
+                  ...draft,
+                  enabledProviders: event.target.checked ? [...draft.enabledProviders, provider] : draft.enabledProviders.filter((item) => item !== provider),
+                });
+              }}
+            />{' '}
+            {provider === 'tools'
+              ? 'Tools (search_tool)'
+              : provider === 'mcp'
+                ? 'MCP (capability search)'
+                : provider === 'skills'
+                  ? 'Skills (skill search)'
+                  : provider === 'filesystem'
+                    ? 'Filesystem (navigation, read, search)'
+                    : provider}
+          </label>
+        ))}
+        {(
+          [
+            ['maxActions', 'Maximum actions per surface', 4, 128],
+            ['maxSteps', 'Maximum action steps', 1, 100],
+            ['providerTimeoutMs', 'Provider timeout (ms)', 100, 60000],
+          ] as const
+        ).map(([key, label, min, max]) => (
+          <label
+            key={key}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            {label}
+            <input
+              aria-label={label}
+              type="number"
+              min={min}
+              max={max}
+              value={draft[key]}
+              onChange={(event) => setDraft({ ...draft, [key]: Number(event.target.value) })}
+            />
+          </label>
+        ))}
+        <button
+          type="button"
+          onClick={async () => {
+            const parsed = ActionSurfaceConfigSchema.safeParse(draft);
+            if (!parsed.success) {
+              setError(parsed.error.issues.map((issue) => issue.message).join('; '));
+              return;
+            }
+            try {
+              await onSave(parsed.data);
+              setError(null);
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : String(cause));
+            }
+          }}
+        >
+          Save Action Surface
+        </button>
+      </fieldset>
+      {error ? <p role="alert">{error}</p> : null}
+    </section>
+  );
+}

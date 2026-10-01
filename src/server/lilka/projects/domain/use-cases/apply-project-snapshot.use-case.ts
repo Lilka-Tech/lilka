@@ -501,6 +501,7 @@ export class ApplyProjectSnapshotUseCase {
                 registryId: entry.registryId ?? snapshot.harness.acpProviders?.find((item) => item.ref === snapshotExecutionBackendRef(entry))?.registryId,
               },
         ),
+        ...(item.actionSurface !== undefined ? { actionSurface: item.actionSurface } : {}),
         ...(item.decisionGraph !== undefined ? { decisionGraph: this.materializeSnapshotDecisionGraph(item.decisionGraph) } : {}),
         model: item.modelRef
           ? ({

@@ -12,7 +12,8 @@ export function useExecutionDisclosure(defaultOpen = false) {
   return usePresentationDisclosure(useContext(ExecutionDisclosureContext), inheritedDefault ?? defaultOpen);
 }
 export function partDisclosureId(part: AgentMsgPart, index: number): string {
-  if (part.type === 'activity' && part.activity.kind === 'cognitive-operation') return `cognitive:${part.activity.id}`;
+  if (part.type === 'activity' && (part.activity.kind === 'cognitive-operation' || part.activity.kind === 'action-surface'))
+    return `cognitive:${part.activity.id}`;
   return part.type === 'tool-call' ? `tool:${part.toolCall.id ?? index}` : `${part.type}:${index}`;
 }
 export function requiresAttention(part: AgentMsgPart): boolean {

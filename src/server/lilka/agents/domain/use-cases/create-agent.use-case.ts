@@ -11,6 +11,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
@@ -49,6 +50,7 @@ export class CreateAgentUseCase {
   ) {}
 
   async execute(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
+    if (data.actionSurface !== undefined && data.actionSurface !== null) ActionSurfaceConfigSchema.parse(data.actionSurface);
     if (data.decisionGraph !== undefined && data.decisionGraph !== null) DecisionGraphV1Schema.parse(data.decisionGraph);
     return this.database ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(data, options)) : this.executeCoordinated(data, options);
   }

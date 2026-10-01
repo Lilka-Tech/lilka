@@ -715,6 +715,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         inputSchema: this.jsonSchema(inputSchema as never),
         execute: async (input: unknown) => this.discoveryService.executeMcp(mcpTool.name, this.toToolInput(input), permittedMcpNames, abortSignal),
       } as never) as unknown as DomainToolSet[string];
+      tools[mcpTool.name].actionProviderId = 'mcp';
     }
     return tools;
   }

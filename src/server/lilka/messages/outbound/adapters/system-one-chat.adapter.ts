@@ -9,7 +9,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { AssistantGenerationResult, AttachedSkillMetadata, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import type { SystemOneChatInput } from '../../domain/contracts/system-one-chat.port';
@@ -41,9 +41,20 @@ export class SystemOneChatAdapter {
         'enabled' in node && node.enabled && ['choice', 'noul', 'score'].includes(node.kind) && !supported.includes(node.kind as 'choice' | 'noul' | 'score'),
     );
     if (unavailable) throw new Error(`SYSTEM_ONE_QUESTION_UNSUPPORTED:${unavailable.id}:${unavailable.kind}`);
+    const attachedSkills: AttachedSkillMetadata[] = [];
     const resolvePermissions = () => this.capabilities.resolve(input.agent.id, input.projectId ?? undefined);
     const resolveTools = async () => {
       const { toolPermissions, skills } = await resolvePermissions();
+      attachedSkills.splice(
+        0,
+        attachedSkills.length,
+        ...skills.map((skill) => ({
+          id: skill.id,
+          name: skill.name,
+          description: skill.description,
+          files: skill.files?.map((file) => ({ path: file.path })),
+        })),
+      );
       // Without an active project, drop tools that hard-require one (guide discovery and
       // conversation-scoped workspace tools) so the model never selects them and hits a runtime
       // "requires an active project" error. Mirrors the advisor/subagent executor guards.
@@ -57,20 +68,39 @@ export class SystemOneChatAdapter {
           });
       const advisorAgents = scopedPermissions
         .filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId)
-        .map((permission) => ({ id: permission.advisorAgentId as string, name: permission.advisorAgent?.name ?? 'advisor', policy: permission.advisorPolicy }));
+        .map((permission) => ({
+          id: permission.advisorAgentId as string,
+          name: permission.advisorAgent?.name ?? 'advisor',
+          policy: permission.advisorPolicy,
+        }));
       const names = advisorToolNamesFor(advisorAgents);
       const advisorBindings = Object.fromEntries(
         advisorAgents.flatMap((advisor) => {
           const name = names.get(advisor.id);
-          return name ? [[name, { advisorAgentId: advisor.id, advisorName: advisor.name, advisorPolicy: advisor.policy }]] : [];
+          return name
+            ? [
+                [
+                  name,
+                  {
+                    advisorAgentId: advisor.id,
+                    advisorName: advisor.name,
+                    advisorPolicy: advisor.policy,
+                  },
+                ],
+              ]
+            : [];
         }),
       );
       const toolAfterPlan = this.hookConfigurations ? await resolveProjectToolAfterPlan(this.hookConfigurations, projectId) : undefined;
       return this.toolSetBuilder.buildToolSet(scopedPermissions, {
-        engineCapabilities: { engineKind: 'traditional', supportsTools: true, supportsStructuredToolResults: true },
-        toolUseMode: input.agent.toolUseMode ?? AgentCapabilityMode.DIRECT,
-        skillUseMode: input.agent.skillUseMode,
-        mcpUseMode: input.agent.mcpUseMode,
+        engineCapabilities: {
+          engineKind: 'traditional',
+          supportsTools: true,
+          supportsStructuredToolResults: true,
+        },
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        skillUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DISCOVERY,
         toolExecutionMode: input.agent.toolExecutionMode ?? ToolExecutionMode.SYNC,
         workspaceCwd: input.workspaceRoot,
         skillRefs: skills.map((skill) => skill.id),
@@ -96,7 +126,9 @@ export class SystemOneChatAdapter {
         const localLaya = providerName === 'laya-local' && ['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname);
         if (!key && !fields.length && !localLaya) throw new Error('TYPESAFE_API_KEY_REQUIRED');
         await input.onProviderRequest?.();
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
         if (key) headers.authorization = `Bearer ${key}`;
         for (const field of fields) {
           const value = `${field.prefix ?? ''}${field.value}`;
@@ -138,7 +170,7 @@ export class SystemOneChatAdapter {
       systemPrompt: input.systemPrompt,
       instructionBlocks: input.instructionBlocks,
       userMessages: input.userMessages ?? [input.userPrompt],
-      defaultResponses: input.decisionGraph?.defaultResponses ?? input.agent.defaultResponses ?? [],
+      defaultResponses: input.decisionGraph?.defaultResponses?.length ? input.decisionGraph.defaultResponses : (input.agent.defaultResponses ?? []),
       resolveTools,
       choice,
       ask: choice,
@@ -146,6 +178,8 @@ export class SystemOneChatAdapter {
       graph: input.decisionGraph,
       signal: input.signal,
       workspaceRoot: input.workspaceRoot,
+      actionSurfaceConfig: input.agent.actionSurface,
+      attachedSkills,
       onInputRequest: input.onInputRequest,
       awaitInput: input.awaitInput,
       resume: input.resume,
@@ -163,7 +197,18 @@ export class SystemOneChatAdapter {
         const advisorBindings = Object.fromEntries(
           advisors.flatMap((advisor) => {
             const name = names.get(advisor.id);
-            return name ? [[name, { advisorAgentId: advisor.id, advisorName: advisor.name, advisorPolicy: advisor.policy }]] : [];
+            return name
+              ? [
+                  [
+                    name,
+                    {
+                      advisorAgentId: advisor.id,
+                      advisorName: advisor.name,
+                      advisorPolicy: advisor.policy,
+                    },
+                  ],
+                ]
+              : [];
           }),
         );
         const stream = delegate.invoke({
@@ -174,6 +219,7 @@ export class SystemOneChatAdapter {
           userSettings: input.userSettings,
           abortSignal: input.signal,
           executionContext: {
+            workspaceRoot: input.workspaceRoot,
             projectId: input.projectId ?? undefined,
             conversationId: input.conversationId,
             generationRunId: input.generationRunId,

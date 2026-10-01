@@ -14,6 +14,7 @@ import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emo
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
 import { PortableConversationProcessingPolicySchema } from '@/server/shared/portable/conversation-processing.schema';
+import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
@@ -390,6 +391,7 @@ export const AgentSnapshotSchema = z.preprocess(
       // Phase A may carry a LEGACY multi-node graph here that `DecisionGraphV1Schema` rejects;
       // it is accepted as a passthrough object so parsing succeeds, then converted to the
       // single-Decision shape on apply via `legacyGraphToSingleDecision` (read retrocompat).
+      actionSurface: ActionSurfaceConfigSchema.nullable().optional(),
       decisionGraph: z
         .union([DecisionGraphV1Schema, z.object({ nodes: z.array(z.unknown()) }).loose()])
         .nullable()

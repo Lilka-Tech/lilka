@@ -3,6 +3,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { decisionQuestionKindsFor } from '@/server/lilka/models/domain/services/decision-question-kinds';
 import type { RuntimeInspectionPort } from '@/server/shared/modules/runtime/runtime-inspection.port';
+import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 
 const EngineInspectionSchema = z.object({
   kind: z.enum(['model', 'acp']),
@@ -44,6 +45,11 @@ const OperationInspectionSchema = z.object({
 
 export const RuntimeInspectionSchema = z.object({
   controller: z.literal('generative'),
+  actionSurface: ActionSurfaceConfigSchema.extend({
+    discovery: z.literal('required'),
+    decision: z.literal('choice'),
+    generation: z.enum(['unavailable', 'after_choice']),
+  }),
   effectivePolicyHash: z.string(),
   capabilitySetHash: z.string().nullable(),
   capabilitySetHashStatus: z.enum(['runtime_snapshot_required', 'available']),
@@ -130,6 +136,12 @@ export class AgentRuntimeInspector {
     const operations = engines.map((engine: any, index: number) => inspectEngineOperation(engine, index, engines.length, allowedTools, defaults, graphInfo));
     return RuntimeInspectionSchema.parse({
       controller: 'generative',
+      actionSurface: {
+        ...ActionSurfaceConfigSchema.parse(input.agent.actionSurface ?? {}),
+        discovery: 'required',
+        decision: 'choice',
+        generation: primary?.interactionKind === 'choice' ? 'unavailable' : 'after_choice',
+      },
       effectivePolicyHash: effectivePlanHash,
       capabilitySetHash:
         runtimeFacts?.capabilitySetHash ??

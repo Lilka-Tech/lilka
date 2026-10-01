@@ -44,13 +44,13 @@ it('reports the saved graph questions, routes and revision without provider secr
   // The dormant top-level `risk` node is listed first, then the single decision's questions.
   expect(result.decisionGraph?.questions.map(({ id, kind }) => ({ id, kind }))).toEqual([
     { id: 'risk', kind: 'score' },
-    { id: 'can_complete', kind: 'choice' },
+    { id: 'next_action', kind: 'choice' },
   ]);
-  expect(result.decisionGraph?.routes.find((route) => route.id === 'route_complete')).toEqual({
-    id: 'route_complete',
+  expect(result.decisionGraph?.routes.find((route) => route.id === 'act_success')).toEqual({
+    id: 'act_success',
     from: 'decision',
-    port: 'can_complete:complete',
-    to: 'completed',
+    port: 'plan:act:success',
+    to: 'decision',
     priority: 0,
     enabled: true,
   });
@@ -60,7 +60,7 @@ it('reports the saved graph questions, routes and revision without provider secr
     ),
   ).toEqual([
     { id: 'risk', kind: 'score' },
-    { id: 'can_complete', kind: 'choice' },
+    { id: 'next_action', kind: 'choice' },
   ]);
   expect(JSON.stringify(result)).not.toContain('protected-secret');
 });
@@ -104,7 +104,7 @@ it('reports a missing fixed Tool in the target Agent before execution without su
       resolvedExecutionSequence: [{ type: 'model', id: 'jev-1', entity: { name: 'Jev', interactionKind: 'choice', outputModalities: ['decision:choice'] } }],
     },
   });
-  expect(result.decisionGraph?.questions.map(({ id }) => id)).toContain('can_complete');
+  expect(result.decisionGraph?.questions.map(({ id }) => id)).toContain('next_action');
   expect(result.decisionGraph?.diagnostics).toContainEqual({
     code: 'unavailable_tool_reference',
     message: 'save_memory: Tool memory_write is unavailable in this Agent',
@@ -144,5 +144,5 @@ it('reports a missing System 1 Engine before execution without selecting a gener
     code: 'unavailable_engine_reference',
     message: 'System 1 Engine is unavailable for this graph',
   });
-  expect(result.decisionGraph?.questions[0]?.id).toBe('can_complete');
+  expect(result.decisionGraph?.questions[0]?.id).toBe('next_action');
 });

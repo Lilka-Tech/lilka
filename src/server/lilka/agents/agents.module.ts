@@ -23,7 +23,9 @@ import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { AdvisorToolsMigrationSeed } from './outbound/seed/advisor-tools-migration.seed';
+import { AgentActionSurfaceMigrationSeed } from './outbound/seed/agent-action-surface-migration.seed';
 import { AgentDecisionGraphMigrationSeed } from './outbound/seed/agent-decision-graph-migration.seed';
+import { AgentDefaultEngineUpgradeSeed } from './outbound/seed/agent-default-engine-upgrade.seed';
 import { AgentDefaultResponsesMigrationSeed } from './outbound/seed/agent-default-responses-migration.seed';
 import { AgentEmbeddedDecisionGraphMigrationSeed } from './outbound/seed/agent-embedded-decision-graph-migration.seed';
 import { AgentTopologyRemovalMigrationSeed } from './outbound/seed/agent-topology-removal-migration.seed';
@@ -58,8 +60,10 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     CopyAgentToProjectUseCase,
     AgentSeed,
     AgentDefaultResponsesMigrationSeed,
+    AgentActionSurfaceMigrationSeed,
     AgentDecisionGraphMigrationSeed,
     AgentEmbeddedDecisionGraphMigrationSeed,
+    AgentDefaultEngineUpgradeSeed,
     DecisionEngineRemovalMigrationSeed,
     AdvisorToolsMigrationSeed,
     InjectionTogglesMigrationSeed,

@@ -2,7 +2,7 @@
 
 ## 1. Propósito
 
-Catálogo de **ferramentas operacionais** expostas a agentes — registro em DB, sync de metadata, modos `direct` vs `discovery`, e montagem do tool set em runtime. Ver `src/server/lilka/tools/TOOLS.md`.
+Catálogo de **ferramentas operacionais** expostas a agentes — registro em DB, sync de metadata, executores autorizados e descoberta obrigatória pela Action Surface. Ver `src/server/lilka/tools/TOOLS.md`.
 
 ## 2. Entidades principais
 
@@ -32,9 +32,12 @@ Routers: `ToolRouter`, `ToolGroupRouter`, `CustomToolRouter`, `AppPermissionRout
 ## 4. Fluxos de execução
 
 1. **Sync seed** — `ToolMetadataSyncSeed` sincroniza definições code → DB.
-2. **Direct mode** — cada tool permitida vira native function call.
-3. **Discovery mode** — expõe `search_tools` + `execute_tool` (e analogs para skills/MCP).
-4. **Execução** — `ToolRegistryAdapter` resolve handler; permissions checadas via `ToolCallPermissionsModule`.
+2. **Discovery obrigatório** — o provider oferece `search_tool`; o catálogo autorizado fica no runtime e não é enviado integralmente ao engine.
+3. **Materialização** — o provider cria ações com argumentos fixos e campos `generate` explícitos, respeitando os limites e permissões.
+4. **Choice** — o engine seleciona um ID da surface. System 1 aceita apenas ações sem geração; System 2 gera os campos declarados depois da escolha.
+5. **Execução** — o runtime revalida a ação e usa os executores existentes; permissões e hooks continuam aplicados. A observação seguinte atualiza a surface.
+
+Veja [Action Surface](../agent-orchestration/action-surface.md) para contratos, providers, configuração e validação. Os antigos modos de entrega permanecem em estruturas legadas e integrações de transporte; não tornam discovery opcional no ciclo dos engines Lilka.
 
 ## 5. Integrações com outros módulos
 

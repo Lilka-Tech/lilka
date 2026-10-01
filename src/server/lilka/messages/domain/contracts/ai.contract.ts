@@ -5,7 +5,13 @@ import type { MemoryContextBundle } from '@/server/lilka/memories/domain/service
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import type { EngineRef } from '@/server/shared/types/execution-sequence';
-import type { AssistantGenerationResult, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
+import type {
+  AssistantGenerationResult,
+  AttachedSkillMetadata,
+  MessageStreamChunk,
+  ParsedUserPrompt,
+  WorkspaceContext,
+} from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
 
 /** Runtime-owned child execution controls; never populated from model output. */
@@ -23,6 +29,8 @@ export type ChildExecutionOptions = {
   /** Rebuilds granted tools, including depth-specific child controls, before each refresh. */
   buildTools: () => Promise<ToolSet>;
   ancestorDeniedEngines: EngineRef[];
+  /** Authorized child snapshot for progressive skill disclosure; the live executor still revalidates permission. */
+  attachedSkills?: AttachedSkillMetadata[];
 };
 
 export abstract class AiContract {

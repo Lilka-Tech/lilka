@@ -27,6 +27,9 @@ export function presentSystemOneResult(result: unknown): string {
     return result.includes('\n') ? fence(result.replace(/\n$/, '')) : result;
   }
   if (typeof result === 'number' || typeof result === 'boolean' || typeof result === 'bigint') return String(result);
+  // Command results (`{ output, exitCode, … }`) are presented as the command's own output.
+  if (typeof result === 'object' && typeof (result as { output?: unknown }).output === 'string' && (result as { output: string }).output.trim())
+    return presentSystemOneResult((result as { output: string }).output.replace(/\n$/, ''));
   try {
     const pretty = JSON.stringify(result, null, 2);
     // A structured result is data; render it as a JSON code block so its

@@ -1052,6 +1052,7 @@ function subscribeConversationGeneration(input: {
           p.type === 'tool-output-error' ||
           p.type === 'tool-output-denied' ||
           p.type === 'cognitive-operation' ||
+          p.type === 'action-surface' ||
           p.type === 'context-compaction-started' ||
           p.type === 'context-compaction-completed' ||
           p.type === 'context-compaction-failed' ||

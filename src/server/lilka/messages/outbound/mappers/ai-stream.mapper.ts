@@ -158,7 +158,11 @@ export class AiStreamMapper {
    * `system` before `messages`, so fold every Lilka/history system block into
    * that single leading instruction instead of emitting multiple system roles.
    */
-  private prepareProviderPrompt(input: BuildStreamResultInput): { system?: string; messages: ModelMessage[]; providerOptions?: Record<string, unknown> } {
+  prepareProviderPrompt(input: Pick<BuildStreamResultInput, 'systemPrompt' | 'instructionBlocks' | 'messages' | 'systemMessageMode' | 'providerOptions'>): {
+    system?: string;
+    messages: ModelMessage[];
+    providerOptions?: Record<string, unknown>;
+  } {
     const systemContextMessages = (input.instructionBlocks ?? [])
       .filter((block) => block.content.trim())
       .map((block) => ({ role: 'system' as const, content: block.content.trim() }));
@@ -415,7 +419,7 @@ export class AiStreamMapper {
     return messages;
   }
 
-  private assertWithinPreflightBudget(input: BuildStreamResultInput): void {
+  assertWithinPreflightBudget(input: BuildStreamResultInput): void {
     if (!input.contextWindow || input.contextWindow <= 0) return;
     const safeInputTokens = this.safeInputBudget(input);
     const serialized = JSON.stringify({

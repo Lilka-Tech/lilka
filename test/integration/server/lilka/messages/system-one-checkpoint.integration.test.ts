@@ -38,14 +38,9 @@ function fixture() {
 }
 
 describe('System One resumable input checkpoint', () => {
-  it('resolves an open free-text argument autonomously without suspending for a human', async () => {
-    // The default (non-graph) arg-selection path is fully autonomous: a required free-text arg with
-    // no enumerable candidates is derived from the latest user message. It must run the Tool and
-    // never emit `closed-input-request` / suspend (only `argumentSource: 'user_input'` may prompt).
-    const { run, service } = fixture();
+  it('does not infer a filesystem path or suspend for generated input in System 1', async () => {
     let effects = 0;
-    let captured: unknown;
-    const checkpoints: string[] = [];
+    let checkpoints = 0;
     const stream = new SystemOneEngineAdapter().run({
       model: 'jev-latest',
       userMessages: ['Read a file'],
@@ -53,34 +48,22 @@ describe('System One resumable input checkpoint', () => {
       resolveTools: async () => ({
         file_read: {
           inputSchema: jsonSchema(schema),
-          execute: (args: { path: string }) => {
-            effects += 1;
-            captured = args;
+          execute: () => {
+            effects++;
             return 'content';
           },
         },
       }),
-      choice: async (request) => {
-        const resultId = Object.keys((request as any).questions.next_action?.criteria ?? {}).find((candidate: string) => candidate.startsWith('result:'));
-        return { answers: { next_action: { type: 'choice', choice: resultId ?? 'tool:file_read' } } } as any;
-      },
-      onInputRequest: (request) => {
-        checkpoints.push(request.toolName);
-        return service.suspend({ runId: id, ownerId: owner, pending: request });
+      choice: async () => ({ answers: { next_action: { type: 'choice', choice: 'blocked' } } }),
+      onInputRequest: async () => {
+        checkpoints++;
+        return { version: 1 };
       },
     });
-    const chunks: any[] = [];
-    let next = await stream.next();
-    while (!next.done) {
-      chunks.push(next.value);
-      next = await stream.next();
+    for await (const _chunk of stream) {
     }
-    expect(checkpoints).toEqual([]);
-    expect(chunks.some((chunk) => chunk.type === 'closed-input-request')).toBe(false);
-    expect(run.status).toBe('running');
-    expect(effects).toBe(1);
-    expect(captured).toEqual({ path: 'Read a file' });
-    expect(chunks.find((chunk) => chunk.type === 'tool-call')).toMatchObject({ toolName: 'file_read', input: { path: 'Read a file' } });
+    expect(effects).toBe(0);
+    expect(checkpoints).toBe(0);
   });
 
   it('suspends the normal run with observations and completed effect fingerprints', async () => {
@@ -115,75 +98,53 @@ describe('System One resumable input checkpoint', () => {
     await expect(service.resume({ runId: id, ownerId: owner, expectedVersion: 1, values: { path: 'package.json' } })).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('executes the pending Tool once and never replays an earlier completed effect', async () => {
+  it('restores observations but does not execute an old pending call outside a fresh surface', async () => {
     const { service } = fixture();
     await service.suspend({ runId: id, ownerId: owner, pending });
     const resume = await service.resume({ runId: id, ownerId: owner, expectedVersion: 1, values: { path: 'package.json' } });
-    let readCount = 0;
-    let pingCount = 0;
-    const tools = {
-      file_read: {
-        inputSchema: jsonSchema(schema),
-        execute: () => {
-          readCount += 1;
-          return 'NestJS 11';
-        },
-      },
-      ping: {
-        inputSchema: jsonSchema({ type: 'object', properties: {} }),
-        execute: () => {
-          pingCount += 1;
-          return 'pong';
-        },
-      },
-    };
+    let effects = 0;
     const stream = new SystemOneEngineAdapter().run({
       model: 'jev-latest',
       userMessages: ['version?'],
       defaultResponses: [],
-      resolveTools: async () => tools,
+      resolveTools: async () => ({ file_read: { inputSchema: jsonSchema(schema), execute: () => effects++ } }),
       resume,
-      choice: async () => ({ answers: { next_action: { type: 'choice', choice: 'tool:ping' } } }),
-    });
-    let next = await stream.next();
-    while (!next.done) next = await stream.next();
-    expect(readCount).toBe(1);
-    expect(pingCount).toBe(0);
-    expect(next.value.finishReason).toBe('repeated_effect');
-    expect(next.value.providerMetadata?.observations).toMatchObject([
-      { toolName: 'ping', ok: true },
-      { toolName: 'file_read', ok: true, result: 'NestJS 11' },
-    ]);
-  });
-
-  it('rechecks a declaration-only Agent Tool before delegation', async () => {
-    const events: string[] = [];
-    let effects = 0;
-    const definition = { inputSchema: jsonSchema({ type: 'object', properties: {} }) };
-    let live = true;
-    const stream = new SystemOneEngineAdapter().run({
-      model: 'jev-latest',
-      userMessages: ['Ask advisor'],
-      defaultResponses: [],
-      resolveTools: async () => {
-        const offered = live;
-        live = false;
-        return offered ? { ask_advisor_backend: definition } : {};
-      },
-      invokeAgentTool: async () => {
-        effects += 1;
-        return 'answer';
-      },
-      onToolLifecycle: (event) => {
-        events.push(event.phase);
-      },
-      choice: async () => ({ answers: { next_action: { type: 'choice', choice: 'tool:ask_advisor_backend' } } }),
-      maxSteps: 1,
+      choice: async () => ({ answers: { next_action: { type: 'choice', choice: 'result:call-0' } } }),
     });
     let next = await stream.next();
     while (!next.done) next = await stream.next();
     expect(effects).toBe(0);
-    expect(events).toEqual(['before', 'error']);
-    expect(next.value.providerMetadata?.observations).toMatchObject([{ toolName: 'ask_advisor_backend', ok: false, error: 'TOOL_GRANT_REVOKED' }]);
+    expect(next.value.text).toBe('pong');
+    expect(next.value.providerMetadata?.observations).toEqual(pending.observations);
+  });
+
+  it('rechecks a declaration-only Agent Tool before delegation', async () => {
+    let effects = 0;
+    let removed = false;
+    let choices = 0;
+    const stream = new SystemOneEngineAdapter().run({
+      model: 'jev-latest',
+      userMessages: ['Ask advisor'],
+      defaultResponses: [],
+      actionSurfaceConfig: { enabledProviders: ['tools'] },
+      resolveTools: async () => (removed ? {} : { ask_advisor_backend: { inputSchema: jsonSchema({ type: 'object', properties: {} }) } }),
+      invokeAgentTool: async () => {
+        effects++;
+        return 'answer';
+      },
+      choice: async () => {
+        choices++;
+        if (choices === 2) removed = true;
+        return {
+          answers: {
+            next_action: { type: 'choice', choice: choices === 1 ? 'tools:search' : choices === 2 ? 'tools:execute:ask_advisor_backend' : 'blocked' },
+          },
+        };
+      },
+    });
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    expect(effects).toBe(0);
+    expect(chunks.some((chunk) => chunk.type === 'tool-error')).toBe(true);
   });
 });

@@ -28,8 +28,8 @@ Gerencia **servidores MCP** (Model Context Protocol) — configuração, conexã
 
 1. Usuário configura MCP no Console → `createMcp`.
 2. `connectMcp` spawna processo e handshake MCP.
-3. **Direct mode** — tools MCP expandidas no tool set.
-4. **Discovery mode** — `find_mcp` + `execute_mcp` proxies.
+3. **Discovery obrigatório** — o provider MCP oferece busca de capabilities autorizadas. Schemas descobertos são materializados como ações limitadas.
+4. **Execução** — choice seleciona uma ação; System 2 pode gerar os campos declarados. O executor MCP relista e valida a capability antes de chamar o servidor, tratando desconexão ou remoção como falha.
 5. Permissões via `toolCallPermissions` (`kind: mcp`).
 
 ## 5. Integrações com outros módulos

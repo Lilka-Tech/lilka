@@ -24,6 +24,13 @@ export type CapabilityCatalogItem = {
   packRef?: string;
   description: string;
   parametersSchema?: ToolParametersSchema;
+  actionSurface?: {
+    provider: 'filesystem' | 'tools' | 'mcp' | 'skills';
+    mode: 'choice' | 'choice+generate' | 'contextual';
+    generatedFields: string[];
+    discovery: 'required';
+    systemOne: 'available_after_discovery' | 'context_dependent' | 'unavailable';
+  };
   group: { key: string; name: string; icon?: string };
   origin: CapabilityCatalogOrigin;
   owner: { type: string; id?: string; name?: string };

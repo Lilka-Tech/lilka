@@ -1,4 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
+import type { ActionSurfaceConfig } from '@/server/shared/types/action-surface';
 
 interface AgentSource {
   id: string;
@@ -8,6 +9,7 @@ interface AgentSource {
   toolUseMode?: string;
   skillUseMode?: string;
   mcpUseMode?: string;
+  actionSurface?: ActionSurfaceConfig | null;
   reasoningEffort?: number;
   capabilityBindings?: Array<{
     id: string;
@@ -32,6 +34,7 @@ interface AgentDuplicateInput {
   toolUseMode?: string;
   skillUseMode?: string;
   mcpUseMode?: string;
+  actionSurface?: ActionSurfaceConfig | null;
   reasoningEffort?: number;
   capabilityBindings?: Array<{
     sourceKind: string;
@@ -55,6 +58,7 @@ export function buildAgentDuplicateInput(agent: AgentSource): AgentDuplicateInpu
     toolUseMode: agent.toolUseMode,
     skillUseMode: agent.skillUseMode,
     mcpUseMode: agent.mcpUseMode,
+    actionSurface: agent.actionSurface ? structuredClone(agent.actionSurface) : agent.actionSurface,
     reasoningEffort: agent.reasoningEffort,
     capabilityBindings: agent.capabilityBindings?.map(({ sourceKind, localSkillId, localMcpId }) => ({
       sourceKind,

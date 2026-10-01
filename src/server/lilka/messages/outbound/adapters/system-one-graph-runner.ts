@@ -41,6 +41,13 @@ type DecisionRunOutcome =
       route: { id: string } | null;
       plans: Array<{ planId: string; ok: boolean }>;
     }
+  // The decision picked a deliverable candidate (prior result, default response, blocked):
+  // the run ends presenting it instead of routing.
+  | {
+      kind: 'terminal';
+      answers: Record<string, DecisionAnswer | { kind: 'error' }>;
+      terminal: TerminalOutcome;
+    }
   | { kind: 'error' }
   | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> };
 type TerminalOutcome = {
@@ -384,6 +391,11 @@ export class SystemOneGraphRunner {
     // Record each question's SAFE answer for the inspection surface (no prompt/arg is ever
     // stored — only the answer discriminator + calibrated numbers/ids the schema whitelists).
     for (const [questionId, answer] of Object.entries(outcome.answers)) this.path.push({ nodeId: node.id, kind: node.kind, answer: { questionId, ...answer } });
+    if (outcome.kind === 'terminal') {
+      for (const part of outcome.terminal.parts) yield this.emit(part);
+      this.path.push({ nodeId: node.id, kind: node.kind, effect: outcome.terminal.reason });
+      return { kind: 'end', text: outcome.terminal.text, reason: outcome.terminal.reason, metadata: outcome.terminal.metadata, terminal: true };
+    }
     // The winning route (if any) fans out first as a `route:<id>` signal; the path records
     // it as a routeId entry (the inspection surface) without leaking any prompt/arg.
     if (outcome.route) {
@@ -397,6 +409,9 @@ export class SystemOneGraphRunner {
     }
     // A decision that produced no route and no plan is inert (nothing to route); end the
     // step cleanly so the run continues with whatever else is queued (or completes).
+    if (signals.length === 0 && Object.values(outcome.answers).length > 0 && Object.values(outcome.answers).every((answer) => answer.kind === 'abstain')) {
+      return this.routeManySignals(node.id, [{ nodeId: node.id, answer: { kind: 'abstain' } }]);
+    }
     if (signals.length === 0) return this.queue.length ? { kind: 'continue' } : { kind: 'end', text: '', reason: 'graph_complete' };
     return this.routeDecisionSignals(node.id, signals);
   }

@@ -8,6 +8,8 @@ import type { SubagentGenerationResult, SubagentStreamEvent } from '@/server/sha
 
 export type SubagentExecutionContext = {
   projectId?: string | null;
+  /** Exact workspace boundary inherited from the parent runtime; never inferred from process cwd. */
+  workspaceRoot?: string;
   conversationId?: string | null;
   generationRunId?: string | null;
   traceId?: string;

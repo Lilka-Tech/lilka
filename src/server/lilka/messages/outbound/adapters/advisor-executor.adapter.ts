@@ -15,15 +15,10 @@ import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/adviso
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
-import { AiPort } from '@/server/shared/modules/ai/ai.port';
-import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
-import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import { withAuthorizedAgentGeneration } from '@/server/shared/modules/ai/generation-execution-policy';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type {
   AdvisorGenerationResult,
   AdvisorStreamEvent,
@@ -34,7 +29,6 @@ import type {
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract, type AdvisorReference, type ConsultAdvisorParams } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract, type ChildExecutionOptions } from '../../domain/contracts/ai.contract';
-import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import type { SubagentExecutionContext } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import {
@@ -47,9 +41,7 @@ import {
 } from '../../domain/services/advisor-boundary';
 import { AgentCapabilityResolverService, type ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { resolveAgentExecutionEntries } from '../../domain/services/agent-execution-sequence';
-import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
-import { guideInstructionBlocks, type InstructionBlock, renderInstructionBlock, resolveSystemMessageMode } from '../../domain/services/instruction-context';
 import { AcpStreamAdapter } from './acp-stream.adapter';
 import {
   childAdvisorEvent,
@@ -59,7 +51,6 @@ import {
   prepareChildContext,
   snapshotChildAgent,
 } from './cognitive-child-stream';
-import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 @Injectable()
 export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
@@ -70,12 +61,9 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
   constructor(
     @InjectPinoLogger(AdvisorExecutorAdapter.name)
     private readonly logger: PinoLogger,
-    private readonly aiPort: AiPort,
     private readonly toolSetBuilder: ToolSetBuilderContract,
-    private readonly progressiveInstructionService: ProgressiveInstructionContract,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly agentRepository: AgentRepository,
-    private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
@@ -450,7 +438,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
         ...advisor,
         toolCallPermissions: resolvedCapabilities.toolPermissions,
       } as AgentEntity;
-    const tools = await this.buildAdvisorTools(advisor, resolvedCapabilities, abortSignal, executionContext, Boolean(boundary));
     const guideContext =
       !boundary && projectId && this.guideResolver
         ? await this.guideResolver.resolve({
@@ -463,7 +450,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
           ? undefined
           : inheritedGuideContext;
 
-    if (childExecution) {
+    {
       const moduleRef = this.moduleRef;
       if (!moduleRef) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
       const runtime = moduleRef.get(AiContract, { strict: false });
@@ -475,6 +462,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
             agent: advisor,
             model,
             userSettings,
+            context: executionContext?.workspaceRoot ? { currentPath: executionContext.workspaceRoot } : undefined,
             parsedPrompt: [{ type: 'text', text: prompt }],
             history: [],
             guideContext,
@@ -488,78 +476,25 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
             agentId: advisor.id,
             abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
             childExecution: {
-              ...childExecution,
+              ...(childExecution ?? {
+                depth: (executionContext?.currentDepth ?? 0) + 1,
+                maxDepth: executionContext?.maxDepth ?? AdvisorExecutorAdapter.MAX_DEPTH,
+                maxToolSteps: AdvisorExecutorAdapter.MAX_TOOL_STEPS,
+                maxOutputTokens: boundary?.policy.limits.maxOutputTokens,
+                role: 'advisor' as const,
+                parentAgentId: boundary?.caller.id ?? executionContext?.parentAgentId ?? advisor.id,
+                childId: randomUUID(),
+                policySource: 'own' as const,
+                delegation: 'runtime' as const,
+                ancestorDeniedEngines: executionContext?.ancestorDeniedEngines ?? [],
+              }),
+              attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
               buildTools: async () => this.buildAdvisorTools(advisor, await resolveCapabilities(), abortSignal, executionContext, Boolean(boundary)),
             },
           }),
         ),
       };
     }
-
-    const { streamText, stepCountIs } = await loadAiRuntime();
-    const systemInstructions = await this.buildSystemPrompt(advisor);
-    const skillBlocks: InstructionBlock[] =
-      advisor.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, {
-            includeSkillMarkdown: advisor.injectSkillMarkdown ?? false,
-          }).map((block) => ({
-            ...block,
-            source: block.source as InstructionBlock['source'],
-          }))
-        : [];
-    const instructionBlocks = [...skillBlocks, ...guideInstructionBlocks(guideContext)];
-
-    if (model.provider?.name === 'github-copilot-account') {
-      return {
-        fullStream: this.githubCopilotStream.stream({
-          model: model.name,
-          messages: [{ role: 'user', content: prompt }],
-          systemPrompt: systemInstructions,
-          instructionBlocks,
-          tools,
-          abortSignal,
-        }),
-      };
-    }
-
-    const systemContextMessages = instructionBlocks.map((block) => ({
-      role: 'system' as const,
-      content: renderInstructionBlock(block),
-    }));
-    const mode = resolveSystemMessageMode(model.provider?.name);
-    const combinedInstructions = [systemInstructions, ...instructionBlocks.map(renderInstructionBlock)].filter(Boolean).join('\n\n');
-    const providerOptions: Record<string, Record<string, string | boolean | number>> = {};
-    if (advisor.reasoningEffort != null && model.provider?.name !== ProviderName.APPLE_INTELLIGENCE) {
-      providerOptions.openai = { reasoningEffort: advisor.reasoningEffort };
-      providerOptions.anthropic = { reasoningEffort: advisor.reasoningEffort };
-    }
-    if (mode === 'provider-instructions')
-      providerOptions.openai = {
-        ...(providerOptions.openai ?? {}),
-        instructions: combinedInstructions,
-        store: false,
-      };
-
-    return streamText({
-      ...applyAiCallSettingsPolicy(model, {
-        temperature: advisor.temperature ?? userSettings?.defaultTemperature,
-        topP: advisor.topP ?? userSettings?.defaultTopP,
-        presencePenalty: advisor.presencePenalty ?? userSettings?.defaultPresencePenalty,
-        frequencyPenalty: advisor.frequencyPenalty ?? userSettings?.defaultFrequencyPenalty,
-        abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
-      }),
-      ...(boundary ? { maxOutputTokens: boundary.policy.limits.maxOutputTokens } : {}),
-      model: await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
-      ...(Object.keys(providerOptions).length ? { providerOptions } : {}),
-      ...(mode === 'provider-instructions'
-        ? {}
-        : {
-            system: mode === 'single' ? combinedInstructions : systemInstructions,
-          }),
-      messages: [...(mode === 'multiple' ? systemContextMessages : []), { role: 'user' as const, content: prompt }],
-      tools,
-      stopWhen: stepCountIs(AdvisorExecutorAdapter.MAX_TOOL_STEPS),
-    });
   }
 
   private async buildAdvisorTools(
@@ -607,9 +542,10 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       }),
     );
     const tools = (await this.toolSetBuilder.buildToolSet(permissions, {
-      toolUseMode: advisor.toolUseMode,
-      skillUseMode: advisor.skillUseMode,
-      mcpUseMode: advisor.mcpUseMode,
+      toolUseMode: AgentCapabilityMode.DIRECT,
+      skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DISCOVERY,
+      workspaceCwd: executionContext?.workspaceRoot,
       toolExecutionMode: advisor.toolExecutionMode ?? ToolExecutionMode.SYNC,
       skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
       attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
@@ -629,20 +565,10 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     const granted = new Set([
       ...permissions.map((permission) => permission.tool?.name).filter((name): name is string => Boolean(name)),
       ...Object.keys(advisorBindings),
+      ...(permissions.some((permission) => permission.mcp) ? ['find_mcp', 'execute_mcp'] : []),
+      ...(resolvedCapabilities.skills.length ? ['search_skills', 'read_skill', 'execute_skill_script'] : []),
     ]);
     return Object.fromEntries(Object.entries(tools).filter(([name]) => granted.has(name)));
-  }
-
-  private toAiModelConfig(model: ModelEntity): AiModelConfig {
-    return {
-      name: model.name,
-      provider: {
-        name: model.provider?.name ?? '',
-        apiKey: model.provider?.apiKey ?? '',
-        baseUrl: model.provider?.baseUrl ?? '',
-        authFields: (model.provider?.authFields ?? []) as AiModelConfig['provider']['authFields'],
-      },
-    };
   }
 
   private async *processStream(
@@ -737,17 +663,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
         path: file.path,
       })),
     }));
-  }
-
-  private async buildSystemPrompt(advisor: AgentEntity): Promise<string> {
-    const base = advisor.systemPrompt ?? '';
-    const advisoryFraming =
-      'You are being consulted as an advisor by another agent for a single, one-shot question. ' +
-      'Answer directly and completely in this one turn, using your expertise and any granted tools. There will be no follow-up turn.';
-    const toolInstructions = advisor.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
-    const skillInstructions = advisor.skillUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.querySkillInstructions() : '';
-    const mcpInstructions = advisor.mcpUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryMcpInstructions() : '';
-    return [base, advisoryFraming, toolInstructions, skillInstructions, mcpInstructions].filter(Boolean).join('\n\n');
   }
 }
 

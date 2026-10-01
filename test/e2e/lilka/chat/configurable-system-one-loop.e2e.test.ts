@@ -122,19 +122,30 @@ test.describe('embedded System 1 Decision', () => {
   });
 
   test('keeps model and ACP choices visible without any Workshop engine picker', async ({ page }) => {
-    const { projectId, agentId } = await fixture();
-    await page.goto(`/projects/${projectId}/harness/workshop/agents/${agentId}/runtime`);
-    await expect(page.getByRole('combobox', { name: 'Modelo de execução' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Tipo de execução' })).toBeVisible();
-    // No engine picker exists anymore, regardless of the selected backend.
-    await expect(page.getByRole('combobox', { name: 'Engine System 1' })).toHaveCount(0);
-    const acp = page.getByRole('combobox', { name: 'Tipo de execução' }).locator('option[value="acp"]');
-    if (await acp.isEnabled()) {
-      await page.getByRole('combobox', { name: 'Tipo de execução' }).selectOption('acp');
-      await expect(page.getByRole('combobox', { name: 'Provedor ACP' })).toBeVisible();
+    const { projectId } = await fixture();
+    const temporary = await mutate<{ id: string }>('agentRouter.createAgent', {
+      name: 'Runtime selector isolation',
+      modelId: await choiceModelId(),
+      scopeType: 'project',
+      scopeProjectId: projectId,
+    });
+    const agentId = temporary.id;
+    try {
+      await page.goto(`/projects/${projectId}/harness/workshop/agents/${agentId}/runtime`);
+      await expect(page.getByRole('region', { name: /Agent engine|Engine do Agent/ })).toBeVisible();
+      const kind = page.getByRole('combobox', { name: /Execution type|Tipo de execução/ });
+      await expect(kind).toBeVisible();
       await expect(page.getByRole('combobox', { name: 'Engine System 1' })).toHaveCount(0);
-    } else {
-      await expect(acp).toContainText('nenhum provedor configurado');
+      await kind.selectOption('system2');
+      const backend = page.getByRole('combobox', { name: /System 2 backend|Backend do System 2/ });
+      await expect(backend).toBeVisible();
+      const acp = backend.locator('option[value="acp"]');
+      if (await acp.isEnabled()) {
+        await backend.selectOption('acp');
+        await expect(page.getByRole('combobox', { name: /ACP provider|Provedor ACP/ })).toBeVisible();
+      }
+    } finally {
+      await mutate('agentRouter.deleteAgent', { id: agentId });
     }
   });
 

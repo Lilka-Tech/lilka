@@ -1,13 +1,20 @@
 import type { DecisionGraphNode, DecisionGraphQuestion, DecisionGraphV1, TopLevelDecisionGraphNode } from '@/server/shared/types/decision-graph';
 import { DecisionGraphV1Schema, decisionQuestionPorts, groupNodeToDecisionNode } from '@/server/shared/types/decision-graph';
+import { createShippedConcretePreset, createShippedInertPreset } from './system-one-shipped-presets';
+
+/** Catalogs the default action question offers: tools as concrete calls, ready-made answers and prior results. */
+const DEFAULT_ACTION_SOURCES = ['authorized_tools', 'default_responses', 'prior_results', 'prior_result_items'] as const;
 
 /**
- * Decision Card v2 (Phase A) — the default System 1 graph is now SINGLE-DECISION: one
- * `decision` (entry) that asks a single minimal question and routes to `completed`/`blocked`
- * terminals. It has NO assembly, so the decision exposes composite `${questionId}:${port}`
- * ports (plus node-level `error`/`abstain`); every answer routes to a terminal so nothing
- * dangles. Every System 1 agent is born with this graph and it validates under
- * `DecisionGraphV1Schema`.
+ * The default System 1 engine is a model-agnostic agent step inside ONE decision (one provider
+ * call): `next_action` offers the tools most relevant to the request as CONCRETE calls — each
+ * with its arguments already grounded in the workspace, the message and the tool schema — next to
+ * the prior results, ready-made answers and `blocked`. Choice models decide reliably among a few
+ * concrete options but not over a whole catalog, so the engine shortlists and grounds, and the
+ * model only picks. The `act` plan executes the selected action and observes its result; the
+ * decision is asked again so the engine can continue or explicitly deliver a result. Picking a prior
+ * result / ready-made answer / `blocked` ends the run presenting it. Bounded by `maxSteps`,
+ * `maxProviderCalls` and the repeated-effect / repeated-failure guards.
  */
 export function createSystemOneGraphPreset(): DecisionGraphV1 {
   return {
@@ -20,27 +27,34 @@ export function createSystemOneGraphPreset(): DecisionGraphV1 {
       {
         id: 'decision',
         kind: 'decision',
-        prompt: 'Decide whether the request can be completed with the authorized capabilities.',
+        prompt: 'Choose the next step that best serves the user request.',
         enabled: true,
         order: 0,
         questions: [
           {
-            id: 'can_complete',
+            id: 'next_action',
             kind: 'choice',
-            prompt: 'Can the request be completed now?',
-            options: [
-              { id: 'complete', description: 'Yes — deliver the answer to the user' },
-              { id: 'block', description: 'No — stop because no authorized action makes progress' },
-            ],
-            sources: [],
+            prompt: 'Choose the next action that best serves the user request: run an authorized tool, deliver a prior result or ready-made answer, or stop.',
+            options: [{ id: 'blocked', description: 'Stop because no authorized action can make progress' }],
+            sources: [...DEFAULT_ACTION_SOURCES],
           },
         ],
+        assembly: {
+          toolPlans: [
+            {
+              id: 'act',
+              toolRef: { kind: 'fromQuestion', questionId: 'next_action' },
+              arguments: {},
+            },
+          ],
+        },
       },
       {
-        id: 'completed',
+        id: 'deliver_result',
         kind: 'terminal',
         result: 'completed',
-        reason: 'Entregar a resposta ao usuário.',
+        selectedCandidate: 'prior_result',
+        reason: 'Entregar o resultado da Tool executada.',
       },
       {
         id: 'blocked',
@@ -50,41 +64,36 @@ export function createSystemOneGraphPreset(): DecisionGraphV1 {
       },
     ],
     edges: [
-      {
-        id: 'route_complete',
-        from: 'decision',
-        port: 'can_complete:complete',
-        to: 'completed',
-        priority: 0,
-        enabled: true,
-      },
-      {
-        id: 'route_block',
-        from: 'decision',
-        port: 'can_complete:block',
-        to: 'blocked',
-        priority: 1,
-        enabled: true,
-      },
-      {
-        id: 'decision_error',
-        from: 'decision',
-        port: 'error',
-        to: 'blocked',
-        priority: 2,
-        enabled: true,
-      },
-      {
-        id: 'decision_abstain',
-        from: 'decision',
-        port: 'abstain',
-        to: 'blocked',
-        priority: 3,
-        enabled: true,
-      },
+      { id: 'act_success', from: 'decision', port: 'plan:act:success', to: 'decision', priority: 0, enabled: true },
+      { id: 'act_error', from: 'decision', port: 'plan:act:error', to: 'decision', priority: 1, enabled: true },
+      { id: 'decision_error', from: 'decision', port: 'error', to: 'blocked', priority: 2, enabled: true },
+      { id: 'decision_abstain', from: 'decision', port: 'abstain', to: 'blocked', priority: 3, enabled: true },
     ],
     defaultResponses: [],
   };
+}
+
+/**
+ * True for a previously shipped default that was never edited: the lone `can_complete` question
+ * (which never executed a tool), or an earlier action loop whose `next_action` offered bare tools
+ * (optionally with a separate `tool_arguments` question). Each is safe to replace.
+ */
+export function isUpgradableSystemOnePreset(graph: DecisionGraphV1): boolean {
+  const fingerprint = (value: unknown): string => {
+    if (Array.isArray(value)) return `[${value.map(fingerprint).join(',')}]`;
+    if (value && typeof value === 'object')
+      return `{${Object.entries(value)
+        .filter(([, item]) => item !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => `${JSON.stringify(key)}:${fingerprint(item)}`)
+        .join(',')}}`;
+    return JSON.stringify(value) ?? 'undefined';
+  };
+  const normalized = (candidate: DecisionGraphV1) => {
+    const parsed = DecisionGraphV1Schema.parse(candidate);
+    return fingerprint({ ...parsed, revision: 0, defaultResponses: [] });
+  };
+  return [createShippedInertPreset(), createShippedConcretePreset()].some((preset) => normalized(preset) === normalized(graph));
 }
 
 // A LEGACY graph is a pre-Phase-A graph whose top-level `nodes` may still hold the removed

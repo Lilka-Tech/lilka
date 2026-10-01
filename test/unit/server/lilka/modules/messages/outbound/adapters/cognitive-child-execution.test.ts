@@ -90,40 +90,27 @@ function fixture(run: AiContract['generateStream'] = () => textResult('child ans
       throw new Error('Child bypassed cognitive runtime');
     },
   };
+  const toolOptions: Record<string, unknown>[] = [];
   const tools = {
-    buildToolSet: async () => ({ [`granted_v${permissionsVersion++}`]: {} }),
+    buildToolSet: async (_permissions: unknown, options: Record<string, unknown>) => {
+      toolOptions.push(options);
+      return { [`granted_v${permissionsVersion++}`]: {} };
+    },
   };
   const capabilities = {
     resolve: async () => ({ skills: [], toolPermissions: [] }),
   };
-  const progressive = {
-    queryToolInstructions: async () => '',
-    querySkillInstructions: async () => '',
-    queryMcpInstructions: async () => '',
-  };
+
   const advisor = new AdvisorExecutorAdapter(
     createPinoLoggerMock() as never,
-    ai as never,
     tools as never,
-    progressive as never,
     capabilities as never,
     { findAgentById: async () => named } as never,
-    {} as never,
     undefined,
     moduleRef as never,
   );
-  const dynamic = new SubagentExecutorAdapter(
-    createPinoLoggerMock() as never,
-    ai as never,
-    tools as never,
-    progressive as never,
-    capabilities as never,
-    {} as never,
-    advisor,
-    coordinator,
-    moduleRef as never,
-  );
-  return { captured, dynamic, advisor, memoryCalls, knowledgeCalls };
+  const dynamic = new SubagentExecutorAdapter(createPinoLoggerMock() as never, tools as never, capabilities as never, advisor, coordinator, moduleRef as never);
+  return { captured, dynamic, advisor, memoryCalls, knowledgeCalls, toolOptions };
 }
 async function drain<T>(stream: AsyncGenerator<unknown, T>) {
   const events: any[] = [];
@@ -403,5 +390,26 @@ test('HAR-27 child context selection returns the child-owned structured context'
       throw new Error('Unexpected dependency');
     },
   };
-  expect(await prepareChildContext(moduleRef as never, named, 'Child question')).toMatchObject({ memoryContext: { selectedByChild: true } });
+  expect(await prepareChildContext(moduleRef as never, named, 'Child question')).toMatchObject({
+    memoryContext: { selectedByChild: true },
+  });
+});
+
+test('Action Surface child filesystem receives only the explicit parent workspace boundary', async () => {
+  const scoped = fixture();
+  const input = params();
+  await drain(
+    scoped.dynamic.executeSubagentStream({
+      ...input,
+      executionContext: { ...input.executionContext, workspaceRoot: '/allowed/workspace' },
+    }),
+  );
+  expect(scoped.captured[0]!.context?.currentPath).toBe('/allowed/workspace');
+  await scoped.captured[0]!.childExecution!.buildTools();
+  expect(scoped.toolOptions.at(-1)!.workspaceCwd).toBe('/allowed/workspace');
+  const unscoped = fixture();
+  await drain(unscoped.dynamic.executeSubagentStream(params()));
+  expect(unscoped.captured[0]!.context).toBeUndefined();
+  await unscoped.captured[0]!.childExecution!.buildTools();
+  expect(unscoped.toolOptions.at(-1)!.workspaceCwd).toBeUndefined();
 });

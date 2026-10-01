@@ -32,6 +32,17 @@ afterAll(async () => {
 });
 
 describe('AgentRouter integration', () => {
+  it('persists Action Surface configuration through create, update and API readback', async () => {
+    const created = await agentRouter.createAgent({
+      name: 'Action Surface API',
+      actionSurface: { maxActions: 8, maxSteps: 10, providerTimeoutMs: 1000, enabledProviders: ['filesystem', 'tools'] },
+    });
+    expect(created.actionSurface?.maxActions).toBe(8);
+    await agentRouter.updateAgent({ id: created.id, actionSurface: { maxActions: 12, maxSteps: 10, providerTimeoutMs: 2000, enabledProviders: ['skills'] } });
+    const persisted = await agentRouter.queryAgentById({ id: created.id });
+    expect(persisted.actionSurface).toEqual({ maxActions: 12, maxSteps: 10, providerTimeoutMs: 2000, enabledProviders: ['skills'] });
+  });
+
   it('persists graph revisions through create, update, and read', async () => {
     const initial = createSystemOneGraphPreset();
     const created = await agentRouter.createAgent({ name: 'Graph revisions', decisionGraph: initial });

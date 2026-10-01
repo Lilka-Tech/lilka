@@ -2,6 +2,7 @@ import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
 import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum';
+import type { ActionSurfaceChunk } from './action-surface';
 
 export type MessageContentPart =
   | { type: 'text'; text: string }
@@ -280,6 +281,7 @@ export type GenerationInterruptedChunk = {
 
 export type MessageStreamChunk = (
   | AssistantDomainStreamChunk
+  | ActionSurfaceChunk
   | SubagentStreamEvent
   | AdvisorStreamEvent
   | ConversationStreamEvent
@@ -333,6 +335,8 @@ export type DomainToolSet = Record<
   {
     description?: string;
     inputSchema: unknown;
+    actionProviderId?: import('./action-surface').ActionProviderId;
+    actionPolicy?: Partial<import('./action-surface').ActionPolicy>;
     execute?: DomainToolExecute;
   }
 >;

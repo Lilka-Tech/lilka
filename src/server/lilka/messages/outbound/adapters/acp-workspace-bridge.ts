@@ -6,6 +6,10 @@ import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts
 import { type ToolDefinition, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
+import type { ActionSurfaceConfig, ActionSurfaceTraceEvent } from '@/server/shared/types/action-surface';
+import type { AttachedSkillMetadata, DomainToolSet } from '@/server/shared/types/message-generation.type';
+import { createActionSurfaceRuntime } from '../../domain/action-surface/action-provider-registry';
+import { AcpActionSurfaceSession } from './acp-action-surface-session';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpClientCapabilities } from './acp-types';
 
@@ -41,6 +45,9 @@ export class AcpWorkspaceBridge {
   private readonly token = randomUUID();
   private server: Server | null = null;
   private readonly filteredTools: WorkspaceToolSchema[];
+  private actionSession: AcpActionSurfaceSession;
+  private readonly createActionSession: (objective: string) => AcpActionSurfaceSession;
+  private readonly availableCount: number;
   private executionContext: { taskId?: string; conversationId?: string } = {};
 
   constructor(
@@ -58,13 +65,57 @@ export class AcpWorkspaceBridge {
     private readonly activeAgentId?: string,
     private readonly generationRunId?: string,
     private readonly hookSink?: ScopedLifecycleSink,
+    surfaceOptions: {
+      workspaceRoot?: string;
+      objective?: string;
+      config?: Partial<ActionSurfaceConfig> | null;
+      resolveTools?: () => Promise<DomainToolSet>;
+      availableCount?: number;
+      attachedSkills?: AttachedSkillMetadata[];
+      onTrace?: (event: ActionSurfaceTraceEvent) => void | Promise<void>;
+    } = {},
   ) {
     this.filteredTools = this.resolveFilteredTools();
+    this.availableCount = surfaceOptions.availableCount ?? this.filteredTools.length;
+    this.createActionSession = (objective: string) => {
+      const runtime = createActionSurfaceRuntime({
+        system: 'system2',
+        workspaceRoot: surfaceOptions.workspaceRoot,
+        userMessages: [objective],
+        config: surfaceOptions.config,
+        attachedSkills: surfaceOptions.attachedSkills,
+        resolveTools:
+          surfaceOptions.resolveTools ??
+          (async () =>
+            Object.fromEntries(
+              this.filteredTools.flatMap((schema) => {
+                const definition = this.resolveToolDefinition(schema.name);
+                if (!definition) return [];
+                return [
+                  [
+                    schema.name,
+                    {
+                      description: schema.description,
+                      inputSchema: schema.inputSchema,
+                      execute: async (args: Record<string, unknown>) => this.executePermittedTool(schema.name, this.scopedArguments(args)),
+                    },
+                  ],
+                ];
+              }),
+            ) as DomainToolSet),
+      });
+      return new AcpActionSurfaceSession(runtime, surfaceOptions.onTrace, surfaceOptions.config?.maxSteps);
+    };
+    this.actionSession = this.createActionSession(surfaceOptions.objective ?? 'Discover authorized workspace capabilities');
+  }
+
+  setObjective(objective: string): void {
+    this.actionSession = this.createActionSession(objective);
   }
 
   /** Returns the number of tools that will be exposed (after filtering). */
   get toolCount(): number {
-    return this.filteredTools.length;
+    return this.availableCount;
   }
 
   get toolNames(): string[] {
@@ -95,7 +146,10 @@ export class AcpWorkspaceBridge {
       command: process.execPath,
       args: [resolveAcpMcpScript('acp-workspace-mcp')],
       env: [
-        { name: 'LILKA_WORKSPACE_URL', value: `http://127.0.0.1:${address.port}` },
+        {
+          name: 'LILKA_WORKSPACE_URL',
+          value: `http://127.0.0.1:${address.port}`,
+        },
         { name: 'LILKA_WORKSPACE_TOKEN', value: this.token },
       ],
     };
@@ -115,7 +169,15 @@ export class AcpWorkspaceBridge {
     }
 
     if (request.method === 'GET' && request.url === '/tools') {
-      this.respond(response, 200, { tools: this.filteredTools });
+      try {
+        this.respond(response, 200, {
+          tools: await this.actionSession.tools(),
+        });
+      } catch (error) {
+        this.respond(response, 400, {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
       return;
     }
 
@@ -130,7 +192,10 @@ export class AcpWorkspaceBridge {
   private async handleExecute(request: IncomingMessage, response: ServerResponse): Promise<void> {
     try {
       const raw = await this.readBody(request);
-      const parsed = JSON.parse(raw) as { name?: string; arguments?: Record<string, unknown> };
+      const parsed = JSON.parse(raw) as {
+        name?: string;
+        arguments?: Record<string, unknown>;
+      };
       const toolName = parsed.name;
 
       if (typeof toolName !== 'string' || !toolName.trim()) {
@@ -138,14 +203,12 @@ export class AcpWorkspaceBridge {
         return;
       }
 
-      if (!this.filteredTools.some((t) => t.name === toolName)) {
-        this.respond(response, 403, { error: `Tool "${toolName}" is not permitted for this ACP session` });
-        return;
-      }
-
-      await this.executePermittedTool(toolName, this.scopedArguments(parsed.arguments ?? {}), response);
+      const result = await this.actionSession.submit(toolName, parsed.arguments ?? {});
+      this.respond(response, 200, { result });
     } catch (error) {
-      this.respond(response, 500, { error: error instanceof Error ? error.message : String(error) });
+      this.respond(response, 400, {
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 
@@ -165,7 +228,7 @@ export class AcpWorkspaceBridge {
     return args;
   }
 
-  private async executePermittedTool(toolName: string, args: Record<string, unknown>, response: ServerResponse): Promise<void> {
+  private async executePermittedTool(toolName: string, args: Record<string, unknown>): Promise<unknown> {
     await yieldToEventLoop();
     await this.authorizeExecution?.(toolName, this.executionContext.taskId);
     this.onToolExecuteStart?.();
@@ -182,7 +245,7 @@ export class AcpWorkspaceBridge {
     };
     try {
       const result = await this.executeWithHooks(event, args);
-      this.respond(response, 200, { result });
+      return result;
     } catch (error) {
       await this.hookSink?.execute({ ...event, phase: 'error' }, {});
       throw error;
@@ -205,7 +268,9 @@ export class AcpWorkspaceBridge {
     args: Record<string, unknown>,
   ): Promise<unknown> {
     const publicArgs = Object.fromEntries(Object.entries(args).filter(([key]) => !key.startsWith('__')));
-    const before = await this.hookSink?.execute(event, { toolInput: publicArgs });
+    const before = await this.hookSink?.execute(event, {
+      toolInput: publicArgs,
+    });
     const patchedArgs = {
       ...((before?.toolInput as Record<string, unknown> | undefined) ?? publicArgs),
       __activeProjectId: this.activeProjectId,

@@ -57,6 +57,7 @@ export type MessagePart =
       type: 'activity';
       activity:
         | import('../utils/cognitive-operation-activity').CognitiveOperationActivity
+        | import('../utils/action-surface-activity').ActionSurfaceActivity
         | {
             id: string;
             kind: 'context-compaction';

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 
+/** Dynamic catalog sources offered on a choice question (runtime-built option lists). */
+export const DECISION_QUESTION_SOURCE_KINDS = ['authorized_tools', 'default_responses', 'prior_results', 'prior_result_items', 'schema_arguments'] as const;
+
+/** New choice questions enable every dynamic catalog by default. */
+export const DEFAULT_CHOICE_QUESTION_SOURCES = [...DECISION_QUESTION_SOURCE_KINDS];
+
 const id = z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/);
 const prompt = z.string().trim().min(1).max(2_000);
 const priority = z.number().int().min(0).max(1_000);
@@ -227,15 +233,30 @@ const argSource = z.discriminatedUnion('kind', [
 // A gate/route condition tied to one question's answer. `confidenceAtLeast` applies to
 // choice or score answers (both expose a calibrated confidence).
 const condition = z.discriminatedUnion('kind', [
-  z.object({ questionId: id, kind: z.literal('noulAtLeast'), threshold: z.number().min(0).max(1) }),
-  z.object({ questionId: id, kind: z.literal('scoreAtLeast'), level: z.number().finite() }),
+  z.object({
+    questionId: id,
+    kind: z.literal('noulAtLeast'),
+    threshold: z.number().min(0).max(1),
+  }),
+  z.object({
+    questionId: id,
+    kind: z.literal('scoreAtLeast'),
+    level: z.number().finite(),
+  }),
   z.object({ questionId: id, kind: z.literal('choiceIs'), optionId: id }),
-  z.object({ questionId: id, kind: z.literal('confidenceAtLeast'), threshold: z.number().min(0).max(1) }),
+  z.object({
+    questionId: id,
+    kind: z.literal('confidenceAtLeast'),
+    threshold: z.number().min(0).max(1),
+  }),
 ]);
 const toolPlan = z.object({
   id,
   toolRef,
   arguments: z.record(z.string(), argSource),
+  // Required arguments not mapped above are resolved from the tool's input schema
+  // (enum/const/default via a follow-up choice, grounded values, free text from context).
+  autoArguments: z.boolean().optional(),
   when: z.array(condition).max(16).optional(),
 });
 const route = z.object({
@@ -363,18 +384,45 @@ function validateDecision(node: Extract<GraphNode, { kind: 'decision' }>, index:
   const conditionAt = (cond: z.infer<typeof condition>, path: (string | number)[]): void => {
     const target = byQuestion.get(cond.questionId);
     if (!target) {
-      ctx.addIssue({ code: 'custom', path, message: 'Condition references an unknown question' });
+      ctx.addIssue({
+        code: 'custom',
+        path,
+        message: 'Condition references an unknown question',
+      });
       return;
     }
-    if (cond.kind === 'noulAtLeast' && target.kind !== 'noul') ctx.addIssue({ code: 'custom', path, message: 'noulAtLeast requires a noul question' });
-    if (cond.kind === 'scoreAtLeast' && target.kind !== 'score') ctx.addIssue({ code: 'custom', path, message: 'scoreAtLeast requires a score question' });
+    if (cond.kind === 'noulAtLeast' && target.kind !== 'noul')
+      ctx.addIssue({
+        code: 'custom',
+        path,
+        message: 'noulAtLeast requires a noul question',
+      });
+    if (cond.kind === 'scoreAtLeast' && target.kind !== 'score')
+      ctx.addIssue({
+        code: 'custom',
+        path,
+        message: 'scoreAtLeast requires a score question',
+      });
     if (cond.kind === 'choiceIs') {
-      if (target.kind !== 'choice') ctx.addIssue({ code: 'custom', path, message: 'choiceIs requires a choice question' });
+      if (target.kind !== 'choice')
+        ctx.addIssue({
+          code: 'custom',
+          path,
+          message: 'choiceIs requires a choice question',
+        });
       else if (!target.options.some((option) => option.id === cond.optionId))
-        ctx.addIssue({ code: 'custom', path, message: 'choiceIs references an unknown option' });
+        ctx.addIssue({
+          code: 'custom',
+          path,
+          message: 'choiceIs references an unknown option',
+        });
     }
     if (cond.kind === 'confidenceAtLeast' && target.kind !== 'choice' && target.kind !== 'score')
-      ctx.addIssue({ code: 'custom', path, message: 'confidenceAtLeast requires a choice or score question' });
+      ctx.addIssue({
+        code: 'custom',
+        path,
+        message: 'confidenceAtLeast requires a choice or score question',
+      });
   };
 
   const planIds = new Set<string>();
@@ -389,18 +437,38 @@ function validateDecision(node: Extract<GraphNode, { kind: 'decision' }>, index:
     if (plan.toolRef.kind === 'fromQuestion') {
       const target = byQuestion.get(plan.toolRef.questionId);
       const path = ['nodes', index, 'assembly', 'toolPlans', planIndex, 'toolRef', 'questionId'];
-      if (!target || target.kind !== 'choice') ctx.addIssue({ code: 'custom', path, message: 'toolRef requires an existing choice question' });
-      else if (!target.sources.includes('authorized_tools')) ctx.addIssue({ code: 'custom', path, message: 'toolRef question must offer authorized_tools' });
+      if (!target || target.kind !== 'choice')
+        ctx.addIssue({
+          code: 'custom',
+          path,
+          message: 'toolRef requires an existing choice question',
+        });
+      else if (!target.sources.includes('authorized_tools'))
+        ctx.addIssue({
+          code: 'custom',
+          path,
+          message: 'toolRef question must offer authorized_tools',
+        });
     }
     Object.entries(plan.arguments).forEach(([argName, source]) => {
       const path = ['nodes', index, 'assembly', 'toolPlans', planIndex, 'arguments', argName];
       if (source.kind === 'fromQuestionChoice') {
         const target = byQuestion.get(source.questionId);
-        if (!target || target.kind !== 'choice') ctx.addIssue({ code: 'custom', path, message: 'fromQuestionChoice requires an existing choice question' });
+        if (!target || target.kind !== 'choice')
+          ctx.addIssue({
+            code: 'custom',
+            path,
+            message: 'fromQuestionChoice requires an existing choice question',
+          });
       }
       if (source.kind === 'fromQuestionScore') {
         const target = byQuestion.get(source.questionId);
-        if (!target || target.kind !== 'score') ctx.addIssue({ code: 'custom', path, message: 'fromQuestionScore requires an existing score question' });
+        if (!target || target.kind !== 'score')
+          ctx.addIssue({
+            code: 'custom',
+            path,
+            message: 'fromQuestionScore requires an existing score question',
+          });
       }
     });
     plan.when?.forEach((cond, condIndex) => {
@@ -627,11 +695,30 @@ export function groupMemberPorts(member: DecisionGraphGroupMember): string[] {
  */
 export function groupNodeToDecisionNode(group: Extract<DecisionGraphNode, { kind: 'group' }>): DecisionGraphDecisionNode {
   const questions: DecisionGraphQuestion[] = group.members.map((member) => {
-    if (member.kind === 'noul') return { id: member.id, kind: 'noul', prompt: member.prompt, threshold: member.threshold };
-    if (member.kind === 'score') return { id: member.id, kind: 'score', prompt: member.prompt, legend: member.legend, ranges: member.ranges };
+    if (member.kind === 'noul')
+      return {
+        id: member.id,
+        kind: 'noul',
+        prompt: member.prompt,
+        threshold: member.threshold,
+      };
+    if (member.kind === 'score')
+      return {
+        id: member.id,
+        kind: 'score',
+        prompt: member.prompt,
+        legend: member.legend,
+        ranges: member.ranges,
+      };
     // A group choice member's `sources` is always empty (validateGroup), so a direct copy
     // yields a pure decision question with no dynamic candidates and no assembly needed.
-    return { id: member.id, kind: 'choice', prompt: member.prompt, options: member.options, sources: member.sources };
+    return {
+      id: member.id,
+      kind: 'choice',
+      prompt: member.prompt,
+      options: member.options,
+      sources: member.sources,
+    };
   });
   return {
     id: group.id,

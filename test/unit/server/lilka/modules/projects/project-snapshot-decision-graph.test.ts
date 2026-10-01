@@ -10,6 +10,13 @@ describe('portable Agent engine configuration', () => {
     expect(AgentSnapshotSchema.parse(JSON.parse(JSON.stringify(parsed))).decisionGraph).toEqual(graph);
   });
 
+  it('preserves explicit Action Surface configuration across portable snapshot serialization', () => {
+    const actionSurface = { enabledProviders: ['filesystem', 'skills'], maxActions: 4, maxSteps: 3, providerTimeoutMs: 500 };
+    const parsed = AgentSnapshotSchema.parse({ ref: 'agent:bounded', name: 'Bounded', actionSurface });
+    expect(AgentSnapshotSchema.parse(JSON.parse(JSON.stringify(parsed))).actionSurface).toEqual(actionSurface);
+    expect(AgentSnapshotSchema.safeParse({ ref: 'agent:invalid', name: 'Invalid', actionSurface: { maxActions: 80000 } }).success).toBe(false);
+  });
+
   it('drops the retired decisionEngine field so a pre-Phase-E snapshot still parses under the strict schema', () => {
     const parsed = AgentSnapshotSchema.parse({
       ref: 'agent:legacy',

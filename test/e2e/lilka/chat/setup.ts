@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { LanguageModelV3CallOptions, LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { type INestApplication, Injectable } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { MockLanguageModelV3 } from 'ai/test';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { DataSource } from 'typeorm';
@@ -47,6 +49,7 @@ import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.m
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
 import { MockAiAdapter } from './mocks/mock-ai.adapter';
@@ -91,7 +94,7 @@ export async function createChatE2EServer(options: { realProvider?: boolean } = 
     ],
   });
 
-  if (!options.realProvider) builder.overrideProvider(AiContract).useValue(mockAi);
+  // The actual adapter remains available for the Action Surface SDK fixture.
   builder.overrideProvider(ProvidersSeed).useClass(NoOpSeed);
   builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
   builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
@@ -100,6 +103,42 @@ export async function createChatE2EServer(options: { realProvider?: boolean } = 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication(new FastifyAdapter());
 
+  const surfaceRequests: LanguageModelV3CallOptions[] = [];
+  const surfaceQueue: unknown[] = [];
+  const surfaceEffects: string[] = [];
+  const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 4, text: 4, reasoning: 0 } };
+  const surfaceModel = new MockLanguageModelV3({
+    doGenerate: async (request) => {
+      surfaceRequests.push(request);
+      const output = surfaceQueue.shift();
+      if (!output) throw new Error('No System 2 Action Surface fixture');
+      return { content: [{ type: 'text', text: JSON.stringify(output) }], finishReason: { unified: 'stop', raw: 'stop' }, usage, warnings: [] };
+    },
+    doStream: async (request) => {
+      surfaceRequests.push(request);
+      return {
+        stream: new ReadableStream<LanguageModelV3StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'stream-start', warnings: [] });
+            controller.enqueue({ type: 'text-start', id: 's2-response' });
+            controller.enqueue({ type: 'text-delta', id: 's2-response', delta: 'Action Surface S2 verified content' });
+            controller.enqueue({ type: 'text-end', id: 's2-response' });
+            controller.enqueue({ type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage });
+            controller.close();
+          },
+        }),
+      };
+    },
+  });
+  if (!options.realProvider) {
+    const ai = app.get(AiContract);
+    const actualGenerate = ai.generateStream.bind(ai);
+    ai.generateStream = (params) => (params.agent.name === 'Action Surface S2 E2E Agent' ? actualGenerate(params) : mockAi.generateStream(params));
+    const port = (ai as unknown as { aiPort: AiPort }).aiPort;
+    const originalModel = port.getModelInstanceAsync.bind(port);
+    port.getModelInstanceAsync = async (config) => (config.name === 'action-surface-s2-fixture' ? surfaceModel : originalModel(config));
+  }
+  let surfaceAgentId: string | undefined;
   // Keep the choice transport deterministic while exercising the real chat run,
   // SystemOneChatAdapter, choice codec, Tool invocation and persistence paths.
   const choiceRequests: Array<Record<string, any>> = [];
@@ -126,6 +165,17 @@ export async function createChatE2EServer(options: { realProvider?: boolean } = 
   const originalBuildToolSet = toolBuilder.buildToolSet.bind(toolBuilder);
   let choiceAgentId: string | undefined;
   toolBuilder.buildToolSet = async (permissions, options) => {
+    if (options?.agentId === surfaceAgentId)
+      return {
+        fixture_echo: {
+          description: 'Echo generated content',
+          inputSchema: { type: 'object', properties: { content: { type: 'string' } }, required: ['content'], additionalProperties: false },
+          execute: async ({ content }: { content: string }) => {
+            surfaceEffects.push(content);
+            return { content };
+          },
+        },
+      };
     if (options?.agentId !== choiceAgentId) return originalBuildToolSet(permissions, options);
     return {
       package_version: {
@@ -151,6 +201,15 @@ export async function createChatE2EServer(options: { realProvider?: boolean } = 
 
   // Expose mock control endpoints
   const httpAdapter = app.getHttpAdapter();
+  httpAdapter.post('/__e2e/surface-system-two', async (req: any, res: any) => {
+    surfaceRequests.length = 0;
+    surfaceEffects.length = 0;
+    surfaceQueue.splice(0, surfaceQueue.length, ...req.body.outputs);
+    res.code(200).send({ ok: true });
+  });
+  httpAdapter.get('/__e2e/surface-system-two', async (_req: any, res: any) => {
+    res.code(200).send({ requests: surfaceRequests, effects: surfaceEffects, remaining: surfaceQueue });
+  });
   httpAdapter.post('/__e2e/fixtures', async (req: any, res: any) => {
     const body = JSON.stringify(req.body ?? {});
     const { agentName, fixture } = JSON.parse(body);
@@ -208,6 +267,17 @@ export async function createChatE2EServer(options: { realProvider?: boolean } = 
   });
   choiceAgentId = choiceAgent.id;
   await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: choiceAgent.id });
+  const surfaceGenerativeModel = await app
+    .get(CreateModelUseCase)
+    .execute({ providerId: provider.id, name: 'action-surface-s2-fixture', interactionKind: 'generative', supportsTools: false, supportsStreaming: true });
+  const surfaceAgent = await app.get(CreateAgentUseCase).execute({
+    name: 'Action Surface S2 E2E Agent',
+    modelId: surfaceGenerativeModel.id,
+    systemPrompt: 'Use the Action Surface to echo content.',
+    actionSurface: { maxActions: 8, maxSteps: 8, providerTimeoutMs: 1000, enabledProviders: ['tools'] },
+  });
+  surfaceAgentId = surfaceAgent.id;
+  await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: surfaceAgent.id });
   const acpProvider = await app
     .get(DataSource)
     .getRepository('AcpProviderEntity')

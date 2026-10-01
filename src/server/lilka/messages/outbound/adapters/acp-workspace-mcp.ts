@@ -10,18 +10,15 @@ async function main(): Promise<void> {
   const write = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`);
   const rpcError = (id: RpcMessage['id'], code: number, message: string) => write({ jsonrpc: '2.0', id, error: { code, message } });
 
-  /** Fetch the tool list from the bridge. Cached after first call for the session lifetime. */
-  let cachedTools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> | null = null;
+  /** Fetch the tool list from the bridge. Refreshed because the contextual surface changes after each action. */
 
   async function fetchTools(): Promise<Array<{ name: string; description: string; inputSchema: Record<string, unknown> }>> {
-    if (cachedTools) return cachedTools;
     const response = await fetch(`${endpoint}/tools`, {
       headers: { authorization: `Bearer ${token}` },
     });
     if (!response.ok) throw new Error(`Bridge /tools failed: ${response.status}`);
     const data = (await response.json()) as { tools: Array<{ name: string; description: string; inputSchema: Record<string, unknown> }> };
-    cachedTools = data.tools;
-    return cachedTools;
+    return data.tools;
   }
 
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
@@ -38,7 +35,7 @@ async function main(): Promise<void> {
         id: message.id,
         result: {
           protocolVersion: '2025-03-26',
-          capabilities: { tools: {} },
+          capabilities: { tools: { listChanged: true } },
           serverInfo: { name: 'lilka-workspace', version: '1.0.0' },
         },
       });
@@ -95,6 +92,7 @@ async function main(): Promise<void> {
           id: message.id,
           result: { content: [{ type: 'text', text }] },
         });
+        write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
       } catch (error) {
         rpcError(message.id, -32000, error instanceof Error ? error.message : String(error));
       }

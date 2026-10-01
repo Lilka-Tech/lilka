@@ -17,7 +17,12 @@ import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 const originalFetch = globalThis.fetch;
 let database: DataSource;
 beforeAll(async () => {
-  database = await new DataSource({ type: 'sqlite', database: ':memory:', synchronize: true, entities: [LILKA_SQLITE_ENTITIES] }).initialize();
+  database = await new DataSource({
+    type: 'sqlite',
+    database: ':memory:',
+    synchronize: true,
+    entities: [LILKA_SQLITE_ENTITIES],
+  }).initialize();
 });
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -41,7 +46,12 @@ describe('System One Agent Tool child plan', () => {
     };
     const childModel = { id: crypto.randomUUID(), name: 'child-model', provider: { name: 'test' } };
     const policy = resolveAdvisorPolicy({ permissions: { toolNames: ['child_lookup'] } });
-    const advisorPermission = { kind: ToolCallPermissionKind.ADVISOR, advisorAgentId: childId, advisorAgent: { name: 'Research' }, advisorPolicy: policy };
+    const advisorPermission = {
+      kind: ToolCallPermissionKind.ADVISOR,
+      advisorAgentId: childId,
+      advisorAgent: { name: 'Research' },
+      advisorPolicy: policy,
+    };
     const childPermission = { kind: ToolCallPermissionKind.TOOL, tool: { name: 'child_lookup' } };
     const parent = {
       id: parentId,
@@ -76,7 +86,15 @@ describe('System One Agent Tool child plan', () => {
             enabled: true,
             order: 0,
             condition: null,
-            config: { id: actionId, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'test' }, config: {} },
+            config: {
+              id: actionId,
+              kind: 'transform',
+              enabled: true,
+              order: 0,
+              condition: null,
+              transform: { type: 'transform', id: 'test' },
+              config: {},
+            },
             failurePolicy: { kind: 'stop' },
             revision: 1,
           },
@@ -123,7 +141,10 @@ describe('System One Agent Tool child plan', () => {
       },
     };
     const capabilities = {
-      resolve: async (agentId: string) => ({ toolPermissions: agentId === parentId ? [advisorPermission, childPermission] : [childPermission], skills: [] }),
+      resolve: async (agentId: string) => ({
+        toolPermissions: agentId === parentId ? [advisorPermission, childPermission] : [childPermission],
+        skills: [],
+      }),
     };
     const toolBuilder = {
       buildToolSet: async (permissions: any[]) =>
@@ -161,16 +182,9 @@ describe('System One Agent Tool child plan', () => {
     };
     const advisor = new AdvisorExecutorAdapter(
       { info: () => {}, warn: () => {}, error: () => {} } as any,
-      {
-        getModelInstanceAsync: () => {
-          throw new Error('child bypassed runtime');
-        },
-      } as any,
       toolBuilder as any,
-      { queryToolInstructions: async () => '', querySkillInstructions: async () => '', queryMcpInstructions: async () => '' } as any,
       capabilities as any,
       { findAgentById: async (id: string) => (id === childId ? child : null) } as any,
-      {} as any,
       undefined,
       moduleRef as any,
     );
@@ -181,9 +195,9 @@ describe('System One Agent Tool child plan', () => {
       const question = Object.keys(request.questions)[0];
       const choice =
         requests.length === 1
-          ? Object.keys(request.questions[question].criteria).find((id) => id.startsWith('tool:ask_advisor'))
+          ? 'tools:search'
           : requests.length === 2
-            ? 'value:0'
+            ? Object.keys(request.questions[question].criteria).find((id) => id.startsWith('tools:execute:ask_advisor'))
             : Object.keys(request.questions[question].criteria).find((id) => id.startsWith('result:'));
       if (!choice) throw new Error(JSON.stringify({ count: requests.length, questions: request.questions, observations: request.state?.observations }));
       return Response.json({ answers: { [question]: { type: 'choice', choice } } });

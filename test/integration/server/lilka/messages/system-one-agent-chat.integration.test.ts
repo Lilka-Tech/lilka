@@ -66,7 +66,7 @@ describe('System One Agent Tool in normal chat', () => {
   });
   it('selects a granted advisor, runs its child executor, observes the result and returns it', async () => {
     const requests: Array<{ questions: Record<string, { criteria: Record<string, string> }> }> = [];
-    const choices = ['tool:ask_advisor_backend', 'value:0', 'result:first'];
+    const choices = ['tools:search', 'tools:execute:ask_advisor_backend', 'result:first'];
     globalThis.fetch = (async (_url: string | URL | Request, options?: RequestInit) => {
       const request = JSON.parse(String(options?.body));
       requests.push(request);
@@ -127,12 +127,12 @@ describe('System One Agent Tool in normal chat', () => {
       depth: 1,
       executionContext: { generationRunId: 'run-1' },
     });
-    expect(events.map((event) => event.type)).toEqual(['tool-call', 'tool-result', 'text-delta', 'finish']);
+    expect(events.filter((event) => event.type !== 'action-surface').map((event) => event.type)).toEqual(['tool-call', 'tool-result', 'text-delta', 'finish']);
     expect(next.value.providerMetadata.observations).toMatchObject([{ toolName: 'ask_advisor_backend', ok: true, result: { text: 'NestJS 11' } }]);
     expect(next.value.providerMetadata.terminal.source).toBe('tool_result');
     // FIX 2: a delivered Tool result is rendered as a readable presentation. A structured
     // result is a JSON code block so its formatting/newlines survive Markdown rendering in the chat.
     expect(next.value.text).toBe(['```json', JSON.stringify({ text: 'NestJS 11' }, null, 2), '```'].join('\n'));
-    expect(requests.map((request) => Object.keys(request.questions)[0])).toEqual(['next_action', 'argument:question', 'next_action']);
+    expect(requests.map((request) => Object.keys(request.questions)[0])).toEqual(['next_action', 'next_action', 'next_action']);
   });
 });
