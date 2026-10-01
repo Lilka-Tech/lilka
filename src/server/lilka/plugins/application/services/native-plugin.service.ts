@@ -469,7 +469,7 @@ export class NativePluginService {
   private async bindInTransaction(componentId: string, agentId: string) {
     const component = await this.components.findOne({ where: { id: componentId } });
     if (!component) throw new NotFoundException('Plugin component not found');
-    if (component.kind !== 'skill' && component.kind !== 'mcp')
+    if (component.kind !== 'skill' && component.kind !== 'mcp' && component.kind !== 'action_surface')
       throw new BadRequestException(`Plugin component ${component.kind} is projected automatically and cannot be attached to an agent`);
     const plugin = await this.requirePlugin(component.pluginId);
     if (!plugin.trusted || plugin.status !== 'active' || !component.projectionId) throw new BadRequestException('Plugin component is not active and trusted');
@@ -480,6 +480,19 @@ export class NativePluginService {
     const existing = await this.bindings.findOne({ where: { agentId, componentId } });
     if (existing?.active && existing.permissionId) return existing;
     const permissionRepo = this.dataSource.getRepository(ToolCallPermissionEntity);
+    if (component.kind === 'action_surface') {
+      return this.bindings.save(
+        this.bindings.create({
+          ...(existing ?? {}),
+          pluginId: plugin.id,
+          componentId,
+          agentId,
+          permissionId: null,
+          active: true,
+          degradedReason: null,
+        }),
+      );
+    }
     const kind = component.kind === 'skill' ? ToolCallPermissionKind.SKILL : ToolCallPermissionKind.MCP;
     const permission = await permissionRepo.save(
       permissionRepo.create({
@@ -744,6 +757,12 @@ export class NativePluginService {
       const mcp = await this.createMcp.execute(this.mcpProjectionInput(plugin, component));
       component.projectionId = mcp.id;
       component.projectionType = 'mcp';
+      await this.components.save(component);
+      return;
+    }
+    if (component.kind === 'action_surface') {
+      component.projectionId = component.id;
+      component.projectionType = null;
       await this.components.save(component);
     }
   }

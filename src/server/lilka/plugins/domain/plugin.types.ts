@@ -3,7 +3,18 @@ import { z } from 'zod';
 export const NativePluginFormatSchema = z.enum(['codex', 'claude']);
 export const PluginScopeSchema = z.enum(['personal', 'project']);
 export const PluginStatusSchema = z.enum(['imported', 'review-required', 'active', 'disabled', 'incompatible', 'corrupted', 'removed']);
-export const PluginComponentKindSchema = z.enum(['skill', 'mcp', 'agent', 'hook', 'command', 'lsp', 'app', 'monitor', 'unknown']);
+export const PluginComponentKindSchema = z.enum([
+  'skill',
+  'mcp',
+  'agent',
+  'hook',
+  'command',
+  'action_surface',
+  'lsp',
+  'app',
+  'monitor',
+  'unknown',
+]);
 export const PluginCompatibilitySchema = z.enum(['supported', 'unsupported', 'invalid']);
 
 export const PluginDiagnosticSchema = z.object({

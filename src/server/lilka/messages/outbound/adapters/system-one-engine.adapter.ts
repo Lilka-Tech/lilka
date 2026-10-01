@@ -11,6 +11,7 @@ import type {
   DecisionGraphV1,
 } from '@/server/shared/types/decision-graph';
 import type { AssistantGenerationResult, AttachedSkillMetadata, DomainToolSet, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { ActionSurfaceExtensionBinding } from '@/server/lilka/plugins/domain/action-surface/action-surface-extension.types';
 import { createActionSurfaceRuntime } from '../../domain/action-surface/action-provider-registry';
 import type { ActionSurfaceRuntime } from '../../domain/action-surface/action-surface-runtime';
 import { type DecisionAnswerMap, evaluateAssembly } from '../../domain/services/decision-assembly';
@@ -90,6 +91,8 @@ export type RunInput = {
   maxSteps?: number;
   workspaceRoot?: string;
   actionSurfaceConfig?: Partial<ActionSurfaceConfig> | null;
+  extensionBindings?: ActionSurfaceExtensionBinding[];
+  mcpExpansionBindings?: Parameters<typeof createActionSurfaceRuntime>[0]['mcpExpansionBindings'];
   attachedSkills?: AttachedSkillMetadata[];
   generationDelegate?: Parameters<typeof createActionSurfaceRuntime>[0]['generationDelegate'];
   actionRuntime?: ActionSurfaceRuntime;
@@ -137,6 +140,8 @@ export class SystemOneEngineAdapter {
       userMessages: input.userMessages,
       workspaceRoot: input.workspaceRoot,
       config: input.actionSurfaceConfig,
+      extensionBindings: input.extensionBindings,
+      mcpExpansionBindings: input.mcpExpansionBindings,
       system: 'system1',
       attachedSkills: input.attachedSkills,
       generationDelegate: input.generationDelegate,

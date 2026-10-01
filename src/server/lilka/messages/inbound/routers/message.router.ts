@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
+import { ActionSurfacePluginRegistryService } from '@/server/lilka/messages/domain/action-surface/action-surface-plugin-registry.service';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -49,6 +50,7 @@ import {
   type UpdateMessageInput,
   UpdateMessageInputSchema,
 } from '../dtos/message.dto';
+import { ActionSurfacePluginCatalogSchema, type ActionSurfacePluginCatalogItem } from '../dtos/action-surface-plugin.dto';
 
 function toUploadedAttachmentPart(attachment: ConversationStreamAttachmentInput) {
   if (!attachment.id) throw new BadRequestException('Conversation stream attachments require id or path');
@@ -76,6 +78,7 @@ export class MessageRouter {
     private readonly agents: AgentContract,
     private readonly prepareConversationContext: PrepareConversationContextUseCase,
     readonly _conversations: ConversationRepository,
+    private readonly actionSurfacePlugins: ActionSurfacePluginRegistryService,
   ) {}
 
   @Mutation({
@@ -250,5 +253,12 @@ export class MessageRouter {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     const hasGithubMcp = await this.agentCapabilityResolver.hasGithubPrCapableMcp(data.agentId);
     return { hasGithubMcp };
+  }
+
+  @Query({
+    output: ActionSurfacePluginCatalogSchema,
+  })
+  queryActionSurfacePlugins(): ActionSurfacePluginCatalogItem[] {
+    return this.actionSurfacePlugins.listCatalog();
   }
 }

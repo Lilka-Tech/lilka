@@ -33,6 +33,10 @@
 2. Activate version aplica componentes; rollback reverte.
 3. Agent bindings expõem capabilities do plugin no runtime.
 
+### Component kind `action_surface`
+
+Manifest em `action-surface/manifest.yaml` (declarativo) ou `runtime: sandbox` com `sandboxEntry`. Após bind no agente, o manifest vira um `ActionProvider` aditivo (`extension:{id}`) no ciclo choice da Action Surface. Requer plugin trusted/active.
+
 ## 5. Integrações com outros módulos
 
 | Módulo | Motivo |

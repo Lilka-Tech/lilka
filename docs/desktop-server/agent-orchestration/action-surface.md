@@ -21,7 +21,14 @@ O core em `messages/domain/action-surface/action-surface-runtime.ts` conhece som
 
 A surface distribui espaço entre providers e, após uma ação, foca o provider selecionado. `surface:providers` retorna ao discovery entre domínios. Há limites explícitos de ações, passos e timeout de discovery. Efeitos não usam uma corrida de timeout que possa abandonar uma mutação e repeti-la.
 
-Não foram criados providers nativos de Datadog ou GitHub. Suas capabilities existentes continuam disponíveis por tools/MCP; o registro suporta providers específicos, incluindo um fixture de domínio que valida a extensão sem filesystem.
+Integrações de domínio (Datadog, GitHub, etc.) entram como **plugins de Action Surface** — nativos shipped ou extensões — sem alterar o runtime. O provider genérico **MCP** permanece; expansões por servidor (`actionSurfaceExpansion` em `McpEntity`) materializam listas paginadas e ações derivadas definidas pelo usuário.
+
+## Plugins nativos e extensões
+
+- **Registry:** `ActionSurfacePluginRegistryService` registra plugins no boot (`tools`, `mcp`, `skills`, `filesystem`, `orchestration`).
+- **Catálogo:** `messageRouter.queryActionSurfacePlugins` alimenta a UI do agente; `enabledProviders` continua aditivo (desmarcar ≠ remover nativos).
+- **Extensões:** componentes de plugin `action_surface` (manifest declarativo em `action-surface/manifest.yaml` ou runtime `sandbox`) vinculados ao agente via `bindPluginComponent`; resolvidos em runtime por `ResolveAgentActionSurfaceExtensionsService`.
+- **MCP expansion:** JSON em cada MCP; providers `mcp-exp:{mcpId}:{expansionId}` compõem junto ao provider `mcp` quando o agente tem permissão.
 
 ## Engines, agents e transporte
 

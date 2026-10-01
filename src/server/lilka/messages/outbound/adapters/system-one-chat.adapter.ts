@@ -21,6 +21,8 @@ import { AiContract } from '../../domain/contracts/ai.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import type { SystemOneChatInput } from '../../domain/contracts/system-one-chat.port';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
+import { resolveMcpExpansionBindings } from '@/server/lilka/mcps/domain/services/mcp-expansion-binding.resolver';
+import { ResolveAgentActionSurfaceExtensionsService } from '../../domain/action-surface/resolve-agent-action-surface-extensions.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { AgentToolInvocationAdapter } from './agent-tool-invocation.adapter';
 import { SystemOneEngineAdapter } from './system-one-engine.adapter';
@@ -39,6 +41,7 @@ export class SystemOneChatAdapter {
     private readonly subagents: SubagentExecutorContract,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
     @Optional() private readonly generationRuntime?: AiContract,
+    @Optional() private readonly actionSurfaceExtensions?: ResolveAgentActionSurfaceExtensionsService,
   ) {}
 
   run(input: SystemOneChatInput): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -197,7 +200,11 @@ export class SystemOneChatAdapter {
             },
           }
         : undefined;
-    const stream = new SystemOneEngineAdapter().run({
+    return (async function* () {
+      const extensionBindings = (await this.actionSurfaceExtensions?.resolve(input.agent.id)) ?? [];
+      const { toolPermissions } = await resolvePermissions();
+      const mcpExpansionBindings = resolveMcpExpansionBindings(toolPermissions);
+      const stream = new SystemOneEngineAdapter().run({
       model: input.model.name,
       engineId: input.model.id,
       systemPrompt: input.systemPrompt,
@@ -212,6 +219,8 @@ export class SystemOneChatAdapter {
       signal: input.signal,
       workspaceRoot: input.workspaceRoot,
       actionSurfaceConfig: input.agent.actionSurface,
+      extensionBindings,
+      mcpExpansionBindings,
       attachedSkills,
       generationDelegate,
       onInputRequest: input.onInputRequest,
@@ -267,7 +276,6 @@ export class SystemOneChatAdapter {
         return next.value;
       },
     });
-    return (async function* () {
       const result = yield* stream;
       return {
         ...result,
@@ -277,6 +285,6 @@ export class SystemOneChatAdapter {
           ...(generationUsage && generationModel ? { delegatedGeneration: { modelId: generationModel.id, usage: generationUsage } } : {}),
         },
       };
-    })();
+    }).call(this);
   }
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { trpc } from '@/client/lilka/service';
 import { type ActionSurfaceConfig, ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 
 /** Providers enable discovery; existing capability permissions still govern execution. */
@@ -19,10 +20,15 @@ export function ActionSurfaceSettings({
 }) {
   const [draft, setDraft] = useState(() => ActionSurfaceConfigSchema.parse(value ?? {}));
   const [error, setError] = useState<string | null>(null);
+  const pluginsQuery = trpc.messageRouter.queryActionSurfacePlugins.useQuery(undefined, { staleTime: 60_000 });
   useEffect(() => {
     setDraft(ActionSurfaceConfigSchema.parse(value ?? {}));
   }, [value]);
-  const providers = [...new Set(['filesystem', 'tools', 'mcp', 'skills', ...draft.enabledProviders])];
+  const pluginById = useMemo(() => new Map((pluginsQuery.data ?? []).map((plugin) => [plugin.id, plugin])), [pluginsQuery.data]);
+  const providers = useMemo(() => {
+    const fromCatalog = (pluginsQuery.data ?? []).map((plugin) => plugin.id);
+    return [...new Set([...fromCatalog, ...draft.enabledProviders])];
+  }, [pluginsQuery.data, draft.enabledProviders]);
   return (
     <section className="lk-agent-runtime__notice" aria-label="Action Surface">
       <h3>Action Surface</h3>
@@ -53,29 +59,25 @@ export function ActionSurfaceSettings({
       <fieldset disabled={busy} style={{ display: 'grid', gap: 8 }}>
         <legend>Providers available for discovery</legend>
         <p>Capability permissions in the Capabilities tab apply to every provider. Enabling a provider does not grant access.</p>
-        {providers.map((provider) => (
-          <label key={provider}>
-            <input
-              type="checkbox"
-              checked={draft.enabledProviders.includes(provider)}
-              onChange={(event) => {
-                setDraft({
-                  ...draft,
-                  enabledProviders: event.target.checked ? [...draft.enabledProviders, provider] : draft.enabledProviders.filter((item) => item !== provider),
-                });
-              }}
-            />{' '}
-            {provider === 'tools'
-              ? 'Tools (search_tool)'
-              : provider === 'mcp'
-                ? 'MCP (capability search)'
-                : provider === 'skills'
-                  ? 'Skills (skill search)'
-                  : provider === 'filesystem'
-                    ? 'Filesystem (navigation, read, search)'
-                    : provider}
-          </label>
-        ))}
+        {providers.map((provider) => {
+          const catalog = pluginById.get(provider);
+          const label = catalog ? `${catalog.displayName} — ${catalog.description}` : provider;
+          return (
+            <label key={provider}>
+              <input
+                type="checkbox"
+                checked={draft.enabledProviders.includes(provider)}
+                onChange={(event) => {
+                  setDraft({
+                    ...draft,
+                    enabledProviders: event.target.checked ? [...draft.enabledProviders, provider] : draft.enabledProviders.filter((item) => item !== provider),
+                  });
+                }}
+              />{' '}
+              {label}
+            </label>
+          );
+        })}
         {(
           [
             ['maxActions', 'Maximum actions per surface', 4, 128],

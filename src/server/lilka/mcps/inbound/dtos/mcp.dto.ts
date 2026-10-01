@@ -4,6 +4,7 @@ import { LEGACY_SSE_MCP_TRANSPORT, McpTransport, normalizeMcpTransport } from '@
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { McpActionSurfaceExpansionListSchema } from '../../domain/schemas/mcp-action-surface-expansion.schema';
 import { McpEntity, McpToolSchema } from '../../domain/entities/mcp.entity';
 import { McpSecurityPolicyService } from '../../domain/services/mcp-security-policy.service';
 
@@ -21,6 +22,7 @@ const CreateMcpBaseSchema = z.object({
   args: z.array(z.string()).optional(),
   url: z.string().url().optional(),
   envData: z.record(z.string(), z.string()).optional(),
+  actionSurfaceExpansion: McpActionSurfaceExpansionListSchema,
 });
 
 export const CreateMcpSchema = CreateMcpBaseSchema.superRefine((value, ctx) => {
@@ -78,6 +80,7 @@ export const McpResponseSchema = McpSchemas.full.extend({
   url: z.string().nullable().optional(),
   envData: z.record(z.string(), z.string()).nullable().optional(),
   tools: z.array(McpToolResponseSchema).nullable().optional(),
+  actionSurfaceExpansion: McpActionSurfaceExpansionListSchema,
 });
 export const McpListResponseSchema = z.array(McpResponseSchema);
 

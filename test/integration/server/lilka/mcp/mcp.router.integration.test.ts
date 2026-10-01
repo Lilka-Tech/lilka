@@ -46,11 +46,28 @@ describe('McpRouter integration', () => {
   });
 
   it('updates mcp through router', async () => {
+    const expansion = [
+      {
+        expansionId: 'repos',
+        listTool: 'list_repos',
+        itemsPath: '$.items',
+        materialize: {
+          label: 'repo {item.name}',
+          description: '{item.name}',
+          fixedArgs: { name: 'open_repo', args: { id: '{item.id}' } },
+        },
+        actions: [{ actionId: 'open', executeTool: 'execute_mcp' }],
+      },
+    ];
     const result = await mcpRouter.updateMcp({
       id: mcpId,
       name: 'UpdatedMCP',
+      actionSurfaceExpansion: expansion,
     });
     expect(result.name).toBe('UpdatedMCP');
+    expect(result.actionSurfaceExpansion).toEqual(expansion);
+    const found = await mcpRouter.queryMcpById({ id: mcpId });
+    expect(found.actionSurfaceExpansion).toEqual(expansion);
   });
 
   it('deletes mcp through router', async () => {

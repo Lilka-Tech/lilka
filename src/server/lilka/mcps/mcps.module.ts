@@ -20,6 +20,7 @@ import { UpdateMcpUseCase } from './domain/use-cases/update-mcp.use-case';
 import { McpRouter } from './inbound/routers/mcp.router';
 import { McpRepositoryAdapter } from './outbound/adapters/mcp.repository.adapter';
 import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter';
+import { McpActionSurfaceExpansionMigrationSeed } from './outbound/seed/mcp-action-surface-expansion-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([McpEntity])],
@@ -45,6 +46,7 @@ import { McpConnectionAdapter } from './outbound/adapters/mcp-connection.adapter
       provide: McpConnectionContract,
       useExisting: McpConnectionAdapter,
     },
+    McpActionSurfaceExpansionMigrationSeed,
   ],
   exports: [
     McpRepository,

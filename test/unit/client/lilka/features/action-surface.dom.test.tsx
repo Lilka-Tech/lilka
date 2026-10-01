@@ -1,7 +1,19 @@
-import { expect, it } from 'bun:test';
+import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+
+const catalog = [
+  { id: 'tools', displayName: 'Tools', description: 'Domain tool discovery and execution', kind: 'native' as const, defaultEnabled: true },
+  { id: 'mcp', displayName: 'MCP', description: 'Remote MCP server tools', kind: 'native' as const, defaultEnabled: true },
+  { id: 'skills', displayName: 'Skills', description: 'Attached skill scripts and resources', kind: 'native' as const, defaultEnabled: true },
+  { id: 'filesystem', displayName: 'Filesystem', description: 'Workspace file and directory operations', kind: 'native' as const, defaultEnabled: true },
+];
+
+mock.module('@/client/lilka/service', () => ({
+  trpc: { messageRouter: { queryActionSurfacePlugins: { useQuery: () => ({ data: catalog }) } } },
+}));
+
 import { ActionSurfaceDetails } from '@/client/lilka/components/molecules/ActionSurfaceDetails';
 import { ActionSurfaceSettings } from '@/client/lilka/features/workshop/editors/agents/ActionSurfaceSettings';
 import { parseActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';

@@ -2,12 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { ActionSurfaceConfig, ActionSurfaceTraceEvent } from '@/server/shared/types/action-surface';
 import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
-import { ActionSurfaceRuntime } from '../../domain/action-surface/action-surface-runtime';
+import { createActionSurfaceRuntime } from '../../domain/action-surface/action-provider-registry';
 import { buildSendTaskRouteCatalog, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
 import { AcpActionSurfaceSession } from './acp-action-surface-session';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpOrchestrationIntent, AcpOrchestrationSession } from './acp-orchestration.types';
-import { AcpOrchestrationActionProvider } from './acp-orchestration-action-provider';
 
 export type { AcpOrchestrationIntent, AcpOrchestrationSession } from './acp-orchestration.types';
 
@@ -41,11 +40,10 @@ export class AcpOrchestrationBridge {
       config?: Partial<ActionSurfaceConfig> | null;
     },
   ) {
-    const provider = new AcpOrchestrationActionProvider(session);
-    const runtime = new ActionSurfaceRuntime({
+    const runtime = createActionSurfaceRuntime({
       system: 'system2',
+      orchestrationSession: session,
       userMessages: ['Coordinate the current task'],
-      providers: [provider],
       config: { ...hooks?.config, enabledProviders: ['orchestration'] },
       resolveTools: async () =>
         Object.fromEntries(

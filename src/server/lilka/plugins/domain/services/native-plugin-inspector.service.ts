@@ -2,6 +2,9 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { parse as parseYaml } from 'yaml';
+import {
+  DeclarativeManifestSchema,
+} from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
 import type { NativePluginComponentDescriptor, NativePluginFormat, NativePluginInspection, PluginDiagnostic } from '../plugin.types';
 import { NativePluginHookMapperService } from './native-plugin-hook-mapper.service';
 
@@ -30,6 +33,7 @@ export class NativePluginInspectorService {
     await this.inspectAgents(root, namespace, manifest, components, diagnostics);
     await this.inspectCommands(root, namespace, manifest, components, diagnostics);
     await this.inspectHooks(root, namespace, manifest, components, diagnostics);
+    await this.inspectActionSurfaces(root, namespace, manifest, components, diagnostics);
     await this.inspectUnsupported(root, namespace, format, components);
     await this.inspectLegacyBehaviorPackage(root, manifest, diagnostics);
 
@@ -295,6 +299,88 @@ export class NativePluginInspectorService {
       return;
     }
     output.push(...this.hookMapper.mapManifest(raw, namespace, relative));
+  }
+
+  private async inspectActionSurfaces(
+    root: string,
+    namespace: string,
+    manifest: JsonObject,
+    output: NativePluginComponentDescriptor[],
+    diagnostics: PluginDiagnostic[],
+  ) {
+    const configured = this.stringList(manifest.actionSurfaces ?? manifest.action_surfaces);
+    const roots = configured.length > 0 ? configured : ['action-surface'];
+    for (const relativeRoot of roots) {
+      const surfaceRoot = this.resolveContained(root, relativeRoot);
+      if (!(await this.isDirectory(surfaceRoot))) continue;
+      const directManifest = path.join(surfaceRoot, 'manifest.yaml');
+      if (await this.isFile(directManifest)) {
+        await this.pushActionSurfaceDescriptor(root, namespace, path.posix.join(relativeRoot.replaceAll('\\', '/'), 'manifest.yaml'), output, diagnostics);
+        continue;
+      }
+      for (const entry of await fs.readdir(surfaceRoot, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const relative = path.posix.join(relativeRoot.replaceAll('\\', '/'), entry.name, 'manifest.yaml');
+        await this.pushActionSurfaceDescriptor(root, namespace, relative, output, diagnostics);
+      }
+    }
+  }
+
+  private async pushActionSurfaceDescriptor(
+    root: string,
+    namespace: string,
+    relative: string,
+    output: NativePluginComponentDescriptor[],
+    diagnostics: PluginDiagnostic[],
+  ) {
+    const absolute = this.resolveContained(root, relative);
+    if (!(await this.isFile(absolute))) return;
+    let raw: unknown;
+    try {
+      raw = parseYaml(await fs.readFile(absolute, 'utf8'));
+    } catch {
+      diagnostics.push({ code: 'action-surface.invalid-yaml', severity: 'error', message: 'Action surface manifest could not be parsed', path: relative });
+      return;
+    }
+    const parsed = DeclarativeManifestSchema.safeParse(raw);
+    if (!parsed.success) {
+      diagnostics.push({
+        code: 'action-surface.invalid-manifest',
+        severity: 'error',
+        message: parsed.error.issues.map((issue) => issue.message).join('; ') || 'Action surface manifest is invalid',
+        path: relative,
+      });
+      return;
+    }
+    const manifest = parsed.data;
+    const runtime = manifest.runtime ?? 'declarative';
+    if (runtime === 'sandbox' && manifest.sandboxEntry) {
+      const entryRelative = path.posix.join(path.posix.dirname(relative.replaceAll('\\', '/')), manifest.sandboxEntry);
+      if (!(await this.isFile(this.resolveContained(root, entryRelative)))) {
+        diagnostics.push({
+          code: 'action-surface.missing-sandbox-entry',
+          severity: 'error',
+          message: `Sandbox entry not found: ${manifest.sandboxEntry}`,
+          path: entryRelative,
+        });
+      }
+    }
+    const requiredSecrets = manifest.requires?.secrets ?? [];
+    output.push({
+      ref: `action_surface:${this.slug(manifest.id)}`,
+      namespace: `${namespace}/action_surface/${this.slug(manifest.id)}`,
+      kind: 'action_surface',
+      name: manifest.displayName,
+      description: manifest.description,
+      sourcePath: relative,
+      compatibility: 'supported',
+      config: {
+        manifest,
+        runtime,
+        sandboxEntry: manifest.sandboxEntry ?? null,
+      },
+      requiredSecrets: [...new Set(requiredSecrets)].sort(),
+    });
   }
 
   private async inspectLegacyBehaviorPackage(root: string, manifest: JsonObject, diagnostics: PluginDiagnostic[]): Promise<void> {

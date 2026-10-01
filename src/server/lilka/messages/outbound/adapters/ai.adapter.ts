@@ -40,7 +40,9 @@ import {
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
 } from '@/server/shared/types/message-generation.type';
+import { resolveMcpExpansionBindings } from '@/server/lilka/mcps/domain/services/mcp-expansion-binding.resolver';
 import { createActionSurfaceRuntime } from '../../domain/action-surface/action-provider-registry';
+import { ResolveAgentActionSurfaceExtensionsService } from '../../domain/action-surface/resolve-agent-action-surface-extensions.service';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
@@ -100,6 +102,7 @@ export class AiAdapter implements AiContract {
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
+    @Optional() private readonly actionSurfaceExtensions?: ResolveAgentActionSurfaceExtensionsService,
   ) {}
 
   async generateActionFields(input: Parameters<NonNullable<AiContract['generateActionFields']>>[0]) {
@@ -311,6 +314,8 @@ export class AiAdapter implements AiContract {
         const logicalMessages = this.toModelMessages(parsedPrompt, historyWindow);
 
         const config = ActionSurfaceConfigSchema.parse(agent.actionSurface ?? {});
+        const extensionBindings = (await this.actionSurfaceExtensions?.resolve(agent.id)) ?? [];
+        const mcpExpansionBindings = resolveMcpExpansionBindings(resolvedCapabilities.toolPermissions);
         const resolveLiveTools = async () => {
           const available = await buildTools(await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never));
           if (params.streamControls?.toolChoice === 'none') return {};
@@ -322,6 +327,8 @@ export class AiAdapter implements AiContract {
         const runtime = createActionSurfaceRuntime({
           system: 'system2',
           config,
+          extensionBindings,
+          mcpExpansionBindings,
           resolveTools: resolveLiveTools,
           signal: params.abortSignal,
           workspaceRoot: params.context?.currentPath,

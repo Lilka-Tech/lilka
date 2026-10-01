@@ -112,9 +112,11 @@ import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
 import { MessageAuthorshipMigrationSeed } from './outbound/seed/message-authorship-migration.seed';
 import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-redactor.service';
+import { ActionSurfacePluginsModule } from './domain/action-surface/action-surface-plugins.module';
 
 @Module({
   imports: [
+    ActionSurfacePluginsModule,
     AcpBindingsModule,
     TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity, ProjectEntity]),
     UserSettingsModule,
