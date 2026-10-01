@@ -26,6 +26,7 @@ export type ActionCandidate = {
   toolName?: string;
   fixedArgs: Record<string, unknown>;
   generatedFields: Record<string, ActionFieldSchema>;
+  generation?: { mode: 'delegated'; modelId: string };
   policy: ActionPolicy;
 };
 export type ActionObservation = {

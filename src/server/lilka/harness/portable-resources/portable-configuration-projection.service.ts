@@ -100,7 +100,7 @@ export class PortableConfigurationProjectionService {
         configuredSequence.length === 1 && firstBackend?.type === 'model' && snapshotExecutionBackendRef(firstBackend) === agent.modelRef
           ? []
           : configuredSequence;
-      const backendRefs = new Set([agent.modelRef, ...(agent.executionSequence ?? []).map((entry) => entry.ref)]);
+      const backendRefs = new Set([agent.modelRef, agent.generationModelRef, ...(agent.executionSequence ?? []).map((entry) => entry.ref)]);
       const modelDependencies = snapshot.harness.models
         .filter((model) => backendRefs.has(model.ref))
         .map((model) => ({
@@ -122,6 +122,7 @@ export class PortableConfigurationProjectionService {
         config: {
           backendRequirements: executionSequence.flatMap((entry) => (entry.ref ? [entry.ref] : [])),
           modelRequirements: agent.modelRef ? [agent.modelRef] : [],
+          generationModelRef: agent.generationModelRef ?? null,
           ...(modelDependencies.length ? { modelDependencies } : {}),
           ...(acpDependencies?.length ? { acpDependencies } : {}),
           ...(snapshot.harness.builtinToolRequirements?.length

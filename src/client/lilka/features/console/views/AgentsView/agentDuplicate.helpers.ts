@@ -6,6 +6,7 @@ interface AgentSource {
   name: string;
   description?: string;
   systemPrompt?: string;
+  generationModelId?: string | null;
   toolUseMode?: string;
   skillUseMode?: string;
   mcpUseMode?: string;
@@ -31,6 +32,7 @@ interface AgentDuplicateInput {
   name: string;
   description?: string;
   systemPrompt?: string;
+  generationModelId?: string | null;
   toolUseMode?: string;
   skillUseMode?: string;
   mcpUseMode?: string;
@@ -55,6 +57,7 @@ export function buildAgentDuplicateInput(agent: AgentSource): AgentDuplicateInpu
     name: uiText('console.copy.4b4cec', { value0: agent.name }),
     description: agent.description,
     systemPrompt: agent.systemPrompt,
+    generationModelId: agent.generationModelId ?? null,
     toolUseMode: agent.toolUseMode,
     skillUseMode: agent.skillUseMode,
     mcpUseMode: agent.mcpUseMode,

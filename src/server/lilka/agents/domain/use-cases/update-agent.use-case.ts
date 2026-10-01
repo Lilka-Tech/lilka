@@ -15,6 +15,7 @@ import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AgentEntity } from '../entities/agent.entity';
+import { assertGenerationModelSelectable } from '../generation-model.policy';
 import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -46,6 +47,7 @@ export class UpdateAgentUseCase {
   ) {}
 
   async execute(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
+    await assertGenerationModelSelectable(data.generationModelId as UUID | null | undefined, this.database);
     if (data.actionSurface !== undefined && data.actionSurface !== null) ActionSurfaceConfigSchema.parse(data.actionSurface);
     if (data.decisionGraph !== undefined && data.decisionGraph !== null) DecisionGraphV1Schema.parse(data.decisionGraph);
     return this.database

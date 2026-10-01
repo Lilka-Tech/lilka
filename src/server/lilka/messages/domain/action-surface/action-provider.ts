@@ -4,6 +4,7 @@ export type ProviderContext = {
   tools: DomainToolSet;
   objective: string;
   system: 'system1' | 'system2';
+  canGenerate?: boolean;
   maxActions: number;
   signal?: AbortSignal;
 };
@@ -34,4 +35,8 @@ export function nativeDiscoveryPolicy(context: ProviderContext, ...executors: st
 export function assertNativeDiscoveryAllowed(context: ProviderContext, ...executors: string[]): void {
   const policy = nativeDiscoveryPolicy(context, ...executors);
   if (!policy.allowed || policy.requiresApproval) throw new Error('ACTION_POLICY_CHANGED');
+}
+
+export function canGenerateFields(context: ProviderContext): boolean {
+  return context.canGenerate ?? context.system === 'system2';
 }

@@ -7,12 +7,14 @@ export function ActionSurfaceSettings({
   systemOne,
   busy,
   externalAcp = false,
+  delegatedGeneration = false,
   onSave,
 }: {
   value?: ActionSurfaceConfig | null;
   systemOne: boolean;
   busy: boolean;
   externalAcp?: boolean;
+  delegatedGeneration?: boolean;
   onSave: (value: ActionSurfaceConfig) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(() => ActionSurfaceConfigSchema.parse(value ?? {}));
@@ -29,7 +31,9 @@ export function ActionSurfaceSettings({
       </p>
       <p>
         {systemOne
-          ? 'System 1 executes fully materialized choice actions. Actions requiring generated fields are unavailable.'
+          ? delegatedGeneration
+            ? 'System 1 selects actions with choice. Declared generate fields are delegated to the configured System 2 model before execution.'
+            : 'System 1 executes fully materialized choice actions. Actions requiring generated fields are unavailable.'
           : 'System 2 selects actions using choice, then generates only the required content fields before execution.'}
       </p>
       {externalAcp ? (
@@ -38,6 +42,14 @@ export function ActionSurfaceSettings({
           disabled. The external ACP provider controls any capabilities it owns outside Lilka.
         </p>
       ) : null}
+      <p>
+        <strong>Visible execution:</strong> Observation → Discovery → bounded Action Surface → Choice → Generated fields, when required → Execution → Result.
+        Inspect these events in the message Action Surface disclosure.
+      </p>
+      <p>
+        <strong>Action classes:</strong> choice actions have fixed discovered arguments; choice + generate actions have declared content fields. Existing
+        capability permissions remain authoritative.
+      </p>
       <fieldset disabled={busy} style={{ display: 'grid', gap: 8 }}>
         <legend>Providers available for discovery</legend>
         <p>Capability permissions in the Capabilities tab apply to every provider. Enabling a provider does not grant access.</p>

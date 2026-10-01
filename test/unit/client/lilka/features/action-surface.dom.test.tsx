@@ -38,6 +38,10 @@ it('configures bounded providers and saves the typed configuration while explain
   await act(async () => (container.querySelector('button') as HTMLButtonElement).click());
   expect(saved?.maxActions).toBe(24);
   expect(saved?.enabledProviders).toContain('filesystem');
+  await act(async () => root.render(<ActionSurfaceSettings systemOne delegatedGeneration busy={false} onSave={async () => {}} />));
+  expect(container.textContent).toContain('delegated to the configured System 2');
+  expect(container.textContent).toContain('Observation → Discovery');
+  expect(container.textContent).not.toContain('requiring generated fields are unavailable');
   await act(async () => root.unmount());
   browser.happyDOM.abort();
 });

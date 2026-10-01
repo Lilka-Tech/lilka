@@ -589,6 +589,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           ) : null}
           {toolSections.map((section) => (
             <ToolSection
+              delegatedGeneration={agent.model?.interactionKind === 'choice' && Boolean(agent.generationModelId)}
               key={section.id}
               section={section}
               selected={selectedToolSectionIds}
@@ -862,8 +863,12 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             </InlineStatus>
           ) : null}
           <InlineStatus compact>
-            Discovery is required for tools, MCPs and skills. Capabilities are revealed through search and become executable actions in the Action Surface.
-            Configure providers and surface limits in Runtime. Existing capability permissions govern access.
+            <strong>Action Surface capabilities.</strong> Discovery is required for tools, MCPs and skills. Capabilities are revealed through search and become
+            executable actions in the Action Surface. Configure providers, surface limits and the optional System 1 generator in Runtime. Existing capability
+            permissions govern access.
+            {acpAgent
+              ? ' ACP delivery exposes only choice and, after selection, declared generated fields. Native filesystem, terminal and raw MCP delivery are disabled; the external ACP provider controls its own capabilities.'
+              : ''}
           </InlineStatus>
         </div>
       </CollapsibleCard>
@@ -1000,6 +1005,7 @@ function SkillSection({
 }
 
 function ToolSection({
+  delegatedGeneration,
   section,
   selected,
   disabled,
@@ -1008,6 +1014,7 @@ function ToolSection({
   onGroupPermissionToggle,
   onToggle,
 }: {
+  delegatedGeneration: boolean;
   section: Section<ToolItem>;
   selected: Set<string>;
   disabled: boolean;
@@ -1045,7 +1052,7 @@ function ToolSection({
       {!collapsed ? (
         <div className="lk-agent-tool-grid">
           {section.items.map((tool) => {
-            const tooltipLabel = buildToolTooltip(tool);
+            const tooltipLabel = buildToolTooltip(tool, delegatedGeneration);
             return (
               <div
                 key={tool.key}
@@ -1079,7 +1086,15 @@ function ToolSection({
                 >
                   {tool.name}
                 </div>
-                {tool.actionSurface ? <Chip>{tool.actionSurface.mode === 'contextual' ? 'choice / generate by context' : tool.actionSurface.mode}</Chip> : null}
+                {tool.actionSurface ? (
+                  <Chip>
+                    {tool.actionSurface.mode === 'choice+generate' && delegatedGeneration
+                      ? 'choice + delegated generate'
+                      : tool.actionSurface.mode === 'contextual'
+                        ? 'choice / generate by context'
+                        : tool.actionSurface.mode}
+                  </Chip>
+                ) : null}
                 <button type="button" className="lk-agent-tool-info" aria-label={tooltipLabel}>
                   <Icon name="Info" size="sm" />
                   <span className="lk-agent-tool-info__panel" role="tooltip">
@@ -1192,7 +1207,7 @@ function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: 
   if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: uiText('console.no.group.576edc'), items: ungrouped });
   return sections;
 }
-function buildToolTooltip(tool: ToolItem): string {
+export function buildToolTooltip(tool: ToolItem, delegatedGeneration = false): string {
   const meta = [
     tool.origin,
     tool.ref ?? null,
@@ -1206,7 +1221,7 @@ function buildToolTooltip(tool: ToolItem): string {
     .join(' · ');
   const footer = `${tool.reason} · owner: ${tool.owner.name ?? tool.owner.type} ${uiText('components.scope.bd99de')} ${tool.scopes.join(', ')}`;
   const action = tool.actionSurface
-    ? `Provider: ${tool.actionSurface.provider}; discovery required; ${tool.actionSurface.mode}; generated fields: ${tool.actionSurface.generatedFields.join(', ') || 'none'}; System 1: ${tool.actionSurface.systemOne}. The live surface determines availability.`
+    ? `Provider: ${tool.actionSurface.provider}; discovery required; ${tool.actionSurface.mode}; generated fields: ${tool.actionSurface.generatedFields.join(', ') || 'none'}; System 1: ${delegatedGeneration && tool.actionSurface.mode === 'choice+generate' ? 'delegated_after_choice' : tool.actionSurface.systemOne}. The live surface determines availability.`
     : '';
   return [tool.description, meta, action, footer].filter(Boolean).join(' — ');
 }

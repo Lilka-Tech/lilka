@@ -15,6 +15,7 @@ import { TaskCommentService } from '@/server/lilka/task-comments/domain/services
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME, isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { resolveGenerationCostModel } from '@/server/shared/helpers/generation-cost-model.helper';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type {
   AssistantGenerationResult,
@@ -689,7 +690,7 @@ export class GenerateTaskStepMessageUseCase {
       }
 
       // Use the model that actually ran for cost calculation
-      const costModel = usedModelEntity ?? agent.model;
+      const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, agent.generationModel, generation.providerMetadata);
       if (generation.usage && costModel) {
         const cost = LanguageModelUsageHelper.calculateCost({
           billingMode: costModel.provider?.billingMode,

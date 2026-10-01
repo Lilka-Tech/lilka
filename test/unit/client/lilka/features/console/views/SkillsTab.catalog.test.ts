@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { groupTools, type ToolItem } from '@/client/lilka/features/console/views/AgentsView/tabs/SkillsTab';
+import { buildToolTooltip, groupTools, type ToolItem } from '@/client/lilka/features/console/views/AgentsView/tabs/SkillsTab';
 
 function capability(overrides: Partial<ToolItem>): ToolItem {
   return {
@@ -60,4 +60,11 @@ describe('SkillsTab capability catalog projection', () => {
     const sections = groupTools(tools, 'review-required');
     expect(sections.flatMap((section) => section.items).map((tool) => tool.id)).toEqual(['tool-b']);
   });
+});
+
+it('reports effective System 1 delegated generation instead of contradicting the capability chip', () => {
+  const tool = capability({ actionSurface: { provider: 'tools', mode: 'choice+generate', generatedFields: ['content'], systemOne: 'unavailable' } });
+  expect(buildToolTooltip(tool)).toContain('System 1: unavailable');
+  expect(buildToolTooltip(tool, true)).toContain('System 1: delegated_after_choice');
+  expect(buildToolTooltip(tool, true)).not.toContain('System 1: unavailable');
 });

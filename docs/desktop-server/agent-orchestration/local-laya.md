@@ -2,7 +2,7 @@
 
 Laya is a closed-choice decision model, not a chat model. In Lilka it belongs in
 the System One decision slot; a generative model or ACP remains necessary when a
-workflow needs free-form text, code, or open tool arguments.
+workflow needs declared generated content fields, such as text or code.
 
 ## Local layout
 
@@ -58,7 +58,7 @@ and testing belong to the user's standalone Laya playground.
 Lilka registers the running sidecar in the ordinary catalogs as the custom local
 provider `laya-local` (`http://127.0.0.1:1235/v1`) and model
 `laya-typed-decisions`. Its output modalities identify the System One contract:
-`decision:choice`, `decision:score`, and `decision:noul`. This placement keeps
+`decision:choice`. This placement keeps
 provider/model discovery consistent while the cognitive runtime interprets the
 non-generative output correctly.
 
@@ -79,24 +79,49 @@ Run the versioned Lilka corpus before granting authority:
   --output /tmp/laya-qualification.json
 ```
 
-On application startup Lilka seeds `Laya (local MLX)`. Select that model in the
-agent controller and use a System One execution strategy. Lilka qualifies the
-typed-decisions checkpoint for `tool_routing`, `tool_args_closed`, and
-`subagent_routing`; memory, knowledge, and workflow decisions stay in
-fallback/shadow because the current corpus found unsafe choices in those domains.
-Laya confidence is normalized entropy rather than calibrated correctness
-probability, so the runtime uses the measured domain allowlist, a Laya-specific
-`0.1` confidence floor, and candidate revalidation instead of the generic `0.7`
-confidence threshold. Qualification currently covers English and at most `20`
-candidates per question; other languages or wider candidate sets fail closed to
-the configured fallback. English qualification is conservative: the runtime must
-recognize every alphabetic token in its inspectable English runtime vocabulary
-and rejects non-ASCII letters. Unknown or ambiguous prompts therefore fall back
-instead of borrowing authority from the English-only corpus.
+On application startup Lilka seeds `Laya (local MLX)`. Select that model in the agent's
+System 1 engine slot. The shared Action Surface discovers authorized capabilities
+progressively and offers bounded, materialized actions. Laya chooses an offered action;
+it never supplies a tool name or arbitrary arguments. Score and Sim/Não are rejected
+for action decisions, including persisted graphs containing those primitives.
+
+System 1 can optionally use a separately configured generative model after choosing an
+action whose declared content fields require generation. The generative model cannot
+change the selected target or choose another action. Without that explicit configuration,
+actions requiring generated fields remain unavailable. Discovery, generated fields and
+execution are visible in the Action Surface inspector.
 
 ## Validation boundaries
 
 A successful health check proves only that the checkpoint loaded. A complete
 Lilka validation also needs a conversation trace containing
-`decision.completed` with `backend: "laya"`. The sidecar rejects non-loopback
+a real `/v1/systemone` provider exchange and Action Surface observation, choice, execution and result events. The sidecar rejects non-loopback
 HTTP endpoints, and Lilka never sends the TypeSafe/Jev API key to Laya.
+
+
+## Action Surface runtime checks
+
+The existing real-checkpoint suites have been migrated to the production Action
+Surface contract. Run the focused supported flows and the broader qualification
+corpus with the sidecar already running:
+
+```bash
+bun test test/integration/server/lilka/messages/laya-action-surface.integration.test.ts \
+  test/integration/server/lilka/messages/acp-action-surface-stdio.integration.test.ts
+bun test test/integration/server/lilka/messages/laya-default-engine.integration.test.ts \
+  test/integration/server/lilka/messages/laya-workspace-agent.integration.test.ts
+```
+
+On September 30, 2026, all five focused checks passed with actual Laya inference
+for filesystem navigation/read, tool discovery, skill discovery/read and optional
+generation delegation. The MCP check uses a spawned stdio process. The System 2
+content producer uses an explicit SDK fixture because no local generative model
+was running; its decisions are never substituted for Laya's decisions.
+
+The broader 37-scenario corpus remains a qualification test, not a passing
+acceptance claim. The latest full message-suite run passed 23 and failed 14 scenarios, including
+Portuguese interpretation, nested filenames without an explicit path, metadata
+selection and generic navigation. With the same two available choices, the local
+checkpoint chose `blocked` for a Portuguese package.json request and `read` for
+the English equivalent. These failures are retained and runnable. Budget
+exhaustion now produces a visible message and a `step_limit` finish reason.

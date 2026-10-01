@@ -1,7 +1,7 @@
 import type { ActionCandidate, ActionFieldSchema, ActionProviderId } from '@/server/shared/types/action-surface';
 import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
 import type { ActionProvider, ProviderContext } from './action-provider';
-import { assertNativeDiscoveryAllowed, nativeDiscoveryPolicy, readPolicy } from './action-provider';
+import { assertNativeDiscoveryAllowed, canGenerateFields, nativeDiscoveryPolicy, readPolicy } from './action-provider';
 
 export function actionToolSchema(tool: DomainToolSet[string]): ActionFieldSchema {
   const schema = tool.inputSchema as
@@ -48,41 +48,53 @@ export function materializeCapability(
         .slice(0, context.maxActions);
     } else generatedFields[field] = definition;
   }
-  if (context.system === 'system2')
+  const requiredGeneratedFields = { ...generatedFields };
+  if (canGenerateFields(context))
     for (const [field, definition] of Object.entries(schema.properties ?? {})) {
       if (!(field in fixedArgs) && !variants.some((variant) => field in variant) && !(field in generatedFields) && typeof definition === 'object')
         generatedFields[field] = definition;
     }
-  if (context.system === 'system1' && Object.keys(generatedFields).length) return [];
-  return variants.map((variant, index): ActionCandidate => {
-    const bound = { ...fixedArgs, ...variant };
-    return {
-      id: `${providerId}:execute:${name}${variants.length > 1 ? `:${index}` : ''}`,
-      providerId: providerId,
-      label: `${name}${variants.length > 1 ? ` ${JSON.stringify(variant)}` : ''}`,
-      description: `${tool.description ?? name}${Object.keys(variant).length ? ` Bound arguments: ${JSON.stringify(variant)}` : ''}`,
-      toolName: context.tools[name] ? name : executor,
-      fixedArgs: context.tools[name] ? bound : { name, args: bound },
-      generatedFields: context.tools[name]
-        ? generatedFields
-        : Object.keys(generatedFields).length
-          ? {
-              args: {
-                type: 'object',
-                properties: generatedFields,
-                required: (schema.required ?? []).filter((field) => field in generatedFields),
-                additionalProperties: false,
-              },
-            }
-          : {},
-      policy: {
-        ...readPolicy,
-        risk: /write|delete|remove|deploy|commit|execute/.test(name) ? 'medium' : 'low',
-        reversible: !/delete|remove|deploy/.test(name),
-        ...context.tools[name]?.actionPolicy,
-      },
-    };
-  });
+  if (!canGenerateFields(context) && Object.keys(generatedFields).length) return [];
+  const modes =
+    !Object.keys(requiredGeneratedFields).length && Object.keys(generatedFields).length
+      ? [
+          { fields: requiredGeneratedFields, suffix: '' },
+          { fields: generatedFields, suffix: ':with-options' },
+        ]
+      : [{ fields: generatedFields, suffix: '' }];
+  return variants
+    .flatMap((variant, index) =>
+      modes.map(({ fields, suffix }): ActionCandidate => {
+        const bound = { ...fixedArgs, ...variant };
+        return {
+          id: `${providerId}:execute:${name}${variants.length > 1 ? `:${index}` : ''}${suffix}`,
+          providerId: providerId,
+          label: `${name}${variants.length > 1 ? ` ${JSON.stringify(variant)}` : ''}${suffix ? ' with generated options' : ''}`,
+          description: `${tool.description ?? name}${Object.keys(variant).length ? ` Bound arguments: ${JSON.stringify(variant)}` : ''}`,
+          toolName: context.tools[name] ? name : executor,
+          fixedArgs: context.tools[name] ? bound : { name, args: bound },
+          generatedFields: context.tools[name]
+            ? fields
+            : Object.keys(fields).length
+              ? {
+                  args: {
+                    type: 'object',
+                    properties: fields,
+                    required: (schema.required ?? []).filter((field) => field in fields),
+                    additionalProperties: false,
+                  },
+                }
+              : {},
+          policy: {
+            ...readPolicy,
+            risk: /write|delete|remove|deploy|commit|execute/.test(name) ? 'medium' : 'low',
+            reversible: !/delete|remove|deploy/.test(name),
+            ...context.tools[name]?.actionPolicy,
+          },
+        };
+      }),
+    )
+    .slice(0, context.maxActions);
 }
 export function discoveryCandidates(providerId: string, label: string, context: ProviderContext): ActionCandidate[] {
   const bound: ActionCandidate = {
@@ -94,7 +106,7 @@ export function discoveryCandidates(providerId: string, label: string, context: 
     generatedFields: {},
     policy: nativeDiscoveryPolicy(context, providerId === 'mcp' ? 'find_mcp' : 'search_tools'),
   };
-  return context.system === 'system2'
+  return canGenerateFields(context)
     ? [
         bound,
         {
@@ -112,6 +124,10 @@ const filesystem = /^(file_|dir_|shell_cat$|shell_ls$|find_project_folders$)/;
 export class CapabilityActionProvider implements ActionProvider {
   readonly id = 'tools' as const;
   private discovered = false;
+  private disclosedCatalog = '';
+  private catalogKey(context: ProviderContext): string {
+    return JSON.stringify([context.objective, Object.keys(context.tools).sort()]);
+  }
   private names: string[] = [];
   private descriptors = new Map<string, CapabilityDescriptor>();
   isAvailable(context: ProviderContext): boolean {
@@ -131,22 +147,29 @@ export class CapabilityActionProvider implements ActionProvider {
   }
   async discover(context: ProviderContext): Promise<ActionCandidate[]> {
     return [
-      ...discoveryCandidates(this.id, 'search_tool', context),
+      ...discoveryCandidates(this.id, 'search_tool', context).filter(
+        (action) => !this.discovered || this.disclosedCatalog !== this.catalogKey(context) || action.id.endsWith('search-query'),
+      ),
       ...(this.discovered ? this.names.flatMap((name) => materializeCapability(this.id, name, context, this.descriptors.get(name))) : []),
     ];
   }
   async validate(action: ActionCandidate, _args: Record<string, unknown>, context: ProviderContext): Promise<void> {
-    const fresh = await this.discover(context);
-    if (
-      !fresh.some(
-        (candidate) =>
-          candidate.id === action.id &&
-          JSON.stringify(candidate.fixedArgs) === JSON.stringify(action.fixedArgs) &&
-          JSON.stringify(candidate.generatedFields) === JSON.stringify(action.generatedFields) &&
-          JSON.stringify(candidate.policy) === JSON.stringify(action.policy),
+    try {
+      const fresh = await this.discover(context);
+      if (
+        !fresh.some(
+          (candidate) =>
+            candidate.id === action.id &&
+            JSON.stringify(candidate.fixedArgs) === JSON.stringify(action.fixedArgs) &&
+            JSON.stringify(candidate.generatedFields) === JSON.stringify(action.generatedFields) &&
+            JSON.stringify(candidate.policy) === JSON.stringify(action.policy),
+        )
       )
-    )
-      throw new Error('ACTION_STALE');
+        throw new Error('ACTION_STALE');
+    } catch (error) {
+      this.discovered = false;
+      throw error;
+    }
   }
   async execute(_action: ActionCandidate, args: Record<string, unknown>, context: ProviderContext): Promise<unknown> {
     assertNativeDiscoveryAllowed(context, 'search_tools');
@@ -175,6 +198,7 @@ export class CapabilityActionProvider implements ActionProvider {
       })
       .slice(0, context.maxActions);
     this.discovered = true;
+    this.disclosedCatalog = this.catalogKey(context);
     return { discovery: true, providerId: this.id, capabilities: this.names, result: remote };
   }
 }

@@ -48,7 +48,8 @@ export const RuntimeInspectionSchema = z.object({
   actionSurface: ActionSurfaceConfigSchema.extend({
     discovery: z.literal('required'),
     decision: z.literal('choice'),
-    generation: z.enum(['unavailable', 'after_choice']),
+    generation: z.enum(['unavailable', 'after_choice', 'delegated_after_choice']),
+    generationModelId: z.string().nullable(),
   }),
   effectivePolicyHash: z.string(),
   capabilitySetHash: z.string().nullable(),
@@ -140,7 +141,8 @@ export class AgentRuntimeInspector {
         ...ActionSurfaceConfigSchema.parse(input.agent.actionSurface ?? {}),
         discovery: 'required',
         decision: 'choice',
-        generation: primary?.interactionKind === 'choice' ? 'unavailable' : 'after_choice',
+        generation: primary?.interactionKind === 'choice' ? (input.agent.generationModel ? 'delegated_after_choice' : 'unavailable') : 'after_choice',
+        generationModelId: input.agent.generationModelId ?? null,
       },
       effectivePolicyHash: effectivePlanHash,
       capabilitySetHash:

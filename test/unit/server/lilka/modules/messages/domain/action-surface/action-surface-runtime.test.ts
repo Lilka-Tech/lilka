@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createActionSurfaceRuntime } from '@/server/lilka/messages/domain/action-surface/action-provider-registry';
@@ -284,6 +284,8 @@ describe('Action Surface boundaries', () => {
     schema = { ...schema, properties: { target: { const: 'b' } } };
     expect((await runtime.execute('tools:execute:check')).error).toBe('ACTION_STALE');
     await runtime.discover();
+    await runtime.execute('tools:search');
+    await runtime.discover();
     expect((await runtime.execute('tools:execute:check')).error).toBe('executor failed');
   });
   test('finite schema enums materialize choices for System 1', async () => {
@@ -365,7 +367,7 @@ test('System 2 creates a user-declared file with a fixed target and generated co
     });
     const surface = await runtime.discover();
     const action = surface.actions.find((item) => item.label === 'create:hello.ts')!;
-    expect(action.fixedArgs.path).toBe(join(root, 'hello.ts'));
+    expect(action.fixedArgs.path).toBe(join(await realpath(root), 'hello.ts'));
     expect(action.generatedFields).toEqual({ content: { type: 'string' } });
     expect((await runtime.execute(action.id, { content: 'hello' }, surface.version)).success).toBe(true);
     expect(await readFile(join(root, 'hello.ts'), 'utf8')).toBe('hello');
@@ -746,7 +748,7 @@ test('MCP runtime integrates real discovery permissions and schema validation wi
   expect(executions).toBe(1);
 });
 
-test('MCP System 2 generates only unresolved fields while runtime inserts fixed service arguments', async () => {
+test.each(['system1', 'system2'] as const)('MCP %s generates only unresolved fields while runtime inserts fixed service arguments', async (system) => {
   let executed: unknown;
   const tools: DomainToolSet = {
     find_mcp: {
@@ -770,15 +772,83 @@ test('MCP System 2 generates only unresolved fields while runtime inserts fixed 
   const runtime = createActionSurfaceRuntime({
     resolveTools: async () => tools,
     userMessages: ['query'],
-    system: 'system2',
+    system,
+    ...(system === 'system1' ? { generationDelegate: { modelId: 'generator', generate: async () => ({ args: { query: 'status:error' } }) } } : {}),
     config: { enabledProviders: ['mcp'] },
   });
   await runtime.discover();
   await runtime.execute('mcp:search');
   const surface = await runtime.discover();
-  const action = surface.actions.find((item) => item.label === 'prod_query')!;
+  const action = surface.actions.find((item) => item.label.endsWith('prod_query'))!;
   expect(action.generatedFields.args!.properties).toEqual({ query: { type: 'string' } });
   expect(action.generatedFields.args!.required).toEqual(['query']);
-  expect((await runtime.execute(action.id, { args: { query: 'status:error' } })).success).toBe(true);
+  const fields = system === 'system1' ? await runtime.generateSelectedFields(action.id, surface.version) : { args: { query: 'status:error' } };
+  expect((await runtime.execute(action.id, fields, surface.version)).success).toBe(true);
   expect(executed).toEqual({ name: 'prod_query', args: { service: 'api', query: 'status:error' } });
+});
+
+test('filesystem materializes a named directory listing after navigation without generating a path', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'surface-list-'));
+  let listed: unknown;
+  try {
+    await mkdir(join(root, 'src'));
+    const runtime = createActionSurfaceRuntime({
+      system: 'system1',
+      workspaceRoot: root,
+      userMessages: ['List folder src'],
+      config: { enabledProviders: ['filesystem'] },
+      resolveTools: async () => ({
+        dir_list: {
+          inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+          execute: (args) => {
+            listed = args.path;
+            return ['main.ts'];
+          },
+        },
+      }),
+    });
+    const rootSurface = await runtime.discover();
+    await runtime.execute(rootSurface.actions.find((action) => action.label === 'enter:src')!.id, {}, rootSurface.version);
+    const surface = await runtime.discover();
+    const action = surface.actions.find((item) => item.label === 'list:src')!;
+    expect(action.generatedFields).toEqual({});
+    expect((await runtime.execute(action.id, {}, surface.version)).result).toEqual(['main.ts']);
+    expect(listed).toBe(join(await realpath(root), 'src'));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('MCP invalidation requires rediscovery before a removed capability can return', async () => {
+  let connected = true;
+  let effects = 0;
+  const runtime = createActionSurfaceRuntime({
+    system: 'system1',
+    config: { enabledProviders: ['mcp'] },
+    userMessages: ['Health'],
+    resolveTools: async () => ({
+      find_mcp: { inputSchema: {}, execute: () => (connected ? [{ name: 'prod_health', parameters: { type: 'object', properties: {} } }] : []) },
+      execute_mcp: {
+        inputSchema: {},
+        execute: () => {
+          effects++;
+          return 'healthy';
+        },
+      },
+    }),
+  });
+  await runtime.discover();
+  await runtime.execute('mcp:search');
+  const surface = await runtime.discover();
+  const action = surface.actions.find((item) => item.label === 'prod_health')!;
+  connected = false;
+  expect((await runtime.execute(action.id)).error).toBe('ACTION_MCP_REMOVED');
+  expect(effects).toBe(0);
+  const retry = await runtime.discover();
+  expect(retry.actions.map((item) => item.id)).toEqual(['mcp:search']);
+  connected = true;
+  await runtime.execute('mcp:search', {}, retry.version);
+  const refreshed = await runtime.discover();
+  expect((await runtime.execute(refreshed.actions.find((item) => item.label === 'prod_health')!.id, {}, refreshed.version)).result).toBe('healthy');
+  expect(effects).toBe(1);
 });

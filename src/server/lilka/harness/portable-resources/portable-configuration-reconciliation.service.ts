@@ -442,6 +442,7 @@ export class PortableConfigurationReconciliationService {
         knowledgeLabRefs: config.knowledgeLabRefs,
         contextStrategy: config.contextStrategy,
         modelRef: config.modelRequirements[0] ?? null,
+        generationModelRef: config.generationModelRef ?? null,
         temperature: config.generation.temperature,
         topP: config.generation.topP,
         presencePenalty: config.generation.presencePenalty,

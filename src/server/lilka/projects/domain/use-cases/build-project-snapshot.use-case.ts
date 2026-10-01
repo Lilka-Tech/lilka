@@ -157,6 +157,7 @@ export class BuildProjectSnapshotUseCase {
     const modelIds = unique(
       agents.flatMap((agent) => [
         ...(agent.model?.id ? [agent.model.id] : []),
+        ...(agent.generationModelId ? [agent.generationModelId] : []),
         ...(agent.executionSequence ?? []).flatMap((entry) => (entry.type === 'model' ? [entry.id] : [])),
       ]),
     );
@@ -252,6 +253,7 @@ export class BuildProjectSnapshotUseCase {
             : {}),
           contextStrategy: agent.contextStrategy,
           modelRef: agent.model?.id ? (modelRefs.get(agent.model.id) ?? null) : null,
+          generationModelRef: agent.generationModelId ? (modelRefs.get(agent.generationModelId) ?? null) : null,
           temperature: agent.temperature ?? null,
           topP: agent.topP ?? null,
           presencePenalty: agent.presencePenalty ?? null,

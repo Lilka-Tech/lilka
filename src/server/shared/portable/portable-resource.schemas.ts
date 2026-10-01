@@ -40,6 +40,7 @@ export const PortableAgentConfigSchema = z
   .object({
     backendRequirements: z.array(ReferenceSchema).default([]),
     modelRequirements: z.array(ReferenceSchema).default([]),
+    generationModelRef: ReferenceSchema.nullable().optional(),
     modelDependencies: z.array(PortableModelRequirementSchema).optional(),
     acpDependencies: z.array(AcpProviderRequirementSchema).optional(),
     builtinToolDependencies: z.array(BuiltinToolRequirementSchema).optional(),

@@ -191,10 +191,9 @@ export class SystemOneGraphRunner {
    */
   private async *finishNonTerminal(reason: string, metadata?: Record<string, unknown>): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     if (reason !== 'repeated_effect' && reason !== 'step_limit') return this.finish('', reason, metadata);
-    const text = this.lastSuccessfulResultText();
-    if (!text) return this.finish('', reason, metadata);
+    const text = this.lastSuccessfulResultText() || 'Action Surface step limit reached before a final response was selected.';
     yield this.emit({ type: 'text-delta', text });
-    yield this.emit({ type: 'finish', finishReason: 'stop' });
+    yield this.emit({ type: 'finish', finishReason: reason });
     return this.finish(text, reason, metadata);
   }
 

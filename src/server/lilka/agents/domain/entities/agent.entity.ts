@@ -1,4 +1,4 @@
-import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { z } from 'zod';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
@@ -133,6 +133,14 @@ export class AgentEntity {
 
   @ManyToOne(() => ModelEntity, { nullable: true, onDelete: 'SET NULL' })
   model?: Relation<ModelEntity> | null;
+
+  /** Optional System 2 model used only after an explicit generate action is chosen. */
+  @ZodColumn({ type: 'varchar', nullable: true }, NullableUuidSchema)
+  generationModelId!: UUID | null;
+
+  @ManyToOne(() => ModelEntity, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'generationModelId' })
+  generationModel?: Relation<ModelEntity> | null;
 
   @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
   fallbackModelIds!: UUID[];

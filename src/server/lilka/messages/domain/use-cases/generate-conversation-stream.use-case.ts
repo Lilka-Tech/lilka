@@ -25,6 +25,7 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { resolveGenerationCostModel } from '@/server/shared/helpers/generation-cost-model.helper';
 import { mergeHookContexts } from '@/server/shared/helpers/hook-command-output.helper';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
@@ -871,7 +872,7 @@ export class GenerateConversationStreamUseCase {
       await journalState.buffer?.flush();
 
       // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path
-      const costModel = usedModelEntity ?? agent.model;
+      const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, agent.generationModel, generation.providerMetadata);
       if (generation.usage && costModel) {
         const cost = LanguageModelUsageHelper.calculateCost({
           billingMode: costModel.provider?.billingMode,

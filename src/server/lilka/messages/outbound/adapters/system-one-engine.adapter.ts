@@ -91,6 +91,7 @@ export type RunInput = {
   workspaceRoot?: string;
   actionSurfaceConfig?: Partial<ActionSurfaceConfig> | null;
   attachedSkills?: AttachedSkillMetadata[];
+  generationDelegate?: Parameters<typeof createActionSurfaceRuntime>[0]['generationDelegate'];
   actionRuntime?: ActionSurfaceRuntime;
   onInputRequest?: (pending: SystemOnePendingInput) => Promise<{ version: number }>;
   awaitInput?: (pending: SystemOnePendingInput) => Promise<Record<string, unknown>>;
@@ -138,6 +139,7 @@ export class SystemOneEngineAdapter {
       config: input.actionSurfaceConfig,
       system: 'system1',
       attachedSkills: input.attachedSkills,
+      generationDelegate: input.generationDelegate,
       signal: input.signal,
       invokeTool: async (action: ActionCandidate, args: Record<string, unknown>) => {
         if (!action.toolName) throw new Error('ACTION_TOOL_UNAVAILABLE');
@@ -168,6 +170,7 @@ export class SystemOneEngineAdapter {
     const runtime = input.actionRuntime!;
     const observations = this.initialObservations(input);
     const parts: MessageStreamChunk[] = [];
+    const completedActions = new Set<string>();
     const finish = (text: string, reason: string, terminal?: Record<string, unknown>): AssistantGenerationResult => ({
       text,
       finishReason: reason,
@@ -192,10 +195,12 @@ export class SystemOneEngineAdapter {
         observations,
       });
       const candidates: ChoiceCandidate[] = [
-        ...surface.actions.map((action) => ({
-          id: action.id,
-          description: action.description,
-        })),
+        ...surface.actions
+          .filter((action) => !completedActions.has(action.id))
+          .map((action) => ({
+            id: action.id,
+            description: action.description,
+          })),
         ...snapshot.candidates.filter((candidate) => candidate.id !== 'blocked'),
         ...this.resultCandidates(observations),
         {
@@ -225,18 +230,45 @@ export class SystemOneEngineAdapter {
       const action = surface.actions.find((candidate) => candidate.id === selected);
       if (!action) return finish('', 'unavailable_reference');
       const toolCallId = randomUUID();
+      let fields: Record<string, unknown> = {};
+      let args = action.fixedArgs;
+      try {
+        if (action.generation) fields = await runtime.generateSelectedFields(action.id, surface.version);
+        args = (await runtime.validate(action.id, fields, surface.version)).args;
+      } catch (error) {
+        for (const part of this.actionTrace(input)) {
+          parts.push(part);
+          yield part;
+        }
+        const message = error instanceof Error ? error.message : 'ACTION_GENERATION_FAILED';
+        if (action.toolName) {
+          observations.push({ toolCallId, toolName: action.toolName, ok: false, error: message });
+          const part: MessageStreamChunk = { type: 'tool-error', toolCallId, toolName: action.toolName, error: message };
+          parts.push(part);
+          yield part;
+        }
+        continue;
+      }
+      for (const part of this.actionTrace(input)) {
+        parts.push(part);
+        yield part;
+      }
       if (action.toolName) {
         const part: MessageStreamChunk = {
           type: 'tool-call',
           toolCallId,
           toolName: action.toolName,
-          input: action.fixedArgs,
+          input: args,
         };
         parts.push(part);
         yield part;
       }
       this.toolCallIds.set(runtime, toolCallId);
-      const result = await runtime.execute(action.id, {}, surface.version);
+      const result = await runtime.execute(action.id, fields, surface.version);
+      if (result.success && action.toolName) {
+        if (action.policy.risk !== 'low' || Object.keys(action.generatedFields).length) completedActions.clear();
+        else completedActions.add(action.id);
+      }
       for (const part of this.actionTrace(input)) {
         parts.push(part);
         yield part;
@@ -275,7 +307,13 @@ export class SystemOneEngineAdapter {
       }
       if (result.uncertain) return finish('', 'execution_uncertain');
     }
-    return finish('', 'step_limit');
+    const limitText = 'Action Surface step limit reached before a final response was selected.';
+    const textPart: MessageStreamChunk = { type: 'text-delta', text: limitText };
+    const finishPart: MessageStreamChunk = { type: 'finish', finishReason: 'step_limit' };
+    parts.push(textPart, finishPart);
+    yield textPart;
+    yield finishPart;
+    return finish(limitText, 'step_limit');
   }
 
   /**
@@ -359,7 +397,14 @@ export class SystemOneEngineAdapter {
       observations,
     });
     input.actionRuntime ??= this.createActionRuntime(input);
-    const surface = await input.actionRuntime.discover();
+    const discovered = await input.actionRuntime.discover();
+    const surface = {
+      ...discovered,
+      actions: discovered.actions.filter(
+        (action) =>
+          !action.toolName || Object.keys(action.generatedFields).length > 0 || !completedEffects.has(JSON.stringify([action.toolName, action.fixedArgs])),
+      ),
+    };
     const userRequest = input.userMessages.at(-1)?.trim() ?? '';
     const calls: ConcreteCalls = new Map(
       surface.actions.map((action) => [
@@ -568,6 +613,20 @@ export class SystemOneEngineAdapter {
     if (call?.actionId) {
       const runtime = input.actionRuntime!;
       const toolCallId = randomUUID();
+      let fields: Record<string, unknown> = {};
+      try {
+        fields = await runtime.generateSelectedFields(call.actionId, call.surfaceVersion);
+        call.args = (await runtime.validate(call.actionId, fields, call.surfaceVersion)).args;
+      } catch (error) {
+        for (const part of this.actionTrace(input)) yield emit(part);
+        const message = error instanceof Error ? error.message : 'ACTION_GENERATION_FAILED';
+        if (call.toolName) {
+          observations.push({ toolCallId, toolName: call.toolName, ok: false, error: message });
+          yield emit({ type: 'tool-error', toolCallId, toolName: call.toolName, error: message });
+        }
+        return { kind: 'effect', planId: plan.id, signalKind: 'tool_error' };
+      }
+      for (const part of this.actionTrace(input)) yield emit(part);
       if (call.toolName)
         yield emit({
           type: 'tool-call',
@@ -576,7 +635,7 @@ export class SystemOneEngineAdapter {
           input: call.args,
         });
       this.toolCallIds.set(runtime, toolCallId);
-      const result = await runtime.execute(call.actionId, {}, call.surfaceVersion);
+      const result = await runtime.execute(call.actionId, fields, call.surfaceVersion);
       for (const part of this.actionTrace(input)) yield emit(part);
       if (!call.toolName)
         return {
@@ -620,7 +679,10 @@ export class SystemOneEngineAdapter {
           planId: plan.id,
           reason: 'execution_uncertain',
         };
-      if (result.success) completedEffects.add(JSON.stringify([call.toolName, call.args]));
+      if (result.success) {
+        if (result.action.policy.risk !== 'low' || Object.keys(result.action.generatedFields).length) completedEffects.clear();
+        else completedEffects.add(JSON.stringify([call.toolName, call.args]));
+      }
       return {
         kind: 'effect',
         planId: plan.id,

@@ -9,8 +9,15 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import type { AssistantGenerationResult, AttachedSkillMetadata, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
+import type {
+  AssistantGenerationResult,
+  AttachedSkillMetadata,
+  DomainLanguageModelUsage,
+  MessageStreamChunk,
+} from '@/server/shared/types/message-generation.type';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
+import { AiContract } from '../../domain/contracts/ai.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import type { SystemOneChatInput } from '../../domain/contracts/system-one-chat.port';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
@@ -31,6 +38,7 @@ export class SystemOneChatAdapter {
     private readonly advisors: AdvisorExecutorContract,
     private readonly subagents: SubagentExecutorContract,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
+    @Optional() private readonly generationRuntime?: AiContract,
   ) {}
 
   run(input: SystemOneChatInput): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -164,7 +172,32 @@ export class SystemOneChatAdapter {
         throw new Error(`SYSTEM_ONE_PROVIDER_UNREACHABLE: ${providerName} at ${reachablePath} (${reason})`, { cause: error });
       }
     };
-    return new SystemOneEngineAdapter().run({
+    let generationUsage: DomainLanguageModelUsage | undefined;
+    const generationModel = input.agent.generationModel;
+    const generationDelegate =
+      generationModel && this.generationRuntime?.generateActionFields && generationModel.interactionKind === 'generative'
+        ? {
+            modelId: generationModel.id,
+            generate: async (
+              action: Parameters<NonNullable<AiContract['generateActionFields']>>[0]['action'],
+              observations: Parameters<NonNullable<AiContract['generateActionFields']>>[0]['observations'],
+            ) => {
+              const response = await this.generationRuntime!.generateActionFields!({
+                action,
+                observations,
+                model: generationModel,
+                agent: input.agent,
+                userSettings: input.userSettings,
+                userMessages: input.userMessages ?? [input.userPrompt],
+                signal: input.signal,
+                onProviderRequest: input.onProviderRequest,
+              });
+              generationUsage = LanguageModelUsageHelper.add(generationUsage, response.usage);
+              return response.fields;
+            },
+          }
+        : undefined;
+    const stream = new SystemOneEngineAdapter().run({
       model: input.model.name,
       engineId: input.model.id,
       systemPrompt: input.systemPrompt,
@@ -180,6 +213,7 @@ export class SystemOneChatAdapter {
       workspaceRoot: input.workspaceRoot,
       actionSurfaceConfig: input.agent.actionSurface,
       attachedSkills,
+      generationDelegate,
       onInputRequest: input.onInputRequest,
       awaitInput: input.awaitInput,
       resume: input.resume,
@@ -233,5 +267,16 @@ export class SystemOneChatAdapter {
         return next.value;
       },
     });
+    return (async function* () {
+      const result = yield* stream;
+      return {
+        ...result,
+        usage: LanguageModelUsageHelper.add(result.usage, generationUsage),
+        providerMetadata: {
+          ...result.providerMetadata,
+          ...(generationUsage && generationModel ? { delegatedGeneration: { modelId: generationModel.id, usage: generationUsage } } : {}),
+        },
+      };
+    })();
   }
 }

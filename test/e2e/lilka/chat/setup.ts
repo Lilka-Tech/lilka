@@ -139,6 +139,7 @@ export async function createChatE2EServer(options: { realProvider?: boolean } = 
     port.getModelInstanceAsync = async (config) => (config.name === 'action-surface-s2-fixture' ? surfaceModel : originalModel(config));
   }
   let surfaceAgentId: string | undefined;
+  let delegatedAgentId: string | undefined;
   // Keep the choice transport deterministic while exercising the real chat run,
   // SystemOneChatAdapter, choice codec, Tool invocation and persistence paths.
   const choiceRequests: Array<Record<string, any>> = [];
@@ -165,7 +166,7 @@ export async function createChatE2EServer(options: { realProvider?: boolean } = 
   const originalBuildToolSet = toolBuilder.buildToolSet.bind(toolBuilder);
   let choiceAgentId: string | undefined;
   toolBuilder.buildToolSet = async (permissions, options) => {
-    if (options?.agentId === surfaceAgentId)
+    if (options?.agentId === surfaceAgentId || options?.agentId === delegatedAgentId)
       return {
         fixture_echo: {
           description: 'Echo generated content',
@@ -278,6 +279,14 @@ export async function createChatE2EServer(options: { realProvider?: boolean } = 
   });
   surfaceAgentId = surfaceAgent.id;
   await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: surfaceAgent.id });
+  const delegatedAgent = await app.get(CreateAgentUseCase).execute({
+    name: 'Action Surface S1 Delegated E2E Agent',
+    modelId: model.id,
+    systemPrompt: 'Choose actions and delegate generated content.',
+    actionSurface: { maxActions: 8, maxSteps: 8, providerTimeoutMs: 1000, enabledProviders: ['tools'] },
+  });
+  delegatedAgentId = delegatedAgent.id;
+  await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: delegatedAgent.id });
   const acpProvider = await app
     .get(DataSource)
     .getRepository('AcpProviderEntity')

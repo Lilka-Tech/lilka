@@ -25,11 +25,21 @@ Não foram criados providers nativos de Datadog ou GitHub. Suas capabilities exi
 
 ## Engines, agents e transporte
 
-System 1 usa apenas candidates sem campos geráveis, inclusive no preset configurável. Navega, executa, observa e escolhe explicitamente um resultado para entregar. System 2 escolhe na mesma surface e só então gera os campos declarados; argumentos fixos nunca podem ser sobrescritos. Nenhum dos dois utiliza score, booleano ou chamada livre de tools como decisão concorrente.
+System 1 mantém seu engine exclusivamente `choice`. Sem gerador configurado, usa apenas candidates sem campos geráveis, inclusive no preset configurável. Navega, executa, observa e escolhe explicitamente um resultado para entregar. System 2 escolhe na mesma surface e só então gera os campos declarados; argumentos fixos nunca podem ser sobrescritos. Nenhum dos dois utiliza score, booleano ou chamada livre de tools como decisão concorrente.
 
 Advisors e subagents usam o mesmo runtime, com snapshots de skills autorizados, permissões atualizadas, limites de profundidade/passos/tokens e a raiz do workspace herdada explicitamente. Hooks e executores existentes continuam responsáveis pelos efeitos, preservando identidade de chamadas e resultados.
 
 ACP transporta capabilities fornecidas pelo Lilka como `choice`; uma ação selecionada pode expor temporariamente `provide_generated_fields`, que apenas preenche seu conteúdo. Native filesystem/terminal e MCPs brutos não são fornecidos pelo Lilka. Capacidades internas de um engine ACP externo continuam sob controle desse engine: Lilka não pode garantir seu primitive de decisão interno. Rotas de agência são descobertas conforme o workflow autorizado.
+
+## Gerador System 2 opcional para System 1
+
+O Agent pode configurar um modelo generativo padrão separado, persistido em `generationModelId` (default System 2 para geração). Esse modelo não substitui o engine System 1 nem entra em sua sequência de fallbacks. Sem configuração, ações que exigem `generate` permanecem indisponíveis. Com configuração, o runtime oferece ações explícitas como `generate:tool:fixture_echo` junto das ações `choice` materializadas. O System 1 escolhe uma delas usando o mesmo primitive `choice`; somente depois da seleção o modelo System 2 recebe a ação selecionada, observations e o schema dos campos geráveis.
+
+A geração não recebe tools nem pode escolher outro executor, target ou argumento fixo. O runtime valida os campos declarados e revalida permissões/policies antes do efeito. Falha de geração não executa a ação. Uma escolha sem campos geráveis não invoca o gerador. A delegação acrescenta uma chamada de modelo e consumo de tokens/custo conforme o modelo escolhido; não há geração antecipada para todo o catálogo. Os traces identificam `generate`, `delegated` e o modelo utilizado.
+
+Na UI, **Agent Runtime → Optional System 2 generator → Default generation model** configura ou remove o modelo. Somente modelos explicitamente generativos aparecem no seletor. A disponibilidade muda visivelmente entre `choice` e `choice + delegated generate`; o catálogo de capabilities e seu tooltip refletem essa disponibilidade. Runtime também mostra providers, limites, discovery obrigatório e o ciclo de execução. As páginas MCP/Skills explicam seu papel no progressive disclosure. A inspeção da mensagem permite abrir o trace persistido de geração após recarregar a conversa.
+
+Esse gerador padrão é independente do transporte ACP. O MCP interno entregue ao ACP oferece somente `choice` e, para a ação já selecionada, `provide_generated_fields` com schema restrito. Os argumentos não são uma nova decisão nem uma chamada livre de tool. MCPs externos autorizados passam por discovery lazy e pelo mesmo runtime; suas tools não são entregues diretamente ao engine ACP. Filesystem e terminal nativos fornecidos pelo Lilka permanecem desabilitados. Capabilities próprias do processo ACP externo permanecem sob responsabilidade desse processo, limitação explicitada no editor.
 
 ## Configuração e migração
 
@@ -45,7 +55,7 @@ As fases observation, discovery, surface, choice, generate, execution e result c
 - Executores/tools/MCP/skills/catalog: 106 testes passando; inclui fixtures do cliente MCP com serviço de discovery real.
 - UI/inspector/reducers: 28 testes; stream: 14; DOM otimista: 1. Suites com mocks/globais incompatíveis são executadas separadamente.
 - Configuração/API/migração SQLite: 14 testes, além do fingerprint exato dos presets históricos e da preservação de edições.
-- Browser E2E: 12 testes passando em NestJS + Vite + SQLite, com configurações salvas e recarregadas, discovery, choice, generate no System 2, efeito real e traces persistidas. Modelos externos usam transporte determinístico; runtime e executores são reais.
+- Browser E2E: 13 testes passando em NestJS + Vite + SQLite, com configurações salvas e recarregadas, discovery, choice, generate no System 2, geração delegada opcional no System 1, efeito real e traces persistidas. O fluxo delegado configura o modelo pela UI, verifica o readback da API, recarrega a configuração, executa uma única geração SDK sem tools e inspeciona o modelo/delegação no trace persistido. Modelos externos usam transporte determinístico; runtime e executores são reais.
 - Typecheck, geração dos contratos tRPC, política do runner, análise de código morto e build de produção verificados. O build precisou de limite de memória de 4 GiB no runner.
 
 Revisões corrigiram policies de buscas nativas, starvation em surfaces pequenas, argumentos vinculados de MCP, troca de symlink, execução incerta, IDs de chamadas, loop do preset após sucesso, limites e metadados de filhos, catálogo inteiro na entrega terminal, concorrência ACP e imports de DI removidos por configuração incorreta do formatter.
@@ -53,3 +63,5 @@ Revisões corrigiram policies de buscas nativas, starvation em surfaces pequenas
 O snapshot preparado para commit também passou typecheck e 743 testes de mensagens sem depender das mudanças anteriores de modelos; somente o skip de plataforma permaneceu. Os arquivos alterados passam Biome. O lint global ainda aponta 13 erros em arquivos fora desta mudança, e dependency-cruiser mantém dois ciclos anteriores na UI de Hooks. O ciclo ACP introduzido durante a implementação foi removido.
 
 A suíte local não comprova inferência de um modelo remoto real, disponibilidade de MCPs do usuário, CI remoto, distribuição Electron, deploy ou merge. Nenhum PR, merge ou deploy faz parte desta entrega.
+
+See [validation evidence](action-surface-validation.md) for actual checkpoint, browser, persistence and remaining qualification failures.

@@ -467,6 +467,11 @@ export class ApplyProjectSnapshotUseCase {
         projectName: project.name,
         excludedId: existingId ?? undefined,
       });
+      if (item.generationModelRef) {
+        const generationModel = await this.models?.findById(this.requiredMapping(ids, item.generationModelRef, 'agent generation model') as UUID);
+        if (!generationModel || generationModel.interactionKind !== 'generative')
+          throw new BadRequestException('The generation model must be a System 2 generative model');
+      }
       const payload = {
         name: uniqueName,
         description: item.description,
@@ -502,6 +507,9 @@ export class ApplyProjectSnapshotUseCase {
               },
         ),
         ...(item.actionSurface !== undefined ? { actionSurface: item.actionSurface } : {}),
+        ...(item.generationModelRef !== undefined
+          ? { generationModelId: item.generationModelRef ? (this.requiredMapping(ids, item.generationModelRef, 'agent generation model') as UUID) : null }
+          : {}),
         ...(item.decisionGraph !== undefined ? { decisionGraph: this.materializeSnapshotDecisionGraph(item.decisionGraph) } : {}),
         model: item.modelRef
           ? ({
@@ -1576,6 +1584,8 @@ export class ApplyProjectSnapshotUseCase {
         if (!agents.has(binding.agentRef) || binding.agentRef === agent.ref)
           throw new BadRequestException(`Snapshot advisor reference is missing or self-referencing: ${binding.agentRef}`);
       }
+      if (agent.generationModelRef && !models.has(agent.generationModelRef))
+        throw new NotFoundException(`Snapshot agent generation model ref is missing: ${agent.generationModelRef}`);
       if (agent.modelRef && !models.has(agent.modelRef)) throw new NotFoundException(`Snapshot agent model ref is missing: ${agent.modelRef}`);
       for (const entry of agent.executionSequence ?? []) {
         if (entry.type === 'acp' && acpProviders && !acpProviders.has(snapshotExecutionBackendRef(entry))) {

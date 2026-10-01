@@ -122,6 +122,7 @@ export class PortableConfigurationStore {
         ? [
             ...document.config.backendRequirements,
             ...document.config.modelRequirements,
+            ...(document.config.generationModelRef ? [document.config.generationModelRef] : []),
             ...document.config.skillRefs,
             ...document.config.mcpRefs,
             ...document.config.toolRefs,

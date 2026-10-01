@@ -3,7 +3,6 @@ import { jsonSchema } from '@ai-sdk/provider-utils';
 import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { type RunInput, SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
 import type { ChoiceRequest } from '@/server/lilka/messages/outbound/adapters/typesafe-choice.codec';
-import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
 
 const response = (request: ChoiceRequest, id: string) => ({
   answers: {
@@ -248,6 +247,8 @@ describe('System One Action Surface choice contract', () => {
       ),
     );
     expect(result.finishReason).toBe('step_limit');
+    expect(result.text).toContain('step limit reached');
+    expect(chunks.some((chunk) => chunk.type === 'finish' && chunk.finishReason === 'step_limit')).toBe(true);
     const phases = chunks.filter((chunk) => chunk.type === 'action-surface').map((chunk) => chunk.payload.phase);
     expect(phases).toContain('observation');
     expect(phases).toContain('surface');

@@ -28,6 +28,7 @@ import { AgentDecisionGraphMigrationSeed } from './outbound/seed/agent-decision-
 import { AgentDefaultEngineUpgradeSeed } from './outbound/seed/agent-default-engine-upgrade.seed';
 import { AgentDefaultResponsesMigrationSeed } from './outbound/seed/agent-default-responses-migration.seed';
 import { AgentEmbeddedDecisionGraphMigrationSeed } from './outbound/seed/agent-embedded-decision-graph-migration.seed';
+import { AgentGenerationModelMigrationSeed } from './outbound/seed/agent-generation-model-migration.seed';
 import { AgentTopologyRemovalMigrationSeed } from './outbound/seed/agent-topology-removal-migration.seed';
 import { AgentSeed } from './outbound/seed/agents.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
@@ -61,6 +62,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     AgentSeed,
     AgentDefaultResponsesMigrationSeed,
     AgentActionSurfaceMigrationSeed,
+    AgentGenerationModelMigrationSeed,
     AgentDecisionGraphMigrationSeed,
     AgentEmbeddedDecisionGraphMigrationSeed,
     AgentDefaultEngineUpgradeSeed,

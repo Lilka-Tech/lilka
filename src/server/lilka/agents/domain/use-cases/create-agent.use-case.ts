@@ -18,6 +18,7 @@ import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequ
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import type { AgentEntity } from '../entities/agent.entity';
+import { assertGenerationModelSelectable } from '../generation-model.policy';
 import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -50,6 +51,7 @@ export class CreateAgentUseCase {
   ) {}
 
   async execute(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
+    await assertGenerationModelSelectable(data.generationModelId as UUID | null | undefined, this.database);
     if (data.actionSurface !== undefined && data.actionSurface !== null) ActionSurfaceConfigSchema.parse(data.actionSurface);
     if (data.decisionGraph !== undefined && data.decisionGraph !== null) DecisionGraphV1Schema.parse(data.decisionGraph);
     return this.database ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(data, options)) : this.executeCoordinated(data, options);

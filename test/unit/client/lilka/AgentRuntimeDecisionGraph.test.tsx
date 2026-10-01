@@ -9,6 +9,7 @@ mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({
       agentRouter: {
+        invalidate: async () => undefined,
         queryAgentsByProject: { invalidate: async () => undefined },
       },
     }),
@@ -22,9 +23,10 @@ mock.module('@/client/lilka/service', () => ({
               name: 'Laya typed',
               interactionKind: 'choice',
             },
-            { id: 'text-model', name: 'Text model' },
+            { id: 'text-model', name: 'Text model', interactionKind: 'generative' },
             {
               id: 'jev-opencode',
+              interactionKind: 'generative',
               name: 'jev-1.13-free',
               provider: { name: 'opencode' },
             },
@@ -59,7 +61,10 @@ mock.module('@/client/lilka/service', () => ({
 }));
 mock.module('@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix', () => ({ AgentRuntimeMatrix: () => null }));
 
-async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<void>, model = true) {
+async function mount(
+  test: (root: HTMLDivElement, browser: Window, refreshGeneration: (generationModelId: string | null) => Promise<void>) => Promise<void>,
+  model = true,
+) {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -93,7 +98,24 @@ async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<vo
         />,
       ),
     );
-    await test(root, browser);
+    const refreshGeneration = async (generationModelId: string | null) => {
+      await act(async () =>
+        app.render(
+          <AgentRuntimeSection
+            agent={
+              {
+                id: 'agent-1',
+                model: model ? { id: 'choice-model' } : null,
+                executionSequence: model ? [{ type: 'model', id: 'choice-model' }] : [],
+                generationModelId,
+              } as never
+            }
+            projectId="project-1"
+          />,
+        ),
+      );
+    };
+    await test(root, browser, refreshGeneration);
   } finally {
     await act(async () => app.unmount());
     root.remove();
@@ -242,4 +264,28 @@ it('describes the selected model backend without claiming typed decisions', asyn
 it('does not render the effective-configuration status text', async () =>
   mount(async (root) => {
     expect(root.textContent).not.toContain('Configuração efetiva carregada');
+  }));
+
+it('configures a separate optional generative model while preserving the System 1 choice engine', async () =>
+  mount(async (root, browser) => {
+    expect(root.textContent).toContain('choice actions only');
+    const generator = root.querySelector('[aria-label="Default generation model"]') as HTMLSelectElement;
+    expect([...generator.options].map((option) => option.value)).not.toContain('choice-model');
+    await select(root, browser, 'Default generation model', 'text-model');
+    expect(writes.at(-1)).toEqual({ id: 'agent-1', generationModelId: 'text-model' });
+    expect(root.textContent).toContain('delegated generate fields');
+    expect(root.textContent).toContain('delegated to the configured System 2');
+    await select(root, browser, 'Default generation model', '');
+    expect(writes.at(-1)).toEqual({ id: 'agent-1', generationModelId: null });
+    expect(root.textContent).toContain('choice actions only');
+  }));
+
+it('refreshes the generator availability when the saved reference changes on the same Agent', async () =>
+  mount(async (root, _browser, refreshGeneration) => {
+    await refreshGeneration('text-model');
+    expect((root.querySelector('[aria-label="Default generation model"]') as HTMLSelectElement).value).toBe('text-model');
+    expect(root.textContent).toContain('delegated generate fields');
+    await refreshGeneration(null);
+    expect((root.querySelector('[aria-label="Default generation model"]') as HTMLSelectElement).value).toBe('');
+    expect(root.textContent).toContain('choice actions only');
   }));

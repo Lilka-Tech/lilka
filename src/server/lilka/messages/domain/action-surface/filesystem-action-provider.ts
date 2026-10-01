@@ -2,7 +2,7 @@ import { opendir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { ActionCandidate } from '@/server/shared/types/action-surface';
 import type { ActionProvider, ProviderContext } from './action-provider';
-import { readPolicy } from './action-provider';
+import { canGenerateFields, readPolicy } from './action-provider';
 import { actionToolSchema } from './capability-action-provider';
 export class FilesystemActionProvider implements ActionProvider {
   readonly id = 'filesystem' as const;
@@ -13,7 +13,7 @@ export class FilesystemActionProvider implements ActionProvider {
   private offset = 0;
   private selectedFile?: string;
   private selectedDirectory = false;
-  constructor(private readonly root: string) {
+  constructor(private root: string) {
     this.current = resolve(root);
   }
   private async safe(path: string): Promise<string> {
@@ -32,6 +32,7 @@ export class FilesystemActionProvider implements ActionProvider {
     }
   }
   async observe() {
+    this.root = await realpath(this.root);
     this.current = await this.safe(this.current);
     return {
       providerId: this.id,
@@ -39,13 +40,55 @@ export class FilesystemActionProvider implements ActionProvider {
     };
   }
   async discover(context: ProviderContext): Promise<ActionCandidate[]> {
-    await this.safe(this.current);
+    this.root = await realpath(this.root);
+    this.current = await this.safe(this.current);
     const actions: ActionCandidate[] = [];
+    const writeIntent = /create|write|crie|criar|escrev|append|replace|delete|remove|copie|copy|move|rename/i.test(context.objective);
+    const requestedPaths: string[] = [];
+    if (!writeIntent)
+      for (const name of [...new Set(context.objective.match(/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_-]+\.[A-Za-z][A-Za-z0-9]*/g) ?? [])].slice(0, 8)) {
+        try {
+          const target = await this.safe(resolve(this.root, name));
+          if ((await stat(target)).isFile()) requestedPaths.push(target);
+        } catch {}
+      }
+    let requestedDirectoryHere = false;
+    if (!writeIntent) {
+      const directories = [
+        ...new Set([
+          ...[...context.objective.matchAll(/(?:directory|folder|pasta|diret[oó]rio)\s+["']?([A-Za-z0-9_./-]+)/gi)].map((match) => match[1]!),
+          ...(context.objective.match(/\b[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+\b/g) ?? []),
+        ]),
+      ].slice(0, 8);
+      for (const name of directories) {
+        try {
+          const target = await this.safe(resolve(this.root, name));
+          if (!(await stat(target)).isDirectory()) continue;
+          requestedPaths.push(target);
+          if (target === this.current) requestedDirectoryHere = true;
+        } catch {
+          /* Only existing in-workspace paths can be materialized. */
+        }
+      }
+    }
+    const requestedHere = requestedDirectoryHere || requestedPaths.some((path) => dirname(path) === this.current);
+
     const candidate = (id: string, label: string, args: Record<string, unknown>, toolName?: string): ActionCandidate => ({
       id,
       providerId: this.id,
       label,
-      description: label,
+      description:
+        toolName === 'file_read' || toolName === 'shell_cat'
+          ? `${label} — Read file ${relative(this.root, String(args.path ?? (Array.isArray(args.paths) ? args.paths[0] : this.current))) || '.'} contents`
+          : toolName
+            ? `${label} — ${context.tools[toolName]?.description ?? 'Operate on selected file'} Target: ${relative(this.root, String(args.path ?? this.current)) || '.'}`
+            : label.startsWith('enter:')
+              ? `${label} — Enter directory ${relative(this.root, String(args.path))} to observe its files and subdirectories`
+              : label === 'back'
+                ? `Return to parent directory ${relative(this.root, String(args.path)) || '.'}`
+                : label.startsWith('inspect:')
+                  ? `Inspect available operations for file ${label.slice(8)}`
+                  : label,
       toolName,
       fixedArgs: args,
       generatedFields: {},
@@ -83,7 +126,7 @@ export class FilesystemActionProvider implements ActionProvider {
           else if ('default' in definition) fixedArgs[field] = definition.default;
           else generatedFields[field] = definition;
         }
-        if (context.system === 'system1' && Object.keys(generatedFields).length) continue;
+        if (!canGenerateFields(context) && Object.keys(generatedFields).length) continue;
         actions.push({
           ...candidate(`filesystem:file:${name}:${subject}`, `${name}:${relative(this.root, subject)}`, fixedArgs, name),
           generatedFields,
@@ -150,12 +193,23 @@ export class FilesystemActionProvider implements ActionProvider {
         available.push(candidate('filesystem:next', 'next operations', { offset: this.offset + available.length }));
       return [back, ...available];
     }
-    if (context.maxActions !== 3 && Object.keys(context.tools).some((name) => /^dir_|^file_list$|^file_find$/.test(name)))
+    // Listing the observed directory has a fully materialized target and does not
+    // need an intermediate operations menu or arbitrary path generation.
+    if ((!requestedPaths.length || requestedDirectoryHere) && context.tools.dir_list?.execute) {
+      const schema = actionToolSchema(context.tools.dir_list);
+      if (!(schema.required ?? []).some((field) => field !== 'path')) {
+        actions.push({
+          ...candidate(`filesystem:list:${this.current}`, `list:${relative(this.root, this.current) || '.'}`, { path: this.current }, 'dir_list'),
+          description: `List the files and directories in ${relative(this.root, this.current) || 'the workspace root'}`,
+        });
+      }
+    }
+    if (!requestedPaths.length && context.maxActions !== 3 && Object.keys(context.tools).some((name) => /^dir_|^file_list$|^file_find$/.test(name)))
       actions.push(candidate('filesystem:inspect-directory', 'directory operations', { path: this.current }));
-    if (context.tools.file_search?.execute && (context.maxActions > 3 || this.current === (await realpath(this.root))))
+    if (!requestedPaths.length && context.tools.file_search?.execute && (context.maxActions > 3 || this.current === (await realpath(this.root))))
       actions.push({
         ...candidate('filesystem:search', 'search', { path: this.current, query: context.objective }, 'file_search'),
-        ...(context.system === 'system2'
+        ...(canGenerateFields(context)
           ? {
               fixedArgs: { path: this.current },
               generatedFields: {
@@ -164,10 +218,19 @@ export class FilesystemActionProvider implements ActionProvider {
             }
           : {}),
       });
-    if (this.current !== (await realpath(this.root))) actions.push(candidate('filesystem:back', 'back', { path: dirname(this.current) }));
+    if (!requestedHere && this.current !== (await realpath(this.root))) actions.push(candidate('filesystem:back', 'back', { path: dirname(this.current) }));
     const reader = ['file_read', 'shell_cat'].find((name) => !!context.tools[name]?.execute);
     const writer = ['file_write'].find((name) => !!context.tools[name]?.execute);
-    if (writer && context.system === 'system2' && /create|write|crie|criar|escrev/i.test(context.objective)) {
+    const hasFileOperations = Object.entries(context.tools).some(
+      ([name, tool]) =>
+        !!tool.execute &&
+        /^file_/.test(name) &&
+        !['file_read', 'file_list', 'file_find', 'file_search'].includes(name) &&
+        (['file_copy', 'file_move', 'file_rename', 'file_diff'].includes(name) ||
+          canGenerateFields(context) ||
+          !(actionToolSchema(tool).required ?? []).some((field) => !['path', 'cwd', 'query', 'substring'].includes(field))),
+    );
+    if (writer && canGenerateFields(context) && /create|write|crie|criar|escrev/i.test(context.objective)) {
       const mentioned = [...new Set(context.objective.match(/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_-]+\.[A-Za-z0-9]+/g) ?? [])].slice(0, 4);
       for (const name of mentioned) {
         const target = resolve(this.root, name);
@@ -235,6 +298,7 @@ export class FilesystemActionProvider implements ActionProvider {
           break;
         }
         const target = join(this.current, entry.name);
+        if (requestedPaths.length && !requestedDirectoryHere && !requestedPaths.some((path) => path === target || path.startsWith(`${target}/`))) continue;
         try {
           await this.safe(target);
         } catch {
@@ -248,8 +312,9 @@ export class FilesystemActionProvider implements ActionProvider {
           );
         else if (entry.isFile() && reader) {
           actions.push(candidate(`filesystem:read:${target}`, `read:${entry.name}`, reader === 'shell_cat' ? { paths: [target] } : { path: target }, reader));
-          if (actions.length < context.maxActions - 1) actions.push(candidate(`filesystem:inspect:${target}`, `inspect:${entry.name}`, { path: target }));
-          if (writer && context.system === 'system2' && actions.length < context.maxActions - 1)
+          if (hasFileOperations && actions.length < context.maxActions - 1)
+            actions.push(candidate(`filesystem:inspect:${target}`, `inspect:${entry.name}`, { path: target }));
+          if (writer && canGenerateFields(context) && actions.length < context.maxActions - 1)
             actions.push({
               ...candidate(`filesystem:write:${target}`, `write:${entry.name}`, { path: target }, writer),
               generatedFields: { content: { type: 'string' } },

@@ -64,6 +64,7 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   const utils = trpc.useUtils();
   const [modelSequence, setModelSequence] = useState<string[]>(() => currentModelSequence(agent));
   const [acpId, setAcpId] = useState<string>(currentAcpId(agent));
+  const [generationModelId, setGenerationModelId] = useState<string>(agent.generationModelId ?? '');
   const [errors, setErrors] = useState<string[]>([]);
   const save = trpc.agentRouter.updateAgent.useMutation();
   const primaryModel = models.find((model) => model.id === modelSequence[0]);
@@ -96,7 +97,12 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
     );
     setSystem2Backend(deriveSystem2Backend(nextAcpId));
     setDecisionGraph(agent.decisionGraph ?? createSystemOneGraphPreset());
+    setGenerationModelId(agent.generationModelId ?? '');
   }, [agent.id]);
+
+  useEffect(() => {
+    setGenerationModelId(agent.generationModelId ?? '');
+  }, [agent.generationModelId]);
 
   // Models can load after the first render; reconcile cognitive kind for a model backend only.
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only re-derive when the primary model resolves; user toggles between system1/system2 are preserved by the model filter, which keeps the sequence compatible.
@@ -206,9 +212,55 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
         onChangeModelSequence={saveModelSequence}
         onSelectAcp={saveAcp}
       />
+      {isSystemOne ? (
+        <section className="lk-agent-runtime__notice" aria-label="Generation delegation">
+          <h3>Optional System 2 generator</h3>
+          <p>
+            System 1 always decides with choice. Configure a System 2 model to generate declared fields after an action is selected. Without a generator, only
+            fully materialized actions are available. Delegation adds a model request and its token/cost usage only when the selected action requires generated
+            fields.
+          </p>
+          <label htmlFor="action-generation-model">Default generation model</label>
+          <select
+            id="action-generation-model"
+            aria-label="Default generation model"
+            disabled={save.isPending}
+            value={generationModelId}
+            onChange={async (event) => {
+              const selected = event.target.value;
+              const previous = generationModelId;
+              setGenerationModelId(selected);
+              try {
+                await save.mutateAsync({ id: agent.id, generationModelId: selected || null });
+                await utils.agentRouter.invalidate();
+                await runtime.refetch();
+                setErrors([]);
+              } catch (error) {
+                setGenerationModelId(previous);
+                setErrors([error instanceof Error ? error.message : String(error)]);
+              }
+            }}
+          >
+            <option value="">None — choice-only actions</option>
+            {models
+              .filter((model) => model.interactionKind === 'generative')
+              .map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}
+                </option>
+              ))}
+          </select>
+          <p>
+            {generationModelId
+              ? 'Availability: choice actions and actions with delegated generate fields.'
+              : 'Availability: choice actions only; generate fields are unavailable.'}
+          </p>
+        </section>
+      ) : null}
       <ActionSurfaceSettings
         value={agent.actionSurface}
         systemOne={isSystemOne}
+        delegatedGeneration={isSystemOne && Boolean(generationModelId)}
         busy={save.isPending}
         externalAcp={system2Backend === 'acp'}
         onSave={async (actionSurface) => {

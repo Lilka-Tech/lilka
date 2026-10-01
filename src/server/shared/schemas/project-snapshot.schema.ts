@@ -380,6 +380,7 @@ export const AgentSnapshotSchema = z.preprocess(
       knowledgeLabRefs: z.array(z.uuid()).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
       contextStrategy: z.enum(AgentContextStrategy).optional(),
       modelRef: RefSchema.nullable().optional(),
+      generationModelRef: RefSchema.nullable().optional(),
       temperature: z.number().nullable().optional(),
       topP: z.number().nullable().optional(),
       presencePenalty: z.number().nullable().optional(),

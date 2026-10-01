@@ -2,7 +2,7 @@ import { type ManifestScript, ManifestScriptSchema } from '@/server/lilka/skills
 import type { ActionCandidate } from '@/server/shared/types/action-surface';
 import type { AttachedSkillMetadata } from '@/server/shared/types/message-generation.type';
 import type { ActionProvider, ProviderContext } from './action-provider';
-import { assertNativeDiscoveryAllowed, nativeDiscoveryPolicy, readPolicy } from './action-provider';
+import { assertNativeDiscoveryAllowed, canGenerateFields, nativeDiscoveryPolicy, readPolicy } from './action-provider';
 export class SkillsActionProvider implements ActionProvider {
   readonly id = 'skills' as const;
   private discovered = false;
@@ -31,7 +31,7 @@ export class SkillsActionProvider implements ActionProvider {
       policy: id === 'skills:search' ? nativeDiscoveryPolicy(context, 'search_skills', 'execute_tool') : readPolicy,
     });
     if (!this.discovered) return [action('skills:search', 'search_skills', { query: context.objective })];
-    const actions = [action('skills:search', 'search_skills', { query: context.objective })];
+    const actions: ActionCandidate[] = [];
     if (!this.selected)
       return [
         ...actions,
@@ -52,7 +52,7 @@ export class SkillsActionProvider implements ActionProvider {
     const executor = context.tools.execute_skill_script ? 'execute_skill_script' : context.tools.execute_tool ? 'execute_tool' : undefined;
     if (executor)
       for (const script of this.scripts.get(skill.id) ?? []) {
-        if (context.system === 'system1' && script.arguments.some((argument) => argument.required)) continue;
+        if (!canGenerateFields(context) && script.arguments.some((argument) => argument.required)) continue;
         const args = { ref: skill.id, scriptName: script.name, args: {} };
         actions.push({
           ...action(

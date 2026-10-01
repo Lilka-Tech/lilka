@@ -32,6 +32,7 @@ import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
   type AssistantGenerationResult,
   type AttachedSkillMetadata,
+  type DomainLanguageModelUsage,
   isStreamInterceptedToolName,
   type MessageStreamChunk,
   type ParsedUserPrompt,
@@ -100,6 +101,75 @@ export class AiAdapter implements AiContract {
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
   ) {}
+
+  async generateActionFields(input: Parameters<NonNullable<AiContract['generateActionFields']>>[0]) {
+    if (input.model.interactionKind !== 'generative') throw new Error('GENERATION_MODEL_MUST_BE_SYSTEM_TWO');
+    const schema: JSONSchema7 = {
+      type: 'object',
+      properties: input.action.generatedFields,
+      required: Object.keys(input.action.generatedFields),
+      additionalProperties: false,
+    };
+    const systemPrompt = [
+      input.agent.systemPrompt ?? '',
+      'Produce only the declared content fields for the already selected action. You do not choose actions or call tools. Fixed targets and arguments are immutable. Return only the JSON object required by the schema.',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    const settings = this.toCallSettings(input.model, input.agent, input.userSettings, input.signal);
+    const options = this.buildProviderOptions(input.model, input.agent) as SharedV3ProviderOptions;
+    const prompt = this.aiStreamMapper.prepareProviderPrompt({
+      systemPrompt,
+      instructionBlocks: [],
+      providerOptions: options,
+      systemMessageMode: resolveSystemMessageMode(input.model.provider?.name),
+      messages: [{ role: 'user', content: JSON.stringify({ request: input.userMessages, selectedAction: input.action, observations: input.observations }) }],
+    });
+    const contextWindow = resolveEffectiveContextWindow(input.model.contextWindow, input.userSettings.contextWindowCapTokens ?? null) ?? undefined;
+    const copilot = input.model.provider?.name === 'github-copilot-account';
+    const model = copilot ? undefined : await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(input.model));
+    this.aiStreamMapper.assertWithinPreflightBudget({
+      settings,
+      model: model ?? input.model.name,
+      tools: {},
+      systemPrompt: prompt.system ?? systemPrompt,
+      instructionBlocks: [],
+      messages: prompt.messages,
+      providerOptions: options,
+      contextWindow,
+    });
+    await input.onProviderRequest?.();
+    if (copilot) {
+      let content = '';
+      let usage: DomainLanguageModelUsage | undefined;
+      for await (const chunk of this.githubCopilotStream.stream({
+        model: input.model.name,
+        systemPrompt: `${systemPrompt}\nSchema: ${JSON.stringify(schema)}`,
+        instructionBlocks: [],
+        messages: prompt.messages,
+        tools: {},
+        abortSignal: input.signal,
+      })) {
+        if (chunk.type === 'text-delta') content += chunk.text;
+        if (chunk.type === 'finish') usage = this.aiStreamMapper.toDomainUsage(chunk.totalUsage);
+        if (chunk.type === 'error') throw chunk.error;
+      }
+      const fields: unknown = JSON.parse(content);
+      if (!new Ajv({ strict: false, validateFormats: false }).validate(schema, fields)) throw new Error('GENERATED_FIELDS_INVALID');
+      return { fields: fields as Record<string, unknown>, usage };
+    }
+    if (!model) throw new Error('GENERATION_MODEL_UNAVAILABLE');
+    const sdk = await loadAiRuntime();
+    const result = await sdk.generateText({
+      ...settings,
+      model,
+      messages: prompt.messages,
+      ...(prompt.system ? { system: prompt.system } : {}),
+      providerOptions: prompt.providerOptions?.providerOptions as SharedV3ProviderOptions | undefined,
+      output: sdk.Output.object({ schema: sdk.jsonSchema<Record<string, unknown>>(schema) }),
+    });
+    return { fields: result.output, usage: this.aiStreamMapper.toDomainUsage(result.totalUsage) };
+  }
 
   generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     // The `model` boundary was dropped from the hook lifecycle catalog: model

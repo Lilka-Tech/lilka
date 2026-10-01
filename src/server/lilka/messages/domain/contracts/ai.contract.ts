@@ -4,10 +4,12 @@ import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.ty
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import type { ActionCandidate, ActionObservation } from '@/server/shared/types/action-surface';
 import type { EngineRef } from '@/server/shared/types/execution-sequence';
 import type {
   AssistantGenerationResult,
   AttachedSkillMetadata,
+  DomainLanguageModelUsage,
   MessageStreamChunk,
   ParsedUserPrompt,
   WorkspaceContext,
@@ -34,6 +36,16 @@ export type ChildExecutionOptions = {
 };
 
 export abstract class AiContract {
+  generateActionFields?(data: {
+    action: ActionCandidate;
+    model: ModelEntity;
+    agent: AgentEntity;
+    userSettings: UserSettingsEntity;
+    userMessages: string[];
+    observations: ActionObservation[];
+    signal?: AbortSignal;
+    onProviderRequest?: () => void | Promise<void>;
+  }): Promise<{ fields: Record<string, unknown>; usage?: DomainLanguageModelUsage }>;
   abstract generateStream(data: {
     agent: AgentEntity;
     userSettings: UserSettingsEntity;
