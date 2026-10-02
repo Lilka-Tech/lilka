@@ -24,6 +24,9 @@ export class BulkUpdateCapabilitiesUseCase {
           pricePerMTokensIn: update.pricePerMTokensIn,
           pricePerMTokensOut: update.pricePerMTokensOut,
           pricePerMTokensCachedIn: update.pricePerMTokensCachedIn,
+          interactionKind: update.interactionKind,
+          supportsTools: update.supportsTools,
+          supportsStreaming: update.supportsStreaming,
         }),
       ),
     );

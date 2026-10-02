@@ -188,4 +188,60 @@ describe('ModelCapabilitySeed', () => {
     expect(mocks._updates).toHaveLength(1);
     expect(mocks._updates[0].openRouterId).toBe('mistralai/mistral-large-latest');
   });
+
+  it("classifies a Jev-family model as interactionKind='choice' even without an OpenRouter match", async () => {
+    // A Jev imported by name only (no OpenRouter catalog entry) must still be marked System 1.
+    const mocks = createMockUseCases([{ id: 'uuid-jev', name: 'jev-1.13.0', provider: { name: 'typesafe' } }]);
+    const seed = new ModelCapabilitySeed(
+      createMockLogger() as any,
+      createMockHttpPort({ data: [] }) as any,
+      mocks.queryModelsUseCase as any,
+      mocks.bulkUpdateCapabilitiesUseCase as any,
+    );
+
+    await seed.syncCapabilities();
+
+    expect(mocks._updates).toHaveLength(1);
+    expect(mocks._updates[0]).toMatchObject({
+      id: 'uuid-jev',
+      interactionKind: 'choice',
+      supportsTools: false,
+      supportsStreaming: false,
+      outputModalities: ['decision:choice', 'decision:noul', 'decision:score'],
+    });
+  });
+
+  it("classifies a Jev imported through OpenRouter as interactionKind='choice'", async () => {
+    // A Jev discovered via OpenRouter (id/name contains 'jev') is System 1, not generative.
+    const mocks = createMockUseCases([{ id: 'uuid-jev-or', name: 'typesafe/jev', provider: { name: 'openrouter' } }]);
+    const seed = new ModelCapabilitySeed(
+      createMockLogger() as any,
+      createMockHttpPort({ data: [{ id: 'typesafe/jev', architecture: { input_modalities: ['text'], output_modalities: ['text'] } }] }) as any,
+      mocks.queryModelsUseCase as any,
+      mocks.bulkUpdateCapabilitiesUseCase as any,
+    );
+
+    await seed.syncCapabilities();
+
+    expect(mocks._updates).toHaveLength(1);
+    expect(mocks._updates[0]).toMatchObject({ id: 'uuid-jev-or', interactionKind: 'choice' });
+    expect(mocks._updates[0].outputModalities).toEqual(['decision:choice', 'decision:noul', 'decision:score']);
+  });
+
+  it('never overrides interactionKind for a common generative model', async () => {
+    // A normal generative model produces no interactionKind override — it stays 'generative'.
+    const mocks = createMockUseCases([{ id: 'uuid-gpt', name: 'gpt-4o', provider: { name: 'openai' } }]);
+    const seed = new ModelCapabilitySeed(
+      createMockLogger() as any,
+      createMockHttpPort({ data: [{ id: 'openai/gpt-4o', architecture: { input_modalities: ['text'], output_modalities: ['text'] } }] }) as any,
+      mocks.queryModelsUseCase as any,
+      mocks.bulkUpdateCapabilitiesUseCase as any,
+    );
+
+    await seed.syncCapabilities();
+
+    expect(mocks._updates).toHaveLength(1);
+    expect(mocks._updates[0].interactionKind).toBeUndefined();
+    expect(mocks._updates[0].supportsTools).toBeUndefined();
+  });
 });

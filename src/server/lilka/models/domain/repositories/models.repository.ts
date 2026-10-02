@@ -36,6 +36,11 @@ export type ModelCapabilityData = {
   pricePerMTokensIn?: number;
   pricePerMTokensOut?: number;
   pricePerMTokensCachedIn?: number;
+  // Jev-family models are classified as System 1 decision models on import: the seed
+  // forces `interactionKind: 'choice'` and the decision output modalities.
+  interactionKind?: 'generative' | 'choice';
+  supportsTools?: boolean;
+  supportsStreaming?: boolean;
 };
 
 export type AccountModelSyncData = {
