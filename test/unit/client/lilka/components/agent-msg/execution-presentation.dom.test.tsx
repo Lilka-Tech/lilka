@@ -266,3 +266,47 @@ describe('execution presentation', () => {
     }
   });
 });
+
+it('renders streamed text interrupted by Action Surface telemetry as one Markdown paragraph', async () => {
+  const window = setupDom();
+  const { createRoot } = await import('react-dom/client');
+  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const telemetry = {
+    type: 'activity' as const,
+    activity: {
+      id: 'surface-stream',
+      kind: 'action-surface' as const,
+      status: 'done' as const,
+      payload: { phase: 'surface' as const, at: '2026-10-03T00:00:00Z', detail: {} },
+    },
+  };
+  try {
+    for (const isStreaming of [true, false]) {
+      await act(async () =>
+        root.render(
+          <AgentMsg
+            agentName="ACP"
+            agentColor="red"
+            agentAvatar="A"
+            hideIdentity
+            body="Olá! Tudo certo, sim."
+            isStreaming={isStreaming}
+            parts={[{ type: 'text', text: 'Olá! T' }, telemetry, { type: 'text', text: 'udo **certo**, sim.' }]}
+          />,
+        ),
+      );
+      const paragraphs = [...container.querySelectorAll('p')].filter((paragraph) => paragraph.textContent?.includes('Olá!'));
+      expect(paragraphs).toHaveLength(1);
+      expect(paragraphs[0]?.textContent).toBe('Olá! Tudo certo, sim.');
+      expect(paragraphs[0]?.querySelector('strong')?.textContent).toBe('certo');
+      expect(container.querySelector('[aria-label="Action Surface surface"]')).not.toBeNull();
+    }
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});

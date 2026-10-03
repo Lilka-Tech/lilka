@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { ActionSurfaceExtensionBinding } from '@/server/lilka/plugins/domain/action-surface/action-surface-extension.types';
 import type { ToolLifecycleEvent } from '@/server/lilka/tools/application/services/tool-hook-lifecycle.service';
 import type { ActionCandidate, ActionSurfaceConfig } from '@/server/shared/types/action-surface';
 import type { AgentDefaultResponse } from '@/server/shared/types/agent-default-response';
@@ -11,7 +12,6 @@ import type {
   DecisionGraphV1,
 } from '@/server/shared/types/decision-graph';
 import type { AssistantGenerationResult, AttachedSkillMetadata, DomainToolSet, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
-import type { ActionSurfaceExtensionBinding } from '@/server/lilka/plugins/domain/action-surface/action-surface-extension.types';
 import { createActionSurfaceRuntime } from '../../domain/action-surface/action-provider-registry';
 import type { ActionSurfaceRuntime } from '../../domain/action-surface/action-surface-runtime';
 import { type DecisionAnswerMap, evaluateAssembly } from '../../domain/services/decision-assembly';
@@ -401,7 +401,7 @@ export class SystemOneEngineAdapter {
       defaultResponses: input.defaultResponses,
       observations,
     });
-    input.actionRuntime ??= this.createActionRuntime(input);
+    input.actionRuntime ??= await this.createActionRuntime(input);
     const discovered = await input.actionRuntime.discover();
     const surface = {
       ...discovered,

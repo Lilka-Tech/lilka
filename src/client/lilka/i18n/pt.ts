@@ -1,6 +1,12 @@
 import type { Message } from './en';
 
 export const pt: Record<string, Message> = {
+  'console.capabilities.system1.delivery':
+    'O System 1 seleciona ações pelo Action Surface. As permissões controlam ferramentas, MCPs e skills; configure os provedores e limites em Runtime.',
+  'console.capabilities.acp.delivery':
+    'As ferramentas e MCPs permitidos no Lilka chegam ao agente ACP pelo lilka-workspace. As skills são fornecidas como contexto. O provedor ACP também pode oferecer suas próprias capacidades.',
+  'console.capabilities.choice.delegated': 'Escolha + geração delegada',
+  'console.capabilities.choice.contextual': 'Ação contextual',
   // Seção de invocação de comando (Workshop > Comandos)
   'workshop.command.invocation.section.label': 'Invocação',
   'workshop.command.invocation.how.title': 'Como invocar este comando',

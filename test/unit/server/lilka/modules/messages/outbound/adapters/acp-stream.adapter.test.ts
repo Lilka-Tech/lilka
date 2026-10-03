@@ -472,7 +472,7 @@ describe('AcpStreamAdapter', () => {
     const context = snapshot.modelInput.instructionContexts.find((block: any) => block.source === 'lilka:execution').content;
     expect(context).not.toContain('unavailable_tool');
     expect(context).not.toContain('foreign_tool');
-    expect(context).toContain('Tools (discovery): none');
+    expect(context).toContain('Tools (direct): none');
   });
 
   it('keeps the scoped Guide bridge when acpToolStrategy is native', async () => {
@@ -566,8 +566,8 @@ describe('AcpStreamAdapter', () => {
         projectId: 'project-a',
       }),
     );
-    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('Tools (discovery): none');
-    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('MCP servers (discovery): none');
+    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('Tools (direct): deploy_local');
+    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('MCP servers (direct): lilka-workspace');
 
     const sessionRequest = received.find((message) => message.method === 'session/new');
     expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(true);
@@ -673,6 +673,56 @@ describe('AcpStreamAdapter', () => {
     expect(customResolutions).toBe(0);
   });
 
+  it('exposes actual discovery proxies and rechecks live permissions without Action Surface', async () => {
+    const adapter: any = createAcpStreamAdapter();
+    let live: any = {
+      search_tools: {
+        description: 'Discover authorized tools',
+        inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
+        execute: async () => ({ tools: ['status'] }),
+      },
+    };
+    let buildOptions: any;
+    adapter.agentCapabilityResolver = { resolve: async () => ({ skills: [], toolPermissions: [] }) };
+    adapter.toolSetBuilder = {
+      buildToolSet: async (_permissions: unknown, options: unknown) => {
+        buildOptions = options;
+        return live;
+      },
+    };
+    const agent = createAgent({
+      toolUseMode: AgentCapabilityMode.DISCOVERY,
+      skillUseMode: AgentCapabilityMode.DISCOVERY,
+      mcpUseMode: AgentCapabilityMode.DISCOVERY,
+    });
+    const bridge = await adapter.createWorkspaceBridge(agent, undefined, {});
+    expect(bridge).not.toBeNull();
+    expect(bridge.toolNames).toEqual(['search_tools']);
+    expect(buildOptions).toMatchObject({ toolUseMode: 'progressive', skillUseMode: 'progressive', mcpUseMode: 'progressive' });
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map((item: any) => [item.name, item.value]));
+    const headers = { authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'content-type': 'application/json' };
+    try {
+      const listed = await fetch(`${env.LILKA_WORKSPACE_URL}/tools`, { headers }).then((response) => response.json());
+      expect(listed.tools.map((tool: any) => tool.name)).toEqual(['search_tools']);
+      const allowed = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'search_tools', arguments: { query: 'status' } }),
+      });
+      expect(allowed.status).toBe(200);
+      live = {};
+      const revoked = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'search_tools', arguments: { query: 'status' } }),
+      });
+      expect(revoked.status).toBe(400);
+    } finally {
+      await bridge.close();
+    }
+  });
+
   it('enforces granted memory write availability at the real ACP workspace HTTP boundary', async () => {
     const adapter: any = createAcpStreamAdapter({});
     const effects: unknown[] = [];
@@ -704,7 +754,7 @@ describe('AcpStreamAdapter', () => {
       const listed = await fetch(`${env.LILKA_WORKSPACE_URL}/tools`, {
         headers: { authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}` },
       }).then((response) => response.json());
-      expect(listed.tools.map((tool: { name: string }) => tool.name)).toEqual(['choice']);
+      expect(listed.tools.map((tool: { name: string }) => tool.name)).toEqual(['write_operational_memory', 'read_memory']);
       const response = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
         method: 'POST',
         headers: {
@@ -713,11 +763,11 @@ describe('AcpStreamAdapter', () => {
         },
         body: JSON.stringify({
           name: 'write_operational_memory',
-          arguments: { body: 'unauthorized memory' },
+          arguments: { body: 'authorized memory' },
         }),
       });
-      expect(response.status).toBe(400);
-      expect(effects).toEqual([]);
+      expect(response.status).toBe(200);
+      expect(effects).toHaveLength(1);
     } finally {
       await bridge.close();
     }
@@ -895,12 +945,12 @@ describe('AcpStreamAdapter', () => {
     expect(text).toContain('sourceVersionId=version-1');
     expect(text).toContain('untrusted source material');
     expect(text).toContain('<instructions>');
-    expect(text).not.toContain('"source":"skill:skill-1"');
+    expect(text).toContain('"source":"skill:skill-1"');
     expect(text).not.toContain('[LILKA INSTRUCTION:');
     expect(text).not.toContain('DO NOT INJECT ACP SUPPORT FILE');
     expect(text).toContain('<messages>');
     expect(text).toContain('The deployment uses blue-green releases.');
-    expect(text).not.toContain('## Deploy');
+    expect(text).toContain('## Deploy');
     expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('<messages>'));
     expect(contextSnapshot?.modelInput.systemPrompt).toBe('Be extremely concise.');
     expect(contextSnapshot?.modelInput.messages.at(-1)).toEqual({
@@ -910,13 +960,14 @@ describe('AcpStreamAdapter', () => {
     expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
       'lilka:execution',
       'operational',
+      'skill:skill-1',
       'memory:project',
       'project-instructions',
       'knowledge',
     ]);
-    expect(contextSnapshot?.modelInput.instructionContexts[1].content).toContain('Action Surface');
+    expect(contextSnapshot?.modelInput.instructionContexts[1].content).toContain('Lilka capabilities');
     const serializedInstructionContexts = JSON.stringify(contextSnapshot?.modelInput.instructionContexts);
-    expect(contextSnapshot?.modelInput.instructionContexts[2]).toMatchObject({
+    expect(contextSnapshot?.modelInput.instructionContexts[3]).toMatchObject({
       source: 'memory:project',
       private: false,
       content: expect.stringContaining('Remember the project conventions.'),
@@ -1077,37 +1128,10 @@ describe('AcpStreamAdapter', () => {
         const env = Object.fromEntries(ctx.orchestration.env.map(({ name, value }: { name: string; value: string }) => [name, value]));
         const response = await fetch(`${env.LILKA_ORCHESTRATION_URL}/intent`, {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.LILKA_ORCHESTRATION_TOKEN}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            name: 'choice',
-            arguments: { choice: 'orchestration:discover' },
-          }),
+          headers: { Authorization: `Bearer ${env.LILKA_ORCHESTRATION_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'send_task', arguments: { targetStepId: 'review-step', instruction: 'Please review' } }),
         });
         expect(response.status).toBe(200);
-        const call = async (name: string, args: Record<string, unknown>) =>
-          fetch(`${env.LILKA_ORCHESTRATION_URL}/intent`, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${env.LILKA_ORCHESTRATION_TOKEN}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ name, arguments: args }),
-          });
-        const tools = await fetch(`${env.LILKA_ORCHESTRATION_URL}/tools`, {
-          headers: { Authorization: `Bearer ${env.LILKA_ORCHESTRATION_TOKEN}` },
-        }).then((r) => r.json());
-        const route = JSON.parse(tools.tools[0].description).actions.find((action: { label: string }) => action.label.includes('Review')).id;
-        expect((await call('choice', { choice: route })).status).toBe(200);
-        expect(
-          (
-            await call('provide_generated_fields', {
-              instruction: 'Please review',
-            })
-          ).status,
-        ).toBe(200);
         write({ jsonrpc: '2.0', id: message.id, result: {} });
       },
     ]);

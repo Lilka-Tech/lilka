@@ -48,7 +48,7 @@ export function lilkaExecutionInstructionBlock(input: LilkaExecutionContextInput
   const skills = uniqueNames(input.skillNames);
   const mcps = uniqueNames(input.mcpNames);
   const resource = (label: string, names: string[], mode = 'none') =>
-    `${label} (${mode === 'progressive' ? 'discovery' : mode}): ${names.length ? names.join(', ') : 'none'}`;
+    `${label} (${mode === 'progressive' ? 'discovery' : mode}): ${names.length ? names.join(', ') : mode === 'progressive' ? 'available through discovery; no resources loaded yet' : 'none'}`;
   const scope = project
     ? `Active project name (exact): ${JSON.stringify(project)}.${projectDescription ? ` Project description: ${JSON.stringify(projectDescription)}.` : ''} Stay within this project's selected workspace and resources.`
     : 'No active project is attached. Do not assume access to project-owned resources.';
@@ -66,7 +66,9 @@ export function lilkaExecutionInstructionBlock(input: LilkaExecutionContextInput
       resource('MCP servers', mcps, input.mcpMode),
       `Knowledge: ${input.hasKnowledge ? 'retrieved project-scoped context is attached separately' : 'none attached for this request'}`,
       `Memory scopes: USER=${input.hasUserMemory ? 'attached privately' : 'none'}; PROJECT=${input.hasProjectMemory ? 'attached for the active project' : 'none'}. Keep these scopes separate; project context takes precedence for project work.`,
-      'Only claim or use capabilities listed here; discovery mode means discover before use, while direct mode means the named resources are already attached.',
+      'This inventory describes Lilka-supplied capabilities. An ACP provider may also supply its own tools independently; report those from the provider tool inventory, never assume they are absent. Discovery mode means resources can be discovered before use; it does not mean no access.',
+      'Use this context silently to perform the user request. Do not describe the environment, project, memory or attachment inventory unless the user asks about it or it is necessary to explain a concrete limitation.',
+      'When asked about tools or MCPs, list their actual names and access only. Do not append an inventory of skills, knowledge, memory, project or environment unless those categories were requested.',
     ].join('\n'),
   };
 }

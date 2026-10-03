@@ -35,6 +35,7 @@ import { resolveStreamingStatusPhrases } from '../StreamingIndicator/streaming-s
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
+  coalesceActionSurfaceText,
   ExecutionDisclosureContext,
   ExecutionDisclosureDefaultContext,
   ExecutionDisclosureKeysContext,
@@ -328,10 +329,12 @@ export const AgentMsg = memo(function AgentMsg({
 });
 
 function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string, tools: AgentMsgToolCall[]): AgentMsgPart[] {
-  const meaningfulParts = parts?.filter((part) => {
-    if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
-    return part.text.trim().length > 0;
-  });
+  const meaningfulParts = parts
+    ? coalesceActionSurfaceText(parts).filter((part) => {
+        if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
+        return part.text.trim().length > 0;
+      })
+    : undefined;
   if (meaningfulParts?.length) return meaningfulParts;
   const result: AgentMsgPart[] = [];
   if (displayBody.trim()) result.push({ type: 'text', text: displayBody });

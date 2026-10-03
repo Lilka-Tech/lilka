@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import Ajv from 'ajv';
 import type { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
@@ -8,8 +9,6 @@ import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helpe
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 import type { ActionSurfaceConfig, ActionSurfaceTraceEvent } from '@/server/shared/types/action-surface';
 import type { AttachedSkillMetadata, DomainToolSet } from '@/server/shared/types/message-generation.type';
-import { createActionSurfaceRuntime } from '../../domain/action-surface/action-provider-registry';
-import { AcpActionSurfaceSession } from './acp-action-surface-session';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpClientCapabilities } from './acp-types';
 
@@ -45,9 +44,9 @@ export class AcpWorkspaceBridge {
   private readonly token = randomUUID();
   private server: Server | null = null;
   private readonly filteredTools: WorkspaceToolSchema[];
-  private actionSession: AcpActionSurfaceSession;
-  private readonly createActionSession: (objective: string) => AcpActionSurfaceSession;
+  private readonly resolveLiveTools?: () => Promise<DomainToolSet>;
   private readonly availableCount: number;
+  private readonly initialToolNames?: string[];
   private executionContext: { taskId?: string; conversationId?: string } = {};
 
   constructor(
@@ -71,46 +70,27 @@ export class AcpWorkspaceBridge {
       config?: Partial<ActionSurfaceConfig> | null;
       resolveTools?: () => Promise<DomainToolSet>;
       availableCount?: number;
+      initialToolNames?: string[];
       attachedSkills?: AttachedSkillMetadata[];
       onTrace?: (event: ActionSurfaceTraceEvent) => void | Promise<void>;
     } = {},
   ) {
     this.filteredTools = this.resolveFilteredTools();
     this.availableCount = surfaceOptions.availableCount ?? this.filteredTools.length;
-    this.createActionSession = (objective: string) => {
-      const runtime = createActionSurfaceRuntime({
-        system: 'system2',
-        workspaceRoot: surfaceOptions.workspaceRoot,
-        userMessages: [objective],
-        config: surfaceOptions.config,
-        attachedSkills: surfaceOptions.attachedSkills,
-        resolveTools:
-          surfaceOptions.resolveTools ??
-          (async () =>
-            Object.fromEntries(
-              this.filteredTools.flatMap((schema) => {
-                const definition = this.resolveToolDefinition(schema.name);
-                if (!definition) return [];
-                return [
-                  [
-                    schema.name,
-                    {
-                      description: schema.description,
-                      inputSchema: schema.inputSchema,
-                      execute: async (args: Record<string, unknown>) => this.executePermittedTool(schema.name, this.scopedArguments(args)),
-                    },
-                  ],
-                ];
-              }),
-            ) as DomainToolSet),
-      });
-      return new AcpActionSurfaceSession(runtime, surfaceOptions.onTrace, surfaceOptions.config?.maxSteps);
-    };
-    this.actionSession = this.createActionSession(surfaceOptions.objective ?? 'Discover authorized workspace capabilities');
+    this.resolveLiveTools = surfaceOptions.resolveTools;
+    this.initialToolNames = surfaceOptions.initialToolNames;
   }
 
-  setObjective(objective: string): void {
-    this.actionSession = this.createActionSession(objective);
+  setObjective(_objective: string): void {}
+
+  private async directTools(): Promise<WorkspaceToolSchema[]> {
+    if (!this.resolveLiveTools) return this.filteredTools;
+    const tools = await this.resolveLiveTools();
+    return Object.entries(tools).map(([name, tool]) => ({
+      name,
+      description: tool.description ?? name,
+      inputSchema: ((tool.inputSchema as { jsonSchema?: Record<string, unknown> })?.jsonSchema ?? tool.inputSchema) as Record<string, unknown>,
+    }));
   }
 
   /** Returns the number of tools that will be exposed (after filtering). */
@@ -119,7 +99,7 @@ export class AcpWorkspaceBridge {
   }
 
   get toolNames(): string[] {
-    return this.filteredTools.map((tool) => tool.name);
+    return this.initialToolNames ?? this.filteredTools.map((tool) => tool.name);
   }
 
   get toolAfterTransforms(): readonly string[] {
@@ -171,7 +151,7 @@ export class AcpWorkspaceBridge {
     if (request.method === 'GET' && request.url === '/tools') {
       try {
         this.respond(response, 200, {
-          tools: await this.actionSession.tools(),
+          tools: await this.directTools(),
         });
       } catch (error) {
         this.respond(response, 400, {
@@ -203,7 +183,24 @@ export class AcpWorkspaceBridge {
         return;
       }
 
-      const result = await this.actionSession.submit(toolName, parsed.arguments ?? {});
+      const tools = this.resolveLiveTools ? await this.resolveLiveTools() : undefined;
+      if (tools ? !tools[toolName] : !this.filteredTools.some((tool) => tool.name === toolName)) throw new Error(`Tool "${toolName}" is not authorized`);
+      const schema = (await this.directTools()).find((tool) => tool.name === toolName)?.inputSchema;
+      if (schema && !new Ajv({ strict: false, validateFormats: false }).validate(schema, parsed.arguments ?? {})) throw new Error('Invalid tool arguments');
+      const tool = tools?.[toolName];
+      let result: unknown;
+      if (tool) {
+        if (!tool.execute) throw new Error(`Tool "${toolName}" cannot be executed by this bridge`);
+        const toolCallId = randomUUID();
+        this.onToolExecuteStart?.();
+        try {
+          await this.authorizeExecution?.(toolName, this.executionContext.taskId);
+          this.onToolExecute?.(toolName, parsed.arguments ?? {});
+          result = await tool.execute(parsed.arguments ?? {}, { toolCallId, messages: [] });
+        } finally {
+          this.onToolExecuteEnd?.();
+        }
+      } else result = await this.executePermittedTool(toolName, this.scopedArguments(parsed.arguments ?? {}));
       this.respond(response, 200, { result });
     } catch (error) {
       this.respond(response, 400, {

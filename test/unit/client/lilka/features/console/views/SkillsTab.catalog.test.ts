@@ -64,7 +64,14 @@ describe('SkillsTab capability catalog projection', () => {
 
 it('reports effective System 1 delegated generation instead of contradicting the capability chip', () => {
   const tool = capability({ actionSurface: { provider: 'tools', mode: 'choice+generate', generatedFields: ['content'], systemOne: 'unavailable' } });
-  expect(buildToolTooltip(tool)).toContain('System 1: unavailable');
-  expect(buildToolTooltip(tool, true)).toContain('System 1: delegated_after_choice');
-  expect(buildToolTooltip(tool, true)).not.toContain('System 1: unavailable');
+  expect(buildToolTooltip(tool, false, true)).toContain('System 1: unavailable');
+  expect(buildToolTooltip(tool, true, true)).toContain('System 1: delegated_after_choice');
+  expect(buildToolTooltip(tool, true, true)).not.toContain('System 1: unavailable');
+});
+
+it('omits Action Surface delivery claims for System 2 and ACP catalog tooltips', () => {
+  const tool = capability({ actionSurface: { provider: 'tools', mode: 'choice+generate', generatedFields: ['content'], systemOne: 'unavailable' } });
+  expect(buildToolTooltip(tool)).not.toContain('System 1:');
+  expect(buildToolTooltip(tool)).not.toContain('discovery required');
+  expect(buildToolTooltip(tool)).toContain('Routes work');
 });

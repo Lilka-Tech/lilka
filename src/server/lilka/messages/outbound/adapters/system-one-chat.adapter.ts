@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { GUIDE_WORKSPACE_TOOL_NAMES } from '@/server/lilka/guides/outbound/guide.tools';
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
+import { resolveMcpExpansionBindings } from '@/server/lilka/mcps/domain/services/mcp-expansion-binding.resolver';
 import { decisionQuestionKindsFor } from '@/server/lilka/models/domain/services/decision-question-kinds';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
@@ -16,13 +17,12 @@ import type {
   DomainLanguageModelUsage,
   MessageStreamChunk,
 } from '@/server/shared/types/message-generation.type';
+import { ResolveAgentActionSurfaceExtensionsService } from '../../domain/action-surface/resolve-agent-action-surface-extensions.service';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import type { SystemOneChatInput } from '../../domain/contracts/system-one-chat.port';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
-import { resolveMcpExpansionBindings } from '@/server/lilka/mcps/domain/services/mcp-expansion-binding.resolver';
-import { ResolveAgentActionSurfaceExtensionsService } from '../../domain/action-surface/resolve-agent-action-surface-extensions.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { AgentToolInvocationAdapter } from './agent-tool-invocation.adapter';
 import { SystemOneEngineAdapter } from './system-one-engine.adapter';
@@ -200,82 +200,82 @@ export class SystemOneChatAdapter {
             },
           }
         : undefined;
-    return (async function* () {
-      const extensionBindings = (await this.actionSurfaceExtensions?.resolve(input.agent.id)) ?? [];
+    const extensionResolver = this.actionSurfaceExtensions;
+    return async function* () {
+      const extensionBindings = (await extensionResolver?.resolve(input.agent.id)) ?? [];
       const { toolPermissions } = await resolvePermissions();
       const mcpExpansionBindings = resolveMcpExpansionBindings(toolPermissions);
       const stream = new SystemOneEngineAdapter().run({
-      model: input.model.name,
-      engineId: input.model.id,
-      systemPrompt: input.systemPrompt,
-      instructionBlocks: input.instructionBlocks,
-      userMessages: input.userMessages ?? [input.userPrompt],
-      defaultResponses: input.decisionGraph?.defaultResponses?.length ? input.decisionGraph.defaultResponses : (input.agent.defaultResponses ?? []),
-      resolveTools,
-      choice,
-      ask: choice,
-      onProviderExchange: input.onProviderExchange,
-      graph: input.decisionGraph,
-      signal: input.signal,
-      workspaceRoot: input.workspaceRoot,
-      actionSurfaceConfig: input.agent.actionSurface,
-      extensionBindings,
-      mcpExpansionBindings,
-      attachedSkills,
-      generationDelegate,
-      onInputRequest: input.onInputRequest,
-      awaitInput: input.awaitInput,
-      resume: input.resume,
-      onToolLifecycle: input.onToolLifecycle,
-      invokeAgentTool: async (toolName, args) => {
-        const { toolPermissions } = await resolvePermissions();
-        const advisors = toolPermissions
-          .filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId)
-          .map((permission) => ({
-            id: permission.advisorAgentId as string,
-            name: permission.advisorAgent?.name ?? 'advisor',
-            policy: permission.advisorPolicy,
-          }));
-        const names = advisorToolNamesFor(advisors);
-        const advisorBindings = Object.fromEntries(
-          advisors.flatMap((advisor) => {
-            const name = names.get(advisor.id);
-            return name
-              ? [
-                  [
-                    name,
-                    {
-                      advisorAgentId: advisor.id,
-                      advisorName: advisor.name,
-                      advisorPolicy: advisor.policy,
-                    },
-                  ],
-                ]
-              : [];
-          }),
-        );
-        const stream = delegate.invoke({
-          toolName,
-          input: args,
-          agent: input.agent,
-          model: input.model,
-          userSettings: input.userSettings,
-          abortSignal: input.signal,
-          executionContext: {
-            workspaceRoot: input.workspaceRoot,
-            projectId: input.projectId ?? undefined,
-            conversationId: input.conversationId,
-            generationRunId: input.generationRunId,
-            currentDepth: 0,
-            maxDepth: 3,
-          },
-          advisorBindings,
-        });
-        let next = await stream.next();
-        while (!next.done) next = await stream.next();
-        return next.value;
-      },
-    });
+        model: input.model.name,
+        engineId: input.model.id,
+        systemPrompt: input.systemPrompt,
+        instructionBlocks: input.instructionBlocks,
+        userMessages: input.userMessages ?? [input.userPrompt],
+        defaultResponses: input.agent.defaultResponses ?? [],
+        resolveTools,
+        choice,
+        ask: choice,
+        onProviderExchange: input.onProviderExchange,
+        signal: input.signal,
+        workspaceRoot: input.workspaceRoot,
+        actionSurfaceConfig: input.agent.actionSurface,
+        extensionBindings,
+        mcpExpansionBindings,
+        attachedSkills,
+        generationDelegate,
+        onInputRequest: input.onInputRequest,
+        awaitInput: input.awaitInput,
+        resume: input.resume,
+        onToolLifecycle: input.onToolLifecycle,
+        invokeAgentTool: async (toolName, args) => {
+          const { toolPermissions } = await resolvePermissions();
+          const advisors = toolPermissions
+            .filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId)
+            .map((permission) => ({
+              id: permission.advisorAgentId as string,
+              name: permission.advisorAgent?.name ?? 'advisor',
+              policy: permission.advisorPolicy,
+            }));
+          const names = advisorToolNamesFor(advisors);
+          const advisorBindings = Object.fromEntries(
+            advisors.flatMap((advisor) => {
+              const name = names.get(advisor.id);
+              return name
+                ? [
+                    [
+                      name,
+                      {
+                        advisorAgentId: advisor.id,
+                        advisorName: advisor.name,
+                        advisorPolicy: advisor.policy,
+                      },
+                    ],
+                  ]
+                : [];
+            }),
+          );
+          const stream = delegate.invoke({
+            toolName,
+            input: args,
+            agent: input.agent,
+            model: input.model,
+            userSettings: input.userSettings,
+            abortSignal: input.signal,
+            executionContext: {
+              workspaceRoot: input.workspaceRoot,
+              projectId: input.projectId ?? undefined,
+              conversationId: input.conversationId,
+              generationRunId: input.generationRunId,
+              currentDepth: 0,
+              maxDepth: 3,
+            },
+            advisorBindings,
+          });
+          let next = await stream.next();
+          while (!next.done) next = await stream.next();
+          return next.value;
+        },
+      });
       const result = yield* stream;
       return {
         ...result,
@@ -285,6 +285,6 @@ export class SystemOneChatAdapter {
           ...(generationUsage && generationModel ? { delegatedGeneration: { modelId: generationModel.id, usage: generationUsage } } : {}),
         },
       };
-    }).call(this);
+    }.call(this);
   }
 }

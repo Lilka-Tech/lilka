@@ -288,7 +288,12 @@ export function useConversationStream({
     projectIdRef.current = typeof conversation.data?.projectId === 'string' ? conversation.data.projectId : null;
   }, [conversation.data?.projectId]);
 
+  const initializedConversationIdRef = useRef(conversationId);
   useEffect(() => {
+    // Initial state already belongs to this conversation. StrictMode replays
+    // mount effects after the initial send; resetting here erased its bubble.
+    if (initializedConversationIdRef.current === conversationId) return;
+    initializedConversationIdRef.current = conversationId;
     visibleConversationIdRef.current = conversationId;
     const current = subscriptionRef.current;
     if (current?.conversationId !== conversationId) {

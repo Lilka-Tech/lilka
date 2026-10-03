@@ -22,11 +22,9 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
-import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
@@ -40,9 +38,6 @@ import {
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
 } from '@/server/shared/types/message-generation.type';
-import { resolveMcpExpansionBindings } from '@/server/lilka/mcps/domain/services/mcp-expansion-binding.resolver';
-import { createActionSurfaceRuntime } from '../../domain/action-surface/action-provider-registry';
-import { ResolveAgentActionSurfaceExtensionsService } from '../../domain/action-surface/resolve-agent-action-surface-extensions.service';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
@@ -50,6 +45,7 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import { MessageEntity } from '../../domain/entities/message.entity';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { GenerationMetrics } from '../../domain/services/generation-metrics';
@@ -67,15 +63,14 @@ import {
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
-import { AiStreamMapper, type AiStreamState } from '../mappers/ai-stream.mapper';
+import { AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
-import { ActionProgressChannel, streamActionProgress } from './action-surface-progress';
-import { runSurfaceSystemTwo } from './action-surface-system-two';
 import { AgentToolInvocationAdapter } from './agent-tool-invocation.adapter';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
-import { SystemOneToolInvocationAdapter } from './tool-invocation.adapter';
 
 type GenerateStreamParams = Parameters<AiContract['generateStream']>[0];
+
+type ToolContextSnapshot = { description?: string; parameters?: unknown; inputSchema?: unknown };
 
 type ParsedFilePrompt = Extract<ParsedUserPrompt, { type: 'file' }>;
 
@@ -102,7 +97,6 @@ export class AiAdapter implements AiContract {
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
-    @Optional() private readonly actionSurfaceExtensions?: ResolveAgentActionSurfaceExtensionsService,
   ) {}
 
   async generateActionFields(input: Parameters<NonNullable<AiContract['generateActionFields']>>[0]) {
@@ -205,12 +199,14 @@ export class AiAdapter implements AiContract {
       maxDepth: maxChildDepth,
       ancestorDeniedEngines: child?.ancestorDeniedEngines,
     };
+    const compressionEnabled = false;
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId);
     const customToolResolutions = new Map<string, CustomToolResolution>();
     // Advisor tools are synthetic and stream-intercepted. Derive the tool-name -> advisor binding
     // once so the tool set exposes them and the interception layer can resolve the fixed advisor.
     const advisorBindings = this.buildAdvisorBindings(resolvedCapabilities.toolPermissions);
+    const authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>();
     const buildTools = async (capabilities: ResolvedAgentCapabilities): Promise<ToolSet> => {
       return child
         ? await child.buildTools()
@@ -221,9 +217,9 @@ export class AiAdapter implements AiContract {
               supportsStructuredToolResults: models[0]?.supportsTools ?? false,
             },
             onCustomToolResolution: (resolution) => customToolResolutions.set(resolution.ref ?? resolution.reasonCode, resolution),
-            toolUseMode: AgentCapabilityMode.DIRECT,
-            skillUseMode: AgentCapabilityMode.DIRECT,
-            mcpUseMode: AgentCapabilityMode.DISCOVERY,
+            toolUseMode: agent.toolUseMode,
+            skillUseMode: agent.skillUseMode,
+            mcpUseMode: agent.mcpUseMode,
             toolExecutionMode: agent.toolExecutionMode ?? ToolExecutionMode.SYNC,
             workspaceCwd: params.context?.currentPath,
             skillRefs: this.getSkillRefs(capabilities.skills),
@@ -238,8 +234,10 @@ export class AiAdapter implements AiContract {
               params.abortSignal,
               executionContext,
             ),
-            subagentToolNames: [...SUBAGENT_TOOL_NAMES],
-            advisorBindings,
+            // GitHub Copilot streams reject declaration-only tools (advisor/subagent tools are
+            // intercepted, never executed by the registry), so do not expose them to a Copilot caller.
+            subagentToolNames: models[0]?.provider?.name === 'github-copilot-account' ? [] : [...SUBAGENT_TOOL_NAMES],
+            advisorBindings: models[0]?.provider?.name === 'github-copilot-account' ? {} : advisorBindings,
             currentDepth: 0,
             maxDepth: maxChildDepth,
             abortSignal: params.abortSignal,
@@ -265,12 +263,12 @@ export class AiAdapter implements AiContract {
         project: activeProject,
         hasWorkspace: Boolean(params.context?.currentPath),
         workspacePath: params.context?.currentPath,
-        toolNames: [],
-        toolMode: Object.keys(preBuiltTools).length ? 'progressive' : 'none',
-        skillNames: [],
-        skillMode: resolvedCapabilities.skills.length ? AgentCapabilityMode.DISCOVERY : 'none',
-        mcpNames: [],
-        mcpMode: resolvedCapabilities.toolPermissions.some((permission) => permission.mcp) ? AgentCapabilityMode.DISCOVERY : 'none',
+        toolNames: Object.keys(preBuiltTools),
+        toolMode: Object.keys(preBuiltTools).length ? (agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? 'progressive' : 'direct') : 'none',
+        skillNames: this.getAttachedSkills(resolvedCapabilities.skills).map((skill) => skill.name),
+        skillMode: resolvedCapabilities.skills.length ? agent.skillUseMode : 'none',
+        mcpNames: resolvedCapabilities.toolPermissions.filter((permission) => permission.mcp).map((permission) => permission.mcp?.name ?? ''),
+        mcpMode: resolvedCapabilities.toolPermissions.some((permission) => permission.mcp) ? agent.mcpUseMode : 'none',
         hasKnowledge: Boolean(params.knowledgeContext?.trim()),
         hasUserMemory: Boolean(params.memoryContext?.userMemory),
         hasProjectMemory: Boolean(params.memoryContext?.projectMemory),
@@ -296,8 +294,9 @@ export class AiAdapter implements AiContract {
       try {
         const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal);
         if (child?.maxOutputTokens) settings.maxOutputTokens = child.maxOutputTokens;
-        const providerOptions = this.buildProviderOptions(model, agent) as SharedV3ProviderOptions;
-        const toolOverhead = ActionSurfaceConfigSchema.parse(agent.actionSurface ?? {}).maxActions * 150;
+        const tools = index === 0 ? preBuiltTools : await buildTools(resolvedCapabilities);
+        const providerOptions = this.buildProviderOptions(model, agent);
+        const toolOverhead = Object.keys(tools).length * 500;
         const historyWindow = this.conversationHistoryWindow.bound({
           history,
           currentPrompt: parsedPrompt,
@@ -313,285 +312,198 @@ export class AiAdapter implements AiContract {
         );
         const logicalMessages = this.toModelMessages(parsedPrompt, historyWindow);
 
-        const config = ActionSurfaceConfigSchema.parse(agent.actionSurface ?? {});
-        const extensionBindings = (await this.actionSurfaceExtensions?.resolve(agent.id)) ?? [];
-        const mcpExpansionBindings = resolveMcpExpansionBindings(resolvedCapabilities.toolPermissions);
-        const resolveLiveTools = async () => {
-          const available = await buildTools(await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never));
-          if (params.streamControls?.toolChoice === 'none') return {};
-          const active = params.streamControls?.activeTools;
-          return active ? Object.fromEntries(Object.entries(available).filter(([name]) => active.includes(name))) : available;
+        const sdkSubagentTools = new Set<string>();
+        const attachSubagentExecutors = (currentTools: ToolSet) => {
+          for (const [name, tool] of Object.entries(currentTools)) {
+            if (tool.execute && isStreamInterceptedToolName(name)) sdkSubagentTools.add(name);
+          }
+          if (child?.delegation === 'caller') return;
+          for (const [name, tool] of Object.entries(currentTools)) {
+            if (!isStreamInterceptedToolName(name) || tool.execute) continue;
+            sdkSubagentTools.add(name);
+            const adapter = this;
+            // Preliminary results preserve child progress; the final result enters SDK history.
+            tool.execute = async function* (args, options) {
+              const stream = adapter.handleSubagentToolCall(
+                name,
+                args,
+                agent,
+                model,
+                userSettings,
+                options.abortSignal ?? params.abortSignal,
+                executionContext,
+                advisorBindings,
+                params.memoryContext,
+                params.sessionContext,
+                params.guideContext,
+              );
+              let next = await stream.next();
+              while (!next.done) {
+                yield { subagentEvent: next.value };
+                next = await stream.next();
+              }
+              adapter.aiStreamMapper.captureSubagentResult(state, next.value);
+              yield next.value.text;
+            };
+          }
         };
-        const invocation = new SystemOneToolInvocationAdapter();
-        const childProgress = new ActionProgressChannel();
-        const runtime = createActionSurfaceRuntime({
-          system: 'system2',
-          config,
-          extensionBindings,
-          mcpExpansionBindings,
-          resolveTools: resolveLiveTools,
-          signal: params.abortSignal,
-          workspaceRoot: params.context?.currentPath,
-          attachedSkills: child ? (child.attachedSkills ?? []) : this.getAttachedSkills(resolvedCapabilities.skills),
-          userMessages: parsedPrompt.filter((part) => part.type === 'text').map((part) => part.text),
-          invokeTool: async (action, args, toolCallId) => {
-            const current = await resolveLiveTools();
-            const tool = action.toolName ? current[action.toolName] : undefined;
-            if (!tool || !action.toolName) throw new Error('ACTION_TOOL_REMOVED');
-            const toolName = action.toolName;
-            return invocation.invoke({
-              toolName: action.toolName,
-              toolCallId,
-              args,
-              decisionSchema: tool.inputSchema,
-              resolveLiveTools,
-              signal: params.abortSignal,
-              emit: () => {},
-              delegate: isStreamInterceptedToolName(action.toolName)
-                ? async () => {
-                    const stream = this.handleSubagentToolCall(
-                      toolName,
-                      args,
-                      agent,
-                      model,
-                      userSettings,
-                      params.abortSignal,
-                      executionContext,
-                      advisorBindings,
-                      params.memoryContext,
-                      params.sessionContext,
-                      params.guideContext,
-                    );
-                    let next = await stream.next();
-                    while (!next.done) {
-                      childProgress.push(next.value);
-                      next = await stream.next();
+        attachSubagentExecutors(tools);
+        const effectiveToolChoice = params.streamControls?.toolChoice;
+        const effectiveActiveTools = params.streamControls?.activeTools;
+
+        const result = await this.buildStreamResult(settings, logicalMessages, model, tools, systemPrompt, instructionBlocks, providerOptions, {
+          contextWindow: effectiveContextWindow,
+          userPrompt: parsedPrompt
+            .map((p) => (p.type === 'text' ? p.text : ''))
+            .join('\n')
+            .trim(),
+          useCompaction: compressionEnabled,
+          maxToolSteps: child?.maxToolSteps,
+          traceId: params.traceId,
+          preflightPrompt: undefined,
+          taskId: params.taskId,
+          stepId: params.taskContext?.stepId ?? undefined,
+          conversationId: params.conversationId,
+          projectId: params.projectId,
+          modelId: model.id,
+          providerKind: model.provider?.name ?? null,
+          toolChoice: effectiveToolChoice,
+          activeTools: effectiveActiveTools,
+          initialToolChoiceOnly: false,
+          onProviderRequest: async () => {
+            await params.onProviderRequest?.();
+            state.generationMetrics?.sent();
+          },
+          workingDirectory: params.context?.currentPath,
+          abortSignal: params.abortSignal,
+        });
+        this.logger.info(`[stream:start] agent="${agent.name}" model="${model.name}" tools=[${Object.keys(tools).join(', ')}]`);
+
+        if (params.onContextReady) {
+          try {
+            const snapshotTools = Object.keys(tools).map((name) => {
+              const t = tools[name] as ToolContextSnapshot;
+              return { name, description: t.description || '', parameters: t.parameters || t.inputSchema || {} };
+            });
+            const snapshotProviderOptions = this.withoutProviderInstructions(providerOptions);
+            await params.onContextReady({
+              modelInput: {
+                ...(systemPrompt.trim() ? { systemPrompt: systemPrompt.trim() } : {}),
+                ...(instructionBlocks.length ? { instructionContexts: snapshotInstructionBlocks(instructionBlocks) } : {}),
+                messages: logicalMessages,
+                ...(snapshotTools.length ? { tools: snapshotTools } : {}),
+              },
+              requestMetadata: {
+                ...(child
+                  ? {
+                      childExecution: {
+                        depth: child.depth,
+                        parentAgentId: child.parentAgentId,
+                        childId: child.childId,
+                        role: child.role,
+                        policySource: child.policySource,
+                        maxDepth: child.maxDepth,
+                        maxToolSteps: child.maxToolSteps,
+                      },
                     }
-                    state.usage = LanguageModelUsageHelper.add(state.usage, next.value.usage);
-                    return next.value;
-                  }
-                : undefined,
+                  : {}),
+                composition: {
+                  requestedController: 'engine',
+                  effectiveController: 'engine',
+                  primaryEngines: agent.resolvedExecutionSequence?.map(({ type, id }) => ({ kind: type, id })) ?? [],
+                },
+                model: {
+                  id: model.id,
+                  name: model.name,
+                  contextWindow: model.contextWindow ?? null,
+                  supportsTools: model.supportsTools,
+                  supportsStreaming: model.supportsStreaming,
+                },
+                callSettings: this.snapshotCallSettings(settings),
+                providerEnvelope: {
+                  providerName: model.provider?.name ?? null,
+                  baseUrl: model.provider?.baseUrl ?? null,
+                  sendSystemPrompt: !this.usesOAuthAccountProvider(model),
+                  systemMessageMode: resolveSystemMessageMode(model.provider?.name),
+                  ...(Object.keys(snapshotProviderOptions).length ? { providerOptions: snapshotProviderOptions } : {}),
+                  toolChoice: effectiveToolChoice ?? 'auto',
+                  ...((effectiveActiveTools ?? Object.keys(tools)).length ? { activeTools: effectiveActiveTools ?? Object.keys(tools) } : {}),
+                },
+                ...(customToolResolutions.size ? { customToolResolutions: [...customToolResolutions.values()] } : {}),
+                ...(params.guideContext
+                  ? {
+                      guides: {
+                        available: [...params.guideContext.injected, ...params.guideContext.discoverable].map((guide) => ({
+                          id: guide.id,
+                          name: guide.name,
+                          type: guide.kind,
+                          loading: guide.loading,
+                          version: guide.version,
+                          hash: guide.hash,
+                          selected: params.guideContext?.injected.some((item) => item.id === guide.id) ?? false,
+                          reasons: guide.reasons,
+                          estimatedTokens: 'content' in guide && typeof guide.content === 'string' ? Math.ceil(guide.content.length / 4) : 0,
+                        })),
+                        failures: params.guideContext.failures,
+                      },
+                    }
+                  : {}),
+                effectivePermissions: {
+                  toolUseMode: agent.toolUseMode,
+                  skillUseMode: agent.skillUseMode,
+                  mcpUseMode: agent.mcpUseMode,
+                  toolPermissionCount: resolvedCapabilities.toolPermissions.length,
+                },
+                ...(resolvedCapabilities.skills.length ? { skills: this.getAttachedSkills(resolvedCapabilities.skills) } : {}),
+                modelCallId,
+              },
+            });
+          } catch (err) {
+            this.logger.error(`Failed to invoke onContextReady: ${err}`);
+          }
+        }
+
+        const modelAttempt = { attempt: index + 1, modelId: model.id, modelName: model.name, modelCallId };
+        yield* this.processStream(
+          agent,
+          model,
+          params.userSettings,
+          result,
+          state,
+          params.abortSignal,
+          async (part) => {
+            await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, modelAttempt);
+          },
+          executionContext,
+          advisorBindings,
+          params.memoryContext,
+          params.sessionContext,
+          params.guideContext,
+          sdkSubagentTools,
+          child?.delegation === 'caller',
+          authoredArguments,
+        );
+        yield* this.tryFallbackText(result, state);
+        this.assertMeaningfulGeneration(params, agent, state);
+
+        this.logger.debug(`completed model="${model.name}" fallbackAttempt=${index > 0}`);
+        return this.aiStreamMapper.toGenerationResult(state);
+      } catch (error) {
+        yield* this.drainAuthoredArguments(
+          authoredArguments,
+          state,
+          async (part) => {
+            await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, {
+              attempt: index + 1,
+              modelId: model.id,
+              modelName: model.name,
+              modelCallId,
             });
           },
-        });
-        const initialSurface = await runtime.discover();
-        await params.onContextReady?.({
-          modelInput: {
-            systemPrompt,
-            instructionContexts: snapshotInstructionBlocks(instructionBlocks),
-            messages: logicalMessages,
-            actionSurface: initialSurface,
-          },
-          requestMetadata: {
-            modelCallId,
-            actionSurface: { system: 'system2', discovery: 'mandatory', config },
-            effectivePermissions: { toolPermissionCount: resolvedCapabilities.toolPermissions.length },
-          },
-        });
-        const sdk = await loadAiRuntime();
-        const copilot = model.provider?.name === 'github-copilot-account';
-        const modelInstance = copilot ? undefined : await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
-        const system = [
-          systemPrompt,
-          ...serializedInstructionBlocks,
-          'Select only one action from the current Action Surface. Discovery is mandatory. Never author tool calls. Generated content is produced only after an action is selected.',
-        ]
-          .filter(Boolean)
-          .join('\n\n');
-        const beforeRequest = async () => {
-          await params.onProviderRequest?.();
-          state.generationMetrics?.sent();
-        };
-        const modelMessages = (payload: unknown): ModelMessage[] => {
-          const content = JSON.stringify(payload);
-          const window = this.conversationHistoryWindow.bound({
-            history,
-            currentPrompt: parsedPrompt,
-            model: effectiveModel,
-            contextOverhead: [system, content, this.stringifyForHistoryBudget(providerOptions)],
-          });
-          return [...this.toModelMessages(parsedPrompt, window), { role: 'user', content }];
-        };
-        // Cap retained observation text while preserving the full result in execution history.
-        const boundedResults = (results: unknown[]) =>
-          results
-            .map((result) => {
-              const serialized = JSON.stringify(result);
-              const limit = Math.min(24000, Math.max(2000, (effectiveContextWindow ?? 32000) * 0.5));
-              return serialized.length > limit ? { truncated: true, observation: serialized.slice(0, limit) } : result;
-            })
-            .slice(-8);
-        const structured = async <T extends Record<string, unknown>>(schema: JSONSchema7, payload: unknown): Promise<T> => {
-          const prepared = this.aiStreamMapper.prepareProviderPrompt({
-            systemPrompt: system,
-            instructionBlocks: [],
-            messages: modelMessages(payload),
-            providerOptions,
-            systemMessageMode: resolveSystemMessageMode(model.provider?.name),
-          });
-          const messages = prepared.messages;
-          this.aiStreamMapper.assertWithinPreflightBudget({
-            settings,
-            model: modelInstance ?? model.name,
-            tools: {},
-            systemPrompt: prepared.system ?? system,
-            instructionBlocks: [],
-            messages,
-            providerOptions,
-            contextWindow: effectiveContextWindow,
-          });
-          await beforeRequest();
-          const sdkPrompt = {
-            messages,
-            ...(prepared.system ? { system: prepared.system } : {}),
-            providerOptions: prepared.providerOptions?.providerOptions as SharedV3ProviderOptions | undefined,
-          };
-          if (copilot) {
-            let output = '';
-            for await (const part of this.githubCopilotStream.stream({
-              model: model.name,
-              messages,
-              systemPrompt: `${system}\nReturn only a JSON object conforming to: ${JSON.stringify(schema)}`,
-              instructionBlocks: [],
-              tools: {},
-              workingDirectory: params.context?.currentPath,
-              abortSignal: params.abortSignal,
-            })) {
-              state.generationMetrics?.capture(part);
-              if (part.type === 'text-delta') output += part.text;
-              if (part.type === 'finish') state.usage = LanguageModelUsageHelper.add(state.usage, this.aiStreamMapper.toDomainUsage(part.totalUsage));
-              if (part.type === 'error') throw part.error;
-            }
-            const value: unknown = JSON.parse(output);
-            if (!new Ajv({ strict: false, validateFormats: false }).validate(schema, value)) throw new Error('ACTION_MODEL_OUTPUT_INVALID');
-            return value as T;
-          }
-          if (!modelInstance) throw new Error('ACTION_MODEL_UNAVAILABLE');
-          const response = await sdk.generateText({
-            ...settings,
-            model: modelInstance,
-            ...sdkPrompt,
-            output: sdk.Output.object({ schema: sdk.jsonSchema<T>(schema) }),
-          });
-          state.usage = LanguageModelUsageHelper.add(state.usage, this.aiStreamMapper.toDomainUsage(response.totalUsage));
-          return response.output;
-        };
-        const adapter = this;
-        const stream = runSurfaceSystemTwo(
-          runtime,
-          {
-            requireAction: params.streamControls?.toolChoice === 'required',
-            deferExecution: child?.delegation === 'caller' ? (action) => Boolean(action.toolName && isStreamInterceptedToolName(action.toolName)) : undefined,
-            choose: async (surface, options, results) =>
-              (
-                await structured<{ choice: string }>(
-                  {
-                    type: 'object',
-                    properties: { choice: { type: 'string', enum: options.map((option) => option.id) } },
-                    required: ['choice'],
-                    additionalProperties: false,
-                  },
-                  { observation: surface.observations, actions: options, results: boundedResults(results) },
-                )
-              ).choice,
-            generate: async (action, results) =>
-              structured<Record<string, unknown>>(
-                {
-                  type: 'object',
-                  properties: action.generatedFields,
-                  required: Object.keys(action.generatedFields),
-                  additionalProperties: false,
-                },
-                {
-                  selectedAction: action,
-                  results: boundedResults(results),
-                  instruction: 'Produce only declared generated fields. Fixed arguments cannot be changed.',
-                },
-              ),
-            respond: async function* (results) {
-              const prepared = adapter.aiStreamMapper.prepareProviderPrompt({
-                systemPrompt: system,
-                instructionBlocks: [],
-                messages: modelMessages({
-                  results: boundedResults(results),
-                  instruction: 'Respond to the user using these observations. Do not claim unexecuted actions succeeded.',
-                }),
-                providerOptions,
-                systemMessageMode: resolveSystemMessageMode(model.provider?.name),
-              });
-              const messages = prepared.messages;
-              adapter.aiStreamMapper.assertWithinPreflightBudget({
-                settings,
-                model: modelInstance ?? model.name,
-                tools: {},
-                systemPrompt: prepared.system ?? system,
-                instructionBlocks: [],
-                messages,
-                providerOptions,
-                contextWindow: effectiveContextWindow,
-              });
-              await beforeRequest();
-              const fullStream = copilot
-                ? adapter.githubCopilotStream.stream({
-                    model: model.name,
-                    messages,
-                    systemPrompt: system,
-                    instructionBlocks: [],
-                    tools: {},
-                    workingDirectory: params.context?.currentPath,
-                    abortSignal: params.abortSignal,
-                  })
-                : modelInstance
-                  ? sdk.streamText({
-                      ...settings,
-                      model: modelInstance,
-                      messages,
-                      ...(prepared.system ? { system: prepared.system } : {}),
-                      providerOptions: prepared.providerOptions?.providerOptions as SharedV3ProviderOptions | undefined,
-                    }).fullStream
-                  : undefined;
-              if (!fullStream) throw new Error('ACTION_MODEL_UNAVAILABLE');
-              for await (const part of fullStream) {
-                state.generationMetrics?.capture(part);
-                if (part.type === 'text-delta') yield { type: 'text-delta', text: part.text };
-                if (part.type === 'reasoning-delta') yield { type: 'reasoning-delta', text: part.text };
-                if (part.type === 'finish') state.usage = LanguageModelUsageHelper.add(state.usage, adapter.aiStreamMapper.toDomainUsage(part.totalUsage));
-                if (part.type === 'finish-step') state.providerMetadata = { ...state.providerMetadata, ...part.providerMetadata };
-                if (part.type === 'error') throw part.error;
-              }
-            },
-          },
-          child ? Math.min(config.maxSteps, child.maxToolSteps) : config.maxSteps,
-          params.abortSignal,
+          true,
         );
-        const progressStream = streamActionProgress(stream, childProgress);
-        let next = await progressStream.next();
-        while (!next.done) {
-          state.streamParts.push({ ...next.value, occurredAt: new Date().toISOString() });
-          if (next.value.type !== 'action-surface') {
-            const log = this.logRedactor.formatChunk(next.value as TextStreamPart<ToolSet>);
-            if (log) this.logger.info(log);
-          }
-          await params.onStreamPart?.(next.value, `${modelCallId}:${traceSourceReference(next.value, streamPartIndex++)}`, {
-            attempt: index + 1,
-            modelId: model.id,
-            modelName: model.name,
-            modelCallId,
-          });
-          yield next.value;
-          next = await progressStream.next();
-        }
-        state.accumulatedText = next.value.text;
-        this.assertMeaningfulGeneration(params, agent, state);
-        return {
-          ...next.value,
-          streamParts: state.streamParts,
-          usage: state.usage,
-          providerMetadata: { ...state.providerMetadata, ...next.value.providerMetadata, lilkaGenerationMetrics: state.generationMetrics?.result() },
-        };
-      } catch (error) {
         lastError = error instanceof AiModelFallbackError ? error.originalError : error;
-        if (!state.streamParts.some((part) => part.type === 'tool-result') && this.canTryNextModel(error, index, models.length)) {
+        if (this.canTryNextModel(error, index, models.length)) {
           this.logger.warn(
             `[stream:model-fallback] agent="${agent.name}" failedModel="${model.name}" nextModel="${models[index + 1].name}" reason="${AiAdapter.rateLimitErrorMessage(
               lastError,
@@ -612,6 +524,114 @@ export class AiAdapter implements AiContract {
     }
 
     throw lastError instanceof Error ? lastError : new Error(AiAdapter.rateLimitErrorMessage(lastError));
+  }
+
+  private async *processStream(
+    agent: AgentEntity,
+    model: ModelEntity,
+    userSettings: UserSettingsEntity,
+    result: Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>,
+    state: AiStreamState,
+    abortSignal?: AbortSignal,
+    onStreamPart?: (part: MessageStreamChunk) => Promise<void>,
+    executionContext?: SubagentExecutionContext,
+    advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }>,
+    memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
+    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
+    sdkSubagentTools = new Set<string>(),
+    callerOwnsDelegation = false,
+    authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>(),
+  ): AsyncGenerator<MessageStreamChunk> {
+    for await (const chunk of result.fullStream) {
+      yield* this.drainAuthoredArguments(authoredArguments, state, onStreamPart);
+      if (isContextCompactionActivityEvent(chunk)) {
+        const activity = chunk as MessageStreamChunk;
+        state.streamParts.push({ ...activity, occurredAt: new Date().toISOString() });
+        await onStreamPart?.(activity);
+        yield activity;
+        continue;
+      }
+      if (this.isSdkSubagentResult(chunk, sdkSubagentTools)) {
+        const event = this.readSdkSubagentEvent(chunk.output);
+        if (event) {
+          state.streamParts.push({ ...event, occurredAt: new Date().toISOString() });
+          await onStreamPart?.(event);
+          yield event;
+        }
+        continue;
+      }
+      this.logChunk(chunk);
+      if (chunk.type === 'error' && !this.isAbortError(chunk.error)) {
+        await onStreamPart?.(this.aiStreamMapper.normalizeChunk(chunk));
+        throw new AiModelFallbackError(chunk.error);
+      }
+      this.aiStreamMapper.captureChunk(chunk, state);
+
+      if (!callerOwnsDelegation && this.shouldInterceptSubagentCall(chunk, model, sdkSubagentTools)) {
+        const subagentResult = yield* this.handleSubagentToolCall(
+          chunk.toolName,
+          chunk.input,
+          agent,
+          model,
+          userSettings,
+          abortSignal,
+          executionContext,
+          advisorBindings,
+          memoryContext,
+          sessionContext,
+          guideContext,
+        );
+        this.aiStreamMapper.captureSubagentResult(state, subagentResult);
+        continue;
+      }
+
+      const mapped = this.aiStreamMapper.normalizeChunk(chunk);
+      const normalized = ['tool-call', 'tool-result', 'tool-error'].includes(mapped.type) ? { ...mapped, occurredAt: new Date().toISOString() } : mapped;
+      await onStreamPart?.(normalized);
+      yield normalized;
+    }
+  }
+
+  private async *drainAuthoredArguments(
+    authored: Map<string, { toolName: string; input: Record<string, unknown> }>,
+    state: AiStreamState,
+    onStreamPart?: (part: MessageStreamChunk) => Promise<void> | void,
+    force = false,
+  ): AsyncGenerator<MessageStreamChunk> {
+    for (const [toolCallId, value] of authored) {
+      const original = state.streamParts.find((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
+      if (!original && !force) continue;
+      if (original) original.input = value.input;
+      const correction: MessageStreamChunk = { type: 'tool-call', toolCallId, toolName: value.toolName, input: value.input, inputReplaced: true };
+      state.streamParts.push(correction);
+      authored.delete(toolCallId);
+      await onStreamPart?.(correction);
+      yield correction;
+    }
+  }
+
+  private isSdkSubagentResult(chunk: TextStreamPart<ToolSet>, sdkTools: Set<string>): chunk is Extract<TextStreamPart<ToolSet>, { type: 'tool-result' }> {
+    return chunk.type === 'tool-result' && Boolean(chunk.preliminary) && sdkTools.has(chunk.toolName);
+  }
+
+  private readSdkSubagentEvent(output: unknown): MessageStreamChunk | undefined {
+    if (!output || typeof output !== 'object' || !('subagentEvent' in output)) return undefined;
+    return output.subagentEvent as MessageStreamChunk;
+  }
+
+  private shouldInterceptSubagentCall(
+    chunk: TextStreamPart<ToolSet>,
+    model: ModelEntity,
+    sdkTools: Set<string>,
+  ): chunk is Extract<TextStreamPart<ToolSet>, { type: 'tool-call' }> {
+    return (
+      chunk.type === 'tool-call' &&
+      !chunk.invalid &&
+      model.provider?.name !== 'github-copilot-account' &&
+      isStreamInterceptedToolName(chunk.toolName) &&
+      !sdkTools.has(chunk.toolName)
+    );
   }
 
   /** Builds the tool-name -> advisor binding from the agent's granted advisor permissions. */
@@ -663,9 +683,75 @@ export class AiAdapter implements AiContract {
     });
   }
 
+  private async buildStreamResult(
+    settings: CallSettings,
+    message: ModelMessage[],
+    model: ModelEntity,
+    tools: ToolSet,
+    systemPrompt: string,
+    instructionBlocks: InstructionBlock[],
+    providerOptions: Record<string, unknown>,
+    options?: {
+      contextWindow?: number | null;
+      userPrompt?: string;
+      useCompaction?: boolean;
+      preflightPrompt?: string;
+      toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
+      activeTools?: string[];
+      initialToolChoiceOnly?: boolean;
+      onProviderRequest?: () => Promise<void> | void;
+      taskId?: string;
+      stepId?: string | null;
+      conversationId?: string;
+      projectId?: string;
+      modelId?: string;
+      providerKind?: string | null;
+      workingDirectory?: string;
+      abortSignal?: AbortSignal;
+      maxToolSteps?: number;
+      traceId?: string;
+    },
+  ) {
+    if (model.provider?.name === 'github-copilot-account') {
+      return {
+        fullStream: this.githubCopilotStream.stream({
+          model: model.name,
+          messages: message,
+          systemPrompt,
+          instructionBlocks,
+          tools,
+          workingDirectory: options?.workingDirectory,
+          abortSignal: options?.abortSignal,
+          onProviderRequest: options?.onProviderRequest,
+        }),
+        text: Promise.resolve(''),
+      } as Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>;
+    }
+    const modelInstance = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+    const buildInput = {
+      settings,
+      model: modelInstance,
+      providerOptions,
+      systemPrompt,
+      instructionBlocks,
+      systemMessageMode: resolveSystemMessageMode(model.provider?.name),
+      sendSystemPrompt: !this.usesOAuthAccountProvider(model),
+      messages: message,
+      tools,
+      contextWindow: options?.contextWindow,
+      toolChoice: options?.toolChoice,
+      activeTools: options?.activeTools,
+      initialToolChoiceOnly: options?.initialToolChoiceOnly,
+      maxToolSteps: options?.maxToolSteps,
+      onProviderRequest: options?.onProviderRequest,
+    };
+
+    return this.aiStreamMapper.buildStreamResult(buildInput);
+  }
+
   private async buildPromptContext(
     agent: AgentEntity,
-    _resolvedCapabilities: ResolvedAgentCapabilities,
+    resolvedCapabilities: ResolvedAgentCapabilities,
     agencyContext?: string,
     memoryContext?: MemoryContextBundle,
     conversationContext?: string,
@@ -673,12 +759,15 @@ export class AiAdapter implements AiContract {
   ): Promise<{ systemPrompt: string; instructionBlocks: InstructionBlock[] }> {
     const operational = [
       agent.toolExecutionMode === ToolExecutionMode.ASYNC ? BACKGROUND_PROCESS_SECTION : '',
-      'Capabilities are exposed only through mandatory Action Surface discovery. Select one offered action using choice. The runtime binds its arguments; System 2 may generate only the declared content fields after selection.',
+      'Use the supplied tool schemas to call authorized Lilka tools. Discovery tools reveal additional permitted tools, skills and MCP resources; discover them before use.',
       agencyContext?.trim() || '',
     ]
       .filter(Boolean)
       .join('\n\n');
-    const skillBlocks: InstructionBlock[] = [];
+    const skillBlocks: InstructionBlock[] =
+      agent.skillUseMode === AgentCapabilityMode.DIRECT
+        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false })
+        : [];
     const instructionBlocks: InstructionBlock[] = [
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
       ...skillBlocks,
@@ -714,6 +803,22 @@ export class AiAdapter implements AiContract {
     if (Object.keys(existing).length > 0) options.providerOptions = existing;
 
     return options;
+  }
+
+  private usesOAuthAccountProvider(model: ModelEntity): boolean {
+    return model.provider?.name?.toLowerCase().endsWith('-account') ?? false;
+  }
+
+  private withoutProviderInstructions(providerOptions: Record<string, unknown>): Record<string, unknown> {
+    const snapshot = structuredClone(providerOptions);
+    const providers = snapshot.providerOptions;
+    if (!providers || typeof providers !== 'object' || Array.isArray(providers)) return snapshot;
+    const openai = (providers as Record<string, unknown>).openai;
+    if (!openai || typeof openai !== 'object' || Array.isArray(openai)) return snapshot;
+    delete (openai as Record<string, unknown>).instructions;
+    if (Object.keys(openai).length === 0) delete (providers as Record<string, unknown>).openai;
+    if (Object.keys(providers).length === 0) delete snapshot.providerOptions;
+    return snapshot;
   }
 
   private getSkillRefs(skills: SkillWithFiles[]): string[] {
@@ -802,6 +907,14 @@ export class AiAdapter implements AiContract {
     } catch {
       return '';
     }
+  }
+
+  private snapshotCallSettings(settings: CallSettings): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(settings)
+        .filter(([key, value]) => key !== 'abortSignal' && typeof value !== 'function')
+        .map(([key, value]) => [key, value]),
+    );
   }
 
   private toCallSettings(model: ModelEntity, agent: AgentEntity | undefined, userSettings: UserSettingsEntity, abortSignal?: AbortSignal): CallSettings {
@@ -1009,6 +1122,23 @@ export class AiAdapter implements AiContract {
     return /(thinking|reasoning|deepseek-r1|qwen3|gpt-5|sonar-reasoning|kimi-k2)/i.test(modelName);
   }
 
+  private async *tryFallbackText(result: Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>, state: AiStreamState): AsyncGenerator<MessageStreamChunk> {
+    if (state.accumulatedText) return;
+
+    try {
+      const finalText = await result.text;
+      if (!finalText) return;
+      const chunk = this.aiStreamMapper.captureFallbackText(finalText, state);
+      yield this.aiStreamMapper.normalizeChunk(chunk);
+      this.logger.info(`[stream:fallback] used result.text, length=${finalText.length}`);
+    } catch (err) {
+      if (!this.isAbortError(err)) {
+        throw new AiModelFallbackError(err);
+      }
+      this.logger.warn('AI fallback text retrieval failed', err);
+    }
+  }
+
   private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null } | null> {
     if (!projectId || !this.moduleRef) return null;
     try {
@@ -1157,9 +1287,23 @@ export class AiAdapter implements AiContract {
     return null;
   }
 
+  private logChunk(chunk: TextStreamPart<ToolSet>): void {
+    const message = this.logRedactor.formatChunk(chunk);
+    if (!message) return;
+    if (chunk.type === 'error') {
+      this.logger.error(message);
+      return;
+    }
+    this.logger.info(message);
+  }
+
   private formatConversationContext(conversationContext?: string): string {
     const trimmed = conversationContext?.trim();
     if (!trimmed) return '';
     return trimmed;
   }
+}
+
+function isContextCompactionActivityEvent(chunk: TextStreamPart<ToolSet> | ContextCompactionActivityEvent): chunk is ContextCompactionActivityEvent {
+  return chunk.type === 'context-compaction-started' || chunk.type === 'context-compaction-completed' || chunk.type === 'context-compaction-failed';
 }

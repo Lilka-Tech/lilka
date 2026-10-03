@@ -9,7 +9,7 @@ type Rpc = {
   result?: { tools?: Array<{ name: string; inputSchema: { properties: Record<string, unknown> } }>; content?: Array<{ text: string }>; capabilities?: unknown };
   error?: { message: string };
 };
-it('real MCP stdio refreshes contextual choices then accepts only declared generated fields after selection', async () => {
+it('real ACP MCP stdio lists and executes named authorized tools with validated arguments', async () => {
   const effects: Record<string, unknown>[] = [];
   const definition = {
     name: 'publish_note',
@@ -58,21 +58,15 @@ it('real MCP stdio refreshes contextual choices then accepts only declared gener
   };
   try {
     expect((await rpc('initialize')).result?.capabilities).toEqual({ tools: { listChanged: true } });
-    expect((await rpc('tools/list')).result?.tools?.map((tool) => tool.name)).toEqual(['choice']);
-    await rpc('tools/call', { name: 'choice', arguments: { choice: 'tools:search' } });
-    const discovered = (await rpc('tools/list')).result?.tools ?? [];
-    expect(JSON.stringify(discovered)).toContain('tools:execute:publish_note');
+    expect((await rpc('tools/list')).result?.tools?.map((tool) => tool.name)).toEqual(['publish_note']);
     expect((await rpc('tools/call', { name: 'publish_note', arguments: { service: 'secret', content: 'bad' } })).error).toBeDefined();
-    await rpc('tools/call', { name: 'choice', arguments: { choice: 'tools:execute:publish_note' } });
-    const generation = (await rpc('tools/list')).result?.tools ?? [];
-    expect(generation.map((tool) => tool.name)).toEqual(['provide_generated_fields']);
-    expect(generation[0]?.inputSchema.properties).toEqual({ content: { type: 'string' } });
+    expect((await rpc('tools/call', { name: 'choice', arguments: { choice: 'tools:search' } })).error).toBeDefined();
     expect(effects).toEqual([]);
-    const saved = await rpc('tools/call', { name: 'provide_generated_fields', arguments: { content: 'real stdio content' } });
+    const saved = await rpc('tools/call', { name: 'publish_note', arguments: { service: 'payments', content: 'real stdio content' } });
     expect(saved.error).toBeUndefined();
     expect(effects).toHaveLength(1);
     expect(effects[0]).toMatchObject({ service: 'payments', content: 'real stdio content' });
-    expect(notifications.filter((method) => method === 'notifications/tools/list_changed').length).toBeGreaterThanOrEqual(3);
+    expect((await rpc('tools/list')).result?.tools?.map((tool) => tool.name)).toEqual(['publish_note']);
   } finally {
     reader.close();
     child.kill();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { AgentMsgPart } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
-import { partitionExecutionParts, segmentExecutionParts } from '@/client/lilka/components/molecules/AgentMsg/ExecutionPresentation';
+import { coalesceActionSurfaceText, partitionExecutionParts, segmentExecutionParts } from '@/client/lilka/components/molecules/AgentMsg/ExecutionPresentation';
 
 const text = (value: string): AgentMsgPart => ({ type: 'text', text: value });
 const reasoning = (value = 'thinking'): AgentMsgPart => ({ type: 'reasoning', text: value });
@@ -57,5 +57,30 @@ describe('partitionExecutionParts', () => {
     const { activityParts, foregroundParts } = partitionExecutionParts(parts);
     expect(activityParts.map((part) => part.type)).toEqual(['tool-call']);
     expect(foregroundParts.map((part) => part.type)).toEqual(['text']);
+  });
+});
+
+describe('Action Surface text continuity', () => {
+  const surface = (): AgentMsgPart => ({
+    type: 'activity',
+    activity: { id: 'surface-1', kind: 'action-surface', status: 'done', payload: { phase: 'surface', at: '2026-10-03T00:00:00Z', detail: {} } },
+  });
+
+  it('joins exact text chunks across surface telemetry including whitespace and Markdown', () => {
+    const parts = coalesceActionSurfaceText([text('Olá! T'), surface(), text('udo **certo'), text(' '), surface(), text('sim**.')]);
+    expect(parts.filter((part) => part.type === 'text')).toEqual([text('Olá! Tudo **certo sim**.')]);
+    expect(parts.map((part) => part.type)).toEqual(['activity', 'activity', 'text']);
+  });
+
+  it('preserves genuine tool order and separates text from different agents', () => {
+    const parts = coalesceActionSurfaceText([text('Before'), surface(), tool('read_file'), text('After'), { ...text('Other'), agentName: 'Other' }]);
+    expect(parts.map((part) => part.type)).toEqual(['activity', 'text', 'tool-call', 'text', 'text']);
+    expect(parts.filter((part) => part.type === 'text').map((part) => part.text)).toEqual(['Before', 'After', 'Other']);
+  });
+
+  it('keeps failed surface events visible in their original position', () => {
+    const failure = surface();
+    if (failure.type === 'activity') failure.activity.status = 'error';
+    expect(coalesceActionSurfaceText([text('Before'), failure, text('After')])).toEqual([text('Before'), failure, text('After')]);
   });
 });

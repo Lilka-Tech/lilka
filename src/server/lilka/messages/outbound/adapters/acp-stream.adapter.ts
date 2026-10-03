@@ -40,18 +40,13 @@ import { FileValidationService } from '@/server/shared/modules/filesystem/file-v
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
-import type {
-  AssistantGenerationResult,
-  AttachedSkillMetadata,
-  DomainToolSet,
-  MessageStreamChunk,
-  StoredStreamPart,
-} from '@/server/shared/types/message-generation.type';
+import type { AssistantGenerationResult, DomainToolSet, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import { AcpUserPromptCoordinator } from '../../domain/services/acp-user-prompt-coordinator.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import {
   guideInstructionBlocks,
@@ -381,17 +376,17 @@ export class AcpStreamAdapter {
           project: activeProject,
           hasWorkspace: Boolean(params.workspaceCwd ?? connection.requestContext.workspaceCwd),
           workspacePath: params.workspaceCwd ?? connection.requestContext.workspaceCwd,
-          toolNames: [],
-          toolMode: connection.workspaceBridge?.toolCount ? 'progressive' : 'none',
+          toolNames: connection.workspaceBridge?.toolNames ?? [],
+          toolMode: connection.workspaceBridge?.toolCount ? 'direct' : 'none',
           nativeCapabilities: [
             ...(connection.requestContext.clientCapabilities.fs?.readTextFile ? ['fs/read_text_file'] : []),
             ...(connection.requestContext.clientCapabilities.fs?.writeTextFile ? ['fs/write_text_file'] : []),
             ...(connection.requestContext.clientCapabilities.terminal ? ['terminal'] : []),
           ],
-          skillNames: [],
-          skillMode: skills.length ? AgentCapabilityMode.DISCOVERY : 'none',
-          mcpNames: [],
-          mcpMode: connection.mcpServerNames.length ? 'progressive' : 'none',
+          skillNames: skills.map((skill) => skill.name),
+          skillMode: skills.length ? agent.skillUseMode : 'none',
+          mcpNames: connection.mcpServerNames,
+          mcpMode: connection.mcpServerNames.length ? 'direct' : 'none',
           hasKnowledge: Boolean(knowledgeContext.trim()),
           hasUserMemory: Boolean(memoryContext.userMemory),
           hasProjectMemory: Boolean(memoryContext.projectMemory),
@@ -1863,7 +1858,7 @@ export class AcpStreamAdapter {
   }
 
   /**
-   * Creates the bounded Action Surface transport for authorized tools, MCPs and skills.
+   * Exposes authorized Lilka tools and discovery proxies as a session MCP transport.
    * Live tool resolution rechecks permissions before discovery and execution.
    */
   private async createWorkspaceBridge(
@@ -1907,17 +1902,10 @@ export class AcpStreamAdapter {
     if (activeProjectId) permittedToolNames.push('list_guides', 'search_guides', 'read_guide');
 
     const initialCapabilities = await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID | undefined);
-    const attachedSkills: AttachedSkillMetadata[] = (initialCapabilities?.skills ?? suppliedSkills).map((skill) => ({
-      id: skill.id,
-      name: skill.name,
-      description: skill.description,
-      files: skill.files?.map((file) => ({ path: file.path, content: file.content })),
-    }));
     const availableCount =
       permittedToolNames.length +
       (initialCapabilities?.skills.length ?? suppliedSkills.length) +
       (initialCapabilities?.toolPermissions ?? toolPermissions).filter((permission) => permission.kind === ToolCallPermissionKind.MCP).length;
-    if (availableCount === 0) return null;
     const resolveTools = this.toolSetBuilder
       ? async (): Promise<DomainToolSet> => {
           const live = await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID | undefined);
@@ -1927,9 +1915,9 @@ export class AcpStreamAdapter {
           );
           const skills = allowed ? [] : (live?.skills ?? suppliedSkills);
           const tools = await this.toolSetBuilder!.buildToolSet(permissions, {
-            toolUseMode: AgentCapabilityMode.DIRECT,
-            skillUseMode: AgentCapabilityMode.DIRECT,
-            mcpUseMode: AgentCapabilityMode.DISCOVERY,
+            toolUseMode: agent.toolUseMode ?? AgentCapabilityMode.DIRECT,
+            skillUseMode: agent.skillUseMode ?? AgentCapabilityMode.DIRECT,
+            mcpUseMode: agent.mcpUseMode ?? AgentCapabilityMode.DIRECT,
             agentId: agent.id,
             projectId: activeProjectId,
             workspaceCwd: workspaceRoot,
@@ -1950,6 +1938,9 @@ export class AcpStreamAdapter {
 
     const onExecuteStart = generationRunId ? () => this.streamIdlePauseTracker.enter(generationRunId) : undefined;
     const onExecuteEnd = generationRunId ? () => this.streamIdlePauseTracker.exit(generationRunId) : undefined;
+
+    const initialToolNames = resolveTools ? Object.keys(await resolveTools()) : undefined;
+    if (initialToolNames ? initialToolNames.length === 0 : availableCount === 0) return null;
 
     return new AcpWorkspaceBridge(
       permittedToolNames,
@@ -1975,11 +1966,9 @@ export class AcpStreamAdapter {
       {
         workspaceRoot,
         objective,
-        config: agent.actionSurface,
         resolveTools,
-        availableCount,
-        attachedSkills,
-        onTrace: (payload) => enqueueToolInput?.({ type: 'action-surface', eventId: randomUUID(), payload }),
+        availableCount: initialToolNames?.length ?? availableCount,
+        initialToolNames,
       },
     );
   }
@@ -2004,7 +1993,7 @@ export class AcpStreamAdapter {
         ? 'Agency orchestration\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.'
         : '',
       hasWorkspaceMcp
-        ? 'Action Surface (lilka-workspace MCP)\nDiscovery is mandatory. Select only the offered choice action. Generate only declared content fields after choosing an action. Lilka does not expose native filesystem, terminal or raw MCP capabilities. External ACP-owned capabilities remain controlled by the ACP provider.'
+        ? 'Lilka capabilities (lilka-workspace MCP)\nThe Lilka workspace MCP supplies authorized tools, filesystem, terminal, skill and MCP discovery capabilities according to agent permissions. Call its named tools with their declared schemas. ACP provider-owned tools may also be available independently; do not infer their absence from Lilka attachments.'
         : '',
     ]
       .filter(Boolean)
@@ -2014,6 +2003,9 @@ export class AcpStreamAdapter {
     return [
       ...(agent.systemPrompt?.trim() ? [{ source: 'agent' as const, content: agent.systemPrompt.trim() }] : []),
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
+      ...(agent.skillUseMode === AgentCapabilityMode.DIRECT
+        ? buildDirectSkillInstructionBlocks(skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false })
+        : []),
       ...memoryInstructionBlocks(memoryContext),
       ...guideInstructionBlocks(guideContext),
       ...(() => {

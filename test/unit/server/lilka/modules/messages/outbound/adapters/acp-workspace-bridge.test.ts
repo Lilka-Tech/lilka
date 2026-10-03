@@ -43,93 +43,53 @@ const create = async (
   };
   return { bridge, config, env, call, tools };
 };
-describe('ACP workspace Action Surface transport', () => {
-  it('opens a session-authenticated MCP transport and exposes choice instead of raw tools', async () => {
+describe('ACP workspace direct tools', () => {
+  it('lists actual named tools and rejects unauthenticated discovery', async () => {
     const fixture = await create();
-    expect(fixture.config.name).toBe('lilka-workspace');
-    const tools = await fixture.tools();
-    expect(tools.map((tool: any) => tool.name)).toEqual(['choice']);
-    expect(tools[0].inputSchema.properties.choice.enum).toContain('tools:search');
+    expect((await fixture.tools()).map((tool: any) => tool.name)).toEqual(['status']);
+    expect((await fetch(`${fixture.env.LILKA_WORKSPACE_URL}/tools`)).status).toBe(401);
   });
-  it('requires discovery then executes only an offered action', async () => {
-    let effects = 0;
-    const fixture = await create(undefined, async () => {
-      effects++;
+  it('executes the named tool and binds authoritative project context', async () => {
+    let args: any;
+    const fixture = await create(undefined, async (input) => {
+      args = input;
       return 'healthy';
     });
-    const skipped = await fixture.call('choice', { choice: 'tools:execute:status' });
-    expect(skipped.status).toBe(400);
+    const result = await fixture.call('status', { __activeProjectId: 'foreign' });
+    expect(result.status).toBe(200);
+    expect(result.body.result).toBe('healthy');
+    expect(args.__activeProjectId).toBe('project-1');
+  });
+  it('rejects tools outside the permission inventory', async () => {
+    let effects = 0;
+    const fixture = await create(undefined, async () => effects++);
+    expect((await fixture.call('invented', {})).status).toBe(400);
+    expect((await fixture.call('choice', { choice: 'tools:search' })).status).toBe(400);
     expect(effects).toBe(0);
-    await fixture.call('choice', { choice: 'tools:search' });
-    const result = await fixture.call('choice', { choice: 'tools:execute:status' });
-    expect(result.body.result.outcome.result).toBe('healthy');
+  });
+  it('validates direct tool arguments before executing', async () => {
+    let effects = 0;
+    const fixture = await create(
+      { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+      async () => effects++,
+    );
+    expect((await fixture.call('status', { text: 3 })).status).toBe(400);
+    expect(effects).toBe(0);
+    expect((await fixture.call('status', { text: 'valid' })).status).toBe(200);
     expect(effects).toBe(1);
   });
-  it('rejects direct tool names and arbitrary arguments', async () => {
-    let effects = 0;
-    const fixture = await create(undefined, async () => {
-      effects++;
-      return 'ok';
-    });
-    expect((await fixture.call('status', { path: '/secret' })).status).toBe(400);
-    expect(effects).toBe(0);
-  });
-  it('materializes a target and accepts only generated content after choice', async () => {
-    const calls: Record<string, unknown>[] = [];
-    const fixture = await create(
-      {
-        type: 'object',
-        properties: { target: { type: 'string', const: 'staging' }, content: { type: 'string' } },
-        required: ['target', 'content'],
-        additionalProperties: false,
-      },
-      async (args) => {
-        calls.push(args);
-        return 'saved';
-      },
-    );
-    await fixture.call('choice', { choice: 'tools:search' });
-    const selected = await fixture.call('choice', { choice: 'tools:execute:status' });
-    expect(selected.body.result.generationRequired).toBe(true);
-    expect(calls).toHaveLength(0);
-    expect((await fixture.tools()).map((tool: any) => tool.name)).toEqual(['provide_generated_fields']);
-    expect((await fixture.call('choice', { choice: 'tools:search' })).status).toBe(400);
-    const result = await fixture.call('provide_generated_fields', { content: 'approved content' });
-    expect(result.body.result.outcome.success).toBe(true);
-    expect(calls[0]).toMatchObject({
-      target: 'staging',
-      content: 'approved content',
-      __activeProjectId: 'project-1',
-      __activeAgentId: 'agent-1',
-      __generationRunId: 'run-1',
-    });
-  });
-  it('rechecks server authorization before a dispatched effect', async () => {
+  it('rechecks authorization before the effect', async () => {
     let effects = 0;
     const fixture = await create(
       undefined,
-      async () => {
-        effects++;
-      },
+      async () => effects++,
       async () => {
         throw new Error('Permission revoked');
       },
     );
-    await fixture.call('choice', { choice: 'tools:search' });
-    const result = await fixture.call('choice', { choice: 'tools:execute:status' });
-    expect(result.body.result.outcome.success).toBe(false);
-    expect(result.body.result.outcome.error).toContain('Permission revoked');
+    const result = await fixture.call('status', {});
+    expect(result.status).toBe(400);
+    expect(result.body.error).toContain('Permission revoked');
     expect(effects).toBe(0);
-  });
-  it('rejects requests without the session token', async () => {
-    const fixture = await create();
-    expect((await fetch(`${fixture.env.LILKA_WORKSPACE_URL}/tools`)).status).toBe(401);
-  });
-  it('refreshes discovery when a new user objective starts', async () => {
-    const fixture = await create();
-    await fixture.call('choice', { choice: 'tools:search' });
-    fixture.bridge.setObjective('New objective');
-    const tools = await fixture.tools();
-    expect(tools[0].inputSchema.properties.choice.enum).toContain('tools:search');
   });
 });

@@ -416,3 +416,33 @@ it('explains missing approval instead of trusting a legacy ready flag', async ()
     reasonCode: 'CUSTOM_TOOL_APPROVAL_REQUIRED',
   });
 });
+
+it('adds Action Surface metadata only to System 1 catalog entries', async () => {
+  const systemOne = await makeService({ model: { id: 'choice-model', interactionKind: 'choice' } as never }).query({ agentId: AGENT_ID });
+  expect(systemOne.find((item) => item.name === 'read_file')?.actionSurface).toBeDefined();
+  for (const type of [AgentType.INTERNAL, AgentType.ACP]) {
+    const systemTwo = await makeService({ type, model: { id: 'generation-model', interactionKind: 'generative' } as never }).query({ agentId: AGENT_ID });
+    expect(systemTwo.every((item) => !item.actionSurface)).toBe(true);
+    expect(systemTwo.find((item) => item.name === 'read_file')).toMatchObject({ selectable: true, selected: true, effective: true });
+  }
+});
+
+it('reports ACP automatic discovery proxies and async helpers using their runtime modes', async () => {
+  const catalog = await makeService({ type: AgentType.ACP, toolUseMode: AgentCapabilityMode.DISCOVERY, toolExecutionMode: ToolExecutionMode.ASYNC }).query({
+    agentId: AGENT_ID,
+  });
+  expect(catalog.find((item) => item.name === 'read_file')).toMatchObject({ selectable: true, selected: true, effective: false });
+  expect(catalog.find((item) => item.name === 'search_tools')).toMatchObject({ selectable: false, automatic: true, effective: true, protocolEffect: 'mcp' });
+  expect(catalog.find((item) => item.name === 'check_process')).toMatchObject({ selectable: false, automatic: true, effective: true, protocolEffect: 'mcp' });
+});
+
+it('does not apply Action Surface metadata when a model queue contains an ACP fallback', async () => {
+  const result = await makeService({
+    model: { interactionKind: 'choice' } as never,
+    executionSequence: [
+      { type: 'model', id: 'choice' },
+      { type: 'acp', id: 'external' },
+    ] as never,
+  }).query({ agentId: AGENT_ID });
+  expect(result.every((tool) => tool.actionSurface === undefined)).toBe(true);
+});

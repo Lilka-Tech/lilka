@@ -2,7 +2,7 @@
 
 ## Contrato e ciclo
 
-O runtime observa o ambiente e materializa um conjunto contextual, limitado e executável de ações. O único primitive de decisão é `choice`. O modelo nunca recebe o catálogo completo de tools nem produz uma chamada de tool arbitrária.
+Para agentes System 1, o runtime observa o ambiente e materializa um conjunto contextual, limitado e executável de ações. O único primitive de decisão é `choice`. O modelo nunca recebe o catálogo completo de tools nem produz uma chamada de tool arbitrária.
 
 ```
 observe → discover → Action Surface → choice → generate (se necessário) → execute → observe
@@ -32,11 +32,11 @@ Integrações de domínio (Datadog, GitHub, etc.) entram como **plugins de Actio
 
 ## Engines, agents e transporte
 
-System 1 mantém seu engine exclusivamente `choice`. Sem gerador configurado, usa apenas candidates sem campos geráveis, inclusive no preset configurável. Navega, executa, observa e escolhe explicitamente um resultado para entregar. System 2 escolhe na mesma surface e só então gera os campos declarados; argumentos fixos nunca podem ser sobrescritos. Nenhum dos dois utiliza score, booleano ou chamada livre de tools como decisão concorrente.
+System 1 mantém seu engine exclusivamente `choice`. Sem gerador configurado, usa apenas candidates sem campos geráveis, inclusive no preset configurável. Navega, executa, observa e escolhe explicitamente um resultado para entregar. System 2 usa ferramentas nomeadas e seus schemas pelo stream generativo normal, respeitando os modos direto e descoberta do agente. Action Surface não controla System 2 nem ACP. Na geração delegada solicitada por System 1, somente os campos declarados são gerados; argumentos fixos nunca podem ser sobrescritos.
 
 Advisors e subagents usam o mesmo runtime, com snapshots de skills autorizados, permissões atualizadas, limites de profundidade/passos/tokens e a raiz do workspace herdada explicitamente. Hooks e executores existentes continuam responsáveis pelos efeitos, preservando identidade de chamadas e resultados.
 
-ACP transporta capabilities fornecidas pelo Lilka como `choice`; uma ação selecionada pode expor temporariamente `provide_generated_fields`, que apenas preenche seu conteúdo. Native filesystem/terminal e MCPs brutos não são fornecidos pelo Lilka. Capacidades internas de um engine ACP externo continuam sob controle desse engine: Lilka não pode garantir seu primitive de decisão interno. Rotas de agência são descobertas conforme o workflow autorizado.
+ACP recebe capabilities autorizadas pelo MCP `lilka-workspace`, com nomes e schemas reais, e rotas de agência pelo MCP `lilka-orchestration`. Filesystem e terminal usam o protocolo nativo quando suportado, evitando duplicação no bridge. Descoberta de ferramentas, MCPs e skills segue os modos configurados e as permissões do agente. O provider ACP também pode oferecer ferramentas próprias, independentes desse inventário; ausência de anexos Lilka não implica ausência dessas ferramentas.
 
 ## Gerador System 2 opcional para System 1
 
@@ -46,7 +46,7 @@ A geração não recebe tools nem pode escolher outro executor, target ou argume
 
 Na UI, **Agent Runtime → Optional System 2 generator → Default generation model** configura ou remove o modelo. Somente modelos explicitamente generativos aparecem no seletor. A disponibilidade muda visivelmente entre `choice` e `choice + delegated generate`; o catálogo de capabilities e seu tooltip refletem essa disponibilidade. Runtime também mostra providers, limites, discovery obrigatório e o ciclo de execução. As páginas MCP/Skills explicam seu papel no progressive disclosure. A inspeção da mensagem permite abrir o trace persistido de geração após recarregar a conversa.
 
-Esse gerador padrão é independente do transporte ACP. O MCP interno entregue ao ACP oferece somente `choice` e, para a ação já selecionada, `provide_generated_fields` com schema restrito. Os argumentos não são uma nova decisão nem uma chamada livre de tool. MCPs externos autorizados passam por discovery lazy e pelo mesmo runtime; suas tools não são entregues diretamente ao engine ACP. Filesystem e terminal nativos fornecidos pelo Lilka permanecem desabilitados. Capabilities próprias do processo ACP externo permanecem sob responsabilidade desse processo, limitação explicitada no editor.
+Esse gerador padrão é exclusivo da seleção feita pelo System 1 e independente do transporte ACP. ACP e System 2 recebem suas ferramentas normais. A UI mostra classificações de Action Surface apenas para System 1, em uma linha secundária que preserva o nome completo de cada ferramenta.
 
 ## Configuração e migração
 
@@ -54,7 +54,7 @@ Agent Runtime permite habilitar providers e configurar `maxActions` (4–128), `
 
 `agent.actionSurface` é validado pela API e persistido em SQLite; duplicação, snapshots de projetos e importação/exportação portátil preservam a configuração. Migrações são idempotentes. Somente presets históricos exatos são atualizados automaticamente; grafos personalizados são preservados. Grafos legados com score/booleano, chamadas fixas ou argumentos manuais exigem restauração explícita do preset compatível, indicada no editor.
 
-As fases observation, discovery, surface, choice, generate, execution e result chegam pelo stream existente e são persistidas. A inspeção recolhida por padrão apresenta os payloads com a proteção de segredos já usada na UI. Calls/results preservam a correlação original e continuam interoperando com tasks, advisors e subagents.
+No System 1, as fases observation, discovery, surface, choice, generate, execution e result chegam pelo stream existente e são persistidas. Telemetria de Action Surface fica na atividade recolhida e não divide palavras nem blocos Markdown da resposta. A inspeção recolhida por padrão apresenta os payloads com a proteção de segredos já usada na UI. Calls/results preservam a correlação original e continuam interoperando com tasks, advisors e subagents.
 
 ## Validação
 

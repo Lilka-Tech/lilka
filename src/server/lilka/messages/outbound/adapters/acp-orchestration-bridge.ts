@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { ActionSurfaceConfig, ActionSurfaceTraceEvent } from '@/server/shared/types/action-surface';
-import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
-import { createActionSurfaceRuntime } from '../../domain/action-surface/action-provider-registry';
 import { buildSendTaskRouteCatalog, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
-import { AcpActionSurfaceSession } from './acp-action-surface-session';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpOrchestrationIntent, AcpOrchestrationSession } from './acp-orchestration.types';
 
@@ -29,7 +26,6 @@ export class AcpOrchestrationBridge {
   private readonly token = randomUUID();
   private readonly intents: RecordedAcpOrchestrationIntent[] = [];
   private server: Server | null = null;
-  private readonly actionSession: AcpActionSurfaceSession;
 
   constructor(
     private readonly session: AcpOrchestrationSession,
@@ -39,34 +35,7 @@ export class AcpOrchestrationBridge {
       onTrace?: (event: ActionSurfaceTraceEvent) => void | Promise<void>;
       config?: Partial<ActionSurfaceConfig> | null;
     },
-  ) {
-    const runtime = createActionSurfaceRuntime({
-      system: 'system2',
-      orchestrationSession: session,
-      userMessages: ['Coordinate the current task'],
-      config: { ...hooks?.config, enabledProviders: ['orchestration'] },
-      resolveTools: async () =>
-        Object.fromEntries(
-          ['send_task', 'post_task_comment', 'list_task_comments'].map((toolName) => [
-            toolName,
-            {
-              inputSchema: { type: 'object' },
-              execute: async (input: Record<string, unknown>) => {
-                this.hooks?.onExecuteStart?.();
-                try {
-                  const recorded = await this.parseIntent({ toolName, input });
-                  this.intents.push(recorded);
-                  return recorded.result;
-                } finally {
-                  this.hooks?.onExecuteEnd?.();
-                }
-              },
-            },
-          ]),
-        ) as DomainToolSet,
-    });
-    this.actionSession = new AcpActionSurfaceSession(runtime, hooks?.onTrace, hooks?.config?.maxSteps);
-  }
+  ) {}
 
   async open(): Promise<AcpOrchestrationMcpConfig> {
     if (this.server) throw new Error('ACP orchestration bridge is already open');
@@ -110,7 +79,46 @@ export class AcpOrchestrationBridge {
     }
     try {
       if (request.method === 'GET' && request.url === '/tools') {
-        this.respond(response, 200, { tools: await this.actionSession.tools() });
+        this.respond(response, 200, {
+          tools: [
+            {
+              name: 'send_task',
+              description: 'Hand off work to an authorized route.',
+              inputSchema: {
+                type: 'object',
+                properties: {
+                  instruction: { type: 'string' },
+                  targetStepId: {
+                    type: 'string',
+                    enum: [...(this.session.allowedNextStepIds ?? []), this.session.finalStepId, this.session.failStepId].filter(Boolean),
+                  },
+                  label: { type: 'string' },
+                },
+                required: ['instruction', 'targetStepId'],
+                additionalProperties: false,
+              },
+            },
+            {
+              name: 'post_task_comment',
+              description: 'Post a comment on the current task.',
+              inputSchema: {
+                type: 'object',
+                properties: { body: { type: 'string' }, evidence: { type: 'array', items: { type: 'object' } } },
+                required: ['body'],
+                additionalProperties: false,
+              },
+            },
+            {
+              name: 'list_task_comments',
+              description: 'Read comments on the current task.',
+              inputSchema: {
+                type: 'object',
+                properties: { stepId: { type: 'string' }, attempt: { type: 'number' }, cursor: { type: 'string' }, limit: { type: 'number' } },
+                additionalProperties: false,
+              },
+            },
+          ],
+        });
         return;
       }
       if (request.method !== 'POST' || request.url !== '/intent') {
@@ -120,7 +128,15 @@ export class AcpOrchestrationBridge {
       const parsed = JSON.parse(await this.readBody(request)) as { name?: unknown; arguments?: unknown };
       if (typeof parsed.name !== 'string' || !parsed.arguments || typeof parsed.arguments !== 'object' || Array.isArray(parsed.arguments))
         throw new Error('ACTION_CHOICE_REQUIRED');
-      const result = await this.actionSession.submit(parsed.name, parsed.arguments as Record<string, unknown>);
+      this.hooks?.onExecuteStart?.();
+      let result: unknown;
+      try {
+        const recorded = await this.parseIntent({ toolName: parsed.name, input: parsed.arguments });
+        this.intents.push(recorded);
+        result = recorded.result;
+      } finally {
+        this.hooks?.onExecuteEnd?.();
+      }
       this.respond(response, 200, { accepted: true, result });
     } catch (error) {
       this.respond(response, 400, { error: error instanceof Error ? error.message : String(error) });

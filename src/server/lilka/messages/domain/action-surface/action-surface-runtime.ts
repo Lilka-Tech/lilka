@@ -21,7 +21,7 @@ export type ActionSurfaceRuntimeOptions = {
 };
 export class ActionSurfaceRuntime {
   readonly trace: ActionSurfaceTraceEvent[] = [];
-  private readonly config: ActionSurfaceConfig;
+  private readonly config: Required<Pick<ActionSurfaceConfig, 'providerTimeoutMs' | 'maxActions' | 'enabledProviders'>>;
   private readonly providers: ActionProvider[];
   private sourceActions = new Map<string, ActionCandidate>();
   private focusedProvider?: string;

@@ -45,7 +45,14 @@ export class CapabilityCatalogService {
   }): Promise<CapabilityCatalogItem[]> {
     const agent = await this.agents.findOne({
       where: { id: input.agentId as UUID },
-      relations: ['toolCallPermissions', 'toolCallPermissions.tool', 'toolCallPermissions.tool.group', 'toolCallPermissions.mcp', 'toolCallPermissions.skill'],
+      relations: [
+        'model',
+        'toolCallPermissions',
+        'toolCallPermissions.tool',
+        'toolCallPermissions.tool.group',
+        'toolCallPermissions.mcp',
+        'toolCallPermissions.skill',
+      ],
     });
     if (!agent) throw new NotFoundException(`Agent with id ${input.agentId} not found`);
     if (input.projectId && agent.scopeProjectId && agent.scopeProjectId !== input.projectId) {
@@ -61,7 +68,8 @@ export class CapabilityCatalogService {
     );
     const selectedSkills = (agent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.SKILL && permission.skill);
     const selectedMcps = (agent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.MCP && permission.mcp);
-    const isAcp = agent.type === AgentType.ACP;
+    const isAcp = agent.executionSequence?.length ? agent.executionSequence.some((entry) => entry.type === 'acp') : agent.type === AgentType.ACP;
+    const isSystemOne = !isAcp && agent.model?.interactionKind === 'choice';
     const toolMode = agent.toolUseMode ?? AgentCapabilityMode.DIRECT;
     const activeProjectId = input.projectId ?? agent.scopeProjectId ?? undefined;
 
@@ -76,21 +84,19 @@ export class CapabilityCatalogService {
       const selected = Boolean(entity && selectedToolIds.has(entity.id));
       const discoveryEffective =
         discovery && this.discoveryProxyEffective(definition.name, selectedToolIds.size, selectedSkills.length, selectedMcps.length, agent);
-      const effective = isAcp
-        ? selected && this.protocolEffect(definition, agent) !== 'ignored'
-        : background
-          ? agent.toolExecutionMode === ToolExecutionMode.ASYNC
-          : skill
-            ? selectedSkills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT && definition.name !== 'search_skills'
-            : discovery
-              ? discoveryEffective
-              : subagent
-                ? selected &&
-                  toolMode === AgentCapabilityMode.DIRECT &&
-                  isSubagentToolAvailable(definition.name, input.currentDepth === undefined ? undefined : input)
-                : instruction
-                  ? false
-                  : selected && toolMode === AgentCapabilityMode.DIRECT;
+      const effective = background
+        ? agent.toolExecutionMode === ToolExecutionMode.ASYNC
+        : skill
+          ? selectedSkills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT && definition.name !== 'search_skills'
+          : discovery
+            ? discoveryEffective
+            : subagent
+              ? selected &&
+                toolMode === AgentCapabilityMode.DIRECT &&
+                isSubagentToolAvailable(definition.name, input.currentDepth === undefined ? undefined : input)
+              : instruction
+                ? false
+                : selected && toolMode === AgentCapabilityMode.DIRECT;
       const origin: CapabilityCatalogOrigin = skill
         ? 'skill-runtime'
         : discovery || instruction
@@ -199,7 +205,7 @@ export class CapabilityCatalogService {
             reason: serverMessage('errors.tools.persistedMetadataForAttachedMcpConnectionAnd', [mcp.name]),
             permission: { kind: 'mcp', id: mcp.id },
             dynamicState: 'cached',
-            protocolEffect: isAcp ? 'ignored' : 'native-tool',
+            protocolEffect: isAcp ? 'mcp' : 'native-tool',
           }),
           owner: { type: 'mcp', id: mcp.id, name: mcp.name },
           scopes: ['agent', 'mcp'],
@@ -209,7 +215,9 @@ export class CapabilityCatalogService {
 
     await this.appendAdvisorItems(result, agent, activeProjectId, toolMode);
 
-    for (const item of result) item.actionSurface = capabilityActionProfile(item);
+    if (isSystemOne) {
+      for (const item of result) item.actionSurface = capabilityActionProfile(item);
+    }
     return result.sort((a, b) => a.group.name.localeCompare(b.group.name) || a.name.localeCompare(b.name));
   }
 

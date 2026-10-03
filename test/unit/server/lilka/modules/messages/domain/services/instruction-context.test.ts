@@ -92,3 +92,10 @@ describe('Lilka instruction context', () => {
     expect(projectInstructionsInstructionBlock('   ')).toBeNull();
   });
 });
+
+it('does not equate discovery or ACP-owned tools with no access or volunteer the environment', () => {
+  const block = lilkaExecutionInstructionBlock({ agentName: 'ACP', hasWorkspace: true, toolMode: 'progressive', mcpMode: 'progressive' });
+  expect(block.content).toContain('available through discovery; no resources loaded yet');
+  expect(block.content).toContain('An ACP provider may also supply its own tools independently');
+  expect(block.content).toContain('Do not describe the environment');
+});

@@ -255,6 +255,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   // new conversation, so their message and a "preparing" indicator appear with zero
   // delay — before the create round-trip and the ActiveChatPane mount complete.
   const [optimisticSend, setOptimisticSend] = useState<{ text: string; attachments: ChatComposerAttachment[]; agentId: string | null } | null>(null);
+  const [createdConversation, setCreatedConversation] = useState<ClientConversationListItem | null>(null);
   const setActiveConversationId = useConversationRouteSelection(setShellActiveConversationId);
   const handleManageAgent = useCallback(
     (agentId: string) => {
@@ -624,7 +625,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     if (isFetchingConversations) return;
     if (!activeConversationId) return;
 
-    if (conversations.find((c) => c.id === activeConversationId)) return;
+    if (conversations.find((c) => c.id === activeConversationId) || createdConversation?.id === activeConversationId) return;
 
     const rawConversation = projectScope
       ? projectScopedConversations.find((conversation) => conversation.id === activeConversationId)
@@ -646,6 +647,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   }, [
     activeConversationId,
     conversations,
+    createdConversation,
     globalConversations,
     isFetchingConversations,
     navigate,
@@ -655,7 +657,12 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     setIsDraftOpen,
   ]);
 
-  const active = isDraftOpen ? null : (conversations.find((c) => c.id === activeConversationId) ?? null);
+  useEffect(() => {
+    if (createdConversation && conversations.some((conversation) => conversation.id === createdConversation.id)) setCreatedConversation(null);
+  }, [conversations, createdConversation]);
+  const active = isDraftOpen
+    ? null
+    : (conversations.find((c) => c.id === activeConversationId) ?? (createdConversation?.id === activeConversationId ? createdConversation : null));
   const activeKind = active?.kind;
   const activeTargetId = active?.targetId;
 
@@ -708,6 +715,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           : {}),
       });
 
+      setCreatedConversation(next as unknown as ClientConversationListItem);
       setPendingInitialSend({
         conversationId: next.id,
         text,
@@ -904,17 +912,11 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     // While a brand-new conversation is being created/navigated, show the user's
     // message and a preparing indicator immediately (zero-delay feedback). This
     // stays until the real ActiveChatPane has mounted and taken over.
-    if (optimisticSend && (isDraftOpen || !active)) {
-      return (
-        <div className="flex-1 flex flex-col min-h-0">
-          <OptimisticSendingPane text={optimisticSend.text} attachmentCount={optimisticSend.attachments.length} />
-        </div>
-      );
-    }
-    if (isDraftOpen) {
+    if (isDraftOpen || (optimisticSend && !active)) {
       return (
         <div className="flex-1 flex flex-col min-h-0">
           <EmptyState
+            pendingSend={optimisticSend}
             onSend={async (text, attachments, target, command) => {
               // Show the user's message + a preparing indicator immediately, before
               // the create round-trip. Cleared once the real conversation pane mounts.
@@ -948,6 +950,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     if (active) {
       return (
         <ActiveChatPane
+          key={active.id}
           conversation={active}
           surfaceActive={isWorkspaceSurfaceActive}
           onToastInfo={showInfo}
@@ -1355,7 +1358,7 @@ const chatColumnStyle: CSSProperties = {
  * ActiveChatPane — agent conversations stream through `useConversationStream`.
  * Agency conversations render only the task execution panel (no chat composer).
  */
-function ActiveChatPane({
+export function ActiveChatPane({
   conversation,
   onToastInfo,
   onToastError,
@@ -1534,6 +1537,9 @@ function ActiveChatPane({
     [activeAgentId, agents, conversation.id, conversation.kind, onSelectedAgentChange, onToastError, updateConversation],
   );
 
+  // Keep the first prompt through parent consumption and slow history hydration.
+  const initialPromptRef = useRef(pendingInitialSend?.conversationId === conversation.id ? pendingInitialSend : null);
+  const initialPrompt = initialPromptRef.current?.conversationId === conversation.id ? initialPromptRef.current : null;
   const initialSendFiredRef = useRef<string | null>(null);
   useEffect(() => {
     // The conversation already exists (its id is in pendingInitialSend), so we
@@ -1650,7 +1656,19 @@ function ActiveChatPane({
       conversation={conversation}
       conversationTargetId={conversationTargetId}
       resolvedTargetName={resolvedTargetName}
-      messages={messages}
+      messages={
+        messages.length === 0 && initialPrompt
+          ? [
+              {
+                id: `pending-initial-${conversation.id}`,
+                role: MessageRole.USER,
+                content: [{ type: 'text', text: initialPrompt.text }],
+                attachments: initialPrompt.attachments,
+                createdAt: new Date(),
+              },
+            ]
+          : messages
+      }
       streaming={streaming}
       error={error}
       resend={resend}
@@ -1977,6 +1995,7 @@ function ActiveChatPaneWithChanges({
 }
 
 interface EmptyStateProps {
+  pendingSend?: { text: string; attachments: ChatComposerAttachment[] } | null;
   onSend: (text: string, attachments: ChatComposerAttachment[], target?: AgentAgencyPickerValue | null, command?: CommandInvocation) => void | Promise<void>;
   agents: ChatAgent[];
   selectedAgentId: string | null;
@@ -1995,7 +2014,8 @@ interface EmptyStateProps {
 }
 
 /** EmptyState — nova conversa com agente. Tasks de agência ficam na aba Agências. */
-function EmptyState({
+export function EmptyState({
+  pendingSend,
   onSend,
   agents,
   selectedAgentId,
@@ -2036,32 +2056,38 @@ function EmptyState({
         position: 'relative',
       }}
     >
-      <Reveal
-        as="div"
-        className={emptyStateClassName}
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <img
-          src={lilkaLogo}
-          alt="Lilka"
+      {pendingSend ? (
+        <OptimisticSendingPane text={pendingSend.text} attachmentCount={pendingSend.attachments.length} />
+      ) : (
+        <Reveal
+          as="div"
+          className={emptyStateClassName}
           style={{
-            width: 72,
-            height: 72,
-            borderRadius: 16,
-            boxShadow: 'var(--lk-sh-2)',
-            opacity: 0.9,
+            flex: 1,
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
-        />
-      </Reveal>
+        >
+          <img
+            src={lilkaLogo}
+            alt="Lilka"
+            style={{
+              width: 72,
+              height: 72,
+              borderRadius: 16,
+              boxShadow: 'var(--lk-sh-2)',
+              opacity: 0.9,
+            }}
+          />
+        </Reveal>
+      )}
 
       <ChatComposer
+        disabled={Boolean(pendingSend)}
+        generating={Boolean(pendingSend)}
         value={draftValue}
         onValueChange={onDraftValueChange}
         attachments={draftAttachments}

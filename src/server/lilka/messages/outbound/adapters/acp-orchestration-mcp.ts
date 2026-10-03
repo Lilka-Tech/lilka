@@ -43,7 +43,7 @@ async function main(): Promise<void> {
     if (message.method === 'tools/call') {
       const name = message.params?.name;
       const args = message.params?.arguments;
-      if ((name !== 'choice' && name !== 'provide_generated_fields') || !args || typeof args !== 'object') {
+      if ((name !== 'send_task' && name !== 'post_task_comment' && name !== 'list_task_comments') || !args || typeof args !== 'object') {
         rpcError(message.id, 'Unknown orchestration tool');
         continue;
       }

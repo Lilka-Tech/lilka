@@ -1,6 +1,12 @@
 import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
+  'console.capabilities.system1.delivery':
+    'System 1 selects actions through the Action Surface. Permissions govern tools, MCPs and skills; configure providers and surface limits in Runtime.',
+  'console.capabilities.acp.delivery':
+    'Permitted Lilka tools and MCPs are delivered to the ACP agent through lilka-workspace. Skills are supplied as context. The ACP provider may also expose its own capabilities.',
+  'console.capabilities.choice.delegated': 'Choice + delegated generation',
+  'console.capabilities.choice.contextual': 'Contextual action',
   // Command invocation section (Workshop > Commands)
   'workshop.command.invocation.section.label': 'Invocation',
   'workshop.command.invocation.how.title': 'How to invoke this command',

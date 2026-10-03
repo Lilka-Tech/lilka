@@ -1,9 +1,9 @@
-import type { ActionCandidate, ActionPolicy } from '@/server/shared/types/action-surface';
 import {
   type DeclarativeDiscoverAction,
   type DeclarativeManifest,
   extensionProviderId,
 } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
+import type { ActionCandidate, ActionFieldSchema, ActionPolicy } from '@/server/shared/types/action-surface';
 import type { ActionProvider, ProviderContext } from './action-provider';
 import { readPolicy } from './action-provider';
 
@@ -73,7 +73,7 @@ export class DeclarativeActionSurfaceProvider implements ActionProvider {
       description: action.description ?? action.label,
       toolName,
       fixedArgs: structuredClone(action.fixedArgs),
-      generatedFields: structuredClone(discover?.generatedFields ?? {}),
+      generatedFields: structuredClone(discover?.generatedFields ?? {}) as Record<string, ActionFieldSchema>,
       policy,
     };
   }
@@ -127,15 +127,11 @@ export class DeclarativeActionSurfaceProvider implements ActionProvider {
         .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
         .slice(0, 32)
         .map((item, index) => {
-          const bindArgs = Object.fromEntries(
-            Object.entries(definition.expandResult!.bindArgs).map(([arg, field]) => [arg, item[field]]),
-          );
+          const bindArgs = Object.fromEntries(Object.entries(definition.expandResult!.bindArgs).map(([arg, field]) => [arg, item[field]]));
           return {
             id: `${definition.id}:item:${index}`,
             label: applyTemplate(`{{${definition.expandResult!.labelField}}}`, item),
-            description: definition.expandResult!.descriptionField
-              ? applyTemplate(`{{${definition.expandResult!.descriptionField}}}`, item)
-              : undefined,
+            description: definition.expandResult!.descriptionField ? applyTemplate(`{{${definition.expandResult!.descriptionField}}}`, item) : undefined,
             fixedArgs: bindArgs,
             navigateTo: definition.expandResult!.navigateTo,
           };

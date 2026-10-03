@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-23T11:06:45.267Z",
-  "totalFiles": 1283,
-  "totalBatches": 1187,
+  "generatedAt": "2026-10-03T20:12:00.121Z",
+  "totalFiles": 1285,
+  "totalBatches": 1189,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -2716,6 +2716,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/chat/initial-send-continuity.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/chat/initial-send-continuity.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/chat/initial-send-continuity.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/chat/kanban-action-buttons.property.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -3721,6 +3733,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/console/views/SkillsTab.catalog.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/console/views/SkillsTab.tools.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/console/views/SkillsTab.tools.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/console/views/SkillsTab.tools.dom.test.tsx"
       ]
     },
     {

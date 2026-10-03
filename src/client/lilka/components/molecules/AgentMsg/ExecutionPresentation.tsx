@@ -31,6 +31,32 @@ export type ExecutionRenderSegment =
   | { kind: 'foreground'; part: AgentMsgPart; index: number }
   | { kind: 'activity'; parts: AgentMsgPart[]; startIndex: number };
 
+/** Action Surface telemetry must never interrupt a streamed sentence or Markdown block. */
+export function coalesceActionSurfaceText(parts: AgentMsgPart[]): AgentMsgPart[] {
+  const result: AgentMsgPart[] = [];
+  const buffered: { text: Extract<AgentMsgPart, { type: 'text' }> | null } = { text: null };
+  let activity: AgentMsgPart[] = [];
+  const flush = () => {
+    result.push(...activity);
+    if (buffered.text) result.push(buffered.text);
+    activity = [];
+    buffered.text = null;
+  };
+  for (const part of parts) {
+    if (part.type === 'activity' && part.activity.kind === 'action-surface' && !requiresAttention(part)) {
+      activity.push(part);
+    } else if (part.type === 'text') {
+      if (buffered.text && (buffered.text.agentName !== part.agentName || buffered.text.stepName !== part.stepName)) flush();
+      buffered.text = buffered.text ? { ...buffered.text, text: buffered.text.text + part.text } : part;
+    } else {
+      flush();
+      result.push(part);
+    }
+  }
+  flush();
+  return result;
+}
+
 /** Walks parts in order, grouping consecutive reasoning/tool/activity blocks into dropdown segments. */
 export function segmentExecutionParts(parts: AgentMsgPart[]): ExecutionRenderSegment[] {
   const segments: ExecutionRenderSegment[] = [];
