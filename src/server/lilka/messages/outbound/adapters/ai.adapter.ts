@@ -12,6 +12,7 @@ import { traceSourceReference } from '@/server/lilka/execution-traces/domain/ser
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -194,7 +195,7 @@ export class AiAdapter implements AiContract {
       conversationId: params.conversationId,
       generationRunId: params.generationRunId,
       traceId: params.traceId,
-      userProfileId: params.userProfileId,
+      userProfileId: params.userProfileId ?? resolvePrivateMemoryPrincipal(userSettings),
       currentDepth: child?.depth ?? 0,
       maxDepth: maxChildDepth,
       ancestorDeniedEngines: child?.ancestorDeniedEngines,
@@ -211,6 +212,7 @@ export class AiAdapter implements AiContract {
       return child
         ? await child.buildTools()
         : ((await this.toolSetBuilderContract.buildToolSet(capabilities.toolPermissions, {
+            memoryPrincipal: executionContext.userProfileId,
             engineCapabilities: {
               engineKind: models[0]?.provider?.name?.toLowerCase().includes('local') ? 'fast-local' : 'traditional',
               supportsTools: models[0]?.supportsTools ?? false,

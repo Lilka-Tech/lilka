@@ -49,6 +49,14 @@ export const HistoryDeletionResponseSchema = z.object({
         })
         .nullable()
         .optional(),
+      nativeCleanup: z
+        .object({
+          state: z.enum(['unknown', 'processed']),
+          coverage: z.enum(['database', 'database-and-projection']).nullable(),
+          verifiedAt: z.string().datetime().nullable(),
+        })
+        .nullable()
+        .optional(),
       sqlCleanup: z
         .object({
           state: z.enum(['unknown', 'processed']),

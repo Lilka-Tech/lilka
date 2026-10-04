@@ -12,7 +12,7 @@
 |-------|----------|
 | `<workspace>/.agents/` | Raiz portátil embutida (`HARNESS_DIRECTORY_NAME` em `harness-git.schema.ts`). Arquivos versionáveis: `lilka.json`, `lilka-agents/`, `skills/`, `conversations/`, etc. |
 | Raiz de repositório Harness dedicado | Mesma árvore relativa, sem subpasta `.agents` extra |
-| `~/.lilka/` | Dados da **instalação** Lilka (SQLite principal, caches, plugins, runtime ai-memory) — **não** é pasta do projeto |
+| `~/.lilka/` | Dados da **instalação** Lilka (SQLite principal, caches, plugins e cópias privadas de memória) — **não** é pasta do projeto |
 | `<workspace>/.lilka/` | Formato legado v4; **não** é lido nem escrito pelo harness v0 embutido |
 
 Um snapshot legado v4 que tenha sido arquivado manualmente pode permanecer em `.agents/lilka/harness-v4/` apenas como referência; o runtime v0 **não** o consulta.
@@ -55,7 +55,7 @@ Um snapshot legado v4 que tenha sido arquivado manualmente pode permanecer em `.
 | Projects | snapshot build/apply, `harnessSharingEnabled`, adoption status |
 | Git Status | estado de repositório (workspace e Harness dedicado) |
 | Hooks | configuração por escopo e inspeção do plano efetivo |
-| Knowledge / ai-memory | wiki em `memories/`; índices locais em `~/.lilka` |
+| Memórias | SQLite como fonte de verdade; cópia em `memory/`, com principal `memory/memory.md` |
 | ACPs | bindings na reconcile |
 | Cloud Projects | bundles e sync remoto |
 

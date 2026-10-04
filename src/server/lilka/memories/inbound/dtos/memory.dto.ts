@@ -1,7 +1,5 @@
 import { z } from 'zod';
-import { MemoryBackendKind, MemoryRuntimeStatus, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
-
-const JsonRecordSchema = z.record(z.string(), z.unknown());
+import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
 
 export const MemoryRuntimeTargetSchema = z.object({
   backend: z.literal(MemoryBackendKind.OPERATIONAL),
@@ -9,65 +7,97 @@ export const MemoryRuntimeTargetSchema = z.object({
   projectId: z.uuid().nullable().optional(),
 });
 
-export const MemoryRuntimeInstallSchema = z.object({ backend: z.literal(MemoryBackendKind.OPERATIONAL) });
-
-export const MemoryRuntimeInstallResponseSchema = z.object({
-  backend: z.enum(MemoryBackendKind),
-  version: z.string(),
-  command: z.string(),
-  installRoot: z.string(),
-});
-
-export const MemoryRuntimeBindingSchema = z.object({
-  backend: z.enum(MemoryBackendKind),
-  scopeType: z.enum(MemoryStoreScopeType),
-  scopeId: z.string(),
-  dataDir: z.string(),
-  runtimeVersion: z.string(),
-  status: z.enum(MemoryRuntimeStatus),
-  processKey: z.string(),
-  wikiRoot: z.string().nullable().optional(),
-  portableWikiMode: z.enum(['stopped-store-bridge', 'direct-external-wiki']).nullable().optional(),
-});
-
-export const ExecuteMemoryRuntimeOperationSchema = MemoryRuntimeTargetSchema.extend({ operation: z.string().min(1), arguments: JsonRecordSchema.optional() });
-export type ExecuteMemoryRuntimeOperationInput = z.infer<typeof ExecuteMemoryRuntimeOperationSchema>;
-export const MemoryRuntimeOperationResponseSchema = z.object({ content: z.unknown() });
-
-export const MemoryRuntimeToolsSchema = z.object({
-  binding: MemoryRuntimeBindingSchema,
-  tools: z.array(
-    z.object({
-      name: z.string(),
-      description: z.string().optional(),
-      inputSchema: JsonRecordSchema,
-      access: z.enum(['read', 'write']),
-    }),
-  ),
-});
-
-export const MemoryRuntimeOverviewSchema = z.object({
-  backend: z.enum(MemoryBackendKind),
-  operation: z.string(),
-  content: z.string(),
-  initialization: z.object({ source: z.literal('lilka'), state: z.literal('new') }).optional(),
-});
-
 export const BuildMemoryContextSchema = z.object({
   projectId: z.uuid().nullable().optional(),
   conversationId: z.uuid().nullable().optional(),
   query: z.string().optional(),
+  expectedPrincipal: z.string().min(1).optional(),
 });
 
 export const BuildMemoryContextResponseSchema = z.object({ context: z.string() });
 
-export const ExportProjectMemorySchema = z.object({ projectId: z.uuid() });
-export const ExportProjectMemoryResponseSchema = z.object({
-  projectId: z.string(),
-  backends: z.array(z.object({ backend: z.enum(MemoryBackendKind), files: z.number().int().nonnegative(), skipped: z.boolean() })),
-});
-export type ExportProjectMemoryInput = z.infer<typeof ExportProjectMemorySchema>;
-
 export type MemoryRuntimeTargetInput = z.infer<typeof MemoryRuntimeTargetSchema>;
-export type MemoryRuntimeInstallInput = z.infer<typeof MemoryRuntimeInstallSchema>;
 export type BuildMemoryContextInput = z.infer<typeof BuildMemoryContextSchema>;
+
+/** The desktop server selects ownership; expectedPrincipal only rejects stale-account requests. */
+export const NativeMemoryTargetSchema = z.object({
+  scopeType: z.enum(MemoryStoreScopeType),
+  projectId: z.uuid().nullable().optional(),
+  /** Assertion only: never selects a private partition. */
+  expectedPrincipal: z.string().min(1).optional(),
+});
+export type NativeMemoryTargetInput = z.infer<typeof NativeMemoryTargetSchema>;
+export const NativeMemoryRecordSchema = z.object({
+  id: z.string(),
+  path: z.string(),
+  body: z.string(),
+  title: z.string(),
+  revision: z.number().int(),
+  digest: z.string(),
+  deleted: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export const NativeMemoryListSchema = NativeMemoryTargetSchema.extend({
+  offset: z.number().int().nonnegative().optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
+export const NativeMemoryListResponseSchema = z.object({ records: z.array(NativeMemoryRecordSchema), total: z.number() });
+export const NativeMemoryReadSchema = NativeMemoryTargetSchema.extend({ path: z.string().min(1) });
+export const NativeMemoryWriteSchema = NativeMemoryReadSchema.extend({
+  body: z.string(),
+  title: z.string().max(300).optional(),
+  expectedRevision: z.number().int().nonnegative(),
+  requestKey: z.string().optional(),
+});
+export const NativeMemoryDeleteSchema = NativeMemoryReadSchema.extend({ expectedRevision: z.number().int().positive() });
+export const NativeMemoryMoveSchema = NativeMemoryDeleteSchema.extend({ toPath: z.string().min(1) });
+export const NativeMemorySearchSchema = NativeMemoryListSchema.extend({ query: z.string().min(1) });
+export const NativeMemoryConflictSchema = NativeMemoryReadSchema.extend({
+  resolution: z.enum(['database', 'file']),
+  expectedRevision: z.number().int().nonnegative().optional(),
+});
+export const NativeMemoryStatusSchema = z.object({
+  root: z.string().nullable(),
+  enabled: z.boolean(),
+  pending: z.number(),
+  errors: z.array(z.string()),
+  conflicts: z.array(z.object({ path: z.string(), database: NativeMemoryRecordSchema.nullable(), file: z.string().nullable() })),
+});
+
+export const NativeMemoryInjectionSchema = NativeMemoryTargetSchema.extend({ enabled: z.boolean() });
+export const NativeMemoryConfigurationConflictSchema = z.object({
+  pending: z.boolean(),
+  disabledAgents: z.array(z.object({ id: z.string(), name: z.string() })),
+});
+export const NativeMemoryInjectionResponseSchema = z.object({
+  enabled: z.boolean(),
+  configurationConflict: NativeMemoryConfigurationConflictSchema.optional(),
+});
+
+export const NativeMemoryMigrationPreviewSchema = z.object({
+  configurationConflict: NativeMemoryConfigurationConflictSchema,
+  scope: z.string(),
+  conflicts: z.number().int().nonnegative(),
+  files: z.array(
+    z.object({
+      source: z.string(),
+      path: z.string(),
+      digest: z.string(),
+      status: z.enum(['pending', 'imported', 'conflict']),
+      body: z.string(),
+    }),
+  ),
+});
+export const NativeMemoryMigrationResponseSchema = z.object({
+  imported: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+  conflicts: z.number().int().nonnegative(),
+  backupRoot: z.string(),
+  projection: NativeMemoryStatusSchema,
+});
+export const NativeMemoryMigrationResolveSchema = NativeMemoryReadSchema.extend({
+  source: z.string().min(1),
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  expectedRevision: z.number().int().nonnegative(),
+});

@@ -30,9 +30,9 @@ export const SELF_IMPROVEMENT_AGENCY_ID = '00000000-0000-4000-8000-000000000102'
 
 export const NOTIFICATION_STEP_NAME = 'Inbox notification';
 
-export const MEMORY_REVIEW_STEP_DESCRIPTION = `Read the current task's immutable trigger source. Inspect only that user-selected source and its server-fixed USER or PROJECT scope. Classify durable source-grounded knowledge to retain in ai-memory or mark it as a no-op. This classification stage is read-only: absence of write tools here is intentional, not evidence that the USER or PROJECT destination is read-only or that the later stage cannot write. Hand off the source-grounded classification, not a claim about later-stage capabilities.`;
+export const MEMORY_REVIEW_STEP_DESCRIPTION = `Read the current task's immutable trigger source. Inspect only that user-selected source and its server-fixed USER or PROJECT scope. Classify durable source-grounded knowledge to retain in native memory or mark it as a no-op. This classification stage is read-only: absence of write tools here is intentional, not evidence that the USER or PROJECT destination is read-only or that the later stage cannot write. Hand off the source-grounded classification, not a claim about later-stage capabilities.`;
 
-export const MEMORY_EXTRACT_STEP_DESCRIPTION = `Update ai-memory with only concise, current operational knowledge from the classified evidence. Inspect the exact server-fixed store before writing. Never copy exhaustive source material or choose a different scope. Discover the current operational-stage schemas: the preceding classification stage intentionally has no write capability, and its catalog or prose does not describe your current tools. Use this stage's server-returned tool access, not an earlier claim that the whole scope is read-only.`;
+export const MEMORY_EXTRACT_STEP_DESCRIPTION = `Update native memory with only concise, current operational knowledge from the classified evidence. Inspect the exact server-fixed store before writing. Never copy exhaustive source material or choose a different scope. Discover the current operational-stage schemas: the preceding classification stage intentionally has no write capability, and its catalog or prose does not describe your current tools. Use this stage's server-returned tool access, not an earlier claim that the whole scope is read-only.`;
 
 export const SELF_IMPROVEMENT_EVIDENCE_STEP_DESCRIPTION = `Review recent conversations, completed tasks, explicit user corrections, and failed or retried agency executions. For each candidate, capture the evidence chain: observed gap, root cause, durable target surface, expected validation, and risk. Reject one-off, speculative, secret-bearing, or task-only candidates. Do not edit files, skills, prompts, agencies, or triggers in this step.`;
 
@@ -117,7 +117,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
   {
     id: MEMORY_EXTRACTION_AGENCY_ID,
     name: MEMORY_EXTRACTION_AGENCY_NAME,
-    description: 'User-triggered curation into scoped ai-memory stores.',
+    description: 'User-triggered curation into scoped native memory stores.',
     agentName: MEMORY_MANAGER_AGENT_NAME,
     cronExpression: '0 12 * * *',
     automationKind: 'memory-extraction',

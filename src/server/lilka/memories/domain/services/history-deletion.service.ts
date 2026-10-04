@@ -265,7 +265,7 @@ export class HistoryDeletionService {
       ) OR (deletion.state = 'provider-pending' AND EXISTS (
         SELECT 1 FROM json_each(deletion.providerOperations) item
         WHERE (json_extract(item.value, '$.backend') = 'operational'
-          AND (json_extract(item.value, '$.residuals') = 'not-inspected' OR json_extract(item.value, '$.sqlCleanup.state') = 'unknown')
+          AND ((json_extract(item.value, '$.residuals') = 'not-inspected' AND COALESCE(json_extract(item.value, '$.nativeCleanup.state'), '') <> 'processed') OR json_extract(item.value, '$.sqlCleanup.state') = 'unknown')
           AND ((json_extract(item.value, '$.action') = 'reassess' AND json_extract(item.value, '$.state') = 'reassessed')
             OR (json_extract(item.value, '$.action') = 'remove' AND json_extract(item.value, '$.state') = 'logical-removed')))
         OR json_extract(item.value, '$.action') = 'remove'

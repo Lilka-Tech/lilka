@@ -10,6 +10,7 @@ import { MemoryCurationWriteEntity } from '../entities/memory-curation-write.ent
 import { CurationAuthoritySchema } from '../history.types';
 import { HistoryService } from './history.service';
 import { attributeCurrentHistoryProject } from './history-folder-attribution';
+import { nativeMemoryRecordId } from './memory-record-identity';
 import { memoryResultObject } from './memory-result';
 import { mempalaceDrawerId } from './mempalace-drawer-id';
 import { retireStaleUnwrittenCuration } from './retire-stale-curation';
@@ -180,6 +181,7 @@ export class HistoryRecoveryService {
           project,
           access: ['read'],
           name: operation,
+          recordId: nativeMemoryRecordId(write) ?? undefined,
           args: readArgs,
           beforeCall: assertCurrentAuthorization,
         })

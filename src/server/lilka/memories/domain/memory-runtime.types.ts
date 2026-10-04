@@ -46,5 +46,11 @@ export type MemoryStoreBinding = {
 export type ResolveMemoryStoreInput = {
   backend: MemoryBackendKind;
   scope: MemoryStoreScope;
-  project?: { id: UUID | string; localFolderPath?: string | null; portableRoot?: string | null } | null;
+  project?: {
+    id: UUID | string;
+    localFolderPath?: string | null;
+    portableRoot?: string | null;
+    harnessRepositoryPath?: string | null;
+    harnessSharingEnabled?: boolean;
+  } | null;
 };

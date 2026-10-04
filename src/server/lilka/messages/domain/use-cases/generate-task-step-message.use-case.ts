@@ -423,6 +423,7 @@ export class GenerateTaskStepMessageUseCase {
           if (entry.type === 'acp') {
             await markJournalCallSent();
             resultStream = this.acpStream.generateStream({
+              memoryPrincipal: privateMemoryPrincipal,
               agent: { ...agent, systemPrompt },
               engine: { kind: 'acp', id: entry.entity.id },
               traceId: taskTrace?.id,

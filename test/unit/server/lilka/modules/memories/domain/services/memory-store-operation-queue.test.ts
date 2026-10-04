@@ -44,11 +44,12 @@ it('serializes one store, permits independent stores, and releases after failure
   expect(events).toEqual(['first', 'nested', 'independent', 'second']);
 });
 
-it('rechecks queued gateway authorization before connecting or writing', async () => {
-  const gateway = new ScopedMemoryMcpGateway({} as any, {} as any, {} as any, new MemoryMcpToolPolicyService());
-  const callTool = mock(async () => ({ content: [] }));
-  const connect = mock(async () => ({ client: { callTool } }));
-  (gateway as any).connect = connect;
+it('rechecks queued gateway authorization before native SQLite writes', async () => {
+  const callTool = mock(async () => ({ total: 0, records: [] }));
+  const write = mock(async () => ({}));
+  const gateway = new ScopedMemoryMcpGateway({ list: callTool, write } as any, {} as any, new MemoryMcpToolPolicyService(), {
+    migrate: async () => ({ conflicts: 0 }),
+  } as any);
   const target = { backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.USER, id: randomUUID() } };
   const hold = deferred();
   const started = deferred();
@@ -63,17 +64,17 @@ it('rechecks queued gateway authorization before connecting or writing', async (
     ...target,
     access: ['write'],
     name: 'memory_write_page',
-    args: { path: 'fact.md', body: 'Fact' },
+    args: { path: 'facts/fact.md', body: 'Fact', expectedRevision: 0 },
     beforeCall: async () => {
       if (!allowed) throw new Error('Evidence was deleted');
     },
   });
   const rejected = waiting.catch((error) => error as Error);
-  expect(connect).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
   hold.resolve();
   await maintenance;
   expect(((await rejected) as Error).message).toBe('Evidence was deleted');
-  expect(connect).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
   expect(callTool).not.toHaveBeenCalled();
   await gateway.callTool({ ...target, access: ['read'], name: 'memory_status' });
   expect(callTool).toHaveBeenCalledTimes(1);

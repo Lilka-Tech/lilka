@@ -1,18 +1,18 @@
 import { Brain } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
+import { useMemo, useState } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { MemoryBackendKind, MemoryRuntimeStatus, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
+import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { useMemoryNameMaps } from '../hooks/useMemoryNameMaps';
-import { formatScopeLabel, memoryEntryStyle, memoryLabelStyle, scopeInjectionHints, scopeTypeLabels } from '../memoryUiShared';
+import { formatScopeLabel, memoryLabelStyle, scopeInjectionHints, scopeTypeLabels } from '../memoryUiShared';
 import { HistoryPanel } from './HistoryPanel';
 import { MemoryExplainerCard } from './MemoryExplainerCard';
 import { MemoryInjectionPreview } from './MemoryInjectionPreview';
+import { NativeMemoryPanel } from './NativeMemoryPanel';
 
 const selectorStyle: CSSProperties = {
   padding: '12px 16px',
@@ -147,88 +147,8 @@ export function MemoryScopeDetail({
     <>
       {showExplainer && <MemoryExplainerCard compact focus={scopeType === MemoryScopeType.PROJECT ? 'project' : 'global'} />}
       {showInjectionPreview && <MemoryInjectionPreview projectId={projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null)} />}
-      <div style={{ display: 'grid', gap: 10 }}>
-        <RuntimeCard
-          backend={MemoryBackendKind.OPERATIONAL}
-          title={uiText('memories.ai.memory.primary.operational.memory.88a5d3')}
-          detail={uiText('memories.briefings.and.contextual.retrieval.injected.into.executions.only.authorized.e5e983')}
-          target={target}
-          editable={editable}
-        />
-      </div>
+      <NativeMemoryPanel key={`${target.scopeType}:${target.projectId ?? 'user'}`} target={target} editable={editable} />
       {target.scopeType === MemoryStoreScopeType.USER ? <HistoryPanel editable={editable} /> : null}
     </>
-  );
-}
-
-function RuntimeCard({
-  backend,
-  title,
-  detail,
-  target,
-  editable = true,
-}: {
-  backend: MemoryBackendKind.OPERATIONAL;
-  title: string;
-  detail: string;
-  target: { scopeType: MemoryStoreScopeType; projectId: string | null };
-  editable?: boolean;
-}) {
-  const utils = trpc.useUtils();
-  const status = trpc.memoryRouter.queryRuntimeStatus.useQuery({ backend, ...target });
-  const overview = trpc.memoryRouter.queryRuntimeOverview.useQuery(
-    { backend, ...target },
-    { enabled: !!status.data && !['missing', 'degraded', 'installing', 'upgrading'].includes(status.data.status) },
-  );
-  const install = trpc.memoryRouter.installRuntime.useMutation({ onSuccess: () => void utils.memoryRouter.queryRuntimeStatus.invalidate() });
-  useEffect(() => {
-    if (overview.dataUpdatedAt || overview.errorUpdatedAt)
-      void utils.memoryRouter.queryRuntimeStatus.invalidate({ backend, scopeType: target.scopeType, projectId: target.projectId });
-  }, [overview.dataUpdatedAt, overview.errorUpdatedAt, backend, target.scopeType, target.projectId, utils]);
-  return (
-    <div style={memoryEntryStyle}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <strong style={{ fontSize: 13 }}>{title}</strong>
-        <InlineStatus compact style={{ marginLeft: 'auto' }}>
-          {status.data?.status === 'ready'
-            ? uiText('components.connected.process.178d72')
-            : (status.data?.status ?? (status.isLoading ? uiText('components.checking.139bcf') : uiText('console.unavailable.e451e5')))}
-        </InlineStatus>
-      </div>
-      <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>{detail}</div>
-      {status.data && (
-        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', marginTop: 8, overflowWrap: 'anywhere' }}>
-          v{status.data.runtimeVersion || uiText('memories.not.installed.3c75a0')} · {status.data.dataDir}
-        </div>
-      )}
-      {overview.data?.initialization?.state === 'new' && (
-        <InlineStatus style={{ marginTop: 8 }}>{uiText('memories.store.not.initialized.yet.lilka.has.recorded.no.memory.460761')}</InlineStatus>
-      )}
-      {overview.data?.content && (
-        <details style={{ marginTop: 10 }}>
-          <summary style={{ cursor: 'pointer', fontSize: 12, color: 'var(--lk-fg-2)' }}>{uiText('components.view.current.briefing.5dd436')}</summary>
-          <pre style={{ margin: '8px 0 0', maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap', fontSize: 11, color: 'var(--lk-fg-3)' }}>
-            {overview.data.content}
-          </pre>
-        </details>
-      )}
-      {editable && [MemoryRuntimeStatus.MISSING, MemoryRuntimeStatus.DEGRADED].includes(status.data?.status ?? MemoryRuntimeStatus.READY) && (
-        <Button size="sm" variant="ghost" disabled={install.isPending} onClick={() => install.mutate({ backend })} style={{ marginTop: 10 }}>
-          {install.isPending
-            ? uiText('components.preparing.744d1b')
-            : status.data?.status === MemoryRuntimeStatus.DEGRADED
-              ? uiText('components.prepare.local.runtime.512bb5')
-              : uiText('components.install.local.runtime.c05948')}
-        </Button>
-      )}
-      {status.data?.status === MemoryRuntimeStatus.DEGRADED && (
-        <InlineStatus style={{ marginTop: 8 }}>{uiText('memories.the.runtime.needs.preparation.before.use.preparation.may.download.5c246b')}</InlineStatus>
-      )}
-      {(status.isError || install.isError || overview.isError) && (
-        <InlineStatus tone="error" style={{ marginTop: 8 }}>
-          {install.error?.message ?? status.error?.message ?? overview.error?.message}
-        </InlineStatus>
-      )}
-    </div>
   );
 }

@@ -3,7 +3,7 @@ import { MemoryBackendKind } from '../memory-runtime.types';
 import type { ReassessmentDecisionInput } from '../reassessment-decision';
 import { ReassessmentDecisionInputSchema } from '../reassessment-decision';
 import { memoryRecordAbsent } from './memory-record-absence';
-import { memoryRecordIdentity } from './memory-record-identity';
+import { memoryRecordIdentity, nativeMemoryRecordId } from './memory-record-identity';
 import { memoryResultObject } from './memory-result';
 import { mempalaceDrawerId } from './mempalace-drawer-id';
 
@@ -14,9 +14,17 @@ export function reassessmentProviderOperation(write: MemoryCurationWriteEntity, 
   const identity = memoryRecordIdentity(write);
   if (!identity) throw new Error('Reassessment provider identity is unknown');
   const args = write.request ?? {};
-  let read: { name: string; args: Record<string, unknown> };
-  let remove: { name: string; args: Record<string, unknown> };
-  let replace: { name: string; args: Record<string, unknown> };
+  let read: { name: string; args: Record<string, unknown>; recordId?: string };
+  let remove: {
+    name: string;
+    args: Record<string, unknown>;
+    recordId?: string;
+  };
+  let replace: {
+    name: string;
+    args: Record<string, unknown>;
+    recordId?: string;
+  };
   let expected: string;
   if (
     write.backend === MemoryBackendKind.OPERATIONAL &&
@@ -24,9 +32,22 @@ export function reassessmentProviderOperation(write: MemoryCurationWriteEntity, 
     typeof args.path === 'string' &&
     typeof args.body === 'string'
   ) {
-    read = { name: 'memory_read_page', args: { path: args.path } };
-    remove = { name: 'memory_delete_page', args: { path: args.path } };
-    replace = { name: 'memory_write_page', args: { path: args.path, body: decision.outcome === 'replace' ? decision.content : '' } };
+    const recordId = nativeMemoryRecordId(write);
+    const bound = recordId ? { recordId } : {};
+    read = { name: 'memory_read_page', args: { path: args.path }, ...bound };
+    remove = {
+      name: 'memory_delete_page',
+      args: { path: args.path },
+      ...bound,
+    };
+    replace = {
+      name: 'memory_write_page',
+      args: {
+        path: args.path,
+        body: decision.outcome === 'replace' ? decision.content : '',
+      },
+      ...bound,
+    };
     expected = args.body;
   } else if (write.backend === MemoryBackendKind.INVESTIGATIVE) {
     let drawerId: string;
@@ -37,7 +58,13 @@ export function reassessmentProviderOperation(write: MemoryCurationWriteEntity, 
     } else throw new Error('Reassessment provider operation is unsupported');
     read = { name: 'mempalace_get_drawer', args: { drawer_id: drawerId } };
     remove = { name: 'mempalace_delete_drawer', args: { drawer_id: drawerId } };
-    replace = { name: 'mempalace_update_drawer', args: { drawer_id: drawerId, content: decision.outcome === 'replace' ? decision.content : '' } };
+    replace = {
+      name: 'mempalace_update_drawer',
+      args: {
+        drawer_id: drawerId,
+        content: decision.outcome === 'replace' ? decision.content : '',
+      },
+    };
     expected = args.content as string;
   } else throw new Error('Reassessment provider operation is unsupported');
   return {

@@ -618,7 +618,7 @@ export class BuildProjectSnapshotUseCase {
           })
           .filter((item): item is NonNullable<typeof item> => item !== null),
       },
-      // Dual-memory stores live at the project boundary and are versioned independently.
+      // Native project memories travel as versioned memory/ Markdown files in the Harness bundle.
       // They are deliberately not duplicated into the Lilka project snapshot payload.
       memories: { profile: null, entries: [], scopeSetting: null },
       conversations: { items: conversationItems },

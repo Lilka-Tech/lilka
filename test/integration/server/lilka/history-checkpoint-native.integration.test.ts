@@ -70,73 +70,21 @@ it.skipIf(!binary)('reads a clean SQLite image via native Node-API and refuses r
     await rm(root, { recursive: true, force: true });
   }
 });
-it.skipIf(!binary)('inspects a namespaced checkpoint through the stopped-store gateway and native filesystem', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'lilka-checkpoint-gateway-test-'));
-  const host = process as NodeJS.Process & { resourcesPath?: string };
-  const previous = host.resourcesPath;
-  const owner = '11111111-1111-4111-8111-111111111111';
-  const workspace = '22222222-2222-4222-8222-222222222222';
-  const namespace = '33333333-3333-4333-8333-333333333333';
-  const store = join(root, 'store'),
-    wiki = join(store, 'wiki');
-  try {
-    await mkdir(join(root, 'runtime/native'), { recursive: true });
-    await copyFile(binary!, join(root, 'runtime/native/harness-fs.node'));
-    host.resourcesPath = root;
-    await mkdir(join(wiki, workspace, namespace), { recursive: true });
-    await writeFile(join(store, 'config.toml'), '# synthetic store marker\n');
-    await writeFile(join(wiki, workspace, '_meta.md'), '---\nworkspace: lilka\ntype: Scope Manifest\n---\n');
-    const manifest = join(wiki, workspace, namespace, '_meta.md');
-    await writeFile(manifest, `---\nproject: ${owner}\ntype: Scope Manifest\n---\n`);
-    const add = async (type: string, body: Buffer) => {
-      const raw = Buffer.concat([Buffer.from(`${type} ${body.length}\0`), body]);
-      const id = createHash('sha1').update(raw).digest('hex');
-      await mkdir(join(wiki, '.git/objects', id.slice(0, 2)), { recursive: true });
-      await writeFile(join(wiki, '.git/objects', id.slice(0, 2), id.slice(2)), deflateSync(raw));
-      return id;
-    };
-    const entry = (mode: string, name: string, id: string) => Buffer.concat([Buffer.from(`${mode} ${name}\0`), Buffer.from(id, 'hex')]);
-    const blob = await add('blob', Buffer.from('synthetic retained fact'));
-    const pageTree = await add('tree', entry('100644', 'fact.md', blob));
-    const ownerTree = await add('tree', entry('40000', namespace, pageTree));
-    const tree = await add('tree', entry('40000', workspace, ownerTree));
-    const head = await add('commit', Buffer.from(`tree ${tree}\n\nfixture`));
-    await writeFile(join(wiki, '.git/HEAD'), `${head}\n`);
-    const gateway = new ScopedMemoryMcpGateway(
-      {} as any,
-      { resolveDataDir: () => store, processKey: () => 'fixture' } as any,
-      { resolveInstalled: () => ({ version: '2.0.3' }) } as any,
-      new MemoryMcpToolPolicyService(),
-    );
-    const input = { backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.USER, id: owner } };
-    const record = { workspaceDirectory: workspace, ownerDirectory: namespace, path: 'fact.md', body: 'synthetic retained fact' };
-    expect(await gateway.inspectOperationalCheckpoint(input, record, async () => {})).toMatchObject({ state: 'present', checkpoint: head });
-    let checks = 0;
-    const duplicate = join(wiki, workspace, '44444444-4444-4444-8444-444444444444');
-    expect(
-      await gateway.inspectOperationalCheckpoint(input, record, async () => {
-        if (++checks === 20) {
-          await mkdir(duplicate);
-          await writeFile(join(duplicate, '_meta.md'), `---\nproject: ${owner}\ntype: Scope Manifest\n---\n`);
-        }
-      }),
-    ).toMatchObject({ state: 'unknown' });
-    expect(checks).toBeGreaterThanOrEqual(20);
-    await rm(duplicate, { recursive: true });
-    await writeFile(manifest, `---\nproject: ${workspace}\ntype: Scope Manifest\n---\n`);
-    expect(await gateway.inspectOperationalCheckpoint(input, record, async () => {})).toMatchObject({ state: 'unknown' });
-    await expect(
-      gateway.inspectOperationalCheckpoint(input, record, async () => {
-        throw new Error('revoked');
-      }),
-    ).rejects.toThrow('revoked');
-    await gateway.onModuleDestroy();
-  } finally {
-    if (previous === undefined) delete host.resourcesPath;
-    else host.resourcesPath = previous;
-    await rm(root, { recursive: true, force: true });
-  }
+it('native checkpoint diagnostics do not imply legacy Git or backup erasure', async () => {
+  const gateway = new ScopedMemoryMcpGateway({ read: async () => ({ body: 'Synthetic' }) } as any, {} as any, new MemoryMcpToolPolicyService(), {} as any);
+  const input = { backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.USER, id: 'user' } };
+  expect(await gateway.inspectOperationalCheckpoint(input, { path: 'memory.md', body: 'Synthetic' }, async () => {})).toEqual({
+    state: 'present',
+    commits: 0,
+    objects: 0,
+  });
+  expect(await gateway.inspectOperationalCheckpoint(input, { path: 'memory.md', body: 'Different' }, async () => {})).toEqual({
+    state: 'unknown',
+    commits: 0,
+    objects: 0,
+  });
 });
+
 it.skipIf(!binary)('reads verified binary objects through the real native boundary and rejects redirected stores', async () => {
   const native = createRequire(import.meta.url)(binary!) as {
     harnessIo(root: string, relative: string, operation: string, content: string, immutable: boolean, temporary: string): Promise<string>;

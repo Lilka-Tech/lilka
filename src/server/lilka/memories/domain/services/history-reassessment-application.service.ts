@@ -12,6 +12,7 @@ import { HistoryService } from './history.service';
 import { HistoryReassessmentService } from './history-reassessment.service';
 import { selectReassessmentEvidence } from './history-reassessment-evidence';
 import { memoryRecordIdentity } from './memory-record-identity';
+import { memoryResultObject } from './memory-result';
 import { reassessmentProviderOperation, reassessmentProviderState } from './reassessment-provider-operation';
 import { ScopedMemoryMcpGateway } from './scoped-memory-mcp-gateway.service';
 
@@ -85,6 +86,7 @@ export class HistoryReassessmentApplicationService {
         });
       });
       let state: 'desired' | 'original' | 'conflict' | 'unknown' = 'unknown';
+      let lastRead: Record<string, unknown> = {};
       const read = async () => {
         let result: unknown;
         let error: unknown;
@@ -94,13 +96,23 @@ export class HistoryReassessmentApplicationService {
           error = failure;
         }
         await authorize();
+        lastRead = memoryResultObject(result);
         return reassessmentProviderState(plan, result, error);
       };
       try {
         state = await read();
         if (state === 'original') {
           await authorize();
-          await this.gateway.callTool({ backend: write.backend, scope, project, access: [plan.access], ...plan.mutation, beforeCall: authorize });
+          await this.gateway.callTool({
+            backend: write.backend,
+            scope,
+            project,
+            access: [plan.access],
+            ...plan.mutation,
+            args: { ...plan.mutation.args, ...(lastRead.native === true ? { expectedRevision: lastRead.revision } : {}) },
+            provenance: { sourceIds: decision.input.outcome === 'replace' ? decision.input.sourceIds : undefined, taskId },
+            beforeCall: authorize,
+          });
           state = await read();
         }
         await authorize();
@@ -184,7 +196,10 @@ export class HistoryReassessmentApplicationService {
                 operationKey: `reassessment:${current.id}`,
                 sourceIds: decision.input.sourceIds,
                 status: 'completed',
-                result: { reassessed: true },
+                result: {
+                  reassessed: true,
+                  ...(lastRead.native === true ? { native: true, id: lastRead.id, path: lastRead.path, revision: lastRead.revision } : {}),
+                },
                 error: null,
               }),
             );

@@ -846,7 +846,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'console.instructions.7961e8': 'Instructions',
   'console.memory.curation.role.10b92e': 'Memory curation role',
   'console.not.configured.7cc6b8': 'Not configured',
-  'console.operational.memory.ai.memory.1c2fdf': 'Operational memory — ai-memory',
+  'console.operational.memory.ai.memory.1c2fdf': 'Native memory',
   'console.summary.no.provider.access.e071d9': 'Summary — no provider access',
   'console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1':
     'Restricts tools during curation runs; does not grant agent permissions or change the target user or project.',
@@ -1824,7 +1824,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'memories.could.not.query.the.evidence.ef8dea': 'Could not query the evidence.',
   'memories.loading.evidence.0dde14': 'Loading evidence…',
   'memories.chronicles.organizes.events.and.decisions.extraction.uses.ai.memory.26b92d':
-    'Chronicles organizes events and decisions. Extraction uses ai-memory independently of Chronicle generation.',
+    'Chronicles organizes events and decisions. Hooks extract memories independently of Chronicle generation.',
   'memories.loading.settings.3be2d1': 'Loading settings…',
   'memories.i.authorize.processing.texts.and.images.using.the.models.b7dcda':
     'I authorize processing texts and images using the models configured in the agencies, including remote providers.',
@@ -1908,11 +1908,11 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'memories.add.binding.23d644': 'Add binding',
   'memories.bytes.new.server.writes.attempt.to.free.old.sources.713f3d':
     'bytes. New server writes attempt to free old sources; delivery remains pending if space is insufficient. Unindexed files and local queues also use space. Reducing the queue or expiring sources does not delete derived memories.',
-  'memories.ai.memory.maintains.project.context.a73f2d': "ai-memory maintains this project's operational and investigative context in one scoped store.",
-  'memories.each.user.has.separate.private.stores.ai.memory.for.106d6b': 'Each user has a private ai-memory store for daily operations and deep retrieval.',
+  'memories.ai.memory.maintains.project.context.a73f2d': 'Project memories are shared and stored in SQLite, with files for Harness sharing.',
+  'memories.each.user.has.separate.private.stores.ai.memory.for.106d6b': 'Each account has private native memories.',
   'memories.how.the.two.memory.stores.work.dc301a': 'How memory works',
   'memories.briefings.and.relevant.retrieval.enter.internal.and.acp.executions.fe7b86':
-    'Briefings and relevant retrieval enter internal and ACP executions as typed context. There is no parallel MemoryProfile.',
+    'The principal memory enters internal and ACP context when its toggle is enabled. Hooks control additional retrieval.',
   'memories.user.and.project.remain.physically.separate.only.explicit.triggers.7c131f':
     'USER and PROJECT remain physically separate; only explicit triggers can start curation.',
   'memories.preview.what.agents.receive.9ef607': 'Preview what agents receive',
@@ -1922,7 +1922,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'memories.could.not.build.the.preview.1f2a30': 'Could not build the preview.',
   'memories.no.active.memory.to.inject.into.this.context.b92411': 'No active memory to inject into this context.',
   'memories.select.a.target.to.view.memories.in.this.scope.7b4557': 'Select a target to view memories in this scope.',
-  'memories.ai.memory.primary.operational.memory.88a5d3': 'ai-memory · primary operational memory',
+  'memories.ai.memory.primary.operational.memory.88a5d3': 'Principal memory · memory.md',
   'memories.not.installed.3c75a0': 'not installed',
   'memories.store.not.initialized.yet.lilka.has.recorded.no.memory.460761':
     'Store not initialized yet. Lilka has recorded no memory writes; opening this screen does not create data.',
@@ -1957,7 +1957,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'memories.no.residue.found.in.this.provider.e51035': 'No residue found in this provider',
   'memories.residual.copies.not.yet.verified.510d5b': 'Residual copies not yet verified',
   'memories.ai.memory.injects.context.deep.investigation.700a6d':
-    'ai-memory injects relevant operational context and remains available for deep investigation on demand.',
+    'Principal injection uses user and project toggles; hooks control additional memory retrieval.',
   'memories.project.memory.98a4a4': 'Project memory',
   'memories.owned.by.the.project.stored.in.lilka.memory.and.87c528': 'Owned by the project · stored in .lilka/memory and shared across worktrees.',
   'projects.opening.project.work.cf42c4': 'Opening project Work.',
@@ -2675,7 +2675,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'logs.recent.tasks.agency.steps.and.conversations.f6b048': 'Recent tasks, agency steps and conversations',
   'logs.operational.logs.header.6f7f04': 'Operational logs header',
   'memories.briefings.and.contextual.retrieval.injected.into.executions.only.authorized.e5e983':
-    'Briefings and contextual retrieval injected into executions. Only authorized agents can write.',
+    'Principal memory injection follows user and project toggles. Only authorized tools can write memories.',
   'memories.detailed.evidence.and.deep.retrieval.queried.on.demand.83baba': 'Detailed evidence and deep retrieval, queried on demand.',
   'projects.optional.number.of.days.to.keep.recordings.before.automatically.092f95':
     'Optional. Number of days to keep recordings before automatically deleting them.',
@@ -3177,8 +3177,8 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'components.rule.e6ee04': 'Rule',
   'components.app.window.identifier.ea6f5a': 'App/window identifier',
   'components.observed.usage.exceeds.the.limit.by.d1f933': 'Observed usage exceeds the limit by',
-  'components.ai.memory.operational.405dae': 'ai-memory · operational',
-  'components.ai.memory.80fc0c': 'ai-memory',
+  'components.ai.memory.operational.405dae': 'Native memories',
+  'components.ai.memory.80fc0c': 'Principal memory',
   'components.scope.baad90': 'Scope',
   'components.target.58a82d': 'Target',
   'components.fixed.scope.a1e7ca': 'Fixed scope',
@@ -3781,7 +3781,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'components.selected.source.capture.455dd4': 'Selected source capture',
   'components.incomplete.scope.f038c7': 'Incomplete scope',
   'components.connected.process.178d72': 'Connected process',
-  'components.view.current.briefing.5dd436': 'View current briefing',
+  'components.view.current.briefing.5dd436': 'View principal memory',
   'components.view.investigative.state.a90395': 'View investigative state',
   'components.preparing.744d1b': 'Preparing…',
   'components.prepare.local.runtime.512bb5': 'Prepare local runtime',

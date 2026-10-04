@@ -23,7 +23,7 @@ const DEFINITIONS = [
   },
   {
     name: MEMORY_MANAGER_AGENT_NAME,
-    description: 'Maintains concise primary operational memory in ai-memory for server-fixed user and project scopes.',
+    description: 'Maintains concise primary operational memory in native Lilka memory for server-fixed user and project scopes.',
     prompt: OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT,
   },
 ] as const;

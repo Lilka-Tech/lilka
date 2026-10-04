@@ -88,6 +88,7 @@ export type OpenAcpConnectionParams = {
 };
 
 export type AcpGenerateStreamParams = {
+  memoryPrincipal?: string | null;
   agent: AgentEntity;
   engine?: { kind: 'acp' | 'model'; id: string };
   traceId?: string;

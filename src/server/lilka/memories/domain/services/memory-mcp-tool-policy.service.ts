@@ -4,7 +4,7 @@ import { MemoryBackendKind } from '../memory-runtime.types';
 export type MemoryToolAccess = 'read' | 'write' | 'forget';
 
 const OPERATIONAL_READ = new Set(['memory_status', 'memory_query', 'memory_recent', 'memory_read_page', 'memory_briefing']);
-const OPERATIONAL_WRITE = new Set(['memory_write_page', 'memory_feedback']);
+const OPERATIONAL_WRITE = new Set(['memory_write_page', 'memory_move']);
 
 const INVESTIGATIVE_READ = new Set([
   'mempalace_status',

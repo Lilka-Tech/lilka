@@ -18,26 +18,27 @@ import { HistoryCurationService } from '@/server/lilka/memories/domain/services/
 import { HistoryReassessmentService } from '@/server/lilka/memories/domain/services/history-reassessment.service';
 import { HistoryReassessmentApplicationService } from '@/server/lilka/memories/domain/services/history-reassessment-application.service';
 import { MemoryMcpToolPolicyService } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
-import { MemoryRuntimeCatalogService } from '@/server/lilka/memories/domain/services/memory-runtime-catalog.service';
-import { MemoryRuntimeInstallService } from '@/server/lilka/memories/domain/services/memory-runtime-install.service';
-import { MemoryStorePathService } from '@/server/lilka/memories/domain/services/memory-store-path.service';
+import { NativeMemoryProjectionService } from '@/server/lilka/memories/domain/services/native-memory-projection.service';
+import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
 import { reassessmentProviderOperation, reassessmentProviderState } from '@/server/lilka/memories/domain/services/reassessment-provider-operation';
 import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 
-(process.env.LILKA_HISTORY_REAL_PROVIDERS ? it : it.skip)('persists replacement/removal through the real ai-memory provider', async () => {
+it('persists replacement/removal through the real native SQLite store', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lilka-reassessment-real-'));
   const logger = { info() {}, warn() {}, error() {}, debug() {} };
-  const runtimes = new MemoryRuntimeInstallService(logger as any, new MemoryRuntimeCatalogService());
-  const gateway = new ScopedMemoryMcpGateway(logger as any, new MemoryStorePathService(directory), runtimes, new MemoryMcpToolPolicyService());
   const db = await new DataSource({
     type: 'sqlite',
     database: join(directory, 'fixture.sqlite'),
     synchronize: true,
     entities: [CurationBatchEntity, ChronicleEntity, HistorySourceEntity, HistorySettingEntity, HistoryDeletionEntity, MemoryCurationWriteEntity],
   }).initialize();
+  const store = new NativeMemoryStoreService(db),
+    projection = new NativeMemoryProjectionService(store);
+  projection.root = async (input) => join(directory, input.scope.id, 'memory');
+  const gateway = new ScopedMemoryMcpGateway(store, projection, new MemoryMcpToolPolicyService(), { migrate: async () => ({ conflicts: 0 }) } as any);
   const tasks = new Map<string, any>();
   // Only task lookup and principal resolution are fixtures. Authorization,
   // publication, application, finalization, SQLite and providers are real code.
@@ -45,7 +46,11 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
     get(target, key) {
       if (key === 'getRepository')
         return (entity: unknown) =>
-          entity === TaskEntity ? { findOneBy: async ({ id }: { id: string }) => tasks.get(id) ?? null } : target.getRepository(entity as any);
+          entity === TaskEntity
+            ? {
+                findOneBy: async ({ id }: { id: string }) => tasks.get(id) ?? null,
+              }
+            : target.getRepository(entity as any);
       const value = Reflect.get(target, key);
       return typeof value === 'function' ? value.bind(target) : value;
     },
@@ -126,9 +131,18 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
         state: 'available',
       });
       await gateway.listTools({ backend, scope, access: ['read', 'write'] });
-      const request = { path: 'facts/reassessment.md', body: 'Original synthetic fact.' };
+      const request = {
+        path: 'facts/reassessment.md',
+        body: 'Original synthetic fact.',
+      };
       const operation = 'memory_write_page';
-      await gateway.callTool({ backend, scope, access: ['write'], name: operation, args: request });
+      const initialResult = await gateway.callTool({
+        backend,
+        scope,
+        access: ['write'],
+        name: operation,
+        args: { ...request, expectedRevision: 0 },
+      });
       const audits = db.getRepository(MemoryCurationWriteEntity);
       let current = await audits.save({
         taskId: randomUUID(),
@@ -141,7 +155,11 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
         requestHash: randomUUID(),
         sourceIds: [removed.id, retained.id],
         status: 'completed',
+        result: initialResult,
       });
+      const movedPath = 'facts/moved-reassessment.md';
+      await store.move({ backend, scope }, { path: request.path, toPath: movedPath, expectedRevision: 1 });
+      await store.write({ backend, scope }, { path: request.path, body: request.body, expectedRevision: 0 });
       for (const outcome of ['replace', 'remove'] as const) {
         const deletionRepo = db.getRepository(HistoryDeletionEntity);
         const deletion = await deletionRepo.save({
@@ -167,8 +185,17 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
         });
         const input =
           outcome === 'replace'
-            ? { outcome, content: 'Reassessed synthetic fact. Ação 🧠|x.', sourceIds: [retained.id], reviewedSourceIds: [retained.id] }
-            : { outcome, reason: 'Synthetic fixture exercises no supported content', reviewedSourceIds: [retained.id] };
+            ? {
+                outcome,
+                content: 'Reassessed synthetic fact. Ação 🧠|x.',
+                sourceIds: [retained.id],
+                reviewedSourceIds: [retained.id],
+              }
+            : {
+                outcome,
+                reason: 'Synthetic fixture exercises no supported content',
+                reviewedSourceIds: [retained.id],
+              };
         const staged = await new HistoryReassessmentService(db, new CurationBatchService(db), history).enqueue(deletion.id, current.id);
         const batchId = staged.id;
         let taskId = '';
@@ -180,7 +207,11 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
               return {
                 execute: async (created: any) => {
                   taskId = randomUUID();
-                  tasks.set(taskId, { ...created, id: taskId, status: 'pending' });
+                  tasks.set(taskId, {
+                    ...created,
+                    id: taskId,
+                    status: 'pending',
+                  });
                   expect(created.input).toContain('publish_reassessment_decision');
                   expect(created.triggerExecution.curation.reassessment).toEqual({ deletionId: deletion.id, writeId: current.id });
                   return { task: tasks.get(taskId) };
@@ -219,7 +250,9 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
         try {
           mutationCalls = 0;
           loseMutationResponse = true;
-          expect(await runner.runReassessment(batchId)).toEqual({ processed: 0 });
+          expect(await runner.runReassessment(batchId)).toEqual({
+            processed: 0,
+          });
           const interrupted = await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: batchId });
           expect(interrupted.state).toBe('partial');
           expect(interrupted.reassessmentApplication?.state).toBe('unknown');
@@ -229,7 +262,7 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
           // Task execution remains a fixture; the unknown intent and decision
           // must survive in the real database and provider store, not a cache.
           await gateway.disconnect((await gateway.status({ backend, scope })).processKey);
-          expect((await gateway.status({ backend, scope })).status).toBe('stopped');
+          expect((await gateway.status({ backend, scope })).status).toBe('ready');
           await db.destroy();
           await db.initialize();
           const recovered = await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: batchId });
@@ -240,7 +273,9 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
           });
           expect(retry.id).toBe(batchId);
           expect(retry.reassessmentDecision).toEqual(interrupted.reassessmentDecision);
-          expect(await runner.runReassessment(batchId)).toEqual({ processed: 1 });
+          expect(await runner.runReassessment(batchId)).toEqual({
+            processed: 1,
+          });
           expect(taskId).not.toBe(previousTaskId);
           expect(mutationCalls).toBe(1);
           await expect(reassessment.authorizeTask(previousTaskId, 'application')).rejects.toThrow('lease');
@@ -251,19 +286,32 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
         expect(finalized.state).toBe('completed');
         expect(finalized.reassessmentApplication?.finalizedAt).toBeDefined();
         expect((await audits.findOneByOrFail({ id: current.id })).supersededByBatchId).toBe(batchId);
-        const deletionAfter = await deletionRepo.findOneByOrFail({ id: deletion.id });
+        const deletionAfter = await deletionRepo.findOneByOrFail({
+          id: deletion.id,
+        });
         expect(deletionAfter.providerOperations[0]!.state).toBe(outcome === 'replace' ? 'reassessed' : 'logical-removed');
         expect(deletionAfter.providerOperations[0]!.residuals).toBe('not-inspected');
         expect(deletionAfter.state).toBe('provider-pending');
         let result: unknown;
         let error: unknown;
         try {
-          result = await gateway.callTool({ backend, scope, access: ['read'], ...plan.read });
+          result = await gateway.callTool({
+            backend,
+            scope,
+            access: ['read'],
+            ...plan.read,
+          });
         } catch (failure) {
           error = failure;
         }
         expect(reassessmentProviderState(plan, result, error)).toBe('desired');
-        const active = await audits.findBy({ backend, scopeId: principalId, supersededByBatchId: IsNull() });
+        expect((await store.read({ backend, scope }, request.path))?.body).toBe(request.body);
+        expect((await store.read({ backend, scope }, movedPath))?.body ?? null).toBe(outcome === 'replace' ? plan.desired : null);
+        const active = await audits.findBy({
+          backend,
+          scopeId: principalId,
+          supersededByBatchId: IsNull(),
+        });
         expect(active.length).toBe(outcome === 'replace' ? 1 : 0);
         if (outcome === 'replace') {
           current = active[0]!;
@@ -274,7 +322,6 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
       }
     }
   } finally {
-    await gateway.onModuleDestroy();
     await db.destroy();
     await rm(directory, { recursive: true, force: true });
   }

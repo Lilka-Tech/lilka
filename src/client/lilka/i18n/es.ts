@@ -1,6 +1,52 @@
 import type { Message } from './en';
 
 export const es: Record<string, Message> = {
+  'memory.native.reviewInjection': 'Revisar inyección principal',
+  'memory.native.reviewInjectionHelp':
+    'Estos agentes desactivaban la inyección de memoria. La inyección principal está pausada hasta que elijas la configuración de este ámbito.',
+  'memory.native.confirmInjection': 'Confirmar configuración seleccionada',
+  'memory.native.disableInjection': 'Mantener inyección desactivada',
+
+  'memory.native.copyDisabled': 'Desactivada',
+
+  'memory.native.migration': 'Resolver migración de memorias antiguas',
+
+  'memory.native.navigation': 'Navegación de memorias',
+  'memory.native.principal': 'Memoria principal',
+  'memory.native.private': 'Memoria privada del usuario',
+  'memory.native.shared': 'Memoria compartida del proyecto',
+  'memory.native.offline': 'Perfil local sin conexión',
+  'memory.native.inject': 'Inyectar memoria principal',
+  'memory.native.copy': 'Copia en archivos',
+  'memory.native.unavailable': 'Ruta no disponible',
+  'memory.native.pending': '{count} actualizaciones de archivos pendientes',
+  'memory.native.disabled': 'Sincronización del Harness desactivada; las memorias siguen disponibles',
+  'memory.native.loading': 'Cargando memorias…',
+  'memory.native.sync': 'Conciliar archivos',
+  'memory.native.conflict': 'Ediciones en conflicto',
+  'memory.native.compare': 'Comparar versiones',
+  'memory.native.database': 'Memoria guardada',
+  'memory.native.file': 'Versión del archivo',
+  'memory.native.deleted': '(eliminada)',
+  'memory.native.keepDatabase': 'Mantener memoria guardada',
+  'memory.native.keepFile': 'Usar versión del archivo',
+  'memory.native.search': 'Buscar memorias',
+  'memory.native.previous': 'Anterior',
+  'memory.native.next': 'Siguiente',
+  'memory.native.empty': 'Todavía no hay memoria guardada en esta ruta',
+  'memory.native.title': 'Título',
+  'memory.native.body': 'Contenido de memoria en Markdown',
+  'memory.native.save': 'Guardar memoria',
+  'memory.native.delete': 'Eliminar memoria',
+  'memory.native.deleteConfirm': '¿Eliminar esta memoria? Su copia se eliminará al sincronizar.',
+  'memory.native.rename': 'Mover memoria',
+  'memory.native.new': 'Nueva memoria',
+  'memory.native.discard': '¿Descartar cambios sin guardar?',
+  'memory.native.explainUser': 'Cada cuenta tiene memorias privadas. El control inyecta la principal; los hooks recuperan y extraen las demás.',
+  'memory.native.explainProject': 'Las memorias del proyecto son compartidas. SQLite almacena los datos y las copias acompañan la sincronización del Harness.',
+  'memory.native.how': 'Memorias nativas',
+  'memory.native.hooks': 'La inyección principal se controla en ajustes de usuario y proyecto. La recuperación adicional y extracción se configuran en Hooks.',
+
   'chat.context.token.cap.help': 'La compresión automática se activa al 70% de este límite y se controla mediante Hooks.',
   'chat.context.controlled.hooks': 'Controlada mediante Hooks',
 
@@ -1391,7 +1437,7 @@ export const es: Record<string, Message> = {
   'console.instructions.7961e8': 'Instrucciones',
   'console.memory.curation.role.10b92e': 'Función de curación de memoria',
   'console.not.configured.7cc6b8': 'No configurado',
-  'console.operational.memory.ai.memory.1c2fdf': 'Memoría operativa — memoria ai-memoria',
+  'console.operational.memory.ai.memory.1c2fdf': 'Memoria nativa',
   'console.summary.no.provider.access.e071d9': 'Resumen — No hay acceso del proveedor',
   'console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1':
     'Restringe las herramientas durante las operaciones de curación; no otorga permisos de agente ni cambia el usuario o proyecto objetivo.',
@@ -2405,7 +2451,7 @@ export const es: Record<string, Message> = {
   'memories.could.not.query.the.evidence.ef8dea': 'No se pudo consultar la evidencia.',
   'memories.loading.evidence.0dde14': 'Cargando pruebas...',
   'memories.chronicles.organizes.events.and.decisions.extraction.uses.ai.memory.26b92d':
-    'Crónicas organiza eventos y decisiones. La extracción utiliza ai-memory independientemente de la generación de Crónica.',
+    'Crónicas organiza eventos y decisiones. Los hooks extraen memorias independientemente de su generación.',
   'memories.loading.settings.3be2d1': 'Cargando la configuración...',
   'memories.i.authorize.processing.texts.and.images.using.the.models.b7dcda':
     'Autorizo el procesamiento de textos e imágenes utilizando los modelos configurados en las agencias, incluyendo proveedores remotos.',
@@ -2490,13 +2536,11 @@ export const es: Record<string, Message> = {
   'memories.add.binding.23d644': 'Añadir enlace',
   'memories.bytes.new.server.writes.attempt.to.free.old.sources.713f3d':
     'bytes. El nuevo servidor escribe intento de liberar fuentes antiguas; la entrega sigue pendiente si el espacio es insuficiente. Los archivos no indexados y las colas locales también usan espacio. Reducir la cola o expirar fuentes no elimina memorias derivadas.',
-  'memories.ai.memory.maintains.project.context.a73f2d':
-    'ai-memory mantiene el contexto operativo y de investigación de este proyecto en un único almacén con ámbito definido.',
-  'memories.each.user.has.separate.private.stores.ai.memory.for.106d6b':
-    'Cada usuario tiene un almacén privado de ai-memory para operaciones diarias y recuperación profunda.',
+  'memories.ai.memory.maintains.project.context.a73f2d': 'Las memorias del proyecto se comparten y guardan en SQLite, con archivos para compartir el Harness.',
+  'memories.each.user.has.separate.private.stores.ai.memory.for.106d6b': 'Cada cuenta tiene memorias nativas privadas.',
   'memories.how.the.two.memory.stores.work.dc301a': 'Cómo funciona la memoria',
   'memories.briefings.and.relevant.retrieval.enter.internal.and.acp.executions.fe7b86':
-    'Las reuniones informativas y la recuperación pertinente entran en las ejecuciones internas y ACP como contexto tipográfico. No hay un Perfil de Memoria paralelo.',
+    'La memoria principal entra en el contexto interno y ACP cuando su control está activo. Los hooks controlan la recuperación adicional.',
   'memories.user.and.project.remain.physically.separate.only.explicit.triggers.7c131f':
     'USUARIO y PROYECTO permanecen físicamente separados; sólo los disparadores explícitos pueden iniciar la curación.',
   'memories.preview.what.agents.receive.9ef607': 'Previsualizar lo que reciben los agentes',
@@ -2507,7 +2551,7 @@ export const es: Record<string, Message> = {
   'memories.could.not.build.the.preview.1f2a30': 'No se pudo construir la vista previa.',
   'memories.no.active.memory.to.inject.into.this.context.b92411': 'No hay memoria activa para inyectar en este contexto.',
   'memories.select.a.target.to.view.memories.in.this.scope.7b4557': 'Seleccione un objetivo para ver memorias en este ámbito.',
-  'memories.ai.memory.primary.operational.memory.88a5d3': 'ai-memoria · memoria operativa primaria',
+  'memories.ai.memory.primary.operational.memory.88a5d3': 'Memoria principal · memory.md',
   'memories.not.installed.3c75a0': 'no instalado',
   'memories.store.not.initialized.yet.lilka.has.recorded.no.memory.460761':
     'Almacenar aún no inicializado. Lilka no ha grabado ninguna escritura de memoria; abrir esta pantalla no crea datos.',
@@ -2542,7 +2586,7 @@ export const es: Record<string, Message> = {
   'memories.no.residue.found.in.this.provider.e51035': 'No se ha encontrado ningún residuo en este proveedor',
   'memories.residual.copies.not.yet.verified.510d5b': 'Cópias residuales aún no verificadas',
   'memories.ai.memory.injects.context.deep.investigation.700a6d':
-    'ai-memory inyecta el contexto operativo pertinente y sigue disponible para investigación profunda bajo demanda.',
+    'La inyección principal usa controles de usuario y proyecto; los hooks controlan la recuperación adicional.',
   'memories.project.memory.98a4a4': 'Memoria del proyecto',
   'memories.owned.by.the.project.stored.in.lilka.memory.and.87c528': 'Propietario del proyecto · almacenado en .lilka/memoria y compartido entre worktrees.',
   'projects.opening.project.work.cf42c4': 'Inauguración del proyecto Trabajo.',
@@ -3264,7 +3308,7 @@ export const es: Record<string, Message> = {
   'logs.recent.tasks.agency.steps.and.conversations.f6b048': 'Tareas recientes, pasos de la agencia y conversaciones',
   'logs.operational.logs.header.6f7f04': 'Encabezado de los registros operativos',
   'memories.briefings.and.contextual.retrieval.injected.into.executions.only.authorized.e5e983':
-    'Reuniones informativas y recuperación contextual inyectadas en ejecuciones. Sólo los agentes autorizados pueden escribir.',
+    'La inyección principal sigue los controles de usuario y proyecto. Solo las tools autorizadas pueden escribir memorias.',
   'memories.detailed.evidence.and.deep.retrieval.queried.on.demand.83baba': 'Pruebas detalladas y recuperación profunda, interrogadas a petición.',
   'projects.optional.number.of.days.to.keep.recordings.before.automatically.092f95':
     'Opcional. Cuánto tiempo para mantener las grabaciones antes de borrarlas automáticamente.',
@@ -3773,8 +3817,8 @@ export const es: Record<string, Message> = {
   'components.rule.e6ee04': 'Artículo',
   'components.app.window.identifier.ea6f5a': 'Identificador de la aplicación/ventana',
   'components.observed.usage.exceeds.the.limit.by.d1f933': 'El uso observado supera el límite',
-  'components.ai.memory.operational.405dae': 'ai-memoria · operativa',
-  'components.ai.memory.80fc0c': 'ai-memory',
+  'components.ai.memory.operational.405dae': 'Memorias nativas',
+  'components.ai.memory.80fc0c': 'Memoria principal',
   'components.scope.baad90': 'Ámbito de aplicación',
   'components.target.58a82d': 'Objetivo',
   'components.fixed.scope.a1e7ca': 'Ámbito de aplicación fijo',
@@ -4385,7 +4429,7 @@ export const es: Record<string, Message> = {
   'components.selected.source.capture.455dd4': 'Captura de fuente seleccionada',
   'components.incomplete.scope.f038c7': 'Ámbito de aplicación incompleto',
   'components.connected.process.178d72': 'Proceso conectado',
-  'components.view.current.briefing.5dd436': 'Ver información actual',
+  'components.view.current.briefing.5dd436': 'Ver memoria principal',
   'components.view.investigative.state.a90395': 'Ver el estado de investigación',
   'components.preparing.744d1b': 'Preparando...',
   'components.prepare.local.runtime.512bb5': 'Preparar el tiempo de ejecución local',
@@ -4608,7 +4652,7 @@ export const es: Record<string, Message> = {
   'projects.hook.workflow.simple.a1b2e9': 'Simples (pasos seleccionados)',
   'projects.hook.workflow.steps.a1b2ea': 'Pasos de flujo de trabajo',
   'projects.hook.prompt.a1b2eb': 'Prompt de gancho',
-  'projects.hook.prompt.placeholder.a1b2ec': 'Dile al agente qué extraer y guardar en ai-memory.',
+  'projects.hook.prompt.placeholder.a1b2ec': 'Dile al agente qué extraer y guardar con las tools nativas de memoria.',
   'projects.hook.command.a1b2ed': 'Comando',
   'projects.hook.command.help.a1c023':
     'Script de shell opcional para ganchos personalizados avanzados (requiere LILKA_HOOK_ALLOW_SHELL). Los comportamientos nativos y el contexto de sesión no usan comandos.',
@@ -4624,9 +4668,8 @@ export const es: Record<string, Message> = {
     'Leer AGENTS.md desde el espacio de trabajo del proyecto una vez por sesión de chat e inyectarlo en cada turno de agente.',
   'projects.chat.context.a1c032': 'Contexto de la charla',
   'projects.chat.context.help.a1c033': 'Controla lo queLilkase inyecta automáticamente en los agentes de chat del proyecto.',
-  'projects.inject.memory.context.a1c034': 'Inyectar memoria operativa',
-  'projects.inject.memory.context.help.a1c035':
-    'Carga información pertinente de la memoria y páginas en cada turno de chat. La extracción de memoria todavía se ejecuta a través de los ganchos de comportamiento de la extracción de memoria.',
+  'projects.inject.memory.context.a1c034': 'Inyectar memoria principal',
+  'projects.inject.memory.context.help.a1c035': 'Inyecta memory.md en el contexto del agente. La recuperación adicional y extracción se configuran en Hooks.',
   'projects.behavior.agency.running.a1c036': '{label} se está ejecutando.',
   'projects.behavior.agency.running.plural.a1c037': '{label} se está ejecutando ({count} tareas activas).',
   'projects.memory.extraction.running.label.a1c038': 'Extracción de memoria',

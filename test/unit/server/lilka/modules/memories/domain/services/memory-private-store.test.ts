@@ -1,104 +1,38 @@
+import 'reflect-metadata';
 import { expect, it } from 'bun:test';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DataSource } from 'typeorm';
+import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryMcpToolPolicyService } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
-import { MemoryStorePathService } from '@/server/lilka/memories/domain/services/memory-store-path.service';
+import { NativeMemoryProjectionService } from '@/server/lilka/memories/domain/services/native-memory-projection.service';
+import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
 import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
 
-function newGateway(root: string, projects?: unknown) {
-  return new ScopedMemoryMcpGateway(
-    { info() {}, warn() {} } as any,
-    new MemoryStorePathService(join(root, 'users'), join(root, 'runtime-projects')),
-    { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'isolated-transport' }) } as any,
-    new MemoryMcpToolPolicyService(),
-    projects as any,
-  );
-}
-
-it('exports ai-memory Markdown to the portable wiki while runtime indexes stay local', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-export-'));
-  const store = join(root, 'runtime-projects', 'project-a', 'ai-memory');
-  await mkdir(join(store, 'wiki', 'rules'), { recursive: true });
-  await mkdir(join(root, '.agents'), { recursive: true });
-  await mkdir(join(store, 'db'), { recursive: true });
-  // Source of truth (markdown) + a rebuildable binary index + the embedded wiki git repo.
-  await writeFile(join(store, 'config.toml'), 'workspace = "lilka"\n');
-  await writeFile(join(store, 'wiki', 'rules', 'auth.md'), '# Always rotate tokens\n');
-  await writeFile(join(store, 'db', 'memory.sqlite'), 'BINARY_INDEX');
-  execFileSync('git', ['init', '-q', '--initial-branch', 'main', join(store, 'wiki')], { stdio: 'ignore' });
-  execFileSync('git', ['init', '-q', '--initial-branch', 'main', root], { stdio: 'ignore' });
-
-  const gateway = newGateway(root);
+it('exports native Markdown without SQLite, indexes or provider Git metadata', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-native-export-'));
+  const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
   try {
-    // Write the runtime .gitignore (as open() does) then export under the stopped-store lease.
-    await (gateway as any).ignoreRuntimeProjectMemoryArtifacts(store);
-    const result = await gateway.exportProjectMemory({
-      backend: 'operational',
-      scope: { type: 'project', id: 'project-a' },
-      project: { id: 'project-a', localFolderPath: root },
-    } as any);
-    expect(result.files).toBe(1);
-    expect(result.mode).toBe('stopped-store-bridge');
-    expect(result.portableRoot).toBe(join(root, '.agents', 'memories'));
-
-    const exported = await readFile(join(root, '.agents', 'memories', 'rules', 'auth.md'), 'utf8');
-    expect(exported).toBe('# Always rotate tokens\n');
-
-    // git add must NOT fail (no embedded-repo error) and must track the shared export.
-    execFileSync('git', ['-C', root, 'add', '-A'], { stdio: 'pipe' });
-    const tracked = execFileSync('git', ['-C', root, 'ls-files'], { encoding: 'utf8' });
-    expect(tracked).toContain('.agents/memories/rules/auth.md');
-
-    // Runtime store dir (with its embedded git + binary index) is ignored.
-    const runtimeIgnored = spawnSync('git', ['-C', root, 'check-ignore', join(store, 'db', 'memory.sqlite')], { encoding: 'utf8' });
-    expect(runtimeIgnored.status).toBe(0);
-    expect(tracked).not.toContain('runtime-projects/project-a/ai-memory/');
+    const store = new NativeMemoryStoreService(db),
+      projection = new NativeMemoryProjectionService(store);
+    const id = randomUUID();
+    const input = {
+      backend: MemoryBackendKind.OPERATIONAL,
+      scope: { type: MemoryStoreScopeType.PROJECT, id },
+      project: { id, localFolderPath: root, harnessSharingEnabled: true },
+    };
+    await store.write(input, { path: 'memory.md', body: 'Principal' });
+    await store.write(input, { path: 'rules/auth.md', body: 'Rotate tokens' });
+    const gateway = new ScopedMemoryMcpGateway(store, projection, new MemoryMcpToolPolicyService(), { migrate: async () => ({ conflicts: 0 }) } as any);
+    const result = await gateway.exportProjectMemory(input);
+    expect(result.files).toBe(2);
+    expect(result.portableRoot).toBe(join(await realpath(root), '.agents', 'memory'));
+    expect(await readFile(join(result.portableRoot, 'rules/auth.md'), 'utf8')).toContain('Rotate tokens');
+    await expect(readFile(join(result.portableRoot, 'memory.sqlite'))).rejects.toThrow();
   } finally {
-    await gateway.onModuleDestroy();
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-it('import is a no-op when no shared export exists', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-import-noop-'));
-  await mkdir(join(root, '.agents', 'memories'), { recursive: true });
-  const gateway = newGateway(root);
-  try {
-    const result = await gateway.importProjectMemory({
-      backend: 'operational',
-      scope: { type: 'project', id: 'project-a' },
-      project: { id: 'project-a', localFolderPath: root },
-    } as any);
-    expect(result.files).toBe(0);
-  } finally {
-    await gateway.onModuleDestroy();
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-it('prepares shared project stores at bootstrap without creating stores in empty projects', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-bootstrap-'));
-  const existing = join(root, 'existing');
-  const empty = join(root, 'empty');
-  await mkdir(join(root, 'runtime-projects', 'existing', 'ai-memory'), { recursive: true });
-  await mkdir(empty);
-  const gateway = newGateway(root, {
-    find: async () => [
-      { id: 'existing', localFolderPath: existing },
-      { id: 'empty', localFolderPath: empty },
-    ],
-  });
-  try {
-    await gateway.onModuleInit();
-    const ignore = await readFile(join(root, 'runtime-projects', 'existing', '.gitignore'), 'utf8');
-    expect(ignore).toContain('/ai-memory/');
-    expect(
-      await gateway.hasStore({ backend: 'operational', scope: { type: 'project', id: 'empty' }, project: { id: 'empty', localFolderPath: empty } } as any),
-    ).toBe(false);
-    await expect(readFile(join(root, 'runtime-projects', 'empty', '.gitignore'), 'utf8')).rejects.toThrow();
-  } finally {
+    await db.destroy();
     await rm(root, { recursive: true, force: true });
   }
 });

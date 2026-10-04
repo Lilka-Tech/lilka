@@ -186,7 +186,8 @@ describe('GenerateConversationStreamUseCase', () => {
           execute: async (input: any) => {
             prepareCalls += 1;
             expect(input.history).toEqual(activeHistory);
-            expect(input.contextOverhead[0]).toBe('');
+            expect(input.contextOverhead[0]).toBe('system');
+            expect(input.contextOverhead[1]).toContain('remembered context');
             if (input.backend === 'model') {
               expect(input.model).toBe(model);
               return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
@@ -253,7 +254,7 @@ describe('GenerateConversationStreamUseCase', () => {
         effectivePrompt: 'TARGET=api',
       });
       expect(capturedModelInput.conversationContext).toBe('checkpoint');
-      expect(capturedModelInput.memoryContext.userMemory).toBeUndefined();
+      expect(capturedModelInput.memoryContext.userMemory.entries[0].content).toBe('remembered context');
       expect(capturedModelInput.agent.fallbackModels).toEqual([]);
       expect(persistedGeneration.providerMetadata.agent).toEqual({ id: agentId, name: 'ACP then model' });
       expect(persistedGeneration.providerMetadata.fallbackEvents).toEqual([
@@ -547,7 +548,8 @@ describe('GenerateConversationStreamUseCase', () => {
     const chunks = [];
     for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) chunks.push(chunk);
 
-    expect(memoryContextBuildCalls).toBe(0);
+    expect(memoryContextBuildCalls).toBe(1);
+    expect(capturedAcpStreamParams.memoryContext.userMemory.entries[0].content).toContain('remembered');
     expect(capturedAcpStreamParams.conversationContext).toContain('remembered: user likes concise answers');
     expect(capturedAcpStreamParams.conversationContext).toBe('checkpoint handoff\n\n---\n\nremembered: user likes concise answers');
     expect(chunks).toContainEqual({

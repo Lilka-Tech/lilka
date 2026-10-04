@@ -222,6 +222,7 @@ export type OpenAcpConnectionParams = {
 };
 
 type AcpStreamParams = {
+  memoryPrincipal?: string | null;
   nativePermissionPolicy?: 'deny';
   agent: AgentEntity;
   history: MessageEntity[];
@@ -338,6 +339,7 @@ export class AcpStreamAdapter {
     const bindExecutionContext = () =>
       connection.workspaceBridge?.setExecutionContext({
         taskId: params.taskId,
+        memoryPrincipal: params.memoryPrincipal,
         conversationId: params.conversationId,
       });
     connection.workspaceBridge?.setObjective(userPrompt);
@@ -1990,7 +1992,8 @@ export class AcpStreamAdapter {
       (initialCapabilities?.skills.length ?? suppliedSkills.length) +
       (initialCapabilities?.toolPermissions ?? toolPermissions).filter((permission) => permission.kind === ToolCallPermissionKind.MCP).length;
     const resolveTools = this.toolSetBuilder
-      ? async (): Promise<DomainToolSet> => {
+      ? async (context: { taskId?: string; memoryPrincipal?: string | null } = {}): Promise<DomainToolSet> => {
+          const taskId = context.taskId;
           const live = await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID | undefined);
           const allowed = await this.curationPolicy?.allowedTools(taskId);
           const permissions = (live?.toolPermissions ?? toolPermissions).filter(
@@ -1998,6 +2001,7 @@ export class AcpStreamAdapter {
           );
           const skills = allowed ? [] : (live?.skills ?? suppliedSkills);
           const tools = await this.toolSetBuilder!.buildToolSet(permissions, {
+            memoryPrincipal: context.memoryPrincipal ?? null,
             toolUseMode: agent.toolUseMode ?? AgentCapabilityMode.DIRECT,
             skillUseMode: agent.skillUseMode ?? AgentCapabilityMode.DIRECT,
             mcpUseMode: agent.mcpUseMode ?? AgentCapabilityMode.DIRECT,

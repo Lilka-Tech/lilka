@@ -51,6 +51,8 @@ export type SubagentDiscoveryContext = {
 export type SubagentRole = 'team-leader' | 'worker';
 
 export type ToolSetBuildOptions = {
+  /** Server-captured account assertion for this run; never supplied by the model. */
+  memoryPrincipal?: string | null;
   engineCapabilities?: import('./agent-harness-engine-capabilities').AgentHarnessEngineCapabilities;
   onCustomToolResolution?: (resolution: CustomToolResolution) => void;
   toolUseMode?: AgentCapabilityMode;

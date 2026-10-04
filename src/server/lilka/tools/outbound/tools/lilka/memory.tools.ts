@@ -11,6 +11,8 @@ import { HistoryReassessmentService } from '@/server/lilka/memories/domain/servi
 import { MemoryCurationAuditService } from '@/server/lilka/memories/domain/services/memory-curation-audit.service';
 import { MemoryOperationPolicyError } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
 import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
+import { NativeMemoryMigrationService } from '@/server/lilka/memories/domain/services/native-memory-migration.service';
+import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import { provenanceRecordRead } from '@/server/lilka/memories/domain/services/provenance-record-read';
 import { assertProvenanceSourceSnapshot } from '@/server/lilka/memories/domain/services/provenance-source-snapshot';
@@ -23,6 +25,12 @@ import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-setti
 import { registerTools } from '../register-tool';
 
 export const MEMORY_WORKSPACE_TOOL_NAMES = [
+  'memory_list',
+  'memory_read',
+  'memory_search',
+  'memory_write',
+  'memory_delete',
+  'memory_move',
   'read_reassessment_record',
   'list_operational_memory_tools',
   'read_operational_memory',
@@ -41,6 +49,7 @@ type MemoryToolInput = {
   sourceIds?: string[];
   __activeProjectId?: string | null;
   __activeTaskId?: string | null;
+  __activeMemoryPrincipal?: string | null;
 };
 
 @Injectable()
@@ -55,10 +64,13 @@ export class MemoryTools {
     @Optional() private readonly curationSources?: CurationSourceAccessService,
     @Optional() private readonly reassessment?: HistoryReassessmentService,
     private readonly curationPolicy?: CurationTaskToolPolicyService,
+    @Optional() private readonly nativeStore?: NativeMemoryStoreService,
+    @Optional() private readonly nativeMigration?: NativeMemoryMigrationService,
   ) {}
 
   registerAll(): void {
     registerTools(this.toolRegistry, [
+      ...this.nativeDefinitions(),
       {
         name: 'read_reassessment_record',
         group: WORKSPACE_TOOL_GROUP,
@@ -178,6 +190,7 @@ export class MemoryTools {
           baseRevision: number;
           entries?: ChronicleEntry[];
           __activeTaskId?: string | null;
+          __activeMemoryPrincipal?: string | null;
         }) => {
           if (!this.curationSources) throw new Error('Chronicle publisher unavailable');
           return this.curationSources.publish(__activeTaskId, input);
@@ -209,11 +222,115 @@ export class MemoryTools {
     ]);
   }
 
+  private nativeDefinitions() {
+    const paging = { offset: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 100 } };
+    const path = { type: 'string', minLength: 1, maxLength: 1024 };
+    const revision = { type: 'integer', minimum: 0 };
+    const configs = [
+      { name: 'memory_list', operation: 'memory_recent', properties: paging, required: [], access: 'read' },
+      { name: 'memory_read', operation: 'memory_read_page', properties: { path }, required: ['path'], access: 'read' },
+      { name: 'memory_search', operation: 'memory_query', properties: { query: { type: 'string' }, ...paging }, required: ['query'], access: 'read' },
+      {
+        name: 'memory_write',
+        operation: 'memory_write_page',
+        properties: {
+          path,
+          body: { type: 'string', maxLength: 100000 },
+          title: { type: 'string', maxLength: 300 },
+          expectedRevision: revision,
+          requestKey: { type: 'string' },
+          sourceIds: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['path', 'body', 'expectedRevision'],
+        access: 'write',
+      },
+      {
+        name: 'memory_delete',
+        operation: 'memory_delete_page',
+        properties: { path, expectedRevision: revision, requestKey: { type: 'string' } },
+        required: ['path', 'expectedRevision'],
+        access: 'forget',
+      },
+      {
+        name: 'memory_move',
+        operation: 'memory_move',
+        properties: { path, toPath: path, expectedRevision: revision },
+        required: ['path', 'toPath', 'expectedRevision'],
+        access: 'write',
+      },
+    ] as const;
+    return configs.map((config) => ({
+      name: config.name,
+      group: WORKSPACE_TOOL_GROUP,
+      description: `Native Lilka memory ${config.name.slice(7)} in the active account or active project. memory.md is the principal; other documents must be in subfolders. Mutations require the observed revision (zero to create).`,
+      parametersSchema: {
+        'x-capability-kind': 'memory',
+        type: 'object',
+        properties: { scopeType: this.scopeSchema.properties.scopeType, ...config.properties },
+        required: ['scopeType', ...config.required],
+        additionalProperties: false,
+      },
+      execute: async (
+        input: Record<string, unknown> & {
+          scopeType: MemoryStoreScopeType;
+          __activeProjectId?: string | null;
+          __activeTaskId?: string | null;
+          __activeMemoryPrincipal?: string | null;
+        },
+        abortSignal?: AbortSignal,
+      ) => {
+        const { scopeType, __activeProjectId, __activeTaskId, __activeMemoryPrincipal, sourceIds, ...args } = input;
+        const target = await this.resolveTarget(scopeType, __activeProjectId, __activeTaskId, __activeMemoryPrincipal);
+        if (target.privateEvidence) {
+          // Curatorial stages have a narrow tool allowlist and publication audit;
+          // native convenience tools never bypass that policy.
+          if (config.access === 'forget' || config.operation === 'memory_move') throw new Error('Curation removal and relocation require reassessment');
+          const wrapper = this.callDefinition(
+            config.access === 'read' ? 'read_operational_memory' : 'write_operational_memory',
+            MemoryBackendKind.OPERATIONAL,
+            config.access,
+          );
+          return wrapper.execute(
+            {
+              scopeType,
+              operation: config.operation,
+              arguments: args,
+              sourceIds: sourceIds as string[] | undefined,
+              __activeProjectId,
+              __activeTaskId,
+              __activeMemoryPrincipal,
+            },
+            abortSignal,
+          );
+        }
+        if (!this.nativeStore || !this.nativeMigration) throw new Error('Native memory store unavailable');
+        const request = { backend: MemoryBackendKind.OPERATIONAL, ...target };
+        const migrated = await this.nativeMigration.migrate(request);
+        if (migrated.conflicts) throw new Error('Legacy memory conflicts must be resolved before native activation');
+        abortSignal?.throwIfAborted();
+        const current = await this.resolveTarget(scopeType, __activeProjectId, __activeTaskId, __activeMemoryPrincipal);
+        if (current.scope.id !== target.scope.id) throw new Error('Memory identity changed before dispatch');
+        if (config.access === 'read') return this.gateway.callTool({ ...request, name: config.operation, args, access: ['read'], abortSignal });
+        if (!Number.isSafeInteger(args.expectedRevision) || (args.expectedRevision as number) < 0)
+          throw new Error('Native memory mutation requires expectedRevision');
+        if (config.operation === 'memory_write_page')
+          return this.nativeStore.write(request, {
+            ...args,
+            path: args.path as string,
+            body: args.body as string,
+            taskId: __activeTaskId ?? undefined,
+          } as Parameters<NativeMemoryStoreService['write']>[1]);
+        if (config.operation === 'memory_move') return this.nativeStore.move(request, args as Parameters<NativeMemoryStoreService['move']>[1]);
+        return this.nativeStore.remove(request, args as Parameters<NativeMemoryStoreService['remove']>[1]);
+      },
+    }));
+  }
+
   private listDefinition(name: string, backend: MemoryBackendKind) {
     return {
       name,
       group: WORKSPACE_TOOL_GROUP,
-      description: `List the permission-classified read and write operations and exact schemas for the ${backend} memory MCP in a server-fixed scope. Supply operation to retrieve only one exact schema and conserve context. Listing schemas never grants write access.`,
+      description: `List the permission-classified read and write operations and exact schemas for the ${backend} memory store in a server-fixed scope. Supply operation to retrieve only one exact schema and conserve context. Listing schemas never grants write access.`,
       parametersSchema: {
         'x-capability-kind': 'memory',
         ...this.scopeSchema,
@@ -222,8 +339,10 @@ export class MemoryTools {
           operation: { type: 'string', minLength: 1, description: 'Optional exact operation name; omit for the full permitted catalog.' },
         },
       },
-      execute: async (input: Pick<MemoryToolInput, 'scopeType' | '__activeProjectId' | '__activeTaskId'> & { operation?: string }) => {
-        const target = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId);
+      execute: async (
+        input: Pick<MemoryToolInput, 'scopeType' | '__activeProjectId' | '__activeTaskId' | '__activeMemoryPrincipal'> & { operation?: string },
+      ) => {
+        const target = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId, input.__activeMemoryPrincipal);
         const access: Array<'read' | 'write'> = ['read'];
         if (target.privateEvidence) {
           if (!this.curationPolicy) throw new Error('Curation stage policy unavailable');
@@ -243,7 +362,7 @@ export class MemoryTools {
         }
         const initializationState =
           target.privateEvidence && this.gateway.initializationState ? await this.gateway.initializationState({ backend, ...target }) : null;
-        if (target.privateEvidence) await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId);
+        if (target.privateEvidence) await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId, input.__activeMemoryPrincipal);
         if (target.privateEvidence) {
           const current = await this.curationPolicy!.allowedTools(input.__activeTaskId ?? undefined);
           if (!current?.has(name)) throw new Error('Provider discovery is not authorized for this curation stage');
@@ -264,7 +383,7 @@ export class MemoryTools {
     return {
       name,
       group: WORKSPACE_TOOL_GROUP,
-      description: `${access === 'read' ? 'Execute a read operation against' : 'Write through'} the official ${backend} memory MCP. Lilka fixes the physical user/project store.`,
+      description: `${access === 'read' ? 'Execute a read operation against' : 'Write through'} the native ${backend} memory store. Lilka fixes the physical user/project store.`,
       parametersSchema: {
         'x-capability-kind': 'memory',
         type: 'object',
@@ -287,7 +406,7 @@ export class MemoryTools {
         additionalProperties: false,
       },
       execute: async (input: MemoryToolInput, abortSignal?: AbortSignal) => {
-        const target = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId);
+        const target = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId, input.__activeMemoryPrincipal);
         const call = async () => {
           try {
             if (target.privateEvidence && access === 'read') {
@@ -299,9 +418,10 @@ export class MemoryTools {
               access: [access],
               name: input.operation,
               args: input.arguments,
+              provenance: { sourceIds: input.sourceIds, taskId: input.__activeTaskId ?? undefined },
               abortSignal,
               beforeCall: async () => {
-                const current = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId);
+                const current = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId, input.__activeMemoryPrincipal);
                 if (current.privateEvidence) {
                   if (!this.curationPolicy) throw new Error('Curation stage policy unavailable');
                   await this.curationPolicy.assertDispatch(input.__activeTaskId ?? undefined, name);
@@ -336,7 +456,7 @@ export class MemoryTools {
         if (target.privateEvidence) {
           await this.gateway.validateWrite({ backend, ...target, name: input.operation, args: input.arguments });
           // Schema discovery can wait on a store: repeat authority before intent.
-          await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId);
+          await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId, input.__activeMemoryPrincipal);
           await this.curationSources!.assertEvidence(input.__activeTaskId, input.sourceIds ?? []);
         }
         const execute = () =>
@@ -356,7 +476,7 @@ export class MemoryTools {
                     const assertCurrent = async () => {
                       if (!this.curationPolicy) throw new Error('Curation stage policy unavailable');
                       await this.curationPolicy.assertDispatch(input.__activeTaskId ?? undefined, name);
-                      const current = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId);
+                      const current = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId, input.__activeMemoryPrincipal);
                       if (current.scope.id !== target.scope.id || current.project?.localFolderPath !== target.project?.localFolderPath)
                         throw new Error('Memory target changed during provenance verification');
                       await this.curationSources!.assertEvidence(input.__activeTaskId, input.sourceIds ?? []);
@@ -391,7 +511,12 @@ export class MemoryTools {
     scopeType: MemoryStoreScopeType,
     activeProjectId?: string | null,
     activeTaskId?: string | null,
+    expectedPrincipal?: string | null,
   ): Promise<{ scope: MemoryStoreScope; project?: ProjectEntity; privateEvidence?: boolean }> {
+    if (scopeType === MemoryStoreScopeType.USER && expectedPrincipal !== undefined) {
+      const currentPrincipal = resolvePrivateMemoryPrincipal(await this.getUserSettings.execute());
+      if (!expectedPrincipal || currentPrincipal !== expectedPrincipal) throw new Error('Memory principal is no longer active');
+    }
     if (activeTaskId) {
       const task = await this.tasks.findOne({ where: { id: activeTaskId as never }, select: { id: true, triggerExecution: true } });
       if (!task) throw new Error('The active memory task no longer exists');
@@ -414,7 +539,9 @@ export class MemoryTools {
     }
     if (scopeType === MemoryStoreScopeType.USER) {
       const settings = await this.getUserSettings.execute();
-      return { scope: { type: MemoryStoreScopeType.USER, id: resolvePrivateMemoryPrincipal(settings) } };
+      const principal = resolvePrivateMemoryPrincipal(settings);
+      if (expectedPrincipal !== undefined && principal !== expectedPrincipal) throw new Error('Memory principal is no longer active');
+      return { scope: { type: MemoryStoreScopeType.USER, id: principal } };
     }
     if (!activeProjectId) throw new Error('Project memory is unavailable without an active project');
     const project = await this.projects.findOne({ where: { id: activeProjectId as never } });

@@ -1,6 +1,52 @@
 import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
+  'memory.native.reviewInjection': 'Review principal injection',
+  'memory.native.reviewInjectionHelp':
+    'These agents previously disabled memory injection. Principal injection is paused until you choose the setting for this scope.',
+  'memory.native.confirmInjection': 'Confirm selected setting',
+  'memory.native.disableInjection': 'Keep injection disabled',
+
+  'memory.native.copyDisabled': 'Disabled',
+
+  'memory.native.migration': 'Resolve legacy migration',
+
+  'memory.native.navigation': 'Memory navigation',
+  'memory.native.principal': 'Principal memory',
+  'memory.native.private': 'Private user memory',
+  'memory.native.shared': 'Shared project memory',
+  'memory.native.offline': 'Local offline profile',
+  'memory.native.inject': 'Inject principal memory',
+  'memory.native.copy': 'File copy',
+  'memory.native.unavailable': 'Path unavailable',
+  'memory.native.pending': '{count} pending file updates',
+  'memory.native.disabled': 'Harness synchronization disabled; memories remain available',
+  'memory.native.loading': 'Loading memories…',
+  'memory.native.sync': 'Reconcile files',
+  'memory.native.conflict': 'Conflicting edits',
+  'memory.native.compare': 'Compare versions',
+  'memory.native.database': 'Saved memory',
+  'memory.native.file': 'File version',
+  'memory.native.deleted': '(deleted)',
+  'memory.native.keepDatabase': 'Keep saved memory',
+  'memory.native.keepFile': 'Use file version',
+  'memory.native.search': 'Search memories',
+  'memory.native.previous': 'Previous',
+  'memory.native.next': 'Next',
+  'memory.native.empty': 'No memory saved at this path yet',
+  'memory.native.title': 'Title',
+  'memory.native.body': 'Markdown memory content',
+  'memory.native.save': 'Save memory',
+  'memory.native.delete': 'Delete memory',
+  'memory.native.deleteConfirm': 'Delete this memory? This will also remove its file copy when synchronized.',
+  'memory.native.rename': 'Move memory',
+  'memory.native.new': 'New memory',
+  'memory.native.discard': 'Discard unsaved changes?',
+  'memory.native.explainUser': 'Each account has private memories. The principal is injected by its toggle; hooks retrieve and extract other memories.',
+  'memory.native.explainProject': 'Project memories are shared. SQLite stores them and file copies accompany Harness synchronization.',
+  'memory.native.how': 'Native memories',
+  'memory.native.hooks': 'Principal injection is controlled by user and project settings. Additional retrieval and extraction are configured in Hooks.',
+
   'chat.context.token.cap.help': 'Automatic compression is triggered at 70% of this limit and controlled by Hooks.',
   'chat.context.controlled.hooks': 'Controlled by Hooks',
 
@@ -649,7 +695,7 @@ export const en: Record<string, Message> = {
   'projects.hook.workflow.simple.a1b2e9': 'Simple (selected steps)',
   'projects.hook.workflow.steps.a1b2ea': 'Workflow steps',
   'projects.hook.prompt.a1b2eb': 'Hook prompt',
-  'projects.hook.prompt.placeholder.a1b2ec': 'Tell the agent what to extract and save in ai-memory.',
+  'projects.hook.prompt.placeholder.a1b2ec': 'Tell the agent what to extract and save with native memory tools.',
   'projects.hook.command.a1b2ed': 'Command',
   'projects.hook.command.help.a1c023':
     'Optional shell script for advanced custom hooks (requires LILKA_HOOK_ALLOW_SHELL). Native behaviors and session context do not use commands.',
@@ -663,9 +709,8 @@ export const en: Record<string, Message> = {
   'projects.session.context.help.a1c039': 'Reads AGENTS.md from the project workspace once per chat session and injects it into every agent turn.',
   'projects.chat.context.a1c032': 'Chat context',
   'projects.chat.context.help.a1c033': 'Controls what Lilka injects automatically into project chat agents.',
-  'projects.inject.memory.context.a1c034': 'Inject operational memory',
-  'projects.inject.memory.context.help.a1c035':
-    'Loads relevant ai-memory briefing and pages into every chat turn. Memory extraction still runs through the Memory Extraction behavior hooks.',
+  'projects.inject.memory.context.a1c034': 'Inject principal memory',
+  'projects.inject.memory.context.help.a1c035': 'Injects memory.md into the agent context. Additional retrieval and extraction are configured in Hooks.',
   'projects.behavior.agency.running.a1c036': '{label} is running.',
   'projects.behavior.agency.running.plural.a1c037': '{label} is running ({count} active tasks).',
   'projects.memory.extraction.running.label.a1c038': 'Memory extraction',

@@ -83,8 +83,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [knowledgeLabIds, setKnowledgeLabIds] = useState<string[]>(agent.knowledgeLabIds ?? []);
   const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
   const [injectSkillMarkdown, setInjectSkillMarkdown] = useState<boolean>(agent.injectSkillMarkdown ?? true);
-  const [injectProjectMemory, setInjectProjectMemory] = useState<boolean>(agent.injectProjectMemory ?? true);
-  const [injectUserMemory, setInjectUserMemory] = useState<boolean>(agent.injectUserMemory ?? true);
   const [injectKnowledgeContext, setInjectKnowledgeContext] = useState<boolean>(agent.injectKnowledgeContext ?? true);
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
@@ -98,8 +96,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
     setInjectSkillMarkdown(agent.injectSkillMarkdown ?? true);
-    setInjectProjectMemory(agent.injectProjectMemory ?? true);
-    setInjectUserMemory(agent.injectUserMemory ?? true);
     setInjectKnowledgeContext(agent.injectKnowledgeContext ?? true);
   }, [agent.id]);
 
@@ -203,24 +199,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             onChange={(next) => {
               setInjectSkillMarkdown(next);
               updateField('injectSkillMarkdown', next as never);
-            }}
-          />
-          <Toggle
-            on={injectProjectMemory}
-            label={uiText('console.inject.project.memory.555eee')}
-            helpText={uiText('console.inject.project.memory.help.666fff')}
-            onChange={(next) => {
-              setInjectProjectMemory(next);
-              updateField('injectProjectMemory', next as never);
-            }}
-          />
-          <Toggle
-            on={injectUserMemory}
-            label={uiText('console.inject.user.memory.777aaa')}
-            helpText={uiText('console.inject.user.memory.help.888bbb')}
-            onChange={(next) => {
-              setInjectUserMemory(next);
-              updateField('injectUserMemory', next as never);
             }}
           />
           <Toggle

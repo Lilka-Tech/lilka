@@ -30,10 +30,12 @@ import { HistoryTriggerService } from './domain/services/history-trigger.service
 import { MemoryContextService } from './domain/services/memory-context.service';
 import { MemoryCurationAuditService } from './domain/services/memory-curation-audit.service';
 import { MemoryMcpToolPolicyService } from './domain/services/memory-mcp-tool-policy.service';
-import { MemoryRuntimeCatalogService } from './domain/services/memory-runtime-catalog.service';
-import { MemoryRuntimeInstallService } from './domain/services/memory-runtime-install.service';
 import { MemoryStoreLifecycleService } from './domain/services/memory-store-lifecycle.service';
 import { MemoryStorePathService } from './domain/services/memory-store-path.service';
+import { NativeMemoryMigrationService } from './domain/services/native-memory-migration.service';
+import { NativeMemoryProjectionService } from './domain/services/native-memory-projection.service';
+import { NativeMemoryStoreService } from './domain/services/native-memory-store.service';
+import { NativeMemorySyncWorker } from './domain/services/native-memory-sync-worker.service';
 import { ScopedMemoryMcpGateway } from './domain/services/scoped-memory-mcp-gateway.service';
 import { BuildMemoryContextUseCase } from './domain/use-cases/build-memory-context.use-case';
 import { HistoryCaptureController } from './inbound/history-capture.controller';
@@ -92,9 +94,11 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
     HistoryCurationService,
     CurationSourceAccessService,
     HistoryPrivateStorageService,
+    NativeMemorySyncWorker,
+    NativeMemoryStoreService,
+    NativeMemoryProjectionService,
+    NativeMemoryMigrationService,
     MemoryContextService,
-    MemoryRuntimeCatalogService,
-    MemoryRuntimeInstallService,
     MemoryMcpToolPolicyService,
     MemoryStorePathService,
     ScopedMemoryMcpGateway,
@@ -103,9 +107,10 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
     MemoryCurationSchemaMigrationSeed,
   ],
   exports: [
+    NativeMemoryStoreService,
+    NativeMemoryProjectionService,
+    NativeMemoryMigrationService,
     BuildMemoryContextUseCase,
-    MemoryRuntimeCatalogService,
-    MemoryRuntimeInstallService,
     MemoryMcpToolPolicyService,
     MemoryStorePathService,
     ScopedMemoryMcpGateway,

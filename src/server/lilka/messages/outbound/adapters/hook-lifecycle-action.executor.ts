@@ -110,14 +110,7 @@ export class HookLifecycleActionExecutor {
 
   /** Whether the agent's injection toggle disables this retrieval source. Unknown sources are never suppressed. */
   private async isRetrievalSuppressed(sourceId: string, agentId: string): Promise<boolean> {
-    const toggleColumn =
-      sourceId === 'project-memory'
-        ? 'injectProjectMemory'
-        : sourceId === 'user-memory'
-          ? 'injectUserMemory'
-          : sourceId === 'knowledge' || sourceId === 'vector'
-            ? 'injectKnowledgeContext'
-            : null;
+    const toggleColumn = sourceId === 'knowledge' || sourceId === 'vector' ? 'injectKnowledgeContext' : null;
     if (!toggleColumn || !agentId) return false;
     const agent = await this.dataSource.getRepository(AgentEntity).findOne({
       where: { id: agentId as UUID },
@@ -139,6 +132,7 @@ export class HookLifecycleActionExecutor {
         userProfileId: userMemory ? scope.user : null,
         projectId: userMemory ? null : (scope.project as UUID),
         query,
+        retrieval: true,
       });
       const selected = userMemory ? bundle.userMemory : bundle.projectMemory;
       return {

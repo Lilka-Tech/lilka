@@ -324,3 +324,22 @@ describe('Advisor shared Action Surface runtime', () => {
     expect(request!.abortSignal!.aborted).toBe(true);
   });
 });
+
+it('preserves scoped advisor project when capturing principal without an existing execution context', async () => {
+  const projects: any[] = [];
+  const adapter = new AdvisorExecutorAdapter(
+    createPinoLoggerMock() as any,
+    mockToolSetBuilder,
+    {
+      resolve: async (_agentId: string, projectId: string) => {
+        projects.push(projectId);
+        return { toolPermissions: [], skills: [] };
+      },
+    } as any,
+    {} as any,
+  );
+  await expect(
+    (adapter as any).startStream(makeAdvisor({ scopeProjectId: 'scoped-project' }), llmModel, 'question', { activeAccountId: 'account-A' }),
+  ).rejects.toThrow('child_runtime_unavailable');
+  expect(projects).toEqual(['scoped-project']);
+});

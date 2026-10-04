@@ -5,7 +5,7 @@ import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-typ
 export const MEMORY_MANAGER_AGENT_NAME = 'Operational Memory Curator';
 export const MEMORY_EXTRACTION_AGENCY_NAME = 'Memory Extraction';
 
-export const memoryGranularProductHint = uiText('memories.ai.memory.injects.context.deep.investigation.700a6d');
+export const memoryGranularProductHint = uiText('memory.native.hooks');
 
 export const memoryPanelStyle: CSSProperties = {
   flex: 1,
@@ -68,8 +68,8 @@ export const scopeTypeLabels: Record<MemoryScopeType, string> = {
 };
 
 export const scopeInjectionHints: Record<MemoryScopeType, string> = {
-  [MemoryScopeType.USER]: uiText('components.private.follows.the.account.and.never.enters.the.harness.fd19b4'),
-  [MemoryScopeType.PROJECT]: uiText('memories.owned.by.the.project.stored.in.lilka.memory.and.87c528'),
+  [MemoryScopeType.USER]: uiText('memory.native.explainUser'),
+  [MemoryScopeType.PROJECT]: uiText('memory.native.explainProject'),
 };
 
 export function scopeKey(scopeType: MemoryScopeType, scopeId?: string | null): string {

@@ -53,7 +53,7 @@ export class MemoryProposalTargetService {
     return records;
   }
 
-  async snapshot(projectId: string, path: string): Promise<{ body: string | null; version: string }> {
+  async snapshot(projectId: string, path: string): Promise<{ body: string | null; version: string; revision?: number }> {
     this.validatePath(path);
     const target = await this.target(projectId);
     return this.gateway.withStoreExclusive(target, async () => {
@@ -64,11 +64,12 @@ export class MemoryProposalTargetService {
         if (memoryRecordAbsent(target.backend, projectId, { path }, result, error)) return { body: null, version: improvementTargetVersion(null) };
         throw error;
       }
+      if (memoryRecordAbsent(target.backend, projectId, { path }, result)) return { body: null, version: improvementTargetVersion(null), revision: 0 };
       const record = memoryResultObject(result);
       const page = record.page && typeof record.page === 'object' ? (record.page as Record<string, unknown>) : record;
       const body = typeof page.body === 'string' ? page.body : typeof page.content === 'string' ? page.content : null;
       if (body === null) throw new BadRequestException('Memory provider did not return a verifiable page body');
-      return { body, version: improvementTargetVersion(body) };
+      return { body, version: improvementTargetVersion(body), ...(Number.isSafeInteger(page.revision) ? { revision: page.revision as number } : {}) };
     });
   }
 
@@ -84,8 +85,17 @@ export class MemoryProposalTargetService {
       // A recovered application may have published before the proposal status was saved.
       if (current.body === body) return { path, unchanged: true };
       if (current.version !== change.expectedVersion) throw new ConflictException('Memory target changed since review; reconcile the proposal before applying');
-      await this.gateway.validateWrite({ ...target, name: 'memory_write_page', args: { path, body } });
-      await this.gateway.callTool({ ...target, access: ['write'], name: 'memory_write_page', args: { path, body } });
+      await this.gateway.validateWrite({
+        ...target,
+        name: 'memory_write_page',
+        args: { path, body, ...(current.revision !== undefined ? { expectedRevision: current.revision } : {}) },
+      });
+      await this.gateway.callTool({
+        ...target,
+        access: ['write'],
+        name: 'memory_write_page',
+        args: { path, body, ...(current.revision !== undefined ? { expectedRevision: current.revision } : {}) },
+      });
       const observed = await this.snapshot(projectId, path);
       if (observed.body !== body) throw new ConflictException('Memory application requires reconciliation: readback differs');
       return { path, version: observed.version };

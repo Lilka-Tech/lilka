@@ -13,6 +13,8 @@ export type SystemOneChatInput = {
   decisionGraph?: DecisionGraphV1;
   model: ModelEntity;
   userSettings: UserSettingsEntity;
+  /** Principal captured by the generation request before asynchronous work. */
+  memoryPrincipal?: string;
   userPrompt: string;
   systemPrompt?: string;
   instructionBlocks?: InstructionBlock[];

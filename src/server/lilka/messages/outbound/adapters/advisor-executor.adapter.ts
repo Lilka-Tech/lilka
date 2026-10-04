@@ -9,6 +9,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
@@ -415,12 +416,17 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     userSettings: ConsultAdvisorParams['userSettings'],
     inheritedGuideContext?: ConsultAdvisorParams['guideContext'],
     abortSignal?: AbortSignal,
-    executionContext?: SubagentExecutionContext,
+    providedExecutionContext?: SubagentExecutionContext,
     childExecution?: Omit<ChildExecutionOptions, 'buildTools'>,
     boundary?: { caller: AgentEntity; policy: AdvisorPolicy },
   ) {
     let advisor = sourceAdvisor;
-    const projectId = executionContext ? (executionContext.projectId ?? undefined) : (advisor.scopeProjectId ?? undefined);
+    const projectId = providedExecutionContext ? (providedExecutionContext.projectId ?? undefined) : (advisor.scopeProjectId ?? undefined);
+    const executionContext = {
+      ...providedExecutionContext,
+      projectId,
+      userProfileId: providedExecutionContext?.userProfileId ?? resolvePrivateMemoryPrincipal(userSettings),
+    };
     const resolveCapabilities = async () => {
       const child = await this.agentCapabilityResolver.resolve(advisor.id, projectId as UUID | undefined);
       if (!boundary) return child;
@@ -542,6 +548,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       }),
     );
     const tools = (await this.toolSetBuilder.buildToolSet(permissions, {
+      memoryPrincipal: executionContext?.userProfileId ?? null,
       toolUseMode: AgentCapabilityMode.DIRECT,
       skillUseMode: AgentCapabilityMode.DIRECT,
       mcpUseMode: AgentCapabilityMode.DISCOVERY,

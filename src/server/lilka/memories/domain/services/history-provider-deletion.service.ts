@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In, IsNull } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -9,9 +9,11 @@ import { MemoryBackendKind, MemoryStoreScopeSchema } from '../memory-runtime.typ
 import { HistoryService } from './history.service';
 import { HistoryDeletionService } from './history-deletion.service';
 import { memoryRecordAbsent } from './memory-record-absence';
-import { memoryRecordIdentity } from './memory-record-identity';
+import { memoryRecordIdentity, nativeMemoryRecordId } from './memory-record-identity';
 import { memoryResultObject } from './memory-result';
 import { mempalaceDrawerId } from './mempalace-drawer-id';
+import { NativeMemoryProjectionService } from './native-memory-projection.service';
+import { NativeMemoryStoreService } from './native-memory-store.service';
 import { reconcileOperationalSqlCleanup, reserveOperationalSqlCleanup } from './operational-sql-cleanup-intent';
 import { ScopedMemoryMcpGateway } from './scoped-memory-mcp-gateway.service';
 
@@ -24,6 +26,8 @@ export class HistoryProviderDeletionService {
     private readonly deletions: HistoryDeletionService,
     private readonly history: HistoryService,
     private readonly gateway: ScopedMemoryMcpGateway,
+    @Optional() private readonly nativeStore?: NativeMemoryStoreService,
+    @Optional() private readonly nativeProjection?: NativeMemoryProjectionService,
   ) {}
 
   /** Only historical SQL versions; Git and other residuals remain independently
@@ -75,6 +79,7 @@ export class HistoryProviderDeletionService {
         if (
           item.backend !== MemoryBackendKind.OPERATIONAL ||
           item.sqlCleanup?.state === 'processed' ||
+          (item.nativeCleanup?.state === 'processed' && !item.sqlCleanup) ||
           !((item.action === 'remove' && item.state === 'logical-removed') || (item.action === 'reassess' && item.state === 'reassessed'))
         )
           continue;
@@ -112,9 +117,63 @@ export class HistoryProviderDeletionService {
         const authorizedFolder = project?.localFolderPath;
         const check = async () => {
           const current = await authorize();
-          if (scope.type === 'project' && current?.localFolderPath !== authorizedFolder) throw new Error('Deletion store location changed');
+          if (
+            scope.type === 'project' &&
+            (current?.localFolderPath !== authorizedFolder ||
+              current?.harnessRepositoryPath !== project?.harnessRepositoryPath ||
+              current?.harnessSharingEnabled !== project?.harnessSharingEnabled)
+          )
+            throw new Error('Deletion store location changed');
         };
         const input = { backend: item.backend, scope, project };
+        if (memoryResultObject(write.result).native === true) {
+          const recordId = nativeMemoryRecordId(write);
+          if (!recordId) throw new Error('Native audit record identity is unavailable');
+          if (item.sqlCleanup?.state === 'unknown') throw new Error('An uncertain legacy SQL publication requires separate reconciliation');
+          if (!this.nativeStore || !this.nativeProjection) throw new Error('Native memory cleanup unavailable');
+          await runSerializedTransaction(this.db, async (manager) => {
+            const repo = manager.getRepository(HistoryDeletionEntity);
+            const latest = await repo.findOneByOrFail({ id, principalId: operation.principalId });
+            const current = latest.providerOperations.find((value) => value.writeId === item.writeId);
+            if (!current || current.state !== item.state || current.action !== item.action) throw new Error('Native cleanup authorization changed');
+            current.nativeCleanup = { version: 1, state: 'unknown' };
+            await repo.save(latest);
+          });
+          await check();
+          const records = await this.gateway.nativeRecords(input, recordId);
+          if (item.action === 'remove' && records.some((record) => !record.deleted)) throw new Error('Native memory record has been recreated');
+          if (item.action === 'reassess') {
+            const record = records.find((record) => !record.deleted);
+            if (record?.body === write.request.body) throw new Error('Reassessed content still contains the old exact body');
+            const projected = await this.nativeProjection.reconcile(input);
+            if (projected.enabled && (projected.pending || projected.conflicts.length || projected.errors.length))
+              throw new Error('Reassessed projection needs reconciliation');
+          }
+          // Moves preserve identity and leave tombstones at prior paths. Purge only
+          // this audited generation, including its moved paths, never a new record
+          // subsequently created at the immutable original audit path.
+          for (const record of records) {
+            await check();
+            if (record.deleted) {
+              const root = await this.nativeProjection.root(input);
+              if (root) await this.nativeProjection.forget(input, { path: record.path, expectedBody: write.request.body, expectedRevision: record.revision });
+              else await this.nativeStore.purgeRecord(input, { path: record.path, expectedBody: record.body, expectedRevision: record.revision });
+            } else await this.nativeStore.purgeCaches(input, { path: record.path, expectedBody: write.request.body });
+          }
+          await check();
+          const coverage = (await this.nativeProjection.root(input)) ? ('database-and-projection' as const) : ('database' as const);
+          await runSerializedTransaction(this.db, async (manager) => {
+            const repo = manager.getRepository(HistoryDeletionEntity);
+            const latest = await repo.findOneByOrFail({ id, principalId: operation.principalId });
+            const current = latest.providerOperations.find((value) => value.writeId === item.writeId);
+            if (!current || current.state !== item.state || current.action !== item.action) throw new Error('Native cleanup authorization changed');
+            current.nativeCleanup = { version: 1, state: 'processed', verifiedAt: new Date().toISOString(), coverage };
+            // Legacy repositories, backups and physical SQLite media remain outside this proof.
+            delete current.errorCode;
+            await repo.save(latest);
+          });
+          continue;
+        }
         const target = { deletionId: id, principalId: operation.principalId, writeId: item.writeId, scopeType: scope.type, scopeId: scope.id };
         if (item.sqlCleanup) {
           const state = await this.gateway.reconcileOperationalHistoricalSql(input, check, (hash) => reconcileOperationalSqlCleanup(this.db, target, hash));
@@ -249,6 +308,7 @@ export class HistoryProviderDeletionService {
             project,
             access: ['read'],
             name,
+            recordId: nativeMemoryRecordId(write) ?? undefined,
             args: record,
             beforeCall: async () => {
               await authorize();
@@ -435,6 +495,7 @@ export class HistoryProviderDeletionService {
               project,
               access: ['read'],
               name: readName,
+              recordId: nativeMemoryRecordId(write) ?? undefined,
               args: record,
               beforeCall: async () => {
                 await assertAuthorization();
@@ -484,7 +545,8 @@ export class HistoryProviderDeletionService {
             project,
             access: ['forget'],
             name: deleteName,
-            args: record,
+            recordId: nativeMemoryRecordId(write) ?? undefined,
+            args: { ...record, ...(current.native === true ? { expectedRevision: current.revision } : {}) },
             beforeCall: async () => {
               await assertAuthorization();
             },

@@ -46,7 +46,7 @@ import { AgencyPublicPreviewSchema } from "../../../server/lilka/marketplace-cat
 import { ConnectMcpSchema, CreateMcpSchema, DeleteMcpSchema, DisconnectMcpSchema, McpListResponseSchema, McpResponseSchema, QueryMcpByIdSchema, UpdateMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { HistoryDeletionIdSchema, HistoryDeletionListSchema, HistoryDeletionPageSchema, HistoryDeletionResponseSchema, ReassessHistoryDeletionResponseSchema, ReassessHistoryDeletionSchema, RequestHistoryDeletionSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history-deletion.dto";
 import { ConfigureHistorySchema, HistoryJournalInputSchema, HistoryJournalOutputSchema, HistoryOverviewSchema, HistoryOverviewTargetSchema, HistorySourceIdSchema, HistoryStorageInputSchema, HistoryStorageUsageSchema, HistoryTargetSchema, ReadHistoryResponseSchema, ReauthorizeHistoryBatchSchema, RunHistoryResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history.dto";
-import { BuildMemoryContextResponseSchema, BuildMemoryContextSchema, ExecuteMemoryRuntimeOperationSchema, ExportProjectMemoryResponseSchema, ExportProjectMemorySchema, MemoryRuntimeBindingSchema, MemoryRuntimeInstallResponseSchema, MemoryRuntimeInstallSchema, MemoryRuntimeOperationResponseSchema, MemoryRuntimeOverviewSchema, MemoryRuntimeTargetSchema, MemoryRuntimeToolsSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
+import { BuildMemoryContextResponseSchema, BuildMemoryContextSchema, NativeMemoryConflictSchema, NativeMemoryDeleteSchema, NativeMemoryInjectionResponseSchema, NativeMemoryInjectionSchema, NativeMemoryListResponseSchema, NativeMemoryListSchema, NativeMemoryMigrationPreviewSchema, NativeMemoryMigrationResolveSchema, NativeMemoryMigrationResponseSchema, NativeMemoryMoveSchema, NativeMemoryReadSchema, NativeMemoryRecordSchema, NativeMemorySearchSchema, NativeMemoryStatusSchema, NativeMemoryTargetSchema, NativeMemoryWriteSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
 import { ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, CancelConversationGenerationInputSchema, CompactConversationContextInputSchema, ConversationGenerationConversationIdSchema, ConversationGenerationRunHistorySchema, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, QueryConversationGenerationRunsByAgentInputSchema, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, ResumeClosedExecutionInputSchema, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, SubscriptionConversationStreamInput, SubscriptionTaskMessageStreamInput, UpdateMessageInputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ConversationContextCheckpointSchema } from "@/server/lilka/conversations/inbound/dtos/conversation.dto";
 import { ActionSurfacePluginCatalogSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/action-surface-plugin.dto";
@@ -1126,38 +1126,66 @@ const appRouter = t.router({
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   memoryRouter: t.router({
-    queryRuntimeStatus: publicProcedure
-      .input(MemoryRuntimeTargetSchema)
-      .output(MemoryRuntimeBindingSchema)
+    listMemories: publicProcedure
+      .input(NativeMemoryListSchema)
+      .output(NativeMemoryListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    installRuntime: publicProcedure
-      .input(MemoryRuntimeInstallSchema)
-      .output(MemoryRuntimeInstallResponseSchema)
+    readMemory: publicProcedure
+      .input(NativeMemoryReadSchema)
+      .output(NativeMemoryRecordSchema.nullable())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    writeMemory: publicProcedure
+      .input(NativeMemoryWriteSchema)
+      .output(NativeMemoryRecordSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryRuntimeTools: publicProcedure
-      .input(MemoryRuntimeTargetSchema)
-      .output(MemoryRuntimeToolsSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryRuntimeOverview: publicProcedure
-      .input(MemoryRuntimeTargetSchema)
-      .output(MemoryRuntimeOverviewSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    executeRuntimeOperation: publicProcedure
-      .input(ExecuteMemoryRuntimeOperationSchema)
-      .output(MemoryRuntimeOperationResponseSchema)
+    deleteMemory: publicProcedure
+      .input(NativeMemoryDeleteSchema)
+      .output(NativeMemoryRecordSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    importProjectMemory: publicProcedure
-      .input(ExportProjectMemorySchema)
-      .output(ExportProjectMemoryResponseSchema)
+    moveMemory: publicProcedure
+      .input(NativeMemoryMoveSchema)
+      .output(NativeMemoryRecordSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    searchMemories: publicProcedure
+      .input(NativeMemorySearchSchema)
+      .output(NativeMemoryListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    memorySyncStatus: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryStatusSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    syncMemories: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryStatusSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveMemoryConflict: publicProcedure
+      .input(NativeMemoryConflictSchema)
+      .output(NativeMemoryStatusSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryPrincipalInjection: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryInjectionResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updatePrincipalInjection: publicProcedure
+      .input(NativeMemoryInjectionSchema)
+      .output(NativeMemoryInjectionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    previewMemoryMigration: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryMigrationPreviewSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    migrateMemories: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryMigrationResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveMemoryMigration: publicProcedure
+      .input(NativeMemoryMigrationResolveSchema)
+      .output(NativeMemoryMigrationPreviewSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     buildMemoryContext: publicProcedure
       .input(BuildMemoryContextSchema)
       .output(BuildMemoryContextResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    exportProjectMemory: publicProcedure
-      .input(ExportProjectMemorySchema)
-      .output(ExportProjectMemoryResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   messageRouter: t.router({
     startConversationGeneration: publicProcedure

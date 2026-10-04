@@ -46,7 +46,10 @@ describe('native Hook defaults', () => {
     const rows = await new HookConfigurationRepository(db).listForOwner('project', projectId);
     expect(rows).toHaveLength(6);
     expect(rows.find((row) => row.migrationSource?.kind === 'project-rtk-default')).toMatchObject({ enabled: false, event: 'tool_calling_after' });
-    expect(rows.find((row) => row.migrationSource?.kind === 'project-memory-default')).toMatchObject({ enabled: true, event: 'user_message_before' });
+    expect(rows.find((row) => row.migrationSource?.kind === 'project-memory-extraction-default')).toMatchObject({
+      enabled: true,
+      event: 'agent_message_after',
+    });
     expect(rows.find((row) => row.migrationSource?.kind === 'project-knowledge-default')).toMatchObject({ enabled: true, event: 'user_message_before' });
     expect(rows.find((row) => row.migrationSource?.kind === 'project-compression-default')).toMatchObject({ enabled: true });
     expect(rows.find((row) => row.migrationSource?.kind === 'project-instructions-default')).toMatchObject({ enabled: true });
@@ -167,5 +170,156 @@ describe('native Hook defaults', () => {
     await seed.ensureUserMemory(userId);
     await seed.ensureUserMemory(userId);
     expect(await db.getRepository(HookDefinitionEntity).countBy({ ownerType: 'user', ownerId: userId })).toBe(1);
+  });
+  it('keeps customized disabled extraction and does not duplicate defaults on existing projects', async () => {
+    await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Project' });
+    const hook = await db
+      .getRepository(HookDefinitionEntity)
+      .save({ ownerType: 'project', ownerId: projectId, event: 'agent_message_after', resolution: 'compose', enabled: false, revision: 4, order: 32 });
+    const id = randomUUID();
+    await db.getRepository(HookActionEntity).save({
+      id,
+      hookDefinitionId: hook.id,
+      kind: 'transform',
+      enabled: false,
+      revision: 3,
+      order: 0,
+      config: {
+        id,
+        kind: 'transform',
+        enabled: false,
+        order: 0,
+        condition: null,
+        transform: { type: 'transform', id: 'memory-extraction' },
+        config: { scope: 'project' },
+      },
+      failurePolicy: { kind: 'continue' },
+    } as never);
+    await seed.run();
+    await seed.run();
+    const hooks = await new HookConfigurationRepository(db).listForOwner('project', projectId);
+    const extraction = hooks.filter((row) =>
+      row.actions.some((action) => action.config.kind === 'transform' && action.config.transform.id === 'memory-extraction'),
+    );
+    expect(extraction).toHaveLength(1);
+    expect(extraction[0]).toMatchObject({ enabled: false, revision: 4, order: 32 });
+  });
+
+  it('retires only untouched legacy retrieval defaults, preserving customized and disabled hooks', async () => {
+    const userId = randomUUID();
+    const hook = await db.getRepository(HookDefinitionEntity).save({
+      ownerType: 'user',
+      ownerId: userId,
+      event: 'user_message_before',
+      resolution: 'compose',
+      enabled: true,
+      revision: 1,
+      order: 0,
+      migrationSource: { kind: 'user-memory-default', id: userId },
+    });
+    const id = randomUUID();
+    await db.getRepository(HookActionEntity).save({
+      id,
+      hookDefinitionId: hook.id,
+      kind: 'retrieval',
+      enabled: true,
+      revision: 1,
+      order: 0,
+      config: {
+        id,
+        kind: 'retrieval',
+        enabled: true,
+        order: 0,
+        condition: null,
+        source: { type: 'retrieval', id: 'user-memory' },
+        queryTemplate: '{{prompt}}',
+        limit: 8,
+      },
+      failurePolicy: { kind: 'continue' },
+    } as never);
+    await seed.ensureUserMemory(userId);
+    expect(await db.getRepository(HookDefinitionEntity).findOneBy({ id: hook.id })).toBeNull();
+    const hooks = await new HookConfigurationRepository(db).listForOwner('user', userId);
+    expect(hooks).toHaveLength(1);
+    expect(hooks[0].event).toBe('agent_message_after');
+    expect(hooks[0].condition).toEqual({ op: 'eq', path: 'trigger.kind', value: 'conversation' });
+  });
+
+  it('transfers a disabled generated principal hook to the scope toggle exactly once', async () => {
+    const userId = randomUUID();
+    const hook = await db.getRepository(HookDefinitionEntity).save({
+      ownerType: 'user',
+      ownerId: userId,
+      event: 'user_message_before',
+      resolution: 'compose',
+      enabled: false,
+      revision: 2,
+      order: 0,
+      migrationSource: { kind: 'user-memory-default', id: userId },
+    });
+    const id = randomUUID();
+    await db.getRepository(HookActionEntity).save({
+      id,
+      hookDefinitionId: hook.id,
+      kind: 'retrieval',
+      enabled: true,
+      revision: 1,
+      order: 0,
+      config: {
+        id,
+        kind: 'retrieval',
+        enabled: true,
+        order: 0,
+        condition: null,
+        source: { type: 'retrieval', id: 'user-memory' },
+        queryTemplate: '{{prompt}}',
+        limit: 8,
+      },
+      failurePolicy: { kind: 'continue' },
+    } as never);
+    await seed.ensureUserMemory(userId);
+    expect((await db.query('SELECT enabled FROM native_memory_settings WHERE scope=?', [`user:${userId}`]))[0].enabled).toBe(0);
+    await db.query('UPDATE native_memory_settings SET enabled=1 WHERE scope=?', [`user:${userId}`]);
+    await seed.ensureUserMemory(userId);
+    expect((await db.query('SELECT enabled FROM native_memory_settings WHERE scope=?', [`user:${userId}`]))[0].enabled).toBe(1);
+  });
+  it('preserves an explicit native project toggle while importing a disabled legacy hook', async () => {
+    const userId = projectId;
+    await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Project', injectMemoryContext: true });
+    await db.query('CREATE TABLE IF NOT EXISTS native_memory_settings (scope TEXT PRIMARY KEY, enabled INTEGER NOT NULL)');
+    await db.query('INSERT INTO native_memory_settings(scope,enabled) VALUES (?,1)', [`project:${projectId}`]);
+    const hook = await db.getRepository(HookDefinitionEntity).save({
+      ownerType: 'project',
+      ownerId: userId,
+      event: 'user_message_before',
+      resolution: 'compose',
+      enabled: false,
+      revision: 2,
+      order: 0,
+      migrationSource: { kind: 'project-memory-default', id: userId },
+    });
+    const id = randomUUID();
+    await db.getRepository(HookActionEntity).save({
+      id,
+      hookDefinitionId: hook.id,
+      kind: 'retrieval',
+      enabled: true,
+      revision: 1,
+      order: 0,
+      config: {
+        id,
+        kind: 'retrieval',
+        enabled: true,
+        order: 0,
+        condition: null,
+        source: { type: 'retrieval', id: 'project-memory' },
+        queryTemplate: '{{prompt}}',
+        limit: 8,
+      },
+      failurePolicy: { kind: 'continue' },
+    } as never);
+    await seed.run();
+    expect((await db.query('SELECT enabled FROM native_memory_settings WHERE scope=?', [`project:${projectId}`]))[0].enabled).toBe(1);
+    expect((await db.getRepository(ProjectEntity).findOneByOrFail({ id: projectId })).injectMemoryContext).toBe(true);
   });
 });

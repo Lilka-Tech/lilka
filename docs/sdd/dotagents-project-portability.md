@@ -37,7 +37,7 @@ Lilka recognizes protocol-owned resources where its model is compatible:
 
 - `<portable-root>/agents.md`: the canonical project instructions consumed by Lilka.
 - `<portable-root>/skills/<skill-id>/skill.md`: portable project Skills.
-- `<portable-root>/memories/**/*.md`: ai-memory's portable project wiki.
+- `<portable-root>/memory/**/*.md`: the portable copy of native project memories.
 
 Lilka ignores root and nested `AGENTS.md` files. It neither imports them nor merges them with `<portable-root>/agents.md`. This gives a Lilka project one canonical writable instruction document and avoids duplicate or conflicting instruction injection. Other tools may continue to consume root `AGENTS.md` independently.
 
@@ -190,15 +190,13 @@ During any remaining compatibility window for dedicated or imported legacy trees
 
 Dedicated Harness repositories are part of this migration. Their existing `.lilka`-format contents migrate directly into the repository root using the tree defined in D2. A dedicated repository therefore contains `agents.md`, `skills/`, `guides/`, `lilka-agents/`, `agencies/`, `agency-tasks/`, `conversations/`, and `lilka.json` at its root. It does not contain a nested `.agents/`. The project workspace does not synchronize its own `.agents` while a dedicated Harness repository is selected.
 
-### D11. Use the ai-memory Markdown wiki as shared memory
+### D11. Native SQLite memories with portable Markdown copies
 
-Lilka already packages ai-memory 2.0.x. In that architecture, Markdown wiki pages are the source of truth; SQLite, FTS, graph rows, and embeddings are derived indexes. Local embeddings are enabled by default on fresh 2.0 installations and are rebuilt/backfilled from the Markdown pages. This matches the `.agents` sharing goal and removes the need for a second Lilka-defined memory document model.
+Decision updated on 2026-10-04. SQLite is the transactional authority for USER and PROJECT memory. Project knowledge is shared; personal knowledge is partitioned by the authenticated account or stable offline principal. The portable copy uses `<portable-root>/memory/memory.md` for the principal and Markdown documents in subfolders for other memories. A dedicated Harness uses its repository root directly. Personal copies remain under the installation data directory in `memory/users/<principal>/`.
 
-`<portable-root>/memories/` is the ai-memory wiki source for project memory. Lilka preserves ai-memory's page paths, Markdown bodies, links, and supported metadata instead of translating them into a parallel schema. The ai-memory database, embeddings, models, raw capture, logs, configuration, and credentials remain in a project-scoped local runtime directory under `~/.lilka` and can be rebuilt from the shared wiki.
+Projection follows Synchronize Harness for projects. A transactional outbox records pending copies; atomic writes and readback acknowledge publication. External edits import automatically when one side changed; divergent changes require explicit conflict resolution. Stable identities and deletion records prevent duplicates and resurrection across clones. The local database and private provenance do not travel with the Harness.
 
-The pinned ai-memory `2.0.3` runtime and the upstream source rechecked on `2026-09-17` still assume `<data-dir>/wiki` and manage Git inside that wiki. Neither exposes a `wiki_root` setting nor a `manage_wiki_git` setting/flag. Lilka therefore must not pass or claim support for those options. The release integration uses the stopped-store export/import bridge with destination `<portable-root>/memories`, reports `stopped-store-bridge` in runtime diagnostics, and keeps databases and nested provider Git local. Direct mode is capability-gated: it may replace the bridge only after a pinned runtime proves both an independently configurable wiki root and host-managed Git through config/CLI probes and serve/write/reindex tests.
-
-ai-memory is also the investigative backend. Durable evidence, chronology, exact technical handles, corrections, and rejected alternatives remain in scoped Markdown pages without requiring a second provider or a separately projected subtree. The operational briefing stays concise by retrieving only relevant pages rather than duplicating evidence into another store.
+Principal injection is controlled by USER/PROJECT toggles. Additional recovery and extraction are configurable hooks using native memory tools. Default extraction runs after completed responses and preserves custom/disabled hooks. The old ai-memory wiki and `memories/` exports are migration inputs only; the active memory implementation has no ai-memory process or download requirement. See [the migration plan](native-memory-migration-plan.md) for tasks and validation gates.
 
 ### D12. Choose the format by resource semantics
 

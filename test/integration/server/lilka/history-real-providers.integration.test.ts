@@ -19,31 +19,25 @@ import { MemoryMcpToolPolicyService } from '@/server/lilka/memories/domain/servi
 import { memoryRecordAbsent } from '@/server/lilka/memories/domain/services/memory-record-absence';
 import { memoryRecordIdentity } from '@/server/lilka/memories/domain/services/memory-record-identity';
 import { memoryResultObject } from '@/server/lilka/memories/domain/services/memory-result';
-import { MemoryRuntimeCatalogService } from '@/server/lilka/memories/domain/services/memory-runtime-catalog.service';
-import { MemoryRuntimeInstallService } from '@/server/lilka/memories/domain/services/memory-runtime-install.service';
-import { MemoryStoreLifecycleService } from '@/server/lilka/memories/domain/services/memory-store-lifecycle.service';
-import { MemoryStorePathService } from '@/server/lilka/memories/domain/services/memory-store-path.service';
+import { NativeMemoryProjectionService } from '@/server/lilka/memories/domain/services/native-memory-projection.service';
+import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
 import { provenanceRecordRead } from '@/server/lilka/memories/domain/services/provenance-record-read';
 import { reassessmentProviderOperation, reassessmentProviderState } from '@/server/lilka/memories/domain/services/reassessment-provider-operation';
 import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
 
-const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
+const enabled = true;
 (enabled ? it : it.skip)(
   'links exact cross-batch contributions after real provider read-back without a second mutation',
   async () => {
     const directory = await mkdtemp(join(tmpdir(), 'lilka-history-providers-reuse-'));
     const logger = { info() {}, warn() {}, error() {}, debug() {} };
     const db = await new DataSource({ type: 'sqlite', database: ':memory:', synchronize: true, entities: [MemoryCurationWriteEntity] }).initialize();
-    const lifecycle = new MemoryStoreLifecycleService(db);
-    await lifecycle.runPostListenBootstrap();
-    const gateway = new ScopedMemoryMcpGateway(
-      logger as any,
-      new MemoryStorePathService(directory),
-      new MemoryRuntimeInstallService(logger as any, new MemoryRuntimeCatalogService()),
-      new MemoryMcpToolPolicyService(),
-      undefined,
-      lifecycle,
-    );
+
+    const store = new NativeMemoryStoreService(db),
+      projection = new NativeMemoryProjectionService(store);
+    projection.root = async (input) => join(directory, input.scope.id, 'memory');
+    const gateway = new ScopedMemoryMcpGateway(store, projection, new MemoryMcpToolPolicyService(), { migrate: async () => ({ conflicts: 0 }) } as any);
+
     try {
       for (const backend of [MemoryBackendKind.OPERATIONAL]) {
         const scope = { type: MemoryStoreScopeType.USER, id: randomUUID() };
@@ -53,7 +47,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
         } as any);
         const name = 'memory_write_page';
 
-        const args = { path: 'notes/reuse.md', body: '# Reuse\nSynthetic fact.' };
+        const args = { expectedRevision: 0, path: 'notes/reuse.md', body: '# Reuse\nSynthetic fact.' };
         let mutations = 0,
           reads = 0;
         const execute = () =>
@@ -74,7 +68,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
                 reads++;
                 const invalidReadArgs = Object.fromEntries(Object.keys(plan.read.args).map((key) => [key, { invalid: true }]));
                 await expect(gateway.validateRead({ backend, scope, name: plan.read.name, args: invalidReadArgs })).rejects.toThrow(
-                  'Invalid memory provider arguments',
+                  'Invalid native memory arguments',
                 );
                 await gateway.validateRead({ backend, scope, ...plan.read });
                 const result = await gateway.callTool({ backend, scope, access: ['read'], ...plan.read });
@@ -102,7 +96,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
           sourceIds: current.sourceIds!,
           reviewedSourceIds: current.sourceIds!,
         });
-        await gateway.callTool({ backend, scope, access: ['write'], ...changed.mutation });
+        await gateway.callTool({ backend, scope, access: ['write'], ...changed.mutation, args: { ...changed.mutation.args, expectedRevision: 1 } });
         authority.batchId = randomUUID();
         await expect(execute()).rejects.toThrow('does not support provenance reuse');
         expect(mutations).toBe(1);
@@ -110,7 +104,6 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
         expect(reassessmentProviderState(changed, await gateway.callTool({ backend, scope, access: ['read'], ...changed.read }))).toBe('desired');
       }
     } finally {
-      await gateway.onModuleDestroy();
       await db.destroy();
       await rm(directory, { recursive: true, force: true });
     }
@@ -119,18 +112,20 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
 );
 
 (enabled ? it : it.skip)(
-  'writes and reads synthetic evidence through the real isolated ai-memory engine',
+  'writes and reads synthetic evidence through the real native SQLite engine',
   async () => {
     const directory = await mkdtemp(join(tmpdir(), 'lilka-history-providers-'));
     const logger = { info() {}, warn() {}, error() {}, debug() {} };
-    const runtimes = new MemoryRuntimeInstallService(logger as any, new MemoryRuntimeCatalogService());
-    const gateway = new ScopedMemoryMcpGateway(logger as any, new MemoryStorePathService(directory), runtimes, new MemoryMcpToolPolicyService());
     const db = await new DataSource({
       type: 'sqlite',
       database: join(directory, 'deletion.sqlite'),
       synchronize: true,
       entities: [HistoryDeletionEntity, MemoryCurationWriteEntity, CurationBatchEntity, HistorySourceEntity],
     }).initialize();
+    const store = new NativeMemoryStoreService(db),
+      projection = new NativeMemoryProjectionService(store);
+    projection.root = async (input) => join(directory, input.scope.id, 'memory');
+    const gateway = new ScopedMemoryMcpGateway(store, projection, new MemoryMcpToolPolicyService(), { migrate: async () => ({ conflicts: 0 }) } as any);
     // Diagnostic metadata only: never print tool arguments, results or private paths.
     if (process.env.LILKA_HISTORY_PROVIDER_TIMINGS) {
       const original = gateway.callTool.bind(gateway);
@@ -149,7 +144,6 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
     }
     try {
       for (const backend of [MemoryBackendKind.OPERATIONAL]) {
-        expect(runtimes.resolveInstalled(backend)).not.toBeNull();
         const scope = { type: MemoryStoreScopeType.USER, id: randomUUID() };
         const tools = await gateway.listTools({ backend, scope, access: ['read', 'write'] });
         const deletionName = 'memory_delete_page';
@@ -161,8 +155,12 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
         const write = tools.find((tool) => tool.name === desired);
         expect(write).toBeDefined();
         if (process.env.LILKA_HISTORY_PRINT_SCHEMAS) console.info(JSON.stringify({ backend, write: write?.inputSchema }));
-        const args = { path: 'history/fixture.md', body: '# History fixture\nThe synthetic validation fixture uses port 4567. Ação 🧠|x.' };
-        await expect(gateway.validateWrite({ backend, scope, name: desired, args: {} })).rejects.toThrow('Invalid memory provider arguments');
+        const args = {
+          expectedRevision: 0,
+          path: 'history/fixture.md',
+          body: '# History fixture\nThe synthetic validation fixture uses port 4567. Ação 🧠|x.',
+        };
+        await expect(gateway.validateWrite({ backend, scope, name: desired, args: {} })).rejects.toThrow('Invalid native memory arguments');
         await gateway.validateWrite({ backend, scope, name: desired, args });
         const result = await gateway.callTool({ backend, scope, access: ['write'], name: desired, args });
 
@@ -250,7 +248,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
           },
         });
         // Task authorization is separately tested; this fixture exercises the
-        // actual SQLite application reservation and the real ai-memory boundary.
+        // actual SQLite application reservation and the real native SQLite boundary.
         const application = new HistoryReassessmentApplicationService(
           db,
           {
@@ -277,7 +275,13 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
           sourceIds: [sourceId],
           reviewedSourceIds: [sourceId],
         });
-        await gateway.callTool({ backend, scope, access: [restore.access], ...restore.mutation });
+        await gateway.callTool({
+          backend,
+          scope,
+          access: [restore.access],
+          ...restore.mutation,
+          args: { ...restore.mutation.args, expectedRevision: updated.revision },
+        });
         const restored = memoryResultObject(await gateway.callTool({ backend, scope, access: ['read'], ...restore.read }));
         expect(restored.body ?? restored.content ?? restored.document).toBe(replacement.expected);
         expect(reassessmentProviderState(replacement, restored)).toBe('original');
@@ -304,7 +308,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
           ],
         });
         const deletions = new HistoryDeletionService(db, history, {} as any);
-        const providerDeletion = new HistoryProviderDeletionService(db, deletions, history, gateway);
+        const providerDeletion = new HistoryProviderDeletionService(db, deletions, history, gateway, store, projection);
         // Simulate a persisted reservation interrupted before deletion. The real
         // provider read must prove the original is still present before requeue.
         expect((await providerDeletion.reconcileRecords(operation.id)).providerOperations[0]?.state).toBe('pending');
@@ -327,8 +331,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
         const missing = await gateway
           .callTool({ backend, scope, access: ['read'], name: 'memory_read_page', args: { path: 'history/fixture.md' } })
           .catch((error) => error);
-        expect(missing).toBeInstanceOf(Error);
-        expect(memoryRecordAbsent(backend, scope.id, { path: 'history/fixture.md' }, undefined, missing)).toBe(true);
+        expect(memoryRecordAbsent(backend, scope.id, { path: 'history/fixture.md' }, missing)).toBe(true);
         const preserved = await gateway.callTool({
           backend,
           scope: otherScope,
@@ -340,7 +343,6 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
         if (process.env.LILKA_HISTORY_PRINT_MISSING) console.info(JSON.stringify({ backend, missing: missing.message }));
       }
     } finally {
-      await gateway.onModuleDestroy();
       await db.destroy();
       await rm(directory, { recursive: true, force: true });
     }

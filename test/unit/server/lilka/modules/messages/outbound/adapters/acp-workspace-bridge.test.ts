@@ -60,6 +60,20 @@ describe('ACP workspace direct tools', () => {
     expect(result.body.result).toBe('healthy');
     expect(args.__activeProjectId).toBe('project-1');
   });
+  it('overwrites forged principal using the originating server run context', async () => {
+    let args: any;
+    const fixture = await create(undefined, async (input) => {
+      args = input;
+      return 'ok';
+    });
+    fixture.bridge.setExecutionContext({ memoryPrincipal: 'account-A', taskId: 'task-A' });
+    expect((await fixture.call('status', { __activeMemoryPrincipal: 'account-B', __activeTaskId: 'task-B' })).status).toBe(200);
+    expect(args.__activeMemoryPrincipal).toBe('account-A');
+    expect(args.__activeTaskId).toBe('task-A');
+    fixture.bridge.setExecutionContext({ memoryPrincipal: 'account-B' });
+    await fixture.call('status', { __activeMemoryPrincipal: 'account-A' });
+    expect(args.__activeMemoryPrincipal).toBe('account-B');
+  });
   it('rejects tools outside the permission inventory', async () => {
     let effects = 0;
     const fixture = await create(undefined, async () => effects++);

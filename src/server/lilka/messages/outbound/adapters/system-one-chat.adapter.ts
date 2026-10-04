@@ -3,6 +3,7 @@ import { GUIDE_WORKSPACE_TOOL_NAMES } from '@/server/lilka/guides/outbound/guide
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { resolveMcpExpansionBindings } from '@/server/lilka/mcps/domain/services/mcp-expansion-binding.resolver';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import { decisionQuestionKindsFor } from '@/server/lilka/models/domain/services/decision-question-kinds';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
@@ -45,6 +46,7 @@ export class SystemOneChatAdapter {
   ) {}
 
   run(input: SystemOneChatInput): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    const memoryPrincipal = input.memoryPrincipal ?? resolvePrivateMemoryPrincipal(input.userSettings);
     const delegate = new AgentToolInvocationAdapter(this.advisors, this.subagents);
     const supported = decisionQuestionKindsFor(input.model);
     const unavailable = input.decisionGraph?.nodes.find(
@@ -104,6 +106,7 @@ export class SystemOneChatAdapter {
       );
       const toolAfterPlan = this.hookConfigurations ? await resolveProjectToolAfterPlan(this.hookConfigurations, projectId) : undefined;
       return this.toolSetBuilder.buildToolSet(scopedPermissions, {
+        memoryPrincipal,
         engineCapabilities: {
           engineKind: 'traditional',
           supportsTools: true,
@@ -262,6 +265,7 @@ export class SystemOneChatAdapter {
             userSettings: input.userSettings,
             abortSignal: input.signal,
             executionContext: {
+              userProfileId: memoryPrincipal,
               workspaceRoot: input.workspaceRoot,
               projectId: input.projectId ?? undefined,
               conversationId: input.conversationId,

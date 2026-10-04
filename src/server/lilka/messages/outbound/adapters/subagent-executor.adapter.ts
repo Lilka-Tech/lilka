@@ -5,6 +5,7 @@ import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
@@ -277,6 +278,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       return name !== 'rename_current_conversation' || Boolean(conversationId);
     });
     return (await this.toolSetBuilder.buildToolSet(permissions, {
+      memoryPrincipal: executionContext?.userProfileId ?? resolvePrivateMemoryPrincipal(userSettings),
       toolUseMode: AgentCapabilityMode.DIRECT,
       skillUseMode: AgentCapabilityMode.DIRECT,
       mcpUseMode: AgentCapabilityMode.DISCOVERY,

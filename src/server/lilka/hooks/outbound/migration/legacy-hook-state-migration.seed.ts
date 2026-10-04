@@ -25,11 +25,13 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       let definitions = 0;
       for (const project of await manager.getRepository(ProjectEntity).createQueryBuilder('project').select('project.id', 'id').getRawMany<{ id: string }>()) {
         definitions += await this.ensureProjectDefault(manager, seeded, project.id, 'rtk', false, 'tool_calling_after', 'transform', 'rtk', 0);
-        definitions += await this.ensureProjectDefault(manager, seeded, project.id, 'memory', true, 'user_message_before', 'retrieval', 'project-memory', 0);
+        definitions += await this.ensureMemoryExtraction(manager, 'project', project.id);
         definitions += await this.ensureProjectKnowledge(manager, seeded, project.id);
         definitions += await this.ensureProjectCompression(manager, seeded, project.id);
         definitions += await this.ensureProjectInstructions(manager, seeded, project.id);
       }
+      const users = (await manager.query('SELECT DISTINCT "ownerId" FROM "hook_definition_entity" WHERE "ownerType" = ?', ['user'])) as { ownerId: string }[];
+      for (const user of users) definitions += await this.ensureMemoryExtraction(manager, 'user', user.ownerId);
       return { definitions, diagnostics: 0 };
     });
   }
@@ -37,27 +39,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
   async ensureUserMemory(ownerId: string): Promise<void> {
     await this.ensureTargetSchema();
     await this.dataSource.transaction(async (manager) => {
-      const identity = `user-memory:${ownerId}`;
-      const marker = await manager.query('SELECT "identity" FROM "hook_migration_marker" WHERE "identity" = ?', [identity]);
-      if (marker.length) return;
-      const existing = await manager
-        .getRepository(HookDefinitionEntity)
-        .findOneBy({ ownerType: 'user', ownerId, event: 'user_message_before', migrationSource: { kind: 'user-memory-default', id: ownerId } });
-      if (!existing) {
-        await this.ensureDefinition(manager, new Set(), {
-          sourceKind: 'user-memory-default',
-          sourceId: ownerId,
-          ownerType: 'user',
-          ownerId,
-          enabled: true,
-          order: 0,
-          event: 'user_message_before',
-          actionKind: 'retrieval',
-          referenceId: 'user-memory',
-          config: {},
-        });
-      }
-      await manager.query('INSERT OR IGNORE INTO "hook_migration_marker" ("identity") VALUES (?)', [identity]);
+      await this.ensureMemoryExtraction(manager, 'user', ownerId);
     });
   }
 
@@ -68,11 +50,86 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       const existing = await manager.getRepository(HookDefinitionEntity).find();
       const seeded = new Set(existing.flatMap((row) => (row.migrationSource ? [`${row.migrationSource.kind}:${row.migrationSource.id}`] : [])));
       await this.ensureProjectDefault(manager, seeded, projectId, 'rtk', false, 'tool_calling_after', 'transform', 'rtk', 0);
-      await this.ensureProjectDefault(manager, seeded, projectId, 'memory', true, 'user_message_before', 'retrieval', 'project-memory', 0);
+      await this.ensureMemoryExtraction(manager, 'project', projectId);
       await this.ensureProjectKnowledge(manager, seeded, projectId);
       await this.ensureProjectCompression(manager, seeded, projectId);
       await this.ensureProjectInstructions(manager, seeded, projectId);
     });
+  }
+
+  private async ensureMemoryExtraction(manager: EntityManager, ownerType: 'user' | 'project', ownerId: string): Promise<number> {
+    const hooks = await manager.getRepository(HookDefinitionEntity).findBy({ ownerType, ownerId });
+    const toggleMarker = `native-principal-toggle:${ownerType}:${ownerId}`;
+    if (!(await manager.query('SELECT "identity" FROM "hook_migration_marker" WHERE "identity" = ?', [toggleMarker])).length) {
+      for (const hook of hooks) {
+        if (hook.migrationSource?.kind !== `${ownerType}-memory-default` || hook.event !== 'user_message_before' || hook.order !== 0) continue;
+        const actions = await manager.getRepository(HookActionEntity).findBy({ hookDefinitionId: hook.id });
+        const action = actions[0];
+        const generated =
+          actions.length === 1 &&
+          action?.config.kind === 'retrieval' &&
+          action.config.source.id === `${ownerType}-memory` &&
+          action.config.queryTemplate === '{{prompt}}' &&
+          action.config.limit === 8 &&
+          action.order === 0;
+        if (!generated || (hook.enabled && action.enabled)) continue;
+        await manager.query('CREATE TABLE IF NOT EXISTS native_memory_settings (scope TEXT PRIMARY KEY, enabled INTEGER NOT NULL)');
+        // A native setting already explicitly chosen by the user takes precedence,
+        // including the project entity used by the principal injection reader.
+        const nativeScope = `${ownerType}:${ownerId}`;
+        if (!(await manager.query('SELECT 1 FROM native_memory_settings WHERE scope=?', [nativeScope])).length) {
+          if (ownerType === 'project') await manager.getRepository(ProjectEntity).update({ id: ownerId }, { injectMemoryContext: false });
+          await manager.query('INSERT OR IGNORE INTO native_memory_settings(scope,enabled) VALUES (?,0)', [nativeScope]);
+        }
+      }
+      await manager.query('INSERT OR IGNORE INTO "hook_migration_marker" ("identity") VALUES (?)', [toggleMarker]);
+    }
+    // Principal injection is now a settings toggle. Retire only untouched generated
+    // retrieval hooks; customized definitions and explicitly disabled choices survive.
+    for (const hook of hooks) {
+      if (hook.migrationSource?.kind !== `${ownerType}-memory-default` || hook.revision !== 1 || !hook.enabled) continue;
+      const actions = await manager.getRepository(HookActionEntity).findBy({ hookDefinitionId: hook.id });
+      if (
+        actions.length === 1 &&
+        actions[0].revision === 1 &&
+        actions[0].enabled &&
+        actions[0].config.kind === 'retrieval' &&
+        actions[0].config.source.id === `${ownerType}-memory`
+      ) {
+        await manager.getRepository(HookActionEntity).delete({ hookDefinitionId: hook.id });
+        await manager.getRepository(HookDefinitionEntity).delete({ id: hook.id });
+      }
+    }
+    const identity = `native-memory-extraction:${ownerType}:${ownerId}`;
+    if ((await manager.query('SELECT "identity" FROM "hook_migration_marker" WHERE "identity" = ?', [identity])).length) return 0;
+    let exists = false;
+    for (const hook of hooks) {
+      const actions = await manager.getRepository(HookActionEntity).findBy({ hookDefinitionId: hook.id });
+      if (
+        actions.some(
+          (action) => action.config.kind === 'transform' && action.config.transform.id === 'memory-extraction' && action.config.config.scope === ownerType,
+        )
+      )
+        exists = true;
+    }
+    // Existing personalized or disabled extraction is authoritative: never add a
+    // parallel enabled default that would defeat that choice.
+    if (!exists)
+      await this.ensureDefinition(manager, new Set(), {
+        sourceKind: `${ownerType}-memory-extraction-default`,
+        sourceId: ownerId,
+        ownerType,
+        ownerId,
+        enabled: true,
+        order: 0,
+        event: 'agent_message_after',
+        actionKind: 'transform',
+        referenceId: 'memory-extraction',
+        config: { scope: ownerType },
+        condition: { op: 'eq', path: 'trigger.kind', value: 'conversation' },
+      });
+    await manager.query('INSERT OR IGNORE INTO "hook_migration_marker" ("identity") VALUES (?)', [identity]);
+    return exists ? 0 : 1;
   }
 
   private async ensureProjectKnowledge(manager: EntityManager, seeded: Set<string>, projectId: string): Promise<number> {
@@ -213,7 +270,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     actionKind: 'transform' | 'retrieval' | 'agent',
     referenceId: string,
     order: number,
-    condition?: { op: 'eq'; path: 'operation.kind'; value: string },
+    condition?: { op: 'eq'; path: 'operation.kind' | 'trigger.kind'; value: string },
   ): Promise<number> {
     const identity = `project-${name}:${projectId}`;
     const marker = await manager.query('SELECT "identity" FROM "hook_migration_marker" WHERE "identity" = ?', [identity]);
@@ -368,7 +425,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       actionKind: 'transform' | 'retrieval' | 'agent';
       referenceId: string;
       config: Record<string, unknown>;
-      condition?: { op: 'eq'; path: 'operation.kind'; value: string };
+      condition?: { op: 'eq'; path: 'operation.kind' | 'trigger.kind'; value: string };
     },
   ) {
     const identity = `${input.sourceKind}:${input.sourceId}`;

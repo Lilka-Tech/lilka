@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-10-03T20:12:00.121Z",
-  "totalFiles": 1285,
-  "totalBatches": 1189,
+  "generatedAt": "2026-10-04T17:29:10.844Z",
+  "totalFiles": 1341,
+  "totalBatches": 1243,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -1480,6 +1480,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/AgentRuntimeDecisionGraph.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/AgentRuntimeDecisionGraph.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/AgentRuntimeDecisionGraph.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/api-auth-session.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -1705,18 +1717,6 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers.test.ts"
-      ]
-    },
-    {
-      "id": "pure:file:test/unit/client/lilka/components/molecules/AgentCapabilityModePicker/agentCapabilityMode.mappers.test.ts",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/components/molecules/AgentCapabilityModePicker/agentCapabilityMode.mappers.test.ts"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/components/molecules/AgentCapabilityModePicker/agentCapabilityMode.mappers.test.ts"
       ]
     },
     {
@@ -2068,6 +2068,66 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/DecisionCard.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/DecisionCard.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/DecisionCard.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/DecisionGraphEditor.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/DecisionGraphEditor.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/DecisionGraphEditor.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/DecisionGraphInspection.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/DecisionGraphInspection.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/DecisionGraphInspection.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/DecisionGraphInspection.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/DecisionGraphInspection.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/DecisionGraphInspection.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/DecisionGraphValidation.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/DecisionGraphValidation.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/DecisionGraphValidation.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/electron/auth-desktop.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -2245,6 +2305,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/electron/vite-config.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/action-surface.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/action-surface.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/action-surface.dom.test.tsx"
       ]
     },
     {
@@ -3820,6 +3892,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/hooks/hook-moments.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/hooks/hook-moments.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/hooks/hook-moments.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/hooks/HookActionEditor.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -4780,6 +4864,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/hooks/useConversationStream.optimistic.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/hooks/useConversationStream.optimistic.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/hooks/useConversationStream.optimistic.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/hooks/useConversationStream.queue.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -4861,6 +4957,42 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/lib/routePrefetch.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/memories/MemoryTree.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/memories/MemoryTree.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/memories/MemoryTree.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/memories/NativeMemoryPanel.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/memories/NativeMemoryPanel.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/memories/NativeMemoryPanel.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/NewAgentDecisionPreset.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/NewAgentDecisionPreset.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/NewAgentDecisionPreset.test.tsx"
       ]
     },
     {
@@ -5307,6 +5439,30 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/agency-versions/agency-version-restoration.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/agents/agent-action-surface-migration.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/agents/agent-action-surface-migration.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/agents/agent-action-surface-migration.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/agents/agent-generation-model.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/agents/agent-generation-model.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/agents/agent-generation-model.integration.test.ts"
       ]
     },
     {
@@ -6126,6 +6282,114 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/messages/acp-action-surface-stdio.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/acp-action-surface-stdio.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/acp-action-surface-stdio.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/messages/action-surface-ai-sdk.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/action-surface-ai-sdk.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/action-surface-ai-sdk.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/messages/action-surface-engine-migration.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/action-surface-engine-migration.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/action-surface-engine-migration.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/messages/action-surface-system-one.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/action-surface-system-one.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/action-surface-system-one.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/messages/configurable-system-one-loop.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/configurable-system-one-loop.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/configurable-system-one-loop.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/messages/decision-graph-run-inspection.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/decision-graph-run-inspection.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/decision-graph-run-inspection.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/messages/laya-action-surface.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/laya-action-surface.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/laya-action-surface.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/messages/laya-default-engine.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/laya-default-engine.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/laya-default-engine.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/messages/laya-workspace-agent.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/laya-workspace-agent.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/laya-workspace-agent.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/messages/messages.router.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -6210,6 +6474,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/messages/system-one-preset-flow.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/messages/system-one-preset-flow.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/messages/system-one-preset-flow.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/messages/system-one-tool-invocation.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -6255,6 +6531,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/models/models.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/native-memory.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/native-memory.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/native-memory.integration.test.ts"
       ]
     },
     {
@@ -6990,6 +7278,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/hooks/registered-script-symlink.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/hooks/registered-script-symlink.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/hooks/registered-script-symlink.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/memories/domain/services/history-evidence-status.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -6999,6 +7299,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/memories/domain/services/history-evidence-status.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/memories/native-memory-router.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/memories/native-memory-router.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/memories/native-memory-router.test.ts"
       ]
     },
     {
@@ -7410,6 +7722,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/agents/outbound/seed/agent-embedded-decision-graph-migration.seed.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/agents/outbound/seed/agent-embedded-decision-graph-migration.seed.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/agents/outbound/seed/agent-embedded-decision-graph-migration.seed.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/agents/outbound/seed/agents.seed.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7419,6 +7743,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/agents/outbound/seed/agents.seed.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/agents/outbound/seed/decision-engine-removal-migration.seed.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/agents/outbound/seed/decision-engine-removal-migration.seed.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/agents/outbound/seed/decision-engine-removal-migration.seed.test.ts"
       ]
     },
     {
@@ -8466,6 +8802,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/hooks/hook-draft-preview.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/hooks/hook-draft-preview.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/hooks/hook-draft-preview.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/improvements/domain/services/improvement-approval-policy.service.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9114,30 +9462,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/unit/server/lilka/modules/memories/domain/services/memory-runtime-catalog.service.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/memories/domain/services/memory-runtime-catalog.service.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/memories/domain/services/memory-runtime-catalog.service.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/memories/domain/services/memory-runtime-download.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/memories/domain/services/memory-runtime-download.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/memories/domain/services/memory-runtime-download.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/unit/server/lilka/modules/memories/domain/services/memory-runtime-lifecycle.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9171,6 +9495,30 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/memories/domain/services/memory-store-path.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/memories/domain/services/native-memory-configuration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/memories/domain/services/native-memory-configuration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/memories/domain/services/native-memory-configuration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/memories/domain/services/native-memory-gateway.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/memories/domain/services/native-memory-gateway.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/memories/domain/services/native-memory-gateway.test.ts"
       ]
     },
     {
@@ -9279,6 +9627,102 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/conversation-history-window.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/decision-graph.contract.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/decision-graph.contract.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/decision-graph.contract.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/action-surface/action-surface-runtime.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/action-surface-runtime.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/action-surface-runtime.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/action-surface/declarative-action-surface.provider.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/declarative-action-surface.provider.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/declarative-action-surface.provider.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/action-surface/generation-delegation.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/generation-delegation.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/generation-delegation.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/action-surface/mcp-expansion-materialize.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/mcp-expansion-materialize.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/mcp-expansion-materialize.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/action-surface/native-discovery-policy.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/native-discovery-policy.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/native-discovery-policy.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/action-surface/register-native-action-surface-plugins.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/register-native-action-surface-plugins.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/register-native-action-surface-plugins.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/action-surface/sandbox-action-surface.provider.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/sandbox-action-surface.provider.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/action-surface/sandbox-action-surface.provider.test.ts"
       ]
     },
     {
@@ -9486,6 +9930,30 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/decision-assembly.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/decision-assembly.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/decision-assembly.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/decision-graph-router.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/decision-graph-router.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/decision-graph-router.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/fallback-continuation.service.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9606,6 +10074,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/resolve-event-name.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/resolve-event-name.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/resolve-event-name.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/resumable-agent-executor.service.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9690,6 +10170,30 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/system-one-graph-preset.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/system-one-graph-preset.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/system-one-graph-preset.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/system-one-result-presentation.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/system-one-result-presentation.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/system-one-result-presentation.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/system1-only-execution-sequence.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9735,6 +10239,30 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/domain/services/user-prompt-parser.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/use-cases/compression-agent-engine.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/use-cases/compression-agent-engine.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/use-cases/compression-agent-engine.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/use-cases/context-limit-hook.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/use-cases/context-limit-hook.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/use-cases/context-limit-hook.test.ts"
       ]
     },
     {
@@ -9846,6 +10374,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/acp-action-surface-session.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/acp-action-surface-session.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/acp-action-surface-session.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/acp-hidden-context.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9855,6 +10395,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/outbound/adapters/acp-hidden-context.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/acp-orchestration-action-provider.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/acp-orchestration-action-provider.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/acp-orchestration-action-provider.test.ts"
       ]
     },
     {
@@ -9939,6 +10491,30 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/outbound/adapters/acp-workspace-bridge.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/action-surface-progress.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/action-surface-progress.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/action-surface-progress.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/action-surface-system-two.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/action-surface-system-two.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/action-surface-system-two.test.ts"
       ]
     },
     {
@@ -10110,6 +10686,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/system-one-memory-principal.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/system-one-memory-principal.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/system-one-memory-principal.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/system-one-snapshot.adapter.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -10155,6 +10743,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/outbound/adapters/typesafe-choice.codec.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/typesafe-question.codec.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/typesafe-question.codec.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/typesafe-question.codec.test.ts"
       ]
     },
     {
@@ -10239,6 +10839,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/models/domain/entities/model.entity.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/models/domain/services/jev-family.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/models/domain/services/jev-family.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/models/domain/services/jev-family.test.ts"
       ]
     },
     {
@@ -10995,6 +11607,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/projects/project-snapshot-agency-versions.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/projects/project-snapshot-decision-graph.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/projects/project-snapshot-decision-graph.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/projects/project-snapshot-decision-graph.test.ts"
       ]
     },
     {
@@ -12138,6 +12762,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/tools/capability-action-profile.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/tools/capability-action-profile.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/tools/capability-action-profile.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/tools/domain/entities/tool.entity.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -12543,6 +13179,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/tools/outbound/seed/workspace-tools-permissions.seed.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/tools/outbound/shell-commands-provider.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/tools/outbound/shell-commands-provider.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/tools/outbound/shell-commands-provider.test.ts"
       ]
     },
     {
@@ -14206,6 +14854,7 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/shared/helpers/exec-output-drain.test.ts",
+        "test/unit/server/shared/helpers/generation-cost-model.helper.test.ts",
         "test/unit/server/shared/helpers/git-branch.helper.test.ts",
         "test/unit/server/shared/helpers/git-origin-url.helper.test.ts",
         "test/unit/server/shared/helpers/language-model-usage.helper.test.ts",
@@ -14288,6 +14937,7 @@
         "test/unit/server/shared/schemas/appearance-background.schema.test.ts",
         "test/unit/server/shared/schemas/appearance-marketplace.schema.test.ts",
         "test/unit/server/shared/schemas/conversation-processing-run.schema.test.ts",
+        "test/unit/server/shared/schemas/decision-graph-migration.test.ts",
         "test/unit/server/shared/schemas/harness-git.schema.test.ts",
         "test/unit/server/shared/schemas/project-snapshot-guides.test.ts",
         "test/unit/server/shared/schemas/project-snapshot.schema.test.ts",
