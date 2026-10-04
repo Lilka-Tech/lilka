@@ -25,3 +25,8 @@ Validation:
 - The expanded snapshot suite still fails its existing agency-description projection test. The same failure was reproduced with the HEAD implementation, establishing that it predates this change. The compressor snapshot regression passes.
 - New compression E2E controls model output; it does not establish successful compression against an external ACP provider. The real project UI and persisted history were checked separately.
 - No merge or deployment is part of this change.
+
+Follow-up — simplified context popover:
+- Removed the heading, explanatory paragraphs, numeric cap field, and Hook links from the popover. Usage and the selected compression point share one line; a slider adjusts the trigger, including when provider capacity is unknown.
+- Manual compression remains a simple button. The focus button appears on hover or keyboard focus, and is available directly on touch devices. Its optional textarea retains the existing focus-instruction payload.
+- Validated with five DOM regressions, typecheck, scoped Biome checks, and the updated Firefox headless E2E (manual compression, hidden/hover focus, slider persistence, automatic compression, and history reload).

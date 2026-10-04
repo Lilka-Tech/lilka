@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import './context-window-control.css';
 
 type Usage = {
   inputTokens?: number;
@@ -17,7 +18,6 @@ function compactNumber(value: number): string {
 
 export function ContextWindowControl({
   conversationId,
-  projectId,
   usage,
   fallbackContextWindow,
   disabled,
@@ -44,16 +44,21 @@ export function ContextWindowControl({
   const configuredCap = settings.data?.contextWindowCapTokens ?? null;
   const effectiveWindow = declaredWindow ? Math.min(declaredWindow, configuredCap ?? declaredWindow) : (configuredCap ?? usage?.effectiveContextWindow ?? null);
   const totalWindow = declaredWindow;
-  const hooksHref = projectId ? `/projects/${projectId}/harness/settings/hooks?event=context_limit_reached` : '/settings/hooks?event=context_limit_reached';
   const usedTokens = Math.max(0, usage?.inputTokens ?? usage?.totalTokens ?? 0);
   const compactAt = effectiveWindow ? Math.floor(effectiveWindow * 0.7) : null;
   const percentage = totalWindow ? Math.min(100, Math.round((usedTokens / totalWindow) * 100)) : 0;
   const sliderValue = compactAt ?? 0;
   const [draftThreshold, setDraftThreshold] = useState<number | null>(null);
-  const sliderBounds = useMemo(() => {
-    if (!declaredWindow) return null;
-    return { min: Math.max(1, Math.floor(declaredWindow * 0.2)), max: Math.max(1, Math.floor(declaredWindow * 0.7)) };
-  }, [declaredWindow]);
+  // With an unknown provider capacity, this is only a configurable slider scale,
+  // never a claim about the actual model window.
+  const sliderWindow = declaredWindow ?? Math.max(configuredCap ?? 0, 262_144);
+  const sliderBounds = { min: 1, max: Math.max(1, Math.floor(sliderWindow * 0.7)) };
+  const saveThreshold = (threshold: number) => {
+    const cap = Math.min(sliderWindow, Math.max(1, Math.round(threshold / 0.7)));
+    if (settings.data && cap !== configuredCap) {
+      void updateSettings.mutateAsync({ id: settings.data.id, contextWindowCapTokens: cap }).catch(() => {});
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -112,33 +117,8 @@ export function ContextWindowControl({
             overflow: 'hidden',
           }}
         >
-          <div style={{ padding: '14px 16px 12px' }}>
-            <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--lk-fg)', marginBottom: 12 }}>{uiText('components.context.window.ec209a')}</div>
-            {sliderBounds && (
-              <input
-                aria-label={uiText('chat.automatic.compaction.threshold.6fc2a7')}
-                type="range"
-                min={sliderBounds.min}
-                max={sliderBounds.max}
-                step={Math.max(1, Math.round((declaredWindow ?? effectiveWindow ?? 1) / 100))}
-                value={Math.min(sliderBounds.max, Math.max(sliderBounds.min, draftThreshold ?? sliderValue))}
-                disabled={disabled || updateSettings.isPending}
-                onChange={(event) => setDraftThreshold(Number(event.target.value))}
-                onPointerUp={(event) => {
-                  const threshold = Number(event.currentTarget.value);
-                  const cap = Math.min(declaredWindow ?? effectiveWindow ?? 1, Math.max(1, Math.round(threshold / 0.7)));
-                  if (settings.data) void updateSettings.mutateAsync({ id: settings.data.id, contextWindowCapTokens: cap }).catch(() => {});
-                }}
-                onKeyUp={(event) => {
-                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-                  const threshold = Number(event.currentTarget.value);
-                  const cap = Math.min(declaredWindow ?? effectiveWindow ?? 1, Math.max(1, Math.round(threshold / 0.7)));
-                  if (settings.data) void updateSettings.mutateAsync({ id: settings.data.id, contextWindowCapTokens: cap }).catch(() => {});
-                }}
-                style={{ width: '100%', accentColor: 'var(--lk-accent)' }}
-              />
-            )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 7, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+          <div style={{ padding: '12px 16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12, color: 'var(--lk-fg-2)' }}>
               <span>
                 {usage ? compactNumber(usedTokens) : '—'} / {totalWindow ? compactNumber(totalWindow) : '—'}
               </span>
@@ -146,60 +126,43 @@ export function ContextWindowControl({
                 {uiText('components.compact.at.7f0d6e')} {draftThreshold ? compactNumber(draftThreshold) : '—'}
               </span>
             </div>
-          </div>
-          {!totalWindow && <p style={{ margin: '0 16px 12px', fontSize: 12, color: 'var(--lk-fg-2)' }}>{uiText('chat.context.window.unknown')}</p>}
-          <div style={{ padding: '0 16px 12px', fontSize: 12 }}>
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              {uiText('chat.context.token.cap')}
-              <input
-                aria-label={uiText('chat.context.token.cap')}
-                type="number"
-                min={1}
-                defaultValue={configuredCap ?? ''}
-                key={configuredCap ?? 'unset'}
-                placeholder="—"
-                disabled={disabled || updateSettings.isPending}
-                onBlur={(event) => {
-                  const raw = event.currentTarget.value.trim();
-                  const cap = raw ? Number(raw) : null;
-                  if (settings.data && (cap === null || (Number.isSafeInteger(cap) && cap > 0)) && cap !== configuredCap) {
-                    void updateSettings.mutateAsync({ id: settings.data.id, contextWindowCapTokens: cap }).catch(() => {});
-                  }
-                }}
-                style={{ width: 110, color: 'var(--lk-fg)', background: 'var(--lk-bg-2)', border: '1px solid var(--lk-border)', borderRadius: 5, padding: 5 }}
-              />
-            </label>
-            <p style={{ margin: '6px 0 0', color: 'var(--lk-fg-2)' }}>{uiText('chat.context.token.cap.help')}</p>
-            <a href={hooksHref} style={{ display: 'block', marginTop: 10, color: 'var(--lk-accent)' }}>
-              {uiText('chat.context.configure.hook')}
-            </a>
+            <input
+              aria-label={uiText('chat.automatic.compaction.threshold.6fc2a7')}
+              aria-valuetext={draftThreshold ? `${draftThreshold.toLocaleString(UI_LOCALE)} tokens` : undefined}
+              type="range"
+              min={sliderBounds.min}
+              max={sliderBounds.max}
+              step={1}
+              value={Math.min(sliderBounds.max, Math.max(sliderBounds.min, draftThreshold ?? sliderValue))}
+              disabled={disabled || updateSettings.isPending}
+              onChange={(event) => setDraftThreshold(Number(event.target.value))}
+              onPointerUp={(event) => saveThreshold(Number(event.currentTarget.value))}
+              onKeyUp={(event) => {
+                if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
+                  saveThreshold(Number(event.currentTarget.value));
+                }
+              }}
+              style={{ width: '100%', marginTop: 10, accentColor: 'var(--lk-accent)' }}
+            />
             {updateSettings.error && <div role="alert">{updateSettings.error.message}</div>}
           </div>
-          <div style={{ borderTop: '1px solid var(--lk-border)', padding: 6 }}>
-            <button
-              type="button"
-              aria-expanded={focusOpen}
-              onClick={() => setFocusOpen((value) => !value)}
-              style={{
-                width: '100%',
-                border: 0,
-                borderRadius: 7,
-                padding: '7px 10px',
-                textAlign: 'left',
-                background: 'transparent',
-                color: 'var(--lk-fg-2)',
-                cursor: 'pointer',
-                fontSize: 12,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <span>{uiText('components.compaction.focus.toggle')}</span>
-              <span aria-hidden="true" style={{ transform: focusOpen ? 'rotate(90deg)' : 'none', transition: 'transform 120ms' }}>
-                ›
-              </span>
-            </button>
+          <div style={{ padding: '0 6px 6px' }}>
+            <div className="context-compression-actions">
+              <button
+                className="context-compress-now"
+                type="button"
+                disabled={disabled || compactNow.isPending}
+                onClick={() => {
+                  const focusInstruction = focusText.trim();
+                  void compactNow.mutateAsync({ conversationId, ...(focusInstruction ? { focusInstruction } : {}) }).catch(() => {});
+                }}
+              >
+                {compactNow.isPending ? uiText('components.compressing.f9453e') : uiText('components.compress.now.f09886')}
+              </button>
+              <button className="context-compression-focus" type="button" aria-expanded={focusOpen} onClick={() => setFocusOpen((value) => !value)}>
+                {uiText('components.compaction.focus.toggle')}
+              </button>
+            </div>
             {focusOpen && (
               <textarea
                 aria-label={uiText('components.compaction.focus.label')}
@@ -223,34 +186,6 @@ export function ContextWindowControl({
                 }}
               />
             )}
-            {focusOpen && <p style={{ margin: '2px 0 8px', color: 'var(--lk-fg-3)', fontSize: 11 }}>{uiText('components.compaction.focus.help')}</p>}
-            <button
-              type="button"
-              disabled={disabled || compactNow.isPending}
-              onClick={() => {
-                const focusInstruction = focusText.trim();
-                void compactNow.mutateAsync({ conversationId, ...(focusInstruction ? { focusInstruction } : {}) }).catch(() => {});
-              }}
-              style={{
-                width: '100%',
-                border: 0,
-                borderRadius: 7,
-                padding: '9px 10px',
-                textAlign: 'left',
-                background: 'transparent',
-                color: 'var(--lk-fg)',
-                cursor: 'pointer',
-                fontSize: 13,
-              }}
-            >
-              {compactNow.isPending ? uiText('components.compressing.f9453e') : uiText('components.compress.now.f09886')}
-            </button>
-            <div style={{ padding: '5px 10px 7px', display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--lk-fg-2)' }}>
-              <span>{uiText('chat.automatic.compaction.8b9d9f')}</span>
-              <a href={hooksHref} style={{ color: 'var(--lk-accent)' }}>
-                {uiText('chat.context.controlled.hooks')}
-              </a>
-            </div>
             {compactNow.error && (
               <div role="alert" style={{ padding: '0 10px 8px', fontSize: 11, color: 'var(--lk-err)' }}>
                 {compactNow.error.message}

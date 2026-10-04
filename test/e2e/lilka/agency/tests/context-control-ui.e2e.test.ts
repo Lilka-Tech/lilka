@@ -84,7 +84,15 @@ test('chat reload retains history and manual compression executes the visible co
     await expect(history).toContainText('Verified answer 1');
     await expect(history).toContainText('Verified answer 3');
     await page.getByRole('button', { name: /Context window/ }).click();
-    await page.getByRole('link', { name: 'Configure context limit Hook and compression agent' }).click();
+    const actions = page.locator('.context-compression-actions');
+    const focusButton = actions.getByRole('button', { name: 'Focus this compaction', exact: true });
+    await expect(focusButton).toBeHidden();
+    await actions.getByRole('button', { name: 'Compress now', exact: true }).hover();
+    await expect(focusButton).toBeVisible();
+    await focusButton.click();
+    await expect(page.getByRole('textbox', { name: 'Compaction focus', exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('context-control-compact.png') });
+    await page.goto(`/projects/${projectId}/harness/settings/hooks?event=context_limit_reached`);
     await expect(event).toHaveValue('context_limit_reached');
     await expect(page.getByRole('textbox', { name: /prompt template$/ }).first()).toHaveValue(/CONTEXT CHECKPOINT COMPACTION/);
     await page.screenshot({ path: testInfo.outputPath('context-limit-hook.png') });
@@ -96,12 +104,15 @@ test('chat reload retains history and manual compression executes the visible co
     await expect(page.getByRole('article', { name: 'Assistant response' }).last()).toContainText('Retained evidence');
     await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: /Context window/ }).click();
-    const limit = page.getByRole('spinbutton', { name: 'Context limit (tokens)', exact: true });
-    await limit.fill('1000');
+    const limit = page.getByRole('slider');
     const capSaved = page.waitForResponse(
       (response) => response.url().includes('userSettingsRouter.updateUserSettings') && response.request().method() === 'POST',
     );
-    await limit.press('Tab');
+    await limit.evaluate((element) => {
+      (element as HTMLInputElement).value = '700';
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+      element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    });
     expect((await capSaved).ok()).toBe(true);
     await page.reload();
     await agencyApi.registerFixture('Context Compressor', textResponse('QA AUTOMATIC HANDOFF preserves retained evidence and the current request.'));
@@ -118,11 +129,11 @@ test('chat reload retains history and manual compression executes the visible co
     await expect(history).toContainText('Retained evidence');
     await expect(history).toContainText('Continued after automatic compression');
     await page.getByRole('button', { name: /Context window/ }).click();
-    await limit.fill('');
+
     const cleared = page.waitForResponse(
       (response) => response.url().includes('userSettingsRouter.updateUserSettings') && response.request().method() === 'POST',
     );
-    await limit.press('Tab');
+    await limit.press('End');
     expect((await cleared).ok()).toBe(true);
     // An explicitly opened archived chat must remain addressable and retain all messages.
     const archived = await fetch(`${server}/trpc/conversationRouter.updateConversation`, {

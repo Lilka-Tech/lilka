@@ -80,9 +80,6 @@ it('hides the focus textarea until the disclosure is expanded, then sends the fo
 
   const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
   expect(textarea).not.toBeNull();
-  expect(container.textContent).toContain(
-    'Focus applies to model-generated summaries. Deterministic checkpoints preserve history without applying this instruction.',
-  );
 
   await act(async () => {
     Object.getOwnPropertyDescriptor(browser.HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, 'foque na fase de testes de smoke');
@@ -131,13 +128,12 @@ it('keeps compression and the configured Hook accessible without inventing an AC
   await openPopover(container);
   expect(container.textContent).toContain('— / —');
   expect(container.textContent).toContain('Compress now');
-  expect(container.textContent).toContain('Controlled by Hooks');
-  expect(container.textContent).toContain('70% of this limit');
-  expect(container.textContent).not.toContain('✓');
+  expect(container.textContent).not.toContain('Controlled by Hooks');
+  expect(container.textContent).not.toContain('70% of this limit');
   expect(container.textContent).toContain('Compact at 183k');
-  expect(container.querySelector('input[type=number]')?.getAttribute('aria-label')).toBe('Context limit (tokens)');
-  expect((container.querySelector('input[type=number]') as HTMLInputElement).value).toBe('262111');
-  expect(container.querySelector('a')?.getAttribute('href')).toBe('/settings/hooks?event=context_limit_reached');
+  expect(container.querySelector('input[type=number]')).toBeNull();
+  expect(container.querySelector('input[type=range]')).not.toBeNull();
+  expect(container.querySelector('a')).toBeNull();
   expect(container.querySelector('button[aria-expanded]')?.getAttribute('aria-label')).toBe('Context window');
   await act(async () => root.unmount());
   settingsCap = null;
@@ -159,17 +155,16 @@ it('shows the declared 32k window and applies a larger global cap only as a ceil
   settingsCap = null;
 });
 
-it('saves the explicit token limit and links to project compression Hooks', async () => {
+it('saves the compression point from the slider even when the provider window is unknown', async () => {
   updateMutate.mockClear();
   const { container, root } = mount();
   await act(async () => root.render(<ContextWindowControl conversationId="conversation-1" projectId="project-1" />));
   await openPopover(container);
-  const input = container.querySelector('input[type=number]') as HTMLInputElement;
+  const input = container.querySelector('input[type=range]') as HTMLInputElement;
   await act(async () => {
-    input.value = '4096';
-    input.dispatchEvent(new browser.FocusEvent('focusout', { bubbles: true }));
+    input.value = '700';
+    input.dispatchEvent(new browser.MouseEvent('pointerup', { bubbles: true }));
   });
-  expect(updateMutate).toHaveBeenCalledWith({ id: 'settings-1', contextWindowCapTokens: 4096 });
-  expect(container.querySelector('a')?.getAttribute('href')).toBe('/projects/project-1/harness/settings/hooks?event=context_limit_reached');
+  expect(updateMutate).toHaveBeenCalledWith({ id: 'settings-1', contextWindowCapTokens: 1000 });
   await act(async () => root.unmount());
 });
