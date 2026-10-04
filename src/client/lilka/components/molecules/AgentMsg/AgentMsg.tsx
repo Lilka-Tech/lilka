@@ -951,10 +951,6 @@ function isShellToolCall(toolCall: AgentMsgToolCall): boolean {
 function toolCallCaption(toolCall: AgentMsgToolCall, failure: ToolFailure | null): string {
   const base = friendlyToolName(toolCall);
   if (failure) return `${base}${uiText('components.tool.call.fail.suffix.9a2c4d')}`;
-  const mcpName = toolCall.name.trim().replace(/^Running:\s*/i, '');
-  if (/^@[^\s/]+\/[^\s]+$/.test(mcpName) && (toolCall.status === 'done' || (toolCall.status !== 'running' && toolCall.out !== undefined))) {
-    return `${base} · ${uiText('processing.completed')}`;
-  }
   return base;
 }
 

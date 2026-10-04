@@ -89,6 +89,12 @@ test('chat reload retains history and manual compression executes the visible co
     await expect(focusButton).toBeHidden();
     await actions.getByRole('button', { name: 'Compress now', exact: true }).hover();
     await expect(focusButton).toBeVisible();
+    await expect(focusButton.locator('svg')).toHaveCount(1);
+    await expect(focusButton).toHaveText('');
+    const buttonBox = await actions.getByRole('button', { name: 'Compress now', exact: true }).boundingBox();
+    const actionBox = await actions.boundingBox();
+    expect(buttonBox?.width).toBe(actionBox?.width);
+    await page.screenshot({ path: testInfo.outputPath('context-compress-pencil.png') });
     await focusButton.click();
     await expect(page.getByRole('textbox', { name: 'Compaction focus', exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('context-control-compact.png') });

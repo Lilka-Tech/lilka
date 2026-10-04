@@ -245,6 +245,7 @@ export interface ChatComposerProps {
   contextWindow?: {
     conversationId: string;
     usage?: {
+      estimated?: boolean;
       inputTokens?: number;
       totalTokens?: number;
       contextWindow?: number;

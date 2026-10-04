@@ -51,6 +51,7 @@ import { ConversationWorkspacePicker } from './components/ConversationWorkspaceP
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
+import { resolveChatContextUsage } from './contextUsagePresentation';
 import { resolveChatContextWindow } from './contextWindowPresentation';
 import { pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
@@ -1447,6 +1448,7 @@ export function ActiveChatPane({
   });
   const {
     messages,
+    contextCheckpoints,
     streaming,
     isGenerating,
     send,
@@ -1695,6 +1697,7 @@ export function ActiveChatPane({
             ]
           : messages
       }
+      contextCheckpoints={contextCheckpoints}
       streaming={streaming}
       error={error}
       resend={resend}
@@ -1746,6 +1749,7 @@ function ActiveChatPaneWithChanges({
   conversationTargetId,
   resolvedTargetName,
   messages,
+  contextCheckpoints,
   streaming,
   error,
   resend,
@@ -1787,6 +1791,7 @@ function ActiveChatPaneWithChanges({
   resolvedTargetName: string | null;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — messages shape varies by source
   messages: any[];
+  contextCheckpoints: import('@/server/shared/types/message-generation.type').ConversationContextCheckpoint[];
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — streaming state from useConversationStream
   streaming: any;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — error shape from hook
@@ -1988,7 +1993,7 @@ function ActiveChatPaneWithChanges({
           nativeAudioInput={!acpProvider && Boolean(selectedAssistant?.model?.inputModalities?.includes('audio'))}
           contextWindow={{
             conversationId: conversation.id,
-            usage: (streaming?.usage ?? [...messages].reverse().find((message) => message.role === MessageRole.ASSISTANT)?.usage) as any,
+            usage: resolveChatContextUsage({ messages, streaming, checkpoints: contextCheckpoints }),
             fallbackContextWindow: resolveChatContextWindow(selectedAssistant, agents),
           }}
         />

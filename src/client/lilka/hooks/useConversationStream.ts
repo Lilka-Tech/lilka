@@ -140,6 +140,7 @@ export interface UseConversationStreamOptions {
 export interface UseConversationStreamReturn {
   /** Persisted messages from the conversation aggregate. */
   messages: ConversationMessage[];
+  contextCheckpoints: ConversationContextCheckpoint[];
   /** In-flight assistant response. `null` when no stream is active. */
   streaming: ConversationStreamingState | null;
   /** True while a local subscription or server-side generation is still active. */
@@ -958,6 +959,7 @@ export function useConversationStream({
   const conversationMessages = ((conversation.data as { messages?: ConversationMessage[] } | undefined)?.messages ?? []) as ConversationMessage[];
   return {
     messages: mergePendingUserMessage(mergeCompletedResponses(conversationMessages, completedResponses), pendingUserMessage),
+    contextCheckpoints: conversation.data?.contextCheckpoints ?? [],
     streaming,
     isGenerating,
     error: error ?? (conversation.error ? new Error(conversation.error.message) : null),

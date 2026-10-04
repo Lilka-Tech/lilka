@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import './context-window-control.css';
@@ -8,6 +9,7 @@ type Usage = {
   totalTokens?: number;
   contextWindow?: number;
   effectiveContextWindow?: number;
+  estimated?: boolean;
 } | null;
 
 function compactNumber(value: number): string {
@@ -120,6 +122,7 @@ export function ContextWindowControl({
           <div style={{ padding: '12px 16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12, color: 'var(--lk-fg-2)' }}>
               <span>
+                {usage?.estimated ? '≈ ' : ''}
                 {usage ? compactNumber(usedTokens) : '—'} / {totalWindow ? compactNumber(totalWindow) : '—'}
               </span>
               <span>
@@ -159,8 +162,15 @@ export function ContextWindowControl({
               >
                 {compactNow.isPending ? uiText('components.compressing.f9453e') : uiText('components.compress.now.f09886')}
               </button>
-              <button className="context-compression-focus" type="button" aria-expanded={focusOpen} onClick={() => setFocusOpen((value) => !value)}>
-                {uiText('components.compaction.focus.toggle')}
+              <button
+                className="context-compression-focus"
+                type="button"
+                aria-label={uiText('components.compaction.focus.toggle')}
+                title={uiText('components.compaction.focus.toggle')}
+                aria-expanded={focusOpen}
+                onClick={() => setFocusOpen((value) => !value)}
+              >
+                <Icon name="Pencil" size="sm" aria-hidden />
               </button>
             </div>
             {focusOpen && (

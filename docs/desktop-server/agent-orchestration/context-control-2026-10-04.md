@@ -30,3 +30,11 @@ Follow-up — simplified context popover:
 - Removed the heading, explanatory paragraphs, numeric cap field, and Hook links from the popover. Usage and the selected compression point share one line; a slider adjusts the trigger, including when provider capacity is unknown.
 - Manual compression remains a simple button. The focus button appears on hover or keyboard focus, and is available directly on touch devices. Its optional textarea retains the existing focus-instruction payload.
 - Validated with five DOM regressions, typecheck, scoped Biome checks, and the updated Firefox headless E2E (manual compression, hidden/hover focus, slider persistence, automatic compression, and history reload).
+
+Follow-up — button, usage, and activity labels:
+- Compression is a full-width bordered button with a Pencil icon appearing on hover or keyboard focus. Clicking the icon opens the optional focus textarea without invoking compression.
+- ACP responses without usage metrics previously left the context display empty. Provider measurements take priority; otherwise the UI estimates retained history, tool results, live text, and checkpoint summary, marking the count with `≈`. Unknown provider capacity stays unknown. Hidden provider/system instructions cannot be measured by this estimate.
+- Successful tool-call captions omit the redundant Completed label; tool failures retain their indication.
+- Activity phrases are code presets in `StreamingIndicator/streaming-status-phrases.ts`, translated in i18n files. `useActivityPhrase` rotates them every 12 seconds and `globals.css` animates the shimmer. `AgentMsg` may read `providerMetadata.activitySummary`, but no backend producer or active UI editor currently exists. An LLM-generated activity label requires connecting a producer and persisted metadata; ongoing status also needs a phase-aware source.
+- Validation: 21 focused client tests passed, typecheck passed, and Firefox headless E2E passed after verifying full button width, hidden/hover Pencil icon, focus textarea, slider save, automatic agent compression, and history reload.
+- The real retained ACP conversation now renders `≈ 2k / —` in its context popover and zero Completed tool captions. The isolated staged checkout also passed typecheck and the same 21 client tests; scoped Biome errors were resolved.

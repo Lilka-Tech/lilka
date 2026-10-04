@@ -72,7 +72,9 @@ it('hides the focus textarea until the disclosure is expanded, then sends the fo
   // Focus textarea is hidden until the disclosure is expanded.
   expect(container.querySelector('textarea')).toBeNull();
 
-  const toggle = Array.from(container.querySelectorAll('button')).find((button) => button.textContent?.includes('Focus this compaction')) as HTMLButtonElement;
+  const toggle = Array.from(container.querySelectorAll('button')).find(
+    (button) => button.getAttribute('aria-label') === 'Focus this compaction',
+  ) as HTMLButtonElement;
   expect(toggle).toBeDefined();
   await act(async () => {
     toggle.click();
@@ -166,5 +168,13 @@ it('saves the compression point from the slider even when the provider window is
     input.dispatchEvent(new browser.MouseEvent('pointerup', { bubbles: true }));
   });
   expect(updateMutate).toHaveBeenCalledWith({ id: 'settings-1', contextWindowCapTokens: 1000 });
+  await act(async () => root.unmount());
+});
+
+it('marks retained-history estimates without inventing provider capacity', async () => {
+  const { container, root } = mount();
+  await act(async () => root.render(<ContextWindowControl conversationId="conversation-1" usage={{ inputTokens: 2400, estimated: true }} />));
+  await openPopover(container);
+  expect(container.textContent).toContain('≈ 2k / —');
   await act(async () => root.unmount());
 });

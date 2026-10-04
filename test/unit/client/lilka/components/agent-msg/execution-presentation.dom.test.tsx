@@ -383,7 +383,7 @@ it('renders Markdown list markers and preserves ordered list numbering', async (
   }
 });
 
-it('shows the real MCP name and completion for persisted Kiro Running titles', async () => {
+it('shows the real MCP name without redundant completion for persisted Kiro Running titles', async () => {
   const window = setupDom();
   const { createRoot } = await import('react-dom/client');
   const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
@@ -405,7 +405,21 @@ it('shows the real MCP name and completion for persisted Kiro Running titles', a
     const caption = container.querySelector('[data-tool-call-id="pwd"] > button')?.textContent;
     expect(caption).toContain('@lilka-workspace/shell_print_work_directory');
     expect(caption).not.toContain('Running:');
-    expect(caption).toMatch(/Completed|Concluído/);
+    expect(caption).not.toMatch(/Completed|Concluído/);
+    await act(async () =>
+      root.render(
+        <AgentMsg
+          agentName="ACP"
+          agentColor="red"
+          agentAvatar="A"
+          parts={[{ type: 'tool-call', toolCall: { id: 'pwd', name, input: '{}', out: '{"error":"Permission denied"}', status: 'error' } }]}
+        />,
+      ),
+    );
+    const failedCaption = container.querySelector('[data-tool-call-id="pwd"] > button')?.textContent;
+    expect(failedCaption).toContain('@lilka-workspace/shell_print_work_directory');
+    expect(failedCaption).toMatch(/fail|falhar/);
+    expect(failedCaption).not.toMatch(/Completed|Concluído/);
   } finally {
     await act(async () => root.unmount());
     container.remove();
