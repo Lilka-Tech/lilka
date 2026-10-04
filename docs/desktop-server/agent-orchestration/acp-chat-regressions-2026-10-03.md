@@ -46,3 +46,13 @@ Stream callbacks now retain a specific owner across surface visibility changes a
 Two regression scenarios failed on the previous commit and passed after correction: old callbacks/recovery overwriting the next response, and an attached run completing while the chat surface is hidden. Real Firefox validation after a full reload completed run `078f2792` with no active indicator or Stop button; the saved assistant response remained visible with the workspace path, exit code 0 and completed tool caption. An initial hot-reload test was discarded because adding a hook changed the development renderer's hook order; validation was repeated after reloading the page.
 
 The isolated final staged snapshot passed 13 focused stream, cancellation, queue and initial-message continuity tests, plus TypeScript checking.
+
+## Completed response handoff follow-up
+
+The final answer could go blank between streaming settlement and transcript hydration. The old send path cleared streaming after any fetch resolution (including stale/failing reads) or after 800 ms, without confirming that the query observer had received the assistant row. The new DOM regression reproduced an empty answer after 900 ms on the preceding commit.
+
+Settlement now atomically retains a local terminal response before clearing streaming. The local response preserves the ordered stream events and survives slow/failed transcript reads and the next send. It is replaced by the durable assistant message for the same generation run and removed from local state after terminal history arrives. These are presentation-only rows; no conversation write is added. Activity ends separately from transcript hydration. Error/cancelled outcomes are retained accurately, and explicit detach/cancel callbacks do not manufacture completed answers.
+
+Focused stream, cancellation, queue and initial-send continuity tests passed (16 tests), including delay beyond 800 ms, failed hydration, next-send preservation, authoritative row deduplication and terminal outcomes. TypeScript checking passed.
+
+The isolated staged snapshot passed the same 16 focused tests and TypeScript checking. Firefox confirmed the final `pwd` response remains visible with completed tool state and no Stop button after history hydration. The delayed-hydration DOM regression is the direct proof of the blank interval and its correction; the browser confirms the real final presentation.

@@ -195,6 +195,7 @@ export function useConversationStream({
   });
 
   const [streaming, setStreaming] = useState<ConversationStreamingState | null>(null);
+  const [completedResponses, setCompletedResponses] = useState<ConversationMessage[]>([]);
   const [pendingUserMessage, setPendingUserMessage] = useState<ConversationMessage | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [canResend, setCanResend] = useState(false);
@@ -272,6 +273,39 @@ export function useConversationStream({
     streamingSchedulerRef.current?.cancel();
     setStreaming(null);
   }, []);
+  const retainCompletedResponse = useCallback(
+    (
+      runId: string | undefined,
+      state: ReturnType<typeof createStreamUiState>,
+      parts: Array<{ type: string } & Record<string, unknown>>,
+      status: 'completed' | 'failed' | 'cancelled',
+    ) => {
+      if (!runId || (!state.text.trim() && state.toolCalls.length === 0 && state.parts.length === 0)) return;
+      const response: ConversationMessage = {
+        id: runId as ConversationMessage['id'],
+        generationRunId: runId,
+        role: MessageRole.ASSISTANT,
+        content: state.text,
+        lifecycleStatus: status,
+        streamParts: [...parts],
+        usage: state.usage,
+        createdAt: new Date(),
+      };
+      setCompletedResponses((current) => [...current.filter((message) => message.generationRunId !== runId), response]);
+    },
+    [],
+  );
+  useEffect(() => {
+    const persistedRuns = new Set(
+      conversation.data?.messages
+        .filter((message) => message.role === MessageRole.ASSISTANT && message.lifecycleStatus !== 'generating' && message.lifecycleStatus !== 'accepted')
+        .map((message) => message.generationRunId),
+    );
+    setCompletedResponses((current) => {
+      const remaining = current.filter((message) => !persistedRuns.has(message.generationRunId));
+      return remaining.length === current.length ? current : remaining;
+    });
+  }, [conversation.data?.messages]);
   const attachActiveRunRef = useRef<(() => Promise<void>) | null>(null);
   const surfaceActiveRef = useRef(surfaceActive);
   useEffect(() => {
@@ -295,6 +329,7 @@ export function useConversationStream({
     // mount effects after the initial send; resetting here erased its bubble.
     if (initializedConversationIdRef.current === conversationId) return;
     initializedConversationIdRef.current = conversationId;
+    setCompletedResponses([]);
     streamOwnerRef.current = null;
     visibleConversationIdRef.current = conversationId;
     const current = subscriptionRef.current;
@@ -389,6 +424,7 @@ export function useConversationStream({
       const owner = Symbol(conversationId);
       streamOwnerRef.current = owner;
       const streamState = createStreamUiState();
+      const transcriptParts: Array<{ type: string } & Record<string, unknown>> = [];
       const agencySteps: ConversationAgencyStep[] = [];
       const fallbackEvents: ProviderFallbackEvent[] = [];
       const contextCheckpoints: ConversationContextCheckpoint[] = [];
@@ -403,7 +439,7 @@ export function useConversationStream({
       });
 
       let settled = false;
-      const settle = () => {
+      const settle = (status: 'completed' | 'failed' | 'cancelled' = 'completed', retain = true) => {
         if (settled) return;
         settled = true;
         if (streamOwnerRef.current !== owner) return;
@@ -413,16 +449,10 @@ export function useConversationStream({
         }
         markSubscriptionActive(false);
         void refreshServerActiveRun();
-        // Refetch persisted messages before clearing the streaming content, so
-        // the durable assistant reply is on screen before the live bubble is
-        // removed — no blank-transcript-while-generating gap.
+        if (retain) retainCompletedResponse(activeRun.runId, streamState, transcriptParts, status);
+        resetStreaming();
         if (streamOwnerRef.current === owner && mountedRef.current && visibleConversationIdRef.current === conversationId) {
-          void utils.conversationRouter.queryConversationById
-            .fetch({ id: conversationId })
-            .catch(() => undefined)
-            .finally(() => {
-              if (streamOwnerRef.current === owner && mountedRef.current && visibleConversationIdRef.current === conversationId) resetStreaming();
-            });
+          void utils.conversationRouter.queryConversationById.fetch({ id: conversationId }).catch(() => undefined);
         }
         acpUserPromptRef.current = null;
         setTimeout(() => {
@@ -457,7 +487,7 @@ export function useConversationStream({
           runId: activeRun.runId,
           conversationId,
           unsubscribe: () => sub.unsubscribe(),
-          resolve: settle,
+          resolve: () => settle('cancelled', false),
           eventIndexRef,
         };
         markSubscriptionActive(true);
@@ -469,6 +499,7 @@ export function useConversationStream({
         conversationId,
         projectId: projectIdRef.current,
         streamState,
+        transcriptParts,
         agencySteps,
         fallbackEvents,
         contextCheckpoints,
@@ -620,6 +651,7 @@ export function useConversationStream({
         autoResumedRunIdsRef.current = new Set();
       }
       const streamState = createStreamUiState();
+      const transcriptParts: Array<{ type: string } & Record<string, unknown>> = [];
       const agencySteps: ConversationAgencyStep[] = [];
       const fallbackEvents: ProviderFallbackEvent[] = [];
       const contextCheckpoints: ConversationContextCheckpoint[] = [];
@@ -627,7 +659,7 @@ export function useConversationStream({
 
       return new Promise<void>((resolve) => {
         let settled = false;
-        const settle = () => {
+        const settle = (status: 'completed' | 'failed' | 'cancelled' = 'completed', retain = true) => {
           if (settled) return;
           settled = true;
           if (streamOwnerRef.current !== owner) return;
@@ -637,26 +669,10 @@ export function useConversationStream({
           }
           markSubscriptionActive(false);
           void refreshServerActiveRun();
-          // Keep the streaming bubble visible until the persisted transcript has
-          // loaded, THEN swap to it. Clearing streaming first left a flash where
-          // the assistant text vanished and reappeared (with a different
-          // background) once the persisted row arrived. Refetch first, clear on
-          // completion; a fallback timer guarantees we never leave stale
-          // streaming stuck if the refetch is slow/fails. The optimistic user
-          // message is kept throughout (mergePendingUserMessage dedups it).
+          if (retain) retainCompletedResponse(streamStateRunId, streamState, transcriptParts, status);
+          resetStreaming();
           if (mountedRef.current && visibleConversationIdRef.current === conversationId) {
-            let cleared = false;
-            const clearOnce = () => {
-              if (cleared) return;
-              cleared = true;
-              if (streamOwnerRef.current === owner && mountedRef.current && visibleConversationIdRef.current === conversationId) resetStreaming();
-            };
-            void utils.conversationRouter.queryConversationById
-              .fetch({ id: conversationId })
-              .catch(() => undefined)
-              .finally(clearOnce);
-            // Safety net: never keep stale streaming longer than a short window.
-            setTimeout(clearOnce, 800);
+            void utils.conversationRouter.queryConversationById.fetch({ id: conversationId }).catch(() => undefined);
           } else {
             void utils.conversationRouter.queryConversationById.fetch({ id: conversationId }).catch(() => undefined);
           }
@@ -686,6 +702,7 @@ export function useConversationStream({
             }, delay);
           }
         };
+        let streamStateRunId: string | undefined;
 
         trpcClient.messageRouter.startConversationGeneration
           .mutate({
@@ -701,6 +718,7 @@ export function useConversationStream({
             ...(options?.editFromMessageId ? { editFromMessageId: options.editFromMessageId } : {}),
           })
           .then((run) => {
+            streamStateRunId = run.runId;
             if (settled) return;
             if (!mountedRef.current || visibleConversationIdRef.current !== conversationId) {
               resolve();
@@ -713,7 +731,7 @@ export function useConversationStream({
                 runId: run.runId,
                 conversationId,
                 unsubscribe: () => sub.unsubscribe(),
-                resolve: settle,
+                resolve: () => settle('cancelled', false),
                 eventIndexRef,
               };
               markSubscriptionActive(true);
@@ -725,6 +743,7 @@ export function useConversationStream({
               conversationId,
               projectId: projectIdRef.current,
               streamState,
+              transcriptParts,
               agencySteps,
               fallbackEvents,
               contextCheckpoints,
@@ -777,6 +796,7 @@ export function useConversationStream({
       utils,
       throttledSetStreaming,
       resetStreaming,
+      retainCompletedResponse,
       markSubscriptionActive,
       refreshServerActiveRun,
       replaceAcpUserPrompt,
@@ -937,7 +957,7 @@ export function useConversationStream({
 
   const conversationMessages = ((conversation.data as { messages?: ConversationMessage[] } | undefined)?.messages ?? []) as ConversationMessage[];
   return {
-    messages: mergePendingUserMessage(conversationMessages, pendingUserMessage),
+    messages: mergePendingUserMessage(mergeCompletedResponses(conversationMessages, completedResponses), pendingUserMessage),
     streaming,
     isGenerating,
     error,
@@ -963,12 +983,13 @@ function subscribeConversationGeneration(input: {
   conversationId: string;
   projectId?: string | null;
   streamState: ReturnType<typeof createStreamUiState>;
+  transcriptParts: Array<{ type: string } & Record<string, unknown>>;
   agencySteps: ConversationAgencyStep[];
   fallbackEvents: ProviderFallbackEvent[];
   contextCheckpoints: ConversationContextCheckpoint[];
   eventIndexRef: { current: number };
   terminalPollingRef: { current: boolean };
-  settle: () => void;
+  settle: (status?: 'completed' | 'failed' | 'cancelled') => void;
   isCurrentConversation: () => boolean;
   replaceSubscription: (subscription: { unsubscribe: () => void }) => void;
   setError: (error: Error | null) => void;
@@ -1011,6 +1032,7 @@ function subscribeConversationGeneration(input: {
         input.eventIndexRef.current += 1;
         if (!part || typeof part !== 'object') return;
         const p = part as { type?: string } & Record<string, unknown>;
+        if (typeof p.type === 'string') input.transcriptParts.push({ ...p, type: p.type });
         if (p.type === 'conversation-created') {
           publish(p);
           return;
@@ -1107,7 +1129,7 @@ function subscribeConversationGeneration(input: {
           if (!structuredInterruptionSeen) {
             input.setError(new Error(formatStreamRecoveryMessage(parsed?.type === 'error' ? parsed.message : uiText('hooks.generation.error.6eef24'))));
           }
-          input.settle();
+          input.settle('failed');
           return;
         } else if (p.type === 'provider-fallback') {
           const from = typeof p.from === 'string' ? p.from : '';
@@ -1178,7 +1200,7 @@ async function settleAfterProviderFinish(input: Parameters<typeof subscribeConve
             canResend: runSnapshot.canResend === true,
           })
         ) {
-          input.settle();
+          input.settle('failed');
           return;
         }
         input.setCanResend?.(runSnapshot.canResend === true);
@@ -1193,7 +1215,7 @@ async function settleAfterProviderFinish(input: Parameters<typeof subscribeConve
           ),
         );
       }
-      input.settle();
+      input.settle(runSnapshot.status === 'cancelled' ? 'cancelled' : runSnapshot.status === 'error' ? 'failed' : 'completed');
       return;
     }
     input.settle();
@@ -1225,7 +1247,7 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
         canResend: runSnapshot.canResend === true,
       })
     ) {
-      input.settle();
+      input.settle('failed');
       return;
     }
     input.setCanResend?.(runSnapshot.canResend === true);
@@ -1239,14 +1261,14 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
         ),
       ),
     );
-    input.settle();
+    input.settle('failed');
     return;
   }
 
   if (transportError) {
     input.setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(transportError))));
   }
-  input.settle();
+  input.settle(runSnapshot?.status === 'cancelled' ? 'cancelled' : runSnapshot?.status === 'error' || transportError ? 'failed' : 'completed');
 }
 
 function createEmptyStreamingState(current?: ConversationStreamingState | null): ConversationStreamingState {
@@ -1285,7 +1307,19 @@ function mergePendingUserMessage(messages: ConversationMessage[], pending: Conve
   if (!pending) return messages;
   const pendingText = messageText(pending);
   const alreadyPersisted = messages.some((message) => message.role === MessageRole.USER && messageText(message) === pendingText);
-  return alreadyPersisted ? messages : [...messages, pending];
+  return alreadyPersisted ? messages : [...messages, pending].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+}
+
+function mergeCompletedResponses(messages: ConversationMessage[], completed: ConversationMessage[]): ConversationMessage[] {
+  const terminalByRun = new Map(completed.map((response) => [response.generationRunId, response]));
+  const visible = messages.map((message) => {
+    const retained = message.role === MessageRole.ASSISTANT ? terminalByRun.get(message.generationRunId) : undefined;
+    return retained && (message.lifecycleStatus === 'accepted' || message.lifecycleStatus === 'generating') ? { ...retained, id: message.id } : message;
+  });
+  const missing = completed.filter(
+    (response) => !visible.some((message) => message.role === MessageRole.ASSISTANT && message.generationRunId === response.generationRunId),
+  );
+  return missing.length ? [...visible, ...missing].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) : visible;
 }
 
 function messageText(message: ConversationMessage): string {

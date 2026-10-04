@@ -14,6 +14,9 @@ let subscriptions: Array<{ onData: (part: unknown) => void; onComplete: () => vo
 let activeRun: any = null;
 let deferRecovery = false;
 let resolveRecovery: ((value: unknown) => void) | null = null;
+let persistedMessages: any[] = [];
+let terminalStatus = "completed";
+let fetchTranscript = async (): Promise<unknown> => undefined;
 
 function makeQueryResult<T>(data: T) {
 	return {
@@ -30,7 +33,7 @@ const utils = {
 	conversationRouter: {
 		queryConversationById: {
 			invalidate: invalidateNoop,
-			fetch: async () => undefined,
+			fetch: () => fetchTranscript(),
 		},
 		queryConversations: { invalidate: invalidateNoop },
 	},
@@ -55,7 +58,7 @@ mock.module("@/client/lilka/service", () => ({
 						kind: "agent",
 						targetId: "agent-1",
 						projectId: null,
-						messages: [],
+						messages: persistedMessages,
 					}),
 			},
 		},
@@ -86,7 +89,7 @@ mock.module("@/client/lilka/service", () => ({
 					return { unsubscribe };
 				},
 			},
-			queryConversationGenerationRun: { query: async () => ({ status: "completed" }) },
+			queryConversationGenerationRun: { query: async () => ({ status: terminalStatus }) },
 		},
 	},
 }));
@@ -103,6 +106,9 @@ beforeEach(() => {
 	activeRun = null;
 	deferRecovery = false;
 	resolveRecovery = null;
+	persistedMessages = [];
+	terminalStatus = "completed";
+	fetchTranscript = async () => undefined;
 	const browser = new Window();
 	const requestFrame = (callback: FrameRequestCallback) =>
 		setTimeout(() => callback(performance.now()), 0) as unknown as number;
@@ -285,3 +291,62 @@ it('settles an attached run when it completes after the chat surface becomes hid
   expect(api!.streaming).toBeNull();
   expect(subscriptions).toHaveLength(1);
 });
+
+
+it('keeps the complete answer visible across slow or failed transcript hydration without retaining generation activity', async () => {
+  const React = require('react');
+  let api: ReturnType<typeof useConversationStream>;
+  function Harness() {
+    api = useConversationStream({ conversationId: 'conv-1', agentId: 'agent-1' });
+    return React.createElement('div', { 'data-answer': true },
+      api.messages.filter(message => message.role === 'assistant').map(textOf).join(''), api.streaming?.text ?? '');
+  }
+  let rejectFetch!: (error: Error) => void;
+  fetchTranscript = () => new Promise((_resolve, reject) => { rejectFetch = reject; });
+  await act(async () => root.render(React.createElement(Harness)));
+  await act(async () => { await api!.send('pwd'); });
+  const stream = subscriptions[0]!;
+  await act(async () => {
+    // Complete before the last scheduled animation frame has painted.
+    stream.onData({ type: 'tool-call', toolCallId: 'pwd', toolName: 'shell_print_work_directory', input: {} });
+    stream.onData({ type: 'tool-result', toolCallId: 'pwd', toolName: 'shell_print_work_directory', output: 'workspace' });
+    stream.onData({ type: 'text-delta', text: 'Complete answer' });
+    stream.onComplete();
+    await new Promise(r => setTimeout(r, 10));
+  });
+  expect(container.textContent).toBe('Complete answer');
+  expect(api!.isGenerating).toBe(false);
+  expect(api!.streaming).toBeNull();
+  expect(api!.messages.find(message => message.role === 'assistant')?.streamParts?.some(part => part.type === 'tool-result')).toBe(true);
+  await act(async () => { await new Promise(r => setTimeout(r, 900)); });
+  expect(container.textContent).toBe('Complete answer');
+  await act(async () => { rejectFetch(new Error('network unavailable')); await Promise.resolve(); });
+  expect(container.textContent).toBe('Complete answer');
+  // A new send also keeps the finished answer until the observer catches up.
+  await act(async () => { await api!.send('next'); });
+  expect(container.textContent).toBe('Complete answer');
+  persistedMessages = [{ id: 'persisted-answer', role: 'assistant', generationRunId: 'run-1', lifecycleStatus: 'completed', content: 'Complete answer', createdAt: new Date() }];
+  await act(async () => root.render(React.createElement(Harness)));
+  expect(container.textContent).toBe('Complete answer');
+  expect(api!.messages.filter(message => message.generationRunId === 'run-1')).toHaveLength(1);
+  expect(api!.messages.find(message => message.generationRunId === 'run-1')?.id).toBe('persisted-answer');
+});
+
+
+for (const status of ['cancelled', 'error']) {
+  it(`preserves the durable ${status} outcome when retaining a partial answer`, async () => {
+    const React = require('react');
+    let api: ReturnType<typeof useConversationStream>;
+    function Harness() { api = useConversationStream({ conversationId: 'conv-1', agentId: 'agent-1' }); return null; }
+    await act(async () => root.render(React.createElement(Harness)));
+    await act(async () => { await api!.send('test'); });
+    terminalStatus = status;
+    await act(async () => {
+      subscriptions[0]!.onData({ type: 'text-delta', text: 'partial answer' });
+      subscriptions[0]!.onComplete();
+      await new Promise(r => setTimeout(r, 10));
+    });
+    expect(api!.isGenerating).toBe(false);
+    expect(api!.messages.find(message => message.role === 'assistant')?.lifecycleStatus).toBe(status === 'error' ? 'failed' : 'cancelled');
+  });
+}
