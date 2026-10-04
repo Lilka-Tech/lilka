@@ -1907,3 +1907,15 @@ body[data-electron="true"] [contenteditable="true"] {
   overflow-y: auto !important;
   scrollbar-width: thin;
 }
+
+.lk-agent-response-copy {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.lk-agent-response:hover .lk-agent-response-copy,
+.lk-agent-response:focus-within .lk-agent-response-copy {
+  opacity: 1;
+}
+@media (hover: none) {
+  .lk-agent-response-copy { opacity: 1; }
+}

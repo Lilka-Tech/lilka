@@ -24,3 +24,15 @@ The long-lived Bun watch backend failed spawning Kiro, Copilot and `/usr/bin/whi
 ## Checkout provenance
 
 The checkout contained earlier uncommitted feature changes. The commit was prepared from an alternate index using the task delta, then validated in an isolated snapshot. Earlier edits and generated local state are preserved in the working checkout. No PR, merge or deployment is part of this change.
+
+## Follow-up — 2026-10-04
+
+Assistant responses expose a copy action on response hover or keyboard focus; touch surfaces keep it available. Copying preserves answer Markdown and excludes reasoning and tool payloads. User bubbles have a contrasting background and border. Markdown lists explicitly restore disc/decimal markers after the CSS reset and preserve ordered-list starting numbers.
+
+The real Kiro `pwd` request stalled before shell execution because the ACP adapter ignored incoming JSON-RPC requests with string IDs. Kiro logged that its `session/request_permission` response never arrived. Incoming initialization, prompt and discovery requests now preserve number or string IDs in success/error replies, and interactive question IDs support reversible string encoding.
+
+Firefox confirmed copy opacity 0 outside the response and 1 on hover/focus, plus visible disc markers for the existing tool list. In conversation `48564102-f604-4701-83ff-a07d309b2588`, run `e9405fa4-332f-497c-8f23-07d77cc0c67b` completed: tool call at 13:28:40.157 UTC and result at 13:28:40.539 UTC (382 ms), workspace output, exit code 0, no timeout, and final answer visible in chat. The earlier stalled attempt was cancelled; another pre-fix attempt was interrupted by the development runtime restart.
+
+Kiro's transient `Running: @server/tool` title is normalized to the stable MCP name. Historical completed calls display a completion caption rather than retaining the provider's running text. Firefox confirmed `@lilka-workspace/shell_print_work_directory · Completed` for the successful call.
+
+The final isolated staged snapshot passed 88 focused chat/ACP tests and TypeScript checking. One existing native terminal sandbox test remained skipped because that sandbox is unavailable; it is not counted as verified. Tests cover string-ID permissions (allow/deny), method/error replies, interactive question ID round-tripping, Markdown list markers/start numbers, clipboard behavior and completed tool captions.

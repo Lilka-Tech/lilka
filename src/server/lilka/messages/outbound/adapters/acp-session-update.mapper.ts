@@ -140,7 +140,7 @@ export class AcpSessionUpdateMapper {
     const explicitName = typeof candidate.name === 'string' && candidate.name.trim() ? candidate.name.trim() : null;
     const kind = typeof candidate.kind === 'string' && candidate.kind.trim() ? candidate.kind.trim() : null;
     const knownToolName = this.toolNameByCallId.get(toolCallId);
-    const toolName = explicitName ?? title ?? knownToolName ?? kind ?? 'tool';
+    const toolName = explicitName ?? title?.replace(/^Running:\s*(@[^\s/]+\/[^\s]+)$/i, '$1') ?? knownToolName ?? kind ?? 'tool';
     const candidateInput = this.extractToolInput(candidate);
     const hasInput = candidateInput !== undefined;
     const knownInput = this.toolInputByCallId.get(toolCallId);

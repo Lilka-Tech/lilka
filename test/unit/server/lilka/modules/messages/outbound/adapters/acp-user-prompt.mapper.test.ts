@@ -6,11 +6,17 @@ import {
   toElicitationCreateResponse,
   validateAcpUserPromptResponse,
 } from '@/server/lilka/messages/domain/services/acp-user-prompt-conversion';
-import type { AcpUserPrompt } from '@/server/shared/types/acp-user-prompt.type';
+import { type AcpUserPrompt, buildAcpUserPromptRequestId, parseAcpUserPromptRequestId } from '@/server/shared/types/acp-user-prompt.type';
 
 const runId = '11111111-1111-1111-1111-111111111111';
 
 describe('acp-user-prompt.mapper', () => {
+  it('preserves string JSON-RPC request IDs, including numeric strings and separators', () => {
+    for (const rpcId of ['42', 'permission:pwd/1', '']) {
+      expect(parseAcpUserPromptRequestId(buildAcpUserPromptRequestId(runId, rpcId))).toEqual({ runId, rpcId });
+    }
+    expect(parseAcpUserPromptRequestId(buildAcpUserPromptRequestId(runId, 42))).toEqual({ runId, rpcId: 42 });
+  });
   it('maps cursor/ask_question params into a normalized prompt', () => {
     const prompt = mapCursorAskQuestionParams(
       {

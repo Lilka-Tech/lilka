@@ -151,8 +151,12 @@ export function buildMarkdownComponents(compact: boolean): Components {
         {children}
       </p>
     ),
-    ul: ({ children }) => <ul style={list}>{children}</ul>,
-    ol: ({ children }) => <ol style={list}>{children}</ol>,
+    ul: ({ children }) => <ul style={{ ...list, listStyleType: 'disc' }}>{children}</ul>,
+    ol: ({ children, start }) => (
+      <ol start={start} style={{ ...list, listStyleType: 'decimal' }}>
+        {children}
+      </ol>
+    ),
     li: ({ children }) => (
       <li style={{ marginBottom: 2, overflowWrap: 'anywhere' }} dir="auto">
         {children}

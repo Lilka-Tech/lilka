@@ -268,6 +268,7 @@ export const AgentMsg = memo(function AgentMsg({
       {responseText.trim() && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
           <button
+            className="lk-agent-response-copy"
             type="button"
             aria-label={uiText('chat.copy.response')}
             title={uiText('chat.copy.response')}
@@ -300,7 +301,11 @@ export const AgentMsg = memo(function AgentMsg({
 
   if (hideIdentity) {
     return (
-      <article aria-label={uiText('components.assistant.response.bb6c47')} style={{ ...readability, minWidth: 0, maxWidth: '100%' }}>
+      <article
+        className="lk-agent-response"
+        aria-label={uiText('components.assistant.response.bb6c47')}
+        style={{ ...readability, minWidth: 0, maxWidth: '100%' }}
+      >
         <div style={{ minWidth: 0, maxWidth: '100%' }}>{content}</div>
       </article>
     );
@@ -308,6 +313,7 @@ export const AgentMsg = memo(function AgentMsg({
 
   return (
     <article
+      className="lk-agent-response"
       aria-label={uiText('components.response.from.ba1989', {
         value0: displayAgentName,
       })}
@@ -944,7 +950,12 @@ function isShellToolCall(toolCall: AgentMsgToolCall): boolean {
 
 function toolCallCaption(toolCall: AgentMsgToolCall, failure: ToolFailure | null): string {
   const base = friendlyToolName(toolCall);
-  return failure ? `${base}${uiText('components.tool.call.fail.suffix.9a2c4d')}` : base;
+  if (failure) return `${base}${uiText('components.tool.call.fail.suffix.9a2c4d')}`;
+  const mcpName = toolCall.name.trim().replace(/^Running:\s*/i, '');
+  if (/^@[^\s/]+\/[^\s]+$/.test(mcpName) && (toolCall.status === 'done' || (toolCall.status !== 'running' && toolCall.out !== undefined))) {
+    return `${base} · ${uiText('processing.completed')}`;
+  }
+  return base;
 }
 
 const toolCallHeaderLabelStyle: CSSProperties = {
@@ -964,7 +975,8 @@ function toolCallChevronStyle(open: boolean): CSSProperties {
 }
 
 function friendlyToolName(toolCall: AgentMsgToolCall): string {
-  const rawName = toolCall.name.trim();
+  const rawName = toolCall.name.trim().replace(/^Running:\s*(@[^\s/]+\/[^\s]+)$/i, '$1');
+  if (/^@[^\s/]+\/[^\s]+$/.test(rawName)) return rawName;
   const kind = (toolCall.acpKind ?? '').trim().toLowerCase();
   const looksLikeCommand = /[\s/]/.test(rawName) && (rawName.includes('&&') || rawName.includes('|') || rawName.split(/\s+/).length > 1);
 

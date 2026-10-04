@@ -358,3 +358,57 @@ it('copies the answer Markdown without hidden reasoning or tool payloads and rep
     window.happyDOM.abort();
   }
 });
+
+it('renders Markdown list markers and preserves ordered list numbering', async () => {
+  const window = setupDom();
+  const { createRoot } = await import('react-dom/client');
+  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(<AgentMsg agentName="ACP" agentColor="red" agentAvatar="A" body={'- shell_ls\n- shell_print_work_directory\n\n3. first\n4. second'} />),
+    );
+    expect(container.querySelector('ul')?.style.listStyleType).toBe('disc');
+    expect(container.querySelectorAll('ul > li')).toHaveLength(2);
+    expect(container.querySelector('ol')?.style.listStyleType).toBe('decimal');
+    expect(container.querySelector('ol')?.getAttribute('start')).toBe('3');
+    expect(container.querySelector('.lk-agent-response-copy')).not.toBeNull();
+    expect(container.querySelector('article')?.classList.contains('lk-agent-response')).toBe(true);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});
+
+it('shows the real MCP name and completion for persisted Kiro Running titles', async () => {
+  const window = setupDom();
+  const { createRoot } = await import('react-dom/client');
+  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    const name = 'Running: @lilka-workspace/shell_print_work_directory';
+    await act(async () =>
+      root.render(
+        <AgentMsg
+          agentName="ACP"
+          agentColor="red"
+          agentAvatar="A"
+          parts={[{ type: 'tool-call', toolCall: { id: 'pwd', name, input: '{}', out: 'OK', status: 'done' } }]}
+        />,
+      ),
+    );
+    const caption = container.querySelector('[data-tool-call-id="pwd"] > button')?.textContent;
+    expect(caption).toContain('@lilka-workspace/shell_print_work_directory');
+    expect(caption).not.toContain('Running:');
+    expect(caption).toMatch(/Completed|Concluído/);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});

@@ -1054,15 +1054,15 @@ export class AcpStreamAdapter {
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`);
     };
 
-    const writeError = (id: number, code: number, message: string) => {
+    const writeError = (id: number | string, code: number, message: string) => {
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })}\n`);
     };
 
-    const writeMethodNotFound = (id: number, method?: string) => {
+    const writeMethodNotFound = (id: number | string, method?: string) => {
       writeError(id, -32601, `Lilka ACP client does not implement ${method ?? 'this method'}`);
     };
 
-    const writeResult = (id: number, result: unknown) => {
+    const writeResult = (id: number | string, result: unknown) => {
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
     };
 
@@ -1326,7 +1326,7 @@ export class AcpStreamAdapter {
       const message = this.parseMessage(next.value);
       if (!message) continue;
 
-      if (typeof message.id === 'number' && message.method) {
+      if ((typeof message.id === 'number' || typeof message.id === 'string') && message.method) {
         await handleClientRequest(message);
         continue;
       }
@@ -1350,8 +1350,8 @@ export class AcpStreamAdapter {
     promptContext?: {
       generationRunId?: UUID;
       abortSignal?: AbortSignal;
-      writeResult: (id: number, result: unknown) => void;
-      writeMethodNotFound: (id: number, method?: string) => void;
+      writeResult: (id: number | string, result: unknown) => void;
+      writeMethodNotFound: (id: number | string, method?: string) => void;
       toolInputTracker?: AcpToolInputTracker;
       pendingToolInputChunks?: MessageStreamChunk[];
     },
@@ -1365,7 +1365,7 @@ export class AcpStreamAdapter {
       const message = this.parseMessage(next.value);
       if (!message) continue;
 
-      if (typeof message.id === 'number' && message.method) {
+      if ((typeof message.id === 'number' || typeof message.id === 'string') && message.method) {
         if (promptContext && this.isUserPromptMethod(message.method)) {
           yield* this.handleIncomingUserPrompt(message, promptContext);
         } else {
@@ -1430,13 +1430,13 @@ export class AcpStreamAdapter {
     context: {
       generationRunId?: UUID;
       abortSignal?: AbortSignal;
-      writeResult: (id: number, result: unknown) => void;
-      writeMethodNotFound: (id: number, method?: string) => void;
+      writeResult: (id: number | string, result: unknown) => void;
+      writeMethodNotFound: (id: number | string, method?: string) => void;
     },
   ): AsyncGenerator<MessageStreamChunk> {
     const id = message.id;
     const method = message.method;
-    if (typeof id !== 'number' || !method) return;
+    if ((typeof id !== 'number' && typeof id !== 'string') || !method) return;
     if (!context.generationRunId) {
       context.writeMethodNotFound(id, method);
       return;
@@ -1508,13 +1508,13 @@ export class AcpStreamAdapter {
   private async handleIncomingClientRequest(
     message: JsonRpcMessage,
     context: AcpIncomingRequestContext,
-    writeResult: (id: number, result: unknown) => void,
-    writeMethodNotFound: (id: number, method?: string) => void,
-    writeError: (id: number, code: number, message: string) => void,
+    writeResult: (id: number | string, result: unknown) => void,
+    writeMethodNotFound: (id: number | string, method?: string) => void,
+    writeError: (id: number | string, code: number, message: string) => void,
   ): Promise<void> {
     const id = message.id;
     const method = message.method;
-    if (typeof id !== 'number' || !method) return;
+    if ((typeof id !== 'number' && typeof id !== 'string') || !method) return;
 
     if (!this.isClientRequestSupported(method, context.clientCapabilities)) {
       writeMethodNotFound(id, method);
@@ -1531,7 +1531,7 @@ export class AcpStreamAdapter {
     }
   }
 
-  private clientRequestEvent(id: number, method: string, context: AcpIncomingRequestContext) {
+  private clientRequestEvent(id: number | string, method: string, context: AcpIncomingRequestContext) {
     return {
       boundary: 'tool' as const,
       phase: 'before' as const,
@@ -1545,7 +1545,7 @@ export class AcpStreamAdapter {
   }
 
   private async executeSupportedClientRequest(
-    id: number,
+    id: number | string,
     method: string,
     originalParams: Record<string, unknown> | undefined,
     context: AcpIncomingRequestContext,
@@ -1562,7 +1562,7 @@ export class AcpStreamAdapter {
     return method === 'terminal/output' && result && typeof result === 'object' ? { ...result, output: patched } : patched;
   }
 
-  private async reportClientRequestError(id: number, method: string, context: AcpIncomingRequestContext): Promise<void> {
+  private async reportClientRequestError(id: number | string, method: string, context: AcpIncomingRequestContext): Promise<void> {
     if (method === 'session/request_permission') return;
     const sink = this.moduleRef?.get(ScopedLifecycleSink, { strict: false });
     await sink?.execute({ ...this.clientRequestEvent(id, method, context), phase: 'error' }, {});
@@ -2194,15 +2194,15 @@ export class AcpStreamAdapter {
       acpProcess.stdin.write(`${JSON.stringify(request)}\n`);
       return request;
     };
-    const writeResult = (id: number, result: unknown) => {
+    const writeResult = (id: number | string, result: unknown) => {
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
     };
-    const writeMethodNotFound = (id: number, method?: string) => {
+    const writeMethodNotFound = (id: number | string, method?: string) => {
       acpProcess.stdin.write(
         `${JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32601, message: `Lilka ACP client does not implement ${method ?? 'this method'}` } })}\n`,
       );
     };
-    const writeError = (id: number, code: number, message: string) => {
+    const writeError = (id: number | string, code: number, message: string) => {
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })}\n`);
     };
     const discoveryContext: AcpIncomingRequestContext = {

@@ -1,7 +1,10 @@
 import type { AcpUserPrompt, AcpUserPromptQuestion, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
 import { buildAcpUserPromptRequestId } from '@/server/shared/types/acp-user-prompt.type';
 
-export function mapCursorAskQuestionParams(params: Record<string, unknown> | undefined, input: { runId: string; rpcId: number }): AcpUserPrompt | null {
+export function mapCursorAskQuestionParams(
+  params: Record<string, unknown> | undefined,
+  input: { runId: string; rpcId: number | string },
+): AcpUserPrompt | null {
   const questions = Array.isArray(params?.questions) ? params.questions : [];
   const mappedQuestions = questions.flatMap((item): AcpUserPromptQuestion[] => {
     if (!item || typeof item !== 'object') return [];
@@ -46,7 +49,10 @@ type JsonSchemaProperty = {
   default?: unknown;
 };
 
-export function mapElicitationCreateParams(params: Record<string, unknown> | undefined, input: { runId: string; rpcId: number }): AcpUserPrompt | null {
+export function mapElicitationCreateParams(
+  params: Record<string, unknown> | undefined,
+  input: { runId: string; rpcId: number | string },
+): AcpUserPrompt | null {
   if (params?.mode !== 'form') return null;
   const schema = params.requestedSchema;
   if (!schema || typeof schema !== 'object') return null;

@@ -13,6 +13,17 @@ function extractText(value: unknown): string {
 }
 
 describe('AcpSessionUpdateMapper', () => {
+  it('keeps a stable MCP tool name when Kiro sends a Running title', () => {
+    const mapper = new AcpSessionUpdateMapper(extractText);
+    const toolName = '@lilka-workspace/shell_print_work_directory';
+    expect(mapper.map({ sessionUpdate: 'tool_call', toolCallId: 'pwd', title: `Running: ${toolName}`, status: 'in_progress' })[0]).toMatchObject({
+      type: 'tool-call',
+      toolName,
+    });
+    expect(mapper.map({ sessionUpdate: 'tool_call_update', toolCallId: 'pwd', status: 'completed', rawOutput: 'OK' })).toEqual([
+      { type: 'tool-result', toolCallId: 'pwd', toolName, output: 'OK' },
+    ]);
+  });
   it('maps ACP available commands into a client stream update', () => {
     const mapper = new AcpSessionUpdateMapper(extractText);
     expect(

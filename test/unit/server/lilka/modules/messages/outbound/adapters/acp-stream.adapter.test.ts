@@ -1308,7 +1308,7 @@ describe('AcpStreamAdapter', () => {
         context.promptId = message.id;
         write({
           jsonrpc: '2.0',
-          id: 909,
+          id: 'denied-permission',
           method: 'session/request_permission',
           params: {
             sessionId: 's1',
@@ -1343,13 +1343,55 @@ describe('AcpStreamAdapter', () => {
         nativePermissionPolicy: 'deny',
       }),
     );
-    expect(received.find((message) => message.id === 909).result).toEqual({
+    expect(received.find((message) => message.id === 'denied-permission').result).toEqual({
       outcome: { outcome: 'cancelled' },
     });
     const capabilities = received.find((message) => message.method === 'initialize').params.clientCapabilities;
     expect(capabilities.terminal).not.toBe(true);
     expect(capabilities.fs?.writeTextFile).not.toBe(true);
   });
+
+  it('responds to string request IDs during session setup and prompt tool permission checks', async () => {
+    const { process, received } = createScriptedAgent([
+      (msg, write, ctx) => {
+        ctx.initializeId = msg.id;
+        write({
+          jsonrpc: '2.0',
+          id: 'setup-permission',
+          method: 'session/request_permission',
+          params: { options: [{ optionId: 'allow', kind: 'allow_once' }] },
+        });
+      },
+      (_msg, write, ctx) => write({ jsonrpc: '2.0', id: ctx.initializeId, result: {} }),
+      respondSessionNew(),
+      (msg, write, ctx) => {
+        ctx.promptId = msg.id;
+        write({ jsonrpc: '2.0', id: 'pwd-permission', method: 'session/request_permission', params: { options: [{ optionId: 'allow', kind: 'allow_once' }] } });
+      },
+      (_msg, write) => write({ jsonrpc: '2.0', id: 'unsupported-request', method: 'unknown/method' }),
+      (_msg, write, ctx) => write({ jsonrpc: '2.0', id: ctx.promptId, result: {} }),
+    ]);
+    const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+    await drain(
+      adapter.generateStream({
+        agent: createAgent({ toolCallPermissions: [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', group: { slug: 'system' } } }] }),
+        history: [],
+        userPrompt: 'pwd',
+      }),
+    );
+    for (const id of ['setup-permission', 'pwd-permission']) {
+      expect(received.find((message) => message.id === id)?.result).toEqual({ outcome: { outcome: 'selected', optionId: 'allow' } });
+    }
+    expect(received.find((message) => message.id === 'unsupported-request')?.error.code).toBe(-32601);
+    await (adapter as any).handleIncomingClientRequest(
+      { id: 'invalid-terminal', method: 'terminal/output', params: { terminalId: 'missing' } },
+      { clientCapabilities: { terminal: true }, terminals: new Map() },
+      (id: string, result: unknown) => received.push({ id, result }),
+      () => undefined,
+      (id: string, code: number) => received.push({ id, error: { code } }),
+    );
+    expect(received.find((message) => message.id === 'invalid-terminal')?.error.code).toBe(-32000);
+  }, 5000);
 
   it('handles fs/read_text_file, fs/write_text_file, terminal/* and session/request_permission end-to-end', async () => {
     const workspaceDir = makeTempDir('acp-adapter-test-');

@@ -17,7 +17,7 @@ type JsonRpcRequest = {
 
 type JsonRpcMessage = {
   jsonrpc?: string;
-  id?: number;
+  id?: number | string;
   method?: string;
   params?: Record<string, unknown>;
   result?: unknown;
@@ -75,8 +75,8 @@ export type AcpLiveConnection = {
   lastContextUsage: { usedTokens: number; contextWindow: number } | null;
   writeRequest: (method: string, params: Record<string, unknown>) => JsonRpcRequest;
   writeNotification: (method: string, params: Record<string, unknown>) => void;
-  writeResult: (id: number, result: unknown) => void;
-  writeMethodNotFound: (id: number, method?: string) => void;
+  writeResult: (id: number | string, result: unknown) => void;
+  writeMethodNotFound: (id: number | string, method?: string) => void;
   handleClientRequest: (message: JsonRpcMessage) => Promise<void>;
 };
 
