@@ -181,6 +181,18 @@ export const AgentMsg = memo(function AgentMsg({
     );
   }, [parts, displayBody, tools, awaitingUserPrompt, awaitingToolCallId]);
   const displayAgentName = agentName.trim() || uiText('components.agent.354b2d');
+  const responseText = displayBody || renderParts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('');
+  const [copiedText, setCopiedText] = useState<string | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const copyResponse = async () => {
+    setCopyFailed(false);
+    try {
+      await navigator.clipboard.writeText(responseText);
+      setCopiedText(responseText);
+    } catch {
+      setCopyFailed(true);
+    }
+  };
 
   const toolInputKey = JSON.stringify(renderParts.flatMap((part) => (part.type === 'tool-call' ? [part.toolCall.input] : [])));
   const presentationSecrets = useMemo(() => collectPresentationSecrets(toolInputKey), [toolInputKey]);
@@ -253,6 +265,36 @@ export const AgentMsg = memo(function AgentMsg({
       )}
 
       <GenerationMetricsView outputText={displayBody} telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
+      {responseText.trim() && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+          <button
+            type="button"
+            aria-label={uiText('chat.copy.response')}
+            title={uiText('chat.copy.response')}
+            onClick={() => void copyResponse()}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '4px 6px',
+              borderRadius: 6,
+              border: 0,
+              background: 'transparent',
+              color: 'var(--lk-fg-2)',
+              fontSize: 12,
+              cursor: 'pointer',
+            }}
+          >
+            <Icon name="Copy" size="sm" />
+            <span>{copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}</span>
+          </button>
+          {copyFailed && (
+            <span role="status" style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
+              {uiText('chat.response.copy.failed')}
+            </span>
+          )}
+        </div>
+      )}
     </>
   );
 

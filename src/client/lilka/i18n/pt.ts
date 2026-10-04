@@ -1,6 +1,9 @@
 import type { Message } from './en';
 
 export const pt: Record<string, Message> = {
+  'chat.copy.response': 'Copiar resposta',
+  'chat.response.copied': 'Copiado',
+  'chat.response.copy.failed': 'Não foi possível copiar a resposta.',
   'console.capabilities.system1.delivery':
     'O System 1 seleciona ações pelo Action Surface. As permissões controlam ferramentas, MCPs e skills; configure os provedores e limites em Runtime.',
   'console.capabilities.acp.delivery':

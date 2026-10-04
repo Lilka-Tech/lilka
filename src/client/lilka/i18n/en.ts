@@ -1,6 +1,9 @@
 import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
+  'chat.copy.response': 'Copy response',
+  'chat.response.copied': 'Copied',
+  'chat.response.copy.failed': 'Could not copy the response.',
   'console.capabilities.system1.delivery':
     'System 1 selects actions through the Action Surface. Permissions govern tools, MCPs and skills; configure providers and surface limits in Runtime.',
   'console.capabilities.acp.delivery':

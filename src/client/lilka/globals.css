@@ -90,7 +90,8 @@
     /* Typography */
     --lk-ff: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
     --lk-ff-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --lk-chat-user-bg: color-mix(in oklab, var(--lk-fg) 6%, var(--lk-bg));
+    --lk-chat-user-bg: color-mix(in oklab, var(--lk-fg) 10%, var(--lk-bg));
+    --lk-chat-user-border: color-mix(in oklab, var(--lk-fg) 22%, var(--lk-bg));
 
     /* -----------------------------------------------------------------
        shadcn compat — HSL triplets repointed onto slate/monochrome.
@@ -128,7 +129,7 @@
 
   .dark {
     /* Dark variant aligned with Lilka Default seed tokens */
-    --lk-chat-user-bg: color-mix(in oklab, #000 32%, transparent);
+    --lk-chat-user-bg: color-mix(in oklab, var(--lk-fg) 14%, var(--lk-bg));
     --lk-bg: #121214;
     --lk-bg-2: #18181b;
     --lk-bg-3: #222226;

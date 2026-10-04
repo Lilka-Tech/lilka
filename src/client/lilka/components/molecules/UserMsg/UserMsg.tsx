@@ -39,8 +39,8 @@ const actionButtonStyle: React.CSSProperties = {
 };
 
 /**
- * UserMsg — right-aligned user message. Rendered inline (no bubble/border) so it
- * reads naturally within the conversation. On hover it reveals copy/edit actions
+ * UserMsg — right-aligned user message with a contrasting background and border.
+ * On hover it reveals copy/edit actions
  * and the sent time. Editing truncates everything after this message and resends
  * the edited text (handled by the parent via onEdit).
  */
@@ -146,6 +146,7 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
               alignSelf: 'flex-end',
               maxWidth: '100%',
               background: 'var(--lk-chat-user-bg)',
+              border: '1px solid var(--lk-chat-user-border)',
               borderRadius: 14,
               color: 'var(--lk-fg)',
             }}

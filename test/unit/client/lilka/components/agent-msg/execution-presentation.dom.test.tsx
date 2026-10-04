@@ -310,3 +310,51 @@ it('renders streamed text interrupted by Action Surface telemetry as one Markdow
     window.happyDOM.abort();
   }
 });
+
+it('copies the answer Markdown without hidden reasoning or tool payloads and reports clipboard failures', async () => {
+  const window = setupDom();
+  const writeText = mock(async (_text: string) => {});
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText } });
+  const { createRoot } = await import('react-dom/client');
+  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const markdown = '**Available tools**\n\n- shell_ls';
+  const render = (body = markdown) =>
+    act(async () =>
+      root.render(
+        <AgentMsg
+          agentName="ACP"
+          agentColor="red"
+          agentAvatar="A"
+          hideIdentity
+          body={body}
+          parts={[
+            { type: 'reasoning', text: 'PRIVATE_REASONING' },
+            { type: 'tool-call', toolCall: { name: 'shell_ls', input: 'TOOL_INPUT', out: 'TOOL_OUTPUT', status: 'done' } },
+            { type: 'text', text: body },
+          ]}
+        />,
+      ),
+    );
+  try {
+    await render();
+    const copy = () => container.querySelector<HTMLButtonElement>('button[aria-label="Copy response"]')!;
+    expect(copy()).not.toBeNull();
+    await act(async () => copy().click());
+    expect(writeText).toHaveBeenCalledWith(markdown);
+    expect(copy().textContent).toContain('Copied');
+    await render('Updated answer');
+    expect(copy().textContent).toContain('Copy response');
+    writeText.mockImplementation(async () => {
+      throw new Error('Clipboard denied');
+    });
+    await act(async () => copy().click());
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Could not copy the response.');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});
