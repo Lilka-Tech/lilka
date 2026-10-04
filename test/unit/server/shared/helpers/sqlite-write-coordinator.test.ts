@@ -19,6 +19,26 @@ async function database() {
   return db;
 }
 
+it('registers a manager-owned transaction so nested journal writes share its manager and commit', async () => {
+  const db = await database();
+  await runSerializedManagerTransaction(db.manager, async (outer) => {
+    await runSerializedTransaction(db, async (nested) => {
+      expect(nested).toBe(outer);
+      await nested.query('UPDATE counter SET value=12 WHERE id=1');
+    });
+    expect(outer.queryRunner?.isTransactionActive).toBe(true);
+  });
+  expect(db.createQueryRunner().isTransactionActive).toBe(false);
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 12 }]);
+  await expect(
+    runSerializedManagerTransaction(db.manager, async () => {
+      await runSerializedTransaction(db, (nested) => nested.query('UPDATE counter SET value=13 WHERE id=1'));
+      throw new Error('rollback manager-owned transaction');
+    }),
+  ).rejects.toThrow('rollback manager-owned transaction');
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 12 }]);
+});
+
 it('serializes read-modify-write transactions from independent default managers', async () => {
   const db = await database();
   await Promise.all(

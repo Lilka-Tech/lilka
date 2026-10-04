@@ -1,4 +1,4 @@
-import { stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative } from 'node:path';
 import type { DataSource } from 'typeorm';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
@@ -21,7 +21,9 @@ export class RegisteredSkillScriptCatalog {
     const skillDir = join(storageRoot, skillStorageKey(registration.skill));
     const relativeSkillDir = relative(storageRoot, skillDir);
     if (relativeSkillDir.startsWith('..') || isAbsolute(relativeSkillDir)) throw new Error('HOOK_SCRIPT_INVALID_ROOT');
-    const path = SkillScriptService.resolveSkillScriptPath(skillDir, registration.script.entrypoint);
+    // The sandbox grants the canonical read root. Execute through that same path,
+    // since a user-owned skills directory may itself be a symlink.
+    const path = await realpath(SkillScriptService.resolveSkillScriptPath(skillDir, registration.script.entrypoint));
     const mode = (await stat(path)).mode;
     return { argv: registeredScriptArgv(path, mode), arguments: registration.script.arguments, readRoot: skillDir };
   }

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
@@ -295,7 +295,7 @@ describe('Hook configuration API', () => {
     const agentDraft = { ...valid, owner: { type: 'agent' as const, id: agentId } };
     expect(await localRouter.validateHookDraft(actor, { draft: agentDraft })).toEqual({ valid: true, diagnostics: [] });
     const catalog = new RegisteredSkillScriptCatalog(db, scriptService, fileSync);
-    expect((await catalog.resolve(`${skillId}:cleanup`))?.argv).toEqual(['/bin/sh', scriptPath]);
+    expect((await catalog.resolve(`${skillId}:cleanup`))?.argv).toEqual(['/bin/sh', await realpath(scriptPath)]);
     const invocations: Array<{ argv: string[]; timeoutMs: number; outputLimit: number }> = [];
     const adapters = new OperationalActionAdapters(
       {
@@ -313,7 +313,7 @@ describe('Hook configuration API', () => {
       stdout: 'done',
       exitCode: 0,
     });
-    expect(invocations[0]).toMatchObject({ argv: ['/bin/sh', scriptPath, 'safe'], timeoutMs: 1000, outputLimit: 1000 });
+    expect(invocations[0]).toMatchObject({ argv: ['/bin/sh', await realpath(scriptPath), 'safe'], timeoutMs: 1000, outputLimit: 1000 });
     registrations = [];
     expect(await catalog.resolve(`${skillId}:cleanup`)).toBeNull();
     await expect(

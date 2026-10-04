@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -58,7 +58,7 @@ describe('production scoped Action adapters', () => {
       const before = (await stat(scriptPath)).mode & 0o777;
       const resolved = await catalog.resolve(`${skillId}:main`);
       expect(resolved).toEqual({
-        argv: ['/bin/sh', scriptPath],
+        argv: ['/bin/sh', await realpath(scriptPath)],
         arguments: [],
         readRoot: skillDir,
       });

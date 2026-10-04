@@ -92,7 +92,7 @@ export function runSerializedManagerTransaction<T>(manager: EntityManager, opera
   // "transaction is not started yet".
   const owner = ownership.getStore();
   if (owner?.active && owner.dataSource === manager.connection && owner.manager) return operation(owner.manager);
-  return serializeDataSourceWrite(manager.connection, () => manager.transaction(operation));
+  return runSerializedTransaction(manager.connection, operation);
 }
 
 /** Coordinate ordinary repository writes with transactions on the same connection. */
