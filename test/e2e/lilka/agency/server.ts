@@ -8,7 +8,7 @@ async function main() {
   const runtime = isolateServerRuntime();
   exitWhenOrphaned();
   const { createAgencyE2EServer } = await import('./setup');
-  const { baseUrl } = await createAgencyE2EServer();
+  const { baseUrl } = await createAgencyE2EServer({ databasePath: path.join(process.env.LILKA_DATA_DIR!, 'agency-e2e.sqlite') });
   console.log(`[agency-e2e] NestJS server running at ${baseUrl}`);
 
   writeFileSync(path.resolve(__dirname, '.server-url'), baseUrl);

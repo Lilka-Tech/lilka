@@ -1,4 +1,4 @@
-import * as path from 'node:path';
+import { Database } from 'bun:sqlite';
 import { type INestApplication, Injectable } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -28,6 +28,7 @@ import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/to
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
+import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
@@ -47,13 +48,13 @@ export interface AgencyE2EContext {
   mockAi: MockAiAdapter;
 }
 
-export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
+export async function createAgencyE2EServer(options: { databasePath?: string } = {}): Promise<AgencyE2EContext> {
   const mockAi = new MockAiAdapter();
 
   const builder = Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
-      TRPCModule.forRoot({}),
+      TypeOrmModule.forRoot({ ...lilkaSqliteTypeOrmRoot(), database: options.databasePath ?? ':memory:' }),
+      TRPCModule.forRoot({ context: DesktopTrpcContext }),
       GlobalModule,
       DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: process.env.LILKA_E2E_LOG_LEVEL ?? 'silent' } }),
@@ -95,6 +96,19 @@ export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication(new FastifyAdapter());
   const httpAdapter = app.getHttpAdapter();
+
+  // A separate read connection catches completion hidden inside an uncommitted
+  // transaction; querying through the application's connection cannot prove it.
+  if (options.databasePath) {
+    httpAdapter.get('/__e2e/persisted-task/:id', async (req: any, res: any) => {
+      const reader = new Database(options.databasePath!, { readonly: true });
+      try {
+        res.send(reader.query('SELECT id, status, output, stepExecutions FROM task_entity WHERE id = ?').get(req.params.id));
+      } finally {
+        reader.close();
+      }
+    });
+  }
 
   // Fixture control endpoints
   httpAdapter.post('/__e2e/fixtures', async (req: any, res: any) => {
