@@ -11,7 +11,9 @@ const createLogger = () =>
 
 describe('TaskLifecycleNotifierAdapter', () => {
   it('does not copy private curator output to the general notification surface', async () => {
-    const createNotification = { execute: mock(async () => ({ id: 'private-notice' })) };
+    const createNotification = {
+      execute: mock(async () => ({ id: 'private-notice' })),
+    };
     const notifier = new TaskLifecycleNotifierAdapter(
       createLogger(),
       createNotification as any,
@@ -39,7 +41,7 @@ describe('TaskLifecycleNotifierAdapter', () => {
     expect(createNotification.execute).toHaveBeenCalledWith({
       type: NotificationType.TASK_COMPLETED,
       title: 'Task concluída',
-      metadata: { taskId: 'task-1' },
+      metadata: { taskId: 'task-1', agencyId: null, projectId: null },
     });
   });
 
@@ -49,6 +51,7 @@ describe('TaskLifecycleNotifierAdapter', () => {
     const taskRepository = {
       findById: mock(async () => ({
         id: 'task-2',
+        projectId: 'source-project',
         agencyId: 'agency-1',
         output: 'Summary of findings from the research agency run.',
         agency: { name: 'Research Agency' },
@@ -66,6 +69,7 @@ describe('TaskLifecycleNotifierAdapter', () => {
         taskId: 'task-2',
         agencyId: 'agency-1',
         agencyName: 'Research Agency',
+        projectId: 'source-project',
       },
     });
   });
@@ -98,9 +102,40 @@ describe('TaskLifecycleNotifierAdapter', () => {
         taskId: 'task-3',
         agencyId: 'agency-1',
         agencyName: 'Dev Agency',
+        projectId: null,
       },
     });
     expect(createNotification.execute).not.toHaveBeenCalledWith(expect.objectContaining({ type: NotificationType.TASK_REPORT_READY }));
+  });
+
+  it('includes project and agency ownership on failure notifications', async () => {
+    const createNotification = { execute: mock(async () => ({ id: 'failure' })) };
+    const notifier = new TaskLifecycleNotifierAdapter(
+      createLogger(),
+      createNotification as any,
+      {
+        findById: async () => ({ id: 'task', projectId: 'owner', agencyId: 'agency' }),
+      } as any,
+    );
+    await notifier.notifyFailed('task', 'agency');
+    expect(createNotification.execute).toHaveBeenCalledWith({
+      type: NotificationType.TASK_FAILED,
+      title: 'Task falhou',
+      metadata: { taskId: 'task', projectId: 'owner', agencyId: 'agency' },
+    });
+  });
+
+  it('falls back to agency ownership for legacy tasks without a project', async () => {
+    const createNotification = { execute: mock(async () => ({ id: 'completion' })) };
+    const notifier = new TaskLifecycleNotifierAdapter(
+      createLogger(),
+      createNotification as any,
+      {
+        findById: async () => ({ id: 'task', agencyId: 'agency', agency: { name: 'Agency', projectId: 'owner' } }),
+      } as any,
+    );
+    await notifier.notifyCompleted('task', 'agency');
+    expect(createNotification.execute.mock.calls[0]?.[0].metadata.projectId).toBe('owner');
   });
 
   it('allows deployments without a notification handler', async () => {

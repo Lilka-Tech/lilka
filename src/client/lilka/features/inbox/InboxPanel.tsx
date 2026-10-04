@@ -6,11 +6,12 @@ import { Toggle } from '@/client/lilka/components/molecules/Toggle/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
-import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import styles from './InboxPage.module.css';
 import { INBOX_NOTIFICATIONS_QUERY } from './inboxQuery';
+import { resolveAgencyNotificationDestination } from './notificationDestination';
 import { notificationMeta, notificationMetadataChips, notificationMetadataLine, relativeTime } from './utils';
 
 const PREF_TOGGLES = [
@@ -18,7 +19,10 @@ const PREF_TOGGLES = [
   { key: 'taskFailed', label: uiText('components.task.failed.d1e46a') },
   { key: 'triggerFailed', label: uiText('components.trigger.failed.d8214a') },
   { key: 'agentMessage', label: uiText('inbox.agent.message.e5adc9') },
-  { key: 'improvementProposal', label: uiText('components.improvement.proposal.27fd6a') },
+  {
+    key: 'improvementProposal',
+    label: uiText('components.improvement.proposal.27fd6a'),
+  },
   { key: 'agencyCompleted', label: uiText('inbox.agency.completed.1a7d81') },
 ] as const;
 
@@ -37,22 +41,6 @@ function NotificationListSkeleton({ rows = 4 }: { rows?: number }) {
       ))}
     </div>
   );
-}
-
-function navigateToAgencyTask(
-  navigate: ReturnType<typeof useNavigate>,
-  setMode: ReturnType<typeof useAppMode>['setMode'],
-  agencyId: string,
-  taskId?: string | null,
-) {
-  setMode('projects');
-  const projectId = readLastActiveProjectId();
-  if (projectId) {
-    const base = projectAgenciesPath(projectId, agencyId);
-    navigate(taskId ? `${base}&task=${encodeURIComponent(taskId)}` : base);
-    return;
-  }
-  navigate('/projects');
 }
 
 export interface InboxPanelProps {
@@ -86,7 +74,9 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
   const [showPrefs, setShowPrefs] = useState(false);
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.notificationRouter.queryNotifications.useQuery(INBOX_NOTIFICATIONS_QUERY);
-  const { data: prefs, isLoading: prefsLoading } = trpc.notificationRouter.getPreferences.useQuery(undefined, { enabled: showPrefs });
+  const { data: prefs, isLoading: prefsLoading } = trpc.notificationRouter.getPreferences.useQuery(undefined, {
+    enabled: showPrefs,
+  });
   const updatePreferences = trpc.notificationRouter.updatePreferences.useMutation({
     onSuccess: () => utils.notificationRouter.getPreferences.invalidate(),
   });
@@ -107,7 +97,7 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
   const isModal = layout === 'modal';
 
-  const openNotification = (notification: (typeof notifications)[number]) => {
+  const openNotification = async (notification: (typeof notifications)[number]) => {
     if (!notification.read) markAsRead.mutate({ id: notification.id });
 
     if (notification.type === 'improvement_proposal') {
@@ -115,7 +105,12 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
       setMode('projects');
       const projectId = readLastActiveProjectId();
       if (projectId) {
-        navigate(projectHarnessPath(projectId, { section: 'harness-improvements', proposal: proposalId }));
+        navigate(
+          projectHarnessPath(projectId, {
+            section: 'harness-improvements',
+            proposal: proposalId,
+          }),
+        );
       } else {
         navigate('/projects');
       }
@@ -128,7 +123,12 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
       const projectId = typeof notification.metadata?.projectId === 'string' ? notification.metadata.projectId : readLastActiveProjectId();
       setMode('projects');
       if (projectId) {
-        navigate(projectHarnessPath(projectId, { section: 'harness-improvements', proposal: proposalId }));
+        navigate(
+          projectHarnessPath(projectId, {
+            section: 'harness-improvements',
+            proposal: proposalId,
+          }),
+        );
       } else {
         navigate('/projects');
       }
@@ -136,23 +136,18 @@ export function InboxPanel({ layout = 'page', onClose, titleId }: InboxPanelProp
       return;
     }
 
-    if (notification.type === 'task_report_ready' || notification.type === 'agency_completed') {
-      const agencyId = typeof notification.metadata?.agencyId === 'string' ? notification.metadata.agencyId : null;
-      const taskId = typeof notification.metadata?.taskId === 'string' ? notification.metadata.taskId : null;
-      if (agencyId) {
-        navigateToAgencyTask(navigate, setMode, agencyId, taskId);
-        onClose?.();
-      }
-      return;
-    }
-
-    if (notification.type === 'task_completed' || notification.type === 'task_failed') {
-      const taskId = typeof notification.metadata?.taskId === 'string' ? notification.metadata.taskId : null;
-      const agencyId = typeof notification.metadata?.agencyId === 'string' ? notification.metadata.agencyId : null;
-      if (agencyId) {
-        navigateToAgencyTask(navigate, setMode, agencyId, taskId);
-        onClose?.();
-      }
+    if (['task_report_ready', 'agency_completed', 'task_completed', 'task_failed'].includes(notification.type)) {
+      const destination = await resolveAgencyNotificationDestination(notification.metadata, {
+        task: (id) => utils.taskRouter.queryTaskById.fetch({ id }),
+        agency: async (id) => {
+          const agency = await utils.agencyRouter.queryAgencyById.fetch({ id });
+          return { projectId: typeof agency.projectId === 'string' ? agency.projectId : null };
+        },
+        lastProject: readLastActiveProjectId,
+      });
+      setMode('projects');
+      navigate(destination);
+      onClose?.();
     }
   };
 

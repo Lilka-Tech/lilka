@@ -49,10 +49,15 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
     if (!this.createNotificationUseCase) return;
 
     try {
+      const task = this.taskRepository ? await this.taskRepository.findById(taskId) : null;
       await this.createNotificationUseCase.execute({
         type: NotificationType.TASK_COMPLETED,
         title: 'Task concluída',
-        metadata: { taskId },
+        metadata: {
+          taskId,
+          agencyId: task?.agencyId ?? null,
+          projectId: task?.projectId ?? task?.agency?.projectId ?? null,
+        },
       });
     } catch (err) {
       this.logger.warn(`Failed to create notification for task ${taskId}: ${err instanceof Error ? err.message : String(err)}`);
@@ -78,6 +83,7 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
           taskId,
           agencyId: task?.agencyId ?? null,
           agencyName,
+          projectId: task?.projectId ?? task?.agency?.projectId ?? null,
         },
       });
     } catch (err) {
@@ -89,10 +95,15 @@ export class TaskLifecycleNotifierAdapter implements TaskLifecycleNotifierContra
     if (!this.createNotificationUseCase) return;
 
     try {
+      const task = this.taskRepository ? await this.taskRepository.findById(taskId) : null;
       await this.createNotificationUseCase.execute({
         type: NotificationType.TASK_FAILED,
         title: 'Task falhou',
-        metadata: { taskId },
+        metadata: {
+          taskId,
+          agencyId: task?.agencyId ?? null,
+          projectId: task?.projectId ?? task?.agency?.projectId ?? null,
+        },
       });
     } catch (err) {
       this.logger.warn(`Failed to create failed notification for task ${taskId}: ${err instanceof Error ? err.message : String(err)}`);
