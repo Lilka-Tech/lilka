@@ -17,11 +17,13 @@ function compactNumber(value: number): string {
 
 export function ContextWindowControl({
   conversationId,
+  projectId,
   usage,
   fallbackContextWindow,
   disabled,
 }: {
   conversationId: string;
+  projectId?: string | null;
   usage?: Usage;
   fallbackContextWindow?: number | null;
   disabled?: boolean;
@@ -40,8 +42,9 @@ export function ContextWindowControl({
   const rootRef = useRef<HTMLDivElement>(null);
   const declaredWindow = usage?.contextWindow ?? fallbackContextWindow ?? null;
   const configuredCap = settings.data?.contextWindowCapTokens ?? null;
-  const effectiveWindow = usage?.effectiveContextWindow ?? (declaredWindow ? Math.min(declaredWindow, configuredCap ?? declaredWindow) : null);
+  const effectiveWindow = declaredWindow ? Math.min(declaredWindow, configuredCap ?? declaredWindow) : (configuredCap ?? usage?.effectiveContextWindow ?? null);
   const totalWindow = declaredWindow;
+  const hooksHref = projectId ? `/projects/${projectId}/harness/settings/hooks?event=context_limit_reached` : '/settings/hooks?event=context_limit_reached';
   const usedTokens = Math.max(0, usage?.inputTokens ?? usage?.totalTokens ?? 0);
   const compactAt = effectiveWindow ? Math.floor(effectiveWindow * 0.7) : null;
   const percentage = totalWindow ? Math.min(100, Math.round((usedTokens / totalWindow) * 100)) : 0;
@@ -63,15 +66,17 @@ export function ContextWindowControl({
 
   useEffect(() => setDraftThreshold(compactAt), [compactAt]);
 
-  if (!effectiveWindow || !totalWindow) return null;
-
   return (
     <div ref={rootRef} style={{ position: 'relative', display: 'flex' }}>
       <button
         type="button"
-        aria-label={uiText('chat.context.window.used.4ae6b4', { value0: percentage })}
+        aria-label={totalWindow ? uiText('chat.context.window.used.4ae6b4', { value0: percentage }) : uiText('components.context.window.ec209a')}
         aria-expanded={open}
-        title={uiText('chat.context.4d89fa', { value0: compactNumber(usedTokens), value1: compactNumber(totalWindow) })}
+        title={
+          totalWindow
+            ? uiText('chat.context.4d89fa', { value0: compactNumber(usedTokens), value1: compactNumber(totalWindow) })
+            : uiText('chat.context.window.unknown')
+        }
         onClick={() => setOpen((value) => !value)}
         style={{ width: 28, height: 28, border: 0, background: 'transparent', padding: 4, cursor: 'pointer', color: 'var(--lk-fg-2)' }}
       >
@@ -115,32 +120,60 @@ export function ContextWindowControl({
                 type="range"
                 min={sliderBounds.min}
                 max={sliderBounds.max}
-                step={Math.max(1, Math.round((declaredWindow ?? effectiveWindow) / 100))}
+                step={Math.max(1, Math.round((declaredWindow ?? effectiveWindow ?? 1) / 100))}
                 value={Math.min(sliderBounds.max, Math.max(sliderBounds.min, draftThreshold ?? sliderValue))}
                 disabled={disabled || updateSettings.isPending}
                 onChange={(event) => setDraftThreshold(Number(event.target.value))}
                 onPointerUp={(event) => {
                   const threshold = Number(event.currentTarget.value);
-                  const cap = Math.min(declaredWindow ?? effectiveWindow, Math.max(1, Math.round(threshold / 0.7)));
-                  if (settings.data) void updateSettings.mutateAsync({ id: settings.data.id, contextWindowCapTokens: cap });
+                  const cap = Math.min(declaredWindow ?? effectiveWindow ?? 1, Math.max(1, Math.round(threshold / 0.7)));
+                  if (settings.data) void updateSettings.mutateAsync({ id: settings.data.id, contextWindowCapTokens: cap }).catch(() => {});
                 }}
                 onKeyUp={(event) => {
                   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
                   const threshold = Number(event.currentTarget.value);
-                  const cap = Math.min(declaredWindow ?? effectiveWindow, Math.max(1, Math.round(threshold / 0.7)));
-                  if (settings.data) void updateSettings.mutateAsync({ id: settings.data.id, contextWindowCapTokens: cap });
+                  const cap = Math.min(declaredWindow ?? effectiveWindow ?? 1, Math.max(1, Math.round(threshold / 0.7)));
+                  if (settings.data) void updateSettings.mutateAsync({ id: settings.data.id, contextWindowCapTokens: cap }).catch(() => {});
                 }}
                 style={{ width: '100%', accentColor: 'var(--lk-accent)' }}
               />
             )}
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 7, fontSize: 12, color: 'var(--lk-fg-2)' }}>
               <span>
-                {compactNumber(usedTokens)} / {compactNumber(totalWindow)}
+                {usage ? compactNumber(usedTokens) : '—'} / {totalWindow ? compactNumber(totalWindow) : '—'}
               </span>
               <span>
                 {uiText('components.compact.at.7f0d6e')} {draftThreshold ? compactNumber(draftThreshold) : '—'}
               </span>
             </div>
+          </div>
+          {!totalWindow && <p style={{ margin: '0 16px 12px', fontSize: 12, color: 'var(--lk-fg-2)' }}>{uiText('chat.context.window.unknown')}</p>}
+          <div style={{ padding: '0 16px 12px', fontSize: 12 }}>
+            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              {uiText('chat.context.token.cap')}
+              <input
+                aria-label={uiText('chat.context.token.cap')}
+                type="number"
+                min={1}
+                defaultValue={configuredCap ?? ''}
+                key={configuredCap ?? 'unset'}
+                placeholder="—"
+                disabled={disabled || updateSettings.isPending}
+                onBlur={(event) => {
+                  const raw = event.currentTarget.value.trim();
+                  const cap = raw ? Number(raw) : null;
+                  if (settings.data && (cap === null || (Number.isSafeInteger(cap) && cap > 0)) && cap !== configuredCap) {
+                    void updateSettings.mutateAsync({ id: settings.data.id, contextWindowCapTokens: cap }).catch(() => {});
+                  }
+                }}
+                style={{ width: 110, color: 'var(--lk-fg)', background: 'var(--lk-bg-2)', border: '1px solid var(--lk-border)', borderRadius: 5, padding: 5 }}
+              />
+            </label>
+            <p style={{ margin: '6px 0 0', color: 'var(--lk-fg-2)' }}>{uiText('chat.context.token.cap.help')}</p>
+            <a href={hooksHref} style={{ display: 'block', marginTop: 10, color: 'var(--lk-accent)' }}>
+              {uiText('chat.context.configure.hook')}
+            </a>
+            {updateSettings.error && <div role="alert">{updateSettings.error.message}</div>}
           </div>
           <div style={{ borderTop: '1px solid var(--lk-border)', padding: 6 }}>
             <button
@@ -196,7 +229,7 @@ export function ContextWindowControl({
               disabled={disabled || compactNow.isPending}
               onClick={() => {
                 const focusInstruction = focusText.trim();
-                void compactNow.mutateAsync({ conversationId, ...(focusInstruction ? { focusInstruction } : {}) });
+                void compactNow.mutateAsync({ conversationId, ...(focusInstruction ? { focusInstruction } : {}) }).catch(() => {});
               }}
               style={{
                 width: '100%',
@@ -214,9 +247,9 @@ export function ContextWindowControl({
             </button>
             <div style={{ padding: '5px 10px 7px', display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--lk-fg-2)' }}>
               <span>{uiText('chat.automatic.compaction.8b9d9f')}</span>
-              <span title={uiText('components.enabled.be2cbb')} style={{ color: 'var(--lk-accent)' }}>
-                ✓
-              </span>
+              <a href={hooksHref} style={{ color: 'var(--lk-accent)' }}>
+                {uiText('chat.context.controlled.hooks')}
+              </a>
             </div>
             {compactNow.error && (
               <div role="alert" style={{ padding: '0 10px 8px', fontSize: 11, color: 'var(--lk-err)' }}>

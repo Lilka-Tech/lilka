@@ -8,6 +8,7 @@ import { TRPCModule } from 'nestjs-trpc';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { ContextCompressorAgentSeed } from '@/server/lilka/agents/outbound/seed/context-compressor-agent.seed';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { DatabaseModule } from '@/server/lilka/database/database.module';
@@ -147,6 +148,7 @@ export async function createAgencyE2EServer(options: { databasePath?: string } =
   });
 
   await app.init();
+  await app.get(ContextCompressorAgentSeed).runBootstrap();
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address() as { port: number };
   const baseUrl = `http://127.0.0.1:${address.port}`;

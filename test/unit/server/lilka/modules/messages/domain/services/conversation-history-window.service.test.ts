@@ -27,6 +27,10 @@ function assistantMessage(id: string, output: string, reasoning: string) {
 }
 
 describe('ConversationHistoryWindowService', () => {
+  it('uses the same conservative token ratio as provider preflight', () => {
+    expect(createService(5).estimateTextTokens('x'.repeat(240))).toBe(100);
+  });
+
   it('keeps short conversation history unchanged', () => {
     const service = createService(5);
     const history = [message('m-1', 'first'), message('m-2', 'second')];
@@ -78,7 +82,7 @@ describe('ConversationHistoryWindowService', () => {
       model: { name: 'small-model', contextWindow: 37 },
     } as any);
 
-    expect(bounded.map((item) => String(item.id))).toEqual(['m-3', 'm-4']);
+    expect(bounded.map((item) => String(item.id))).toEqual([]);
   });
 
   it('budgets provider context overhead before retaining history', () => {
@@ -92,7 +96,7 @@ describe('ConversationHistoryWindowService', () => {
       model: { name: 'small-model', contextWindow: 87 },
     } as any);
 
-    expect(bounded.map((item) => String(item.id))).toEqual(['m-3']);
+    expect(bounded.map((item) => String(item.id))).toEqual([]);
   });
 
   it('budgets consolidated persisted assistant reasoning sent back to the model', () => {

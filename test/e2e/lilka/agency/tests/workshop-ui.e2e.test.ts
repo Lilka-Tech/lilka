@@ -157,12 +157,15 @@ async function scriptHook(page: Page, route: string, owner: 'project' | 'agent',
   );
   await page.reload();
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption(event);
-  const saved = page.getByRole('region', { name: 'Hook and Action editor', exact: true }).last();
+  const saved = page
+    .getByRole('region', { name: 'Hook and Action editor', exact: true })
+    .filter({ has: page.getByRole('textbox', { name: / args$/ }) })
+    .last();
   await saved.getByRole('textbox', { name: / args$/ }).fill(JSON.stringify(args));
   await save(page, 'hookConfigurationRouter.updateHook', () =>
-    page
+    saved
+      .locator('..')
       .getByRole('button', { name: `Save ${owner} Hook`, exact: true })
-      .last()
       .click(),
   );
   await page.reload();
@@ -172,14 +175,30 @@ async function scriptHook(page: Page, route: string, owner: 'project' | 'agent',
 async function compressionHook(page: Page, route: string, owner: 'project' | 'user') {
   await page.goto(route);
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption('context_compression_before');
-  await page.getByRole('combobox', { name: 'Action kind', exact: true }).selectOption('compression');
+  const add = page.getByRole('button', { name: 'Add another action to this event', exact: true });
+  if (await add.isVisible()) await add.click();
+  const form = page.getByRole('region', { name: 'Hook and Action editor', exact: true }).last();
+  await form.getByRole('combobox', { name: 'Action kind', exact: true }).selectOption('compression');
   await page.getByRole('textbox', { name: /compression system prompt$/ }).fill('Preserve requests, decisions and verified tool evidence.');
   await page.getByRole('textbox', { name: /compression task prompt$/ }).fill('Draft QA summary');
-  await save(page, 'hookConfigurationRouter.createHook', () => page.getByRole('button', { name: `Save ${owner} Hook`, exact: true }).click());
+  await save(page, 'hookConfigurationRouter.createHook', () =>
+    form
+      .locator('..')
+      .getByRole('button', { name: `Save ${owner} Hook`, exact: true })
+      .click(),
+  );
   await page.reload();
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption('context_compression_before');
   await page.getByRole('textbox', { name: /compression task prompt$/ }).fill('Edited QA summary: keep failures, paths and pending checks.');
-  await save(page, 'hookConfigurationRouter.updateHook', () => page.getByRole('button', { name: `Save ${owner} Hook`, exact: true }).click());
+  const saved = page
+    .getByRole('region', { name: 'Hook and Action editor', exact: true })
+    .filter({ has: page.getByRole('textbox', { name: /compression task prompt$/ }) });
+  await save(page, 'hookConfigurationRouter.updateHook', () =>
+    saved
+      .locator('..')
+      .getByRole('button', { name: `Save ${owner} Hook`, exact: true })
+      .click(),
+  );
   await page.reload();
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption('context_compression_before');
   await expect(page.getByRole('textbox', { name: /compression task prompt$/ })).toHaveValue('Edited QA summary: keep failures, paths and pending checks.');

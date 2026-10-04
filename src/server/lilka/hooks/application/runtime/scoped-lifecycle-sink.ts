@@ -105,6 +105,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
         operation: { kind: event.operationKind ?? event.boundary },
         tool: { name: event.toolName },
         context: {
+          ...(state.context && typeof state.context === 'object' ? state.context : {}),
           tokenCount: (state.context as { tokenCount?: number } | undefined)?.tokenCount ?? 0,
         },
       },

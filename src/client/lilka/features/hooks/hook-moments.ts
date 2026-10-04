@@ -60,6 +60,7 @@ export const HOOK_EVENTS: readonly HookEventDescriptor[] = [
   descriptor('agent_message_after', 'message', AGENT_AGENCY_SCRIPT),
   descriptor('turn_interrupt', 'message', NONE),
   // Context compression.
+  descriptor('context_limit_reached', 'compression', AGENT_AGENCY_SCRIPT),
   descriptor('context_compression_before', 'compression', ['compression', 'agent', 'agency']),
   descriptor('context_compression_after', 'compression', AGENT_AGENCY_SCRIPT),
   // Tool calling.

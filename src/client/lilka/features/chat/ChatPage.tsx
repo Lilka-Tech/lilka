@@ -378,9 +378,21 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     if (!isWorkspaceSurfaceActive) return;
     publishActiveWork('work', projectScope && !isDraftOpen && activeConversationId ? { conversationId: activeConversationId } : null);
   }, [activeConversationId, isDraftOpen, isWorkspaceSurfaceActive, projectScope, publishActiveWork]);
-  const { conversations: globalConversations, create, update, remove, isFetching: isFetchingGlobal } = useConversations({ surface: 'chat' });
-  const { conversations: projectScopedConversations, isFetching: isFetchingProject } = useProjectConversations(projectScope?.projectId);
+  const {
+    conversations: globalConversations,
+    create,
+    update,
+    remove,
+    isFetching: isFetchingGlobal,
+    error: globalConversationsError,
+  } = useConversations({ surface: 'chat' });
+  const {
+    conversations: projectScopedConversations,
+    isFetching: isFetchingProject,
+    error: projectConversationsError,
+  } = useProjectConversations(projectScope?.projectId);
   const isFetchingConversations = projectScope ? isFetchingProject : isFetchingGlobal;
+  const conversationsError = projectScope ? projectConversationsError : globalConversationsError;
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, {
     staleTime: CHAT_REFERENCE_DATA_STALE_TIME_MS,
@@ -622,10 +634,10 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   // If the selected conversation disappears (deleted, filtered, or project changed), fall back.
   useEffect(() => {
-    if (isFetchingConversations) return;
+    if (isFetchingConversations || conversationsError) return;
     if (!activeConversationId) return;
 
-    if (conversations.find((c) => c.id === activeConversationId) || createdConversation?.id === activeConversationId) return;
+    if (typedAllConversations.find((c) => c.id === activeConversationId) || createdConversation?.id === activeConversationId) return;
 
     const rawConversation = projectScope
       ? projectScopedConversations.find((conversation) => conversation.id === activeConversationId)
@@ -649,6 +661,8 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     conversations,
     createdConversation,
     globalConversations,
+    conversationsError,
+    typedAllConversations,
     isFetchingConversations,
     navigate,
     projectScope,
@@ -662,7 +676,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   }, [conversations, createdConversation]);
   const active = isDraftOpen
     ? null
-    : (conversations.find((c) => c.id === activeConversationId) ?? (createdConversation?.id === activeConversationId ? createdConversation : null));
+    : (typedAllConversations.find((c) => c.id === activeConversationId) ?? (createdConversation?.id === activeConversationId ? createdConversation : null));
   const activeKind = active?.kind;
   const activeTargetId = active?.targetId;
 
@@ -909,6 +923,18 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   // Determine which main pane to render
   const renderMainPane = () => {
+    if (!active && !isDraftOpen && isFetchingConversations)
+      return (
+        <p role="status" className="px-5 py-2 text-sm text-center">
+          {uiText('chat.history.loading')}
+        </p>
+      );
+    if (!active && conversationsError)
+      return (
+        <p role="alert" className="px-5 py-2 text-sm text-center">
+          {conversationsError.message}
+        </p>
+      );
     // While a brand-new conversation is being created/navigated, show the user's
     // message and a preparing indicator immediately (zero-delay feedback). This
     // stays until the real ActiveChatPane has mounted and taken over.
@@ -1836,6 +1862,11 @@ function ActiveChatPaneWithChanges({
           position: 'relative',
         }}
       >
+        {isLoading && (
+          <p role="status" className="px-5 py-2 text-sm text-center">
+            {uiText('chat.history.loading')}
+          </p>
+        )}
         <MessagesList
           conversation={
             {

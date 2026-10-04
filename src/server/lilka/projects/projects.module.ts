@@ -16,6 +16,7 @@ import { GuidesModule } from '../guides/guides.module';
 import { HookActionEntity } from '../hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '../hooks/domain/entities/hook-migration-diagnostic.entity';
+import { HooksModule } from '../hooks/hooks.module';
 import { ImprovementProposalEntity } from '../improvements/domain/entities/improvement-proposal.entity';
 import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { McpsModule } from '../mcps/mcps.module';
@@ -94,6 +95,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
 
 @Module({
   imports: [
+    forwardRef(() => HooksModule),
     AcpBindingsModule,
     TypeOrmModule.forFeature([
       AcpProviderEntity,

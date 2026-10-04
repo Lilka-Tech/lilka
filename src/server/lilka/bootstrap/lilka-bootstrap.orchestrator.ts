@@ -1,6 +1,7 @@
 import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { SystemAgenciesSeed } from '../agencies/outbound/seed/system-agencies.seed';
+import { ContextCompressorAgentSeed } from '../agents/outbound/seed/context-compressor-agent.seed';
 import { ConversationTitlerAgentSeed } from '../agents/outbound/seed/conversation-titler-agent.seed';
 import { ImprovementManagerAgentSeed } from '../agents/outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from '../agents/outbound/seed/memory-manager-agent.seed';
@@ -39,6 +40,7 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
         await this.historyTriggers?.sync();
         await this.runtimeRegistration.syncRuntime();
         this.bootstrapState?.markComplete();
+        await this.moduleRef.get(ContextCompressorAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(MemoryManagerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(ImprovementManagerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(ConversationTitlerAgentSeed, { strict: false }).runBootstrap();

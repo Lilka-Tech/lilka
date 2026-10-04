@@ -23,6 +23,7 @@ export function resolveEventName(boundary: StableBoundary, phase: StablePhase, c
       if (phase === 'cancel') return 'turn_interrupt';
       return null;
     case 'context':
+      if (ctx.operationKind === 'limit_reached') return phase === 'before' ? 'context_limit_reached' : null;
       if (ctx.operationKind === 'assembly') {
         if (phase === 'before') return 'user_message_before';
         if (phase === 'after') return 'user_message_after';

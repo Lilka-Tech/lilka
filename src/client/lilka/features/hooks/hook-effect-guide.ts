@@ -42,6 +42,7 @@ const EFFECTS_BY_EVENT: Partial<Record<HookEventName, ReadonlySet<string>>> = {
   // biome-ignore-start lint/style/useNamingConvention: HookEventName catalog uses snake_case event names
   user_message_before: new Set(['context.append', 'context.replace']),
   user_message_after: new Set(['context.append', 'context.replace']),
+  context_limit_reached: new Set(['context.append', 'context.replace']),
   context_compression_before: new Set(['context.append', 'context.replace']),
   context_compression_after: new Set(['context.append', 'context.replace']),
   tool_calling_before: new Set(['tool.input.patch']),
@@ -57,6 +58,7 @@ const EFFECTS_BY_EVENT: Partial<Record<HookEventName, ReadonlySet<string>>> = {
 const CONTEXT_EFFECT_EVENTS: ReadonlySet<HookEventName> = new Set([
   'user_message_before',
   'user_message_after',
+  'context_limit_reached',
   'context_compression_before',
   'context_compression_after',
 ]);

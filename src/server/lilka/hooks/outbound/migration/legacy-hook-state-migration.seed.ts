@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
+import { CONTEXT_COMPRESSION_INPUT_PROMPT, CONTEXT_COMPRESSOR_AGENT_ID } from '@/server/lilka/agents/outbound/seed/context-compressor-agent.seed';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { HookEventName } from '@/server/shared/hooks';
@@ -85,11 +86,113 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
   }
 
   private async ensureProjectCompression(manager: EntityManager, seeded: Set<string>, projectId: string): Promise<number> {
-    return this.ensureProjectDefault(manager, seeded, projectId, 'compression', true, 'context_compression_before', 'transform', 'compression', 100, {
-      op: 'eq',
-      path: 'operation.kind',
-      value: 'compression',
-    });
+    const projectHooks = await manager.getRepository(HookDefinitionEntity).findBy({ ownerType: 'project', ownerId: projectId });
+    for (const hook of projectHooks) {
+      if (
+        !['project-compression-default', 'project-compression-limit-default'].includes(hook.migrationSource?.kind ?? '') ||
+        hook.migrationSource?.id !== projectId
+      )
+        continue;
+      for (const action of await manager.getRepository(HookActionEntity).findBy({ hookDefinitionId: hook.id })) {
+        // Repair only the malformed early default, never a user-defined action.
+        if (
+          action.config.kind === 'agent' &&
+          action.config.agent.id === CONTEXT_COMPRESSOR_AGENT_ID &&
+          action.config.engineSource === 'conversation' &&
+          (action.failurePolicy as { kind: string }).kind === 'abort'
+        ) {
+          action.failurePolicy = { kind: 'stop' };
+          await manager.getRepository(HookActionEntity).save(action);
+        }
+      }
+    }
+    const existing = projectHooks.find((hook) => hook.migrationSource?.kind === 'project-compression-default' && hook.migrationSource.id === projectId);
+    if (existing) {
+      const actions = await manager.getRepository(HookActionEntity).findBy({ hookDefinitionId: existing.id });
+      // Upgrade only the untouched native selector. Prompt edits, disabling, ordering
+      // and custom actions remain owned by the user.
+      if (existing.enabled && existing.revision === 1 && existing.order === 100 && actions.length === 1) {
+        const action = actions[0];
+        const config = action.config as { kind?: string; transform?: { id?: string }; config?: Record<string, unknown> };
+        if (
+          action.revision === 1 &&
+          action.enabled &&
+          config.kind === 'transform' &&
+          config.transform?.id === 'compression' &&
+          !Object.keys(config.config ?? {}).length
+        ) {
+          action.kind = 'agent';
+          action.config = this.compressionAgentConfig(action.config.id);
+          action.failurePolicy = { kind: 'stop' };
+          action.revision += 1;
+          await manager.getRepository(HookActionEntity).save(action);
+        }
+      }
+    }
+    let created = await this.ensureProjectDefault(
+      manager,
+      seeded,
+      projectId,
+      'compression',
+      true,
+      'context_compression_before',
+      'agent',
+      CONTEXT_COMPRESSOR_AGENT_ID,
+      100,
+      {
+        op: 'eq',
+        path: 'operation.kind',
+        value: 'compression',
+      },
+    );
+    const limitCreated = await this.ensureProjectDefault(
+      manager,
+      seeded,
+      projectId,
+      'compression-limit',
+      existing?.enabled ?? true,
+      'context_limit_reached',
+      'agent',
+      CONTEXT_COMPRESSOR_AGENT_ID,
+      100,
+      {
+        op: 'eq',
+        path: 'operation.kind',
+        value: 'compression',
+      },
+    );
+    if (limitCreated && existing) {
+      const beforeActions = await manager.getRepository(HookActionEntity).findBy({ hookDefinitionId: existing.id });
+      const limit = (await manager.getRepository(HookDefinitionEntity).findBy({ ownerType: 'project', ownerId: projectId })).find(
+        (hook) => hook.migrationSource?.kind === 'project-compression-limit-default' && hook.migrationSource.id === projectId,
+      )!;
+      if (beforeActions.length) {
+        await manager.getRepository(HookActionEntity).delete({ hookDefinitionId: limit.id });
+        for (const action of beforeActions) {
+          const id = randomUUID();
+          await manager
+            .getRepository(HookActionEntity)
+            .save({ ...action, id, hookDefinitionId: limit.id, config: { ...action.config, id }, createdAt: undefined, updatedAt: undefined });
+        }
+      }
+    }
+    created += limitCreated;
+    return created;
+  }
+
+  private compressionAgentConfig(id: string) {
+    return {
+      id,
+      kind: 'agent' as const,
+      enabled: true,
+      order: 0,
+      condition: null,
+      agent: { type: 'agent' as const, id: CONTEXT_COMPRESSOR_AGENT_ID },
+      inputTemplate: CONTEXT_COMPRESSION_INPUT_PROMPT,
+      engineSource: 'conversation' as const,
+      memoryScope: 'none' as const,
+      timeoutMs: 120_000,
+    };
   }
 
   private async ensureProjectInstructions(manager: EntityManager, seeded: Set<string>, projectId: string): Promise<number> {
@@ -107,7 +210,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     name: string,
     enabled: boolean,
     event: HookEventName,
-    actionKind: 'transform' | 'retrieval',
+    actionKind: 'transform' | 'retrieval' | 'agent',
     referenceId: string,
     order: number,
     condition?: { op: 'eq'; path: 'operation.kind'; value: string },
@@ -262,7 +365,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       enabled: boolean;
       order: number;
       event: HookEventName;
-      actionKind: 'transform' | 'retrieval';
+      actionKind: 'transform' | 'retrieval' | 'agent';
       referenceId: string;
       config: Record<string, unknown>;
       condition?: { op: 'eq'; path: 'operation.kind'; value: string };
@@ -289,17 +392,20 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       order: 0,
       condition: null,
       revision: 1,
-      config: {
-        id: actionId,
-        kind: input.actionKind,
-        enabled: input.enabled,
-        order: 0,
-        condition: null,
-        ...(input.actionKind === 'transform'
-          ? { transform: { type: 'transform', id: input.referenceId }, config: input.config }
-          : { source: { type: 'retrieval', id: input.referenceId }, queryTemplate: '{{prompt}}', limit: 8 }),
-      },
-      failurePolicy: { kind: 'continue' },
+      config:
+        input.actionKind === 'agent'
+          ? this.compressionAgentConfig(actionId)
+          : {
+              id: actionId,
+              kind: input.actionKind,
+              enabled: input.enabled,
+              order: 0,
+              condition: null,
+              ...(input.actionKind === 'transform'
+                ? { transform: { type: 'transform', id: input.referenceId }, config: input.config }
+                : { source: { type: 'retrieval', id: input.referenceId }, queryTemplate: '{{prompt}}', limit: 8 }),
+            },
+      failurePolicy: { kind: input.actionKind === 'agent' ? 'stop' : 'continue' },
     } as never);
     migrated.add(identity);
     return 1;

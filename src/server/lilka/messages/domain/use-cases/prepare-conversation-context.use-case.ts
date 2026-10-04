@@ -12,7 +12,8 @@ import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../entities/message.entity';
 import { MessagesRepository } from '../repositories/messages.repository';
-import { decodeCompressionHookSelection } from '../services/compression-hook-selection';
+import { decodeCompressionHookResult, decodeCompressionHookSelection } from '../services/compression-hook-selection';
+import { contextCompactionThreshold } from '../services/context-window-policy';
 import { ConversationCompactionService } from '../services/conversation-compaction.service';
 import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
 import { HookContentStore } from '../services/hook-content-store';
@@ -101,7 +102,16 @@ export class PrepareConversationContextUseCase {
       `Preparing conversation context: ${JSON.stringify({ conversationId: input.conversationId, requestedStrategy: input.strategy, strategy, backend })}`,
     );
 
-    if (strategy === AgentContextStrategy.COMPACTION) {
+    const automaticLimit = backend === 'model' ? contextCompactionThreshold(input.model?.contextWindow) : null;
+    const hookLimitReached = Boolean(
+      this.hookSink &&
+        automaticLimit &&
+        typeof this.historyWindow.estimatePromptTokens === 'function' &&
+        this.contextTokenCount(input, input.history, null) >= automaticLimit,
+    );
+    const hasHookCheckpoint =
+      this.hookSink && backend === 'model' && !hookLimitReached ? Boolean(await this.checkpoints.findActive('conversation', input.conversationId)) : false;
+    if (strategy === AgentContextStrategy.COMPACTION || hookLimitReached || hasHookCheckpoint) {
       return this.prepareCompactionContext(input);
     }
 
@@ -137,8 +147,15 @@ export class PrepareConversationContextUseCase {
     const backend = input.backend ?? 'model';
     const canonicalHistory = this.canonicalHistory(input.history, input.durableHistory, activeCheckpoint);
     if (backend === 'acp') return this.acpCompactionContext(canonicalHistory, activeCheckpoint);
+    const limitTokens = contextCompactionThreshold(input.model?.contextWindow);
+    const supportsBudgetEstimate = typeof this.historyWindow.estimatePromptTokens === 'function';
+    if (limitTokens && supportsBudgetEstimate && this.contextTokenCount(input, canonicalHistory, activeCheckpoint) < limitTokens) {
+      return this.acpCompactionContext(canonicalHistory, activeCheckpoint);
+    }
+    const limitState = await this.emitContextLimit(input, canonicalHistory, activeCheckpoint);
     const window = this.historyWindow.boundWithExclusions({
       ...this.requireModel({ ...input, history: canonicalHistory }),
+      model: limitTokens ? ({ ...input.model, contextWindow: limitTokens } as ModelEntity) : this.requireModel(input).model,
       contextOverhead: [...(input.contextOverhead ?? []), activeCheckpoint?.summary ?? '', this.summaryReserve()],
     });
     const checkpoint = await this.updateCompaction(
@@ -151,7 +168,13 @@ export class PrepareConversationContextUseCase {
       input.traceId,
       undefined,
       { agentId: input.agentId, userId: input.userId, generationRunId: input.generationRunId },
+      limitState,
     );
+
+    // An empty limit Hook result is an explicit choice not to compress. Keep
+    // the original context; provider budget validation can report the pressure
+    // instead of silently invoking the separate manual compressor.
+    if (limitState !== undefined && checkpoint?.id === activeCheckpoint?.id) return this.acpCompactionContext(canonicalHistory, activeCheckpoint);
 
     await this.messagesRepository.markMessagesExcludedFromContext(
       window.excluded.map((message) => message.id),
@@ -173,6 +196,67 @@ export class PrepareConversationContextUseCase {
       checkpoint: checkpoint ?? undefined,
       checkpointCreated: Boolean(checkpoint && checkpoint.id !== activeCheckpoint?.id),
     };
+  }
+
+  private contextTokenCount(
+    input: { currentPrompt: ParsedUserPrompt[]; contextOverhead?: string[] },
+    history: MessageEntity[],
+    checkpoint: ContextCheckpointEntity | null,
+  ): number {
+    return (
+      this.historyWindow.estimateMessagesTokens(history) +
+      this.historyWindow.estimatePromptTokens(input.currentPrompt) +
+      this.historyWindow.estimateTextTokens([...(input.contextOverhead ?? []), checkpoint?.summary ?? ''].join('\n'))
+    );
+  }
+
+  private async emitContextLimit(
+    input: {
+      conversationId: UUID;
+      model?: ModelEntity;
+      currentPrompt: ParsedUserPrompt[];
+      contextOverhead?: string[];
+      projectId?: UUID | null;
+      agentId?: UUID;
+      userId?: UUID;
+      generationRunId?: string;
+    },
+    history: MessageEntity[],
+    checkpoint: ContextCheckpointEntity | null,
+  ): Promise<Record<string, unknown> | undefined> {
+    const limitTokens = contextCompactionThreshold(input.model?.contextWindow);
+    if (!limitTokens || !input.projectId || !this.hookSink || typeof this.historyWindow.estimatePromptTokens !== 'function') return undefined;
+    const tokenCount = this.contextTokenCount(input, history, checkpoint);
+    if (tokenCount < limitTokens) return undefined;
+    return this.hookSink.execute(
+      {
+        boundary: 'context',
+        phase: 'before',
+        eventName: 'context_limit_reached',
+        operationKind: 'compression',
+        operationId: `context-limit:${input.conversationId}`,
+        runId: input.generationRunId,
+        planRevision: 0,
+        projectId: input.projectId,
+        agentId: input.agentId,
+        userId: input.userId,
+      },
+      {
+        context: {
+          tokenCount,
+          limitTokens,
+          contextWindow: input.model?.contextWindow,
+          conversationId: input.conversationId,
+          sourceText: JSON.stringify({
+            contextUsage: { tokenCount, limitTokens, contextWindow: input.model?.contextWindow },
+            conversationId: input.conversationId,
+            previousSummary: checkpoint?.summary,
+            history: history.map((message) => ({ role: message.role, content: message.content, input: message.input })),
+            currentRequest: input.currentPrompt,
+          }),
+        },
+      },
+    );
   }
 
   private usableCheckpoint(checkpoint: ContextCheckpointEntity | null, durableHistory?: MessageEntity[]): ContextCheckpointEntity | null {
@@ -214,22 +298,31 @@ export class PrepareConversationContextUseCase {
     traceId?: string | null,
     focusInstruction?: string,
     scope?: CompactionScope,
+    limitState?: Record<string, unknown>,
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
     const event = this.compressionEvent(conversationId, projectId, scope);
     let state: Record<string, unknown> = {};
-    let compressionPrompt: { systemPrompt?: string; taskPrompt?: string } = {};
+    const limitSelection = this.compressionSelection(limitState ?? {});
+    if (limitState !== undefined && !limitSelection) return activeCheckpoint;
+    let compressionPrompt: { systemPrompt?: string; taskPrompt?: string; summary?: string } = limitSelection ?? {};
     try {
-      if (event) {
+      if (event && limitState === undefined && !compressionPrompt.summary) {
         if (!scope?.generationRunId) await this.hookSink!.execute({ ...event, boundary: 'run', phase: 'before', trigger: 'manual' }, {});
-        state = await this.hookSink!.execute(event, { context: { tokenCount: this.historyWindow.estimateMessagesTokens(excluded), conversationId } });
+        state = await this.hookSink!.execute(event, {
+          context: {
+            tokenCount: this.historyWindow.estimateMessagesTokens(excluded),
+            conversationId,
+            sourceText: this.compressionSource(activeCheckpoint, excluded, focusInstruction),
+          },
+        });
         const selected = this.compressionSelection(state);
         if (!selected) {
           await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
           return activeCheckpoint;
         }
         compressionPrompt = selected;
-      } else if (this.hookSink) return activeCheckpoint;
+      } else if (this.hookSink && limitState === undefined && !compressionPrompt.summary) return activeCheckpoint;
       const checkpoint = await this.compactSelected({
         conversationId,
         activeCheckpoint,
@@ -266,9 +359,12 @@ export class PrepareConversationContextUseCase {
     };
   }
 
-  private compressionSelection(state: Record<string, unknown>): { systemPrompt?: string; taskPrompt?: string } | null {
+  private compressionSelection(state: Record<string, unknown>): { systemPrompt?: string; taskPrompt?: string; summary?: string } | null {
     const reference = (state.context as { messages?: unknown } | undefined)?.messages;
-    return typeof reference === 'string' ? decodeCompressionHookSelection(this.hookContent!.take(reference)) : null;
+    if (typeof reference !== 'string') return null;
+    const value = this.hookContent!.take(reference);
+    const summary = decodeCompressionHookResult(value);
+    return summary ? { summary } : decodeCompressionHookSelection(value);
   }
 
   private async compactSelected(input: {
@@ -280,9 +376,9 @@ export class PrepareConversationContextUseCase {
     projectId?: UUID | null;
     traceId?: string | null;
     focusInstruction?: string;
-    compressionPrompt: { systemPrompt?: string; taskPrompt?: string };
+    compressionPrompt: { systemPrompt?: string; taskPrompt?: string; summary?: string };
   }): Promise<ContextCheckpointEntity | null> {
-    const agentModel = input.backend === 'model' ? await this.resolveCompactionModel(input.model) : null;
+    const agentModel = !input.compressionPrompt.summary && input.backend === 'model' ? await this.resolveCompactionModel(input.model) : null;
     return this.compactionService.compact({
       conversationId: input.conversationId,
       existingCheckpoint: input.activeCheckpoint,
@@ -291,10 +387,31 @@ export class PrepareConversationContextUseCase {
       focusInstruction: input.focusInstruction,
       compressionSystemPrompt: input.compressionPrompt.systemPrompt,
       compressionTaskPrompt: input.compressionPrompt.taskPrompt,
+      compressionSummary: input.compressionPrompt.summary,
       modelMetadata: this.compactionModelMetadata(input.backend, input.model),
       projectId: input.projectId,
       traceId: input.traceId,
     });
+  }
+
+  private compressionSource(checkpoint: ContextCheckpointEntity | null, messages: MessageEntity[], focusInstruction?: string): string {
+    return [
+      focusInstruction?.trim()
+        ? `## Focus
+${focusInstruction.trim()}`
+        : '',
+      checkpoint?.summary
+        ? `## Previous summary
+${checkpoint.summary}`
+        : '',
+      ...messages.map((message) => {
+        const content = message.input ?? message.output ?? (typeof message.content === 'string' ? message.content : JSON.stringify(message.content));
+        return `## ${message.role}
+${content}`;
+      }),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   private compactionModelMetadata(backend: 'model' | 'acp', model: ModelEntity | undefined): Record<string, unknown> {
@@ -334,7 +451,7 @@ export class PrepareConversationContextUseCase {
   }
 
   private summaryReserve(): string {
-    return 'x'.repeat(COMPACTION_SUMMARY_RESERVE_TOKENS * 4);
+    return 'x'.repeat(Math.ceil(COMPACTION_SUMMARY_RESERVE_TOKENS * 2.4));
   }
 
   private requireModel<T extends { model?: ModelEntity }>(input: T): Omit<T, 'model'> & { model: ModelEntity } {

@@ -960,7 +960,7 @@ export function useConversationStream({
     messages: mergePendingUserMessage(mergeCompletedResponses(conversationMessages, completedResponses), pendingUserMessage),
     streaming,
     isGenerating,
-    error,
+    error: error ?? (conversation.error ? new Error(conversation.error.message) : null),
     resend: canResend && lastSentRef.current ? resend : null,
     isLoading: conversation.isLoading && conversationMessages.length === 0,
     send,

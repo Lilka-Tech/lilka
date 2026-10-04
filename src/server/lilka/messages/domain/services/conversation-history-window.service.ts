@@ -78,7 +78,7 @@ export class ConversationHistoryWindowService {
     return selected.reverse();
   }
 
-  private estimatePromptTokens(prompt: ParsedUserPrompt[]): number {
+  estimatePromptTokens(prompt: ParsedUserPrompt[]): number {
     return this.estimateTextTokens(
       prompt
         .map((part) => {
@@ -94,7 +94,7 @@ export class ConversationHistoryWindowService {
   }
 
   estimateTextTokens(text: string): number {
-    return Math.ceil(text.length / 4);
+    return Math.ceil(text.length / 2.4);
   }
 
   private estimateMessageTokens(message: MessageEntity): number {

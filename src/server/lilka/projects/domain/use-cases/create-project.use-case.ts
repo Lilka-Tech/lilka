@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
 import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -28,6 +29,7 @@ export class CreateProjectUseCase {
     @Optional() private readonly harnessDetector?: ProjectHarnessCreationDetectorService,
     @Optional() private readonly systemSeed?: ProjectSystemSeedContract,
     @Optional() private readonly defaultKnowledgeLab?: ProjectDefaultKnowledgeLabContract,
+    @Optional() private readonly hookDefaults?: LegacyHookStateMigrationSeed,
   ) {}
 
   async execute(data: CreateProjectInput): Promise<Result<ProjectEntity>> {
@@ -54,6 +56,7 @@ export class CreateProjectUseCase {
         harnessAdoptionStatus: harnessDiscovery?.status ?? 'not_checked',
       });
       project.harnessDiscovery = harnessDiscovery;
+      await this.hookDefaults?.ensureProjectDefaults(project.id);
       if (this.systemSeed) {
         try {
           await this.systemSeed.seedForProject(project.id);

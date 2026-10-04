@@ -57,6 +57,26 @@ describe('ConversationCompactionService checkpoints', () => {
     });
   });
 
+  it('stores the Hook agent summary verbatim instead of regenerating or truncating it', async () => {
+    const service = new ConversationCompactionService(
+      { estimateMessagesTokens: () => 20, estimateTextTokens: () => 10 } as any,
+      { append: async (input: Record<string, unknown>) => ({ id: 'checkpoint', ...input }) } as any,
+      createPinoLoggerMock() as any,
+    );
+    const result = await service.compact({
+      conversationId: 'conversation-id' as any,
+      existingCheckpoint: null,
+      messages: [message('message-1', 'source')],
+      compressionSummary: 'Verified agent summary',
+      agentModel: {
+        doGenerate: () => {
+          throw new Error('should not regenerate');
+        },
+      } as any,
+    });
+    expect(result).toMatchObject({ summary: 'Verified agent summary', reason: 'conversation-context-window', sourceReferences: ['message:message-1'] });
+  });
+
   it('records a failed summary attempt before the fallback checkpoint', async () => {
     const appended: Array<Record<string, unknown>> = [];
     const service = new ConversationCompactionService(

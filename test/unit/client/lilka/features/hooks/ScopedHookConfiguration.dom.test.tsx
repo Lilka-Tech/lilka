@@ -3,6 +3,7 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
+let queryError: Error | null = null;
 let savedDefinitions: Array<Record<string, unknown>> = [];
 let definitionsByOwner: Record<string, Array<Record<string, unknown>>> | null = null;
 let mutationError: Error | null = null;
@@ -63,7 +64,8 @@ mock.module('@/client/lilka/service', () => ({
         useQuery: ({ owner }: { owner: HookOwner }) => {
           const definitions = () => definitionsByOwner?.[`${owner.type}:${owner.id}`] ?? savedDefinitions;
           return {
-            data: [...definitions()],
+            data: queryError ? undefined : [...definitions()],
+            error: queryError,
             refetch: async () => ({ data: definitions() }),
           };
         },
@@ -576,5 +578,18 @@ it('reloads saved script fields and sends them unchanged on update with the curr
     await act(async () => view.root.unmount());
     view.browser.happyDOM.abort();
     savedDefinitions = [];
+  }
+});
+
+it('shows a Hook query failure instead of remaining in a loading state', async () => {
+  queryError = new Error('Output validation failed');
+  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
+  try {
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toBe('Output validation failed');
+    expect(view.container.textContent).not.toContain('Loading Hook definitions');
+  } finally {
+    queryError = null;
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
   }
 });

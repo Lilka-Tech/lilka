@@ -297,7 +297,7 @@ export class HookLifecycleActionExecutor {
     const reference = config.agent as { id: string };
     const target = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: reference.id as UUID });
     if (!target || (target.scopeProjectId && target.scopeProjectId !== scope.project)) throw new Error('HOOK_AGENT_NOT_FOUND');
-    await this.assertAgentEnginesAvailable(target);
+    if (config.engineSource !== 'conversation' || event.operationKind !== 'compression') await this.assertAgentEnginesAvailable(target);
     const path = event.actionPath ?? [scope.agent];
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
     const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
@@ -314,6 +314,7 @@ export class HookLifecycleActionExecutor {
       lifecycleTrigger: 'child',
       parentRunId: event.runId ?? event.operationId,
       hookActionPath: [...path, reference.id],
+      ...(config.engineSource === 'conversation' && event.operationKind === 'compression' ? { compressionSourceAgentId: scope.agent as UUID } : {}),
       abortSignal: cancellation.signal,
     });
     try {

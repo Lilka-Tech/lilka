@@ -1,6 +1,19 @@
 import type { Message } from './en';
 
 export const es: Record<string, Message> = {
+  'chat.context.token.cap.help': 'La compresión automática se activa al 70% de este límite y se controla mediante Hooks.',
+  'chat.context.controlled.hooks': 'Controlada mediante Hooks',
+
+  'chat.history.loading': 'Cargando historial de la conversación…',
+
+  'hooks.editor.compressionEngine': 'Motor de compresión',
+  'hooks.editor.compressionEngine.agent': 'Motor del agente de compresión',
+  'hooks.editor.compressionEngine.conversation': 'Motor del agente de la conversación',
+
+  'chat.context.window.unknown': 'El proveedor todavía no informó su ventana o uso de contexto. Puedes configurar el límite y comprimir la conversación.',
+  'chat.context.token.cap': 'Límite de contexto (tokens)',
+  'chat.context.configure.hook': 'Configurar Hook de límite y agente de compresión',
+
   // Sección de invocación de comando (Workshop > Comandos)
   'workshop.command.invocation.section.label': 'Invocación',
   'workshop.command.invocation.how.title': 'Cómo invocar este comando',
@@ -5193,6 +5206,9 @@ export const es: Record<string, Message> = {
   'hooks.event.turn_interrupt': 'Turno interrumpido',
   'hooks.event.turn_interrupt.help': 'Cuando se interrumpe un turno — observa la interrupción. No se aplican efectos.',
   // Compresión de contexto.
+  'hooks.event.context_limit_reached': 'Límite de contexto alcanzado',
+  'hooks.event.context_limit_reached.help':
+    'Cuando la conversación alcanza el 70% de la ventana de contexto configurada, antes de la compresión automática. La acción puede producir el resumen para continuar.',
   'hooks.event.context_compression_before': 'Antes de la compresión de contexto',
   'hooks.event.context_compression_before.help':
     'Cuando se comprime el contexto de la conversación — edita los prompts, usa un compresor más barato, u omítelo.',

@@ -876,7 +876,7 @@ export function ChatComposer({
               />
             )}
             <div style={{ flex: 1 }} />
-            {contextWindow && <ContextWindowControl {...contextWindow} disabled={disabled || generating} />}
+            {contextWindow && <ContextWindowControl {...contextWindow} projectId={projectId} disabled={disabled || generating} />}
             {showAgentPicker && (
               <div
                 style={{

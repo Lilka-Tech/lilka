@@ -47,7 +47,9 @@ import type { MessageEntity } from '../../domain/entities/message.entity';
 import { AcpUserPromptCoordinator } from '../../domain/services/acp-user-prompt-coordinator.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
+import { decodeCompressionHookResult, decodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
+import { HookContentStore } from '../../domain/services/hook-content-store';
 import {
   guideInstructionBlocks,
   type InstructionBlock,
@@ -459,6 +461,13 @@ export class AcpStreamAdapter {
           );
       const initialThreshold = contextCompactionThreshold(initialEffectiveWindow);
       if (initialThreshold && estimatedInitialTokens >= initialThreshold) {
+        const limitState = await this.emitContextLimit(params, estimatedInitialTokens, initialThreshold, initialEffectiveWindow!, {
+          history,
+          userPrompt,
+          previousSummary: conversationContext,
+          accumulatedText: '',
+          streamParts: [],
+        });
         const activityId = `acp-preflight:${Date.now()}`;
         yield {
           type: 'context-compaction-started',
@@ -475,6 +484,7 @@ export class AcpStreamAdapter {
             previousSummary: conversationContext,
             accumulatedText: '',
             streamParts: [],
+            limitState,
           });
           currentHistory = [];
           const sourceSessionId = await replaceConnection();
@@ -648,6 +658,16 @@ export class AcpStreamAdapter {
         if (!cancelForCompaction) break;
         if (++compactionIteration > 3) throw new Error('ACP_CONTEXT_COMPACTION_DID_NOT_REDUCE_USAGE');
 
+        const effectiveWindow = latestUsage?.effectiveContextWindow ?? latestUsage?.contextWindow;
+        const limitState = effectiveWindow
+          ? await this.emitContextLimit(params, latestUsage!.usedTokens, contextCompactionThreshold(effectiveWindow)!, effectiveWindow, {
+              history,
+              userPrompt,
+              previousSummary: currentConversationContext,
+              accumulatedText,
+              streamParts,
+            })
+          : undefined;
         const activityId = `acp-mid-generation:${compactionIteration}:${Date.now()}`;
         yield {
           type: 'context-compaction-started',
@@ -662,6 +682,7 @@ export class AcpStreamAdapter {
             previousSummary: currentConversationContext,
             accumulatedText,
             streamParts,
+            limitState,
           });
           const sourceSessionId = await replaceConnection();
           const checkpoint = await this.persistAcpCheckpoint(params, {
@@ -837,6 +858,40 @@ export class AcpStreamAdapter {
     });
   }
 
+  private async emitContextLimit(
+    params: AcpStreamParams,
+    tokenCount: number,
+    limitTokens: number,
+    contextWindow: number,
+    source: { history: MessageEntity[]; userPrompt: string; previousSummary: string; accumulatedText: string; streamParts: StoredStreamPart[] },
+  ): Promise<Record<string, unknown> | undefined> {
+    const sink = this.moduleRef?.get(ScopedLifecycleSink, { strict: false });
+    if (!sink || !params.projectId) return undefined;
+    return sink.execute(
+      {
+        boundary: 'context',
+        phase: 'before',
+        eventName: 'context_limit_reached',
+        operationKind: 'compression',
+        operationId: `acp-context-limit:${params.conversationId ?? params.agent.id}:${Date.now()}`,
+        runId: params.generationRunId,
+        planRevision: 0,
+        projectId: params.projectId,
+        agentId: params.agent.id,
+        signal: params.abortSignal,
+      },
+      {
+        context: {
+          tokenCount,
+          limitTokens,
+          contextWindow,
+          conversationId: params.conversationId,
+          sourceText: JSON.stringify({ contextUsage: { tokenCount, limitTokens, contextWindow }, conversationId: params.conversationId, ...source }),
+        },
+      },
+    );
+  }
+
   private async compactWithAcp(
     params: Parameters<AcpStreamAdapter['generateStream']>[0],
     context: {
@@ -845,6 +900,7 @@ export class AcpStreamAdapter {
       previousSummary: string;
       accumulatedText: string;
       streamParts: StoredStreamPart[];
+      limitState?: Record<string, unknown>;
     },
   ): Promise<string> {
     const runPaused = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -852,6 +908,43 @@ export class AcpStreamAdapter {
       return this.streamIdlePauseTracker.runPaused(params.generationRunId, 'compaction', fn);
     };
     return runPaused(async () => {
+      const source = JSON.stringify({
+        previousSummary: context.previousSummary || undefined,
+        history: context.history.map((message) => ({ role: message.role, content: message.content, input: message.input })),
+        currentRequest: context.userPrompt,
+        partialResponse: context.accumulatedText,
+        executionParts: context.streamParts.filter((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error'),
+      });
+      const sink = this.moduleRef?.get(ScopedLifecycleSink, { strict: false });
+      const content = this.moduleRef?.get(HookContentStore, { strict: false });
+      const event = {
+        boundary: 'context' as const,
+        phase: 'before' as const,
+        operationKind: 'compression',
+        operationId: `acp-compression:${params.conversationId ?? params.agent.id}`,
+        runId: params.generationRunId,
+        planRevision: 0,
+        projectId: params.projectId,
+        agentId: params.agent.id,
+        signal: params.abortSignal,
+      };
+      const selectionFromState = (state?: Record<string, unknown>) => {
+        const reference = (state?.context as { messages?: unknown } | undefined)?.messages;
+        return content && typeof reference === 'string' ? content.take(reference) : '';
+      };
+      let selected = selectionFromState(context.limitState);
+      if (context.limitState !== undefined && !selected) throw new Error('ACP_CONTEXT_LIMIT_COMPRESSION_NOT_CONFIGURED');
+      if (!selected && sink && params.projectId) {
+        const state = await sink.execute(event, { context: { sourceText: source, conversationId: params.conversationId } });
+        selected = selectionFromState(state);
+        if (!selected) throw new Error('ACP_CONTEXT_COMPRESSION_HOOK_REQUIRED');
+      }
+      const hookSummary = decodeCompressionHookResult(selected);
+      if (hookSummary) {
+        await sink?.execute({ ...event, phase: 'after' }, {});
+        return hookSummary;
+      }
+      const prompt = decodeCompressionHookSelection(selected);
       const isolatedCwd = await mkdtemp(resolve(tmpdir(), 'lilka-acp-compaction-'));
       const isolatedAgent = {
         ...params.agent,
@@ -871,23 +964,12 @@ export class AcpStreamAdapter {
           acpArgs: params.acpArgs,
           acpEnv: params.acpEnv,
         });
-        const source = JSON.stringify({
-          previousSummary: context.previousSummary || undefined,
-          history: context.history.map((message) => ({
-            role: message.role,
-            content: message.content,
-            input: message.input,
-          })),
-          currentRequest: context.userPrompt,
-          partialResponse: context.accumulatedText,
-          executionParts: context.streamParts.filter((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error'),
-        });
         const request = connection.writeRequest('session/prompt', {
           sessionId: connection.sessionId,
           prompt: [
             {
               type: 'text',
-              text: `${CODEX_COMPACTION_PROMPT}\n\n${source}`,
+              text: `${prompt?.systemPrompt ?? CODEX_COMPACTION_PROMPT}\n\n${prompt?.taskPrompt ?? ''}\n\n${source}`,
             },
           ],
         });
@@ -904,6 +986,7 @@ export class AcpStreamAdapter {
           if (chunk.type === 'text-delta') summary += chunk.text;
         }
         if (!summary.trim()) throw new Error('ACP_CONTEXT_COMPACTION_EMPTY_SUMMARY');
+        await sink?.execute({ ...event, phase: 'after' }, {});
         return summary.trim();
       } finally {
         if (connection)

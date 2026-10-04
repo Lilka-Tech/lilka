@@ -20,6 +20,7 @@ Object.assign(globalThis, {
 });
 
 const compactMutate = mock(async () => ({}));
+const updateMutate = mock(async () => ({}));
 let settingsCap: number | null = null;
 
 mock.module('@/client/lilka/service', () => ({
@@ -30,7 +31,7 @@ mock.module('@/client/lilka/service', () => ({
     }),
     userSettingsRouter: {
       queryUserSettings: { useQuery: () => ({ data: { id: 'settings-1', contextWindowCapTokens: settingsCap } }) },
-      updateUserSettings: { useMutation: () => ({ mutateAsync: mock(async () => {}), isPending: false }) },
+      updateUserSettings: { useMutation: () => ({ mutateAsync: updateMutate, isPending: false }) },
     },
     messageRouter: {
       compactConversationContextNow: {
@@ -118,7 +119,7 @@ it('omits the focus instruction when no focus text is provided', async () => {
   await act(async () => root.unmount());
 });
 
-it('never presents a global cap as a model context window', async () => {
+it('keeps compression and the configured Hook accessible without inventing an ACP context window', async () => {
   settingsCap = 262_111;
   const { container, root } = mount();
 
@@ -126,7 +127,18 @@ it('never presents a global cap as a model context window', async () => {
     root.render(<ContextWindowControl conversationId="conversation-1" />);
   });
 
-  expect(container.querySelector('button[aria-expanded]')).toBeNull();
+  expect(container.querySelector('button[aria-expanded]')).not.toBeNull();
+  await openPopover(container);
+  expect(container.textContent).toContain('— / —');
+  expect(container.textContent).toContain('Compress now');
+  expect(container.textContent).toContain('Controlled by Hooks');
+  expect(container.textContent).toContain('70% of this limit');
+  expect(container.textContent).not.toContain('✓');
+  expect(container.textContent).toContain('Compact at 183k');
+  expect(container.querySelector('input[type=number]')?.getAttribute('aria-label')).toBe('Context limit (tokens)');
+  expect((container.querySelector('input[type=number]') as HTMLInputElement).value).toBe('262111');
+  expect(container.querySelector('a')?.getAttribute('href')).toBe('/settings/hooks?event=context_limit_reached');
+  expect(container.querySelector('button[aria-expanded]')?.getAttribute('aria-label')).toBe('Context window');
   await act(async () => root.unmount());
   settingsCap = null;
 });
@@ -140,9 +152,24 @@ it('shows the declared 32k window and applies a larger global cap only as a ceil
   });
   await openPopover(container);
 
-  expect(container.textContent).toContain('0 / 33k');
+  expect(container.textContent).toContain('— / 33k');
   expect(container.textContent).toContain('Compact at 23k');
   expect(container.textContent).not.toContain('262k');
   await act(async () => root.unmount());
   settingsCap = null;
+});
+
+it('saves the explicit token limit and links to project compression Hooks', async () => {
+  updateMutate.mockClear();
+  const { container, root } = mount();
+  await act(async () => root.render(<ContextWindowControl conversationId="conversation-1" projectId="project-1" />));
+  await openPopover(container);
+  const input = container.querySelector('input[type=number]') as HTMLInputElement;
+  await act(async () => {
+    input.value = '4096';
+    input.dispatchEvent(new browser.FocusEvent('focusout', { bubbles: true }));
+  });
+  expect(updateMutate).toHaveBeenCalledWith({ id: 'settings-1', contextWindowCapTokens: 4096 });
+  expect(container.querySelector('a')?.getAttribute('href')).toBe('/projects/project-1/harness/settings/hooks?event=context_limit_reached');
+  await act(async () => root.unmount());
 });

@@ -49,6 +49,7 @@ export class ConversationCompactionService {
     agentModel?: LanguageModel | null;
     compressionSystemPrompt?: string;
     compressionTaskPrompt?: string;
+    compressionSummary?: string;
     focusInstruction?: string;
     modelMetadata?: Record<string, unknown> | null;
     projectId?: UUID | null;
@@ -69,15 +70,17 @@ export class ConversationCompactionService {
     const taskPrompt = input.compressionTaskPrompt;
     const sourceReferences = input.messages.map((message) => `message:${message.id}`);
     const rangeKey = createHash('sha256').update(JSON.stringify(sourceReferences)).digest('hex');
-    const summaryResult = await this.generateSummary(
-      input.existingCheckpoint?.summary ?? null,
-      input.messages,
-      input.agentModel ?? null,
-      systemPrompt,
-      taskPrompt,
-      input.focusInstruction,
-      { traceId: input.traceId ?? null, idempotencyKey: rangeKey, modelMetadata: input.modelMetadata ?? null },
-    );
+    const summaryResult: SummaryResult = input.compressionSummary?.trim()
+      ? { summary: input.compressionSummary.trim(), fallbackUsed: false, failures: [] }
+      : await this.generateSummary(
+          input.existingCheckpoint?.summary ?? null,
+          input.messages,
+          input.agentModel ?? null,
+          systemPrompt,
+          taskPrompt,
+          input.focusInstruction,
+          { traceId: input.traceId ?? null, idempotencyKey: rangeKey, modelMetadata: input.modelMetadata ?? null },
+        );
     const summary = summaryResult.summary;
     const sourceTokens = this.historyWindow.estimateMessagesTokens(input.messages);
     const summaryTokenEstimate = this.historyWindow.estimateTextTokens(summary);

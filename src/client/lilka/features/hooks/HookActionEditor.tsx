@@ -58,6 +58,7 @@ export interface HookActionEditorItem {
   awaitResult?: boolean;
   /** For agent/agency: which memory scope the delegated action sees. */
   memoryScope?: 'none' | 'user' | 'project' | 'both';
+  engineSource?: 'agent' | 'conversation';
   /**
    * Failure handling is fixed to `stop`: a failing Hook action always halts the run.
    * Retry/fallback/continue policies were removed from the surface to keep behavior predictable.
@@ -461,7 +462,19 @@ function AgentActionFields({
           )}
         </select>
       </label>
-      {/* The delegated Agent runs with its own configured engine — no engine field here. */}
+      {(event === 'context_limit_reached' || event === 'context_compression_before') && (
+        <label>
+          {uiText('hooks.editor.compressionEngine')}
+          <select
+            aria-label={`${action.id} compression engine`}
+            value={action.engineSource ?? 'agent'}
+            onChange={(event) => onUpdate({ engineSource: event.target.value as HookActionEditorItem['engineSource'] })}
+          >
+            <option value="agent">{uiText('hooks.editor.compressionEngine.agent')}</option>
+            <option value="conversation">{uiText('hooks.editor.compressionEngine.conversation')}</option>
+          </select>
+        </label>
+      )}
       <label>
         {uiText('hooks.editor.promptTemplate')}
         <textarea

@@ -1,6 +1,19 @@
 import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
+  'chat.context.token.cap.help': 'Automatic compression is triggered at 70% of this limit and controlled by Hooks.',
+  'chat.context.controlled.hooks': 'Controlled by Hooks',
+
+  'chat.history.loading': 'Loading conversation history…',
+
+  'hooks.editor.compressionEngine': 'Compression engine',
+  'hooks.editor.compressionEngine.agent': 'Compression agent engine',
+  'hooks.editor.compressionEngine.conversation': 'Conversation agent engine',
+
+  'chat.context.window.unknown': 'The provider has not reported its context window or usage. You can still configure the limit and compress the conversation.',
+  'chat.context.token.cap': 'Context limit (tokens)',
+  'chat.context.configure.hook': 'Configure context limit Hook and compression agent',
+
   'chat.copy.response': 'Copy response',
   'chat.response.copied': 'Copied',
   'chat.response.copy.failed': 'Could not copy the response.',
@@ -1201,6 +1214,9 @@ export const en: Record<string, Message> = {
   'hooks.event.turn_interrupt': 'Turn interrupted',
   'hooks.event.turn_interrupt.help': 'When a turn is interrupted — observe the interruption. No effects are applied.',
   // Context compression.
+  'hooks.event.context_limit_reached': 'Context limit reached',
+  'hooks.event.context_limit_reached.help':
+    'When the conversation reaches 70% of its configured context window, before automatic compression. The action can produce the summary used to continue.',
   'hooks.event.context_compression_before': 'Before context compression',
   'hooks.event.context_compression_before.help': 'When the conversation context is compressed — edit the prompts, use a cheaper compressor, or skip it.',
   'hooks.event.context_compression_after': 'After context compression',

@@ -1,19 +1,20 @@
 import { BadRequestException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
-import { ActionSurfacePluginRegistryService } from '@/server/lilka/messages/domain/action-surface/action-surface-plugin-registry.service';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
-import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ActionSurfacePluginRegistryService } from '@/server/lilka/messages/domain/action-surface/action-surface-plugin-registry.service';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import { AgentContract } from '../../domain/contracts/agent.contract';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import { resolveAgentExecutionEntries } from '../../domain/services/agent-execution-sequence';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
 import { PrepareConversationContextUseCase } from '../../domain/use-cases/prepare-conversation-context.use-case';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
 import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-stream.mapper';
+import { type ActionSurfacePluginCatalogItem, ActionSurfacePluginCatalogSchema } from '../dtos/action-surface-plugin.dto';
 import {
   type ActiveConversationGenerationsInput,
   ActiveConversationGenerationsInputSchema,
@@ -50,7 +51,6 @@ import {
   type UpdateMessageInput,
   UpdateMessageInputSchema,
 } from '../dtos/message.dto';
-import { ActionSurfacePluginCatalogSchema, type ActionSurfacePluginCatalogItem } from '../dtos/action-surface-plugin.dto';
 
 function toUploadedAttachmentPart(attachment: ConversationStreamAttachmentInput) {
   if (!attachment.id) throw new BadRequestException('Conversation stream attachments require id or path');
@@ -164,14 +164,14 @@ export class MessageRouter {
     const conversation = await this._conversations.findConversationById(data.conversationId);
     if (!conversation.targetId) throw new BadRequestException('Conversation has no agent configured');
     const agent = await this.agents.queryAgentById(conversation.targetId);
-    const backend =
-      agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider) ? 'acp' : 'model';
+    const backend = resolveAgentExecutionEntries(agent)[0]?.type === 'acp' ? 'acp' : 'model';
     const checkpoint = await this.prepareConversationContext.compactNow({
       conversationId: data.conversationId,
       backend,
       model: agent.model ?? undefined,
       projectId: conversation.projectId,
       focusInstruction: data.focusInstruction,
+      agentId: agent.id,
     });
     if (!checkpoint?.summary) return null;
     const sourceMessageIds = checkpoint.sourceReferences.flatMap((reference) => (reference.startsWith('message:') ? [reference.slice('message:'.length)] : []));

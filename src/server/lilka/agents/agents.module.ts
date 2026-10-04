@@ -31,6 +31,7 @@ import { AgentEmbeddedDecisionGraphMigrationSeed } from './outbound/seed/agent-e
 import { AgentGenerationModelMigrationSeed } from './outbound/seed/agent-generation-model-migration.seed';
 import { AgentTopologyRemovalMigrationSeed } from './outbound/seed/agent-topology-removal-migration.seed';
 import { AgentSeed } from './outbound/seed/agents.seed';
+import { ContextCompressorAgentSeed } from './outbound/seed/context-compressor-agent.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
 import { DecisionEngineRemovalMigrationSeed } from './outbound/seed/decision-engine-removal-migration.seed';
 import { EntityEmojiRemovalSeed } from './outbound/seed/entity-emoji-removal.seed';
@@ -72,6 +73,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     EntityEmojiRemovalSeed,
     ExecutionSequenceMigrationSeed,
     AgentTopologyRemovalMigrationSeed,
+    ContextCompressorAgentSeed,
     ConversationTitlerAgentSeed,
     MemoryManagerAgentSeed,
     ImprovementManagerAgentSeed,

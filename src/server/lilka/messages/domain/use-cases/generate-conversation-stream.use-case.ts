@@ -136,7 +136,24 @@ export class GenerateConversationStreamUseCase {
   }
 
   async *execute(input: StartConversationGenerationInput): AsyncGenerator<MessageStreamChunk, string, unknown> {
-    const agent = await this.agentService.queryAgentById(input.agentId);
+    let agent = await this.agentService.queryAgentById(input.agentId);
+    if (input.compressionSourceAgentId) {
+      if (input.lifecycleTrigger !== 'child' || !input.hookActionPath?.length)
+        throw new BadRequestException('Compression engine inheritance requires a delegated Hook');
+      const source = await this.agentService.queryAgentById(input.compressionSourceAgentId);
+      assertAgentProjectScope(source, input.projectId);
+      agent = {
+        ...agent,
+        model: source.model,
+        acpProvider: source.acpProvider,
+        acpCommand: source.acpCommand,
+        acpArgs: source.acpArgs,
+        acpEnv: source.acpEnv,
+        executionSequence: source.executionSequence,
+        resolvedExecutionSequence: source.resolvedExecutionSequence,
+        fallbackAcpProviders: source.fallbackAcpProviders,
+      };
+    }
     const scopedInput = captureDecisionGraphSnapshot(input, agent.decisionGraph);
     const observedStreamParts: StoredStreamPart[] = (scopedInput.systemOneResume?.observations ?? []).flatMap((observation) => [
       { type: 'tool-call' as const, toolCallId: observation.toolCallId, toolName: observation.toolName, input: {} },
@@ -531,7 +548,13 @@ export class GenerateConversationStreamUseCase {
                   : loadedConversationHistory,
                 currentPrompt: parsedPrompt,
                 backend: 'acp',
-                contextOverhead: [renderMemoryContextBundle(memoryContext)],
+                contextOverhead: [
+                  agent.systemPrompt ?? '',
+                  renderMemoryContextBundle(memoryContext),
+                  sessionContext ?? '',
+                  linkedKnowledgeContext ?? '',
+                  ...guideInstructionBlocks(guideContext).map((block) => block.content),
+                ],
                 projectId: conversation.projectId ?? input.projectId,
                 traceId: conversationTrace?.id,
                 agentId: agent.id,
@@ -553,6 +576,7 @@ export class GenerateConversationStreamUseCase {
               resultStream = this.acpStream.generateStream({
                 agent,
                 engine: { kind: 'acp', id: entry.entity.id },
+                ...(input.compressionSourceAgentId ? { nativePermissionPolicy: 'deny' as const } : {}),
                 traceId: conversationTrace?.id,
                 modelCallId: journalState.call?.id,
                 history: backendContext.history,
@@ -571,7 +595,7 @@ export class GenerateConversationStreamUseCase {
                 conversationContext: conversationContextWithHandoff,
                 sessionContext: sessionContext ?? undefined,
                 guideContext,
-                contextWindowCapTokens: userSettings.contextWindowCapTokens,
+                contextWindowCapTokens: input.compressionSourceAgentId ? null : userSettings.contextWindowCapTokens,
                 conversationId,
                 acpCommand: entry.entity.command,
                 acpArgs: entry.entity.args?.length ? JSON.stringify(entry.entity.args) : null,
@@ -600,8 +624,14 @@ export class GenerateConversationStreamUseCase {
                   : loadedConversationHistory,
                 currentPrompt: parsedPrompt,
                 backend: 'model',
-                model: this.withContextWindowCap(entry.entity, userSettings.contextWindowCapTokens),
-                contextOverhead: [renderMemoryContextBundle(memoryContext)],
+                model: this.withContextWindowCap(entry.entity, input.compressionSourceAgentId ? null : userSettings.contextWindowCapTokens),
+                contextOverhead: [
+                  agent.systemPrompt ?? '',
+                  renderMemoryContextBundle(memoryContext),
+                  sessionContext ?? '',
+                  linkedKnowledgeContext ?? '',
+                  ...guideInstructionBlocks(guideContext).map((block) => block.content),
+                ],
                 projectId: conversation.projectId ?? input.projectId,
                 traceId: conversationTrace?.id,
                 agentId: agent.id,

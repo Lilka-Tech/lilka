@@ -53,7 +53,7 @@ describe('ConversationHistoryWindowService', () => {
       maxOutputTokens: 0,
     });
 
-    expect(result.history.map((item) => item.id)).toEqual(history.slice(1).map((item) => item.id));
-    expect(result.excluded.map((item) => item.id)).toEqual([history[0].id]);
+    expect(result.history.map((item) => item.id)).toEqual(history.slice(2).map((item) => item.id));
+    expect(result.excluded.map((item) => item.id)).toEqual(history.slice(0, 2).map((item) => item.id));
   });
 });

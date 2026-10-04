@@ -52,9 +52,9 @@ function useHookActionOptions(owner: HookOwner) {
   const agentOptions = useMemo(
     () =>
       agents
-        // Project/Agent scope: restrict to agents of that specific project. User (global) scope has
-        // no specific project, so it cannot filter by one and shows the available agents.
-        .filter((agent) => (projectId ? agent.scopeProjectId === projectId : true))
+        // Project and agent Hooks can use project agents and shared global agents.
+        // User Hooks have no project restriction.
+        .filter((agent) => (projectId ? agent.scopeProjectId === projectId || agent.scopeType === 'global' : true))
         .map((agent) => ({
           id: agent.id,
           name: agent.displayName ?? agent.name,
@@ -211,7 +211,10 @@ function ScopedHookConfiguration({
   inheritedScopes: HookScope[];
   onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
 }) {
-  const [selectedEvent, setSelectedEvent] = useState<HookEventName>('user_message_before');
+  const [selectedEvent, setSelectedEvent] = useState<HookEventName>(() => {
+    const requested = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('event');
+    return HOOK_EVENTS.find((item) => item.event === requested)?.event ?? 'user_message_before';
+  });
   const { query } = useScopedHookQueries(owner, onPersist);
   const { projectId, agentOptions, agencyOptions, scriptOptions, toolOptions, mcpOptions } = useHookActionOptions(owner);
   const definitions = query.data as SavedDefinition[] | undefined;
@@ -220,7 +223,7 @@ function ScopedHookConfiguration({
     return (
       <section className="lk-scoped-hooks" aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type}>
         <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={0} />
-        <p role="status">{uiText('hooks.scope.loading')}</p>
+        {query.error ? <p role="alert">{query.error.message}</p> : <p role="status">{uiText('hooks.scope.loading')}</p>}
       </section>
     );
   }
@@ -533,6 +536,7 @@ function agentActionConfig(action: HookActionEditorItem) {
   return {
     agent: { type: 'agent', id: action.reference },
     inputTemplate: action.promptTemplate ?? action.input,
+    ...(action.engineSource ? { engineSource: action.engineSource } : {}),
     ...(action.memoryScope ? { memoryScope: action.memoryScope } : {}),
     timeoutMs: action.timeoutMs ?? 30_000,
   };
@@ -630,6 +634,7 @@ function fromSavedAction(action: SavedDefinition['actions'][number]): HookAction
     reference: reference?.id ?? '',
     input: savedActionInput(kind, config),
     promptTemplate: savedPromptTemplate(kind, config),
+    engineSource: kind === 'agent' && config.engineSource === 'conversation' ? 'conversation' : undefined,
     scriptArgs: savedScriptArgs(kind, config),
     timeoutMs: typeof config.timeoutMs === 'number' ? config.timeoutMs : undefined,
     outputLimit: typeof config.outputLimit === 'number' ? config.outputLimit : undefined,

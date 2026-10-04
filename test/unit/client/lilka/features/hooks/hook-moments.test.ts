@@ -13,9 +13,9 @@ import { HookEventNameSchema } from '@/server/shared/hooks';
 const ALL_EVENTS = HookEventNameSchema.options;
 
 describe('hook events catalog', () => {
-  it('covers exactly the 15 named events from the contract', () => {
+  it('covers exactly the 16 named events from the contract', () => {
     expect(HOOK_EVENTS.map((descriptor) => descriptor.event).sort()).toEqual([...ALL_EVENTS].sort());
-    expect(HOOK_EVENTS).toHaveLength(15);
+    expect(HOOK_EVENTS).toHaveLength(16);
   });
 
   it('assigns every event to a known display family', () => {
@@ -41,6 +41,10 @@ describe('hook events catalog', () => {
   it('offers compression as an action only in context_compression_before', () => {
     expect(actionsForEvent('context_compression_before')).toContain('compression');
     expect(actionsForEvent('agent_message_after')).not.toContain('compression');
+  });
+
+  it('offers agent, agency and script actions at the configured context limit', () => {
+    expect(actionsForEvent('context_limit_reached')).toEqual(['agent', 'agency', 'script']);
   });
 
   it('offers no creation choices for observe-only events', () => {

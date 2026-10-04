@@ -37,6 +37,54 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     expect(await service.compactNow(input)).toMatchObject({ summary: 'selected summary' });
     expect(compact).toHaveBeenCalledTimes(1);
   });
+  it('passes the actual source and persists a delegated agent summary without a second model call', async () => {
+    const content = new HookContentStore();
+    const sourceTexts: string[] = [];
+    const compact = mock(async (input: any) => ({ id: 'checkpoint-new', summary: input.compressionSummary }));
+    const resolveModel = mock(async () => {
+      throw new Error('must not call the model twice');
+    });
+    const service = new PrepareConversationContextUseCase(
+      { estimateMessagesTokens: () => 100 } as any,
+      {
+        findHistoryByConversationId: async () => [
+          { id: 'old-user', role: 'user', content: 'verified source' },
+          { id: 'old-assistant', role: 'assistant', output: 'pwd /workspace' },
+          { id: 'latest-user' },
+          { id: 'latest-assistant' },
+        ],
+        markMessagesExcludedFromContext: async () => undefined,
+      } as any,
+      { findActive: async () => ({ id: 'previous', summary: 'previous decisions', sourceReferences: [] }) } as any,
+      { compact } as any,
+      { getModelInstanceAsync: resolveModel } as any,
+      createPinoLoggerMock() as any,
+      {
+        execute: async (event: any, state: Record<string, any>) => {
+          if (event.boundary !== 'context' || event.phase !== 'before') return state;
+          sourceTexts.push(state.context.sourceText);
+          return { context: { messages: content.put(JSON.stringify({ kind: 'compression-result', summary: 'agent handoff summary' })) } };
+        },
+      } as any,
+      content,
+    );
+    const result = await service.compactNow({
+      conversationId: 'conversation-id' as any,
+      projectId: 'project-id' as any,
+      agentId: 'agent-id' as any,
+      backend: 'model',
+      model: { id: 'model', name: 'Model' } as any,
+      focusInstruction: 'keep evidence',
+    });
+    expect(result?.summary).toBe('agent handoff summary');
+    expect(sourceTexts[0]).toContain('verified source');
+    expect(sourceTexts[0]).toContain('pwd /workspace');
+    expect(sourceTexts[0]).toContain('previous decisions');
+    expect(sourceTexts[0]).toContain('keep evidence');
+    expect(resolveModel).not.toHaveBeenCalled();
+    expect(compact.mock.calls[0]?.[0].compressionSummary).toBe('agent handoff summary');
+  });
+
   it('manually compacts eligible history while retaining the latest complete turn for model and ACP conversations', async () => {
     const history = ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map((id) => ({ id, content: id }));
     const compacted: string[][] = [];

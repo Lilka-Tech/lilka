@@ -1150,6 +1150,65 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(JSON.stringify(snapshot.harness.hooks)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
   });
 
+  it('exports an explicitly referenced global compression agent and imports a project-owned copy', async () => {
+    const source = await dataSource
+      .getRepository(ProjectEntity)
+      .save({ name: `Global compressor source ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const compressor = await dataSource.getRepository(AgentEntity).save({
+      name: `Portable Compressor ${randomUUID()}`,
+      type: AgentType.SYSTEM,
+      scopeProjectId: null,
+      systemPrompt: 'Preserve verified evidence and pending requests.',
+      toolCallPermissions: [],
+    });
+    const definition = await dataSource
+      .getRepository(HookDefinitionEntity)
+      .save({ ownerType: 'project', ownerId: source.id, event: 'context_limit_reached', resolution: 'compose', enabled: true, order: 100, revision: 1 });
+    const actionId = randomUUID();
+    await dataSource.getRepository(HookActionEntity).save({
+      id: actionId,
+      hookDefinitionId: definition.id,
+      kind: 'agent',
+      enabled: true,
+      order: 0,
+      revision: 1,
+      config: {
+        id: actionId,
+        kind: 'agent',
+        enabled: true,
+        order: 0,
+        condition: null,
+        agent: { type: 'agent', id: compressor.id },
+        engineSource: 'conversation',
+        inputTemplate: 'Produce only the handoff summary.',
+        memoryScope: 'none',
+        timeoutMs: 120000,
+      },
+      failurePolicy: { kind: 'stop' },
+    });
+    const snapshot = await buildSnapshot.execute(source.id);
+    const serialized = snapshot.harness.agents.find((agent) => agent.name === compressor.name)!;
+    expect(serialized.systemPrompt).toBe(compressor.systemPrompt);
+    expect(snapshot.harness.hooks?.[0].actions[0]).toMatchObject({
+      reference: { type: 'agent', ref: serialized.ref },
+      config: { engineSource: 'conversation', inputTemplate: 'Produce only the handoff summary.' },
+    });
+    const target = await dataSource
+      .getRepository(ProjectEntity)
+      .save({ name: `Global compressor target ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    await applySnapshot.execute(target.id, snapshot);
+    const imported = await dataSource.getRepository(AgentEntity).findOneByOrFail({ scopeProjectId: target.id });
+    expect(imported.id).not.toBe(compressor.id);
+    expect(imported.systemPrompt).toBe(compressor.systemPrompt);
+    const hook = await dataSource
+      .getRepository(HookDefinitionEntity)
+      .findOneByOrFail({ ownerType: 'project', ownerId: target.id, event: 'context_limit_reached' });
+    const action = await dataSource.getRepository(HookActionEntity).findOneByOrFail({ hookDefinitionId: hook.id });
+    expect(action.config).toMatchObject({ agent: { id: imported.id }, engineSource: 'conversation' });
+    await dataSource.getRepository(AgentEntity).update(compressor.id, { scopeProjectId: target.id });
+    await expect(buildSnapshot.execute(source.id)).rejects.toThrow('outside the exported project scope');
+  });
+
   it('imports real Project Hooks into a second installation project', async () => {
     const { target } = await portableRoundTrip();
     expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: target.id })).toBe(1);

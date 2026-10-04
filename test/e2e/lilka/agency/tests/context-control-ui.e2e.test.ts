@@ -1,0 +1,143 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { expect, test } from '../agency-fixture';
+import { textResponse } from '../helpers/fixture-builders';
+
+test.use({ actionTimeout: 15_000 });
+
+async function query<T>(procedure: string, input?: unknown): Promise<T> {
+  const server = readFileSync(resolve('test/e2e/lilka/agency/.server-url'), 'utf8').trim();
+  const response = await fetch(`${server}/trpc/${procedure}${input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`}`);
+  expect(response.ok).toBe(true);
+  return (await response.json()).result.data;
+}
+
+test('chat reload retains history and manual compression executes the visible configured agent', async ({ page, agencyApi }, testInfo) => {
+  test.setTimeout(120_000);
+  const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-context-ui-')));
+  execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: workspace });
+  try {
+    const support = await agencyApi.seed({ agencyName: 'Context prerequisites', agents: ['Context QA'], steps: [] });
+    const server = readFileSync(resolve('test/e2e/lilka/agency/.server-url'), 'utf8').trim();
+    const created = await fetch(`${server}/trpc/projectRouter.createProject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Context UI QA', localFolderPath: workspace }),
+    });
+    expect(created.ok, await created.clone().text()).toBe(true);
+    const projectId = (await created.json()).result.data.id;
+    const agentId = support.agentIds['Context QA'];
+    const linked = await fetch(`${server}/trpc/projectRouter.linkAgent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId, agentId }),
+    });
+    expect(linked.ok).toBe(true);
+    const hooks = `/projects/${projectId}/harness/settings/hooks?event=context_compression_before`;
+    await page.goto(hooks);
+    const event = page.getByRole('combobox', { name: 'When the Hook runs', exact: true });
+    await expect(event).toHaveValue('context_compression_before');
+    const engines = page.getByRole('combobox', { name: /compression engine$/ });
+    await expect(engines.first()).toHaveValue('conversation');
+    const prompt = page.getByRole('textbox', { name: /prompt template$/ }).first();
+    await expect(prompt).toHaveValue(/CONTEXT CHECKPOINT COMPACTION/);
+    await prompt.fill('Preserve the QA request and verified answers. Return only a compact handoff summary.');
+    const saved = page.waitForResponse((response) => response.url().includes('hookConfigurationRouter.updateHook') && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Save project Hook', exact: true }).first().click();
+    expect((await saved).ok()).toBe(true);
+    await page.reload();
+    await expect(prompt).toHaveValue('Preserve the QA request and verified answers. Return only a compact handoff summary.');
+
+    await page.goto(`/projects/${projectId}/work?agent=${agentId}`);
+    await page.getByRole('combobox', { name: /^Agent:/ }).selectOption(agentId);
+    for (let index = 1; index <= 3; index++) {
+      await agencyApi.registerFixture('Context QA', textResponse(`Verified answer ${index}`));
+      await page.getByRole('textbox', { name: 'Message', exact: true }).fill(`QA context request ${index}`);
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
+      await expect(page.getByRole('article', { name: 'Assistant response' }).last()).toContainText(`Verified answer ${index}`);
+      await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeEnabled();
+    }
+    const conversationUrl = page.url();
+    await page.reload();
+    const history = page.getByRole('region', { name: 'Conversation messages', exact: true });
+    for (let index = 1; index <= 3; index++) {
+      await expect(history).toContainText(`QA context request ${index}`);
+      await expect(history).toContainText(`Verified answer ${index}`);
+    }
+    await agencyApi.registerFixture('Context Compressor', textResponse('QA COMPACTED HANDOFF: verified answers one and two; preserve request three.'));
+    await page.getByRole('button', { name: /Context window/ }).click();
+    await page.getByRole('button', { name: 'Compress now', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Compress now', exact: true })).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByRole('dialog', { name: 'Context window', exact: true }).getByRole('alert')).toHaveCount(0);
+    const conversationId = new URL(conversationUrl).searchParams.get('conversation');
+    expect(conversationId).toBeTruthy();
+    const compacted = await query<{ contextCheckpoints: Array<{ summary: string; sourceMessageCount: number }>; messages: unknown[] }>(
+      'conversationRouter.queryConversationById',
+      { id: conversationId },
+    );
+    expect(compacted.contextCheckpoints.at(-1)?.summary).toContain('QA COMPACTED HANDOFF');
+    expect(compacted.contextCheckpoints.at(-1)?.sourceMessageCount).toBe(4);
+    expect(compacted.messages).toHaveLength(6);
+    await page.reload();
+    await expect(history).toContainText('Verified answer 1');
+    await expect(history).toContainText('Verified answer 3');
+    await page.getByRole('button', { name: /Context window/ }).click();
+    await page.getByRole('link', { name: 'Configure context limit Hook and compression agent' }).click();
+    await expect(event).toHaveValue('context_limit_reached');
+    await expect(page.getByRole('textbox', { name: /prompt template$/ }).first()).toHaveValue(/CONTEXT CHECKPOINT COMPACTION/);
+    await page.screenshot({ path: testInfo.outputPath('context-limit-hook.png') });
+    // Actual automatic limit execution, using UI to change the cap. Only model tokens are fixtures.
+    await page.goto(conversationUrl);
+    await agencyApi.registerFixture('Context QA', textResponse('Retained evidence '.repeat(220)));
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Record detailed evidence before the next checkpoint');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByRole('article', { name: 'Assistant response' }).last()).toContainText('Retained evidence');
+    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: /Context window/ }).click();
+    const limit = page.getByRole('spinbutton', { name: 'Context limit (tokens)', exact: true });
+    await limit.fill('1000');
+    const capSaved = page.waitForResponse(
+      (response) => response.url().includes('userSettingsRouter.updateUserSettings') && response.request().method() === 'POST',
+    );
+    await limit.press('Tab');
+    expect((await capSaved).ok()).toBe(true);
+    await page.reload();
+    await agencyApi.registerFixture('Context Compressor', textResponse('QA AUTOMATIC HANDOFF preserves retained evidence and the current request.'));
+    await agencyApi.registerFixture('Context QA', textResponse('Continued after automatic compression'));
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Continue using the retained evidence');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByRole('article', { name: 'Assistant response' }).last()).toContainText('Continued after automatic compression');
+    const automatic = await query<{ contextCheckpoints: Array<{ summary: string }>; messages: unknown[] }>('conversationRouter.queryConversationById', {
+      id: conversationId,
+    });
+    expect(automatic.contextCheckpoints.at(-1)?.summary).toContain('QA AUTOMATIC HANDOFF');
+    expect(automatic.messages).toHaveLength(10);
+    await page.reload();
+    await expect(history).toContainText('Retained evidence');
+    await expect(history).toContainText('Continued after automatic compression');
+    await page.getByRole('button', { name: /Context window/ }).click();
+    await limit.fill('');
+    const cleared = page.waitForResponse(
+      (response) => response.url().includes('userSettingsRouter.updateUserSettings') && response.request().method() === 'POST',
+    );
+    await limit.press('Tab');
+    expect((await cleared).ok()).toBe(true);
+    // An explicitly opened archived chat must remain addressable and retain all messages.
+    const archived = await fetch(`${server}/trpc/conversationRouter.updateConversation`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: conversationId, archived: true }),
+    });
+    expect(archived.ok).toBe(true);
+    await page.goto(conversationUrl);
+    await expect(history).toContainText('QA context request 1');
+    await expect(history).toContainText('Continued after automatic compression');
+    await expect(page).toHaveURL(conversationUrl);
+    await page.reload();
+    await expect(history).toContainText('Verified answer 1');
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});

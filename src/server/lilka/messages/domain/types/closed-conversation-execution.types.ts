@@ -31,6 +31,8 @@ export type StartConversationGenerationInput = {
   systemOneResume?: SystemOneResumeState;
   decisionGraphSnapshot?: DecisionGraphV1;
   hookActionPath?: string[];
+  /** Internal Hook execution only: borrow the conversation engine, never its tools or prompt. */
+  compressionSourceAgentId?: UUID;
 };
 
 export type ClosedExecutionCheckpoint = {

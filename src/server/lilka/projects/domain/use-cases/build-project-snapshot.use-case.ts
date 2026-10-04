@@ -105,7 +105,11 @@ export class BuildProjectSnapshotUseCase {
     for (const action of projectHookRows.flatMap((hook) => hook.actions ?? [])) {
       if (action.config.kind !== 'agent' || includedAgents.has(action.config.agent.id as UUID)) continue;
       const target = await this.agentRepository.findAgentById(action.config.agent.id as UUID).catch(() => null);
-      if (!target || target.scopeProjectId !== projectId) throw new BadRequestException('Hook Agent target is missing or outside the exported project scope');
+      // A project Hook explicitly owns this dependency. Include global targets
+      // as full portable agents; import creates project-owned copies with their
+      // prompts and policies rather than silently rebinding to a local default.
+      if (!target || (target.scopeProjectId && target.scopeProjectId !== projectId))
+        throw new BadRequestException('Hook Agent target is missing or outside the exported project scope');
       includedAgents.set(target.id, target);
       agents.push(target);
     }
