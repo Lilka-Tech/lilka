@@ -36,3 +36,13 @@ Firefox confirmed copy opacity 0 outside the response and 1 on hover/focus, plus
 Kiro's transient `Running: @server/tool` title is normalized to the stable MCP name. Historical completed calls display a completion caption rather than retaining the provider's running text. Firefox confirmed `@lilka-workspace/shell_print_work_directory · Completed` for the successful call.
 
 The final isolated staged snapshot passed 88 focused chat/ACP tests and TypeScript checking. One existing native terminal sandbox test remained skipped because that sandbox is unavailable; it is not counted as verified. Tests cover string-ID permissions (allow/deny), method/error replies, interactive question ID round-tripping, Markdown list markers/start numbers, clipboard behavior and completed tool captions.
+
+## Terminal indicator follow-up
+
+The user reported a completed persisted `pwd` answer followed by a duplicate partial tool bubble and an active-work indicator. Current server inspection confirmed the run was completed with no active generation. This is a client stream ownership defect: late callbacks and asynchronous subscription recovery can publish an obsolete stream in the same conversation after settlement. A detached surface can also leave subscription callbacks closed over a disposed attachment effect.
+
+Stream callbacks now retain a specific owner across surface visibility changes and lose authority on settlement or replacement. Settled transports are unsubscribed; late events, asynchronous recovery and delayed transcript clears cannot revive or overwrite another run. The subscription attachment effect's disposal flag remains scoped to attachment discovery, rather than invalidating its still-owned live callbacks.
+
+Two regression scenarios failed on the previous commit and passed after correction: old callbacks/recovery overwriting the next response, and an attached run completing while the chat surface is hidden. Real Firefox validation after a full reload completed run `078f2792` with no active indicator or Stop button; the saved assistant response remained visible with the workspace path, exit code 0 and completed tool caption. An initial hot-reload test was discarded because adding a hook changed the development renderer's hook order; validation was repeated after reloading the page.
+
+The isolated final staged snapshot passed 13 focused stream, cancellation, queue and initial-message continuity tests, plus TypeScript checking.

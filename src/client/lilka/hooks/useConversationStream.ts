@@ -240,6 +240,7 @@ export function useConversationStream({
     resolve: () => void;
     eventIndexRef: { current: number };
   } | null>(null);
+  const streamOwnerRef = useRef<symbol | null>(null);
   const mountedRef = useRef(true);
   const visibleConversationIdRef = useRef(conversationId);
   const projectIdRef = useRef<string | null>(null);
@@ -294,6 +295,7 @@ export function useConversationStream({
     // mount effects after the initial send; resetting here erased its bubble.
     if (initializedConversationIdRef.current === conversationId) return;
     initializedConversationIdRef.current = conversationId;
+    streamOwnerRef.current = null;
     visibleConversationIdRef.current = conversationId;
     const current = subscriptionRef.current;
     if (current?.conversationId !== conversationId) {
@@ -384,6 +386,8 @@ export function useConversationStream({
         return;
       }
 
+      const owner = Symbol(conversationId);
+      streamOwnerRef.current = owner;
       const streamState = createStreamUiState();
       const agencySteps: ConversationAgencyStep[] = [];
       const fallbackEvents: ProviderFallbackEvent[] = [];
@@ -402,7 +406,9 @@ export function useConversationStream({
       const settle = () => {
         if (settled) return;
         settled = true;
-        if (subscriptionRef.current?.conversationId === conversationId) {
+        if (streamOwnerRef.current !== owner) return;
+        if (subscriptionRef.current?.runId === activeRun.runId) {
+          subscriptionRef.current.unsubscribe();
           subscriptionRef.current = null;
         }
         markSubscriptionActive(false);
@@ -410,12 +416,12 @@ export function useConversationStream({
         // Refetch persisted messages before clearing the streaming content, so
         // the durable assistant reply is on screen before the live bubble is
         // removed — no blank-transcript-while-generating gap.
-        if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId) {
+        if (streamOwnerRef.current === owner && mountedRef.current && visibleConversationIdRef.current === conversationId) {
           void utils.conversationRouter.queryConversationById
             .fetch({ id: conversationId })
             .catch(() => undefined)
             .finally(() => {
-              if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId) resetStreaming();
+              if (streamOwnerRef.current === owner && mountedRef.current && visibleConversationIdRef.current === conversationId) resetStreaming();
             });
         }
         acpUserPromptRef.current = null;
@@ -469,7 +475,7 @@ export function useConversationStream({
         eventIndexRef,
         terminalPollingRef,
         settle,
-        isCurrentConversation: () => !disposed && mountedRef.current && visibleConversationIdRef.current === conversationId,
+        isCurrentConversation: () => !settled && streamOwnerRef.current === owner && mountedRef.current && visibleConversationIdRef.current === conversationId,
         replaceSubscription,
         setError,
         setCanResend,
@@ -588,6 +594,8 @@ export function useConversationStream({
       // the message leaves the composer and appears in the transcript instantly.
       // The duplicate-run guard below still runs; if this send has to be queued
       // instead, we clear the optimistic bubble before handing off to `queue`.
+      const owner = Symbol(conversationId);
+      streamOwnerRef.current = owner;
       const optimisticUserMessage = buildPendingUserMessage(trimmed, attachments);
       setError(null);
       setCanResend(false);
@@ -622,7 +630,9 @@ export function useConversationStream({
         const settle = () => {
           if (settled) return;
           settled = true;
+          if (streamOwnerRef.current !== owner) return;
           if (subscriptionRef.current?.conversationId === conversationId) {
+            subscriptionRef.current.unsubscribe();
             subscriptionRef.current = null;
           }
           markSubscriptionActive(false);
@@ -639,7 +649,7 @@ export function useConversationStream({
             const clearOnce = () => {
               if (cleared) return;
               cleared = true;
-              if (mountedRef.current && visibleConversationIdRef.current === conversationId) resetStreaming();
+              if (streamOwnerRef.current === owner && mountedRef.current && visibleConversationIdRef.current === conversationId) resetStreaming();
             };
             void utils.conversationRouter.queryConversationById
               .fetch({ id: conversationId })
@@ -721,7 +731,8 @@ export function useConversationStream({
               eventIndexRef,
               terminalPollingRef,
               settle,
-              isCurrentConversation: () => mountedRef.current && visibleConversationIdRef.current === conversationId,
+              isCurrentConversation: () =>
+                !settled && streamOwnerRef.current === owner && mountedRef.current && visibleConversationIdRef.current === conversationId,
               replaceSubscription,
               setError,
               setCanResend,
@@ -988,6 +999,7 @@ function subscribeConversationGeneration(input: {
   };
   publish({});
   let structuredInterruptionSeen = false;
+  let transportClosed = false;
   return trpcClient.messageRouter.subscribeConversationGeneration.subscribe(
     {
       runId: input.runId,
@@ -995,8 +1007,8 @@ function subscribeConversationGeneration(input: {
     },
     {
       onData: (part) => {
+        if (transportClosed || !input.isCurrentConversation()) return;
         input.eventIndexRef.current += 1;
-        if (!input.isCurrentConversation()) return;
         if (!part || typeof part !== 'object') return;
         const p = part as { type?: string } & Record<string, unknown>;
         if (p.type === 'conversation-created') {
@@ -1130,11 +1142,13 @@ function subscribeConversationGeneration(input: {
         }
       },
       onError: (err: unknown) => {
-        if (!input.isCurrentConversation()) return;
+        if (transportClosed || !input.isCurrentConversation()) return;
+        transportClosed = true;
         void recoverSubscriptionOrSettle(input, err);
       },
       onComplete: () => {
-        if (!input.isCurrentConversation()) return;
+        if (transportClosed || !input.isCurrentConversation()) return;
+        transportClosed = true;
         void recoverSubscriptionOrSettle(input);
       },
     },
@@ -1153,6 +1167,7 @@ async function settleAfterProviderFinish(input: Parameters<typeof subscribeConve
       if (!input.isCurrentConversation()) return;
 
       const runSnapshot = await trpcClient.messageRouter.queryConversationGenerationRun.query({ runId: input.runId }).catch(() => null);
+      if (!input.isCurrentConversation()) return;
       if (!runSnapshot || runSnapshot.status === 'pending' || runSnapshot.status === 'running') continue;
 
       if (runSnapshot.status === 'error' && runSnapshot.error) {
@@ -1188,8 +1203,10 @@ async function settleAfterProviderFinish(input: Parameters<typeof subscribeConve
 }
 
 async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeConversationGeneration>[0], transportError?: unknown): Promise<void> {
+  if (!input.isCurrentConversation()) return;
   const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId: input.conversationId }).catch(() => null);
-  if (input.isCurrentConversation() && activeRun?.runId === input.runId && (activeRun.status === 'pending' || activeRun.status === 'running')) {
+  if (!input.isCurrentConversation()) return;
+  if (activeRun?.runId === input.runId && (activeRun.status === 'pending' || activeRun.status === 'running')) {
     const nextSubscription = subscribeConversationGeneration({
       ...input,
       fromEventIndex: input.eventIndexRef.current,
@@ -1199,6 +1216,7 @@ async function recoverSubscriptionOrSettle(input: Parameters<typeof subscribeCon
   }
 
   const runSnapshot = await trpcClient.messageRouter.queryConversationGenerationRun.query({ runId: input.runId }).catch(() => null);
+  if (!input.isCurrentConversation()) return;
   if (runSnapshot?.status === 'error' && runSnapshot.error) {
     if (
       input.maybeAutoResumeInterruptedRun?.({

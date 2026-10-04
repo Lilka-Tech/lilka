@@ -10,6 +10,10 @@ import type { Root } from "react-dom/client";
 let resolveActiveGuard: ((value: unknown) => void) | null = null;
 let deferGuard = false;
 let startGenerationCalls = 0;
+let subscriptions: Array<{ onData: (part: unknown) => void; onComplete: () => void; unsubscribe: ReturnType<typeof mock> }> = [];
+let activeRun: any = null;
+let deferRecovery = false;
+let resolveRecovery: ((value: unknown) => void) | null = null;
 
 function makeQueryResult<T>(data: T) {
 	return {
@@ -60,7 +64,8 @@ mock.module("@/client/lilka/service", () => ({
 		messageRouter: {
 			queryActiveConversationGeneration: {
 				query: () => {
-					if (!deferGuard) return Promise.resolve(null);
+					if (deferRecovery) return new Promise((resolve) => { resolveRecovery = resolve; });
+					if (!deferGuard) return Promise.resolve(activeRun);
 					// Send-triggered call: never resolves until the test releases it.
 					return new Promise((resolve) => {
 						resolveActiveGuard = resolve;
@@ -71,13 +76,17 @@ mock.module("@/client/lilka/service", () => ({
 			startConversationGeneration: {
 				mutate: async () => {
 					startGenerationCalls += 1;
-					return { runId: "run-1", startedAt: new Date().toISOString() };
+					return { runId: `run-${startGenerationCalls}`, startedAt: new Date().toISOString() };
 				},
 			},
 			subscribeConversationGeneration: {
-				subscribe: () => ({ unsubscribe: () => undefined }),
+				subscribe: (_input: unknown, handlers: any) => {
+					const unsubscribe = mock(() => undefined);
+					subscriptions.push({ ...handlers, unsubscribe });
+					return { unsubscribe };
+				},
 			},
-			queryConversationGenerationRun: { query: async () => null },
+			queryConversationGenerationRun: { query: async () => ({ status: "completed" }) },
 		},
 	},
 }));
@@ -90,6 +99,10 @@ beforeEach(() => {
 	deferGuard = false;
 	resolveActiveGuard = null;
 	startGenerationCalls = 0;
+	subscriptions = [];
+	activeRun = null;
+	deferRecovery = false;
+	resolveRecovery = null;
 	const browser = new Window();
 	const requestFrame = (callback: FrameRequestCallback) =>
 		setTimeout(() => callback(performance.now()), 0) as unknown as number;
@@ -202,3 +215,73 @@ function textOf(message: any): string {
 		.join("")
 		.trim();
 }
+
+it('ignores events and delayed recovery from a settled subscription after the next send', async () => {
+  const React = require('react');
+  let api: ReturnType<typeof useConversationStream>;
+  function Harness() {
+    api = useConversationStream({ conversationId: 'conv-1', agentId: 'agent-1' });
+    return null;
+  }
+  await act(async () => root.render(React.createElement(Harness)));
+  await act(async () => {
+    await api!.send('pwd');
+  });
+  const old = subscriptions[0]!;
+  await act(async () => {
+    old.onData({ type: 'tool-call', toolCallId: 'pwd', toolName: 'shell_print_work_directory', input: {} });
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  deferRecovery = true;
+  await act(async () => {
+    old.onData({ type: 'finish' });
+    old.onComplete();
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  expect(api!.streaming).toBeNull();
+  deferRecovery = false;
+  await act(async () => {
+    await api!.send('next');
+  });
+  const next = subscriptions[1]!;
+  await act(async () => {
+    next.onData({ type: 'text-delta', text: 'new answer' });
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  await act(async () => {
+    old.onData({ type: 'tool-call', toolCallId: 'ghost', toolName: 'Running: pwd', input: {} });
+    resolveRecovery?.(null);
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  expect(api!.streaming?.text).toBe('new answer');
+  expect(api!.streaming?.toolCalls).toHaveLength(0);
+  expect(next.unsubscribe).not.toHaveBeenCalled();
+  expect(old.unsubscribe).toHaveBeenCalled();
+});
+
+it('settles an attached run when it completes after the chat surface becomes hidden', async () => {
+  const React = require('react');
+  let api: ReturnType<typeof useConversationStream>;
+  function Harness({ active }: { active: boolean }) {
+    api = useConversationStream({ conversationId: 'conv-1', surfaceActive: active });
+    return null;
+  }
+  activeRun = { runId: 'attached', conversationId: 'conv-1', status: 'running' };
+  await act(async () => root.render(React.createElement(Harness, { active: true })));
+  const attached = subscriptions[0]!;
+  await act(async () => {
+    attached.onData({ type: 'tool-call', toolCallId: 'pwd', toolName: 'pwd', input: {} });
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  await act(async () => root.render(React.createElement(Harness, { active: false })));
+  activeRun = null;
+  await act(async () => {
+    attached.onComplete();
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  expect(api!.streaming).toBeNull();
+  expect(api!.isGenerating).toBe(false);
+  await act(async () => root.render(React.createElement(Harness, { active: true })));
+  expect(api!.streaming).toBeNull();
+  expect(subscriptions).toHaveLength(1);
+});
