@@ -314,6 +314,8 @@ Métricas: acerto de recuperação nos casos rotulados, duplicação, suporte po
 | ME6.4 | Implementada / validada localmente | Router/DTO engine, status/conflitos/modelos/dependências; geração tRPC e navegador isolado | Electron e consumidor externo de Harness não exercitados; conflitos de arquivo possuem cobertura automatizada |
 | ME7.1 | Revisão local realizada | Revisões cruzadas de store/runtime/router/evolution/UI; correções de races, source tombstones, ownership portátil, terminal graph e DTO snapshots | Aprovação do código não aprova a primeira avaliação de modelo real; conservar guards fail-closed |
 | ME7.2 | Gates integrados locais concluídos | 204 arquivos: 1.024 pass / 2 skip / 0 fail / 3.378 assertions; `typecheck`, `generate:ci`, build Vite cliente e runtime policy passaram; Biome 79 arquivos alterados sem erros; [validação integrada](memory-engine-validation.md) | Lint global: 31 erros herdados. Sem gate CI/merge/deploy. Repetição com modelo real falhou no transporte, sem comprovar qualidade do ajuste |
-| ME7.3 | Em andamento | Plano e documentos de validação reconciliados; branch `codex/native-memory` | Principal concluir commit/push e conferir SHA remoto; sem autorização implícita para PR, merge ou deploy |
+| ME7.3 | Entrega da implementação confirmada | Commit `60b7926663e7a2408a5b9eb6825f0bf931f668c2` publicado pelo Access Broker; SHA remoto confirmado em `codex/native-memory`; documentação reconciliada | Sem PR, merge ou deploy; qualidade real do prompt ajustado continua pendente como registrado em ME5.2 |
 
 As decisões D01–D11 permanecem válidas. Esta matriz registra o corte de implementação; ela não transforma um gate pendente em sucesso nem substitui os relatórios de validação e os SHAs de entrega.
+
+Entrega: implementação `60b7926663e7a2408a5b9eb6825f0bf931f668c2` confirmada no remoto pelo Access Broker em 2026-10-05. O commit documental posterior registra esta confirmação e integra a mesma branch.
