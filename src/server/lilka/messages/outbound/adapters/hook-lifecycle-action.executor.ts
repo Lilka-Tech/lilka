@@ -15,7 +15,10 @@ import { HookReactionDispatcher } from '@/server/lilka/hooks/application/reactio
 import type { ActionExecutionResult, RuntimeAction } from '@/server/lilka/hooks/application/runtime';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
+import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
+import { HistoryCurationService } from '@/server/lilka/memories/domain/services/history-curation.service';
 import { renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { MemoryEngineStoreService } from '@/server/lilka/memories/domain/services/memory-engine-store.service';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -267,12 +270,27 @@ export class HookLifecycleActionExecutor {
     if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) throw new Error('HOOK_MEMORY_REVISION_REQUIRED');
     const runId = event.runId ?? event.operationId;
     const target = memoryExtractionTarget(config.config.scope, event.projectId, scope.user);
+    const engineInput = {
+      backend: MemoryBackendKind.OPERATIONAL,
+      scope: { type: target.type === 'project' ? MemoryStoreScopeType.PROJECT : MemoryStoreScopeType.USER, id: target.id },
+      project: target.type === 'project' ? await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: target.id as never }) : undefined,
+    };
+    const engines = this.moduleRef.get(MemoryEngineStoreService, { strict: false });
+    const engineRun = await engines.beginRun(engineInput, {
+      originKey: `hook:${runId}:${config.id}:${revision}`,
+      principalId: scope.user,
+      originRunId: runId,
+      kind: 'extraction',
+    });
+    if (!engineRun.snapshot.configuration.enabled || !engineRun.snapshot.document.stages.some((stage) => stage.kind === 'extraction')) return {};
+    await this.moduleRef.get(HistoryCurationService, { strict: false }).captureEngineExecutor(engineInput, engineRun.id);
     await this.reactions.enqueue({
       id: randomUUID(),
       hookExecutionId: runId,
       actionId: config.id,
       actionSnapshot: {
         kind: 'memory-extraction',
+        engineRunId: engineRun.id,
         config: structuredClone(config),
         revision,
         scope: { ...scope },

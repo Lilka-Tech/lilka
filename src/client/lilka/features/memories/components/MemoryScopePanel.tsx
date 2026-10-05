@@ -10,6 +10,7 @@ import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-typ
 import { useMemoryNameMaps } from '../hooks/useMemoryNameMaps';
 import { formatScopeLabel, memoryLabelStyle, scopeInjectionHints, scopeTypeLabels } from '../memoryUiShared';
 import { HistoryPanel } from './HistoryPanel';
+import { MemoryEnginePanel } from './MemoryEnginePanel';
 import { MemoryExplainerCard } from './MemoryExplainerCard';
 import { MemoryInjectionPreview } from './MemoryInjectionPreview';
 import { NativeMemoryPanel } from './NativeMemoryPanel';
@@ -147,6 +148,7 @@ export function MemoryScopeDetail({
     <>
       {showExplainer && <MemoryExplainerCard compact focus={scopeType === MemoryScopeType.PROJECT ? 'project' : 'global'} />}
       {showInjectionPreview && <MemoryInjectionPreview projectId={projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null)} />}
+      <MemoryEnginePanel target={target} editable={editable} />
       <NativeMemoryPanel key={`${target.scopeType}:${target.projectId ?? 'user'}`} target={target} editable={editable} />
       {target.scopeType === MemoryStoreScopeType.USER ? <HistoryPanel editable={editable} /> : null}
     </>

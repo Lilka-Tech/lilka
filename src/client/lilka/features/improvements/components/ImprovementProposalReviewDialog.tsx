@@ -23,6 +23,7 @@ export type ImprovementProposalSummary = {
 };
 
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
+  [ImprovementTargetType.MEMORY_ENGINE]: uiText('memory.engine.title'),
   [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
   [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
@@ -217,6 +218,23 @@ export function ImprovementProposalReviewDialog({
             </CollapsibleCard>
           ) : null}
 
+          {proposal.targetType === ImprovementTargetType.MEMORY_ENGINE ? (
+            <CollapsibleCard defaultExpanded title={uiText('memory.engine.evaluation')}>
+              <pre style={codeStyle}>
+                {JSON.stringify(
+                  {
+                    baseRevisionId: proposal.proposedChange?.baseRevisionId,
+                    candidateRevisionId: proposal.proposedChange?.candidateRevisionId,
+                    evaluationId: proposal.proposedChange?.evaluationId,
+                    evaluation: proposal.metadata?.evaluation,
+                    owner: proposal.metadata?.engineOwner,
+                  },
+                  null,
+                  2,
+                )}
+              </pre>
+            </CollapsibleCard>
+          ) : null}
           {proposal.validationPlan ? (
             <CollapsibleCard defaultExpanded={false} title={uiText('chat.validation.a5089c')} subtitle={uiText('improvements.how.to.verify.the.change.56a1a4')}>
               <p style={textStyle}>{proposal.validationPlan}</p>

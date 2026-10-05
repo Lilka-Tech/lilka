@@ -1,12 +1,15 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
 import { SkillExecutionContract } from '../contracts/skill-execution.contract';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
 import type { ManifestScript } from '../types/skill.types';
 import { SkillFileSyncService } from './skill-file-sync.service';
+import { assertSkillMemorySources } from './skill-memory-source-guard';
 import { resolveSkillStorageRoot } from './skill-storage-root';
 
 export type { ManifestScript };
@@ -22,10 +25,12 @@ export class SkillScriptService {
     private readonly fileRepo: SkillFileRepository,
     private readonly fileSyncService: SkillFileSyncService,
     private readonly executor: SkillExecutionContract,
+    @Optional() @InjectDataSource() private readonly db?: DataSource,
   ) {}
 
   async getSkillScripts(skillId: string): Promise<ManifestScript[]> {
     this.logger.debug(`input=skillId="${skillId}"`);
+    if (this.db) await assertSkillMemorySources(this.db, skillId);
     const files = await this.fileRepo.findBySkillId(skillId);
     const manifest = files.find((file: { path: string; content: string }) => file.path === 'manifest.json');
     if (!manifest) {
@@ -39,12 +44,14 @@ export class SkillScriptService {
 
   async executeScript(skillId: string, scriptName: string, args: Record<string, string>): Promise<{ stdout: string; stderr: string }> {
     this.logger.debug(`input=skillId="${skillId}", scriptName="${scriptName}"`);
+    if (this.db) await assertSkillMemorySources(this.db, skillId);
     const [skill, scripts] = await Promise.all([this.repo.findById(skillId), this.getSkillScripts(skillId)]);
     if (!skill) throw new Error('Skill not found');
 
     const script = scripts.find((item) => item.name === scriptName);
     if (!script) throw new Error(`Script "${scriptName}" not found`);
 
+    if (this.db) await assertSkillMemorySources(this.db, skillId);
     await this.fileSyncService.syncToFilesystem(skillId);
 
     const skillDir = path.join(this.skillsDir, skill.name);

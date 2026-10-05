@@ -8,6 +8,7 @@ import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/d
 import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
 import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { MemoryEngineExecutionSnapshotService } from '@/server/lilka/memories/domain/services/memory-engine-execution-snapshot.service';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
@@ -118,6 +119,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly removedCoordinatorSlot?: never,
     @Optional() private readonly removedContextSelectionSlot?: never,
     @Optional() private readonly removedTelemetrySlot?: never,
+    @Optional() private readonly memoryEngineSnapshot?: MemoryEngineExecutionSnapshotService,
   ) {}
 
   /**
@@ -211,7 +213,13 @@ export class GenerateTaskStepMessageUseCase {
     }>;
   }> {
     const step = await this.resolveStepContext(input);
-    const agent = await this.agentService.queryAgentById(step.agentId);
+    const frozen = await this.memoryEngineSnapshot?.binding(input.taskId, step.id);
+    const liveAgent = await this.agentService.queryAgentById(frozen?.agentId ?? step.agentId);
+    const agent = this.memoryEngineSnapshot ? ((await this.memoryEngineSnapshot.apply(input.taskId, step.id, liveAgent)) as typeof liveAgent) : liveAgent;
+    if (frozen) {
+      step.agentId = frozen.agentId!;
+      step.description = frozen.description ?? step.description;
+    }
     const observedStreamParts: StoredStreamPart[] = [];
     return this.executeForAgent(input, step, agent, observedStreamParts);
   }
@@ -871,12 +879,17 @@ export class GenerateTaskStepMessageUseCase {
   }
 
   private async resolveStepContext(input: {
+    taskId?: string;
     stepId?: string | null;
     agentId?: string | null;
     agencyId?: string | null;
     stepName?: string;
     stepDescription?: string | null;
   }): Promise<StepContextWithWorkflow> {
+    if (input.taskId && input.stepId) {
+      const frozen = await this.memoryEngineSnapshot?.stepContext(input.taskId, input.stepId);
+      if (frozen) return frozen;
+    }
     if (input.stepId) return this.stepContextService.queryTaskStepContext(input.stepId);
     if (!input.agentId) throw new Error('Task agent execution requires agentId when stepId is not provided');
     return {

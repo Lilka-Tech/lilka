@@ -20,7 +20,7 @@ export class TypeOrmReactionExecutor extends ReactionExecutor {
   async execute(dispatch: ReactionDispatch) {
     if (dispatch.actionSnapshot) {
       const target = validatedMemoryTarget(dispatch);
-      await this.curation.runGenerationMemory(dispatch.hookExecutionId, target.type, target.id);
+      await this.curation.runGenerationMemory(dispatch.hookExecutionId, target.type, target.id, dispatch.actionSnapshot.engineRunId);
       return;
     }
     const action = await this.actions.findOneBy({ id: dispatch.actionId });

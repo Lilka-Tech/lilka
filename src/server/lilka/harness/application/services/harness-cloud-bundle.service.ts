@@ -1,4 +1,6 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { PortableHistoryBundleService } from '@/server/lilka/harness/history/portable-history-bundle.service';
 import { portableRootIsReady } from '@/server/lilka/harness/portable/portable-v0.helpers';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
@@ -12,9 +14,17 @@ export class HarnessCloudBundleService {
     private readonly locations: HarnessLocationResolver,
     private readonly history: PortableHistoryBundleService,
     private readonly memories: NativeMemoryMigrationService,
+    @Optional() @InjectDataSource() private readonly db?: DataSource,
   ) {}
 
   async packProjectHarness(projectId: string): Promise<Buffer> {
+    if (this.db) {
+      const [table] = await this.db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='memory_skill_source_review'");
+      if (table) {
+        const [blocked] = await this.db.query('SELECT skill_id FROM memory_skill_source_review WHERE project_id=? LIMIT 1', [projectId]);
+        if (blocked) throw new ConflictException('Harness skill requires review after supporting source deletion before sharing');
+      }
+    }
     const location = await this.locations.resolve(projectId);
     if (location.project.harnessSharingEnabled) {
       const result = await this.memories.migrate({

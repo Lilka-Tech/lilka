@@ -3,12 +3,14 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { type MemoryRecordMetadata, MemoryRecordMetadataSchema } from '../memory-engine.types';
 import { MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
 
 export const NATIVE_MEMORY_MAX_BODY_BYTES = 1024 * 1024;
 export const NATIVE_MEMORY_MAX_DOCUMENT_BYTES = NATIVE_MEMORY_MAX_BODY_BYTES + 8192;
 export const NATIVE_MEMORY_MAX_TITLE_LENGTH = 300;
 export interface NativeMemoryRecord {
+  metadata?: MemoryRecordMetadata;
   id: string;
   path: string;
   body: string;
@@ -130,6 +132,9 @@ export class NativeMemoryStoreService {
       taskId?: string;
       id?: string;
       createdAt?: string;
+      metadata?: MemoryRecordMetadata;
+      authorize?: (manager: EntityManager) => Promise<void>;
+      publish?: (manager: EntityManager, record: NativeMemoryRecord) => Promise<void>;
     },
   ): Promise<NativeMemoryRecord> {
     nativeMemoryPath(options.path);
@@ -141,6 +146,7 @@ export class NativeMemoryStoreService {
       throw new BadRequestException('Invalid portable memory identity');
     if (options.createdAt !== undefined && (options.createdAt.length > 64 || Number.isNaN(Date.parse(options.createdAt))))
       throw new BadRequestException('Invalid portable memory date');
+    if (options.metadata) MemoryRecordMetadataSchema.parse(options.metadata);
     return this.mutate(input, options, false);
   }
   async remove(
@@ -161,6 +167,9 @@ export class NativeMemoryStoreService {
       taskId?: string;
       id?: string;
       createdAt?: string;
+      metadata?: MemoryRecordMetadata;
+      authorize?: (manager: EntityManager) => Promise<void>;
+      publish?: (manager: EntityManager, record: NativeMemoryRecord) => Promise<void>;
     },
     deleted: boolean,
   ): Promise<NativeMemoryRecord> {
@@ -168,12 +177,22 @@ export class NativeMemoryStoreService {
     nativeMemoryPath(options.path);
     await this.initialize();
     return runSerializedTransaction(this.db, async (manager) => {
+      await options.authorize?.(manager);
+      if (options.metadata?.skillIds?.length) {
+        if (input.scope.type !== MemoryStoreScopeType.PROJECT) throw new BadRequestException('Only project memory can reference project skills');
+        for (const skillId of options.metadata.skillIds) {
+          const [skill] = await manager.query('SELECT id FROM skill_entity WHERE id=? AND originProjectId=?', [skillId, input.scope.id]);
+          if (!skill) throw new BadRequestException('Skill does not belong to this memory project');
+        }
+      }
       const fingerprint = memoryDigest(JSON.stringify({ ...options, deleted }));
       if (options.requestKey) {
         const [prior] = await manager.query('SELECT * FROM native_memory_requests WHERE scope=? AND request_key=?', [scope, options.requestKey]);
         if (prior) {
           if (prior.fingerprint !== fingerprint) throw new ConflictException('Request key reused with different data');
-          return JSON.parse(prior.payload);
+          const cached: NativeMemoryRecord = JSON.parse(prior.payload);
+          await options.publish?.(manager, cached);
+          return cached;
         }
       }
       const [row] = await manager.query('SELECT * FROM native_memories WHERE scope=? AND path=?', [scope, options.path]);
@@ -187,6 +206,12 @@ export class NativeMemoryStoreService {
         throw new ConflictException('Memory revision changed');
       const now = new Date().toISOString();
       const next: NativeMemoryRecord = {
+        metadata: deleted
+          ? undefined
+          : (options.metadata ??
+            (previous?.metadata && previous.body !== options.body
+              ? { ...previous.metadata, validity: 'review' as const, claims: [], verifiedAt: undefined }
+              : previous?.metadata)),
         id: previous?.deleted && !deleted ? (options.id ?? randomUUID()) : (previous?.id ?? options.id ?? randomUUID()),
         path: options.path,
         body: options.body,
@@ -203,6 +228,7 @@ export class NativeMemoryStoreService {
       if (deleted) await this.redactRequests(manager, scope, options.path);
       if (options.requestKey)
         await manager.query('INSERT INTO native_memory_requests VALUES (?,?,?,?)', [scope, options.requestKey, fingerprint, JSON.stringify(next)]);
+      await options.publish?.(manager, next);
       return next;
     });
   }
@@ -236,6 +262,7 @@ export class NativeMemoryStoreService {
         id: old.id,
         revision: old.revision + 1,
         deleted: true,
+        metadata: undefined,
         body: '',
         title: '',
         sourceIds: [],
@@ -256,7 +283,7 @@ export class NativeMemoryStoreService {
     for (const row of rows) {
       const cached: NativeMemoryRecord = JSON.parse(row.payload);
       if (expectedBody !== undefined && cached.body !== expectedBody) continue;
-      const redacted = { ...cached, body: '', title: '', digest: memoryDigest(''), deleted: true, sourceIds: [], taskId: null };
+      const redacted = { ...cached, body: '', metadata: undefined, title: '', digest: memoryDigest(''), deleted: true, sourceIds: [], taskId: null };
       await manager.query('UPDATE native_memory_requests SET payload=? WHERE scope=? AND request_key=?', [JSON.stringify(redacted), scope, row.requestKey]);
     }
   }
@@ -272,6 +299,7 @@ export class NativeMemoryStoreService {
       if (options.expectedRevision !== undefined && previous.revision !== options.expectedRevision) throw new ConflictException('Memory revision changed');
       await this.save(manager, scope, {
         ...previous,
+        metadata: undefined,
         body: '',
         title: '',
         digest: memoryDigest(''),

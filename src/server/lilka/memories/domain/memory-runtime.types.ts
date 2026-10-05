@@ -44,6 +44,8 @@ export type MemoryStoreBinding = {
 };
 
 export type ResolveMemoryStoreInput = {
+  /** Server-captured actor; never projected or supplied by model arguments. */
+  principalId?: string;
   backend: MemoryBackendKind;
   scope: MemoryStoreScope;
   project?: {

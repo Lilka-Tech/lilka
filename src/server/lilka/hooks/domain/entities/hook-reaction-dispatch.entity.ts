@@ -4,6 +4,7 @@ export interface ReactionActionSnapshot {
   kind: 'memory-extraction';
   config: Record<string, unknown>;
   revision: number;
+  engineRunId?: string;
   scope: { user: string; project: string; agent: string };
   target: { type: 'user' | 'project'; id: string };
 }

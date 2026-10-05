@@ -60,6 +60,7 @@ const filterRowStyle: CSSProperties = {
 };
 
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
+  [ImprovementTargetType.MEMORY_ENGINE]: uiText('memory.engine.title'),
   [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
   [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
@@ -83,6 +84,8 @@ export interface ImprovementsViewProps {
 }
 
 export function ImprovementsView({ initialProposalId = null, embedded = false, projectId = null, isApprover = true }: ImprovementsViewProps) {
+  const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
+  const principal = settings.data?.activeAccountId ?? settings.data?.id;
   return (
     <section style={embedded ? embeddedPanelStyle : improvementPanelStyle} aria-label={uiText('components.improvements.944ffb')}>
       {!embedded ? (
@@ -92,17 +95,27 @@ export function ImprovementsView({ initialProposalId = null, embedded = false, p
           subtitle={uiText('console.improvement.manager.proposals.review.and.project.automation.f891db')}
         />
       ) : null}
-      <ImprovementsWorkspace initialProposalId={initialProposalId} projectId={projectId} isApprover={isApprover} />
+      {principal ? (
+        <ImprovementsWorkspace
+          key={`${projectId}:${principal}`}
+          expectedPrincipal={principal}
+          initialProposalId={initialProposalId}
+          projectId={projectId}
+          isApprover={isApprover}
+        />
+      ) : null}
     </section>
   );
 }
 
 function ImprovementsWorkspace({
   initialProposalId,
+  expectedPrincipal,
   projectId,
   isApprover,
 }: {
   initialProposalId: string | null;
+  expectedPrincipal: string;
   projectId: string | null;
   isApprover: boolean;
 }) {
@@ -127,12 +140,14 @@ function ImprovementsWorkspace({
     isLoading,
     isError,
   } = trpc.improvementRouter.queryProposals.useQuery({
+    expectedPrincipal,
+    projectId: projectId ?? undefined,
     ...(filter === 'all' ? {} : { status: filter }),
     limit: 100,
   });
 
   // Separate unfiltered query for total counts (avoids counts changing when filtering)
-  const { data: allProposals = [] } = trpc.improvementRouter.queryProposals.useQuery({ limit: 200 });
+  const { data: allProposals = [] } = trpc.improvementRouter.queryProposals.useQuery({ limit: 200, expectedPrincipal, projectId: projectId ?? undefined });
 
   const reviewProposal = useMemo(() => proposals.find((item) => item.id === reviewProposalId) ?? null, [proposals, reviewProposalId]);
 
@@ -148,6 +163,7 @@ function ImprovementsWorkspace({
   const applyProposal = trpc.improvementRouter.applyProposal.useMutation({
     onSuccess: (result) => {
       utils.improvementRouter.queryProposals.invalidate();
+      if (result.proposal.targetType === ImprovementTargetType.MEMORY_ENGINE) void utils.memoryEngineRouter.invalidate();
       setReviewProposalId(result.proposal.id);
       setActionError(null);
       setActionSuccess(result.applyResult.summary);
@@ -320,13 +336,13 @@ function ImprovementsWorkspace({
           if (!reviewProposal) return;
           setActionError(null);
           setActionSuccess(null);
-          applyProposal.mutate({ id: reviewProposal.id });
+          applyProposal.mutate({ id: reviewProposal.id, expectedPrincipal });
         }}
         onReject={() => {
           if (!reviewProposal) return;
           setActionError(null);
           setActionSuccess(null);
-          rejectProposal.mutate({ id: reviewProposal.id });
+          rejectProposal.mutate({ id: reviewProposal.id, expectedPrincipal });
         }}
       />
 

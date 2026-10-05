@@ -9,6 +9,33 @@ export const CurationStageBindingsSchema = z
         stepId: z.uuid(),
         agencyId: z.uuid(),
         stage: CurationStageSchema,
+        agentId: z.uuid().optional(),
+        modelId: z.uuid().optional(),
+        stepName: z.string().max(300).optional(),
+        allowedNextStepIds: z.array(z.uuid()).max(100).optional(),
+        entryStepId: z.uuid().optional(),
+        finalStepId: z.uuid().optional(),
+        failStepId: z.uuid().optional(),
+        systemPrompt: z.string().max(100000).optional(),
+        description: z.string().max(24000).nullable().optional(),
+        modelSnapshot: z
+          .object({
+            providerId: z.uuid(),
+            name: z.string(),
+            openRouterId: z.string().nullable().optional(),
+            contextWindow: z.number().nullable().optional(),
+            supportsTools: z.boolean(),
+            supportsStreaming: z.boolean(),
+            inputModalities: z.array(z.string()).nullable().optional(),
+            outputModalities: z.array(z.string()).nullable().optional(),
+            interactionKind: z.enum(['generative', 'choice']),
+          })
+          .strict()
+          .optional(),
+        agentPromptDigest: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
       })
       .strict(),
   )
@@ -74,6 +101,8 @@ export const CurationAuthoritySchema = z
     leaseToken: z.string().uuid().optional(),
     /** Captured at claim; later graph edits cannot expand this execution. */
     stageBindings: CurationStageBindingsSchema.optional(),
+    /** Frozen engine run chosen by the authorized scope, never prompt authority. */
+    engineRunId: z.string().uuid().optional(),
     /** Server-bound record reassessment; not an ordinary extraction write. */
     reassessment: z.object({ deletionId: z.string().uuid(), writeId: z.string().uuid() }).strict().optional(),
   })

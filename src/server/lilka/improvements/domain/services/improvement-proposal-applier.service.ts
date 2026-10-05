@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
@@ -38,6 +39,7 @@ export class ImprovementProposalApplierService {
     private readonly giveToolCallPermissionUseCase: GiveToolCallPermissionUseCase,
     @Optional() private readonly projectScope?: ImprovementProjectScopeService,
     @Optional() private readonly memoryTargets?: MemoryProposalTargetService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async apply(proposal: ImprovementProposalEntity): Promise<ImprovementApplyResult> {
@@ -47,6 +49,12 @@ export class ImprovementProposalApplierService {
     await this.projectScope?.assertAllowed(proposal);
     const change = proposal.proposedChange ?? {};
     switch (proposal.targetType) {
+      case ImprovementTargetType.MEMORY_ENGINE: {
+        const { MemoryEngineEvolutionService } = await import('./memory-engine-evolution.service.js');
+        const evolution = this.moduleRef?.get(MemoryEngineEvolutionService, { strict: false });
+        if (!evolution) throw new BadRequestException('Memory engine evolution unavailable');
+        return evolution.apply(proposal);
+      }
       case ImprovementTargetType.MEMORY: {
         if (!proposal.projectId || !this.memoryTargets) throw new BadRequestException('Project memory target unavailable');
         const result = await this.memoryTargets.apply(proposal.projectId, change);
@@ -104,6 +112,19 @@ export class ImprovementProposalApplierService {
   }
 
   private async applySkill(proposal: ImprovementProposalEntity, change: Record<string, unknown>): Promise<ImprovementApplyResult> {
+    const { MemorySkillPromotionService } = await import('../../../memories/domain/services/memory-skill-promotion.service.js');
+    const promotionService = change.memoryPromotion ? this.moduleRef?.get(MemorySkillPromotionService, { strict: false }) : null;
+    if (change.memoryPromotion && !promotionService) throw new BadRequestException('Memory skill promotion unavailable');
+    const promotion = await promotionService?.validatePromotion(proposal, change);
+    if (promotion?.alreadyApplied) {
+      await promotionService!.completePromotion(proposal, change);
+      return {
+        targetType: ImprovementTargetType.SKILL,
+        targetId: proposal.targetId,
+        summary: 'Reconciled applied memory skill promotion',
+        details: { reconciled: true },
+      };
+    }
     const action = typeof change.action === 'string' ? change.action : proposal.targetId ? 'update' : 'create';
 
     if (action === 'create') {
@@ -152,6 +173,7 @@ export class ImprovementProposalApplierService {
       await this.skillFileSyncService.syncPromptTemplateAndFilesystem(skillId);
     }
 
+    await promotionService?.completePromotion(proposal, change);
     return {
       targetType: ImprovementTargetType.SKILL,
       targetId: skillId,

@@ -1,5 +1,7 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
+import { MemoryEngineAccessService } from '@/server/lilka/memories/domain/services/memory-engine-access.service';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { ApplyImprovementProposalUseCase } from '../../domain/use-cases/apply-improvement-proposal.use-case';
@@ -27,11 +29,13 @@ const ProposalSchema = z.object({
 });
 
 const QueryProposalsInput = z.object({
+  expectedPrincipal: z.string().optional(),
+  projectId: z.string().optional(),
   status: z.nativeEnum(ImprovementProposalStatus).optional(),
   limit: z.number().optional(),
 });
 
-const ProposalIdInput = z.object({ id: z.string() });
+const ProposalIdInput = z.object({ id: z.string(), expectedPrincipal: z.string().optional() });
 
 const CreateProposalInput = z.object({
   targetType: z.nativeEnum(ImprovementTargetType),
@@ -64,16 +68,25 @@ export class ImprovementRouter {
     private readonly applyProposalUseCase: ApplyImprovementProposalUseCase,
     private readonly rejectProposalUseCase: RejectImprovementProposalUseCase,
     private readonly createProposalUseCase: CreateImprovementProposalUseCase,
+    private readonly engineAccess: MemoryEngineAccessService,
   ) {}
 
   @Query({ input: QueryProposalsInput, output: z.array(ProposalSchema) })
   async queryProposals(@Input() input: z.infer<typeof QueryProposalsInput>) {
-    return this.queryProposalsUseCase.execute(input);
+    await this.assertPrincipal(input.expectedPrincipal);
+    const rows = await this.queryProposalsUseCase.execute(input);
+    await this.assertPrincipal(input.expectedPrincipal);
+    return input.projectId
+      ? rows.filter((row) => row.projectId === input.projectId || (row.targetType === ImprovementTargetType.MEMORY_ENGINE && !row.projectId))
+      : rows;
   }
 
   @Query({ input: ProposalIdInput, output: ProposalSchema })
   async getProposal(@Input() input: z.infer<typeof ProposalIdInput>) {
-    return this.queryByIdUseCase.execute(input.id);
+    await this.assertPrincipal(input.expectedPrincipal);
+    const result = await this.queryByIdUseCase.execute(input.id);
+    await this.assertPrincipal(input.expectedPrincipal);
+    return result;
   }
 
   @Mutation({ input: CreateProposalInput, output: ProposalSchema })
@@ -95,11 +108,17 @@ export class ImprovementRouter {
 
   @Mutation({ input: ProposalIdInput, output: ApplyProposalOutput })
   async applyProposal(@Input() input: z.infer<typeof ProposalIdInput>) {
+    await this.assertPrincipal(input.expectedPrincipal);
     return this.applyProposalUseCase.execute(input.id);
+  }
+
+  private async assertPrincipal(expectedPrincipal?: string) {
+    await this.engineAccess.resolve({ scopeType: MemoryStoreScopeType.USER, ...(expectedPrincipal ? { expectedPrincipal } : {}) });
   }
 
   @Mutation({ input: ProposalIdInput, output: ProposalSchema })
   async rejectProposal(@Input() input: z.infer<typeof ProposalIdInput>) {
+    await this.assertPrincipal(input.expectedPrincipal);
     return this.rejectProposalUseCase.execute(input.id);
   }
 }

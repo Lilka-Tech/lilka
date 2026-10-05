@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
 import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -13,6 +14,9 @@ import { ImprovementProposalRepository } from './domain/repositories/improvement
 import { ImprovementApprovalPolicyService } from './domain/services/improvement-approval-policy.service';
 import { ImprovementProjectScopeService } from './domain/services/improvement-project-scope.service';
 import { ImprovementProposalApplierService } from './domain/services/improvement-proposal-applier.service';
+import { MemoryEngineEvolutionService } from './domain/services/memory-engine-evolution.service';
+import { MemoryEngineIsolatedEvaluatorService } from './domain/services/memory-engine-isolated-evaluator.service';
+import { MemoryEngineProposalAuthorityService } from './domain/services/memory-engine-proposal-authority.service';
 import { MemoryProposalTargetService } from './domain/services/memory-proposal-target.service';
 import { ApplyImprovementProposalUseCase } from './domain/use-cases/apply-improvement-proposal.use-case';
 import { CreateImprovementProposalUseCase } from './domain/use-cases/create-improvement-proposal.use-case';
@@ -27,6 +31,7 @@ import { ImprovementProposalSourceMigrationSeed } from './outbound/seed/improvem
     TypeOrmModule.forFeature([ImprovementProposalEntity]),
     NotificationsModule,
     MemoriesModule,
+    ModelEnginesModule,
     AgentsModule,
     SkillsModule,
     AgencyModule,
@@ -36,6 +41,9 @@ import { ImprovementProposalSourceMigrationSeed } from './outbound/seed/improvem
   ],
   providers: [
     ImprovementRouter,
+    MemoryEngineEvolutionService,
+    MemoryEngineIsolatedEvaluatorService,
+    MemoryEngineProposalAuthorityService,
     ImprovementProposalSourceMigrationSeed,
     ImprovementProposalRepository,
     ImprovementApprovalPolicyService,
@@ -48,6 +56,6 @@ import { ImprovementProposalSourceMigrationSeed } from './outbound/seed/improvem
     ApplyImprovementProposalUseCase,
     RejectImprovementProposalUseCase,
   ],
-  exports: [CreateImprovementProposalUseCase, ApplyImprovementProposalUseCase, MemoryProposalTargetService],
+  exports: [MemoryEngineEvolutionService, CreateImprovementProposalUseCase, ApplyImprovementProposalUseCase, MemoryProposalTargetService],
 })
 export class ImprovementsModule {}

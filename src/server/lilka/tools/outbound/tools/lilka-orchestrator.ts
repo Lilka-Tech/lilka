@@ -9,6 +9,7 @@ import { ImprovementTools } from './lilka/improvement.tools';
 import { KnowledgeLabTools } from './lilka/knowledge-lab.tools';
 import { McpTools } from './lilka/mcp.tools';
 import { MemoryTools } from './lilka/memory.tools';
+import { MemoryEngineTools } from './lilka/memory-engine.tools';
 import { ModelTools } from './lilka/model.tools';
 import { NotificationTools } from './lilka/notification.tools';
 import { ProjectTools } from './lilka/project.tools';
@@ -33,6 +34,7 @@ export class LilkaToolsOrchestrator {
     private readonly skillTools: SkillTools,
     private readonly mcpTools: McpTools,
     private readonly memoryTools: MemoryTools,
+    private readonly memoryEngineTools: MemoryEngineTools,
     private readonly notificationTools: NotificationTools,
     private readonly triggerTools: TriggerTools,
     private readonly scheduleTools: ScheduleTools,
@@ -55,6 +57,7 @@ export class LilkaToolsOrchestrator {
     this.skillTools.registerAll();
     this.mcpTools.registerAll();
     this.memoryTools.registerAll();
+    this.memoryEngineTools.registerAll();
     this.notificationTools.registerAll();
     this.triggerTools.registerAll();
     this.scheduleTools.registerAll();

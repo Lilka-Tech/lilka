@@ -27,9 +27,20 @@ import { HistoryReassessmentApplicationService } from './domain/services/history
 import { HistoryRecoveryService } from './domain/services/history-recovery.service';
 import { HistoryRetentionService } from './domain/services/history-retention.service';
 import { HistoryTriggerService } from './domain/services/history-trigger.service';
+import { MemoryCandidateService } from './domain/services/memory-candidate.service';
+import { MemoryCandidateWorker } from './domain/services/memory-candidate-worker.service';
 import { MemoryContextService } from './domain/services/memory-context.service';
 import { MemoryCurationAuditService } from './domain/services/memory-curation-audit.service';
+import { MemoryDomainService } from './domain/services/memory-domain.service';
+import { MemoryEngineAccessService } from './domain/services/memory-engine-access.service';
+import { MemoryEngineExecutionSnapshotService } from './domain/services/memory-engine-execution-snapshot.service';
+import { MemoryEngineMaintenanceService } from './domain/services/memory-engine-maintenance.service';
+import { MemoryEngineMigrationService } from './domain/services/memory-engine-migration.service';
+import { MemoryEnginePipelineService } from './domain/services/memory-engine-pipeline.service';
+import { MemoryEngineRetrievalService } from './domain/services/memory-engine-retrieval.service';
+import { MemoryEngineStoreService } from './domain/services/memory-engine-store.service';
 import { MemoryMcpToolPolicyService } from './domain/services/memory-mcp-tool-policy.service';
+import { MemorySkillPromotionService } from './domain/services/memory-skill-promotion.service';
 import { MemoryStoreLifecycleService } from './domain/services/memory-store-lifecycle.service';
 import { MemoryStorePathService } from './domain/services/memory-store-path.service';
 import { NativeMemoryMigrationService } from './domain/services/native-memory-migration.service';
@@ -42,6 +53,7 @@ import { HistoryCaptureController } from './inbound/history-capture.controller';
 import { HistoryRouter } from './inbound/routers/history.router';
 import { HistoryDeletionRouter } from './inbound/routers/history-deletion.router';
 import { MemoryRouter } from './inbound/routers/memory.router';
+import { MemoryEngineRouter } from './inbound/routers/memory-engine.router';
 import { CurationStageSchemaMigrationSeed } from './outbound/seed/curation-stage-schema-migration.seed';
 import { HistoryDeletionSchemaMigrationSeed } from './outbound/seed/history-deletion-schema-migration.seed';
 import { HistorySchemaMigrationSeed } from './outbound/seed/history-schema-migration.seed';
@@ -49,7 +61,6 @@ import { HistorySourceSchemaMigrationSeed } from './outbound/seed/history-source
 import { HistoryTriggerSchemaMigrationSeed } from './outbound/seed/history-trigger-schema-migration.seed';
 import { HistoryWriteSchemaMigrationSeed } from './outbound/seed/history-write-schema-migration.seed';
 import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curation-schema-migration.seed';
-
 @Module({
   controllers: [HistoryCaptureController],
   imports: [
@@ -68,6 +79,7 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
   providers: [
     MemoryStoreLifecycleService,
     MemoryRouter,
+    MemoryEngineRouter,
     HistoryRouter,
     HistoryDeletionRouter,
     CurationBatchService,
@@ -96,6 +108,17 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
     HistoryPrivateStorageService,
     NativeMemorySyncWorker,
     NativeMemoryStoreService,
+    MemoryEngineStoreService,
+    MemoryEngineMigrationService,
+    MemoryEngineMaintenanceService,
+    MemoryEngineRetrievalService,
+    MemoryEnginePipelineService,
+    MemoryCandidateWorker,
+    MemoryEngineExecutionSnapshotService,
+    MemorySkillPromotionService,
+    MemoryDomainService,
+    MemoryCandidateService,
+    MemoryEngineAccessService,
     NativeMemoryProjectionService,
     NativeMemoryMigrationService,
     MemoryContextService,
@@ -108,6 +131,17 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
   ],
   exports: [
     NativeMemoryStoreService,
+    MemoryEngineStoreService,
+    MemoryEngineMigrationService,
+    MemoryEngineMaintenanceService,
+    MemoryEngineRetrievalService,
+    MemoryEnginePipelineService,
+    MemoryCandidateWorker,
+    MemoryEngineExecutionSnapshotService,
+    MemorySkillPromotionService,
+    MemoryDomainService,
+    MemoryCandidateService,
+    MemoryEngineAccessService,
     NativeMemoryProjectionService,
     NativeMemoryMigrationService,
     BuildMemoryContextUseCase,

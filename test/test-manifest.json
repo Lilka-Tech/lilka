@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-10-04T17:29:10.844Z",
-  "totalFiles": 1341,
-  "totalBatches": 1243,
+  "generatedAt": "2026-10-05T12:33:38.858Z",
+  "totalFiles": 1350,
+  "totalBatches": 1252,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -4960,6 +4960,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/memories/MemoryEnginePanel.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/memories/MemoryEnginePanel.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/memories/MemoryEnginePanel.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/memories/MemoryTree.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -6054,6 +6066,30 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/improvements/memory-engine-evolution.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/improvements/memory-engine-evolution.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/improvements/memory-engine-evolution.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/improvements/memory-engine-isolated-evaluation.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/improvements/memory-engine-isolated-evaluation.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/improvements/memory-engine-isolated-evaluation.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/improvements/memory-proposals-real.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -6222,6 +6258,42 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/memory-engine-notification-privacy.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/memory-engine-notification-privacy.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/memory-engine-notification-privacy.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/memory-engine-pipeline.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/memory-engine-pipeline.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/memory-engine-pipeline.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/memory-engine-registry.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/memory-engine-registry.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/memory-engine-registry.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/memory-gateway-maintenance.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -6255,6 +6327,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/memory-project-sharing-real.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/memory-skill-harness-export-guard.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/memory-skill-harness-export-guard.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/memory-skill-harness-export-guard.integration.test.ts"
       ]
     },
     {
@@ -7287,6 +7371,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/hooks/registered-script-symlink.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/memories/domain/memory-engine-migration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/memories/domain/memory-engine-migration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/memories/domain/memory-engine-migration.test.ts"
       ]
     },
     {
@@ -9543,6 +9639,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/memories/domain/services/scoped-memory-mcp-errors.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/memories/memory-engine-runtime.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/memories/memory-engine-runtime.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/memories/memory-engine-runtime.test.ts"
       ]
     },
     {

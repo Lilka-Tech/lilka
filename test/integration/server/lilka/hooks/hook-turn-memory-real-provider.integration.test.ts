@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+
 import { expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -24,6 +25,11 @@ import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories
 import { CurationBatchService } from '@/server/lilka/memories/domain/services/curation-batch.service';
 import { HistoryCurationService } from '@/server/lilka/memories/domain/services/history-curation.service';
 import { HistoryLilkaSourceService } from '@/server/lilka/memories/domain/services/history-lilka-source.service';
+import { MemoryCandidateService } from '@/server/lilka/memories/domain/services/memory-candidate.service';
+import { MemoryDomainService } from '@/server/lilka/memories/domain/services/memory-domain.service';
+import { MemoryEngineMigrationService } from '@/server/lilka/memories/domain/services/memory-engine-migration.service';
+import { MemoryEnginePipelineService } from '@/server/lilka/memories/domain/services/memory-engine-pipeline.service';
+import { MemoryEngineStoreService } from '@/server/lilka/memories/domain/services/memory-engine-store.service';
 import { MemoryMcpToolPolicyService } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
 import { NativeMemoryMigrationService } from '@/server/lilka/memories/domain/services/native-memory-migration.service';
 import { NativeMemoryProjectionService } from '@/server/lilka/memories/domain/services/native-memory-projection.service';
@@ -31,9 +37,11 @@ import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/service
 import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { HookLifecycleActionExecutor } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
@@ -69,6 +77,7 @@ it('persists completed conversation turn memory through the durable Hook reactio
     const principalId = randomUUID();
     const projectId = randomUUID();
     const project = { id: projectId, localFolderPath: directory };
+    await db.getRepository(UserSettingsEntity).save({ id: principalId });
     const settings = db.getRepository(HistorySettingEntity);
     const runs = new Map<string, { scopeType: MemoryStoreScopeType; marker: string }>();
     const markers = new Map<MemoryStoreScopeType, string>();
@@ -111,6 +120,7 @@ it('persists completed conversation turn memory through the durable Hook reactio
       principal: async () => principalId,
       assertProject: async (id: string) => {
         if (id !== projectId) throw new Error('project not owned');
+        return project;
       },
       setting: async (id?: string) => settings.findOneByOrFail({ scopeType: id ? 'project' : 'user', scopeId: id ?? principalId }),
       expire: async () => 0,
@@ -125,8 +135,16 @@ it('persists completed conversation turn memory through the durable Hook reactio
       },
     };
     const sources = new HistoryLilkaSourceService(db, history as never, files as never);
+    const engines = new MemoryEngineStoreService(db),
+      domains = new MemoryDomainService(db);
+    let candidates: MemoryCandidateService, pipeline: MemoryEnginePipelineService, curation: HistoryCurationService;
     const modules = {
       get: (token: unknown) => {
+        if (token === MemoryEngineStoreService) return engines;
+        if (token === MemoryEngineMigrationService) return { preview: async () => ({ pending: false }) };
+        if (token === MemoryCandidateService) return candidates;
+        if (token === MemoryEnginePipelineService) return pipeline;
+        if (token === HistoryCurationService) return curation;
         if (token === CreateTaskUseCase)
           return {
             execute: async (created: any) => {
@@ -150,36 +168,52 @@ it('persists completed conversation turn memory through the durable Hook reactio
               );
               expect(evidence.map((item) => item.role).sort()).toEqual(['assistant', 'user']);
               const marker = evidence.find((item) => item.role === 'user')!.content;
-              const request = { path: 'facts/hook-turn.md', body: marker, expectedRevision: 0 };
-              await gateway.callTool({
-                backend: MemoryBackendKind.OPERATIONAL,
-                scope: target,
-                project: target.type === MemoryStoreScopeType.PROJECT ? project : undefined,
-                access: ['write'],
-                name: 'memory_write_page',
-                args: request,
-              });
-              await db.getRepository(MemoryCurationWriteEntity).save({
-                taskId: id,
-                triggerExecutionId: task.triggerExecution.id,
-                backend: MemoryBackendKind.OPERATIONAL,
-                scopeType: target.type,
-                scopeId: target.id,
-                operation: 'memory_write_page',
-                request,
-                requestHash: randomUUID(),
-                batchId: batch.id,
-                sourceIds: batch.sources.map((source) => source.id),
-                status: 'completed',
-              });
+              task.status = 'running';
+              await candidates.publish(id, [
+                {
+                  kind: target.type === 'user' ? 'preference' : 'context',
+                  knowledgeScope: target.type === 'user' ? 'personal' : 'project',
+                  title: 'Hook turn',
+                  reason: 'Durable source declaration',
+                  claims: [{ text: marker, sourceIds: batch.sources.map((source) => source.id), basis: 'user-declaration' }],
+                  operation: { type: 'create', path: 'facts/hook-turn.md', body: marker },
+                },
+              ]);
               task.status = 'completed';
             },
           };
         throw new Error(`Unexpected dependency ${String(token)}`);
       },
     };
-    const curation = new HistoryCurationService(taskDb as never, history as never, new CurationBatchService(db), modules as never, sources as never);
-    curation.validateAgency = async () => [{ stepId: randomUUID(), agencyId: '00000000-0000-4000-8000-000000000101', stage: 'operational' }] as never;
+    curation = new HistoryCurationService(taskDb as never, history as never, new CurationBatchService(db), modules as never, sources as never);
+    const agencyId = '00000000-0000-4000-8000-000000000101',
+      stepId = randomUUID();
+    curation.validateAgency = async () =>
+      [
+        {
+          stepId,
+          agencyId,
+          stage: 'operational',
+          stepName: 'Synthetic writer',
+          allowedNextStepIds: [],
+          entryStepId: stepId,
+          finalStepId: randomUUID(),
+          failStepId: randomUUID(),
+          agentId: randomUUID(),
+          modelId: randomUUID(),
+          systemPrompt: 'Synthetic extractor',
+          modelSnapshot: { providerId: randomUUID(), name: 'Synthetic model', supportsTools: true, supportsStreaming: true, interactionKind: 'generative' },
+        },
+      ] as never;
+    const curationAccess = {
+      authorize: async (taskId: string) => {
+        const task = tasks.get(taskId);
+        const batch = await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: task.triggerExecution.curation.batchId });
+        return { authority: task.triggerExecution.curation, batch };
+      },
+    };
+    candidates = new MemoryCandidateService(db, curationAccess as any, domains, engines);
+    pipeline = new MemoryEnginePipelineService(taskDb, candidates, engines, domains, new NativeMemoryStoreService(db), gateway, {} as any);
     try {
       const reactionRepository = new TypeOrmReactionRepository(db.getRepository(HookReactionDispatchEntity));
       const reactionExecutor = new TypeOrmReactionExecutor(db.getRepository(HookActionEntity), new ReactionActionHandlerRegistry(), curation);
@@ -193,7 +227,18 @@ it('persists completed conversation turn memory through the durable Hook reactio
         },
         reactionExecutor,
       );
-      const actionExecutor = Object.assign(Object.create(HookLifecycleActionExecutor.prototype), { reactions: dispatcher }) as HookLifecycleActionExecutor;
+      const actionExecutor = Object.assign(Object.create(HookLifecycleActionExecutor.prototype), {
+        reactions: dispatcher,
+        moduleRef: modules,
+        dataSource: new Proxy(db, {
+          get(target, key) {
+            if (key === 'getRepository')
+              return (entity: unknown) => (entity === ProjectEntity ? { findOneBy: async () => project } : target.getRepository(entity as never));
+            const value = Reflect.get(target, key);
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        }),
+      }) as HookLifecycleActionExecutor;
       const sink = new ScopedLifecycleSink(
         db,
         async () => principalId,

@@ -21,6 +21,7 @@ import { NativePluginService } from '@/server/lilka/plugins/application/services
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { assertSkillMemorySources } from '@/server/lilka/skills/domain/services/skill-memory-source-guard';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
@@ -212,6 +213,9 @@ export class BuildProjectSnapshotUseCase {
     ]);
     const mcpsById = new Map([...permittedMcps, ...projectMcps].map((mcp) => [mcp.id, mcp]));
     const skillsById = new Map([...permittedSkills, ...projectSkills].map((skill) => [skill.id, skill]));
+    if (this.improvements.manager?.connection) {
+      for (const skill of skillsById.values()) await assertSkillMemorySources(this.improvements.manager.connection, skill.id);
+    }
     if (options.automaticSharing) {
       for (const agent of agents)
         for (const permission of agent.toolCallPermissions ?? []) {

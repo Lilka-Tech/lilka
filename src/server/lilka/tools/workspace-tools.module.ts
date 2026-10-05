@@ -39,6 +39,7 @@ import { ImprovementTools } from './outbound/tools/lilka/improvement.tools';
 import { KnowledgeLabTools } from './outbound/tools/lilka/knowledge-lab.tools';
 import { McpTools } from './outbound/tools/lilka/mcp.tools';
 import { MemoryTools } from './outbound/tools/lilka/memory.tools';
+import { MemoryEngineTools } from './outbound/tools/lilka/memory-engine.tools';
 import { ModelTools } from './outbound/tools/lilka/model.tools';
 import { NotificationTools } from './outbound/tools/lilka/notification.tools';
 import { ProjectTools } from './outbound/tools/lilka/project.tools';
@@ -89,6 +90,7 @@ import { ToolsModule } from './tools.module';
     SkillTools,
     McpTools,
     MemoryTools,
+    MemoryEngineTools,
     NotificationTools,
     TriggerTools,
     ScheduleTools,

@@ -28,6 +28,12 @@ import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.se
 import { validateAgentHarnessCapabilities } from './agent-harness-capabilities';
 
 const CONVERSATION_MEMORY_TOOL_NAMES = [
+  'memory_engine_read',
+  'memory_engine_create_draft',
+  'memory_engine_update_draft',
+  'memory_engine_evaluate',
+  'memory_engine_propose_activation',
+
   'memory_list',
   'memory_read',
   'memory_search',
@@ -55,6 +61,12 @@ const CONVERSATION_MEMORY_TOOL_NAMES = [
   'write_investigative_memory',
 ] as const;
 const MEMORY_CURATION_WRITE_TOOL_NAMES = [
+  'memory_engine_read',
+  'memory_engine_create_draft',
+  'memory_engine_update_draft',
+  'memory_engine_evaluate',
+  'memory_engine_propose_activation',
+
   'memory_list',
   'memory_read',
   'memory_search',

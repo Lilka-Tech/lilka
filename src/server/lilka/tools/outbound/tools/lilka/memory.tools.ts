@@ -8,7 +8,10 @@ import type { ReassessmentDecisionInput } from '@/server/lilka/memories/domain/r
 import { CurationSourceAccessService } from '@/server/lilka/memories/domain/services/curation-source-access.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { HistoryReassessmentService } from '@/server/lilka/memories/domain/services/history-reassessment.service';
+import { MemoryCandidateService } from '@/server/lilka/memories/domain/services/memory-candidate.service';
 import { MemoryCurationAuditService } from '@/server/lilka/memories/domain/services/memory-curation-audit.service';
+import { MemoryEngineMaintenanceService } from '@/server/lilka/memories/domain/services/memory-engine-maintenance.service';
+import { MemoryEngineRetrievalService } from '@/server/lilka/memories/domain/services/memory-engine-retrieval.service';
 import { MemoryOperationPolicyError } from '@/server/lilka/memories/domain/services/memory-mcp-tool-policy.service';
 import { MemoryReconciliationRequiredError } from '@/server/lilka/memories/domain/services/memory-reconciliation-required.error';
 import { NativeMemoryMigrationService } from '@/server/lilka/memories/domain/services/native-memory-migration.service';
@@ -25,6 +28,10 @@ import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-setti
 import { registerTools } from '../register-tool';
 
 export const MEMORY_WORKSPACE_TOOL_NAMES = [
+  'memory_retrieve',
+  'memory_catalog',
+  'memory_maintain',
+  'publish_memory_candidates',
   'memory_list',
   'memory_read',
   'memory_search',
@@ -66,11 +73,110 @@ export class MemoryTools {
     private readonly curationPolicy?: CurationTaskToolPolicyService,
     @Optional() private readonly nativeStore?: NativeMemoryStoreService,
     @Optional() private readonly nativeMigration?: NativeMemoryMigrationService,
+    @Optional() private readonly candidates?: MemoryCandidateService,
+    @Optional() private readonly engineRetrieval?: MemoryEngineRetrievalService,
+    @Optional() private readonly engineMaintenance?: MemoryEngineMaintenanceService,
   ) {}
 
   registerAll(): void {
     registerTools(this.toolRegistry, [
       ...this.nativeDefinitions(),
+      ...this.engineDefinitions(),
+      {
+        name: 'publish_memory_candidates',
+        group: WORKSPACE_TOOL_GROUP,
+        description:
+          'Publish the complete extraction as durable candidates, including an empty candidates array for no useful learning. Cite original authorized source IDs on every claim. This does not inject hypotheses or write memory directly. Updates/corrections require observed recordId and expectedRevision. Only the server-bound engine task scope is used.',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            candidates: {
+              type: 'array',
+              maxItems: 100,
+              items: {
+                type: 'object',
+                properties: {
+                  kind: { type: 'string', enum: ['preference', 'context', 'decision', 'procedure', 'correction'] },
+                  title: { type: 'string', minLength: 1, maxLength: 300 },
+                  reason: { type: 'string', minLength: 1, maxLength: 4000 },
+                  knowledgeScope: { type: 'string', enum: ['personal', 'project'] },
+                  evidenceStatus: { type: 'string', enum: ['supported', 'conflicting', 'insufficient'] },
+                  domainId: { type: 'string', format: 'uuid' },
+                  skillIds: { type: 'array', items: { type: 'string', format: 'uuid' }, maxItems: 20 },
+                  claims: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 100,
+                    items: {
+                      type: 'object',
+                      properties: {
+                        text: { type: 'string', minLength: 1, maxLength: 10000 },
+                        sourceIds: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string', format: 'uuid' } },
+                        basis: { type: 'string', enum: ['observation', 'user-declaration', 'decision', 'hypothesis'] },
+                      },
+                      required: ['text', 'sourceIds', 'basis'],
+                      additionalProperties: false,
+                    },
+                  },
+                  operation: {
+                    oneOf: [
+                      {
+                        type: 'object',
+                        properties: { type: { const: 'create' }, path: { type: 'string' }, body: { type: 'string', minLength: 1, maxLength: 100000 } },
+                        required: ['type', 'path', 'body'],
+                        additionalProperties: false,
+                      },
+                      {
+                        type: 'object',
+                        properties: {
+                          type: { enum: ['update', 'replace'] },
+                          recordId: { type: 'string', format: 'uuid' },
+                          expectedRevision: { type: 'integer', minimum: 1 },
+                          body: { type: 'string', minLength: 1, maxLength: 100000 },
+                        },
+                        required: ['type', 'recordId', 'expectedRevision', 'body'],
+                        additionalProperties: false,
+                      },
+                      { type: 'object', properties: { type: { const: 'discard' } }, required: ['type'], additionalProperties: false },
+                      {
+                        type: 'object',
+                        properties: {
+                          type: { const: 'relate' },
+                          recordId: { type: 'string', format: 'uuid' },
+                          expectedRevision: { type: 'integer', minimum: 1 },
+                          relatedRecordIds: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'string', format: 'uuid' } },
+                        },
+                        required: ['type', 'recordId', 'expectedRevision', 'relatedRecordIds'],
+                        additionalProperties: false,
+                      },
+                      {
+                        type: 'object',
+                        properties: {
+                          type: { const: 'propose-improvement' },
+                          skillId: { type: 'string', format: 'uuid' },
+                          content: { type: 'string', minLength: 1, maxLength: 100000 },
+                          validationPlan: { type: 'string', minLength: 1, maxLength: 8000 },
+                        },
+                        required: ['type', 'skillId', 'content', 'validationPlan'],
+                        additionalProperties: false,
+                      },
+                    ],
+                  },
+                },
+                required: ['kind', 'knowledgeScope', 'title', 'reason', 'claims', 'operation'],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ['candidates'],
+          additionalProperties: false,
+        },
+        execute: async ({ __activeTaskId, candidates }: { __activeTaskId?: string; candidates: unknown[] }) => {
+          if (!__activeTaskId || !this.candidates) throw new Error('Candidates require a server-bound engine task');
+          await this.curationPolicy?.assertDispatch(__activeTaskId, 'publish_memory_candidates');
+          return this.candidates.publish(__activeTaskId, candidates);
+        },
+      },
       {
         name: 'read_reassessment_record',
         group: WORKSPACE_TOOL_GROUP,
@@ -220,6 +326,58 @@ export class MemoryTools {
         },
       },
     ]);
+  }
+
+  private engineDefinitions() {
+    return ['memory_retrieve', 'memory_catalog', 'memory_maintain'].map((name) => ({
+      name,
+      group: WORKSPACE_TOOL_GROUP,
+      description:
+        name === 'memory_maintain'
+          ? 'Explicitly inspect and consolidate the already authorized durable memory queue; findings require review, and do not authorize deletion or skill execution.'
+          : 'Explicit progressive retrieval of current supported memory in the active scope. Candidates, hypotheses and superseded records never enter this result. Principal memory stays on its own toggle.',
+      parametersSchema: {
+        type: 'object',
+        properties: {
+          scopeType: this.scopeSchema.properties.scopeType,
+          ...(name === 'memory_retrieve'
+            ? { query: { type: 'string', maxLength: 4000 }, domainId: { type: 'string', format: 'uuid' }, skillId: { type: 'string', format: 'uuid' } }
+            : {}),
+          ...(name === 'memory_catalog' ? { offset: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 100 } } : {}),
+        },
+        required: ['scopeType'],
+        additionalProperties: false,
+      },
+      execute: async (
+        input: Record<string, unknown> & {
+          scopeType: MemoryStoreScopeType;
+          __activeProjectId?: string;
+          __activeTaskId?: string;
+          __activeMemoryPrincipal?: string;
+        },
+      ) => {
+        const target = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId, input.__activeMemoryPrincipal);
+        if (target.privateEvidence) throw new Error('Engine extraction cannot run retrieval or maintenance outside its stage');
+        const request = { backend: MemoryBackendKind.OPERATIONAL, ...target };
+        if (name === 'memory_maintain') {
+          if (!this.engineMaintenance) throw new Error('Memory maintenance unavailable');
+          const principal = resolvePrivateMemoryPrincipal(await this.getUserSettings.execute());
+          return this.engineMaintenance.run(request, principal, `explicit:${input.__activeTaskId ?? principal}:${Date.now()}`);
+        }
+        if (!this.engineRetrieval) throw new Error('Memory engine retrieval unavailable');
+        const result =
+          name === 'memory_catalog'
+            ? await this.engineRetrieval.catalog(request, { offset: input.offset as number | undefined, limit: input.limit as number | undefined })
+            : await this.engineRetrieval.retrieve(request, {
+                query: input.query as string | undefined,
+                domainId: input.domainId as string | undefined,
+                skillId: input.skillId as string | undefined,
+              });
+        const latest = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId, input.__activeMemoryPrincipal);
+        if (latest.scope.id !== target.scope.id) throw new Error('Memory scope changed during retrieval');
+        return result;
+      },
+    }));
   }
 
   private nativeDefinitions() {

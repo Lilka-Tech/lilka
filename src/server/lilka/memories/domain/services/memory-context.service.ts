@@ -7,6 +7,7 @@ import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-setti
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../memory-runtime.types';
 import type { MemoryContextBundle, MemoryScopeContext } from './memory-context.types';
+import { MemoryEngineRetrievalService } from './memory-engine-retrieval.service';
 import { NativeMemoryMigrationService } from './native-memory-migration.service';
 import { NativeMemoryStoreService } from './native-memory-store.service';
 import { resolvePrivateMemoryPrincipal } from './private-memory-principal';
@@ -34,6 +35,7 @@ export class MemoryContextService {
     private readonly settings: GetOrCreateDefaultUserSettingsUseCase,
     private readonly migration: NativeMemoryMigrationService,
     @Optional() @InjectPinoLogger(MemoryContextService.name) private readonly logger?: PinoLogger,
+    @Optional() private readonly retrieval?: MemoryEngineRetrievalService,
   ) {}
 
   async build(input: BuildMemoryContextInput): Promise<MemoryContextBundle> {
@@ -84,7 +86,7 @@ export class MemoryContextService {
       const migration = await this.migration.migrate(input);
       if (migration.conflicts) throw new Error('Legacy memory migration requires conflict resolution');
       if (options.retrieval) {
-        const { records } = await this.store.search(input, { query: options.query ?? '', limit: 8 });
+        const { records } = this.retrieval ? await this.retrieval.retrieve(input, { query: options.query }) : { records: [] };
         const entries: { id: string; title: string; content: string }[] = [];
         let bytes = 0,
           omitted = 0;
@@ -116,7 +118,13 @@ export class MemoryContextService {
           : undefined;
       }
       const record = await this.store.read(input, 'memory.md');
-      if (!record || record.deleted || !record.body.trim()) return undefined;
+      if (
+        !record ||
+        record.deleted ||
+        !record.body.trim() ||
+        (record.metadata && (record.metadata.validity !== 'current' || record.metadata.claims.some((claim) => claim.basis === 'hypothesis')))
+      )
+        return undefined;
       const configuration = await this.migration.principalConfiguration(input);
       if (configuration.pending) throw new Error('Legacy per-agent memory opt-outs require an explicit scope injection choice in Memory settings');
       if (Buffer.byteLength(record.body, 'utf8') > NATIVE_MEMORY_CONTEXT_BYTES_PER_SCOPE)

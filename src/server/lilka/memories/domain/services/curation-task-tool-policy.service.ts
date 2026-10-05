@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -41,13 +42,37 @@ export class CurationTaskToolPolicyService {
     const { batch } = await this.sources.authorize(taskId);
     const binding = task.triggerExecution.curation.stageBindings?.find((item) => item.stepId === task.stepId);
     if (!binding || binding.agencyId !== task.agencyId) throw new Error('Curation execution requires its approved stage snapshot');
+    if (task.triggerExecution.curation.engineRunId && binding.stage === 'summary') return new Set(common);
+    if (task.triggerExecution.curation.engineRunId)
+      return new Set([
+        ...common,
+        'list_operational_memory_tools',
+        'read_operational_memory',
+        ...(binding.stage === 'operational' ? ['publish_memory_candidates'] : []),
+      ]);
     if (task.stepId) {
       const step = await this.db.getRepository(StepEntity).findOneBy({ id: task.stepId as StepEntity['id'] });
       if (!step || step.agencyId !== task.agencyId) throw new Error('Curation step ownership changed');
+      if (
+        binding.agentId &&
+        (step.agent?.id !== binding.agentId ||
+          step.agent?.model?.id !== binding.modelId ||
+          createHash('sha256')
+            .update(step.agent?.systemPrompt ?? '')
+            .digest('hex') !== binding.agentPromptDigest)
+      )
+        throw new Error('Frozen engine executor changed');
       if (step.curationStage != null) {
         const stage = CurationStageSchema.parse(step.curationStage);
         if (binding.stage !== stage) throw new Error('Curation stage changed after execution approval');
         if ((stage === 'chronicle') !== (batch.purpose === 'chronicle')) throw new Error('Curation stage does not match batch purpose');
+        if (task.triggerExecution.curation.engineRunId)
+          return new Set([
+            ...common,
+            'list_operational_memory_tools',
+            'read_operational_memory',
+            ...(binding.stage === 'operational' ? ['publish_memory_candidates'] : []),
+          ]);
         return curationStageTools(stage);
       }
     }
