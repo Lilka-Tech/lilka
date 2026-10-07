@@ -14,17 +14,8 @@ test('System 2 frontend configuration persists, discovers, chooses, generates, e
   const agents = await query('agentRouter.queryAgents');
   const agent = agents.find((item: { name: string }) => item.name === 'Action Surface S2 E2E Agent');
   expect(agent).toBeTruthy();
-  await page.goto(`/projects/${projects[0].id}/harness/workshop/agents/${agent.id}/runtime`);
-  const configuration = page.getByRole('region', { name: 'Action Surface' });
-  await expect(configuration).toBeVisible({ timeout: 20000 });
-  await expect(configuration).toContainText('System 2 selects actions using choice');
-  await configuration.getByLabel('Maximum actions per surface').fill('12');
-  await configuration.getByRole('button', { name: 'Save Action Surface' }).click();
-  await expect
-    .poll(async () => (await query('agentRouter.queryAgents')).find((item: { id: string }) => item.id === agent.id)?.actionSurface?.maxActions)
-    .toBe(12);
-  await page.reload();
-  await expect(configuration.getByLabel('Maximum actions per surface')).toHaveValue('12');
+  await page.goto(`/projects/${projects[0].id}/harness/workshop/agents/${agent.id}/identity`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Action Surface S2 E2E Agent' })).toBeVisible({ timeout: 20000 });
   const fixture = await fetch(`${server()}/__e2e/surface-system-two`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -58,17 +49,18 @@ test('System 1 persists an optional generator and delegates generated fields aft
   const agent = agents.find((item: { name: string }) => item.name === 'Action Surface S1 Delegated E2E Agent');
   const models = await query('modelRouter.queryModels');
   const generator = models.find((item: { name: string }) => item.name === 'action-surface-s2-fixture');
-  await page.goto(`/projects/${projects[0].id}/harness/workshop/agents/${agent.id}/runtime`);
-  const delegation = page.getByRole('region', { name: 'Generation delegation' });
-  await expect(delegation).toBeVisible({ timeout: 20000 });
-  await expect(delegation).toContainText('choice actions only');
-  await delegation.getByRole('combobox', { name: 'Default generation model' }).selectOption(generator.id);
+  await page.goto(`/projects/${projects[0].id}/harness/workshop/agents/${agent.id}/capabilities`);
+  await page.locator('button').filter({ hasText: 'Tools' }).first().click();
+  const delegationSwitch = page.getByRole('switch', { name: 'Delegated field generation (System 2)' });
+  await expect(delegationSwitch).toBeVisible({ timeout: 20000 });
+  await delegationSwitch.click();
+  await page.getByLabel('Default generation model').selectOption(generator.id);
   await expect
     .poll(async () => (await query('agentRouter.queryAgents')).find((item: { id: string }) => item.id === agent.id)?.generationModelId)
     .toBe(generator.id);
   await page.reload();
-  await expect(delegation.getByRole('combobox', { name: 'Default generation model' })).toHaveValue(generator.id);
-  await expect(page.getByRole('region', { name: 'Action Surface' })).toContainText('delegated to the configured System 2');
+  await page.locator('button').filter({ hasText: 'Tools' }).first().click();
+  await expect(page.getByLabel('Default generation model')).toHaveValue(generator.id);
   expect(
     (
       await fetch(`${server()}/__e2e/choice`, {

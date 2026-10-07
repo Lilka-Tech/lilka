@@ -31,10 +31,10 @@ export const improvementContentStyle: CSSProperties = {
 };
 
 export const improvementCardStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  background: 'var(--lk-panel)',
-  padding: 14,
+  border: '1px solid color-mix(in srgb, var(--lk-border) 72%, transparent)',
+  borderRadius: 16,
+  background: 'var(--lk-bg-2)',
+  padding: 20,
 };
 
 export const improvementLabelStyle: CSSProperties = {

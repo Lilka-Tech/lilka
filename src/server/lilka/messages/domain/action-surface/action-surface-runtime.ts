@@ -4,6 +4,7 @@ import type { ActionCandidate, ActionResult, ActionSurface, ActionSurfaceConfig,
 import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import type { AttachedSkillMetadata, DomainToolSet } from '@/server/shared/types/message-generation.type';
 import type { ActionProvider, ProviderContext } from './action-provider';
+import { maxActionsForContextWindow } from './resolve-action-surface-runtime-config';
 export type ActionSurfaceRuntimeOptions = {
   resolveTools: () => Promise<DomainToolSet>;
   userMessages: string[];
@@ -33,7 +34,12 @@ export class ActionSurfaceRuntime {
   };
   private readonly ajv = new Ajv({ strict: false, validateFormats: false });
   constructor(private readonly options: ActionSurfaceRuntimeOptions) {
-    this.config = ActionSurfaceConfigSchema.parse(options.config ?? {});
+    const parsed = ActionSurfaceConfigSchema.parse(options.config ?? {});
+    this.config = {
+      providerTimeoutMs: parsed.providerTimeoutMs,
+      maxActions: parsed.maxActions ?? maxActionsForContextWindow(null),
+      enabledProviders: parsed.enabledProviders ?? ['tools', 'mcp', 'skills', 'filesystem'],
+    };
     this.providers = options.providers;
   }
   private log(event: Omit<ActionSurfaceTraceEvent, 'at'>) {
@@ -173,6 +179,7 @@ export class ActionSurfaceRuntime {
       actions.push({
         id: 'surface:providers',
         providerId: 'surface',
+        choiceKind: 'navigation',
         label: 'providers',
         description: 'Return to provider discovery',
         fixedArgs: {},

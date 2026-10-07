@@ -5,26 +5,25 @@ import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories
 import { MemoryRuntimeTargetSchema } from '@/server/lilka/memories/inbound/dtos/memory.dto';
 import { MemoryRouter } from '@/server/lilka/memories/inbound/routers/memory.router';
 
-it('reads the ai-memory briefing without interpreting document content as a transport error', async () => {
+it('reads a native document that legitimately discusses an error without treating its content as failure', async () => {
   const calls: unknown[] = [];
+  const accountId = randomUUID();
+  const page = { path: 'memory.md', body: 'A memory may legitimately discuss an error' };
   const router = new MemoryRouter(
-    {} as any,
-    { execute: async () => ({ activeAccountId: randomUUID() }) } as any,
-    {} as any,
     {
-      callTool: async (input: unknown) => {
-        calls.push(input);
-        return { error: 'A memory page may legitimately discuss an error' };
+      read: async (target: unknown, path: string) => {
+        calls.push({ target, path });
+        return page;
       },
     } as any,
     {} as any,
+    {} as any,
+    { execute: async () => ({ activeAccountId: accountId }) } as any,
+    {} as any,
+    { migrate: async () => ({ conflicts: 0 }) } as any,
   );
-  const target = { backend: MemoryBackendKind.OPERATIONAL, scopeType: MemoryStoreScopeType.USER } as const;
-  const overview = await router.queryRuntimeOverview(target);
-  expect(overview).toMatchObject({ backend: 'operational', operation: 'memory_briefing' });
-  expect(overview.content).toContain('legitimately');
-  expect(calls).toHaveLength(1);
-  expect(calls[0]).toMatchObject({ backend: 'operational', access: ['read'], name: 'memory_briefing' });
+  expect(await router.readMemory({ scopeType: MemoryStoreScopeType.USER, path: 'memory.md' })).toBe(page);
+  expect(calls).toEqual([{ target: { backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.USER, id: accountId } }, path: 'memory.md' }]);
 });
 
 it('rejects the removed investigative backend at the public DTO boundary', () => {

@@ -1,7 +1,8 @@
 import * as os from 'node:os';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ProjectEntity } from '../entities/project.entity';
+import { ProjectSystemSeedContract } from '../contracts/project-system-seed.contract';
 import { ProjectRepository } from '../repositories/project.repository';
 
 /**
@@ -16,6 +17,7 @@ export class EnsureDefaultProjectUseCase {
     @InjectPinoLogger(EnsureDefaultProjectUseCase.name)
     private readonly logger: PinoLogger,
     private readonly projectRepository: ProjectRepository,
+    @Optional() private readonly systemSeed?: ProjectSystemSeedContract,
   ) {}
 
   async execute(): Promise<ProjectEntity> {
@@ -42,6 +44,11 @@ export class EnsureDefaultProjectUseCase {
     });
 
     this.logger.info(`Default home project created id=${created.id}`);
+    try {
+      await this.systemSeed?.seedForProject(created.id);
+    } catch (error) {
+      this.logger.error(`Failed to seed lilkagent for default project ${created.id}: ${error}`);
+    }
     return created;
   }
 }

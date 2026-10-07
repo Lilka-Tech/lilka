@@ -9,7 +9,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
+import { ActionSurfaceConfigSchema, normalizePersistedActionSurface } from '@/server/shared/types/action-surface';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
@@ -100,7 +100,10 @@ export class UpdateAgentUseCase {
       );
       mutationData = { ...data, name: data.name.trim() };
     }
-    const normalizedData = this.normalizeExecutionData(mutationData);
+    const normalizedData = this.normalizeExecutionData({
+      ...mutationData,
+      ...(mutationData.actionSurface !== undefined ? { actionSurface: normalizePersistedActionSurface(mutationData.actionSurface as never) } : {}),
+    });
     // Backend selection must not turn a system-owned agent into an ordinary one.
     if (identity?.type === AgentType.SYSTEM && !options.nativeIdentityMigration) normalizedData.type = AgentType.SYSTEM;
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;

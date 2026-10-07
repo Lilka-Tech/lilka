@@ -30,7 +30,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { SubagentState } from '@/client/lilka/types';
-import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/utils/agentPresentation';
+import { getPrimaryAcpProvider, isAcpAgent, shouldExposeAcpOptionsInChat } from '@/client/lilka/utils/agentPresentation';
 import { createStreamUiState, reduceStreamEventState } from '@/client/lilka/utils/stream-event-state';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
@@ -230,6 +230,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [importAgentOpen, setImportAgentOpen] = useState(false);
   const [activeConversationMenu, setActiveConversationMenu] = useState<ActiveConversationMenuOptions>({});
+  const [activityConversationId, setActivityConversationId] = useState<string | null>(null);
   const activePaneMenuRef = useRef<((action: ChatAction) => void) | null>(null);
   const [internalChatCategory, setInternalChatCategory] = useState<ChatCategory>('all');
   const chatCategory = category ?? internalChatCategory;
@@ -269,9 +270,14 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const handleSelectConversation = useCallback(
     (id: string | null) => {
       setIsDraftOpen(false);
+      if (id && id === activeConversationId && activityConversationId === id) {
+        setActivityConversationId(null);
+        return;
+      }
+      if (id !== activeConversationId) setActivityConversationId(null);
       setActiveConversationId(id, { replace: false });
     },
-    [setActiveConversationId, setIsDraftOpen],
+    [activeConversationId, activityConversationId, setActiveConversationId, setIsDraftOpen],
   );
   const handleStartDraft = useCallback(() => {
     startShellDraft();
@@ -384,14 +390,17 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     create,
     update,
     remove,
+    isLoading: isLoadingGlobalConversations,
     isFetching: isFetchingGlobal,
     error: globalConversationsError,
   } = useConversations({ surface: 'chat' });
   const {
     conversations: projectScopedConversations,
+    isLoading: isLoadingProjectConversations,
     isFetching: isFetchingProject,
     error: projectConversationsError,
   } = useProjectConversations(projectScope?.projectId);
+  const isLoadingSidebarConversations = projectScope ? isLoadingProjectConversations : isLoadingGlobalConversations;
   const isFetchingConversations = projectScope ? isFetchingProject : isFetchingGlobal;
   const conversationsError = projectScope ? projectConversationsError : globalConversationsError;
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
@@ -893,6 +902,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     return (
       <ChatSidebar
         archived={chatCategory === 'archived'}
+        isLoadingInitial={isLoadingSidebarConversations && filteredConversations.length === 0}
         conversations={filteredConversations as unknown as ConversationListItemResponse[]}
         generatingConversationIds={generatingConversationIds}
         unreadConversationIds={unreadConversationIds}
@@ -1001,6 +1011,8 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           onClearDraft={() => clearDraft(active.id)}
           projectScope={projectScope}
           onRegisterMenuHandler={handleRegisterActivePaneMenu}
+          activityOpen={activityConversationId === active.id}
+          onActivityOpenChange={(open) => setActivityConversationId(open ? active.id : null)}
           agentSetupActions={agentSetupActions}
         />
       );
@@ -1366,6 +1378,8 @@ interface ActiveChatPaneProps {
   onClearDraft: () => void;
   projectScope?: ProjectScope | null;
   onRegisterMenuHandler?: (handler: ((action: ChatAction) => void) | null, options: ActiveConversationMenuOptions) => void;
+  activityOpen?: boolean;
+  onActivityOpenChange?: (open: boolean) => void;
   agentSetupActions?: {
     onCreateAgent?: () => void;
     onImportAgent?: () => void;
@@ -1404,6 +1418,8 @@ export function ActiveChatPane({
   onClearDraft,
   projectScope = null,
   onRegisterMenuHandler,
+  activityOpen = false,
+  onActivityOpenChange,
   agentSetupActions,
   surfaceActive = true,
 }: ActiveChatPaneProps) {
@@ -1435,9 +1451,9 @@ export function ActiveChatPane({
   const agentStatus = conversation.kind !== ConversationKind.AGENT || selectedAssistant ? 'ready' : agentQuery.isLoading ? 'loading' : 'unavailable';
   const composerAgents = selectedAssistant && !agents.some((item) => item.id === selectedAssistant.id) ? [selectedAssistant, ...agents] : agents;
   const acpProvider = selectedAssistant && isAcpAgent(selectedAssistant as ChatAgent) ? getPrimaryAcpProvider(selectedAssistant as ChatAgent) : null;
+  const showAcpOptions = selectedAssistant ? shouldExposeAcpOptionsInChat(selectedAssistant as ChatAgent) : false;
   const warmAgentId = selectedAssistant?.id ?? null;
   const projectId = projectScope?.projectId ?? conversation.projectId ?? null;
-  const [debugOpen, setDebugOpen] = useState(false);
   const workspaceCwd = projectScope?.project.localFolderPath ?? undefined;
   const acpWarm = useAcpWarmSession({
     projectId,
@@ -1588,7 +1604,7 @@ export function ActiveChatPane({
   const handleMenuAction = useCallback(
     (action: ChatAction) => {
       if (action === 'inspect') {
-        setDebugOpen(true);
+        onActivityOpenChange?.(true);
         return;
       }
       if (action === 'manage-agent') {
@@ -1626,6 +1642,7 @@ export function ActiveChatPane({
       conversation.updatedAt,
       conversationTargetId,
       messages,
+      onActivityOpenChange,
       onManageAgent,
       onToastSuccess,
     ],
@@ -1645,10 +1662,6 @@ export function ActiveChatPane({
     });
     return () => onRegisterMenuHandler?.(null, {});
   }, [canManageAgent, dispatchMenuAction, onRegisterMenuHandler, projectId]);
-
-  useEffect(() => {
-    setDebugOpen(false);
-  }, []);
 
   if (isAgencyConversation && conversationTargetId) {
     return (
@@ -1670,9 +1683,15 @@ export function ActiveChatPane({
           conversationCreatedAt={conversation.createdAt}
           projectId={projectScope?.projectId ?? null}
         />
-        {debugOpen && projectId && (
+        {activityOpen && projectId && (
           <div style={activityOverlayStyle}>
-            <ConversationActivity projectId={projectId} conversationId={conversation.id} messages={messages} overlay onClose={() => setDebugOpen(false)} />
+            <ConversationActivity
+              projectId={projectId}
+              conversationId={conversation.id}
+              messages={messages}
+              overlay
+              onClose={() => onActivityOpenChange?.(false)}
+            />
           </div>
         )}
       </div>
@@ -1728,13 +1747,14 @@ export function ActiveChatPane({
       agentStatus={agentStatus}
       handleComposerAgentChange={handleComposerAgentChange}
       acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
+      showAcpOptions={showAcpOptions}
       warmAgentId={warmAgentId}
       acpWarm={acpWarm}
       availableAcpCommands={availableAcpCommands}
       respondToAcpUserPrompt={respondToAcpUserPrompt}
       projectScope={projectScope}
-      debugOpen={debugOpen}
-      onDebugClose={() => setDebugOpen(false)}
+      activityOpen={activityOpen}
+      onActivityClose={() => onActivityOpenChange?.(false)}
       agentSetupActions={agentSetupActions}
     />
   );
@@ -1777,13 +1797,14 @@ function ActiveChatPaneWithChanges({
   agentStatus,
   handleComposerAgentChange,
   acpProvider,
+  showAcpOptions,
   warmAgentId,
   acpWarm,
   availableAcpCommands,
   respondToAcpUserPrompt,
   projectScope,
-  debugOpen,
-  onDebugClose,
+  activityOpen,
+  onActivityClose,
   agentSetupActions,
 }: {
   conversation: ClientConversationListItem;
@@ -1830,6 +1851,7 @@ function ActiveChatPaneWithChanges({
   handleComposerAgentChange: (agentId: string) => Promise<void>;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — ACP provider shape
   acpProvider: any;
+  showAcpOptions: boolean;
   warmAgentId: string | null;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — ACP warm session shape
   acpWarm: any;
@@ -1843,8 +1865,8 @@ function ActiveChatPaneWithChanges({
     answers?: import('@/client/lilka/components/molecules/AcpUserPromptCard/index').AcpUserPromptAnswer[];
   }) => Promise<void>;
   projectScope?: ProjectScope | null;
-  debugOpen: boolean;
-  onDebugClose: () => void;
+  activityOpen: boolean;
+  onActivityClose: () => void;
   agentSetupActions?: {
     onCreateAgent?: () => void;
     onImportAgent?: () => void;
@@ -1976,6 +1998,7 @@ function ActiveChatPaneWithChanges({
           onCreateAgent={agentSetupActions?.onCreateAgent}
           onImportAgent={agentSetupActions?.onImportAgent}
           acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
+          showAcpOptions={showAcpOptions}
           acpAgentId={warmAgentId}
           acpDiscovery={
             acpWarm.discovery
@@ -1998,7 +2021,7 @@ function ActiveChatPaneWithChanges({
           }}
         />
 
-        {debugOpen && projectId && (
+        {activityOpen && projectId && (
           <div style={activityOverlayStyle}>
             <ConversationActivity
               projectId={projectId}
@@ -2006,7 +2029,7 @@ function ActiveChatPaneWithChanges({
               messages={messages}
               live={streaming !== null}
               overlay
-              onClose={onDebugClose}
+              onClose={onActivityClose}
             />
           </div>
         )}
@@ -2070,6 +2093,7 @@ export function EmptyState({
   const target: AgentAgencyPickerValue | null = selectedAgent ? { kind: 'agent', id: selectedAgent } : null;
   const resolvedAgent = useMemo(() => (selectedAgent ? (agents.find((a) => a.id === selectedAgent) ?? null) : null), [agents, selectedAgent]);
   const acpProvider = resolvedAgent && isAcpAgent(resolvedAgent) ? getPrimaryAcpProvider(resolvedAgent) : null;
+  const showAcpOptions = resolvedAgent ? shouldExposeAcpOptionsInChat(resolvedAgent) : false;
 
   // Temporary conversationId for the warm session — released automatically when EmptyState unmounts.
   const draftConversationId = useMemo(() => crypto.randomUUID(), []);
@@ -2138,6 +2162,7 @@ export function EmptyState({
         onCreateAgent={agentSetupActions?.onCreateAgent}
         onImportAgent={agentSetupActions?.onImportAgent}
         acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
+        showAcpOptions={showAcpOptions}
         acpAgentId={selectedAgent}
         acpDiscovery={acpWarm.discovery}
         acpWarmStatus={acpWarm.status}

@@ -38,6 +38,8 @@ import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harne
 import { HookDefinitionListSchema, HookDefinitionResponseSchema, HookExecutionInputSchema, HookExecutionPageSchema, HookIdInputSchema, HookMigrationDiagnosticsInputSchema, HookMigrationDiagnosticsSchema, HookMutationInputSchema, HookOwnerInputSchema, HookPreviewInputSchema, HookPreviewResponseSchema, HookValidationResponseSchema } from "../../../server/lilka/hooks/inbound/routers/../dtos/hook-configuration.dto";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
+import { MemoryStoreScopeType } from "../../../server/lilka/memories/inbound/routers/../../domain/memory-runtime.types";
+import { LearningRuntimeStatusSchema, LearningSignalSchema } from "../../../server/lilka/improvements/inbound/routers/../../domain/learning-signal.types";
 import { AddSourceSchema, ArtifactListResponseSchema, ArtifactResponseSchema, ChunkListResponseSchema, CreateArtifactSchema, CreateLabSchema, CreateNoteSchema, DeleteArtifactSchema, DeleteLabSchema, DeleteNoteSchema, IncorporateDerivedResponseSchema, IncorporateDerivedSchema, IngestionJobPageResponseSchema, IngestProjectHistoryResponseSchema, IngestProjectHistorySchema, KnowledgeGraphResponseSchema, KnowledgePageInputSchema, LabDetailResponseSchema, LabListResponseSchema, LabResponseSchema, NoteListResponseSchema, NoteResponseSchema, PendingIngestionResponseSchema, ProcessSourceSchema, QueryArtifactsSchema, QueryKnowledgeGraphSchema, QueryLabByIdSchema, QueryLabsSchema, QueryNotesSchema, QueryPendingIngestionSchema, QuerySourcesSchema, RemoveSourceSchema, RetrieveKnowledgeResponseSchema, RetrieveKnowledgeSchema, SearchKnowledgeSchema, SourceListResponseSchema, SourceResponseSchema, SourceVersionPageResponseSchema, UpdateArtifactSchema, UpdateLabSchema, UpdateNoteSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
 import { LspMessageResponseSchema, SubscribeLspSchema } from "../../../server/lilka/lsp/inbound/routers/../dtos/lsp.dto";
 import { PublicationRepositoriesOutputSchema, PublishFreePackageInputSchema, PublishFreePackageOutputSchema } from "../../../server/lilka/marketplace-catalog/inbound/../domain/free-publication.schema";
@@ -46,7 +48,8 @@ import { AgencyPublicPreviewSchema } from "../../../server/lilka/marketplace-cat
 import { ConnectMcpSchema, CreateMcpSchema, DeleteMcpSchema, DisconnectMcpSchema, McpListResponseSchema, McpResponseSchema, QueryMcpByIdSchema, UpdateMcpSchema } from "../../../server/lilka/mcps/inbound/routers/../dtos/mcp.dto";
 import { HistoryDeletionIdSchema, HistoryDeletionListSchema, HistoryDeletionPageSchema, HistoryDeletionResponseSchema, ReassessHistoryDeletionResponseSchema, ReassessHistoryDeletionSchema, RequestHistoryDeletionSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history-deletion.dto";
 import { ConfigureHistorySchema, HistoryJournalInputSchema, HistoryJournalOutputSchema, HistoryOverviewSchema, HistoryOverviewTargetSchema, HistorySourceIdSchema, HistoryStorageInputSchema, HistoryStorageUsageSchema, HistoryTargetSchema, ReadHistoryResponseSchema, ReauthorizeHistoryBatchSchema, RunHistoryResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history.dto";
-import { BuildMemoryContextResponseSchema, BuildMemoryContextSchema, ExecuteMemoryRuntimeOperationSchema, ExportProjectMemoryResponseSchema, ExportProjectMemorySchema, MemoryRuntimeBindingSchema, MemoryRuntimeInstallResponseSchema, MemoryRuntimeInstallSchema, MemoryRuntimeOperationResponseSchema, MemoryRuntimeOverviewSchema, MemoryRuntimeTargetSchema, MemoryRuntimeToolsSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
+import { EngineCandidateResolveSchema, EngineCandidateSchema, EngineCandidatesInputSchema, EngineCandidatesSchema, EngineConfigurationUpdateSchema, EngineCreateDraftSchema, EngineDomainInputSchema, EngineDomainSchema, EngineDraftIdSchema, EngineDraftSchema, EngineEffectiveSchema, EngineEvaluationSchema, EngineMigrationInputSchema, EngineMigrationPreviewSchema, EngineProjectionResolveSchema, EngineProjectionStatusSchema, EngineRevisionSchema, EngineRollbackSchema, EngineTargetSchema, EngineUpdateDraftSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory-engine.dto";
+import { BuildMemoryContextResponseSchema, BuildMemoryContextSchema, NativeMemoryConflictSchema, NativeMemoryDeleteSchema, NativeMemoryInjectionResponseSchema, NativeMemoryInjectionSchema, NativeMemoryListResponseSchema, NativeMemoryListSchema, NativeMemoryMigrationPreviewSchema, NativeMemoryMigrationResolveSchema, NativeMemoryMigrationResponseSchema, NativeMemoryMoveSchema, NativeMemoryReadSchema, NativeMemoryRecordSchema, NativeMemorySearchSchema, NativeMemoryStatusSchema, NativeMemoryTargetSchema, NativeMemoryWriteSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
 import { ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, CancelConversationGenerationInputSchema, CompactConversationContextInputSchema, ConversationGenerationConversationIdSchema, ConversationGenerationRunHistorySchema, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, QueryConversationGenerationRunsByAgentInputSchema, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, ResumeClosedExecutionInputSchema, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, SubscriptionConversationStreamInput, SubscriptionTaskMessageStreamInput, UpdateMessageInputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ConversationContextCheckpointSchema } from "@/server/lilka/conversations/inbound/dtos/conversation.dto";
 import { ActionSurfacePluginCatalogSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/action-surface-plugin.dto";
@@ -762,8 +765,57 @@ const appRouter = t.router({
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   improvementRouter: t.router({
+    deriveCompensatingProposal: publicProcedure
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
+      .output(z.object({
+  id: z.string(),
+  targetType: z.nativeEnum(ImprovementTargetType),
+  targetId: z.string().nullable(),
+  projectId: z.string().nullable(),
+  targetName: z.string().nullable(),
+  title: z.string(),
+  rationale: z.string().nullable(),
+  proposedChange: z.record(z.string(), z.unknown()).nullable(),
+  validationPlan: z.string().nullable(),
+  riskAssessment: z.string().nullable(),
+  status: z.nativeEnum(ImprovementProposalStatus),
+  source: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+}))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryLearningSignals: publicProcedure
+      .input(z.object({ scopeType: z.nativeEnum(MemoryStoreScopeType), projectId: z.string().optional(), expectedPrincipal: z.string().optional() }))
+      .output(z.array(LearningSignalSchema))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryLearningRuntimeStatus: publicProcedure
+      .input(z.object({ scopeType: z.nativeEnum(MemoryStoreScopeType), projectId: z.string().optional(), expectedPrincipal: z.string().optional() }))
+      .output(LearningRuntimeStatusSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveLearningSignal: publicProcedure
+      .input(z.object({
+      scopeType: z.nativeEnum(MemoryStoreScopeType),
+      projectId: z.string().optional(),
+      expectedPrincipal: z.string().optional(),
+      id: z.string().uuid(),
+      expectedState: LearningSignalSchema.shape.state,
+      resolution: z.enum(['retry', 'dismiss']),
+    }))
+      .output(LearningSignalSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    validateSkillProposal: publicProcedure
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
+      .output(z.object({
+      passed: z.boolean(),
+      packageDigest: z.string(),
+      scripts: z.array(z.object({ name: z.string(), passed: z.boolean(), reason: z.string().optional() })),
+    }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryProposals: publicProcedure
       .input(z.object({
+  expectedPrincipal: z.string().optional(),
+  projectId: z.string().optional(),
   status: z.nativeEnum(ImprovementProposalStatus).optional(),
   limit: z.number().optional(),
 }))
@@ -786,7 +838,7 @@ const appRouter = t.router({
 })))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     getProposal: publicProcedure
-      .input(z.object({ id: z.string() }))
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
       .output(z.object({
   id: z.string(),
   targetType: z.nativeEnum(ImprovementTargetType),
@@ -837,7 +889,7 @@ const appRouter = t.router({
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     applyProposal: publicProcedure
-      .input(z.object({ id: z.string() }))
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
       .output(z.object({
   proposal: z.object({
   id: z.string(),
@@ -865,7 +917,7 @@ const appRouter = t.router({
 }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     rejectProposal: publicProcedure
-      .input(z.object({ id: z.string() }))
+      .input(z.object({ id: z.string(), expectedPrincipal: z.string().optional() }))
       .output(z.object({
   id: z.string(),
   targetType: z.nativeEnum(ImprovementTargetType),
@@ -1125,39 +1177,145 @@ const appRouter = t.router({
       .output(ReadHistoryResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
+  memoryEngineRouter: t.router({
+    readEngine: publicProcedure
+      .input(EngineTargetSchema)
+      .output(EngineEffectiveSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listEngineRevisions: publicProcedure
+      .input(EngineTargetSchema)
+      .output(z.array(EngineRevisionSchema))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createEngineRollbackDraft: publicProcedure
+      .input(EngineRollbackSchema)
+      .output(EngineDraftSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listEngineDrafts: publicProcedure
+      .input(EngineTargetSchema)
+      .output(z.array(EngineDraftSchema))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listEngineEvaluations: publicProcedure
+      .input(EngineDraftIdSchema)
+      .output(z.array(EngineEvaluationSchema))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createEngineDraft: publicProcedure
+      .input(EngineCreateDraftSchema)
+      .output(EngineDraftSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateEngineDraft: publicProcedure
+      .input(EngineUpdateDraftSchema)
+      .output(EngineDraftSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    configureEngine: publicProcedure
+      .input(EngineConfigurationUpdateSchema)
+      .output(EngineEffectiveSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    evaluateEngineDraft: publicProcedure
+      .input(EngineDraftIdSchema)
+      .output(EngineEvaluationSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    proposeEngineActivation: publicProcedure
+      .input(EngineDraftIdSchema)
+      .output(z.object({ id: z.string(), status: z.string(), title: z.string() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listEngineCandidates: publicProcedure
+      .input(EngineCandidatesInputSchema)
+      .output(EngineCandidatesSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveEngineCandidate: publicProcedure
+      .input(EngineCandidateResolveSchema)
+      .output(EngineCandidateSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listMemoryDomains: publicProcedure
+      .input(EngineTargetSchema)
+      .output(z.array(EngineDomainSchema))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    saveMemoryDomain: publicProcedure
+      .input(EngineDomainInputSchema)
+      .output(EngineDomainSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    previewEngineMigration: publicProcedure
+      .input(EngineTargetSchema)
+      .output(EngineMigrationPreviewSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    migrateEngineConfiguration: publicProcedure
+      .input(EngineMigrationInputSchema)
+      .output(EngineMigrationPreviewSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    engineSyncStatus: publicProcedure
+      .input(EngineTargetSchema)
+      .output(EngineProjectionStatusSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    syncEngine: publicProcedure
+      .input(EngineTargetSchema)
+      .output(EngineProjectionStatusSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveEngineConflict: publicProcedure
+      .input(EngineProjectionResolveSchema)
+      .output(EngineProjectionStatusSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   memoryRouter: t.router({
-    queryRuntimeStatus: publicProcedure
-      .input(MemoryRuntimeTargetSchema)
-      .output(MemoryRuntimeBindingSchema)
+    listMemories: publicProcedure
+      .input(NativeMemoryListSchema)
+      .output(NativeMemoryListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    installRuntime: publicProcedure
-      .input(MemoryRuntimeInstallSchema)
-      .output(MemoryRuntimeInstallResponseSchema)
+    readMemory: publicProcedure
+      .input(NativeMemoryReadSchema)
+      .output(NativeMemoryRecordSchema.nullable())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    writeMemory: publicProcedure
+      .input(NativeMemoryWriteSchema)
+      .output(NativeMemoryRecordSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryRuntimeTools: publicProcedure
-      .input(MemoryRuntimeTargetSchema)
-      .output(MemoryRuntimeToolsSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    queryRuntimeOverview: publicProcedure
-      .input(MemoryRuntimeTargetSchema)
-      .output(MemoryRuntimeOverviewSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    executeRuntimeOperation: publicProcedure
-      .input(ExecuteMemoryRuntimeOperationSchema)
-      .output(MemoryRuntimeOperationResponseSchema)
+    deleteMemory: publicProcedure
+      .input(NativeMemoryDeleteSchema)
+      .output(NativeMemoryRecordSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    importProjectMemory: publicProcedure
-      .input(ExportProjectMemorySchema)
-      .output(ExportProjectMemoryResponseSchema)
+    moveMemory: publicProcedure
+      .input(NativeMemoryMoveSchema)
+      .output(NativeMemoryRecordSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    searchMemories: publicProcedure
+      .input(NativeMemorySearchSchema)
+      .output(NativeMemoryListResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    memorySyncStatus: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryStatusSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    syncMemories: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryStatusSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveMemoryConflict: publicProcedure
+      .input(NativeMemoryConflictSchema)
+      .output(NativeMemoryStatusSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryPrincipalInjection: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryInjectionResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updatePrincipalInjection: publicProcedure
+      .input(NativeMemoryInjectionSchema)
+      .output(NativeMemoryInjectionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    previewMemoryMigration: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryMigrationPreviewSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    migrateMemories: publicProcedure
+      .input(NativeMemoryTargetSchema)
+      .output(NativeMemoryMigrationResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resolveMemoryMigration: publicProcedure
+      .input(NativeMemoryMigrationResolveSchema)
+      .output(NativeMemoryMigrationPreviewSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     buildMemoryContext: publicProcedure
       .input(BuildMemoryContextSchema)
       .output(BuildMemoryContextResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    exportProjectMemory: publicProcedure
-      .input(ExportProjectMemorySchema)
-      .output(ExportProjectMemoryResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   messageRouter: t.router({
     startConversationGeneration: publicProcedure

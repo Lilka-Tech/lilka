@@ -44,6 +44,24 @@ function createFakeConnection(discovery: AcpDiscoveryResult): AcpLiveConnection 
 }
 
 describe('AcpWarmSessionService', () => {
+  it('does not expose a configurable warm ACP session for Lilka Free', async () => {
+    const openConnection = mock(async () => ({}));
+    const service = new AcpWarmSessionService(
+      { openConnection } as never,
+      { queryAgentById: async () => ({ lilkaFreeRouting: true }) } as never,
+      {} as never,
+      {} as never,
+      createPinoLoggerMock() as never,
+      { assertAgentPrewarm: async () => {} } as never,
+    );
+    try {
+      await expect(service.ensure({ projectId, conversationId, agentId })).rejects.toThrow('configurações automáticas');
+      expect(openConnection).not.toHaveBeenCalled();
+    } finally {
+      service.onModuleDestroy();
+    }
+  });
+
   it('warms and acquires the first ACP engine in the generic execution sequence', async () => {
     const configured = { kind: 'acp', id: '44444444-4444-4444-8444-444444444444' } as const;
     const discovery: AcpDiscoveryResult = { ok: true, configOptions: [], modes: null, availableCommands: [] };

@@ -15,17 +15,18 @@ afterEach(() => {
 });
 
 describe('System One Agent Tool in normal chat', () => {
-  it('materializes an editable preset when an API caller creates a System One Agent', async () => {
+  it('creates a System One agent without persisting a configurable graph and preserves legacy graph edits', async () => {
     const { app } = await createTestApp([modules.agents, modules.models, modules.providers, modules.tools]);
     try {
       const provider = await app.get(CreateProviderUseCase).execute({ name: 'System One preset provider', baseUrl: 'https://api.test.com' });
       const model = await app.get(CreateModelUseCase).execute({ providerId: provider.id, name: 'System One preset model', interactionKind: 'choice' });
       const router = app.get(AgentRouter);
       const created = await router.createAgent({ name: 'System One preset agent', modelId: model.id });
-      expect(created.decisionGraph).toEqual(createSystemOneGraphPreset());
+      expect(created.decisionGraph).toBeNull();
+      expect(created.model?.interactionKind).toBe('choice');
       const empty = { ...createSystemOneGraphPreset(), revision: 1, entryNodeId: null, nodes: [], edges: [] };
-      // The per-agent graph (agent.decisionGraph) is the single source of truth after Decision Card
-      // v2 Phase D; editing it directly is the sanctioned path (the Workshop Engine was removed).
+      // Legacy persisted graphs remain round-trippable during migration. New agents use
+      // runtime Action Surface defaults rather than materializing an editable Workshop graph.
       const updated = await router.updateAgent({ id: created.id, decisionGraph: empty });
       expect(updated.decisionGraph).toEqual(empty);
       expect((await router.queryAgentById({ id: created.id })).decisionGraph).toEqual(empty);

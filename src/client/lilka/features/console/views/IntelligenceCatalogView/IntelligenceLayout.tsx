@@ -285,12 +285,9 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
         description={uiText('console.browse.agents.agencies.commands.and.custom.tools.each.resource.4f4153')}
         icon="Agents"
       >
-        <section aria-label="Capabilities and Action Surface" className="lk-agent-runtime__notice">
-          <h3>Tools and providers · Action Surface</h3>
-          <p>
-            Agents discover authorized capabilities before selecting executable actions. Provider arguments are materialized as choice; content fields use
-            generate after selection. Configure providers, bounded surfaces and an optional System 2 generator in the Agent Runtime editor.
-          </p>
+        <section aria-label={uiText('console.intelligence.actionSurface.label')} className="lk-agent-runtime__notice">
+          <h3>{uiText('console.intelligence.actionSurface.title')}</h3>
+          <p>{uiText('console.intelligence.actionSurface.description')}</p>
         </section>
         <ConsoleCatalogGrid
           sections={projectSections}

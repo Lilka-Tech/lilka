@@ -32,8 +32,7 @@ export class ResolveAgentActionSurfaceExtensionsService {
       const parsed = DeclarativeManifestSchema.safeParse(component.config?.manifest);
       if (!parsed.success) continue;
       const version = await this.versions.findOne({ where: { id: component.versionId } });
-      const componentDir =
-        version?.storagePath && component.sourcePath ? dirname(join(version.storagePath, component.sourcePath)) : null;
+      const componentDir = version?.storagePath && component.sourcePath ? dirname(join(version.storagePath, component.sourcePath)) : null;
       bindings.push({
         manifest: parsed.data,
         componentDir,

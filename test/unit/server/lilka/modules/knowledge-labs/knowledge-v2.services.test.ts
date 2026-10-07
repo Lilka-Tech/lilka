@@ -53,11 +53,12 @@ describe('Knowledge V2 project isolation and retrieval', () => {
     const agentUpdates: unknown[] = [];
     const bindingRepository = {
       manager: {
-        connection: {},
-        transaction: async (work: (manager: { getRepository: (entity: unknown) => unknown }) => Promise<void>) =>
-          work({
-            getRepository: (entity) => (entity === AgentEntity ? { update: async (_id: string, patch: unknown) => agentUpdates.push(patch) } : bindingStore),
-          }),
+        connection: {
+          transaction: async (work: (manager: { getRepository: (entity: unknown) => unknown }) => Promise<void>) =>
+            work({
+              getRepository: (entity) => (entity === AgentEntity ? { update: async (_id: string, patch: unknown) => agentUpdates.push(patch) } : bindingStore),
+            }),
+        },
       },
     } as never;
     const labs = [
@@ -292,7 +293,7 @@ describe('Knowledge Lab lifecycle', () => {
     };
     const repository = {
       findOne: mock(async () => ({ id: 'lab-1', projectId: 'project-a', name: 'Lab', sources: [] })),
-      manager: { connection: {}, transaction: async (work: (value: typeof manager) => Promise<void>) => work(manager) },
+      manager: { connection: { transaction: async (work: (value: typeof manager) => Promise<void>) => work(manager) } },
     };
     const adapter = new KnowledgeLabRepositoryAdapter(repository as never, logger);
 
@@ -460,7 +461,7 @@ describe('Knowledge source ingestion contracts', () => {
         return sql.startsWith('SELECT s.id') ? [{ id: 'source-1' }] : [];
       }),
     };
-    const repository = { manager: { connection: {}, transaction: async (work: (value: typeof manager) => Promise<unknown>) => work(manager) } };
+    const repository = { manager: { connection: { transaction: async (work: (value: typeof manager) => Promise<unknown>) => work(manager) } } };
     const adapter = new KnowledgeChunkRepositoryAdapter(repository as never, logger);
 
     const saved = await adapter.publishSource({

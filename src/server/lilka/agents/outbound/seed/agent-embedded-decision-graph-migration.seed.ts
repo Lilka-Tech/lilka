@@ -1,7 +1,11 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { createSystemOneGraphPreset, type LegacyDecisionGraph, legacyGraphToSingleDecision } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import {
+  createSystemOneGraphPreset,
+  type LegacyDecisionGraph,
+  legacyGraphToSingleDecision,
+} from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 

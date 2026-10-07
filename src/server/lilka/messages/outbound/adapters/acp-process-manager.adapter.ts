@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { prepareIsolatedAcpLaunch } from './acp-isolated-launch';
 
 /**
  * ACP providers are launched from npx/bunx, PATH-resolved CLIs, or absolute
@@ -30,17 +31,22 @@ export class AcpProcessManager {
     private readonly logger: PinoLogger,
   ) {}
 
-  spawn(agent: AgentEntity, abortSignal?: AbortSignal, overrides?: { command?: string; args?: string; env?: string }): AcpProcess {
+  spawn(
+    agent: AgentEntity,
+    abortSignal?: AbortSignal,
+    overrides?: { command?: string; args?: string; env?: string; isolatedEvaluation?: { cwd: string; publicationToolName?: string } },
+  ): AcpProcess {
     abortSignal?.throwIfAborted();
     const command = overrides?.command ?? agent.acpCommand;
     if (!command) throw new Error(`Agent ${agent.id} has no ACP command configured`);
     const args = this.parseArgs(overrides?.args !== undefined ? overrides.args : agent.acpArgs);
-    const env = {
-      ...process.env,
-      ...this.parseEnv(overrides?.env !== undefined ? overrides.env : agent.acpEnv),
-    };
+    const configuredEnv = this.parseEnv(overrides?.env !== undefined ? overrides.env : agent.acpEnv);
+    const isolated = overrides?.isolatedEvaluation
+      ? prepareIsolatedAcpLaunch(command, args, configuredEnv, overrides.isolatedEvaluation.cwd, overrides.isolatedEvaluation.publicationToolName)
+      : null;
+    const env = isolated?.env ?? { ...process.env, ...configuredEnv };
 
-    this.logger.info(`Spawning ACP process: ${command} ${args.join(' ')}`);
+    this.logger.info(isolated ? 'Spawning isolated ACP process' : `Spawning ACP process: ${command} ${args.join(' ')}`);
 
     // Spawn the ACP binary directly. Using `shell: true` routes the launch
     // through `/bin/sh -c`, which both opens a command-injection surface and,
@@ -48,10 +54,11 @@ export class AcpProcessManager {
     // piped-stdio launch with `EBADF: bad file descriptor, posix_spawn
     // '/bin/sh'`. ACP commands are always an absolute binary path plus an argv
     // array, so no shell is needed.
-    const child = spawn(command, args, {
+    const child = spawn(isolated?.command ?? command, isolated?.args ?? args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       env,
-      cwd: resolveAcpSpawnCwd(command),
+      cwd: isolated?.cwd ?? resolveAcpSpawnCwd(command),
+      detached: !!isolated,
       windowsHide: true,
     });
 
@@ -63,12 +70,24 @@ export class AcpProcessManager {
       spawnError = err;
     });
 
+    let terminating = false;
     const kill = () => {
-      if (!child.killed) {
-        child.kill('SIGTERM');
+      if (!terminating && !child.killed) {
+        terminating = true;
+        if (isolated && child.pid) {
+          try {
+            process.kill(-child.pid, 'SIGKILL');
+          } catch {}
+        } else child.kill('SIGTERM');
         this.logger.info(`Killed ACP process pid=${child.pid}`);
       }
     };
+
+    child.once('close', () => {
+      terminating = true;
+      isolated?.cleanup();
+      abortSignal?.removeEventListener('abort', kill);
+    });
 
     if (abortSignal) {
       abortSignal.addEventListener('abort', kill, { once: true });
@@ -83,6 +102,7 @@ export class AcpProcessManager {
     // Surface it synchronously so the connection layer can retry the spawn.
     if (spawnError || child.pid === undefined || !child.stdin || !child.stdout || !child.stderr) {
       kill();
+      isolated?.cleanup();
       const detail = spawnError ? `: ${(spawnError as Error).message}` : '';
       throw new Error(`ACP process failed to spawn for ${command}${detail}`);
     }

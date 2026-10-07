@@ -7,6 +7,7 @@ import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delet
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
+import { improvementTargetVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
 import type { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
@@ -59,7 +60,10 @@ export class AgentTools {
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
           const agents = await this.queryAgentsUseCase.execute();
-          return agents.map((agent: AgentEntity) => this.workspaceMappers.mapAgentSummary(agent));
+          return agents.map((agent: AgentEntity) => ({
+            ...this.workspaceMappers.mapAgentSummary(agent),
+            expectedVersion: improvementTargetVersion(agent.systemPrompt ?? ''),
+          }));
         },
       },
       {

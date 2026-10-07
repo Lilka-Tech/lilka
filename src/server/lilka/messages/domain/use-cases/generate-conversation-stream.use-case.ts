@@ -14,7 +14,7 @@ import { GuideResolverService } from '@/server/lilka/guides/application/guide-re
 import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
-import { EMPTY_MEMORY_CONTEXT, renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
@@ -151,6 +151,8 @@ export class GenerateConversationStreamUseCase {
         acpEnv: source.acpEnv,
         executionSequence: source.executionSequence,
         resolvedExecutionSequence: source.resolvedExecutionSequence,
+        lilkaFreeRouting: source.lilkaFreeRouting,
+        acpOptions: source.lilkaFreeRouting ? null : agent.acpOptions,
         fallbackAcpProviders: source.fallbackAcpProviders,
       };
     }
@@ -491,7 +493,18 @@ export class GenerateConversationStreamUseCase {
     );
 
     try {
-      const memoryContext: MemoryContextBundle = EMPTY_MEMORY_CONTEXT;
+      // Main memory is an explicit scope setting, independent from retrieval
+      // hooks. Resolve the principal captured for this turn, not the account
+      // that happens to be active when asynchronous work completes.
+      const memoryContext: MemoryContextBundle = await this.memoryContext.buildContext({
+        agent,
+        userProfileId: privateMemoryPrincipal,
+        projectId: activeProjectId as UUID | null,
+        conversationId,
+        query: '',
+        abortSignal: input.abortSignal,
+        traceId: conversationTrace?.id,
+      });
       const preparedKnowledge = { context: '', citations: [] };
       const linkedKnowledgeContext = preparedKnowledge.context;
       const executionSequence = resolveAgentExecutionEntries(agent);
@@ -574,6 +587,7 @@ export class GenerateConversationStreamUseCase {
               }
               await this.markJournalCallSent(journalState);
               resultStream = this.acpStream.generateStream({
+                memoryPrincipal: privateMemoryPrincipal,
                 agent,
                 engine: { kind: 'acp', id: entry.entity.id },
                 ...(input.compressionSourceAgentId ? { nativePermissionPolicy: 'deny' as const } : {}),
@@ -665,6 +679,7 @@ export class GenerateConversationStreamUseCase {
               resultStream =
                 entry.entity.interactionKind === 'choice'
                   ? this.requireSystemOneChat().run({
+                      memoryPrincipal: privateMemoryPrincipal,
                       agent,
                       decisionGraph: this.requireDecisionGraph(input.decisionGraphSnapshot),
                       model: entry.entity,

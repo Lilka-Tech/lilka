@@ -1,6 +1,7 @@
 # Technical refinement: `.agents` portability epics and tasks
 
 - Status: Proposed
+- Memory decision updated 2026-10-04: ai-memory tasks below are historical and superseded by [native-memory-migration-plan.md](native-memory-migration-plan.md).
 - Date: 2026-09-17
 - Source SDD: [`dotagents-project-portability.md`](./dotagents-project-portability.md)
 - Delivery shape: 3 epics, ordered by dependency

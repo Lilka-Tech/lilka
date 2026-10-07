@@ -1,0 +1,64 @@
+import { providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
+import { UI_LOCALE } from '@/client/lilka/i18n';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+
+export type ModelPickerItem = {
+  id: string;
+  name: string;
+  provider?: { name?: string | null } | null;
+};
+
+export type ModelProviderGroup = {
+  providerName: string;
+  displayName: string;
+  models: ModelPickerItem[];
+};
+
+const collator = new Intl.Collator(UI_LOCALE, { sensitivity: 'base' });
+
+/** Groups models by provider for agent pickers; Lilka Free first when configured. */
+export function groupModelsForPicker(
+  models: readonly ModelPickerItem[],
+  options: {
+    lilkaFreeConfigured?: boolean;
+    filter?: (model: ModelPickerItem) => boolean;
+    excludeIds?: ReadonlySet<string>;
+    query?: string;
+  } = {},
+): ModelProviderGroup[] {
+  const query = options.query?.trim().toLowerCase() ?? '';
+  const exclude = options.excludeIds ?? new Set<string>();
+  const filtered = models.filter((model) => {
+    if (exclude.has(model.id)) return false;
+    if (options.filter && !options.filter(model)) return false;
+    if (!query) return true;
+    const haystack = `${model.name} ${model.provider?.name ?? ''}`.toLowerCase();
+    return haystack.includes(query);
+  });
+
+  const buckets = new Map<string, ModelPickerItem[]>();
+  for (const model of filtered) {
+    const providerName = (model.provider?.name ?? 'unknown').toLowerCase();
+    const list = buckets.get(providerName) ?? [];
+    list.push(model);
+    buckets.set(providerName, list);
+  }
+
+  const groups: ModelProviderGroup[] = [...buckets.entries()].map(([providerName, items]) => ({
+    providerName,
+    displayName: providerDisplayName(providerName),
+    models: [...items].sort((a, b) => collator.compare(a.name, b.name)),
+  }));
+
+  groups.sort((a, b) => collator.compare(a.displayName, b.displayName));
+
+  if (options.lilkaFreeConfigured) {
+    const lilkaIndex = groups.findIndex((group) => group.providerName === ProviderName.LILKA_FREE);
+    if (lilkaIndex > 0) {
+      const [lilkaGroup] = groups.splice(lilkaIndex, 1);
+      groups.unshift(lilkaGroup);
+    }
+  }
+
+  return groups;
+}

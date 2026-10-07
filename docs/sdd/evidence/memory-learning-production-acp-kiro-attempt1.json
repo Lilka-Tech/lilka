@@ -1,0 +1,26 @@
+{
+  "passed": false,
+  "stage": "selection",
+  "code": "ACP_AUTO_ASK_UNAVAILABLE",
+  "configOptions": [],
+  "modes": {
+    "currentModeId": "kiro_default",
+    "availableModes": [
+      {
+        "id": "kiro_default",
+        "name": "kiro_default",
+        "description": "The default agent for Kiro CLI"
+      },
+      {
+        "id": "kiro_planner",
+        "name": "kiro_planner",
+        "description": "Specialized planning agent that helps break down ideas into implementation plans"
+      },
+      {
+        "id": "kiro_guide",
+        "name": "kiro_guide",
+        "description": "Guide agent that answers questions about Kiro CLI features using documentation"
+      }
+    ]
+  }
+}

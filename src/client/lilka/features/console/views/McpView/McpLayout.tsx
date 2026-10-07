@@ -112,12 +112,9 @@ export function McpLayout() {
       description={uiText('console.registered.servers.and.cataloged.tools.this.list.does.not.42a29e')}
       icon="Web"
     >
-      <section aria-label="MCP Action Surface" className="lk-agent-runtime__notice">
-        <h3>MCP provider · Action Surface</h3>
-        <p>
-          Search servers and capabilities first. The MCP provider materializes bounded executable actions; remote schemas determine choice or choice + generate
-          fields. Configure provider availability, surface limits and the optional System 1 generator in each Agent’s Runtime settings.
-        </p>
+      <section aria-label={uiText('console.mcp.actionSurface.label')} className="lk-agent-runtime__notice">
+        <h3>{uiText('console.mcp.actionSurface.title')}</h3>
+        <p>{uiText('console.mcp.actionSurface.description')}</p>
       </section>
       <ConsoleCatalogGrid
         items={gridItems}

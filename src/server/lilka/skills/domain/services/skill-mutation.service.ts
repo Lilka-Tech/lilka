@@ -13,7 +13,12 @@ import { SkillEntity } from '../entities/skill.entity';
 import { SkillFileEntity } from '../entities/skill-file.entity';
 import type { SkillWithFiles } from '../repositories/skill.repository';
 import type { SkillCreateData, SkillUpdateData } from '../types/skill.types';
+import { captureSkillCompensationSnapshot, type SkillCompensationSnapshot } from './skill-compensation-snapshot';
+import { skillCreateRequestDigest, skillPackageRequestDigest } from './skill-create-request-digest';
 import { SkillFilePathPolicy } from './skill-file-path.policy';
+import { skillPackageVersion } from './skill-learning-package';
+import { bindSkillLearningSources, type SkillLearningProvenance } from './skill-learning-provenance';
+import { assertSkillMemorySources } from './skill-memory-source-guard';
 import { skillStorageKey } from './skill-storage-root';
 
 @Injectable()
@@ -65,53 +70,78 @@ export class SkillMutationService {
   }
 
   async create(data: SkillCreateData): Promise<SkillWithFiles> {
-    return this.change(null, async (manager) => {
-      const name = data.name.trim();
-      if (name.length < 3) throw new BadRequestException('Nome precisa ter pelo menos 3 caracteres');
-      const projectId = data.projectId ?? data.originProjectId ?? null;
-      await this.assertUniqueName(manager, projectId, name);
-      if (data.bindToAgentId && !projectId) throw new BadRequestException('A project-owned skill is required when binding during creation');
-      const agent = data.bindToAgentId ? await manager.findOneBy(AgentEntity, { id: data.bindToAgentId as UUID }) : null;
-      if (data.bindToAgentId && (!agent || agent.scopeProjectId !== projectId))
-        throw new BadRequestException('The target agent must belong to the skill project');
-      const skill = await manager.save(
-        SkillEntity,
-        manager.create(SkillEntity, {
-          name,
-          description: data.description,
-          promptTemplate: data.content ?? data.promptTemplate ?? `# ${name}\n\n${data.description}\n`,
-          groupId: data.groupId,
-          installationOrigin: data.installationOrigin ?? 'local',
-          originProjectId: projectId,
-          originCapabilityId: data.originCapabilityId ?? null,
-          clonedFromSkillId: data.clonedFromSkillId ?? null,
-          clonedFromVersion: data.clonedFromVersion ?? null,
-          clonedAt: data.clonedAt ?? null,
-        }),
-      );
-      const files = new Map<string, string>([
-        ['SKILL.md', data.content ?? data.promptTemplate ?? `# ${name}\n\n${data.description}\n`],
-        ['manifest.json', JSON.stringify({ name, description: data.description, scripts: [] }, null, 2)],
-      ]);
-      for (const file of data.files ?? []) files.set(file.path, file.content);
-      for (const [path, content] of files) {
-        SkillFilePathPolicy.assertSkillFilePath(path);
-        await manager.save(SkillFileEntity, manager.create(SkillFileEntity, { path, content, skill: { id: skill.id } }));
-      }
-      this.assertValidPackage([...files].map(([path, content]) => ({ path, content })));
-      if (agent) {
-        await manager.save(
-          ToolCallPermissionEntity,
-          manager.create(ToolCallPermissionEntity, {
-            agentId: agent.id,
-            kind: ToolCallPermissionKind.SKILL,
-            skillId: skill.id as UUID,
+    const projectId = data.projectId ?? data.originProjectId ?? null;
+    const digest = data.operationKey ? skillCreateRequestDigest(data) : null;
+    let recovered = false;
+    return this.change(
+      async (manager) => {
+        if (!data.operationKey) return null;
+        if (!projectId || data.operationKey.length > 256) throw new BadRequestException('Creation recovery requires a project-owned operation');
+        await manager.query(
+          'CREATE TABLE IF NOT EXISTS skill_create_requests (operation_key TEXT PRIMARY KEY,input_digest TEXT NOT NULL,skill_id TEXT NOT NULL,snapshot TEXT NOT NULL)',
+        );
+        const [request] = await manager.query('SELECT * FROM skill_create_requests WHERE operation_key=?', [data.operationKey]);
+        if (!request) return null;
+        if (request.input_digest !== digest) throw new BadRequestException('Skill creation operation payload changed');
+        const current = await captureSkillCompensationSnapshot(manager, request.skill_id, projectId);
+        if (!current || JSON.stringify(current) !== request.snapshot)
+          throw new BadRequestException('Created skill changed since application; recovery requires review');
+        recovered = true;
+        return request.skill_id;
+      },
+      async (manager, previous) => {
+        if (recovered && previous) return { result: previous, next: previous };
+        const name = data.name.trim();
+        if (name.length < 3) throw new BadRequestException('Nome precisa ter pelo menos 3 caracteres');
+        await this.assertUniqueName(manager, projectId, name);
+        if (data.bindToAgentId && !projectId) throw new BadRequestException('A project-owned skill is required when binding during creation');
+        const agent = data.bindToAgentId ? await manager.findOneBy(AgentEntity, { id: data.bindToAgentId as UUID }) : null;
+        if (data.bindToAgentId && (!agent || agent.scopeProjectId !== projectId))
+          throw new BadRequestException('The target agent must belong to the skill project');
+        const skill = await manager.save(
+          SkillEntity,
+          manager.create(SkillEntity, {
+            name,
+            description: data.description,
+            promptTemplate: data.content ?? data.promptTemplate ?? `# ${name}\n\n${data.description}\n`,
+            groupId: data.groupId,
+            installationOrigin: data.installationOrigin ?? 'local',
+            originProjectId: projectId,
+            originCapabilityId: data.originCapabilityId ?? null,
+            clonedFromSkillId: data.clonedFromSkillId ?? null,
+            clonedFromVersion: data.clonedFromVersion ?? null,
+            clonedAt: data.clonedAt ?? null,
           }),
         );
-      }
-      const next = (await manager.findOneOrFail(SkillEntity, { where: { id: skill.id }, relations: ['files', 'group'] })) as SkillWithFiles;
-      return { result: next, next };
-    });
+        const files = new Map<string, string>([
+          ['SKILL.md', data.content ?? data.promptTemplate ?? `# ${name}\n\n${data.description}\n`],
+          ['manifest.json', JSON.stringify({ name, description: data.description, scripts: [] }, null, 2)],
+        ]);
+        for (const file of data.files ?? []) files.set(file.path, file.content);
+        for (const [path, content] of files) {
+          SkillFilePathPolicy.assertSkillFilePath(path);
+          await manager.save(SkillFileEntity, manager.create(SkillFileEntity, { path, content, skill: { id: skill.id } }));
+        }
+        this.assertValidPackage([...files].map(([path, content]) => ({ path, content })));
+        await bindSkillLearningSources(manager, skill.id, data.learningProvenance);
+        if (agent) {
+          await manager.save(
+            ToolCallPermissionEntity,
+            manager.create(ToolCallPermissionEntity, {
+              agentId: agent.id,
+              kind: ToolCallPermissionKind.SKILL,
+              skillId: skill.id as UUID,
+            }),
+          );
+        }
+        const next = (await manager.findOneOrFail(SkillEntity, { where: { id: skill.id }, relations: ['files', 'group'] })) as SkillWithFiles;
+        if (data.operationKey) {
+          const snapshot = await captureSkillCompensationSnapshot(manager, skill.id, projectId!);
+          await manager.query('INSERT INTO skill_create_requests VALUES (?,?,?,?)', [data.operationKey, digest, skill.id, JSON.stringify(snapshot)]);
+        }
+        return { result: next, next };
+      },
+    );
   }
 
   async update(data: SkillUpdateData): Promise<SkillWithFiles | null> {
@@ -177,6 +207,60 @@ export class SkillMutationService {
 
   validatePortablePackage(files: Array<{ path: string; content: string }>): void {
     this.assertValidPackage(files);
+  }
+
+  /** One transaction/package swap with CAS inside the serialized write boundary. */
+  async applyReviewedPackage(input: {
+    skillId: string;
+    projectId: string;
+    expectedVersion: string;
+    files: Array<{ path: string; content: string }>;
+    name?: string;
+    description?: string;
+    learningProvenance?: SkillLearningProvenance;
+    operationKey?: string;
+  }) {
+    return this.change(input.skillId, async (manager, previous) => {
+      if (!previous || previous.originProjectId !== input.projectId) throw new BadRequestException('Skill does not belong to proposal project');
+      const { operationKey, ...payload } = input;
+      const digest = operationKey ? skillPackageRequestDigest(payload) : null;
+      if (operationKey) {
+        if (operationKey.length > 256) throw new BadRequestException('Invalid skill package operation');
+        await manager.query(
+          'CREATE TABLE IF NOT EXISTS skill_package_requests (operation_key TEXT PRIMARY KEY,input_digest TEXT NOT NULL,skill_id TEXT NOT NULL,payload TEXT NOT NULL)',
+        );
+        const [request] = await manager.query('SELECT * FROM skill_package_requests WHERE operation_key=?', [operationKey]);
+        if (request) {
+          if (request.skill_id !== input.skillId || request.input_digest !== digest) throw new BadRequestException('Skill package operation payload changed');
+          const current = await captureSkillCompensationSnapshot(manager, input.skillId, input.projectId);
+          const recorded = JSON.parse(request.payload).snapshot;
+          if (!current || JSON.stringify(current) !== JSON.stringify(recorded))
+            throw new BadRequestException('Skill package changed since application; recovery requires review');
+          return { result: previous, next: previous };
+        }
+      }
+      if (skillPackageVersion(previous, previous.files) !== input.expectedVersion) throw new BadRequestException('Skill package changed since review');
+      this.assertValidPackage(input.files);
+      const name = input.name ?? previous.name;
+      await this.assertUniqueName(manager, input.projectId, name, input.skillId);
+      await manager.update(SkillEntity, input.skillId, {
+        name,
+        description: input.description ?? previous.description,
+        promptTemplate: input.files.find((file) => file.path === 'SKILL.md')!.content,
+      });
+      await bindSkillLearningSources(manager, input.skillId, input.learningProvenance);
+      await manager.delete(SkillFileEntity, { skill: { id: input.skillId } });
+      await manager.save(
+        SkillFileEntity,
+        input.files.map((file) => manager.create(SkillFileEntity, { ...file, skill: { id: input.skillId } })),
+      );
+      const next = (await manager.findOneOrFail(SkillEntity, { where: { id: input.skillId }, relations: ['files', 'group'] })) as SkillWithFiles;
+      if (operationKey) {
+        const snapshot = await captureSkillCompensationSnapshot(manager, input.skillId, input.projectId);
+        await manager.query('INSERT INTO skill_package_requests VALUES (?,?,?,?)', [operationKey, digest, input.skillId, JSON.stringify({ snapshot })]);
+      }
+      return { result: next, next };
+    });
   }
 
   async withSnapshotFilesystem<T>(
@@ -287,6 +371,62 @@ export class SkillMutationService {
     );
   }
 
+  async snapshotForCompensation(skillId: string, projectId: string): Promise<SkillCompensationSnapshot | null> {
+    return captureSkillCompensationSnapshot(this.dataSource.manager, skillId, projectId);
+  }
+
+  /** Restore only the exact reviewed effect; never overwrite subsequent work or run scripts. */
+  async compensateReviewedPackage(input: { before: SkillCompensationSnapshot | null; after: SkillCompensationSnapshot }): Promise<void> {
+    return this.change(input.after.skillId, async (manager, previous) => {
+      const current = await captureSkillCompensationSnapshot(manager, input.after.skillId, input.after.projectId);
+      if (!previous || !current || JSON.stringify(current) !== JSON.stringify(input.after))
+        throw new BadRequestException('Skill changed since improvement application; compensation requires review');
+      if (input.before && (input.before.skillId !== input.after.skillId || input.before.projectId !== input.after.projectId))
+        throw new BadRequestException('Compensation snapshots belong to different skills');
+      if (!input.before) {
+        const installations = await manager.findBy(MarketplaceInstallationEntity, { artifactType: 'skill' });
+        const clones = await manager.countBy(SkillEntity, { clonedFromSkillId: input.after.skillId });
+        if (clones || installations.some((record) => record.target?.skillId === input.after.skillId))
+          throw new BadRequestException('Created skill acquired dependent resources; compensation requires review');
+        if (manager.connection.hasMetadata(ToolCallPermissionEntity)) await manager.delete(ToolCallPermissionEntity, { skillId: input.after.skillId as UUID });
+        await manager.delete(SkillFileEntity, { skill: { id: input.after.skillId } });
+        await manager.delete(SkillEntity, input.after.skillId);
+        await this.restoreCompensationBindings(manager, input.after.skillId, null);
+        return { result: undefined, next: null };
+      }
+      const before = input.before;
+      this.assertValidPackage(before.files);
+      await this.assertUniqueName(manager, before.projectId, before.name, before.skillId);
+      await manager.update(SkillEntity, before.skillId, {
+        name: before.name,
+        description: before.description,
+        promptTemplate: before.promptTemplate,
+        groupId: before.groupId,
+        installationOrigin: before.installationOrigin,
+      });
+      await manager.delete(SkillFileEntity, { skill: { id: before.skillId } });
+      await manager.save(
+        SkillFileEntity,
+        before.files.map((file) => manager.create(SkillFileEntity, { ...file, skill: { id: before.skillId } })),
+      );
+      await this.restoreCompensationBindings(manager, before.skillId, before.provenance);
+      const next = (await manager.findOneOrFail(SkillEntity, { where: { id: before.skillId }, relations: ['files', 'group'] })) as SkillWithFiles;
+      return { result: undefined, next };
+    });
+  }
+
+  private async restoreCompensationBindings(manager: EntityManager, skillId: string, provenance: string | null) {
+    const [table] = await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='skill_learning_sources'");
+    if (!table && provenance === null) return;
+    await manager.query('CREATE TABLE IF NOT EXISTS skill_learning_sources (skill_id TEXT PRIMARY KEY,payload TEXT NOT NULL)');
+    if (provenance === null) await manager.query('DELETE FROM skill_learning_sources WHERE skill_id=?', [skillId]);
+    else
+      await manager.query('INSERT INTO skill_learning_sources VALUES (?,?) ON CONFLICT(skill_id) DO UPDATE SET payload=excluded.payload', [
+        skillId,
+        provenance,
+      ]);
+  }
+
   async remove(id: string) {
     return this.change(id, async (manager, previous) => {
       const installations = await manager.findBy(MarketplaceInstallationEntity, { artifactType: 'skill', projectScope: 'personal' });
@@ -340,6 +480,7 @@ export class SkillMutationService {
   }
 
   private async cloneOnce(input: { sourceSkillId: string; targetProjectId: string; requestedName?: string }): Promise<SkillWithFiles> {
+    await assertSkillMemorySources(this.dataSource, input.sourceSkillId);
     return this.change(null, async (manager) => {
       const existing = (await manager.findOne(SkillEntity, {
         where: { originProjectId: input.targetProjectId, clonedFromSkillId: input.sourceSkillId },
@@ -368,6 +509,11 @@ export class SkillMutationService {
       );
       for (const file of source.files) {
         await manager.save(SkillFileEntity, manager.create(SkillFileEntity, { path: file.path, content: file.content, skill: { id: skill.id } }));
+      }
+      const [sourceTable] = await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='skill_learning_sources'");
+      if (sourceTable) {
+        const [bindings] = await manager.query('SELECT payload FROM skill_learning_sources WHERE skill_id=?', [source.id]);
+        if (bindings) await manager.query('INSERT INTO skill_learning_sources VALUES (?,?)', [skill.id, bindings.payload]);
       }
       const next = (await manager.findOneOrFail(SkillEntity, { where: { id: skill.id }, relations: ['files', 'group'] })) as SkillWithFiles;
       return { result: next, next };

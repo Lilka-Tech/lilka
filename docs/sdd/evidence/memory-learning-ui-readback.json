@@ -1,0 +1,91 @@
+{
+  "at": "2026-10-05T16:04:56.066769+00:00",
+  "isolated": true,
+  "browser": "Firefox headless",
+  "actions": [
+    "view file diff",
+    "validate skill package in real sandbox",
+    "apply via UI",
+    "reload",
+    "read persisted proposal and skill through real API"
+  ],
+  "checks": {
+    "improvementRouter.queryProposals": [
+      {
+        "id": "f11a8b05-b5e1-4972-ae36-f3abeeade6e4",
+        "targetType": "skill",
+        "targetId": null,
+        "projectId": "00eec507-db24-45f7-9cd0-f8ef16f24822",
+        "targetName": "UI fixture skill",
+        "title": "Synthetic skill package",
+        "rationale": "Verify a local package without running it during apply.",
+        "proposedChange": {
+          "learningPackage": true,
+          "name": "UI fixture skill",
+          "description": "Local CDS fixture",
+          "files": [
+            {
+              "path": "SKILL.md",
+              "content": "---\nname: local-cds-fixture\ndescription: Verify a synthetic CDS publication\n---\n\n# Local CDS\nUse verify in scripts/verify.sh to read back the publication before declaring success."
+            },
+            {
+              "path": "manifest.json",
+              "content": "{\"learning\":{\"version\":1,\"enabled\":true,\"domain\":\"CDS/DGO\",\"triggers\":[\"publish CDS\"],\"excludes\":[],\"priority\":0},\"scripts\":[{\"name\":\"verify\",\"description\":\"Read the fixture\",\"entrypoint\":\"scripts/verify.sh\",\"arguments\":[],\"outputs\":[\"result.txt\"],\"effects\":[\"read-local\",\"write-local\"],\"dependencies\":[],\"smoke\":{\"args\":[],\"inputFiles\":[{\"path\":\"input.txt\",\"content\":\"published\"}],\"expectedStdout\":\"published\",\"expectedFiles\":[{\"path\":\"result.txt\",\"content\":\"published\"}]}}]}"
+            },
+            {
+              "path": "scripts/verify.sh",
+              "content": "cat input.txt > result.txt; cat result.txt"
+            }
+          ]
+        },
+        "validationPlan": "Isolated subprocess stdout and readback.",
+        "riskAssessment": "Only synthetic local files.",
+        "status": "applied",
+        "source": "human",
+        "metadata": null,
+        "createdAt": "2026-10-05T15:54:51.000Z",
+        "updatedAt": "2026-10-05T16:01:30.000Z"
+      }
+    ],
+    "skillRouter.querySkills": [
+      {
+        "id": "f30d1a4d-cbea-45e2-9e76-2e9e48ec2a23",
+        "name": "UI fixture skill",
+        "description": "Local CDS fixture",
+        "files": [
+          {
+            "id": "2ee6584e-d99a-4ef9-9f93-d2933ed20014",
+            "path": "SKILL.md",
+            "content": "---\nname: local-cds-fixture\ndescription: Verify a synthetic CDS publication\n---\n\n# Local CDS\nUse verify in scripts/verify.sh to read back the publication before declaring success."
+          },
+          {
+            "id": "c5630888-f307-4531-9a52-bdc01b6d4774",
+            "path": "manifest.json",
+            "content": "{\"learning\":{\"version\":1,\"enabled\":true,\"domain\":\"CDS/DGO\",\"triggers\":[\"publish CDS\"],\"excludes\":[],\"priority\":0},\"scripts\":[{\"name\":\"verify\",\"description\":\"Read the fixture\",\"entrypoint\":\"scripts/verify.sh\",\"arguments\":[],\"outputs\":[\"result.txt\"],\"effects\":[\"read-local\",\"write-local\"],\"dependencies\":[],\"smoke\":{\"args\":[],\"inputFiles\":[{\"path\":\"input.txt\",\"content\":\"published\"}],\"expectedStdout\":\"published\",\"expectedFiles\":[{\"path\":\"result.txt\",\"content\":\"published\"}]}}]}"
+          },
+          {
+            "id": "cb05c8a5-5e43-43d0-bf20-9bac99aff4c0",
+            "path": "scripts/verify.sh",
+            "content": "cat input.txt > result.txt; cat result.txt"
+          }
+        ],
+        "installationOrigin": "local",
+        "groupId": null,
+        "group": null,
+        "originCapabilityId": null,
+        "originProjectId": "00eec507-db24-45f7-9cd0-f8ef16f24822",
+        "projectId": "00eec507-db24-45f7-9cd0-f8ef16f24822",
+        "scope": "project",
+        "editable": true,
+        "sourceType": "local",
+        "clonedFrom": null,
+        "fileCount": 3
+      }
+    ]
+  },
+  "limitations": [
+    "Server database is in-memory in this UI fixture; disk restart proven by separate integrated test",
+    "USER signal dismiss tested on previous synthetic fixture instance",
+    "Electron USER memory save/reload proven separately"
+  ]
+}

@@ -2,7 +2,11 @@ import { expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
+
+const questionAnswerLabel = `q1:${uiText('decisionFlow.sourceError')}`;
+const questionAnswerPort = 'q1:error';
 
 // Decision Card v2 (Phase G) — the authoring model is a SINGLE `decision` (the step) plus one
 // or more `terminal` end states. The toolbar exposes only "Add Decision" (disabled once one
@@ -66,7 +70,7 @@ async function renderEditor(
   };
   const input = async (name: string, value: string) => {
     const element = findByAria(root, name) as HTMLInputElement | HTMLSelectElement;
-    expect(element).toBeDefined();
+    expect(element).not.toBeNull();
     await act(async () => {
       if (element.tagName === 'SELECT') {
         element.value = value;
@@ -111,12 +115,13 @@ it('routes a decision answer to a terminal inline and reflects it as an edge (CS
     await click('Add End');
     const [decision, end] = graph().nodes;
     await selectNode('decision', decision.id);
-    // The default decision has a single noul question `q1`; route its "q1:match" answer to the terminal.
-    await input(`Destination for answer "q1:match" of ${decision.id}`, end.id);
-    const edge = graph().edges.find((item) => item.from === decision.id && item.port === 'q1:match');
+    // The default choice receives its actions at runtime; its provider-error
+    // answer is a static routable port in the authoring graph.
+    await input(`Destination for answer "${questionAnswerLabel}" of ${decision.id}`, end.id);
+    const edge = graph().edges.find((item) => item.from === decision.id && item.port === questionAnswerPort);
     expect(edge).toMatchObject({
       from: decision.id,
-      port: 'q1:match',
+      port: questionAnswerPort,
       to: end.id,
       enabled: true,
     });
@@ -128,9 +133,9 @@ it('removes a route by clearing the destination without altering the steps (CSOL
     await click('Add End');
     const [decision, end] = graph().nodes;
     await selectNode('decision', decision.id);
-    await input(`Destination for answer "q1:match" of ${decision.id}`, end.id);
+    await input(`Destination for answer "${questionAnswerLabel}" of ${decision.id}`, end.id);
     expect(graph().edges).toHaveLength(1);
-    await input(`Destination for answer "q1:match" of ${decision.id}`, '');
+    await input(`Destination for answer "${questionAnswerLabel}" of ${decision.id}`, '');
     expect(graph().edges).toEqual([]);
     expect(graph().nodes).toHaveLength(2);
   }));
@@ -142,10 +147,10 @@ it('redirects and disables a route without deleting it (CSOL-09/18)', async () =
     await click('Add End');
     const [decision, first, second] = graph().nodes;
     await selectNode('decision', decision.id);
-    await input(`Destination for answer "q1:match" of ${decision.id}`, first.id);
-    await input(`Destination for answer "q1:match" of ${decision.id}`, second.id);
+    await input(`Destination for answer "${questionAnswerLabel}" of ${decision.id}`, first.id);
+    await input(`Destination for answer "${questionAnswerLabel}" of ${decision.id}`, second.id);
     expect(graph().edges[0].to).toBe(second.id);
-    const checkbox = findByAria(root, `Enable route for answer "q1:match" of ${decision.id}`) as HTMLInputElement;
+    const checkbox = findByAria(root, `Enable route for answer "${questionAnswerLabel}" of ${decision.id}`) as HTMLInputElement;
     await act(async () => checkbox.click());
     expect(graph().edges[0]).toMatchObject({ enabled: false, to: second.id });
   }));
@@ -156,7 +161,7 @@ it('deletes a step and its connections (CSOL-03/09)', async () =>
     await click('Add End');
     const [decision, end] = graph().nodes;
     await selectNode('decision', decision.id);
-    await input(`Destination for answer "q1:match" of ${decision.id}`, end.id);
+    await input(`Destination for answer "${questionAnswerLabel}" of ${decision.id}`, end.id);
     // "Delete step" on the selected decision removes that node and the edge it owned.
     const deleteButton = [...root.querySelectorAll('button')].find((button) => button.getAttribute('aria-label') === 'Delete step');
     expect(deleteButton).toBeDefined();

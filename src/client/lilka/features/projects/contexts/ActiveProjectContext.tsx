@@ -76,7 +76,9 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
     return { projectId, project: { ...project, remoteId }, linkedAgents, linkedAgencies, remoteId, isShared };
   }, [agenciesByIdsQuery.data, agentsByIdsQuery.data, isShared, project, projectId, remoteId]);
 
-  const isProjectLoading = projectQuery.isLoading || syncStateQuery.isLoading;
+  // Sync metadata (remote id, share flag) loads in the background so the workspace
+  // shell can paint as soon as the project record resolves.
+  const isProjectLoading = projectQuery.isLoading;
   const isEntitiesLoading = (linkedAgentIds.length > 0 && agentsByIdsQuery.isLoading) || (linkedAgencyIds.length > 0 && agenciesByIdsQuery.isLoading);
 
   const value = useMemo(

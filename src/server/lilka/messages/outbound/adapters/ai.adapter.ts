@@ -12,6 +12,7 @@ import { traceSourceReference } from '@/server/lilka/execution-traces/domain/ser
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -45,7 +46,7 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import { MessageEntity } from '../../domain/entities/message.entity';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
-import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
+import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { GenerationMetrics } from '../../domain/services/generation-metrics';
@@ -194,7 +195,7 @@ export class AiAdapter implements AiContract {
       conversationId: params.conversationId,
       generationRunId: params.generationRunId,
       traceId: params.traceId,
-      userProfileId: params.userProfileId,
+      userProfileId: params.userProfileId ?? resolvePrivateMemoryPrincipal(userSettings),
       currentDepth: child?.depth ?? 0,
       maxDepth: maxChildDepth,
       ancestorDeniedEngines: child?.ancestorDeniedEngines,
@@ -211,6 +212,7 @@ export class AiAdapter implements AiContract {
       return child
         ? await child.buildTools()
         : ((await this.toolSetBuilderContract.buildToolSet(capabilities.toolPermissions, {
+            memoryPrincipal: executionContext.userProfileId,
             engineCapabilities: {
               engineKind: models[0]?.provider?.name?.toLowerCase().includes('local') ? 'fast-local' : 'traditional',
               supportsTools: models[0]?.supportsTools ?? false,
@@ -250,7 +252,18 @@ export class AiAdapter implements AiContract {
           })) as ToolSet);
     };
     const [promptContext, preBuiltTools, activeProject] = await Promise.all([
-      this.buildPromptContext(agent, resolvedCapabilities, params.agencyContext, params.memoryContext, params.conversationContext, params.sessionContext),
+      this.buildPromptContext(
+        agent,
+        resolvedCapabilities,
+        params.agencyContext,
+        params.memoryContext,
+        params.conversationContext,
+        params.sessionContext,
+        parsedPrompt
+          .filter((part) => part.type === 'text')
+          .map((part) => (part as { text: string }).text)
+          .join('\n'),
+      ),
       buildTools(resolvedCapabilities),
       this.resolveActiveProject(params.projectId),
     ]);
@@ -756,6 +769,7 @@ export class AiAdapter implements AiContract {
     memoryContext?: MemoryContextBundle,
     conversationContext?: string,
     sessionContext?: string,
+    taskText?: string,
   ): Promise<{ systemPrompt: string; instructionBlocks: InstructionBlock[] }> {
     const operational = [
       agent.toolExecutionMode === ToolExecutionMode.ASYNC ? BACKGROUND_PROCESS_SECTION : '',
@@ -766,7 +780,7 @@ export class AiAdapter implements AiContract {
       .join('\n\n');
     const skillBlocks: InstructionBlock[] =
       agent.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false })
+        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false, taskText })
         : [];
     const instructionBlocks: InstructionBlock[] = [
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),

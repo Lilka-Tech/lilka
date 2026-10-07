@@ -10,6 +10,45 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ToolSetBuilderAdapter', () => {
+  it('dispatches every native memory tool with server project/task/principal and discards model forgeries', async () => {
+    const adapter = createAdapter() as any;
+    const calls: any[] = [];
+    adapter.workspaceDispatcher.execute = async (name: string, args: any) => {
+      calls.push({ name, args });
+      return args;
+    };
+    const names = [
+      'memory_engine_read',
+      'memory_engine_create_draft',
+      'memory_engine_update_draft',
+      'memory_engine_evaluate',
+      'memory_engine_propose_activation',
+      'memory_list',
+      'memory_read',
+      'memory_search',
+      'memory_write',
+      'memory_delete',
+      'memory_move',
+    ];
+    const tools = await adapter.buildToolSet(
+      names.map((name) => ({ kind: ToolCallPermissionKind.TOOL, tool: { name, kind: 'builtin' } })),
+      {
+        projectId: 'trusted-project',
+        taskContext: { taskId: 'trusted-task', stepId: null, agencyId: null },
+        memoryPrincipal: 'account-A',
+        toolUseMode: AgentCapabilityMode.DIRECT,
+      },
+    );
+    for (const name of names)
+      await tools[name].execute(
+        { scopeType: 'project', __activeProjectId: 'forged', __activeTaskId: 'forged', __activeMemoryPrincipal: 'account-B' },
+        { toolCallId: name, messages: [] },
+      );
+    expect(calls).toHaveLength(11);
+    for (const call of calls)
+      expect(call.args).toMatchObject({ __activeProjectId: 'trusted-project', __activeTaskId: 'trusted-task', __activeMemoryPrincipal: 'account-A' });
+  });
+
   it('overwrites model-supplied task identity for reassessment publication', () => {
     const adapter = createAdapter() as any;
     expect(
@@ -42,6 +81,17 @@ describe('ToolSetBuilderAdapter', () => {
       parametersSchema: { type: 'object', properties: {} },
     });
     const workspaceToolNames = [
+      'memory_engine_read',
+      'memory_engine_create_draft',
+      'memory_engine_update_draft',
+      'memory_engine_evaluate',
+      'memory_engine_propose_activation',
+      'memory_list',
+      'memory_read',
+      'memory_search',
+      'memory_write',
+      'memory_delete',
+      'memory_move',
       'list_skills',
       'rename_current_conversation',
       'update_conversation_title',

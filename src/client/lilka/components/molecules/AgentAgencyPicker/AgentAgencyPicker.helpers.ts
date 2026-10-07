@@ -10,7 +10,7 @@ export interface PickerEntry {
   avatar: string;
 }
 
-export const GENERAL_ASSISTANT_AGENT_NAMES = ['Assistente Geral', 'Lilka', 'General Assistant'] as const;
+export const GENERAL_ASSISTANT_AGENT_NAMES = ['lilkagent', 'Assistente Geral', 'Lilka', 'General Assistant'] as const;
 export const TURBO_AGENT_NAMES = ['Turbo'] as const;
 
 const AGENT_GLYPHS = ['A', 'AI', 'L', 'LM', 'AG'];
@@ -74,6 +74,7 @@ export function isBuiltInChatAgent(agent: { name: string }): boolean {
 }
 
 export function displayChatAgentName(name: string | null | undefined): string {
-  if (!name) return 'Assistente Geral';
-  return GENERAL_ASSISTANT_AGENT_NAMES.some((candidate) => candidate.toLowerCase() === name.toLowerCase()) ? 'Assistente Geral' : name;
+  if (!name) return 'lilkagent';
+  if (name.toLowerCase() === 'lilkagent') return 'lilkagent';
+  return GENERAL_ASSISTANT_AGENT_NAMES.some((candidate) => candidate.toLowerCase() === name.toLowerCase()) ? 'lilkagent' : name;
 }

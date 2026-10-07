@@ -54,6 +54,9 @@ export function publicHistoryDeletion(operation: HistoryDeletionEntity) {
       errorCode: item.errorCode ?? null,
       absenceVerifiedAt: item.absenceVerifiedAt ?? null,
       reassessmentBatchId: item.reassessmentBatchId ?? null,
+      nativeCleanup: item.nativeCleanup
+        ? { state: item.nativeCleanup.state, coverage: item.nativeCleanup.coverage ?? null, verifiedAt: item.nativeCleanup.verifiedAt ?? null }
+        : null,
       sqlCleanup: item.sqlCleanup
         ? {
             state: item.sqlCleanup.state,

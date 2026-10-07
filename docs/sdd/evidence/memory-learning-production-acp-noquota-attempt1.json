@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "stage": "discovery",
+  "code": "ACP_DISCOVERY_FAILED",
+  "error": "ACP process failed to spawn for /Users/caleul/.bun/bin/bun"
+}

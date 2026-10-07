@@ -55,10 +55,29 @@ describe('ACP workspace direct tools', () => {
       args = input;
       return 'healthy';
     });
-    const result = await fixture.call('status', { __activeProjectId: 'foreign' });
+    expect((await fixture.call('status', { __activeProjectId: 'foreign' })).status).toBe(400);
+    expect(args).toBeUndefined();
+    const result = await fixture.call('status', {});
     expect(result.status).toBe(200);
     expect(result.body.result).toBe('healthy');
     expect(args.__activeProjectId).toBe('project-1');
+  });
+  it('rejects forged principal and binds legitimate calls to the originating server run context', async () => {
+    let args: any;
+    const fixture = await create(undefined, async (input) => {
+      args = input;
+      return 'ok';
+    });
+    fixture.bridge.setExecutionContext({ memoryPrincipal: 'account-A', taskId: 'task-A' });
+    expect((await fixture.call('status', { __activeMemoryPrincipal: 'account-B', __activeTaskId: 'task-B' })).status).toBe(400);
+    expect(args).toBeUndefined();
+    expect((await fixture.call('status', {})).status).toBe(200);
+    expect(args.__activeMemoryPrincipal).toBe('account-A');
+    expect(args.__activeTaskId).toBe('task-A');
+    fixture.bridge.setExecutionContext({ memoryPrincipal: 'account-B' });
+    expect((await fixture.call('status', { __activeMemoryPrincipal: 'account-A' })).status).toBe(400);
+    await fixture.call('status', {});
+    expect(args.__activeMemoryPrincipal).toBe('account-B');
   });
   it('rejects tools outside the permission inventory', async () => {
     let effects = 0;

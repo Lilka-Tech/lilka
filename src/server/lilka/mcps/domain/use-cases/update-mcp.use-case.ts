@@ -4,9 +4,9 @@ import type { DeepPartial } from 'typeorm';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
-import { McpActionSurfaceExpansionListSchema } from '../schemas/mcp-action-surface-expansion.schema';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
+import { McpActionSurfaceExpansionListSchema } from '../schemas/mcp-action-surface-expansion.schema';
 import { McpLifecycleCoordinator } from '../services/mcp-lifecycle-coordinator.service';
 import { McpSecurityPolicyService } from '../services/mcp-security-policy.service';
 
@@ -32,8 +32,7 @@ export class UpdateMcpUseCase {
       if (data.actionSurfaceExpansion !== undefined) {
         data = {
           ...data,
-          actionSurfaceExpansion:
-            data.actionSurfaceExpansion === null ? null : McpActionSurfaceExpansionListSchema.parse(data.actionSurfaceExpansion),
+          actionSurfaceExpansion: data.actionSurfaceExpansion === null ? null : McpActionSurfaceExpansionListSchema.parse(data.actionSurfaceExpansion),
         };
       }
       if (data.name !== undefined) {

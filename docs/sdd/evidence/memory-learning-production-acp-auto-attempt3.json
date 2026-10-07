@@ -1,0 +1,7 @@
+{
+  "passed": false,
+  "error": "Error",
+  "errorCode": "ACP task tool authorization unavailable",
+  "productionDispatcher": true,
+  "productionAcpAdapter": true
+}

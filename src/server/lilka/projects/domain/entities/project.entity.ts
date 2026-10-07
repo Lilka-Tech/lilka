@@ -96,7 +96,7 @@ export class ProjectEntity {
   @Column({ default: false })
   useRtk!: boolean;
 
-  /** Injeta memória operacional (ai-memory) no contexto dos agentes de chat do projeto. */
+  /** Injeta memory.md do projeto no contexto das conversas. */
   @Column({ default: true })
   injectMemoryContext!: boolean;
 

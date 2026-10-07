@@ -2,7 +2,7 @@ import { expect, it } from 'bun:test';
 import type { ActionSurfaceRuntime } from '@/server/lilka/messages/domain/action-surface/action-surface-runtime';
 import { AcpActionSurfaceSession } from '@/server/lilka/messages/outbound/adapters/acp-action-surface-session';
 
-it('rejects concurrent choice effects and stops advertising after the step budget', async () => {
+it('rejects concurrent choice effects and refreshes the surface after a choice', async () => {
   let release!: () => void;
   let effects = 0;
   const waiting = new Promise<void>((resolve) => {
@@ -17,7 +17,7 @@ it('rejects concurrent choice effects and stops advertising after the step budge
       return { success: true };
     },
   } as unknown as ActionSurfaceRuntime;
-  const session = new AcpActionSurfaceSession(runtime, undefined, 1);
+  const session = new AcpActionSurfaceSession(runtime);
   await session.tools();
   const first = session.submit('choice', { choice: 'run' });
   await Promise.resolve();
@@ -25,8 +25,7 @@ it('rejects concurrent choice effects and stops advertising after the step budge
   release();
   await first;
   expect(effects).toBe(1);
-  expect(await session.tools()).toEqual([]);
-  await expect(session.submit('choice', { choice: 'run' })).rejects.toThrow('ACTION_STEP_LIMIT');
+  expect((await session.tools()).map((tool) => tool.name)).toEqual(['choice']);
 });
 
 it('does not advertise an empty enum when no authorized action is available', async () => {

@@ -4,7 +4,6 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
-import { Stagger } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu';
 import type { ChatAction } from '@/client/lilka/features/chat/components/ChatActionsMenu';
@@ -41,6 +40,8 @@ export interface ChatSidebarProps {
   groupByAgent?: boolean;
   header?: ReactNode;
   archived?: boolean;
+  /** First fetch with no cached rows — show skeleton instead of an empty list or staggered pop-in. */
+  isLoadingInitial?: boolean;
 }
 
 type TargetIdentityMap = Map<string, { name: string }>;
@@ -108,6 +109,24 @@ const railFooterStyle: CSSProperties = {
   gap: 8,
   background: 'var(--lk-bg-2)',
 };
+
+const conversationSkeletonRowStyle: CSSProperties = {
+  height: 34,
+  borderRadius: 'var(--lk-r-md)',
+  background: 'linear-gradient(90deg, var(--lk-bg-3) 0%, var(--lk-border) 50%, var(--lk-bg-3) 100%)',
+  backgroundSize: '200% 100%',
+  animation: 'lk-streaming-shimmer 1.2s ease-in-out infinite',
+};
+
+function ConversationListSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div aria-busy="true" aria-label={uiText('ui.loading.efa64f')} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} style={{ ...conversationSkeletonRowStyle, width: index % 3 === 0 ? '88%' : '100%' }} />
+      ))}
+    </div>
+  );
+}
 
 function bucketConversations(conversations: ConversationListItemResponse[]): ConversationSection[] {
   const sections = new Map<string, ConversationSection>();
@@ -403,6 +422,7 @@ function ChatSidebarPanel({
   groupByAgent = false,
   header,
   archived = false,
+  isLoadingInitial = false,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
   const rail = useSidebarRail();
@@ -421,7 +441,9 @@ function ChatSidebarPanel({
     <>
       {header ? <div style={{ flexShrink: 0 }}>{header}</div> : null}
       <div className="lk-chat-sidebar-list" style={rail ? railListStyle : listStyle} aria-live="polite">
-        {sections.map((section, sectionIndex) => (
+        {isLoadingInitial && !rail ? <ConversationListSkeleton /> : null}
+        {!isLoadingInitial &&
+          sections.map((section, sectionIndex) => (
           <section key={section.key} aria-label={section.label}>
             {!rail && (
               <div
@@ -443,25 +465,23 @@ function ChatSidebarPanel({
                 listStyle: 'none',
               }}
             >
-              <Stagger>
-                {section.items.map((conversation) => (
-                  <ConversationRow
-                    key={conversation.id}
-                    conversation={conversation}
-                    generating={generatingConversationIds.has(conversation.id)}
-                    unread={unreadConversationIds.has(conversation.id)}
-                    activeId={activeId}
-                    activeConversationMenu={activeConversationMenu}
-                    onSelect={onSelect}
-                    onConversationAction={onConversationAction}
-                    rail={rail}
-                  />
-                ))}
-              </Stagger>
+              {section.items.map((conversation) => (
+                <ConversationRow
+                  key={conversation.id}
+                  conversation={conversation}
+                  generating={generatingConversationIds.has(conversation.id)}
+                  unread={unreadConversationIds.has(conversation.id)}
+                  activeId={activeId}
+                  activeConversationMenu={activeConversationMenu}
+                  onSelect={onSelect}
+                  onConversationAction={onConversationAction}
+                  rail={rail}
+                />
+              ))}
             </ul>
           </section>
         ))}
-        {sections.length === 0 && !rail && (
+        {!isLoadingInitial && sections.length === 0 && !rail && (
           <EmptyState
             icon="Chat"
             density="inline"

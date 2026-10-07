@@ -3,6 +3,7 @@ import { jsonSchema } from '@ai-sdk/provider-utils';
 import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
 import type { ChoiceRequest } from '@/server/lilka/messages/outbound/adapters/typesafe-choice.codec';
+import { chooseSurfaceResult, chooseSurfaceStep } from './system-one-choice.harness';
 
 const drain = async (stream: ReturnType<SystemOneEngineAdapter['run']>) => {
   const chunks = [];
@@ -36,19 +37,9 @@ describe('Shipped System 1 Action Surface preset', () => {
         }),
         choice: async (request) => {
           requests.push(request);
-          return {
-            answers: {
-              next_action: {
-                type: 'choice',
-                choice:
-                  requests.length === 1
-                    ? 'tools:search'
-                    : requests.length === 2
-                      ? 'tools:execute:weather:1'
-                      : Object.keys(request.questions.next_action!.criteria).find((id) => id.startsWith('result:'))!,
-              },
-            },
-          };
+          if (requests.length === 1) return chooseSurfaceStep(request, 'tools:search');
+          if (requests.length === 2) return chooseSurfaceStep(request, 'tools:execute:weather:1');
+          return chooseSurfaceResult(request);
         },
       }),
     );
@@ -65,13 +56,14 @@ describe('Shipped System 1 Action Surface preset', () => {
         userMessages: ['Help'],
         defaultResponses: [{ id: 'ready', label: 'Ready', text: 'Exact default' }],
         resolveTools: async () => ({}),
-        choice: async () => ({ answers: { next_action: { type: 'choice', choice: 'default:ready' } } }),
+        choice: async (request) => chooseSurfaceStep(request, 'default:ready'),
       }),
     );
     expect(result.text).toBe('Exact default');
   });
   it('retries discovery after execution errors, retaining the error observation', async () => {
     let calls = 0;
+    const sequence = ['tools:search', 'tools:execute:status', 'blocked'];
     const { result, chunks } = await drain(
       new SystemOneEngineAdapter().run({
         model: 'jev',
@@ -87,7 +79,7 @@ describe('Shipped System 1 Action Surface preset', () => {
             },
           },
         }),
-        choice: async () => ({ answers: { next_action: { type: 'choice', choice: ['tools:search', 'tools:execute:status', 'blocked'][calls++] } } }),
+        choice: async (request) => chooseSurfaceStep(request, sequence[calls++]!),
       }),
     );
     expect(result.finishReason).toBe('blocked');
@@ -104,7 +96,7 @@ describe('Shipped System 1 Action Surface preset', () => {
         userMessages: ['Status'],
         defaultResponses: [],
         resolveTools: async () => ({ status: { inputSchema: jsonSchema({ type: 'object', properties: {} }), execute: () => 'ok' } }),
-        choice: async () => ({ answers: { next_action: { type: 'choice', choice: 'tools:search' } } }),
+        choice: async (request) => chooseSurfaceStep(request, 'tools:search'),
       }),
     );
     expect(result.finishReason).toBe('provider_call_limit');

@@ -34,6 +34,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
 import { type CodeExplorerGridBreadcrumb, CodeExplorerGridView } from './CodeExplorerGridView';
+import { CodeExplorerTreeSkeleton } from './CodeExplorerLoadingSkeleton';
 
 const asideStyle: CSSProperties = {
   flex: 1,
@@ -750,9 +751,7 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
           aria-label={uiText('code.file.tree.918cc2')}
           onContextMenu={openRootContextMenu}
         >
-          {isTreeLoading && visibleRootNodes.length === 0 && projectRootStatus === 'ready' && (
-            <InlineStatus compact>{uiText('code.loading.project.files.9b8d15')}</InlineStatus>
-          )}
+          {isTreeLoading && visibleRootNodes.length === 0 && projectRootStatus === 'ready' && <CodeExplorerTreeSkeleton />}
           {!isTreeLoading && projectRootStatus === 'ready' && visibleRootNodes.length === 0 ? (
             <EmptyState
               icon="Folder"

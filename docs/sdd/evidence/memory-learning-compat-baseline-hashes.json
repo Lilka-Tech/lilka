@@ -1,0 +1,36 @@
+{
+  "baselineHead": "7b743c3f4",
+  "verifiedBeforeEdits": true,
+  "rows": [
+    {
+      "path": "test/unit/client/lilka/DecisionGraphEditor.test.tsx",
+      "baselineSha256": "17c0e417a5dd118ad6e8cac184bd6eee38e1bce88efff875465f9912c12863b6",
+      "source": "HEAD-clean-file"
+    },
+    {
+      "path": "test/unit/client/lilka/DecisionGraphValidation.test.tsx",
+      "baselineSha256": "850ffe28b7274ec23bcab32f38b719cfde317c6f09d3950cf58ff7ddd67c6d3f",
+      "source": "HEAD-clean-file"
+    },
+    {
+      "path": "test/unit/client/lilka/NewAgentDecisionPreset.test.tsx",
+      "baselineSha256": "6380279e15d17e69874a9aea5ca0634deb462028bdf20a44d2a231b13629bd93",
+      "source": "HEAD-clean-file"
+    },
+    {
+      "path": "test/unit/client/lilka/features/action-surface.dom.test.tsx",
+      "baselineSha256": "23b51e56ad0b9d139598806ab15900b361d4e24c1bb3053e2af65a854167b3ce",
+      "source": "captured-dirty-baseline"
+    },
+    {
+      "path": "test/e2e/lilka/plugins.e2e.test.ts",
+      "baselineSha256": "5370e4da5abb57791494f0a44c72c02d417985bd5d68d48b6a36ead4c0877c72",
+      "source": "HEAD-clean-file"
+    },
+    {
+      "path": "src/client/lilka/features/workshop/editors/agents/DecisionGraphEditor.tsx",
+      "baselineSha256": "44d9ea73da0b285521ae34a8d4f70ef7fa0ecbe74cb44ba43fbf0533b9fcb992",
+      "source": "HEAD-clean-file"
+    }
+  ]
+}

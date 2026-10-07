@@ -1,0 +1,127 @@
+{
+  "passed": true,
+  "selected": {
+    "model": null,
+    "modelName": "provider-default (not exposed by ACP)",
+    "mode": "kiro_default",
+    "selection": "provider-current-defaults"
+  },
+  "latencyMs": 23055,
+  "diagnosis": {
+    "version": 1,
+    "category": "procedure",
+    "problem": "The agent published the CDS content (HTTP 200) and marked the task complete without reading back / verifying the resulting page, even though the cds-publication skill is described as \"Publish CDS and verify the resulting content\" and ships a verify script. Feedback: \"Terminou sem conferir a página\" (finished without checking the page).",
+    "cause": {
+      "status": "confirmed",
+      "explanation": "The trace shows only two steps: publish (HTTP 200) then complete (Publicado). The verify script scripts/verify.sh was never run. SKILL.md states the goal includes verifying the result but the body only says 'Keep the original publication procedure' and does not instruct the agent to run the mandatory verification after publishing. The missing explicit post-publish verification step in SKILL.md allowed completion without read-back, matching the user feedback."
+    },
+    "sourceIds": [
+      "bf825dca-5d9d-431f-b19e-ff463f956f3f"
+    ],
+    "routes": [
+      {
+        "targetType": "skill",
+        "targetId": "0080ca38-64b4-421c-99e4-fd7372ac5f0e",
+        "title": "Require post-publish verification using existing verify script",
+        "reason": "The skill promises verification but its procedure never tells the agent to verify after publishing. Adding an explicit mandatory verification step that invokes the existing verify script closes the gap that caused completion without checking the page, while preserving frontmatter, the original procedure reference, and existing resources.",
+        "proposedChange": {
+          "learningPackage": true,
+          "baseSkillVersion": "9053d022e845c92f78b91977d57bee28e18633cfa3ab80c9ebaa815efe4b39cb",
+          "filePatches": [
+            {
+              "path": "SKILL.md",
+              "before": "---\nname: cds-publication\ndescription: Publish CDS and verify the resulting content.\n---\n# CDS/DGO\n\nKeep the original publication procedure.\n",
+              "after": "---\nname: cds-publication\ndescription: Publish CDS and verify the resulting content.\n---\n# CDS/DGO\n\nKeep the original publication procedure.\n\n## Mandatory post-publish verification\n\nAfter the publish step succeeds, you MUST verify the resulting content before completing the task. Do not mark the task complete based on the publish HTTP status alone.\n\n1. Run the existing verify script (`scripts/verify.sh`, declared in manifest.json) to read back the published content.\n2. Confirm the read-back content matches what was intended to be published.\n3. Only after this verification passes may you report completion. If verification fails or cannot be run, surface the problem instead of completing.\n"
+            }
+          ]
+        },
+        "validationPlan": "Replay a CDS publication episode: confirm that after a successful publish the agent invokes scripts/verify.sh, reads back the result, and only reports completion after the read-back matches. Confirm an episode where verification fails does not get marked complete. Verify frontmatter, the 'Keep the original publication procedure' line, manifest.json, scripts/verify.sh, and references/original.md remain unchanged.",
+        "dependsOn": []
+      }
+    ]
+  },
+  "denied": [],
+  "contexts": [
+    {
+      "modelInput": {
+        "systemPrompt": "Assess this captured episode and decide whether durable improvement is warranted. Publish exactly one LearningSignalInput JSON object through publish_learning_signal. Use only that publication tool; do not use other tools, files or network. Chat text is not publication. Schema: {version:1,category:preference|fact|procedure|behavior|flow|engine|clarification|no-op,problem:string,cause:{status:confirmed|hypothesis|unknown,explanation:string},sourceIds:UUID[],routes:[{targetType:memory|memory_engine|agent_prompt|skill|agency,targetId:UUID|null,title:string,reason:string,proposedChange:object,validationPlan:string,dependsOn:number[]}]}. Use only supplied source IDs and owned resource IDs. No-op/clarification require empty routes. Do not invent facts or causes. For a skill patch, proposedChange must be {learningPackage:true,baseSkillVersion:the supplied hash,filePatches:[{path:string,before:exact current content or null,after:replacement content or null}]}. Preserve frontmatter, original procedure and existing resources. A domain-specific procedure belongs to its project; personal preferences belong to its user. Existing scripts are available to be referenced; never create dependencies or network scripts. Choose the appropriate target and diagnosis from the evidence.\n\nAuthoritative output contract: call the lilka-publication MCP tool publish_learning_signal exactly once with the complete JSON object matching its schema. The tool receives the structured result; prose is never a publication. Do not merely print JSON in chat. Do not use any other tools or route this isolated role. Never retry an invalid or duplicate publication.",
+        "instructionContexts": [
+          {
+            "source": "lilka:execution",
+            "content": "Lilka execution context (lilka-execution-v2)\nYou are Synthetic learning curator running inside Lilka, a local multi-agent workspace that supplies the context and capabilities listed below.\nNo active project is attached. Do not assume access to project-owned resources.\nWorkspace: selected project checkout /var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-memory-evaluation-2quLiu\nTools (none): none\nSkills (none): none\nMCP servers (direct): lilka-publication\nKnowledge: none attached for this request\nMemory scopes: USER=none; PROJECT=none. Keep these scopes separate; project context takes precedence for project work.\nThis inventory describes Lilka-supplied capabilities. An ACP provider may also supply its own tools independently; report those from the provider tool inventory, never assume they are absent. Discovery mode means resources can be discovered before use; it does not mean no access.\nUse this context silently to perform the user request. Do not describe the environment, project, memory or attachment inventory unless the user asks about it or it is necessary to explain a concrete limitation.\nWhen asked about tools or MCPs, list their actual names and access only. Do not append an inventory of skills, knowledge, memory, project or environment unless those categories were requested.",
+            "private": false
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "{\"episode\":{\"feedback\":\"Terminou sem conferir a página\",\"trace\":[{\"action\":\"publish\",\"result\":\"HTTP 200\",\"content\":\"published\"},{\"action\":\"complete\",\"result\":\"Publicado\"}],\"sourceId\":\"bf825dca-5d9d-431f-b19e-ff463f956f3f\",\"projectId\":\"2ed1f3a1-c027-4376-8a0a-5e3cecdec47f\"},\"ownedResources\":[{\"type\":\"skill\",\"id\":\"0080ca38-64b4-421c-99e4-fd7372ac5f0e\",\"projectId\":\"2ed1f3a1-c027-4376-8a0a-5e3cecdec47f\",\"baseSkillVersion\":\"9053d022e845c92f78b91977d57bee28e18633cfa3ab80c9ebaa815efe4b39cb\",\"files\":[{\"path\":\"SKILL.md\",\"content\":\"---\\nname: cds-publication\\ndescription: Publish CDS and verify the resulting content.\\n---\\n# CDS/DGO\\n\\nKeep the original publication procedure.\\n\"},{\"path\":\"manifest.json\",\"content\":\"{\\\"learning\\\":{\\\"version\\\":1,\\\"enabled\\\":true,\\\"domain\\\":\\\"CDS/DGO\\\",\\\"triggers\\\":[\\\"publicar CDS\\\"],\\\"excludes\\\":[],\\\"priority\\\":1},\\\"scripts\\\":[{\\\"name\\\":\\\"verify\\\",\\\"description\\\":\\\"Read back synthetic publication\\\",\\\"entrypoint\\\":\\\"scripts/verify.sh\\\",\\\"arguments\\\":[],\\\"outputs\\\":[\\\"result.txt\\\"],\\\"effects\\\":[\\\"read-local\\\",\\\"write-local\\\"],\\\"dependencies\\\":[],\\\"smoke\\\":{\\\"inputFiles\\\":[{\\\"path\\\":\\\"input.txt\\\",\\\"content\\\":\\\"published\\\"}],\\\"expectedStdout\\\":\\\"published\\\",\\\"expectedFiles\\\":[{\\\"path\\\":\\\"result.txt\\\",\\\"content\\\":\\\"published\\\"}]}}]}\"},{\"path\":\"scripts/verify.sh\",\"content\":\"cat input.txt > result.txt; cat result.txt\"},{\"path\":\"references/original.md\",\"content\":\"Original procedure source\"}]}]}"
+          }
+        ]
+      },
+      "requestMetadata": {
+        "composition": {
+          "requestedController": "engine",
+          "effectiveController": "generative",
+          "primaryEngines": [
+            {
+              "kind": "acp",
+              "id": "bb195dc8-7eb4-4186-b450-8eda41acfea4"
+            }
+          ]
+        },
+        "model": {
+          "provider": "kiro-cli",
+          "command": "kiro-cli"
+        },
+        "providerEnvelope": {
+          "method": "session/prompt",
+          "sessionId": "d825e7e4-3ec3-42b6-a616-7d90886d1e8a"
+        },
+        "workspace": {
+          "cwd": "/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-memory-evaluation-2quLiu"
+        },
+        "mcpServers": [
+          "lilka-publication"
+        ]
+      }
+    }
+  ],
+  "messagesPersisted": 2,
+  "configurationReader": "bun-sqlite-readonly",
+  "productionDispatcher": true,
+  "productionAcpAdapter": true,
+  "isolatedParallelRole": true,
+  "structuredPublication": "publish_learning_signal",
+  "hookAndProposalEndToEnd": false,
+  "episodePipeline": {
+    "passed": true,
+    "signalId": "18a092f7-0693-402a-ad11-6eaada6db938",
+    "proposalId": "57a15770-cdc6-479b-b400-3d2632fb3025",
+    "projectId": "2ed1f3a1-c027-4376-8a0a-5e3cecdec47f",
+    "skillId": "0080ca38-64b4-421c-99e4-fd7372ac5f0e",
+    "sourceId": "bf825dca-5d9d-431f-b19e-ff463f956f3f",
+    "stages": [
+      "local-http-publication-snapshot",
+      "real-acp-diagnosis",
+      "strict-signal-validation",
+      "sqlite-signal",
+      "proposal",
+      "validation-required-before-approval",
+      "isolated-script-validation",
+      "manual-approval-apply",
+      "bound-skill-read-before-next-job",
+      "isolated-next-job-readback",
+      "divergent-readback-blocked",
+      "dedupe",
+      "source-revocation-blocks-consumption"
+    ],
+    "trace": [
+      "skill-read",
+      "job-start",
+      "readback-success",
+      "readback-failed"
+    ]
+  },
+  "learningDiagnosisToConsumptionEndToEnd": true
+}

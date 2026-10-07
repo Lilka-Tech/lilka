@@ -1,8 +1,8 @@
 import { AcpOrchestrationActionProvider } from './acp-orchestration-action-provider';
+import type { ActionSurfacePluginDescriptor } from './action-surface-plugin.types';
 import { CapabilityActionProvider } from './capability-action-provider';
 import { FilesystemActionProvider } from './filesystem-action-provider';
 import { McpActionProvider } from './mcp-action-provider';
-import type { ActionSurfacePluginDescriptor } from './action-surface-plugin.types';
 import { SkillsActionProvider } from './skills-action-provider';
 
 type PluginRegistry = { register(descriptor: ActionSurfacePluginDescriptor): void };

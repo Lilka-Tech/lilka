@@ -170,3 +170,37 @@ describe('AiAdapter System 2 direct capabilities', () => {
     await expect(execute(adapterFixture(provider.model).adapter)).rejects.toThrow('Provider unavailable');
   });
 });
+
+describe('learned domain skill before SDK work', () => {
+  it('reads the matching procedure into the actual model request before streaming', async () => {
+    const fixture = modelFixture();
+    const { adapter, resolver } = adapterFixture(fixture.model);
+    resolver.resolve = async () => ({
+      toolPermissions: [],
+      mcpIds: [],
+      skills: [
+        {
+          id: 'cds-skill',
+          name: 'CDS publication',
+          description: 'Project publication procedure',
+          files: [
+            {
+              path: 'manifest.json',
+              content: JSON.stringify({
+                learning: { version: 1, enabled: true, domain: 'CDS/DGO', triggers: ['publicar CDS'], excludes: ['só explicar'], priority: 1 },
+              }),
+            },
+            { path: 'SKILL.md', content: 'Verify the published page before reporting success. This skill was read before model execution.' },
+          ],
+        },
+      ] as never,
+    });
+    await execute(adapter, {
+      agent: { ...base.agent, skillUseMode: AgentCapabilityMode.DIRECT, injectSkillMarkdown: false },
+      parsedPrompt: [{ type: 'text', text: 'Quero publicar CDS' }],
+    });
+    expect(fixture.requests.length).toBeGreaterThan(0);
+    expect(JSON.stringify(fixture.requests[0].prompt)).toContain('Verify the published page before reporting success.');
+    expect(JSON.stringify(fixture.requests[0].prompt)).toContain('Selected and read before execution: domain=CDS/DGO');
+  });
+});

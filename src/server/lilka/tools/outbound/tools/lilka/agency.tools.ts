@@ -6,6 +6,7 @@ import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/de
 import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
+import { agencyImprovementVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { registerTools } from '../register-tool';
@@ -39,7 +40,7 @@ export class AgencyTools {
         parametersSchema: { type: 'object', properties: {} },
         execute: async () => {
           const agencies = await this.queryAgenciesUseCase.execute();
-          return agencies.map((agency) => this.workspaceMappers.mapAgencySummary(agency));
+          return agencies.map((agency) => ({ ...this.workspaceMappers.mapAgencySummary(agency), expectedVersion: agencyImprovementVersion(agency) }));
         },
       },
       {

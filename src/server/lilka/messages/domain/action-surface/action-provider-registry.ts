@@ -2,14 +2,14 @@ import type { McpExpansionBinding } from '@/server/lilka/mcps/domain/schemas/mcp
 import type { ActionSurfaceExtensionBinding } from '@/server/lilka/plugins/domain/action-surface/action-surface-extension.types';
 import type { DeclarativeManifest } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
 import { extensionProviderId } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
-import type { AcpOrchestrationSession } from '../../outbound/adapters/acp-orchestration.types';
+import type { AcpOrchestrationSession } from './acp-orchestration.types';
 import type { ActionProvider } from './action-provider';
+import type { ActionProviderFactory } from './action-surface-plugin.types';
+import { ActionSurfaceRuntime, type ActionSurfaceRuntimeOptions } from './action-surface-runtime';
 import { DeclarativeActionSurfaceProvider } from './declarative-action-surface.provider';
-import { SandboxActionSurfaceProvider } from './sandbox-action-surface.provider';
 import { McpExpansionActionProvider } from './mcp-expansion-action-provider';
 import { mcpExpansionProviderId } from './mcp-expansion-materialize';
-import { ActionSurfaceRuntime, type ActionSurfaceRuntimeOptions } from './action-surface-runtime';
-import type { ActionProviderFactory } from './action-surface-plugin.types';
+import { SandboxActionSurfaceProvider } from './sandbox-action-surface.provider';
 
 export type ActionSurfaceCompositionOptions = Omit<ActionSurfaceRuntimeOptions, 'providers'> & {
   providers?: ActionProvider[];
@@ -20,24 +20,13 @@ export type ActionSurfaceCompositionOptions = Omit<ActionSurfaceRuntimeOptions, 
 };
 export type { ActionProviderFactory };
 
-/** Explicit composition registry. The decision runtime knows only ActionProvider. */
-export class ActionProviderRegistry {
-  private readonly factories = new Map<string, ActionProviderFactory>();
-  register(id: string, factory: ActionProviderFactory): this {
-    if (this.factories.has(id)) throw new Error(`Action provider already registered: ${id}`);
-    this.factories.set(id, factory);
-    return this;
-  }
-  create(options: ActionSurfaceCompositionOptions): ActionProvider[] {
-    return [...this.factories.values()].flatMap((factory) => {
-      const provider = factory(options);
-      return provider ? [provider] : [];
-    });
-  }
-}
+import { ActionProviderRegistry } from './action-provider-registry-core';
+
+export { ActionProviderRegistry } from './action-provider-registry-core';
 
 export function builtinActionProviderRegistry(): ActionProviderRegistry {
-  const { getGlobalActionSurfacePluginRegistry } = require('./action-surface-plugin-registry.global') as typeof import('./action-surface-plugin-registry.global');
+  const { getGlobalActionSurfacePluginRegistry } =
+    require('./action-surface-plugin-registry.global') as typeof import('./action-surface-plugin-registry.global');
   return getGlobalActionSurfacePluginRegistry().createRegistry();
 }
 
@@ -90,10 +79,7 @@ export function registerMcpExpansionActionSurfacePlugins(registry: ActionProvide
   }
 }
 
-export function createActionSurfaceRuntime(
-  options: ActionSurfaceCompositionOptions,
-  registry = builtinActionProviderRegistry(),
-): ActionSurfaceRuntime {
+export function createActionSurfaceRuntime(options: ActionSurfaceCompositionOptions, registry = builtinActionProviderRegistry()): ActionSurfaceRuntime {
   const extensionBindings = normalizeExtensionBindings(options);
   const providers = [
     ...(options.providers ?? registry.create(options)),

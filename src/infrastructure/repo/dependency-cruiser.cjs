@@ -123,7 +123,12 @@ module.exports = {
           '^src/client/lilka/features/console/ConsolePage\\.tsx$',
         ],
       },
-      to: { circular: true },
+      to: {
+        circular: true,
+        // Match only cycles whose every edge exists at runtime during module loading.
+        // This implements the documented type-only and lazy-import boundary above.
+        viaOnly: { dependencyTypesNot: ['type-only', 'dynamic-import'] },
+      },
     },
   ],
   options: {

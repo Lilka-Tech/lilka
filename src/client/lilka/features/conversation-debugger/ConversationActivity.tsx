@@ -1,6 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { type CSSProperties, useMemo, useRef } from 'react';
 import type { TaskExecutionMessageLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AgentActivityTimeline, mergeTraceDetails } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -34,24 +32,11 @@ export function activityRunsRefetchInterval(live: boolean, hasRunningExecution: 
 
 export function ConversationActivity({ projectId, conversationId, messages = [], live = false, overlay = false, onClose }: ConversationActivityProps) {
   const panelRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!overlay) return;
-    let previousFocus: HTMLElement | null = null;
-    const frame = requestAnimationFrame(() => {
-      previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      panelRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${uiText('conversation-debugger.close.activity.1b57ed')}"]`)?.focus();
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      if (previousFocus?.isConnected) previousFocus.focus();
-    };
-  }, [overlay]);
   const runsQuery = trpc.executionTraceRouter.listExecutionRuns.useQuery(
     { projectId, conversationId, limit: 50 },
     { refetchInterval: (query) => activityRunsRefetchInterval(live, query.state.data?.runs.some((run) => run.status === 'running') === true) },
   );
   const runs = runsQuery.data?.runs ?? [];
-  const hasRunningExecution = live || runs.some((run) => run.status === 'running');
   const traceQueries = trpc.useQueries((t) =>
     runs.map((run) =>
       t.executionTraceRouter.queryExecutionTrace({ projectId, traceId: run.id }, { refetchInterval: run.status === 'running' ? 1_000 : false }),
@@ -94,17 +79,6 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
         }
       }}
     >
-      <header style={headerStyle}>
-        <Icon name="Activity" size="sm" />
-        <strong style={{ fontSize: 13 }}>{uiText('components.activity.c1076f')}</strong>
-        {hasRunningExecution && <span style={liveBadgeStyle}>{uiText('components.live.baec5d')}</span>}
-        <span style={{ flex: 1 }} />
-        {onClose && (
-          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('conversation-debugger.close.activity.1b57ed')} onClick={onClose}>
-            <Icon name="X" size="sm" />
-          </Button>
-        )}
-      </header>
       <div style={bodyStyle}>
         {isLoading && <div style={stateStyle}>{uiText('conversation-debugger.loading.agent.activity.d573b2')}</div>}
         {runsQuery.isError && (
@@ -134,6 +108,7 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
             scopeTitle={uiText('chat.conversation.b70a33')}
             scopeSubtitle={uiText('conversation-debugger.agent.activity.in.this.conversation.e94a63')}
             grouped={false}
+            showToolbar={false}
           />
         )}
       </div>
@@ -152,22 +127,11 @@ const rootStyle: CSSProperties = {
   background: 'var(--lk-bg)',
 };
 const overlayRootStyle: CSSProperties = { border: 0, borderRadius: 0 };
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  minHeight: 42,
-  padding: '6px 9px 6px 12px',
-  borderBottom: '1px solid var(--lk-border)',
-  flexShrink: 0,
+const bodyStyle: CSSProperties = {
+  minHeight: 0,
+  flex: 1,
+  overflow: 'auto',
+  padding: '16px clamp(12px, 3vw, 28px)',
 };
-const bodyStyle: CSSProperties = { minHeight: 0, flex: 1, overflow: 'auto', padding: 10 };
-const liveBadgeStyle: CSSProperties = {
-  fontSize: 10.5,
-  fontWeight: 600,
-  letterSpacing: '0.04em',
-  textTransform: 'uppercase',
-  color: 'var(--lk-ok)',
-};
-const stateStyle: CSSProperties = { padding: 16, color: 'var(--lk-fg-2)', fontSize: 13 };
+const stateStyle: CSSProperties = { padding: 0, color: 'var(--lk-fg-2)', fontSize: 13 };
 const errorStyle: CSSProperties = { ...stateStyle, color: 'var(--lk-err)' };

@@ -5,6 +5,10 @@ import { memoryResultObject } from './memory-result';
 /** Exact contracts verified against the pinned runtimes. Transport failures,
  * generic error text and a missing store never count as proof of absence. */
 export function memoryRecordAbsent(backend: MemoryBackendKind, scopeId: string, record: Record<string, unknown>, result: unknown, error?: unknown): boolean {
+  if (backend === MemoryBackendKind.OPERATIONAL && !error && typeof record.path === 'string') {
+    const decoded = memoryResultObject(result);
+    if (decoded.native === true && decoded.found === false && decoded.path === record.path && decoded.scopeId === scopeId) return true;
+  }
   if (backend === MemoryBackendKind.INVESTIGATIVE && typeof record.drawer_id === 'string' && !error) {
     const decoded = memoryResultObject(result);
     return decoded.error === `Drawer not found: ${record.drawer_id}` && decoded.content === undefined && decoded.document === undefined;

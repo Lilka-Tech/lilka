@@ -15,7 +15,11 @@ const PROJECT_CONVERSATIONS_STALE_TIME_MS = 15_000;
 export function useProjectConversations(projectId?: string | null) {
   const list = trpc.conversationRouter.queryConversations.useQuery(
     { projectId: projectId ?? '' },
-    { enabled: Boolean(projectId), staleTime: PROJECT_CONVERSATIONS_STALE_TIME_MS },
+    {
+      enabled: Boolean(projectId),
+      staleTime: PROJECT_CONVERSATIONS_STALE_TIME_MS,
+      placeholderData: (previous) => previous,
+    },
   );
 
   const conversations = useMemo(() => (projectId ? ((list.data ?? []) as unknown as ConversationListItemResponse[]) : []), [list.data, projectId]);

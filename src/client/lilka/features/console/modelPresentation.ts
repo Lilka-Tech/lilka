@@ -20,6 +20,7 @@ export type ModelMetadataStatus = 'enriched' | 'partial' | 'pending';
  * console surface (Models tab, agent editor, providers) renders the same names.
  */
 const PROVIDER_LABELS: Record<string, string> = {
+  'lilka-free': 'Lilka Free',
   cerebras: 'Cerebras',
   sambanova: 'SambaNova',
   groq: 'Groq',

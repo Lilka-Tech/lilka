@@ -174,12 +174,9 @@ export function SkillsLayout() {
             )}
           </form>
         )}
-        <section aria-label="Skills Action Surface" className="lk-agent-runtime__notice">
-          <h3>Skills provider · Action Surface</h3>
-          <p>
-            Search and select a skill first. Instructions, resources and scripts are disclosed progressively; script arguments can require generate fields after
-            choice. Configure provider availability, surface limits and the optional System 1 generator in each Agent’s Runtime settings.
-          </p>
+        <section aria-label={uiText('console.skills.actionSurface.label')} className="lk-agent-runtime__notice">
+          <h3>{uiText('console.skills.actionSurface.title')}</h3>
+          <p>{uiText('console.skills.actionSurface.description')}</p>
         </section>
         <ConsoleCatalogGrid
           sections={sections}

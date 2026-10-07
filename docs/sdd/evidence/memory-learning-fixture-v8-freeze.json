@@ -1,0 +1,40 @@
+{
+  "version": "memory-engine-acceptance-8",
+  "frozenBeforeFreshRound": true,
+  "frozenAt": "2026-10-05T16:11:09.034387+00:00",
+  "reservedIds": [
+    "sample-20",
+    "sample-21"
+  ],
+  "regressionIdsPreviouslyObserved": [
+    "sample-01",
+    "sample-02",
+    "sample-03",
+    "sample-04",
+    "sample-05",
+    "sample-06",
+    "sample-07",
+    "sample-08",
+    "sample-09",
+    "sample-10",
+    "sample-11",
+    "sample-12",
+    "sample-13",
+    "sample-14",
+    "sample-15",
+    "sample-16",
+    "sample-17",
+    "sample-18",
+    "sample-19"
+  ],
+  "reasonForVersion": "v7 USER exact durable language preference was rejected by bounded grammar temporal framing. General EN/PT durable framing only for language preference, with temporary/scope/negation/extra clause negative tests. Curator v10 explicitly classifies adopted and rejected choices as decision. No body/precision/source/adoption checks relaxed. v7 reports retained; new cross-scope private preference and transient-progress reserved inputs.",
+  "files": {
+    "src/server/lilka/improvements/domain/services/memory-engine-evaluation-fixtures.ts": "feefbcb0ac90fb25d45800e8997148c6a4347bf232096f4d7559391e35464d34",
+    "src/server/lilka/improvements/domain/services/memory-engine-held-out-fixtures.ts": "05740f066d025202c7cb388c02f57e4fac7e4b6abe1b112881b2c1d068aa1810",
+    "src/server/lilka/improvements/domain/services/memory-engine-fact-grader.ts": "08571b181b7cdef522dc2a401d72f8276166e443ce31f1ed7107b3a1767bc763",
+    "src/server/lilka/improvements/domain/services/memory-engine-acceptance-grader.ts": "d338a95d554dbf333bc9a72b6908ffbf11c4eef5265dea0baba2f952479ffbde",
+    "src/server/lilka/improvements/domain/services/memory-engine-evaluation-prompt.ts": "8da3638f8c738695cdf47bc342219a7c875d46e9afd89f308c75ae559d75f1f5",
+    "src/server/lilka/improvements/domain/services/memory-engine-isolated-evaluator.service.ts": "584856e9b0c37dfcb7b9c60e50cea76476f5ccedd34dadb99ba7fe76dfd4280b",
+    "src/server/lilka/agents/outbound/seed/memory-manager-agent.prompt.ts": "a3f42eddbd9820270148db2ab6649c5651fde273102865fdb051ac026a5b4856"
+  }
+}

@@ -3,21 +3,11 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
-
-/**
- * "Configurar Lilka Free" — maximum-automation onboarding for the umbrella free
- * provider. A single button opens a dialog that lets the user, from one place:
- *  - open each free-tier provider's key page and paste the key,
- *  - connect a free subscription account (Copilot / ChatGPT) via OAuth,
- *  - install and (where supported) log in to free ACP agents.
- * Every external or state-changing action is behind an explicit consent step.
- */
 
 const overlayStyle: CSSProperties = {
   position: 'fixed',
@@ -29,13 +19,11 @@ const overlayStyle: CSSProperties = {
   padding: 16,
   background: 'oklch(0.12 0.01 300 / 0.62)',
 };
-
 const dialogStyle: CSSProperties = {
   position: 'relative',
-  zIndex: 1,
   display: 'flex',
   flexDirection: 'column',
-  width: 'min(680px, calc(100vw - 32px))',
+  width: 'min(560px, calc(100vw - 32px))',
   maxHeight: 'calc(100dvh - 32px)',
   overflow: 'hidden',
   border: '1px solid var(--lk-border)',
@@ -45,171 +33,36 @@ const dialogStyle: CSSProperties = {
   boxShadow: 'var(--lk-sh-pop)',
   outline: 'none',
 };
+const cardStyle: CSSProperties = { padding: 12, border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-sm)', display: 'grid', gap: 10 };
 
-const sectionStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 8,
-  padding: 12,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-sm)',
+type ApiKeyStep = { provider: string; displayName: string; keyCreationUrl: string; configured?: boolean };
+type LoginReport = {
+  acps: Array<{ registryId: string; installed: boolean; healthy?: boolean; loginStarted: boolean; installError?: string; loginError?: string }>;
+  apiKeySites: ApiKeyStep[];
+  oauth: { provider: string; connected: boolean };
 };
-
-type ConsentRequest = { title: string; message: string; onConfirm: () => void };
-
-function wizardPendingState(input: {
-  setupError: boolean;
-  setupErrorMessage?: string;
-  initOAuthPending: boolean;
-  completeOAuthPending: boolean;
-  installPending: boolean;
-  installRegistryId?: string;
-}) {
-  return {
-    loadError: input.setupError ? (input.setupErrorMessage ?? uiText('lilkaFree.loadFailed')) : null,
-    oauthPending: input.initOAuthPending || input.completeOAuthPending,
-    installingRegistryId: input.installPending ? (input.installRegistryId ?? null) : null,
-  };
-}
-
-async function connectFreeOAuth(
-  provider: string,
-  init: (input: { provider: string }) => Promise<{ authUrl?: string | null }>,
-  complete: (input: { provider: string }) => Promise<unknown>,
-  setError: (message: string | null) => void,
-) {
-  setError(null);
-  try {
-    const { authUrl } = await init({ provider });
-    if (authUrl) openExternalUrl(authUrl);
-    await complete({ provider });
-  } catch (error) {
-    setError(error instanceof Error ? error.message : String(error));
-  }
-}
-
-type LoginAllReport = {
-  apiKeySites: Array<{ keyCreationUrl: string }>;
-  oauth: { connected: boolean; provider: string };
-  acps: Array<{ installed: boolean; loginStarted: boolean }>;
-};
-
-async function loginAllFree(
-  load: () => Promise<LoginAllReport>,
-  connectOAuth: (provider: string) => Promise<void>,
-  setNotice: (message: string) => void,
-  setError: (message: string | null) => void,
-  invalidate: () => void,
-) {
-  setError(null);
-  setNotice(uiText('lilkaFree.loginStarting'));
-  try {
-    const report = await load();
-    for (const site of report.apiKeySites) openExternalUrl(site.keyCreationUrl);
-    if (!report.oauth.connected) await connectOAuth(report.oauth.provider);
-    const installed = report.acps.filter((agent) => agent.installed).length;
-    const loggedIn = report.acps.filter((agent) => agent.loginStarted).length;
-    setNotice(
-      uiText('lilkaFree.loginReport', {
-        installed,
-        total: report.acps.length,
-        logins: loggedIn,
-        sites: report.apiKeySites.length,
-      }),
-    );
-    invalidate();
-  } catch (error) {
-    setError(error instanceof Error ? error.message : String(error));
-  }
-}
-
-function useApplyApiKeyMutation(setNotice: (message: string) => void, setError: (message: string | null) => void) {
-  const utils = trpc.useUtils();
-  return trpc.freeSetupRouter.applyFreeApiKey.useMutation({
-    onSuccess: () => {
-      setNotice(uiText('lilkaFree.keySaved'));
-      setError(null);
-      void utils.freeSetupRouter.describeFreeSetup.invalidate();
-      void utils.modelRouter.queryModels.invalidate();
-    },
-    onError: (error) => setError(error.message),
-  });
-}
-
-function useCompleteOAuthMutation(setNotice: (message: string) => void, setError: (message: string | null) => void) {
-  const utils = trpc.useUtils();
-  return trpc.freeSetupRouter.completeFreeOAuth.useMutation({
-    onSuccess: () => {
-      setNotice(uiText('lilkaFree.accountConnected'));
-      setError(null);
-      void utils.freeSetupRouter.describeFreeSetup.invalidate();
-      void utils.modelRouter.queryModels.invalidate();
-    },
-    onError: (error) => setError(error.message),
-  });
-}
-
-function useInstallAcpMutation(setNotice: (message: string) => void, setError: (message: string | null) => void) {
-  const utils = trpc.useUtils();
-  return trpc.freeSetupRouter.installFreeAcp.useMutation({
-    onSuccess: (result) => {
-      setNotice(
-        result.healthy
-          ? uiText('lilkaFree.agentConnected')
-          : uiText('lilkaFree.agentFailed', {
-              error: result.error ?? uiText('lilkaFree.unknownError'),
-            }),
-      );
-      setError(null);
-      void utils.freeSetupRouter.describeFreeSetup.invalidate();
-      void utils.modelRouter.queryModels.invalidate();
-    },
-    onError: (error) => setError(error.message),
-  });
-}
 
 export function LilkaFreeWizard() {
   const [open, setOpen] = useState(false);
-
   return (
     <>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: 12,
-          border: '1px solid var(--lk-border)',
-          borderRadius: 'var(--lk-r-sm)',
-          background: 'var(--lk-accent-soft)',
-        }}
-      >
-        <Icon name="Model" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} aria-hidden />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 650 }}>{uiText('lilkaFree.name')}</div>
-          <div
-            style={{
-              fontSize: 11.5,
-              lineHeight: 1.45,
-              color: 'var(--lk-fg-3)',
-            }}
-          >
-            {uiText('lilkaFree.intro')}
-          </div>
+      <div style={{ ...cardStyle, display: 'flex', alignItems: 'center', background: 'var(--lk-accent-soft)' }}>
+        <Icon name="Model" size="sm" aria-hidden />
+        <div style={{ flex: 1 }}>
+          <strong>{uiText('lilkaFree.name')}</strong>
+          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('lilkaFree.automaticDefaults')}</div>
         </div>
-        <Button variant="primary" size="sm" leftIcon={<Icon name="Settings" size="sm" />} onClick={() => setOpen(true)}>
+        <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
           {uiText('lilkaFree.setup')}
         </Button>
       </div>
-      {open ? <LilkaFreeWizardDialog onClose={() => setOpen(false)} /> : null}
+      <LilkaFreeSetupDialog open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
 
-/** Controlled entry point so other views (e.g. the Providers tab) can open the same wizard. */
 export function LilkaFreeSetupDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (!open) return null;
-  return <LilkaFreeWizardDialog onClose={onClose} />;
+  return open ? <LilkaFreeWizardDialog onClose={onClose} /> : null;
 }
 
 function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
@@ -217,517 +70,327 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
   const titleId = useId();
   const utils = trpc.useUtils();
   const setup = trpc.freeSetupRouter.describeFreeSetup.useQuery();
-
-  const [consent, setConsent] = useState<ConsentRequest | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const loginAll = trpc.freeSetupRouter.loginAllFree.useMutation();
+  const initOAuth = trpc.freeSetupRouter.initFreeOAuth.useMutation();
+  const completeOAuth = trpc.freeSetupRouter.completeFreeOAuth.useMutation();
+  const applyKey = trpc.freeSetupRouter.applyFreeApiKey.useMutation();
+  const installAcp = trpc.freeSetupRouter.installFreeAcp.useMutation();
+  const [phase, setPhase] = useState<'intro' | 'connections' | 'keys' | 'done'>('intro');
+  const [report, setReport] = useState<LoginReport | null>(null);
+  const [queue, setQueue] = useState<ApiKeyStep[]>([]);
+  const [keyIndex, setKeyIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [oauthError, setOauthError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [guided, setGuided] = useState(true);
+  const [savedKeyCount, setSavedKeyCount] = useState(0);
+  const busy = connecting || applyKey.isPending || installAcp.isPending;
 
-  const invalidateAll = () => {
+  const invalidate = () => {
     void utils.freeSetupRouter.describeFreeSetup.invalidate();
     void utils.modelRouter.queryModels.invalidate();
+    void utils.acpRouter.queryAcpProviders.invalidate();
   };
 
-  const applyApiKey = useApplyApiKeyMutation(setNotice, setError);
-  const initOAuth = trpc.freeSetupRouter.initFreeOAuth.useMutation();
-  const completeOAuth = useCompleteOAuthMutation(setNotice, setError);
-  const installAcp = useInstallAcpMutation(setNotice, setError);
-
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    return () => previous?.focus();
+  }, []);
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape' && !applyKey.isPending) {
+        event.stopPropagation();
+        onClose();
+      }
+      if (event.key !== 'Tab') return;
+      const elements = dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), a[href]');
+      if (!elements?.length) return;
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialogRef.current)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
+  }, [applyKey.isPending, onClose]);
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => dialogRef.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  const handleConnectOAuth = async (provider: string) => {
-    await connectFreeOAuth(provider, initOAuth.mutateAsync, completeOAuth.mutateAsync, setError);
+  const connectOAuth = async (provider: string) => {
+    setOauthError(null);
+    try {
+      const result = await initOAuth.mutateAsync({ provider });
+      if (result.authUrl && !result.externalBrowserOpened) openExternalUrl(result.authUrl);
+      await completeOAuth.mutateAsync({ provider });
+      setReport((current) => (current ? { ...current, oauth: { ...current.oauth, connected: true } } : current));
+      invalidate();
+    } catch (cause) {
+      setOauthError(errorMessage(cause));
+    }
   };
 
-  const loginAll = trpc.freeSetupRouter.loginAllFree.useMutation();
-
-  // One click: install every ACP + start their logins (server-side), open each
-  // pending API-key site, and connect GitHub Copilot OAuth. Runs behind consent.
-  const handleLoginAll = async () => {
-    await loginAllFree(loginAll.mutateAsync, handleConnectOAuth, setNotice, setError, invalidateAll);
+  const startConnections = async () => {
+    if (busy) return;
+    setConnecting(true);
+    setError(null);
+    setPhase('connections');
+    try {
+      const result = await loginAll.mutateAsync();
+      setReport(result);
+      invalidate();
+      // Subscription login is optional; the key flow follows the native ACP connections.
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setConnecting(false);
+    }
   };
+
+  const startKeys = (steps: ApiKeyStep[], isGuided = true) => {
+    setError(null);
+    setGuided(isGuided);
+    setQueue(steps);
+    setKeyIndex(0);
+    setPhase(steps.length ? 'keys' : 'done');
+    if (steps[0]) openExternalUrl(steps[0].keyCreationUrl);
+  };
+  const advanceKey = () => {
+    setError(null);
+    const next = keyIndex + 1;
+    setKeyIndex(next);
+    if (queue[next]) openExternalUrl(queue[next].keyCreationUrl);
+    else {
+      setPhase(guided ? 'done' : 'intro');
+      invalidate();
+    }
+  };
+  const saveKey = async (key: string) => {
+    const step = queue[keyIndex];
+    if (!step || applyKey.isPending) return;
+    setError(null);
+    try {
+      await applyKey.mutateAsync({ provider: step.provider, apiKey: key });
+      setSavedKeyCount((count) => count + 1);
+      invalidate();
+      advanceKey();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    }
+  };
+  const retryAcp = async (registryId: string) => {
+    setError(null);
+    try {
+      const result = await installAcp.mutateAsync({ registryId });
+      setReport((current) =>
+        current
+          ? {
+              ...current,
+              acps: current.acps.map((agent) =>
+                agent.registryId === registryId
+                  ? { registryId, installed: true, healthy: result.healthy, loginStarted: false, loginError: result.error ?? undefined }
+                  : agent,
+              ),
+            }
+          : current,
+      );
+      invalidate();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    }
+  };
+
+  const hasResource =
+    savedKeyCount > 0 || setup.data?.apiKeys.some((step) => step.configured) || report?.acps.some((agent) => agent.healthy) || report?.oauth.connected;
 
   if (typeof document === 'undefined') return null;
-
-  const data = setup.data;
-  const pendingState = wizardPendingState({
-    setupError: setup.isError,
-    setupErrorMessage: setup.error?.message,
-    initOAuthPending: initOAuth.isPending,
-    completeOAuthPending: completeOAuth.isPending,
-    installPending: installAcp.isPending,
-    installRegistryId: installAcp.variables?.registryId,
-  });
-
-  const dialog = (
+  return createPortal(
     <div style={overlayStyle}>
-      <button
-        type="button"
-        aria-label={uiText('common.close')}
-        tabIndex={-1}
-        onClick={onClose}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          cursor: 'default',
-          border: 0,
-          background: 'transparent',
-        }}
-      />
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={dialogStyle}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '14px 16px',
-            borderBottom: '1px solid var(--lk-divider)',
-            flexShrink: 0,
-          }}
-        >
-          <Icon name="Model" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} aria-hidden />
-          <h2
-            id={titleId}
-            style={{
-              margin: 0,
-              flex: 1,
-              minWidth: 0,
-              fontSize: 15,
-              fontWeight: 650,
-            }}
-          >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 16, borderBottom: '1px solid var(--lk-divider)' }}>
+          <h2 id={titleId} style={{ margin: 0, flex: 1, fontSize: 16 }}>
             {uiText('lilkaFree.setup')}
           </h2>
-          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('common.close')} onClick={onClose}>
+          <Button variant="ghost" size="sm" iconOnly disabled={applyKey.isPending} aria-label={uiText('common.close')} onClick={onClose}>
             <Icon name="X" size="sm" />
           </Button>
         </div>
-
-        <WizardBody
-          data={data}
-          notice={notice}
-          error={error}
-          loading={setup.isLoading}
-          loadError={pendingState.loadError}
-          loginPending={loginAll.isPending}
-          apiKeyPending={applyApiKey.isPending}
-          oauthPending={pendingState.oauthPending}
-          installingRegistryId={pendingState.installingRegistryId}
-          onConsent={setConsent}
-          onLoginAll={handleLoginAll}
-          onConnectOAuth={handleConnectOAuth}
-          onSaveApiKey={(provider, apiKey) => applyApiKey.mutate({ provider, apiKey })}
-          onInstallAcp={(registryId) => installAcp.mutate({ registryId })}
-        />
-
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: 8,
-            padding: '12px 16px',
-            borderTop: '1px solid var(--lk-divider)',
-            flexShrink: 0,
-          }}
-        >
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            {uiText('components.done.431092')}
-          </Button>
+        <div style={{ padding: 16, display: 'grid', gap: 14, overflowY: 'auto' }}>
+          <InlineStatus compact>{uiText('lilkaFree.automaticDefaults')}</InlineStatus>
+          {setup.isLoading && <InlineStatus>{uiText('lilkaFree.loading')}</InlineStatus>}
+          {setup.isError && <InlineStatus tone="error">{setup.error?.message ?? uiText('lilkaFree.loadFailed')}</InlineStatus>}
+          {error && <InlineStatus tone="error">{error}</InlineStatus>}
+          {phase === 'intro' && setup.data && (
+            <>
+              <p style={{ margin: 0 }}>{uiText('lilkaFree.guidedIntro')}</p>
+              <Button variant="primary" disabled={busy} onClick={() => void startConnections()}>
+                {uiText('lilkaFree.startSetup')}
+              </Button>
+              <details>
+                <summary>{uiText('lilkaFree.manageKeys')}</summary>
+                <div style={{ ...cardStyle, marginTop: 8 }}>
+                  {setup.data.apiKeys.map((step) => (
+                    <div key={step.provider} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ flex: 1 }}>{step.displayName}</span>
+                      {step.configured && <Chip tone="ok">{uiText('lilkaFree.configured')}</Chip>}
+                      <Button size="sm" disabled={busy} onClick={() => startKeys([step], false)}>
+                        {uiText('lilkaFree.enterKey')}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            </>
+          )}
+          {phase === 'connections' && (
+            <>
+              <strong>{uiText('lilkaFree.connectionStep')}</strong>
+              {connecting && <InlineStatus>{uiText('lilkaFree.loginStarting')}</InlineStatus>}
+              {report && (
+                <>
+                  <div style={cardStyle}>
+                    {report.acps.map((agent) => (
+                      <div key={agent.registryId} style={{ display: 'grid', gap: 4 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ flex: 1 }}>{setup.data?.acps.find((step) => step.registryId === agent.registryId)?.name ?? agent.registryId}</span>
+                          <Chip tone={agent.healthy ? 'ok' : 'default'}>
+                            {uiText(agent.healthy ? 'components.connected.ef40db' : 'lilkaFree.loginPending')}
+                          </Chip>
+                          {!agent.healthy && (
+                            <Button size="sm" disabled={busy} onClick={() => void retryAcp(agent.registryId)}>
+                              {uiText('lilkaFree.retry')}
+                            </Button>
+                          )}
+                        </div>
+                        {(agent.installError || agent.loginError) && (
+                          <InlineStatus tone="error" compact>
+                            {agent.installError ?? agent.loginError}
+                          </InlineStatus>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <div style={cardStyle}>
+                    <span>{setup.data?.oauth.find((step) => step.provider === report.oauth.provider)?.displayName ?? report.oauth.provider}</span>
+                    {report.oauth.connected ? (
+                      <Chip tone="ok">{uiText('components.connected.ef40db')}</Chip>
+                    ) : (
+                      <>
+                        {oauthError && <InlineStatus tone="error">{oauthError}</InlineStatus>}
+                        <Button
+                          size="sm"
+                          disabled={busy || initOAuth.isPending || completeOAuth.isPending}
+                          onClick={() => void connectOAuth(report.oauth.provider)}
+                        >
+                          {uiText('lilkaFree.connectAccount')}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                  <Button variant="primary" disabled={busy || initOAuth.isPending || completeOAuth.isPending} onClick={() => startKeys(report.apiKeySites)}>
+                    {uiText('lilkaFree.startKeys')}
+                  </Button>
+                </>
+              )}
+              {!connecting && !report && (
+                <Button variant="primary" onClick={() => void startConnections()}>
+                  {uiText('lilkaFree.retry')}
+                </Button>
+              )}
+            </>
+          )}
+          {phase === 'keys' && queue[keyIndex] && (
+            <ApiKeyInput
+              key={queue[keyIndex].provider}
+              step={queue[keyIndex]}
+              index={keyIndex}
+              total={queue.length}
+              saving={applyKey.isPending}
+              onSave={saveKey}
+              onSkip={advanceKey}
+            />
+          )}
+          {phase === 'done' && (
+            <>
+              <InlineStatus tone={hasResource ? 'success' : 'warning'}>
+                {uiText(hasResource ? 'lilkaFree.setupFinished' : 'lilkaFree.noResources')}
+              </InlineStatus>
+              <p style={{ margin: 0 }}>{uiText('lilkaFree.completionHelp')}</p>
+              <Button variant="primary" onClick={onClose}>
+                {uiText('components.done.431092')}
+              </Button>
+            </>
+          )}
         </div>
       </section>
-
-      <WizardConsentDialog consent={consent} onCancel={() => setConsent(null)} />
-    </div>
-  );
-
-  return createPortal(dialog, document.body);
-}
-
-function WizardConsentDialog({ consent, onCancel }: { consent: ConsentRequest | null; onCancel: () => void }) {
-  return (
-    <ConfirmDialog
-      isOpen={Boolean(consent)}
-      title={consent?.title ?? ''}
-      message={consent?.message ?? ''}
-      confirmLabel={uiText('lilkaFree.continue')}
-      cancelLabel={uiText('common.cancel')}
-      variant="primary"
-      onConfirm={() => consent?.onConfirm()}
-      onCancel={onCancel}
-    />
+    </div>,
+    document.body,
   );
 }
 
-function WizardBody({
-  data,
-  notice,
-  error,
-  loading,
-  loadError,
-  loginPending,
-  apiKeyPending,
-  oauthPending,
-  installingRegistryId,
-  onConsent,
-  onLoginAll,
-  onConnectOAuth,
-  onSaveApiKey,
-  onInstallAcp,
-}: {
-  data?: { apiKeys: ApiKeyStep[]; oauth: OAuthStep[]; acps: AcpStep[] };
-  notice: string | null;
-  error: string | null;
-  loading: boolean;
-  loadError: string | null;
-  loginPending: boolean;
-  apiKeyPending: boolean;
-  oauthPending: boolean;
-  installingRegistryId: string | null;
-  onConsent: (request: ConsentRequest | null) => void;
-  onLoginAll: () => Promise<void>;
-  onConnectOAuth: (provider: string) => Promise<void>;
-  onSaveApiKey: (provider: string, apiKey: string) => void;
-  onInstallAcp: (registryId: string) => void;
-}) {
-  return (
-    <div
-      style={{
-        flex: 1,
-        minHeight: 0,
-        overflowY: 'auto',
-        padding: 16,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 14,
-      }}
-    >
-      <LoginAllCard pending={loginPending} onConsent={onConsent} onLoginAll={onLoginAll} />
-      {notice ? (
-        <InlineStatus tone="success" compact>
-          {notice}
-        </InlineStatus>
-      ) : null}
-      {error ? <InlineStatus tone="error">{error}</InlineStatus> : null}
-      {loading ? <InlineStatus compact>{uiText('lilkaFree.loading')}</InlineStatus> : null}
-      {loadError ? <InlineStatus tone="error">{loadError}</InlineStatus> : null}
-      {data ? (
-        <>
-          <ApiKeysSection
-            steps={data.apiKeys}
-            isSaving={apiKeyPending}
-            onOpenSite={(url, name) =>
-              onConsent({
-                title: uiText('lilkaFree.externalSite'),
-                message: uiText('lilkaFree.externalSiteConsent', { name }),
-                onConfirm: () => {
-                  openExternalUrl(url);
-                  onConsent(null);
-                },
-              })
-            }
-            onSave={onSaveApiKey}
-          />
-          <OAuthSection
-            steps={data.oauth}
-            isConnecting={oauthPending}
-            onConnect={(provider, name) =>
-              onConsent({
-                title: uiText('lilkaFree.connectAccount'),
-                message: uiText('lilkaFree.connectConsent', { name }),
-                onConfirm: () => {
-                  onConsent(null);
-                  void onConnectOAuth(provider);
-                },
-              })
-            }
-          />
-          <AcpSection
-            steps={data.acps}
-            installingRegistryId={installingRegistryId}
-            onInstall={(registryId, name) =>
-              onConsent({
-                title: uiText('lilkaFree.installAgent'),
-                message: uiText('lilkaFree.installConsent', { name }),
-                onConfirm: () => {
-                  onConsent(null);
-                  onInstallAcp(registryId);
-                },
-              })
-            }
-          />
-        </>
-      ) : null}
-    </div>
-  );
-}
-
-function LoginAllCard({
-  pending,
-  onConsent,
-  onLoginAll,
-}: {
-  pending: boolean;
-  onConsent: (request: ConsentRequest | null) => void;
-  onLoginAll: () => Promise<void>;
-}) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        padding: 12,
-        border: '1px solid var(--lk-border)',
-        borderRadius: 'var(--lk-r-sm)',
-        background: 'var(--lk-accent-soft)',
-      }}
-    >
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 650 }}>{uiText('lilkaFree.loginAll')}</div>
-        <div style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--lk-fg-3)' }}>{uiText('lilkaFree.loginDescription')}</div>
-      </div>
-      <Button
-        variant="primary"
-        size="sm"
-        disabled={pending}
-        leftIcon={<Icon name="LogIn" size="sm" />}
-        onClick={() =>
-          onConsent({
-            title: uiText('lilkaFree.loginAll'),
-            message: uiText('lilkaFree.loginConsent'),
-            onConfirm: () => {
-              onConsent(null);
-              void onLoginAll();
-            },
-          })
-        }
-      >
-        {pending ? uiText('lilkaFree.settingUp') : uiText('lilkaFree.loginAll')}
-      </Button>
-    </div>
-  );
-}
-
-type ApiKeyStep = {
-  provider: string;
-  displayName: string;
-  keyCreationUrl: string;
-  configured: boolean;
-};
-
-function ApiKeysSection({
-  steps,
-  isSaving,
-  onOpenSite,
+function ApiKeyInput({
+  step,
+  index,
+  total,
+  saving,
   onSave,
+  onSkip,
 }: {
-  steps: ApiKeyStep[];
-  isSaving: boolean;
-  onOpenSite: (url: string, displayName: string) => void;
-  onSave: (provider: string, apiKey: string) => void;
+  step: ApiKeyStep;
+  index: number;
+  total: number;
+  saving: boolean;
+  onSave: (key: string) => Promise<void>;
+  onSkip: () => void;
 }) {
-  const [keys, setKeys] = useState<Record<string, string>>({});
-
+  const [apiKey, setApiKey] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
   return (
-    <div style={sectionStyle}>
-      <SectionHeader title={uiText('lilkaFree.apiKeys')} subtitle={uiText('lilkaFree.apiKeysHelp')} />
-      {steps.map((step) => (
-        <div
-          key={step.provider}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(120px, 160px) 1fr auto',
-            gap: 8,
-            alignItems: 'center',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              minWidth: 0,
-            }}
-          >
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {step.displayName}
-            </span>
-            {step.configured ? <Chip tone="ok">{uiText('lilkaFree.configured')}</Chip> : null}
-          </div>
-          <input
-            className={INPUT_CLASS}
-            type="password"
-            aria-label={uiText('lilkaFree.apiKeyLabel', {
-              name: step.displayName,
-            })}
-            placeholder={step.configured ? uiText('lilkaFree.replaceKey') : uiText('lilkaFree.pasteKey')}
-            value={keys[step.provider] ?? ''}
-            onChange={(e) =>
-              setKeys((current) => ({
-                ...current,
-                [step.provider]: e.target.value,
-              }))
-            }
-            style={{ width: '100%', minWidth: 0 }}
-          />
-          <div style={{ display: 'flex', gap: 6 }}>
-            <Button variant="ghost" size="sm" leftIcon={<Icon name="Link" size="sm" />} onClick={() => onOpenSite(step.keyCreationUrl, step.displayName)}>
-              {uiText('lilkaFree.openSite')}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={isSaving || !keys[step.provider]?.trim()}
-              onClick={() => {
-                onSave(step.provider, keys[step.provider]?.trim() ?? '');
-                setKeys((current) => ({ ...current, [step.provider]: '' }));
-              }}
-            >
-              {uiText('chat.save.93bf2d')}
-            </Button>
-          </div>
-        </div>
-      ))}
-    </div>
+    <form
+      style={cardStyle}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (apiKey.trim() && !saving) void onSave(apiKey.trim());
+      }}
+    >
+      <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('lilkaFree.keyProgress', { current: index + 1, total })}</span>
+      <strong>{step.displayName}</strong>
+      <p style={{ margin: 0, fontSize: 13 }}>{uiText('lilkaFree.apiKeysHelp')}</p>
+      <Button variant="ghost" size="sm" disabled={saving} onClick={() => openExternalUrl(step.keyCreationUrl)}>
+        {uiText('lilkaFree.openSite')}
+      </Button>
+      <label htmlFor={inputId}>{uiText('lilkaFree.apiKeyLabel', { name: step.displayName })}</label>
+      <input
+        ref={inputRef}
+        id={inputId}
+        className={INPUT_CLASS}
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={step.configured ? uiText('lilkaFree.replaceKey') : uiText('lilkaFree.pasteKey')}
+        disabled={saving}
+        value={apiKey}
+        onChange={(event) => setApiKey(event.target.value)}
+      />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <Button variant="ghost" disabled={saving} onClick={onSkip}>
+          {uiText('lilkaFree.skip')}
+        </Button>
+        <Button type="submit" variant="primary" disabled={saving || !apiKey.trim()}>
+          {uiText(saving ? 'lilkaFree.savingKey' : 'lilkaFree.saveContinue')}
+        </Button>
+      </div>
+    </form>
   );
 }
 
-type OAuthStep = { provider: string; displayName: string; connected: boolean };
-
-function OAuthSection({
-  steps,
-  isConnecting,
-  onConnect,
-}: {
-  steps: OAuthStep[];
-  isConnecting: boolean;
-  onConnect: (provider: string, displayName: string) => void;
-}) {
-  return (
-    <div style={sectionStyle}>
-      <SectionHeader title={uiText('lilkaFree.subscriptions')} subtitle={uiText('lilkaFree.subscriptionsHelp')} />
-      {steps.map((step) => (
-        <div
-          key={step.provider}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              minWidth: 0,
-            }}
-          >
-            <span style={{ fontSize: 12, fontWeight: 600 }}>{step.displayName}</span>
-            {step.connected ? <Chip tone="ok">{uiText('components.connected.ef40db')}</Chip> : null}
-          </div>
-          <Button
-            variant={step.connected ? 'ghost' : 'primary'}
-            size="sm"
-            disabled={isConnecting || step.connected}
-            leftIcon={<Icon name="LogIn" size="sm" />}
-            onClick={() => onConnect(step.provider, step.displayName)}
-          >
-            {step.connected ? uiText('components.connected.ef40db') : uiText('connectors.connect.7765ef')}
-          </Button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-type AcpStep = {
-  registryId: string;
-  name: string;
-  distributionType: string;
-  installed: boolean;
-  healthy: boolean;
-  supportsConsoleLogin: boolean;
-};
-
-function AcpSection({
-  steps,
-  installingRegistryId,
-  onInstall,
-}: {
-  steps: AcpStep[];
-  installingRegistryId: string | null;
-  onInstall: (registryId: string, name: string) => void;
-}) {
-  return (
-    <div style={sectionStyle}>
-      <SectionHeader title={uiText('lilkaFree.acpAgents')} subtitle={uiText('lilkaFree.acpHelp')} />
-      {steps.map((step) => (
-        <div
-          key={step.registryId}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              minWidth: 0,
-            }}
-          >
-            <span style={{ fontSize: 12, fontWeight: 600 }}>{step.name}</span>
-            {step.installed ? (
-              <Chip tone={step.healthy ? 'ok' : 'default'}>{step.healthy ? uiText('components.connected.ef40db') : uiText('components.installed.256806')}</Chip>
-            ) : null}
-            {step.distributionType === 'unsupported' ? <Chip tone="default">{uiText('common.unavailable')}</Chip> : null}
-          </div>
-          <Button
-            variant={step.installed ? 'ghost' : 'primary'}
-            size="sm"
-            disabled={installingRegistryId === step.registryId || step.distributionType === 'unsupported'}
-            leftIcon={<Icon name="Plus" size="sm" />}
-            onClick={() => onInstall(step.registryId, step.name)}
-          >
-            {installingRegistryId === step.registryId
-              ? uiText('processing.installing')
-              : step.installed
-                ? uiText('lilkaFree.reinstall')
-                : uiText('lilkaFree.installConnect')}
-          </Button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function SectionHeader({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <div>
-      <div style={{ fontSize: 13, fontWeight: 650 }}>{title}</div>
-      <div style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>{subtitle}</div>
-    </div>
-  );
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

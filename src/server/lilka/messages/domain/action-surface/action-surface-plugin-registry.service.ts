@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ActionProvider } from './action-provider';
-import { ActionProviderRegistry, type ActionSurfaceCompositionOptions } from './action-provider-registry';
+import type { ActionSurfaceCompositionOptions } from './action-provider-registry';
+import { ActionProviderRegistry } from './action-provider-registry-core';
 import type { ActionSurfacePluginDescriptor } from './action-surface-plugin.types';
 
 @Injectable()

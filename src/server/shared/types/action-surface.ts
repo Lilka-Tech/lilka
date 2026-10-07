@@ -4,13 +4,25 @@ import { z } from 'zod';
 export const ActionProviderIdSchema = z.enum(['tools', 'mcp', 'skills', 'filesystem']);
 export type BuiltinActionProviderId = z.infer<typeof ActionProviderIdSchema>;
 export type ActionProviderId = string;
-export const ActionSurfaceConfigSchema = z.object({
-  maxActions: z.number().int().min(4).max(128).default(24),
-  maxSteps: z.number().int().min(1).max(100).default(16),
+/** User/agent persistence: only provider timeout is configurable; surface size and providers are derived at runtime. */
+export const ActionSurfacePersistedConfigSchema = z.object({
   providerTimeoutMs: z.number().int().min(100).max(60000).default(10000),
-  enabledProviders: z.array(z.string().min(1).max(128)).max(32).default(['tools', 'mcp', 'skills', 'filesystem']),
+});
+
+/** Accepts legacy persisted fields but only providerTimeoutMs is stored intentionally. */
+export const ActionSurfaceConfigSchema = ActionSurfacePersistedConfigSchema.extend({
+  maxActions: z.number().int().min(4).max(255).optional(),
+  maxSteps: z.number().int().min(1).max(100).optional(),
+  enabledProviders: z.array(z.string().min(1).max(128)).max(32).optional(),
 });
 export type ActionSurfaceConfig = z.infer<typeof ActionSurfaceConfigSchema>;
+export type ActionSurfacePersistedConfig = z.infer<typeof ActionSurfacePersistedConfigSchema>;
+
+export function normalizePersistedActionSurface(config: Partial<ActionSurfaceConfig> | null | undefined): ActionSurfacePersistedConfig | null | undefined {
+  if (config === undefined) return undefined;
+  if (config === null) return null;
+  return ActionSurfacePersistedConfigSchema.parse(config);
+}
 export type ActionFieldSchema = JSONSchema7;
 export type ActionPolicy = {
   risk: 'low' | 'medium' | 'high';
@@ -21,6 +33,8 @@ export type ActionPolicy = {
 export type ActionCandidate = {
   id: string;
   providerId: ActionProviderId;
+  /** When set, classifies the action for surface presentation (navigation vs effect). */
+  choiceKind?: 'navigation' | 'effect';
   label: string;
   description: string;
   toolName?: string;

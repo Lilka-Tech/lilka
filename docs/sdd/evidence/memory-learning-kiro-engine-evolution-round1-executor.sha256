@@ -1,0 +1,3 @@
+90e0a87fc64a02c2c6475b0a802e17a09f11756c01aa9504500522d97d4861ca  src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts
+49f167d6e1a80026d142659f0c22fedf5d17f07cde2817a2cc95ebbad217a0b6  src/server/lilka/messages/outbound/adapters/acp-structured-publication.bridge.ts
+577e26b230ffaf019980d8d5d59233017eed4b58561c4756b6e865c9c97e28de  test/e2e/lilka/memory-learning/engine-kiro-evolution.e2e.test.ts

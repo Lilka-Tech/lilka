@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { SkillFileSyncService } from '../../domain/services/skill-file-sync.service';
 import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
 import { QuerySkillsUseCase } from '../../domain/use-cases/query-skills.use-case';
 
@@ -10,13 +11,25 @@ export class SkillsRegistry {
     private readonly logger: PinoLogger,
     private readonly querySkillsUseCase: QuerySkillsUseCase,
     private readonly createSkillFileUseCase: CreateSkillFileUseCase,
+    @Optional() @Inject(SkillFileSyncService) private readonly fileSync?: SkillFileSyncService,
   ) {}
 
   async runBootstrap() {
     const [allSkills, migrateError] = await this.querySkillsUseCase.execute({ includeInvalid: true });
-    if (migrateError || !allSkills?.some((skill) => !skill.files?.length)) return;
+    if (migrateError || !allSkills) throw migrateError ?? new Error('Skill registry snapshot unavailable');
     this.logger.info('Initializing skills registry');
-    await this.migrateExistingSkills(allSkills);
+    if (allSkills.some((skill) => !skill.files?.length)) await this.migrateExistingSkills(allSkills);
+    // SQLite remains the authority after changing the storage root. Materialize
+    // complete packages for existing installations too, without importing legacy
+    // disk contents or deleting the previous directory.
+    if (this.fileSync)
+      for (const skill of allSkills) {
+        try {
+          await this.fileSync.syncToFilesystem(skill.id);
+        } catch {
+          this.logger.warn({ skillId: skill.id }, 'Skill package could not be materialized; review required');
+        }
+      }
   }
 
   /**

@@ -80,7 +80,7 @@ describe('FreeSetupOrchestrator', () => {
     const { orchestrator, deps } = build();
     const result = await orchestrator.installAcp('kilo');
     expect(result).toEqual({ id: 'acp-1', healthy: true, error: null });
-    expect(deps.installFromRegistry.execute).toHaveBeenCalledWith('kilo');
+    expect(deps.installFromRegistry.execute).toHaveBeenCalledWith('kilo', { reuseInstalled: true });
 
     await expect(orchestrator.installAcp('some-paid-agent')).rejects.toThrow(/lista de agentes ACP gratuitos/);
   });
@@ -106,7 +106,7 @@ describe('FreeSetupOrchestrator', () => {
       installFromRegistry: {
         execute: mock(async (registryId: string) => {
           installed.push(registryId);
-          return { id: `acp-${registryId}`, lastTestStatus: 'ok', lastTestError: null };
+          return { id: `acp-${registryId}`, lastTestStatus: registryId === 'github-copilot-cli' ? 'error' : 'ok', lastTestError: null };
         }),
       },
       providers: { findAll: async () => [{ id: 'p-groq', name: ProviderName.GROQ, apiKey: 'sk' }] }, // groq already configured
@@ -116,16 +116,65 @@ describe('FreeSetupOrchestrator', () => {
     const report = await orchestrator.loginAll();
 
     // Every curated free ACP was installed.
-    expect(report.acps.length).toBeGreaterThanOrEqual(8);
+    expect(report.acps.length).toBeGreaterThanOrEqual(5);
     expect(report.acps.every((a) => a.installed)).toBe(true);
-    // Logins started for agents that expose a scriptable login.
-    expect(report.acps.some((a) => a.loginStarted)).toBe(true);
-    expect(deps.loginAcpUseCase.execute).toHaveBeenCalled();
+    // Curated free ACPs authenticate on first use; none expose a scriptable CLI login here.
+    expect(report.acps.some((a) => a.loginStarted)).toBe(false);
+    expect(deps.loginAcpUseCase.execute).not.toHaveBeenCalled();
     // groq is configured, so its site is NOT among the pending key sites.
     expect(report.apiKeySites.some((s) => s.provider === ProviderName.GROQ)).toBe(false);
     expect(report.apiKeySites.length).toBeGreaterThan(0);
     // Copilot OAuth is reported as the free subscription to connect.
     expect(report.oauth).toEqual({ provider: 'github-copilot', connected: false });
+  });
+
+  it('starts every ACP handshake without waiting for a pending login', async () => {
+    let finishFirst!: () => void;
+    const first = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    const started: string[] = [];
+    const { orchestrator } = build({
+      installFromRegistry: {
+        execute: mock(async (registryId: string) => {
+          started.push(registryId);
+          if (registryId === 'kilo') await first;
+          return { id: `acp-${registryId}`, lastTestStatus: 'ok' };
+        }),
+      },
+    });
+    const pending = orchestrator.loginAll();
+    await Promise.resolve();
+    expect(started).toHaveLength(5);
+    finishFirst();
+    expect((await pending).acps.every((agent) => agent.healthy)).toBe(true);
+  });
+
+  it('joins an in-progress login batch when the user reopens setup', async () => {
+    let finish!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const { orchestrator, deps } = build({
+      installFromRegistry: {
+        execute: mock(async (registryId: string) => {
+          if (registryId === 'kilo') await blocked;
+          return { id: `acp-${registryId}`, lastTestStatus: 'ok' };
+        }),
+      },
+    });
+    const first = orchestrator.loginAll();
+    const second = orchestrator.loginAll();
+    expect(deps.installFromRegistry.execute).toHaveBeenCalledTimes(5);
+    finish();
+    expect(await second).toBe(await first);
+  });
+
+  it('does not restart CLI login after a successful native authentication handshake', async () => {
+    const { orchestrator, deps } = build();
+    const report = await orchestrator.loginAll();
+    expect(report.acps.every((agent) => agent.healthy)).toBe(true);
+    expect(deps.loginAcpUseCase.execute).not.toHaveBeenCalled();
   });
 
   it('loginAll does not abort when one ACP install fails', async () => {

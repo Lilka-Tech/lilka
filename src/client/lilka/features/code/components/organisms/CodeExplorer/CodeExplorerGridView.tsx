@@ -3,8 +3,8 @@ import type { GitTreeStatus } from '@client/lilka/features/code/hooks/useGitStat
 import { type CSSProperties, type DragEvent, type MouseEvent } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
-import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { WorkspaceGitStatusBadge } from '@/client/lilka/features/workspace-files';
+import { CodeExplorerGridSkeleton } from './CodeExplorerLoadingSkeleton';
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
@@ -163,7 +163,7 @@ export function CodeExplorerGridView({
         </div>
       </div>
       <div style={gridBodyStyle} role="grid" aria-label={uiText('code.files.and.folders.1d130c')} onContextMenu={onRootContextMenu}>
-        {isLoading && sortedItems.length === 0 ? <InlineStatus compact>{uiText('code.loading.files.5b6171')}</InlineStatus> : null}
+        {isLoading && sortedItems.length === 0 ? <CodeExplorerGridSkeleton /> : null}
         <div style={gridStyle}>
           {sortedItems.map((node) => {
             const gitStatus = statusForPath(node.path, node.isDirectory);

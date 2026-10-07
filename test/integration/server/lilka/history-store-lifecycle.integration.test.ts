@@ -3,75 +3,19 @@ import { expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryStoreLifecycleService } from '@/server/lilka/memories/domain/services/memory-store-lifecycle.service';
+import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
 import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
 
-it('records mutation intent before provider execution and confirms only complete status', async () => {
-  const gateway = Object.create(ScopedMemoryMcpGateway.prototype);
-  const events: string[] = [];
-  gateway.policy = { require: (_backend: unknown, name: string) => (name === 'mempalace_status' ? 'read' : 'write') };
-  gateway.withStoreExclusive = async (_input: unknown, execute: () => Promise<unknown>) => execute();
-  gateway.lifecycle = {
-    startWrite: async () => {
-      events.push('intent');
-    },
-    confirmReady: async () => {
-      events.push('ready');
-    },
-  };
-  let response: any = { success: true };
-  gateway.connect = async () => ({
-    binding: { dataDir: '/private/store' },
-    client: {
-      callTool: async () => {
-        events.push('provider');
-        return { content: [{ type: 'text', text: JSON.stringify(response) }] };
-      },
-    },
-  });
-  const input = {
-    backend: MemoryBackendKind.INVESTIGATIVE,
-    scope: { type: MemoryStoreScopeType.USER, id: 'owner' },
-    access: ['write'],
-    name: 'mempalace_add_drawer',
-  };
-  await gateway.callTool(input);
-  expect(events).toEqual(['intent', 'provider']);
-  events.length = 0;
-  response = { total_drawers: 0, partial: true };
-  await gateway.callTool({ ...input, name: 'mempalace_status', access: ['read'] });
-  expect(events).toEqual(['provider']);
-  events.length = 0;
-  response = { total_drawers: 0, wings: {}, rooms: {} };
-  await gateway.callTool({ ...input, name: 'mempalace_status', access: ['read'] });
-  expect(events).toEqual(['provider', 'ready']);
-});
-
-it('probes the investigative root before initialization and rejects unsafe or lost databases', async () => {
+it('native schema initialization is idempotent and failed revisions never publish memory', async () => {
   const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
   try {
-    const lifecycle = new MemoryStoreLifecycleService(db);
-    await lifecycle.runPostListenBootstrap();
-    const gateway = Object.create(ScopedMemoryMcpGateway.prototype);
-    gateway.lifecycle = lifecycle;
-    const binding = { backend: MemoryBackendKind.INVESTIGATIVE, scope: { type: MemoryStoreScopeType.USER, id: 'owner' }, dataDir: '/private/store' };
-    let rootExists = false,
-      databaseExists = false,
-      symbolic = false;
-    gateway.safeStat = async (_root: string, relative: string) => {
-      if (!(relative === 'store' ? rootExists : databaseExists)) throw Object.assign(new Error('missing'), { code: 'ENOENT' });
-      return { directory: relative === 'store', file: relative !== 'store', symbolic };
-    };
-    await gateway.observeInvestigativeStore(binding);
-    expect(await lifecycle.observe(binding, { rootExists: false, databaseExists: false })).toBe('new');
-    rootExists = true;
-    databaseExists = true;
-    symbolic = true;
-    await expect(gateway.observeInvestigativeStore(binding)).rejects.toThrow('Unsafe');
-    symbolic = false;
-    await gateway.observeInvestigativeStore(binding);
-    await lifecycle.confirmReady(binding);
-    databaseExists = false;
-    await expect(gateway.observeInvestigativeStore(binding)).rejects.toThrow('reconciliation');
+    const store = new NativeMemoryStoreService(db);
+    await store.initialize();
+    await store.initialize();
+    expect((await db.query('SELECT * FROM native_memory_schema')).length).toBe(1);
+    const input = { backend: MemoryBackendKind.OPERATIONAL, scope: { type: MemoryStoreScopeType.USER, id: 'user' } };
+    await expect(store.write(input, { path: 'memory.md', body: 'Fact', expectedRevision: 3 })).rejects.toThrow('revision');
+    expect((await store.list(input)).total).toBe(0);
   } finally {
     await db.destroy();
   }

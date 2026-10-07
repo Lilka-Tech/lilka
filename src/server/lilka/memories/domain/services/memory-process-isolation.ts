@@ -1,6 +1,8 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { InstalledMemoryRuntime } from './memory-runtime-install.service';
+
+// Legacy isolation probe retained for platform security tests; native memory never launches a provider.
+type InstalledMemoryRuntime = { command: string; installRoot: string };
 
 function macSystemPath(path: string): string {
   const absolute = resolve(path);

@@ -1,9 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
 import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
 import { SkillFilePathPolicy } from './skill-file-path.policy';
+import { assertSkillMemorySources } from './skill-memory-source-guard';
 import { skillStorageKey } from './skill-storage-root';
 
 @Injectable()
@@ -14,6 +17,7 @@ export class SkillFileSyncService {
     private readonly repo: SkillRepository,
     private readonly fileRepo: SkillFileRepository,
     private readonly filesystemService: SkillFilesystemContract,
+    @Optional() @InjectDataSource() private readonly db?: DataSource,
   ) {}
 
   assertSafeRelativePath(relativePath: string): void {
@@ -79,6 +83,7 @@ export class SkillFileSyncService {
     this.logger.info(`Syncing skill to filesystem: ${skillId}`);
     const [skill, rawFiles] = await Promise.all([this.repo.findById(skillId), this.fileRepo.findBySkillId(skillId)]);
     if (!skill) return;
+    if (this.db) await assertSkillMemorySources(this.db, skillId);
 
     const files = SkillFilePathPolicy.filterSkillFiles(rawFiles);
     await this.filesystemService.syncSkillToFilesystem(

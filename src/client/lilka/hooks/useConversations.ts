@@ -24,7 +24,7 @@ function inferConversationSurface(conversation: ConversationListItemResponse): C
  */
 export function useConversations(options: { surface?: ConversationSurfaceFilter } = {}) {
   const utils = trpc.useUtils();
-  const list = trpc.conversationRouter.queryConversations.useQuery({}, { staleTime: CONVERSATIONS_STALE_TIME_MS });
+  const list = trpc.conversationRouter.queryConversations.useQuery({}, { staleTime: CONVERSATIONS_STALE_TIME_MS, placeholderData: (previous) => previous });
   const surface = options.surface ?? 'all';
 
   const invalidate = () => utils.conversationRouter.queryConversations.invalidate();

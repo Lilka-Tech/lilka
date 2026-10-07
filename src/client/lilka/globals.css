@@ -1919,3 +1919,14 @@ body[data-electron="true"] [contenteditable="true"] {
 @media (hover: none) {
   .lk-agent-response-copy { opacity: 1; }
 }
+
+/* Keep personal memory and the other settings readable in narrow desktop windows. */
+@media (max-width: 760px) {
+  .lk-projects-sidebar { width: 64px !important; min-width: 64px !important; }
+  .lk-projects-sidebar img { max-width: 40px; }
+  .lk-projects-sidebar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lk-projects-sidebar button { justify-content: center; padding-left: 8px !important; padding-right: 8px !important; }
+  .lk-personal-settings { flex-direction: column !important; }
+  .lk-personal-settings > [data-context-nav] { flex-direction: row !important; width: 100% !important; min-width: 0 !important; overflow-x: auto; overflow-y: hidden; padding: 6px 8px !important; border-right: 0 !important; border-bottom: 1px solid var(--lk-border); }
+  .lk-personal-settings > [data-context-nav] button { flex: 0 0 66px; width: 66px !important; }
+}

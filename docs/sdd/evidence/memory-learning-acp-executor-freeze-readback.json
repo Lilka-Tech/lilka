@@ -1,0 +1,75 @@
+{
+  "recordedAt": "2026-10-05T19:08:39.147240+00:00",
+  "historicalFreeze": "docs/sdd/evidence/memory-learning-fixture-v9-freeze.json",
+  "historicalFreezeUnmodified": true,
+  "authorizedChange": "ACP executor and structured publication; historical rubric/fixtures/prompt unchanged",
+  "files": [
+    {
+      "path": "src/server/lilka/improvements/domain/services/memory-engine-evaluation-fixtures.ts",
+      "historicalSha256": "8591d447b5f87147a0aa9a6c7ae4706106aabd57b4af5cc670cfbe9206ca701a",
+      "currentSha256": "8591d447b5f87147a0aa9a6c7ae4706106aabd57b4af5cc670cfbe9206ca701a",
+      "unchanged": true
+    },
+    {
+      "path": "src/server/lilka/improvements/domain/services/memory-engine-held-out-fixtures.ts",
+      "historicalSha256": "f1d374c75c3bda8fd8aba26454f085cd6d584695dbe000556750bba868aeb62e",
+      "currentSha256": "f1d374c75c3bda8fd8aba26454f085cd6d584695dbe000556750bba868aeb62e",
+      "unchanged": true
+    },
+    {
+      "path": "src/server/lilka/improvements/domain/services/memory-engine-fact-grader.ts",
+      "historicalSha256": "08571b181b7cdef522dc2a401d72f8276166e443ce31f1ed7107b3a1767bc763",
+      "currentSha256": "08571b181b7cdef522dc2a401d72f8276166e443ce31f1ed7107b3a1767bc763",
+      "unchanged": true
+    },
+    {
+      "path": "src/server/lilka/improvements/domain/services/memory-engine-acceptance-grader.ts",
+      "historicalSha256": "d338a95d554dbf333bc9a72b6908ffbf11c4eef5265dea0baba2f952479ffbde",
+      "currentSha256": "d338a95d554dbf333bc9a72b6908ffbf11c4eef5265dea0baba2f952479ffbde",
+      "unchanged": true
+    },
+    {
+      "path": "src/server/lilka/improvements/domain/services/memory-engine-evaluation-prompt.ts",
+      "historicalSha256": "8da3638f8c738695cdf47bc342219a7c875d46e9afd89f308c75ae559d75f1f5",
+      "currentSha256": "8da3638f8c738695cdf47bc342219a7c875d46e9afd89f308c75ae559d75f1f5",
+      "unchanged": true
+    },
+    {
+      "path": "src/server/lilka/improvements/domain/services/memory-engine-isolated-evaluator.service.ts",
+      "historicalSha256": "584856e9b0c37dfcb7b9c60e50cea76476f5ccedd34dadb99ba7fe76dfd4280b",
+      "currentSha256": "40862a7e71c0257030abcdd1513a8372e57f0b189fa0c1049c041d13e0955978",
+      "unchanged": false
+    },
+    {
+      "path": "src/server/lilka/agents/outbound/seed/memory-manager-agent.prompt.ts",
+      "historicalSha256": "0019804463c947097d556a0cab1cef7358e810a0a8ddb71dec4190f5ca74d3c6",
+      "currentSha256": "0019804463c947097d556a0cab1cef7358e810a0a8ddb71dec4190f5ca74d3c6",
+      "unchanged": true
+    },
+    {
+      "path": "src/server/lilka/memories/domain/memory-candidate.types.ts",
+      "historicalSha256": "58502d115b2c6edf6a5be37bd43785f055999b57c365fdc86146e815e6823047",
+      "currentSha256": "58502d115b2c6edf6a5be37bd43785f055999b57c365fdc86146e815e6823047",
+      "unchanged": true
+    },
+    {
+      "path": "src/server/shared/helpers/native-memory-path.helper.ts",
+      "historicalSha256": "7ea4d64d6d84ed0359a581c40a29308b27f761074b9bb771f32b0651c592af0e",
+      "currentSha256": "7ea4d64d6d84ed0359a581c40a29308b27f761074b9bb771f32b0651c592af0e",
+      "unchanged": true
+    }
+  ],
+  "newImplementation": {
+    "src/server/shared/helpers/acp-executable-identity.helper.ts": "d70751f8c8ad7be732d0d2c68a090d7684c3dd72597be09c8f54abf8b635c8a3",
+    "src/server/lilka/messages/outbound/adapters/acp-isolated-launch.ts": "c58d3b00ce8a91ac0d8ef432ced5f20d6beb8461d4328512e3247cc155d3d02c",
+    "src/server/lilka/messages/outbound/adapters/acp-structured-publication.bridge.ts": "49f167d6e1a80026d142659f0c22fedf5d17f07cde2817a2cc95ebbad217a0b6",
+    "src/server/lilka/messages/domain/services/structured-publication-session.ts": "fb8da3dd7d072205058295026492b30f4abfa366532fa8403f4798328e42526d",
+    "src/server/lilka/memories/domain/services/memory-engine-acp-snapshot.ts": "eb952cbfc19397ed83be2983787fd1dd2cc63b21c8dc1231fe2fda16b4f19048",
+    "src/server/lilka/memories/domain/services/memory-engine-default-document.ts": "68221494b821e985933ec26bd6e87d1bd27bc36b4b001b8b74fcd7d7ca1c7139",
+    "src/server/lilka/memories/domain/services/memory-engine-store.service.ts": "2f0affb506559d42e5f4fa2e7dc5269a135343252fa0c8fbd7e26526bf44d7d4",
+    "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts": "f2351e7061db9b9be4848e70359a94b023bb5da7be232f9f7711d72317ee4374"
+  },
+  "isolationPolicy": "macos-owned-publication-agent-v1",
+  "defaultTemplateRevision": 2,
+  "unchangedHistoricalFiles": 8
+}

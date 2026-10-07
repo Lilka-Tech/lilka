@@ -27,9 +27,10 @@ describe('Architecture: shipped runtime documentation', () => {
     for (const command of commands) expect(typeof scripts[command]).toBe('string');
   });
 
-  it('documents each supported execution strategy and the offline smoke', () => {
+  it('documents supported execution engines and a runnable offline smoke', () => {
     const content = readFileSync(runtimeDocs[0], 'utf8');
-    for (const strategy of ['system_2_only', 'system_1_first', 'system_2_first']) expect(content).toContain(`\`${strategy}\``);
+    for (const engine of ['System 1', 'System 2', 'ACP']) expect(content).toContain(engine);
+    expect(existsSync('test/e2e/lilka/cognitive-runtime/smoke.ts')).toBe(true);
     expect(content).toContain('bun run test:cognitive-runtime:smoke');
   });
 });

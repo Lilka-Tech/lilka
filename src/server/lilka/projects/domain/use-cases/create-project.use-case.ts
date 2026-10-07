@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
+import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/domain/services/legacy-hook-state-migration.service';
 import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -61,9 +61,8 @@ export class CreateProjectUseCase {
         try {
           await this.systemSeed.seedForProject(project.id);
         } catch (error) {
-          // Non-fatal: the project is usable and the idempotent bootstrap seed reconciles the
-          // mandatory system agencies on the next app start. Logged at error level for visibility.
-          this.logger.error(`Failed to seed system agencies for project ${project.id}; will be reconciled on next bootstrap: ${error}`);
+          // Non-fatal: the idempotent lilkagent migration reconciles the default agent on the next app start.
+          this.logger.error(`Failed to seed lilkagent for project ${project.id}; will be reconciled on next bootstrap: ${error}`);
         }
       }
       if (this.defaultKnowledgeLab) {

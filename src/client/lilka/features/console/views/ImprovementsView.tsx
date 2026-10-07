@@ -3,7 +3,6 @@ import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
-import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -16,6 +15,7 @@ import {
   improvementPanelStyle,
   improvementScrollStyle,
 } from '@/client/lilka/features/improvements/improvementUiShared';
+import { MemorySection } from '@/client/lilka/features/memories/components/MemorySection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
@@ -34,9 +34,9 @@ const listStyle: CSSProperties = {
 
 const proposalRowStyle: CSSProperties = {
   width: '100%',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: '10px 12px',
+  border: '1px solid color-mix(in srgb, var(--lk-border) 72%, transparent)',
+  borderRadius: 16,
+  padding: '18px 20px',
   background: 'var(--lk-bg-2)',
   textAlign: 'left',
   cursor: 'pointer',
@@ -60,6 +60,7 @@ const filterRowStyle: CSSProperties = {
 };
 
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
+  [ImprovementTargetType.MEMORY_ENGINE]: uiText('memory.engine.title'),
   [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
   [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
@@ -83,6 +84,8 @@ export interface ImprovementsViewProps {
 }
 
 export function ImprovementsView({ initialProposalId = null, embedded = false, projectId = null, isApprover = true }: ImprovementsViewProps) {
+  const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
+  const principal = settings.data?.activeAccountId ?? settings.data?.id;
   return (
     <section style={embedded ? embeddedPanelStyle : improvementPanelStyle} aria-label={uiText('components.improvements.944ffb')}>
       {!embedded ? (
@@ -92,17 +95,27 @@ export function ImprovementsView({ initialProposalId = null, embedded = false, p
           subtitle={uiText('console.improvement.manager.proposals.review.and.project.automation.f891db')}
         />
       ) : null}
-      <ImprovementsWorkspace initialProposalId={initialProposalId} projectId={projectId} isApprover={isApprover} />
+      {principal ? (
+        <ImprovementsWorkspace
+          key={`${projectId}:${principal}`}
+          expectedPrincipal={principal}
+          initialProposalId={initialProposalId}
+          projectId={projectId}
+          isApprover={isApprover}
+        />
+      ) : null}
     </section>
   );
 }
 
 function ImprovementsWorkspace({
   initialProposalId,
+  expectedPrincipal,
   projectId,
   isApprover,
 }: {
   initialProposalId: string | null;
+  expectedPrincipal: string;
   projectId: string | null;
   isApprover: boolean;
 }) {
@@ -127,12 +140,14 @@ function ImprovementsWorkspace({
     isLoading,
     isError,
   } = trpc.improvementRouter.queryProposals.useQuery({
+    expectedPrincipal,
+    projectId: projectId ?? undefined,
     ...(filter === 'all' ? {} : { status: filter }),
     limit: 100,
   });
 
   // Separate unfiltered query for total counts (avoids counts changing when filtering)
-  const { data: allProposals = [] } = trpc.improvementRouter.queryProposals.useQuery({ limit: 200 });
+  const { data: allProposals = [] } = trpc.improvementRouter.queryProposals.useQuery({ limit: 200, expectedPrincipal, projectId: projectId ?? undefined });
 
   const reviewProposal = useMemo(() => proposals.find((item) => item.id === reviewProposalId) ?? null, [proposals, reviewProposalId]);
 
@@ -145,9 +160,28 @@ function ImprovementsWorkspace({
     [allProposals],
   );
 
+  const validateSkill = trpc.improvementRouter.validateSkillProposal.useMutation({
+    onSuccess: (result) => {
+      // Validation may apply the package automatically under the existing approval policy.
+      void utils.improvementRouter.queryProposals.invalidate();
+      void utils.skillRouter.querySkills.invalidate();
+      setActionSuccess(result.passed ? uiText('memory.learning.validationPassed') : null);
+      setActionError(
+        result.passed
+          ? null
+          : result.scripts
+              .filter((item) => !item.passed)
+              .map((item) => `${item.name}: ${item.reason ?? 'failed'}`)
+              .join('; '),
+      );
+    },
+    onError: (error) => setActionError(error.message),
+  });
+
   const applyProposal = trpc.improvementRouter.applyProposal.useMutation({
     onSuccess: (result) => {
       utils.improvementRouter.queryProposals.invalidate();
+      if (result.proposal.targetType === ImprovementTargetType.MEMORY_ENGINE) void utils.memoryEngineRouter.invalidate();
       setReviewProposalId(result.proposal.id);
       setActionError(null);
       setActionSuccess(result.applyResult.summary);
@@ -171,6 +205,20 @@ function ImprovementsWorkspace({
     },
   });
 
+  const compensate = trpc.improvementRouter.deriveCompensatingProposal.useMutation({
+    onSuccess: (proposal) => {
+      void utils.improvementRouter.queryProposals.invalidate();
+      setFilter('all');
+      setReviewProposalId(proposal.id);
+      setActionError(null);
+      setActionSuccess(uiText('memory.learning.restoreProposed'));
+    },
+    onError: (error) => {
+      setActionSuccess(null);
+      setActionError(error.message);
+    },
+  });
+
   const openReview = (proposalId: string) => {
     setActionError(null);
     setActionSuccess(null);
@@ -178,7 +226,7 @@ function ImprovementsWorkspace({
   };
 
   const closeReview = () => {
-    if (applyProposal.isPending || rejectProposal.isPending) return;
+    if (applyProposal.isPending || rejectProposal.isPending || validateSkill.isPending || compensate.isPending) return;
     setReviewProposalId(null);
     setActionError(null);
     setActionSuccess(null);
@@ -188,7 +236,7 @@ function ImprovementsWorkspace({
     <>
       <div style={improvementScrollStyle}>
         <div style={improvementContentStyle}>
-          <CollapsibleCard
+          <MemorySection
             defaultExpanded
             title={uiText('console.automation.12abc5')}
             subtitle={uiText('console.scheduling.notifications.and.automatic.approval.84fef1')}
@@ -228,9 +276,9 @@ function ImprovementsWorkspace({
                 />
               </div>
             ) : null}
-          </CollapsibleCard>
+          </MemorySection>
 
-          <CollapsibleCard
+          <MemorySection
             defaultExpanded
             title={uiText('components.proposals.5bcdbc')}
             subtitle={uiText('console.review.and.decide.on.changes.suggested.by.improvement.manager.6d84e7')}
@@ -240,6 +288,7 @@ function ImprovementsWorkspace({
                 <button
                   key={value}
                   type="button"
+                  aria-pressed={filter === value}
                   onClick={() => setFilter(value)}
                   style={{
                     border: '1px solid var(--lk-border)',
@@ -304,29 +353,45 @@ function ImprovementsWorkspace({
                 </button>
               ))}
             </div>
-          </CollapsibleCard>
+          </MemorySection>
         </div>
       </div>
 
       <ImprovementProposalReviewDialog
         proposal={reviewProposal}
         isOpen={reviewProposalId !== null}
+        isApprover={isApprover}
+        isCompensating={compensate.isPending}
+        onCompensate={() => {
+          if (!isApprover || !reviewProposal) return;
+          setActionError(null);
+          setActionSuccess(null);
+          compensate.mutate({ id: reviewProposal.id, expectedPrincipal });
+        }}
         isApplying={applyProposal.isPending}
+        isValidating={validateSkill.isPending}
+        onValidate={() => {
+          if (isApprover && reviewProposal) {
+            setActionError(null);
+            setActionSuccess(null);
+            validateSkill.mutate({ id: reviewProposal.id, expectedPrincipal });
+          }
+        }}
         isRejecting={rejectProposal.isPending}
         actionError={actionError}
         actionSuccess={actionSuccess}
         onClose={closeReview}
         onApply={() => {
-          if (!reviewProposal) return;
+          if (!isApprover || !reviewProposal) return;
           setActionError(null);
           setActionSuccess(null);
-          applyProposal.mutate({ id: reviewProposal.id });
+          applyProposal.mutate({ id: reviewProposal.id, expectedPrincipal });
         }}
         onReject={() => {
-          if (!reviewProposal) return;
+          if (!isApprover || !reviewProposal) return;
           setActionError(null);
           setActionSuccess(null);
-          rejectProposal.mutate({ id: reviewProposal.id });
+          rejectProposal.mutate({ id: reviewProposal.id, expectedPrincipal });
         }}
       />
 
@@ -366,7 +431,7 @@ function PreferenceRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, paddingTop: 4 }}>
+    <div className="memory-feature" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{label}</div>
         <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 4, lineHeight: 1.45 }}>{help}</div>

@@ -229,6 +229,8 @@ export interface ChatComposerProps {
   attachments?: ChatComposerAttachment[];
   onAttachmentsChange?: (attachments: ChatComposerAttachment[]) => void;
   acpProvider?: { id: string; name: string; command: string } | null;
+  /** When false, the composer hides ACP config options (e.g. agent uses model fallbacks after ACP). */
+  showAcpOptions?: boolean;
   acpAgentId?: string | null;
   /** Conversation whose ACP option selections persist independently (per chat). */
   acpConversationId?: string | null;
@@ -284,6 +286,7 @@ export function ChatComposer({
   attachments: controlledAttachments,
   onAttachmentsChange,
   acpProvider = null,
+  showAcpOptions = true,
   acpAgentId = null,
   acpConversationId = null,
   acpDiscovery = null,
@@ -863,7 +866,7 @@ export function ChatComposer({
                 {uiText('chat.transcribed.with.whisper.0153f8')} {voiceModel}
               </span>
             )}
-            {acpProvider && acpAgentId && (
+            {showAcpOptions && acpProvider && acpAgentId && (
               <AcpOptionsBar
                 projectId={projectId}
                 agentId={acpAgentId}

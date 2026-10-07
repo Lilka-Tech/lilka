@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
@@ -92,8 +92,15 @@ export class ImprovementProposalRepository {
     return entities.map(normalizeImprovementProposal).filter((entity): entity is ImprovementProposalEntity => entity !== null);
   }
 
-  async updateStatus(id: string, status: ImprovementProposalStatus): Promise<ImprovementProposalEntity> {
-    await this.repository.update(id, { status });
+  async updateStatus(id: string, status: ImprovementProposalStatus, expectedStatus = ImprovementProposalStatus.PENDING): Promise<ImprovementProposalEntity> {
+    const compatibleStatuses = [
+      expectedStatus,
+      ...Object.entries(LEGACY_STATUS_MAP)
+        .filter(([, normalized]) => normalized === expectedStatus)
+        .map(([legacy]) => legacy as ImprovementProposalStatus),
+    ];
+    const result = await this.repository.update({ id, status: In(compatibleStatuses) }, { status });
+    if (result.affected !== 1) throw new ConflictException(`Improvement proposal ${id} changed during review`);
     const updated = await this.findById(id);
     if (!updated) throw new Error(`Improvement proposal ${id} not found after update`);
     return updated;

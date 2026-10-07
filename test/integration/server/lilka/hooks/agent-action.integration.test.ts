@@ -141,9 +141,9 @@ describe('Agent Action adapter', () => {
         },
       },
     );
-    await expect(
-      adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { name: 'tool_calling_after' }, parentRunId: 'p', path: [] }),
-    ).rejects.toThrow('ENGINE_CAPABILITY_UNSUPPORTED');
+    await expect(adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { name: 'tool_calling_after' }, parentRunId: 'p', path: [] })).rejects.toThrow(
+      'ENGINE_CAPABILITY_UNSUPPORTED',
+    );
   });
   it('records the recursion cycle path', async () => {
     await expect(

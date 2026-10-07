@@ -2,9 +2,7 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { parse as parseYaml } from 'yaml';
-import {
-  DeclarativeManifestSchema,
-} from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
+import { DeclarativeManifestSchema } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
 import type { NativePluginComponentDescriptor, NativePluginFormat, NativePluginInspection, PluginDiagnostic } from '../plugin.types';
 import { NativePluginHookMapperService } from './native-plugin-hook-mapper.service';
 

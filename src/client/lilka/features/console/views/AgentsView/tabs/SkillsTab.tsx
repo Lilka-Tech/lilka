@@ -9,6 +9,7 @@ import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { SkillEditorPanel } from '@/client/lilka/features/console/views/SkillsView/SkillEditorPanel';
+import { DelegatedGenerationCapability } from '@/client/lilka/features/workshop/editors/agents/DelegatedGenerationCapability';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isSystemOneAgent } from '@/client/lilka/utils/agent-cognitive-kind';
@@ -565,6 +566,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
       <CollapsibleCard defaultExpanded={false} title={uiText('console.tools.1edaef')} right={<Chip className="lk-mono">{selectedCatalogToolCount}</Chip>}>
         <div style={cardContentStyle}>
+          <DelegatedGenerationCapability agent={agent} />
           <CatalogSearch
             label={uiText('console.search.tools.24757a')}
             value={toolSearch}

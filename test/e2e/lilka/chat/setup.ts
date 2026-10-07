@@ -67,12 +67,12 @@ export interface ChatE2EContext {
   mockAi: MockAiAdapter;
 }
 
-export async function createChatE2EServer(options: { realProvider?: boolean } = {}): Promise<ChatE2EContext> {
+export async function createChatE2EServer(options: { realProvider?: boolean; databasePath?: string } = {}): Promise<ChatE2EContext> {
   const mockAi = new MockAiAdapter();
 
   const builder = Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
+      TypeOrmModule.forRoot({ ...lilkaSqliteTypeOrmRoot(), ...(options.databasePath ? { database: options.databasePath } : {}) }),
       TRPCModule.forRoot({ context: DesktopTrpcContext }),
       GlobalModule,
       DatabaseModule,
@@ -248,7 +248,18 @@ export async function createChatE2EServer(options: { realProvider?: boolean } = 
   // Production invokes post-listen seeds through the bootstrap orchestrator.
   // This isolated server bypasses that orchestrator, so seed only the catalog
   // entries exercised by the browser contract before configuring the fixture.
-  const defaultProject = await app.get(EnsureDefaultProjectUseCase).execute();
+  const persistedProject = options.databasePath ? (await app.get(DataSource).getRepository('ProjectEntity').find())[0] : null;
+  if (persistedProject) {
+    await app.listen(0, '127.0.0.1');
+    const originalClose = app.close.bind(app);
+    app.close = async () => {
+      globalThis.fetch = originalFetch;
+      await originalClose();
+    };
+    const address = app.getHttpServer().address() as { port: number };
+    return { app, baseUrl: `http://127.0.0.1:${address.port}`, mockAi };
+  }
+  const defaultProject = persistedProject ?? (await app.get(EnsureDefaultProjectUseCase).execute());
   const accountId = randomUUID();
   const dataSource = app.get(DataSource);
   const settings = await app.get(GetOrCreateDefaultUserSettingsUseCase).execute();

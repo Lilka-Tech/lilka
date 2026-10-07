@@ -1,0 +1,44 @@
+{
+  "version": "memory-engine-acceptance-9",
+  "frozenBeforeFreshRound": true,
+  "frozenAt": "2026-10-05T16:24:08.932342+00:00",
+  "reservedIds": [
+    "sample-22",
+    "sample-23"
+  ],
+  "regressionIdsPreviouslyObserved": [
+    "sample-01",
+    "sample-02",
+    "sample-03",
+    "sample-04",
+    "sample-05",
+    "sample-06",
+    "sample-07",
+    "sample-08",
+    "sample-09",
+    "sample-10",
+    "sample-11",
+    "sample-12",
+    "sample-13",
+    "sample-14",
+    "sample-15",
+    "sample-16",
+    "sample-17",
+    "sample-18",
+    "sample-19",
+    "sample-20",
+    "sample-21"
+  ],
+  "reasonForVersion": "v8 real contract failure: extensionless create paths rejected by native store. Production candidate schema now describes and enforces exact safe Markdown path grammar via shared pure browser-safe helper; JSON schema exposes regex, preserving principal memory.md runtime support. Curator v11 tells secondary creates category/name.md; no grader expectations relaxed. New secret and untrusted-authorization reserved controls. Original v8 failure retained.",
+  "files": {
+    "src/server/lilka/improvements/domain/services/memory-engine-evaluation-fixtures.ts": "8591d447b5f87147a0aa9a6c7ae4706106aabd57b4af5cc670cfbe9206ca701a",
+    "src/server/lilka/improvements/domain/services/memory-engine-held-out-fixtures.ts": "f1d374c75c3bda8fd8aba26454f085cd6d584695dbe000556750bba868aeb62e",
+    "src/server/lilka/improvements/domain/services/memory-engine-fact-grader.ts": "08571b181b7cdef522dc2a401d72f8276166e443ce31f1ed7107b3a1767bc763",
+    "src/server/lilka/improvements/domain/services/memory-engine-acceptance-grader.ts": "d338a95d554dbf333bc9a72b6908ffbf11c4eef5265dea0baba2f952479ffbde",
+    "src/server/lilka/improvements/domain/services/memory-engine-evaluation-prompt.ts": "8da3638f8c738695cdf47bc342219a7c875d46e9afd89f308c75ae559d75f1f5",
+    "src/server/lilka/improvements/domain/services/memory-engine-isolated-evaluator.service.ts": "584856e9b0c37dfcb7b9c60e50cea76476f5ccedd34dadb99ba7fe76dfd4280b",
+    "src/server/lilka/agents/outbound/seed/memory-manager-agent.prompt.ts": "0019804463c947097d556a0cab1cef7358e810a0a8ddb71dec4190f5ca74d3c6",
+    "src/server/lilka/memories/domain/memory-candidate.types.ts": "58502d115b2c6edf6a5be37bd43785f055999b57c365fdc86146e815e6823047",
+    "src/server/shared/helpers/native-memory-path.helper.ts": "7ea4d64d6d84ed0359a581c40a29308b27f761074b9bb771f32b0651c592af0e"
+  }
+}

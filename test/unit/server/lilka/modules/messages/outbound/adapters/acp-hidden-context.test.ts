@@ -43,13 +43,13 @@ for (const withContext of [false, true])
       expect((await call('read_trigger_source', forged)).status).toBe(400);
       expect((await call('choice', { choice: 'tools:search', ...forged })).status).toBe(400);
       expect(received).toBeUndefined();
-      expect((await call('choice', { choice: 'tools:search' })).status).toBe(200);
-      expect((await call('choice', { choice: 'tools:execute:read_trigger_source' })).status).toBe(200);
+      expect((await call('choice', { choice: 'tools:search' })).status).toBe(400);
+      expect((await call('read_trigger_source', {})).status).toBe(200);
       expect(received.__activeTaskId).toBe(withContext ? 'trusted-task' : undefined);
       expect(received.__activeProjectId).toBe(withContext ? 'trusted-project' : undefined);
       expect(received.__activeConversationId).toBe(withContext ? 'trusted-conversation' : undefined);
       bridge.setExecutionContext({});
-      expect((await call('choice', { choice: 'tools:execute:read_trigger_source' })).status).toBe(200);
+      expect((await call('read_trigger_source', {})).status).toBe(200);
       expect(received.__activeTaskId).toBeUndefined();
       expect(received.__activeConversationId).toBeUndefined();
     } finally {

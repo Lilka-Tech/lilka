@@ -15,15 +15,15 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 /**
  * API-key providers that expose a permanent free tier without a credit card.
  * Names match {@link ProviderName} so the pool can join against seeded providers.
+ * OpenCode Zen is covered by the `opencode` ACP (shared quota), not a separate API key step.
  */
 export const FREE_TIER_API_PROVIDERS: readonly ProviderName[] = [
   ProviderName.OPENROUTER, // `:free` model variants, single key, no card
+  ProviderName.NVIDIA_NIM, // NVIDIA free credits / free hosted NIMs
   ProviderName.GROQ, // free tier, 30 RPM, no card
-  ProviderName.CEREBRAS, // free tier, OpenAI-compatible, no card
   ProviderName.SAMBANOVA, // free tier, OpenAI-compatible
   ProviderName.GOOGLE, // Google AI Studio free tier (Gemini)
   ProviderName.MISTRAL, // free experimental tier
-  ProviderName.NVIDIA_NIM, // NVIDIA free credits / free hosted NIMs
   ProviderName.HUGGINGFACE, // free serverless inference tier
 ] as const;
 
@@ -42,12 +42,9 @@ export const FREE_OAUTH_ACCOUNT_PROVIDERS: readonly string[] = ['github-copilot-
 export const FREE_ACP_REGISTRY_IDS: readonly string[] = [
   'kilo',
   'grok-build',
-  'gemini',
-  'qwen-code',
+  'antigravity-acp',
+  'mistral-vibe',
   'opencode',
-  'github-copilot-cli',
-  'codex-acp',
-  'kiro-cli',
 ] as const;
 
 /**
@@ -59,10 +56,9 @@ export const FREE_ACP_REGISTRY_IDS: readonly string[] = [
  * Only agents with a documented, scriptable browser login are listed:
  *  - cursor: `cursor-agent login`
  *  - github-copilot-cli: `copilot login` (browser flow by default on desktop)
- * Other agents (Gemini, Qwen, Codex, Grok, Kilo, OpenCode) authenticate
- * interactively on first run / via an in-session prompt, so the wizard installs
- * them but leaves their login to first use rather than firing a command that
- * would silently fail.
+ * Most free ACPs authenticate interactively on first run / via an in-session
+ * prompt, so the wizard installs them but leaves login to first use rather
+ * than firing a command that would silently fail.
  */
 export const FREE_ACP_LOGIN_ARGS: Readonly<Record<string, readonly string[]>> = {
   cursor: ['login'],
@@ -87,12 +83,11 @@ export type FreeApiProviderInfo = {
 
 export const FREE_API_PROVIDER_INFO: readonly FreeApiProviderInfo[] = [
   { provider: ProviderName.OPENROUTER, displayName: 'OpenRouter', keyCreationUrl: 'https://openrouter.ai/keys' },
+  { provider: ProviderName.NVIDIA_NIM, displayName: 'NVIDIA NIM', keyCreationUrl: 'https://build.nvidia.com' },
   { provider: ProviderName.GROQ, displayName: 'Groq', keyCreationUrl: 'https://console.groq.com/keys' },
-  { provider: ProviderName.CEREBRAS, displayName: 'Cerebras', keyCreationUrl: 'https://cloud.cerebras.ai/platform/apikeys' },
   { provider: ProviderName.SAMBANOVA, displayName: 'SambaNova', keyCreationUrl: 'https://cloud.sambanova.ai/apis' },
   { provider: ProviderName.GOOGLE, displayName: 'Google AI Studio', keyCreationUrl: 'https://aistudio.google.com/apikey' },
   { provider: ProviderName.MISTRAL, displayName: 'Mistral', keyCreationUrl: 'https://console.mistral.ai/api-keys' },
-  { provider: ProviderName.NVIDIA_NIM, displayName: 'NVIDIA NIM', keyCreationUrl: 'https://build.nvidia.com' },
   { provider: ProviderName.HUGGINGFACE, displayName: 'Hugging Face', keyCreationUrl: 'https://huggingface.co/settings/tokens' },
 ] as const;
 
@@ -119,10 +114,60 @@ export function isFreeAllowlistedProvider(providerName?: string | null): boolean
 }
 
 type FreeModelSignal = {
+  name?: string;
+  openRouterId?: string | null;
   provider?: { name?: string | null } | null;
   pricePerMTokensIn?: number | null;
   pricePerMTokensOut?: number | null;
 };
+
+/** API providers whose integration only exposes the no-cost tier for Lilka Free. */
+const EXCLUSIVE_FREE_TIER_API_PROVIDER_SET = new Set<string>([ProviderName.GROQ, ProviderName.SAMBANOVA].map((name) => name.toLowerCase()));
+
+function hasExplicitPaidPricing(model: FreeModelSignal): boolean {
+  const priceIn = model.pricePerMTokensIn;
+  const priceOut = model.pricePerMTokensOut;
+  return (typeof priceIn === 'number' && priceIn > 0) || (typeof priceOut === 'number' && priceOut > 0);
+}
+
+function hasExplicitFreePricing(model: FreeModelSignal): boolean {
+  if (hasExplicitPaidPricing(model)) return false;
+  const priceIn = model.pricePerMTokensIn;
+  const priceOut = model.pricePerMTokensOut;
+  const hasPriceSignal = priceIn !== null && priceIn !== undefined ? true : priceOut !== null && priceOut !== undefined;
+  if (!hasPriceSignal) return false;
+  const inIsFree = priceIn === null || priceIn === undefined || priceIn === 0;
+  const outIsFree = priceOut === null || priceOut === undefined || priceOut === 0;
+  return inIsFree && outIsFree;
+}
+
+function modelIdentifiers(model: FreeModelSignal): string[] {
+  return [model.name, model.openRouterId].filter((value): value is string => Boolean(value?.trim())).map((value) => value.toLowerCase());
+}
+
+/** Heuristic free markers in model ids (OpenRouter `:free`, route `/free`, tier labels, etc.). */
+function identifierLooksFree(identifier: string): boolean {
+  if (identifier.endsWith(':free') || identifier === 'openrouter/free') return true;
+  if (/\/free(?:$|[/:._-])/.test(identifier)) return true;
+  if (/(^|[/:._ -])free(?:[-_ ]?(?:tier|plan|preview|experimental))?(?:$|[/:._ -])/.test(identifier)) return true;
+  if (/(^|[/:._ -])(?:free[-_]?only|zero[-_]?cost)(?:$|[/:._ -])/.test(identifier)) return true;
+  return false;
+}
+
+function modelLooksFreeByIdentifier(model: FreeModelSignal): boolean {
+  return modelIdentifiers(model).some(identifierLooksFree);
+}
+
+/**
+ * Automatic free detection for Lilka Free pool membership. Prefer explicit paid
+ * pricing (exclude), then free identifiers, then zero reported pricing.
+ */
+function isFreeByAutomaticSignals(model: FreeModelSignal): boolean {
+  if (modelLooksFreeByIdentifier(model)) return true;
+  if (hasExplicitPaidPricing(model)) return false;
+  if (hasExplicitFreePricing(model)) return true;
+  return false;
+}
 
 /**
  * Determines whether a model is free (requirement 5=b): either every reported
@@ -135,13 +180,12 @@ export function isFreeModel(model: FreeModelSignal): boolean {
   if (!providerName) return false;
   if (providerName === ProviderName.LILKA_FREE) return false;
 
-  if (isFreeAllowlistedProvider(providerName)) return true;
+  if (isFreeOAuthAccountProvider(providerName)) return true;
 
-  const priceIn = model.pricePerMTokensIn;
-  const priceOut = model.pricePerMTokensOut;
-  const inIsFree = priceIn === null || priceIn === undefined || priceIn === 0;
-  const outIsFree = priceOut === null || priceOut === undefined || priceOut === 0;
-  // Only treat zero-price as free when at least one price signal was reported.
-  const hasPriceSignal = priceIn !== null && priceIn !== undefined ? true : priceOut !== null && priceOut !== undefined;
-  return hasPriceSignal && inIsFree && outIsFree;
+  if (isFreeTierApiProvider(providerName)) {
+    if (EXCLUSIVE_FREE_TIER_API_PROVIDER_SET.has(providerName)) return true;
+    return isFreeByAutomaticSignals(model);
+  }
+
+  return isFreeByAutomaticSignals(model);
 }

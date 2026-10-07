@@ -1,0 +1,5 @@
+<!-- lilka-memory-v1 {"id":"4c9dc89a-87a1-4197-96e1-7a04a7b2a0d2","title":"_meta.md","deleted":false,"createdAt":"2026-10-05T20:55:44.426Z"} -->
+---
+project: 7f2bb84c-faea-41f6-af7c-b7a62b7ac758
+type: Scope Manifest
+---

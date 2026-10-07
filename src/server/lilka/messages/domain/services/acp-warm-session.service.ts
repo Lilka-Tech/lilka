@@ -85,6 +85,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     await this.targetScope.assertAgentPrewarm(input);
     const key = this.buildKey(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
+    if (agent.lilkaFreeRouting) throw new ConflictException('Lilka Free usa configurações automáticas e não oferece opções de sessão ACP.');
     const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, input.projectId);
     const conversationAcpOptions = await this.resolveConversationAcpOptions(input.conversationId);
     const fingerprint = await this.buildFingerprint(agent, toolAfterPlan, input.projectId, conversationAcpOptions);

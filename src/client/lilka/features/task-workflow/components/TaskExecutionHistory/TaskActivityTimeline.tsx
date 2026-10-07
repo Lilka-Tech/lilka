@@ -1437,6 +1437,7 @@ export function AgentActivityTimeline({
   scopeTitle = 'Task',
   scopeSubtitle = uiText('task-workflow.overall.execution.context.7cf0a4'),
   grouped = true,
+  showToolbar = true,
 }: {
   presentationKey?: string;
   events: TraceEvent[];
@@ -1448,6 +1449,7 @@ export function AgentActivityTimeline({
   scopeTitle?: string;
   scopeSubtitle?: string;
   grouped?: boolean;
+  showToolbar?: boolean;
 }) {
   const presentationSecrets = useMemo(() => collectPresentationSecrets(messages), [messages]);
   const root = useRef<HTMLDivElement>(null);
@@ -1493,23 +1495,27 @@ export function AgentActivityTimeline({
     <ToolPresentationSecretsContext.Provider value={presentationSecrets}>
       <TimelineMetrics.Provider value={{ records, messages }}>
         <TimelinePresentationKey.Provider value={prefix}>
-          <div ref={root} style={{ display: 'grid', gap: 8 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAll(true)}>
-                {uiText('components.expand.all.90a16c')}
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAll(false)}>
-                {uiText('components.collapse.all.66e596')}
-              </Button>
-            </div>
-            {allItems.some((item) => item.kind === 'tool') && (
-              <ToolErrorControls
-                root={root}
-                count={allItems.filter((item) => item.kind === 'tool' && item.attention && !item.awaitingConfirmation).length}
-                onlyErrors={onlyErrors}
-                onFilter={setOnlyErrors}
-                selector='summary[data-tool-error="true"]'
-              />
+          <div ref={root} style={{ display: 'grid', gap: showToolbar ? 8 : 0 }}>
+            {showToolbar && (
+              <>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setAll(true)}>
+                    {uiText('components.expand.all.90a16c')}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setAll(false)}>
+                    {uiText('components.collapse.all.66e596')}
+                  </Button>
+                </div>
+                {allItems.some((item) => item.kind === 'tool') && (
+                  <ToolErrorControls
+                    root={root}
+                    count={allItems.filter((item) => item.kind === 'tool' && item.attention && !item.awaitingConfirmation).length}
+                    onlyErrors={onlyErrors}
+                    onFilter={setOnlyErrors}
+                    selector='summary[data-tool-error="true"]'
+                  />
+                )}
+              </>
             )}
             {!grouped ? (
               <div style={flatTimelineStyle}>

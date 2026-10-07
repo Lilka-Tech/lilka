@@ -2456,7 +2456,7 @@ function DecisionPlanRow({
   if (compactPlan)
     return (
       <div className="lk-decision-card__decision-plan">
-        <p>The runtime materializes arguments from the selected Action Surface candidate. System 1 does not generate arguments.</p>
+        <p>{uiText('runtime.actionSurface.materializedArguments')}</p>
         <label>
           {uiText('decisionFlow.decisionToolFromQuestion')}
           <select

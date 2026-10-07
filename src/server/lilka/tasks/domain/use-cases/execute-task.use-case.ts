@@ -55,6 +55,8 @@ type WorktreeExecutionInfo = {
   }>;
 };
 
+import { frozenMemoryAgency } from '@/server/lilka/memories/domain/services/frozen-memory-agency';
+
 @Injectable()
 export class ExecuteTaskUseCase {
   constructor(
@@ -401,9 +403,11 @@ export class ExecuteTaskUseCase {
     }
     if (!executionTask.agencyId) throw new Error(`Task ${executionTask.id} has no agencyId`);
 
-    await this.agencyFinalStepService.ensureTerminalSteps(executionTask.agencyId as UUID);
-    const agency = await this.agencyService.queryAgencyById(executionTask.agencyId);
+    const frozenGraph = frozenMemoryAgency(executionTask.triggerExecution?.curation);
+    if (!frozenGraph) await this.agencyFinalStepService.ensureTerminalSteps(executionTask.agencyId as UUID);
+    let agency = await this.agencyService.queryAgencyById(executionTask.agencyId);
     if (!agency) throw new Error(`Agency ${executionTask.agencyId} not found`);
+    if (frozenGraph) agency = { ...agency, ...frozenGraph };
 
     const completedStepIds = new Set(executionTask.completedStepIds ?? []);
     const checkpointRecords = executionTask.stepExecutions ?? [];

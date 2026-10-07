@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
 import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
@@ -30,6 +31,7 @@ import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { WorktreesModule } from '@/server/lilka/worktrees/worktrees.module';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
+import { ActionSurfacePluginsModule } from './domain/action-surface/action-surface-plugins.module';
 import { AcpStreamPort } from './domain/contracts/acp-stream.port';
 import { AdvisorExecutorContract } from './domain/contracts/advisor-executor.contract';
 import { AgentContract } from './domain/contracts/agent.contract';
@@ -68,6 +70,7 @@ import { ConversationGenerationSubscribeGuardService } from './domain/services/c
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { FallbackContinuationService } from './domain/services/fallback-continuation.service';
 import { HookContentStore } from './domain/services/hook-content-store';
+import { LilkaFreeExecutionService } from './domain/services/lilka-free-execution.service';
 import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
 import { MessageQueryService } from './domain/services/message-query.service';
 import { MessageStreamService } from './domain/services/message-stream.service';
@@ -112,13 +115,12 @@ import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
 import { MessageAuthorshipMigrationSeed } from './outbound/seed/message-authorship-migration.seed';
 import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-redactor.service';
-import { ActionSurfacePluginsModule } from './domain/action-surface/action-surface-plugins.module';
 
 @Module({
   imports: [
     ActionSurfacePluginsModule,
     AcpBindingsModule,
-    TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity, ProjectEntity]),
+    TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity, ProjectEntity, AcpProviderEntity]),
     UserSettingsModule,
     ToolsModule,
     forwardRef(() => AgentsModule),
@@ -152,6 +154,7 @@ import { ActionSurfacePluginsModule } from './domain/action-surface/action-surfa
       useClass: ConversationGenerationRunRepositoryAdapter,
     },
     AcpProcessManager,
+    LilkaFreeExecutionService,
     WorkspaceCommandSafetyService,
     AcpStreamAdapter,
     { provide: AcpStreamPort, useExisting: AcpStreamAdapter },

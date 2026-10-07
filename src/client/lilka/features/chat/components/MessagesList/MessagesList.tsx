@@ -17,12 +17,7 @@ import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { Reveal } from '@/client/lilka/components/motion';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
-import {
-  conversationTransitionAriaLabel,
-  conversationTransitionLabel,
-  providerFallbackAriaLabel,
-  providerFallbackLabel,
-} from '@/client/lilka/features/chat/conversation-transition-label';
+import { conversationTransitionAriaLabel, conversationTransitionLabel } from '@/client/lilka/features/chat/conversation-transition-label';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
@@ -53,15 +48,8 @@ const transitionStackStyle: CSSProperties = {
   width: '100%',
 };
 
-function ProviderFallbackDivider({ from, to, providerType, reason }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
-  const resolvedFrom = from || uiText('chat.source.unavailable.f95147');
-  const resolvedTo = to || uiText('chat.destination.unavailable.ab6c48');
-  return (
-    <ConversationTransitionDivider ariaLabel={providerFallbackAriaLabel()} info={reason}>
-      {providerFallbackLabel({ from: resolvedFrom, to: resolvedTo, providerType, reason })}
-    </ConversationTransitionDivider>
-  );
-}
+/** Provider fallback is surfaced on the activity timeline; keep chat focused on messages. */
+const HIDDEN_CHAT_TRANSITION_KINDS = new Set<ConversationTransition['kind']>(['provider-fallback']);
 
 function PersistedTransitionDivider({ transition }: { transition: ConversationTransition }) {
   return (
@@ -263,6 +251,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   const transitionsByAnchor = useMemo(() => {
     const grouped = new Map<string, ConversationTransition[]>();
     for (const transition of conversation.transitions ?? []) {
+      if (HIDDEN_CHAT_TRANSITION_KINDS.has(transition.kind)) continue;
       const anchor = transition.afterMessageId ?? '__start__';
       const existing = grouped.get(anchor) ?? [];
       existing.push(transition);
@@ -355,25 +344,9 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 const cached = resolvedPartsCache.get(i);
                 const parts = cached?.parts;
                 const tools = cached?.tools ?? [];
-                const persistedFallbacks = msg.providerMetadata?.fallbackEvents as
-                  | Array<{
-                      from: string;
-                      to: string;
-                      providerType: 'model' | 'acp';
-                      reason?: string;
-                    }>
-                  | undefined;
                 messageNode = (
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                   <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {persistedFallbacks && persistedFallbacks.length > 0 && (
-                      <div style={transitionStackStyle}>
-                        {persistedFallbacks.map((event, fi) => (
-                          // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
-                          <ProviderFallbackDivider key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
-                        ))}
-                      </div>
-                    )}
                     <MessageSelectionLayer
                       conversationId={conversation.id}
                       parentConversationId={conversation.parentConversationId ?? conversation.id}
@@ -442,20 +415,6 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
 
           {streaming && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {streaming.fallbackEvents.length > 0 && (
-                <div style={transitionStackStyle}>
-                  {streaming.fallbackEvents.map((event, index) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only during stream
-                    <ProviderFallbackDivider
-                      key={`fallback-${index}`}
-                      from={event.from}
-                      to={event.to}
-                      providerType={event.providerType}
-                      reason={event.reason}
-                    />
-                  ))}
-                </div>
-              )}
               <AgentMsg
                 executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
                 executionStatus="running"

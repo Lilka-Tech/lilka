@@ -19,7 +19,9 @@ async function createLegacyDataSource(): Promise<DataSource> {
   const dataSource = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
   await dataSource.query('CREATE TABLE model_entity (id varchar PRIMARY KEY NOT NULL, interactionKind varchar NOT NULL)');
   await dataSource.query('CREATE TABLE decision_engine_entity (id varchar PRIMARY KEY NOT NULL, graph text NOT NULL)');
-  await dataSource.query('CREATE TABLE agent_entity (id varchar PRIMARY KEY NOT NULL, name varchar NOT NULL, modelId varchar, decisionEngineId varchar, decisionGraph text)');
+  await dataSource.query(
+    'CREATE TABLE agent_entity (id varchar PRIMARY KEY NOT NULL, name varchar NOT NULL, modelId varchar, decisionEngineId varchar, decisionGraph text)',
+  );
   return dataSource;
 }
 
@@ -76,7 +78,9 @@ describe('DecisionEngineRemovalMigrationSeed', () => {
       await seed.onModuleInit();
       const snapshot = async () =>
         JSON.stringify({
-          schema: await dataSource.query("SELECT type, name, sql FROM sqlite_master WHERE name IN ('agent_entity', 'decision_engine_entity', 'lilka_schema_migration') ORDER BY name"),
+          schema: await dataSource.query(
+            "SELECT type, name, sql FROM sqlite_master WHERE name IN ('agent_entity', 'decision_engine_entity', 'lilka_schema_migration') ORDER BY name",
+          ),
           markers: await dataSource.query('SELECT id FROM lilka_schema_migration ORDER BY id'),
         });
       const first = await snapshot();

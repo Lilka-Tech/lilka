@@ -23,6 +23,7 @@ import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUp
 import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { prefetchRouteChunksIdle, type RouteChunkKey, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
+import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
 
 // Lazy factories are shared with the prefetch utility so an eager prefetch
 // (on hover/focus/idle) and the routed `lazy()` resolve the exact same module
@@ -189,6 +190,7 @@ function AppShellRoutes() {
 
   return (
     <>
+      <AppStartupRedirect />
       <ModeRouteSync />
       <RecordingNavigationGuard />
       {recordingModalOpen ? <RecordingSetupModal onClose={() => setRecordingModalOpen(false)} /> : null}

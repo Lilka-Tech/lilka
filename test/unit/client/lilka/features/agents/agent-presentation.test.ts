@@ -5,8 +5,10 @@ import {
   getAgentExecutionLabel,
   getAgentSidebarMeta,
   getPrimaryAcpProvider,
+  hasAcpExecutionFallback,
   isAcpAgent,
   isMissingLlmModel,
+  shouldExposeAcpOptionsInChat,
 } from '@/client/lilka/utils/agentPresentation';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 
@@ -22,6 +24,28 @@ function agent(overrides: Partial<Parameters<typeof isAcpAgent>[0]> & { id?: str
 }
 
 describe('agentPresentation', () => {
+  it('presents Lilka Free as a model provider even when legacy ACP metadata exists', () => {
+    const free = { ...agent({ type: AgentType.ACP, acpCommand: 'legacy-acp' }), executionSequence: [{ type: 'model', id: 'free', name: 'Lilka Free' }] };
+    expect(isAcpAgent(free)).toBe(false);
+    expect(getAgentExecutionLabel(free)).toBe('Lilka Free');
+  });
+
+  it('hides chat ACP options when the agent configures fallbacks after ACP', () => {
+    const withFallback = {
+      executionSequence: [
+        { type: 'acp', id: 'provider-1', name: 'Codex ACP', command: 'codex-acp' },
+        { type: 'model', id: 'model-1', name: 'Backup' },
+      ],
+    };
+    expect(hasAcpExecutionFallback(withFallback)).toBe(true);
+    expect(shouldExposeAcpOptionsInChat(withFallback)).toBe(false);
+    expect(
+      shouldExposeAcpOptionsInChat({
+        executionSequence: [{ type: 'acp', id: 'provider-1', name: 'Codex ACP', command: 'codex-acp' }],
+      }),
+    ).toBe(true);
+  });
+
   it('resolves the current ACP backend from the execution sequence for direct chat', () => {
     expect(
       getPrimaryAcpProvider({

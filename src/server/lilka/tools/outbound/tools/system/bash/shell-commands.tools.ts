@@ -40,6 +40,31 @@ export class ShellCommandsToolsProvider {
     return this.runShellCommandUseCase.execute({ command, cwd, abortSignal }).then(normalizeResult);
   }
 
+  private catTools(): Record<string, ToolDefinition> {
+    const definition = (name: string, description: string): ToolDefinition => ({
+      name,
+      description,
+      group: 'shell',
+      parametersSchema: {
+        type: 'object',
+        properties: {
+          paths: { type: 'array', items: { type: 'string' }, description: 'One or more file paths to print.' },
+          numberLines: { type: 'boolean', description: 'Number the output lines (-n).' },
+          ...CWD_PROP,
+        },
+        required: ['paths'],
+      },
+      execute: (args: { paths: string[]; numberLines?: boolean; cwd?: string }, abortSignal?: AbortSignal) => {
+        const files = args.paths.map(shellQuote).join(' ');
+        return this.run(`cat${args.numberLines ? ' -n' : ''} ${files}`, args.cwd, abortSignal);
+      },
+    });
+    return {
+      shell_cat: definition('shell_cat', 'Print the contents of one or more files (cat). Prefer for small text files.'),
+      cat: definition('cat', 'Print the contents of one or more text files (POSIX cat). Same behavior as shell_cat.'),
+    };
+  }
+
   build(): Record<string, ToolDefinition> {
     return {
       shell_print_work_directory: {
@@ -70,24 +95,7 @@ export class ShellCommandsToolsProvider {
           return this.run(command, args.cwd, abortSignal);
         },
       },
-      shell_cat: {
-        name: 'shell_cat',
-        description: 'Print the contents of one or more files (cat). Prefer for small text files.',
-        group: 'shell',
-        parametersSchema: {
-          type: 'object',
-          properties: {
-            paths: { type: 'array', items: { type: 'string' }, description: 'One or more file paths to print.' },
-            numberLines: { type: 'boolean', description: 'Number the output lines (-n).' },
-            ...CWD_PROP,
-          },
-          required: ['paths'],
-        },
-        execute: (args: { paths: string[]; numberLines?: boolean; cwd?: string }, abortSignal?: AbortSignal) => {
-          const files = args.paths.map(shellQuote).join(' ');
-          return this.run(`cat${args.numberLines ? ' -n' : ''} ${files}`, args.cwd, abortSignal);
-        },
-      },
+      ...this.catTools(),
       shell_head: {
         name: 'shell_head',
         description: 'Print the first lines of a file (head). Defaults to 10 lines.',

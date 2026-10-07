@@ -7,6 +7,7 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentContract } from '../../domain/contracts/agent.contract';
+import { LilkaFreeExecutionService } from '../../domain/services/lilka-free-execution.service';
 
 @Injectable()
 export class AgentAdapter implements AgentContract {
@@ -15,6 +16,7 @@ export class AgentAdapter implements AgentContract {
     private readonly logger: PinoLogger,
     private readonly queryAgentByIdUseCase: QueryAgentByIdUseCase,
     private readonly acpBindings: AcpRegistryBindingsService,
+    private readonly freeExecution: LilkaFreeExecutionService,
   ) {}
 
   private usesExternalAcp(agent: AgentEntity): boolean {
@@ -23,7 +25,7 @@ export class AgentAdapter implements AgentContract {
 
   private async resolveExecutionAgent(agent: AgentEntity): Promise<AgentEntity & { model: ModelEntity | null }> {
     if (!agent.model && !this.usesExternalAcp(agent)) throw new Error(`Agent ${agent.id} has no model configured`);
-    return (await this.acpBindings.resolveAgent(agent)) as AgentEntity & { model: ModelEntity | null };
+    return (await this.freeExecution.resolve(await this.acpBindings.resolveAgent(agent))) as AgentEntity & { model: ModelEntity | null };
   }
 
   async queryAgentById(id: string): Promise<AgentEntity & { model: ModelEntity | null }> {

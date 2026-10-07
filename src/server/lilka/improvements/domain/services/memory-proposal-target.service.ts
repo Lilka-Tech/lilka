@@ -1,7 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import type { ResolveMemoryStoreInput } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
+import { MemoryEngineAccessService } from '@/server/lilka/memories/domain/services/memory-engine-access.service';
 import { memoryRecordAbsent } from '@/server/lilka/memories/domain/services/memory-record-absence';
 import { memoryResultObject } from '@/server/lilka/memories/domain/services/memory-result';
+import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
 import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
 import { QueryProjectByIdUseCase } from '@/server/lilka/projects/domain/use-cases/query-project-by-id.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -13,6 +16,8 @@ export class MemoryProposalTargetService {
   constructor(
     private readonly projects: QueryProjectByIdUseCase,
     private readonly gateway: ScopedMemoryMcpGateway,
+    @Optional() private readonly access?: MemoryEngineAccessService,
+    @Optional() private readonly nativeStore?: NativeMemoryStoreService,
   ) {}
 
   private async target(projectId: string) {
@@ -53,40 +58,138 @@ export class MemoryProposalTargetService {
     return records;
   }
 
-  async snapshot(projectId: string, path: string): Promise<{ body: string | null; version: string }> {
+  async snapshot(projectId: string, path: string): Promise<{ body: string | null; version: string; revision?: number }> {
     this.validatePath(path);
     const target = await this.target(projectId);
+    return this.snapshotTarget(target, path);
+  }
+  private async snapshotTarget(target: ResolveMemoryStoreInput, path: string): Promise<{ body: string | null; version: string; revision?: number }> {
     return this.gateway.withStoreExclusive(target, async () => {
       let result: unknown;
       try {
         result = await this.gateway.callTool({ ...target, access: ['read'], name: 'memory_read_page', args: { path } });
       } catch (error) {
-        if (memoryRecordAbsent(target.backend, projectId, { path }, result, error)) return { body: null, version: improvementTargetVersion(null) };
+        if (memoryRecordAbsent(target.backend, target.scope.id, { path }, result, error)) return { body: null, version: improvementTargetVersion(null) };
         throw error;
       }
+      if (memoryRecordAbsent(target.backend, target.scope.id, { path }, result)) return { body: null, version: improvementTargetVersion(null), revision: 0 };
       const record = memoryResultObject(result);
       const page = record.page && typeof record.page === 'object' ? (record.page as Record<string, unknown>) : record;
       const body = typeof page.body === 'string' ? page.body : typeof page.content === 'string' ? page.content : null;
       if (body === null) throw new BadRequestException('Memory provider did not return a verifiable page body');
-      return { body, version: improvementTargetVersion(body) };
+      return { body, version: improvementTargetVersion(body), ...(Number.isSafeInteger(page.revision) ? { revision: page.revision as number } : {}) };
     });
   }
 
-  async apply(projectId: string, change: Record<string, unknown>) {
+  async compensationSnapshot(owner: { type: string; id: string }, path: string) {
+    this.validatePath(path);
+    const target =
+      owner.type === 'project'
+        ? await this.target(owner.id)
+        : await this.access!.resolve({ scopeType: MemoryStoreScopeType.USER, expectedPrincipal: owner.id }, true);
+    const value = await this.snapshotTarget(target, path);
+    if (!this.nativeStore) throw new BadRequestException('Native memory compensation store unavailable');
+    const record = await this.nativeStore.read(target, path);
+    return {
+      path,
+      body: value.body,
+      version: value.version,
+      title: record?.title ?? null,
+      metadata: record?.metadata ?? null,
+      sourceIds: record?.sourceIds ?? [],
+      taskId: record?.taskId ?? null,
+    };
+  }
+  async restoreCompensation(
+    owner: { type: string; id: string },
+    before: { path: string; body: string | null; title: string | null; metadata: unknown; sourceIds: string[]; taskId: string | null },
+    expectedVersion: string,
+  ) {
+    this.validatePath(before.path);
+    const target =
+      owner.type === 'project'
+        ? await this.target(owner.id)
+        : await this.access!.resolve({ scopeType: MemoryStoreScopeType.USER, expectedPrincipal: owner.id }, true);
+    return this.gateway.withStoreExclusive(target, async () => {
+      const current = await this.snapshotTarget(target, before.path);
+      if (current.version !== expectedVersion) throw new ConflictException('Memory changed after reviewed effect');
+      if (!this.nativeStore) throw new BadRequestException('Native memory compensation store unavailable');
+      if (before.body === null)
+        await this.gateway.callTool({
+          ...target,
+          access: ['forget'],
+          name: 'memory_delete_page',
+          args: { path: before.path, expectedRevision: current.revision },
+        });
+      else
+        await this.nativeStore.write(target, {
+          path: before.path,
+          body: before.body,
+          expectedRevision: current.revision,
+          title: before.title ?? undefined,
+          sourceIds: before.sourceIds,
+          taskId: before.taskId ?? undefined,
+          ...(before.metadata ? { metadata: before.metadata as import('@/server/lilka/memories/domain/memory-engine.types').MemoryRecordMetadata } : {}),
+        });
+      if ((await this.snapshotTarget(target, before.path)).body !== before.body) throw new ConflictException('Memory compensation readback differs');
+    });
+  }
+  async applyPrivate(principalId: string, change: Record<string, unknown>, operationId?: string) {
+    if (!this.access) throw new BadRequestException('Private memory target authorization unavailable');
+    const access = this.access;
+    const target = await access.resolve({ scopeType: MemoryStoreScopeType.USER, expectedPrincipal: principalId }, true);
+    return this.applyTarget(
+      target,
+      change,
+      async () => {
+        await access.resolve({ scopeType: MemoryStoreScopeType.USER, expectedPrincipal: principalId }, true);
+      },
+      operationId,
+    );
+  }
+  async apply(projectId: string, change: Record<string, unknown>, operationId?: string) {
+    return this.applyTarget(await this.target(projectId), change, async () => {}, operationId);
+  }
+  private async applyTarget(
+    target: ResolveMemoryStoreInput,
+    change: Record<string, unknown>,
+    authorize: () => Promise<void> = async () => {},
+    operationId?: string,
+  ) {
     this.validatePath(change.path);
     if (typeof change.body !== 'string' || !change.body.trim() || typeof change.expectedVersion !== 'string')
       throw new BadRequestException('Memory proposal requires body and expectedVersion');
     const path = change.path;
     const body = change.body;
-    const target = await this.target(projectId);
     return this.gateway.withStoreExclusive(target, async () => {
-      const current = await this.snapshot(projectId, path);
+      await authorize();
+      const current = await this.snapshotTarget(target, path);
       // A recovered application may have published before the proposal status was saved.
       if (current.body === body) return { path, unchanged: true };
       if (current.version !== change.expectedVersion) throw new ConflictException('Memory target changed since review; reconcile the proposal before applying');
-      await this.gateway.validateWrite({ ...target, name: 'memory_write_page', args: { path, body } });
-      await this.gateway.callTool({ ...target, access: ['write'], name: 'memory_write_page', args: { path, body } });
-      const observed = await this.snapshot(projectId, path);
+      await this.gateway.validateWrite({
+        ...target,
+        name: 'memory_write_page',
+        args: {
+          path,
+          body,
+          ...(current.revision !== undefined ? { expectedRevision: current.revision } : {}),
+          ...(operationId ? { requestKey: `improvement:${operationId}` } : {}),
+        },
+      });
+      await this.gateway.callTool({
+        ...target,
+        access: ['write'],
+        name: 'memory_write_page',
+        args: {
+          path,
+          body,
+          ...(current.revision !== undefined ? { expectedRevision: current.revision } : {}),
+          ...(operationId ? { requestKey: `improvement:${operationId}` } : {}),
+        },
+      });
+      await authorize();
+      const observed = await this.snapshotTarget(target, path);
       if (observed.body !== body) throw new ConflictException('Memory application requires reconciliation: readback differs');
       return { path, version: observed.version };
     });

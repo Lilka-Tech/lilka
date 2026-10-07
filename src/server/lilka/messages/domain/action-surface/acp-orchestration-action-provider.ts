@@ -1,6 +1,6 @@
 import type { ActionCandidate } from '@/server/shared/types/action-surface';
-import type { AcpOrchestrationSession } from '../../outbound/adapters/acp-orchestration.types';
 import { buildSendTaskRouteCatalog, validateSendTaskRoute } from '../services/send-task-route-validation';
+import type { AcpOrchestrationSession } from './acp-orchestration.types';
 import type { ActionProvider, ProviderContext } from './action-provider';
 import { readPolicy } from './action-provider';
 

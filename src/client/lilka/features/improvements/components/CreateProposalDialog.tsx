@@ -49,6 +49,7 @@ const fieldStyle: CSSProperties = { display: 'flex', flexDirection: 'column', ga
 const labelStyle: CSSProperties = { fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' };
 const textareaStyle: CSSProperties = { ...inputStyle, height: 'auto', minHeight: 64, paddingBlock: 8, resize: 'vertical' };
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
+  [ImprovementTargetType.MEMORY_ENGINE]: uiText('memory.engine.title'),
   [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
   [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
@@ -218,11 +219,13 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
                   setTargetId('');
                 }}
               >
-                {Object.entries(TARGET_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(TARGET_LABELS)
+                  .filter(([value]) => value !== ImprovementTargetType.MEMORY_ENGINE)
+                  .map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
               </select>
             </div>
 

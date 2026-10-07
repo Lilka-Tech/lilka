@@ -1,120 +1,164 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { Repository } from 'typeorm';
+import { z } from 'zod';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
 import { renderMemoryContextBundle } from '../../domain/services/memory-context.types';
-import { MemoryRuntimeInstallService } from '../../domain/services/memory-runtime-install.service';
+import { NativeMemoryMigrationService } from '../../domain/services/native-memory-migration.service';
+import { NativeMemoryProjectionService } from '../../domain/services/native-memory-projection.service';
+import { NativeMemoryStoreService } from '../../domain/services/native-memory-store.service';
 import { resolvePrivateMemoryPrincipal } from '../../domain/services/private-memory-principal';
-import { ScopedMemoryMcpGateway } from '../../domain/services/scoped-memory-mcp-gateway.service';
 import { BuildMemoryContextUseCase } from '../../domain/use-cases/build-memory-context.use-case';
 import {
   type BuildMemoryContextInput,
   BuildMemoryContextResponseSchema,
   BuildMemoryContextSchema,
-  type ExecuteMemoryRuntimeOperationInput,
-  ExecuteMemoryRuntimeOperationSchema,
-  type ExportProjectMemoryInput,
-  ExportProjectMemoryResponseSchema,
-  ExportProjectMemorySchema,
-  MemoryRuntimeBindingSchema,
-  type MemoryRuntimeInstallInput,
-  MemoryRuntimeInstallResponseSchema,
-  MemoryRuntimeInstallSchema,
-  MemoryRuntimeOperationResponseSchema,
-  MemoryRuntimeOverviewSchema,
   type MemoryRuntimeTargetInput,
-  MemoryRuntimeTargetSchema,
-  MemoryRuntimeToolsSchema,
+  NativeMemoryConflictSchema,
+  NativeMemoryDeleteSchema,
+  NativeMemoryInjectionResponseSchema,
+  NativeMemoryInjectionSchema,
+  NativeMemoryListResponseSchema,
+  NativeMemoryListSchema,
+  NativeMemoryMigrationPreviewSchema,
+  NativeMemoryMigrationResolveSchema,
+  NativeMemoryMigrationResponseSchema,
+  NativeMemoryMoveSchema,
+  NativeMemoryReadSchema,
+  NativeMemoryRecordSchema,
+  NativeMemorySearchSchema,
+  NativeMemoryStatusSchema,
+  type NativeMemoryTargetInput,
+  NativeMemoryTargetSchema,
+  NativeMemoryWriteSchema,
 } from '../dtos/memory.dto';
 
 @Router()
 export class MemoryRouter {
   constructor(
+    private readonly nativeStore: NativeMemoryStoreService,
+    private readonly nativeProjection: NativeMemoryProjectionService,
     private readonly buildMemoryContextUseCase: BuildMemoryContextUseCase,
     private readonly getUserSettings: GetOrCreateDefaultUserSettingsUseCase,
-    private readonly memoryRuntimes: MemoryRuntimeInstallService,
-    private readonly memoryGateway: ScopedMemoryMcpGateway,
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+    private readonly nativeMigration: NativeMemoryMigrationService,
   ) {}
 
-  @Query({ input: MemoryRuntimeTargetSchema, output: MemoryRuntimeBindingSchema })
-  async queryRuntimeStatus(@Input() input: MemoryRuntimeTargetInput) {
-    const target = await this.runtimeTarget(input);
-    const binding = await this.memoryGateway.status({ backend: input.backend, ...target });
-    return { ...binding, scopeType: binding.scope.type, scopeId: binding.scope.id };
+  @Query({ input: NativeMemoryListSchema, output: NativeMemoryListResponseSchema })
+  async listMemories(@Input() input: z.infer<typeof NativeMemoryListSchema>) {
+    return this.nativeStore.list(await this.nativeTarget(input), input);
   }
 
-  @Mutation({ input: MemoryRuntimeInstallSchema, output: MemoryRuntimeInstallResponseSchema })
-  installRuntime(@Input() input: MemoryRuntimeInstallInput) {
-    return this.memoryRuntimes.install(input.backend);
+  @Query({ input: NativeMemoryReadSchema, output: NativeMemoryRecordSchema.nullable() })
+  async readMemory(@Input() input: z.infer<typeof NativeMemoryReadSchema>) {
+    return this.nativeStore.read(await this.nativeTarget(input, false), input.path);
   }
 
-  @Query({ input: MemoryRuntimeTargetSchema, output: MemoryRuntimeToolsSchema })
-  async queryRuntimeTools(@Input() input: MemoryRuntimeTargetInput) {
-    const target = await this.runtimeTarget(input);
-    const tools = await this.memoryGateway.listTools({ backend: input.backend, ...target, access: ['read', 'write'] });
-    const binding = await this.memoryGateway.status({ backend: input.backend, ...target });
-    return { binding: { ...binding, scopeType: binding.scope.type, scopeId: binding.scope.id }, tools };
+  @Mutation({ input: NativeMemoryWriteSchema, output: NativeMemoryRecordSchema })
+  async writeMemory(@Input() input: z.infer<typeof NativeMemoryWriteSchema>) {
+    return this.nativeStore.write(await this.nativeTarget(input), input);
   }
 
-  @Query({ input: MemoryRuntimeTargetSchema, output: MemoryRuntimeOverviewSchema })
-  async queryRuntimeOverview(@Input() input: MemoryRuntimeTargetInput) {
-    const target = await this.runtimeTarget(input);
-    const operation = 'memory_briefing';
-    const content = await this.memoryGateway.callTool({ backend: input.backend, ...target, access: ['read'], name: operation, args: {} });
-    return { backend: input.backend, operation, content: renderToolContent(content) };
+  @Mutation({ input: NativeMemoryDeleteSchema, output: NativeMemoryRecordSchema })
+  async deleteMemory(@Input() input: z.infer<typeof NativeMemoryDeleteSchema>) {
+    return this.nativeStore.remove(await this.nativeTarget(input), input);
   }
 
-  /** User-facing local management API; scope is fixed server-side, as in the agent tool path. */
-  @Mutation({ input: ExecuteMemoryRuntimeOperationSchema, output: MemoryRuntimeOperationResponseSchema })
-  async executeRuntimeOperation(@Input() input: ExecuteMemoryRuntimeOperationInput) {
-    const target = await this.runtimeTarget(input);
-    const content = await this.memoryGateway.callTool({
-      backend: input.backend,
-      ...target,
-      access: ['read', 'write', 'forget'],
-      name: input.operation,
-      args: input.arguments,
-    });
-    return { content };
+  @Mutation({ input: NativeMemoryMoveSchema, output: NativeMemoryRecordSchema })
+  async moveMemory(@Input() input: z.infer<typeof NativeMemoryMoveSchema>) {
+    return this.nativeStore.move(await this.nativeTarget(input), input);
   }
 
-  @Mutation({ input: ExportProjectMemorySchema, output: ExportProjectMemoryResponseSchema })
-  async importProjectMemory(@Input() input: ExportProjectMemoryInput) {
-    const target = await this.runtimeTarget({ backend: MemoryBackendKind.OPERATIONAL, scopeType: MemoryStoreScopeType.PROJECT, projectId: input.projectId });
-    const result = await this.memoryGateway.importProjectMemory({ backend: MemoryBackendKind.OPERATIONAL, ...target });
-    return { projectId: input.projectId, backends: [{ backend: MemoryBackendKind.OPERATIONAL, files: result.files, skipped: result.files === 0 }] };
+  @Query({ input: NativeMemorySearchSchema, output: NativeMemoryListResponseSchema })
+  async searchMemories(@Input() input: z.infer<typeof NativeMemorySearchSchema>) {
+    return this.nativeStore.search(await this.nativeTarget(input), input);
+  }
+
+  @Query({ input: NativeMemoryTargetSchema, output: NativeMemoryStatusSchema })
+  async memorySyncStatus(@Input() input: NativeMemoryTargetInput) {
+    return this.nativeProjection.status(await this.nativeTarget(input, false));
+  }
+
+  @Mutation({ input: NativeMemoryTargetSchema, output: NativeMemoryStatusSchema })
+  async syncMemories(@Input() input: NativeMemoryTargetInput) {
+    return this.nativeProjection.reconcile(await this.nativeTarget(input));
+  }
+
+  @Mutation({ input: NativeMemoryConflictSchema, output: NativeMemoryStatusSchema })
+  async resolveMemoryConflict(@Input() input: z.infer<typeof NativeMemoryConflictSchema>) {
+    const target = await this.nativeTarget(input);
+    await this.nativeProjection.resolveConflict(target, input);
+    return this.nativeProjection.status(target);
+  }
+
+  @Query({ input: NativeMemoryTargetSchema, output: NativeMemoryInjectionResponseSchema })
+  async queryPrincipalInjection(@Input() input: NativeMemoryTargetInput) {
+    const target = await this.nativeTarget(input, false);
+    return {
+      configurationConflict: await this.nativeMigration.principalConfiguration(target),
+      enabled: target.project ? (target.project.injectMemoryContext ?? true) : await this.nativeStore.readInjection(target),
+    };
+  }
+
+  @Mutation({ input: NativeMemoryInjectionSchema, output: NativeMemoryInjectionResponseSchema })
+  async updatePrincipalInjection(@Input() input: z.infer<typeof NativeMemoryInjectionSchema>) {
+    const target = await this.nativeTarget(input, false);
+    if (target.project) {
+      await this.projects.update(target.project.id, { injectMemoryContext: input.enabled });
+    }
+    await this.nativeStore.setInjection(target, input.enabled);
+    return { enabled: input.enabled };
+  }
+
+  @Query({ input: NativeMemoryTargetSchema, output: NativeMemoryMigrationPreviewSchema })
+  async previewMemoryMigration(@Input() input: NativeMemoryTargetInput) {
+    return this.nativeMigration.preview(await this.nativeTarget(input, false));
+  }
+
+  @Mutation({ input: NativeMemoryTargetSchema, output: NativeMemoryMigrationResponseSchema })
+  async migrateMemories(@Input() input: NativeMemoryTargetInput) {
+    return this.nativeMigration.migrate(await this.nativeTarget(input, false));
+  }
+
+  @Mutation({ input: NativeMemoryMigrationResolveSchema, output: NativeMemoryMigrationPreviewSchema })
+  async resolveMemoryMigration(@Input() input: z.infer<typeof NativeMemoryMigrationResolveSchema>) {
+    return this.nativeMigration.resolve(await this.nativeTarget(input, false), input);
+  }
+
+  private async nativeTarget(input: NativeMemoryTargetInput, activate = true) {
+    const target = { backend: MemoryBackendKind.OPERATIONAL, ...(await this.runtimeTarget({ backend: MemoryBackendKind.OPERATIONAL, ...input })) };
+    if (target.scope.type === MemoryStoreScopeType.USER) {
+      if (input.expectedPrincipal && input.expectedPrincipal !== target.scope.id) {
+        throw new ConflictException('Active memory account changed; refresh before editing private memories');
+      }
+    }
+    if (activate && (await this.nativeMigration.migrate(target)).conflicts) {
+      throw new ConflictException('Legacy memory versions conflict; resolve the migration before changing native memories');
+    }
+    if (target.scope.type === MemoryStoreScopeType.USER) {
+      const settings = await this.getUserSettings.execute();
+      if (resolvePrivateMemoryPrincipal(settings) !== target.scope.id) {
+        throw new ConflictException('Active memory account changed during this request');
+      }
+    }
+    return target;
   }
 
   @Query({ input: BuildMemoryContextSchema, output: BuildMemoryContextResponseSchema })
   async buildMemoryContext(@Input() input: BuildMemoryContextInput) {
     const settings = await this.getUserSettings.execute();
-    const context = await this.buildMemoryContextUseCase.execute({ ...input, userProfileId: resolvePrivateMemoryPrincipal(settings) });
-    return { context: renderMemoryContextBundle(context) };
-  }
-
-  /** Share project memory into the project's Git by exporting each backend's
-   * source-of-truth text into `<portable-root>/memories/`. Runs under the exclusive
-   * stopped-store lease so the export is a consistent point-in-time copy. */
-  @Mutation({ input: ExportProjectMemorySchema, output: ExportProjectMemoryResponseSchema })
-  async exportProjectMemory(@Input() input: ExportProjectMemoryInput) {
-    const project = await this.projects.findOne({ where: { id: input.projectId as never } });
-    if (!project) throw new BadRequestException('Project not found');
-    const scope = { type: MemoryStoreScopeType.PROJECT, id: input.projectId } as const;
-    const backends: Array<{ backend: MemoryBackendKind; files: number; skipped: boolean }> = [];
-    for (const backend of [MemoryBackendKind.OPERATIONAL]) {
-      const target = { backend, scope, project };
-      if (!(await this.memoryGateway.hasStore(target))) {
-        backends.push({ backend, files: 0, skipped: true });
-        continue;
-      }
-      const { files } = await this.memoryGateway.exportProjectMemory(target);
-      backends.push({ backend, files, skipped: false });
+    const principal = resolvePrivateMemoryPrincipal(settings);
+    if (input.expectedPrincipal && input.expectedPrincipal !== principal) {
+      throw new ConflictException('Active memory account changed; refresh the context preview');
     }
-    return { projectId: input.projectId, backends };
+    const context = await this.buildMemoryContextUseCase.execute({ ...input, userProfileId: principal });
+    if (resolvePrivateMemoryPrincipal(await this.getUserSettings.execute()) !== principal) {
+      throw new ConflictException('Active memory account changed during the context preview');
+    }
+    return { context: renderMemoryContextBundle(context) };
   }
 
   private async runtimeTarget(input: MemoryRuntimeTargetInput) {
@@ -127,16 +171,4 @@ export class MemoryRouter {
     if (!project) throw new BadRequestException('Project not found');
     return { scope: { type: MemoryStoreScopeType.PROJECT, id: input.projectId } as const, project };
   }
-}
-
-function renderToolContent(value: unknown): string {
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => {
-        if (item && typeof item === 'object' && 'text' in item && typeof item.text === 'string') return item.text;
-        return JSON.stringify(item, null, 2);
-      })
-      .join('\n');
-  }
-  return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
 }

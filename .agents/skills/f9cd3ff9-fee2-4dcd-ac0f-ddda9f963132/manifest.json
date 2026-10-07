@@ -1,0 +1,25 @@
+{
+  "name": "qa-lilka-hooks",
+  "version": "1.0.0",
+  "scripts": [
+    {
+      "name": "audit",
+      "description": "Registra evento e valida workspace",
+      "entrypoint": "scripts/audit.py",
+      "arguments": [
+        {
+          "name": "event",
+          "type": "string",
+          "required": true,
+          "description": "Nome do evento"
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true,
+          "description": "Escopo"
+        }
+      ]
+    }
+  ]
+}

@@ -20,7 +20,7 @@ export const WORK_NEW_TERMINAL_EVENT = 'lilka:work:new-terminal';
 /** Ctrl/Cmd+T while the files editor surface is focused. */
 export const WORK_NEW_BLANK_EDITOR_EVENT = 'lilka:work:new-blank-editor';
 
-/** Ctrl/Cmd+T while the chat surface is focused. */
+/** Ctrl/Cmd+T or Ctrl/Cmd+N while the chat surface is focused (new draft). */
 export const WORK_NEW_CHAT_EVENT = 'lilka:work:new-chat';
 
 /** Ctrl/Cmd+T while an agency workflow surface is focused. */

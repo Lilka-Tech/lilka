@@ -7,7 +7,7 @@ import { actionToolSchema } from './capability-action-provider';
 export class FilesystemActionProvider implements ActionProvider {
   readonly id = 'filesystem' as const;
   isAvailable(context: ProviderContext): boolean {
-    return Object.keys(context.tools).some((name) => /^(file_|dir_|shell_cat$|shell_ls$)/.test(name));
+    return Object.keys(context.tools).some((name) => /^(file_|dir_|shell_cat$|cat$|shell_ls$)/.test(name));
   }
   private current: string;
   private offset = 0;
@@ -78,7 +78,7 @@ export class FilesystemActionProvider implements ActionProvider {
       providerId: this.id,
       label,
       description:
-        toolName === 'file_read' || toolName === 'shell_cat'
+        toolName === 'file_read' || toolName === 'shell_cat' || toolName === 'cat'
           ? `${label} — Read file ${relative(this.root, String(args.path ?? (Array.isArray(args.paths) ? args.paths[0] : this.current))) || '.'} contents`
           : toolName
             ? `${label} — ${context.tools[toolName]?.description ?? 'Operate on selected file'} Target: ${relative(this.root, String(args.path ?? this.current)) || '.'}`
@@ -219,7 +219,7 @@ export class FilesystemActionProvider implements ActionProvider {
           : {}),
       });
     if (!requestedHere && this.current !== (await realpath(this.root))) actions.push(candidate('filesystem:back', 'back', { path: dirname(this.current) }));
-    const reader = ['file_read', 'shell_cat'].find((name) => !!context.tools[name]?.execute);
+    const reader = ['file_read', 'cat', 'shell_cat'].find((name) => !!context.tools[name]?.execute);
     const writer = ['file_write'].find((name) => !!context.tools[name]?.execute);
     const hasFileOperations = Object.entries(context.tools).some(
       ([name, tool]) =>
@@ -311,7 +311,14 @@ export class FilesystemActionProvider implements ActionProvider {
             }),
           );
         else if (entry.isFile() && reader) {
-          actions.push(candidate(`filesystem:read:${target}`, `read:${entry.name}`, reader === 'shell_cat' ? { paths: [target] } : { path: target }, reader));
+          actions.push(
+            candidate(
+              `filesystem:read:${target}`,
+              `read:${entry.name}`,
+              reader === 'shell_cat' || reader === 'cat' ? { paths: [target] } : { path: target },
+              reader,
+            ),
+          );
           if (hasFileOperations && actions.length < context.maxActions - 1)
             actions.push(candidate(`filesystem:inspect:${target}`, `inspect:${entry.name}`, { path: target }));
           if (writer && canGenerateFields(context) && actions.length < context.maxActions - 1)

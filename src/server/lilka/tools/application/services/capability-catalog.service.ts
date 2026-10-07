@@ -20,6 +20,8 @@ import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { isSubagentToolAvailable, type SubagentRole } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 
+import { capabilityActionProfile } from './capability-action-profile';
+
 const SKILL_ACCESS_NAMES = new Set(['search_skills', 'read_skill', 'execute_skill_script']);
 const DISCOVERY_PROXY_NAMES = new Set(['search_tools', 'execute_tool', 'find_mcp', 'execute_mcp']);
 const BACKGROUND_NAMES = new Set(['check_process', 'await_process']);
@@ -372,39 +374,4 @@ export class CapabilityCatalogService {
 }
 
 /** Catalog classification describes materialization requirements; the live surface remains authoritative. */
-export function capabilityActionProfile(
-  item: Pick<CapabilityCatalogItem, 'name' | 'runtimeName' | 'origin' | 'parametersSchema' | 'protocolEffect'>,
-): NonNullable<CapabilityCatalogItem['actionSurface']> {
-  const name = item.runtimeName ?? item.name;
-  const provider =
-    item.origin === 'mcp'
-      ? 'mcp'
-      : item.origin === 'skill-runtime' || /skill/.test(name)
-        ? 'skills'
-        : item.protocolEffect === 'fs' || /^(file_|dir_|shell_cat$|shell_ls$)/.test(name)
-          ? 'filesystem'
-          : 'tools';
-  if (provider === 'filesystem' && /^(file_read|shell_cat|dir_list|shell_ls)$/.test(name))
-    return { provider, mode: 'choice', generatedFields: [], discovery: 'required', systemOne: 'available_after_discovery' };
-  if (provider === 'filesystem' && name === 'file_write')
-    return { provider, mode: 'choice+generate', generatedFields: ['content'], discovery: 'required', systemOne: 'unavailable' };
-  if (['search_tools', 'find_mcp', 'search_skills', 'read_skill'].includes(name))
-    return { provider, mode: 'choice', generatedFields: [], discovery: 'required', systemOne: 'available_after_discovery' };
-  const properties = item.parametersSchema?.properties;
-  const generatedFields =
-    properties && typeof properties === 'object'
-      ? Object.entries(properties).flatMap(([key, field]) => {
-          if (!field || typeof field !== 'object') return [key];
-          if ('const' in field || 'default' in field || ('enum' in field && Array.isArray(field.enum)) || ('type' in field && field.type === 'boolean'))
-            return [];
-          return [key];
-        })
-      : [];
-  return {
-    provider,
-    mode: generatedFields.length ? 'contextual' : 'choice',
-    generatedFields,
-    discovery: 'required',
-    systemOne: generatedFields.length ? 'context_dependent' : 'available_after_discovery',
-  };
-}
+export { capabilityActionProfile } from './capability-action-profile';

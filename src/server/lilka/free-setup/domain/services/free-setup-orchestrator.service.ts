@@ -49,6 +49,7 @@ export type FreeSetupDescription = {
  */
 @Injectable()
 export class FreeSetupOrchestrator implements OnModuleInit {
+  private pendingLoginAll: Promise<FreeLoginAllReport> | null = null;
   constructor(
     @InjectPinoLogger(FreeSetupOrchestrator.name)
     private readonly logger: PinoLogger,
@@ -143,7 +144,7 @@ export class FreeSetupOrchestrator implements OnModuleInit {
     if (!FREE_ACP_REGISTRY_IDS.some((id) => id.toLowerCase() === registryId.toLowerCase())) {
       throw new Error(`"${registryId}" não está na lista de agentes ACP gratuitos.`);
     }
-    const provider = await this.installFromRegistry.execute(registryId);
+    const provider = await this.installFromRegistry.execute(registryId, { reuseInstalled: true });
     return { id: provider.id, healthy: provider.lastTestStatus === 'ok', error: provider.lastTestError };
   }
 
@@ -163,26 +164,39 @@ export class FreeSetupOrchestrator implements OnModuleInit {
    * pop windows), driven by the returned report.
    */
   async loginAll(): Promise<FreeLoginAllReport> {
-    const acps: FreeAcpLoginResult[] = [];
-    for (const registryId of FREE_ACP_REGISTRY_IDS) {
-      const result: FreeAcpLoginResult = { registryId, installed: false, loginStarted: false };
-      try {
-        const provider = await this.installFromRegistry.execute(registryId);
-        result.installed = true;
-        result.healthy = provider.lastTestStatus === 'ok';
-        if (getFreeAcpLoginArgs(registryId)) {
-          try {
-            await this.loginAcpUseCase.execute(provider.id);
-            result.loginStarted = true;
-          } catch (error) {
-            result.loginError = error instanceof Error ? error.message : String(error);
+    // Reopening the modal joins the current login batch instead of starting duplicate CLIs.
+    if (!this.pendingLoginAll)
+      this.pendingLoginAll = this.connectAll().finally(() => {
+        this.pendingLoginAll = null;
+      });
+    return this.pendingLoginAll;
+  }
+
+  private async connectAll(): Promise<FreeLoginAllReport> {
+    // Each installation performs the native ACP authenticate handshake. Start all
+    // connections together so one pending browser login cannot block the others.
+    const acps = await Promise.all(
+      FREE_ACP_REGISTRY_IDS.map(async (registryId): Promise<FreeAcpLoginResult> => {
+        const result: FreeAcpLoginResult = { registryId, installed: false, loginStarted: false };
+        try {
+          const provider = await this.installFromRegistry.execute(registryId, { reuseInstalled: true });
+          result.installed = true;
+          result.healthy = provider.lastTestStatus === 'ok';
+          if (!result.healthy) result.loginError = provider.lastTestError ?? 'Handshake ACP pendente.';
+          if (!result.healthy && getFreeAcpLoginArgs(registryId)) {
+            try {
+              await this.loginAcpUseCase.execute(provider.id);
+              result.loginStarted = true;
+            } catch (error) {
+              result.loginError = error instanceof Error ? error.message : String(error);
+            }
           }
+        } catch (error) {
+          result.installError = error instanceof Error ? error.message : String(error);
         }
-      } catch (error) {
-        result.installError = error instanceof Error ? error.message : String(error);
-      }
-      acps.push(result);
-    }
+        return result;
+      }),
+    );
 
     // Only providers without a stored key still need their site opened.
     const providers = await this.providers.findAll();

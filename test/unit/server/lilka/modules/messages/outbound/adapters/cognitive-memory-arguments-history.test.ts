@@ -1,6 +1,7 @@
 import { expect, it } from 'bun:test';
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { MockLanguageModelV3 } from 'ai/test';
+import { z } from 'zod';
 import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
 import { AiStreamMapper } from '@/server/lilka/messages/outbound/mappers/ai-stream.mapper';
@@ -16,30 +17,33 @@ for (const failWriter of [false, true])
     const seen: unknown[] = [];
     const executed: string[] = [];
     const model = new MockLanguageModelV3({
-      doGenerate: async (options) => {
+      doStream: async (options) => {
         seen.push(options);
-        const outputs = [
-          { choice: 'tools:search' },
-          { choice: 'tools:execute:write_operational_memory' },
-          { content: 'approved memory' },
-          { choice: 'finish' },
-        ];
-        const output = outputs[calls++];
-        if (!output) throw new Error('Unexpected decision/generation request');
-        return { content: [{ type: 'text', text: JSON.stringify(output) }], finishReason: { unified: 'stop', raw: 'stop' }, usage, warnings: [] };
+        const current = calls++;
+        return {
+          stream: new ReadableStream<LanguageModelV3StreamPart>({
+            start(controller) {
+              controller.enqueue({ type: 'stream-start', warnings: [] });
+              if (current === 0) {
+                controller.enqueue({
+                  type: 'tool-call',
+                  toolCallId: 'memory-call',
+                  toolName: 'write_operational_memory',
+                  input: JSON.stringify({ content: 'approved memory' }),
+                });
+                controller.enqueue({ type: 'finish', finishReason: { unified: 'tool-calls', raw: 'tool-calls' }, usage });
+                controller.close();
+                return;
+              }
+              controller.enqueue({ type: 'text-start', id: 'response' });
+              controller.enqueue({ type: 'text-delta', id: 'response', delta: 'Verified response' });
+              controller.enqueue({ type: 'text-end', id: 'response' });
+              controller.enqueue({ type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage });
+              controller.close();
+            },
+          }),
+        };
       },
-      doStream: async () => ({
-        stream: new ReadableStream<LanguageModelV3StreamPart>({
-          start(controller) {
-            controller.enqueue({ type: 'stream-start', warnings: [] });
-            controller.enqueue({ type: 'text-start', id: 'response' });
-            controller.enqueue({ type: 'text-delta', id: 'response', delta: 'Verified response' });
-            controller.enqueue({ type: 'text-end', id: 'response' });
-            controller.enqueue({ type: 'finish', finishReason: { unified: 'stop', raw: 'stop' }, usage });
-            controller.close();
-          },
-        }),
-      }),
     });
     const logger = createPinoLoggerMock();
     const adapter = new AiAdapter(
@@ -49,7 +53,7 @@ for (const failWriter of [false, true])
         buildToolSet: () => ({
           write_operational_memory: {
             description: 'Echo content',
-            inputSchema: { type: 'object', properties: { content: { type: 'string' } }, required: ['content'] },
+            inputSchema: z.object({ content: z.string() }),
             execute: async ({ content }: { content: string }) => {
               executed.push(content);
               if (failWriter) throw new Error('writer failed');
@@ -85,10 +89,9 @@ for (const failWriter of [false, true])
       next = await stream.next();
     }
     expect(executed).toEqual(['approved memory']);
-    expect(calls).toBe(failWriter ? 3 : 4);
+    expect(calls).toBe(2);
     if (!failWriter) expect(next.value.text).toBe('Verified response');
-    expect(chunks.filter((chunk) => chunk.type === 'action-surface').map((chunk) => chunk.payload?.phase)).toContain('discovery');
-    expect(chunks.filter((chunk) => chunk.type === 'action-surface').map((chunk) => chunk.payload?.phase)).toContain('generate');
+    expect(chunks.some((chunk) => chunk.type === 'action-surface')).toBe(false);
     const callsInStream = chunks.filter((chunk) => chunk.type === 'tool-call' && chunk.toolName === 'write_operational_memory');
     expect(callsInStream).toHaveLength(1);
     expect(callsInStream[0].input).toEqual({ content: 'approved memory' });
@@ -98,6 +101,6 @@ for (const failWriter of [false, true])
     expect(durableCalls[0].toolCallId).toBe(callsInStream[0].toolCallId);
     expect(chunks.some((chunk) => chunk.type === (failWriter ? 'tool-error' : 'tool-result'))).toBe(true);
 
-    expect(JSON.stringify(seen[0])).not.toContain('tools:execute:write_operational_memory');
-    expect(JSON.stringify(seen[1])).toContain('tools:execute:write_operational_memory');
+    expect(JSON.stringify(seen[0])).toContain('write_operational_memory');
+    expect(JSON.stringify(seen[1])).toContain('approved memory');
   });

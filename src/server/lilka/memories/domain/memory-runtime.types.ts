@@ -44,7 +44,15 @@ export type MemoryStoreBinding = {
 };
 
 export type ResolveMemoryStoreInput = {
+  /** Server-captured actor; never projected or supplied by model arguments. */
+  principalId?: string;
   backend: MemoryBackendKind;
   scope: MemoryStoreScope;
-  project?: { id: UUID | string; localFolderPath?: string | null; portableRoot?: string | null } | null;
+  project?: {
+    id: UUID | string;
+    localFolderPath?: string | null;
+    portableRoot?: string | null;
+    harnessRepositoryPath?: string | null;
+    harnessSharingEnabled?: boolean;
+  } | null;
 };

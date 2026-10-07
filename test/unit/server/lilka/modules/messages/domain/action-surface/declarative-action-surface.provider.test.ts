@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import type { DeclarativeManifest } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
-import { DeclarativeActionSurfaceProvider } from '@/server/lilka/messages/domain/action-surface/declarative-action-surface.provider';
-import { createActionSurfaceRuntime } from '@/server/lilka/messages/domain/action-surface/action-provider-registry';
 import type { ProviderContext } from '@/server/lilka/messages/domain/action-surface/action-provider';
+import { createActionSurfaceRuntime } from '@/server/lilka/messages/domain/action-surface/action-provider-registry';
+import { DeclarativeActionSurfaceProvider } from '@/server/lilka/messages/domain/action-surface/declarative-action-surface.provider';
+import type { DeclarativeManifest } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
 
 export const datadogLogsFixtureManifest: DeclarativeManifest = {
   id: 'datadog-logs',
@@ -67,7 +67,12 @@ const context = (objective = 'show datadog logs'): ProviderContext => ({
     execute_tool: {
       description: 'Execute named integration tool',
       inputSchema: { type: 'object' },
-      execute: async () => ({ services: [{ name: 'checkout-api', env: 'prod' }, { name: 'billing-api', env: 'prod' }] }),
+      execute: async () => ({
+        services: [
+          { name: 'checkout-api', env: 'prod' },
+          { name: 'billing-api', env: 'prod' },
+        ],
+      }),
     },
   },
   objective,

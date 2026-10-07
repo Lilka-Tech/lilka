@@ -39,11 +39,19 @@ export function useWorkCtrlTShortcut(enabled = true): void {
 
     const handler = (event: KeyboardEvent) => {
       if (!isPrimaryModifier(event) || event.altKey || event.shiftKey) return;
-      if (event.key.toLowerCase() !== 't') return;
       if (isCtrlTShortcutBlocked(event.target)) return;
 
       const surface = resolveWorkSurfaceFromFocus();
       if (!surface) return;
+
+      const key = event.key.toLowerCase();
+      if (key === 'n' && surface === 'chat') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.dispatchEvent(new CustomEvent(WORK_NEW_CHAT_EVENT));
+        return;
+      }
+      if (key !== 't') return;
 
       event.preventDefault();
       event.stopImmediatePropagation();

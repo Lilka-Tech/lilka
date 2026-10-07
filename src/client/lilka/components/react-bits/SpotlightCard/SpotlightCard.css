@@ -1,0 +1,4 @@
+.lk-spotlight-card { position: relative; isolation: isolate; --mouse-x: 50%; --mouse-y: 50%; }
+.lk-spotlight-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle at var(--mouse-x) var(--mouse-y), color-mix(in srgb, var(--lk-accent) 10%, transparent), transparent 80%); opacity: 0; transition: opacity .3s ease; pointer-events: none; z-index: -1; }
+.lk-spotlight-card:hover::before, .lk-spotlight-card:focus-within::before { opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .lk-spotlight-card::before { display: none; transition: none; } }

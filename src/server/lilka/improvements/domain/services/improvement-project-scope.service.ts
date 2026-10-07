@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { QueryAgenciesUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agencies.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
+import { QuerySkillByIdUseCase } from '@/server/lilka/skills/domain/use-cases/query-skill-by-id.use-case';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ImprovementProposalCreateData } from '../repositories/improvement-proposal.repository';
@@ -11,6 +12,7 @@ export class ImprovementProjectScopeService {
   constructor(
     private readonly agents: QueryAgentsUseCase,
     private readonly agencies: QueryAgenciesUseCase,
+    @Optional() private readonly skills?: QuerySkillByIdUseCase,
   ) {}
 
   async assertAllowed(proposal: ImprovementProposalCreateData): Promise<void> {
@@ -27,6 +29,17 @@ export class ImprovementProjectScopeService {
     };
     if (proposal.targetType === ImprovementTargetType.AGENT_PROMPT) assertMember(proposal.targetId, agentIds, 'Agente');
     if (proposal.targetType === ImprovementTargetType.AGENCY) assertMember(proposal.targetId, agencyIds, 'Agência');
+    if (proposal.targetType === ImprovementTargetType.SKILL && proposal.targetId) {
+      if (!this.skills) throw new BadRequestException('Skill ownership validation unavailable');
+      const [skill, error] = await this.skills.execute(proposal.targetId);
+      if (error || !skill || skill.originProjectId !== proposal.projectId) throw new BadRequestException('Skill não pertence ao projeto da proposta.');
+    }
+    if (change.attachSkillId != null) {
+      if (!this.skills || typeof change.attachSkillId !== 'string') throw new BadRequestException('Skill attachment ownership validation unavailable');
+      const [skill, error] = await this.skills.execute(change.attachSkillId);
+      if (error || !skill || skill.originProjectId !== proposal.projectId)
+        throw new BadRequestException('Attached skill does not belong to the proposal project');
+    }
     assertMember(change.agentId, agentIds, 'Agente');
     assertMember(change.attachToAgentId, agentIds, 'Agente');
     assertMember(change.agencyId, agencyIds, 'Agência');

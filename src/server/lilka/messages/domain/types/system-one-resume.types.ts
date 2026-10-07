@@ -1,4 +1,13 @@
-export type SystemOneObservation = { toolCallId: string; toolName: string; ok: boolean; result?: unknown; error?: string };
+export type SystemOneObservation = {
+  toolCallId: string;
+  toolName: string;
+  ok: boolean;
+  result?: unknown;
+  error?: string;
+  actionId?: string;
+  actionLabel?: string;
+  providerId?: string;
+};
 export type SystemOnePendingInput = {
   requestId: string;
   toolCallId: string;

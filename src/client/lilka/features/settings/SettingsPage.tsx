@@ -75,7 +75,11 @@ export function SettingsContent({
     ? { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }
     : { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
 
-  return <div style={containerStyle}>{embedded ? surface : <WorkspaceShell>{surface}</WorkspaceShell>}</div>;
+  return (
+    <div className={embedded ? 'lk-personal-settings' : undefined} style={containerStyle}>
+      {embedded ? surface : <WorkspaceShell>{surface}</WorkspaceShell>}
+    </div>
+  );
 }
 
 function PersonalSection({ section }: { section: PersonalSettingsSection }): ReactNode {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { McpActionSurfaceExpansionSchema } from '@/server/lilka/mcps/domain/schemas/mcp-action-surface-expansion.schema';
 import {
   extractExpansionItems,

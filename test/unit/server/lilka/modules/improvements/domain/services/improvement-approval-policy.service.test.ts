@@ -8,10 +8,10 @@ describe('ImprovementApprovalPolicyService', () => {
     expect(result).toBe(true);
   });
 
-  it('allows auto-apply when projectRepository is not available', async () => {
+  it('denies auto-apply when projectRepository is not available', async () => {
     const service = new ImprovementApprovalPolicyService(undefined, undefined);
     const result = await service.canAutoApply('some-project-id');
-    expect(result).toBe(true);
+    expect(result).toBe(false);
   });
 
   it('denies auto-apply when project is not found', async () => {
@@ -30,12 +30,26 @@ describe('ImprovementApprovalPolicyService', () => {
     expect(result).toBe(true);
   });
 
-  it('allows auto-apply for shared projects with ownerId set', async () => {
+  it('denies shared auto-apply when owner authorization service is unavailable', async () => {
     const project = { id: 'p-2', remoteId: 'remote-123', ownerId: 'user-owner' };
     const repository = { findById: mock(async () => project) } as any;
     const service = new ImprovementApprovalPolicyService(repository, undefined);
     const result = await service.canAutoApply('p-2');
-    expect(result).toBe(true);
+    expect(result).toBe(false);
+  });
+
+  it('requires server-side owner authorization for shared automatic application', async () => {
+    const repository = { findById: async () => ({ id: 'p-2', remoteId: 'remote-123', ownerId: 'owner' }) };
+    const resolve = mock(async () => ({}));
+    const allowed = new ImprovementApprovalPolicyService(repository as never, undefined, { resolve } as never);
+    expect(await allowed.canAutoApply('p-2')).toBe(true);
+    expect(resolve).toHaveBeenCalledWith({ scopeType: 'project', projectId: 'p-2' }, true);
+    const denied = new ImprovementApprovalPolicyService(repository as never, undefined, {
+      resolve: async () => {
+        throw new Error('Not owner');
+      },
+    } as never);
+    expect(await denied.canAutoApply('p-2')).toBe(false);
   });
 
   it('denies auto-apply for shared projects without ownerId (safety fallback)', async () => {

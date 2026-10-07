@@ -20,6 +20,8 @@ import { NullableJsonObjectSchema, NullableStringSchema, NullableUuidSchema } fr
 
 @Entity()
 export class AgentEntity {
+  /** Runtime-only policy for the Lilka Free facade; never persisted or user-configurable. */
+  lilkaFreeRouting?: boolean;
   /** Non-persisted summary returned by explicit cross-project copy operations. */
   copyReport?: {
     copiedPermissionCount: number;

@@ -1,9 +1,9 @@
-import type { ActionCandidate, ActionObservation } from '@/server/shared/types/action-surface';
-import { extensionProviderId } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
 import type { ActionSurfaceExtensionBinding } from '@/server/lilka/plugins/domain/action-surface/action-surface-extension.types';
+import { extensionProviderId } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
+import type { ActionCandidate, ActionObservation } from '@/server/shared/types/action-surface';
 import type { ActionProvider, ProviderContext } from './action-provider';
-import { loadActionSurfaceSandboxHandler } from './action-surface-sandbox-handler.loader';
 import type { ActionSurfaceSandboxHandlerModule, SandboxActionSurfaceContext } from './action-surface-sandbox.types';
+import { loadActionSurfaceSandboxHandler } from './action-surface-sandbox-handler.loader';
 import { createToolInvokeProxy } from './action-surface-tool-invoke.proxy';
 
 export class SandboxActionSurfaceProvider implements ActionProvider {

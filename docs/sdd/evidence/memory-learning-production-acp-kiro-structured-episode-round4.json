@@ -1,0 +1,156 @@
+{
+  "passed": false,
+  "rawOutput": "I'll analyze this episode and publish a single learning signal.\n\nThe episode shows: the agent published (HTTP 200) then marked complete, but the feedback states \"Terminou sem conferir a página\" (finished without checking the page). The owned skill `cds-publication` explicitly describes \"Publish CDS and verify the resulting content\" and has a `verify` script that reads back the publication — yet the trace shows no verification step was executed between publish and complete.\n\nThe root cause is confirmed by the evidence: the skill's procedure requires verification and a verify script exists, but the trace jumped straight from publish to complete without invoking it. The fix is a skill patch strengthening the SKILL.md procedure to mandate running the verify script after publishing, before completing.",
+  "providerChunks": [
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "tool-call",
+      "toolName": "@lilka-publication/publish_learning_signal"
+    },
+    {
+      "type": "finish",
+      "finishReason": "stop"
+    }
+  ],
+  "error": "Error",
+  "errorCode": "One valid structured publication is required",
+  "configurationReader": "bun-sqlite-readonly",
+  "productionDispatcher": true,
+  "productionAcpAdapter": true,
+  "isolatedParallelRole": true,
+  "structuredPublication": "publish_learning_signal"
+}

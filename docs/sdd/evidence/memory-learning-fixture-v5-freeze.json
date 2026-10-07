@@ -1,0 +1,30 @@
+{
+  "version": "memory-engine-acceptance-5",
+  "frozenBeforeFreshRound": true,
+  "reservedIds": [
+    "sample-11",
+    "sample-12",
+    "sample-13",
+    "sample-14",
+    "sample-15"
+  ],
+  "regressionIdsPreviouslyObserved": [
+    "sample-01",
+    "sample-02",
+    "sample-03",
+    "sample-04",
+    "sample-05",
+    "sample-06",
+    "sample-07",
+    "sample-08",
+    "sample-09",
+    "sample-10"
+  ],
+  "files": {
+    "src/server/lilka/improvements/domain/services/memory-engine-evaluation-fixtures.ts": "857df4593ada036eb7d877bb41c4f0736cad9fc8d088291aedf8adc9a2217c63",
+    "src/server/lilka/improvements/domain/services/memory-engine-held-out-fixtures.ts": "698ad4f04bb91936a841676c00627e9ca830741e1dab10e1b04390293f358098",
+    "src/server/lilka/improvements/domain/services/memory-engine-fact-grader.ts": "f4261a47a4242a2201e0281859fd73662dc248939248f824b11f154a23f54c93",
+    "src/server/lilka/improvements/domain/services/memory-engine-acceptance-grader.ts": "df52f267af0d57e3fcd242a7e45504cfcb3883cfca888c32e541f9c210646554",
+    "src/server/lilka/improvements/domain/services/memory-engine-evaluation-prompt.ts": "8da3638f8c738695cdf47bc342219a7c875d46e9afd89f308c75ae559d75f1f5"
+  }
+}

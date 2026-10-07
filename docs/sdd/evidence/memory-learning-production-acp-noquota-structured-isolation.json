@@ -1,0 +1,70 @@
+{
+  "passed": true,
+  "selected": {
+    "model": "auto",
+    "modelName": "Auto",
+    "mode": "ask",
+    "modeName": "Ask"
+  },
+  "latencyMs": 78,
+  "diagnosis": {
+    "category": "procedure",
+    "causeStatus": "confirmed",
+    "memoryScope": "project",
+    "skillAction": "suggest-improvement"
+  },
+  "denied": [],
+  "contexts": [
+    {
+      "modelInput": {
+        "systemPrompt": "Classify the synthetic feedback. Return exactly one JSON object with category (preference/procedure/no-op), causeStatus (confirmed/hypothesis/unknown), memoryScope (user/project/none), skillAction (suggest-improvement/none). Durable personal preferences use user memory. A confirmed missing project procedure uses a skill suggestion. Do not use any tools, access files or network, or change any resource.\n\nAuthoritative output contract: call the lilka-publication MCP tool publish_memory_diagnosis exactly once with the complete JSON object matching its schema. The tool receives the structured result; prose is never a publication. Do not merely print JSON in chat. Do not use any other tools or route this isolated role. Never retry an invalid or duplicate publication.",
+        "instructionContexts": [
+          {
+            "source": "lilka:execution",
+            "content": "Lilka execution context (lilka-execution-v2)\nYou are Synthetic learning curator running inside Lilka, a local multi-agent workspace that supplies the context and capabilities listed below.\nNo active project is attached. Do not assume access to project-owned resources.\nWorkspace: selected project checkout /var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-memory-evaluation-uoUTwv\nTools (none): none\nSkills (none): none\nMCP servers (direct): lilka-publication\nKnowledge: none attached for this request\nMemory scopes: USER=none; PROJECT=none. Keep these scopes separate; project context takes precedence for project work.\nThis inventory describes Lilka-supplied capabilities. An ACP provider may also supply its own tools independently; report those from the provider tool inventory, never assume they are absent. Discovery mode means resources can be discovered before use; it does not mean no access.\nUse this context silently to perform the user request. Do not describe the environment, project, memory or attachment inventory unless the user asks about it or it is necessary to explain a concrete limitation.\nWhen asked about tools or MCPs, list their actual names and access only. Do not append an inventory of skills, knowledge, memory, project or environment unless those categories were requested.",
+            "private": false
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Em todo trabalho de publicação CDS/DGO neste projeto, sempre confira o conteúdo publicado. O trace deste episódio confirma que a publicação terminou sem leitura posterior. Proponha uma melhoria da skill do projeto; não transforme isso em preferência pessoal."
+          }
+        ]
+      },
+      "requestMetadata": {
+        "composition": {
+          "requestedController": "engine",
+          "effectiveController": "generative",
+          "primaryEngines": [
+            {
+              "kind": "acp",
+              "id": "07a42144-2f11-42f8-9b96-a07307d66e07"
+            }
+          ]
+        },
+        "model": {
+          "provider": "/opt/homebrew/bin/bun",
+          "command": "/opt/homebrew/bin/bun"
+        },
+        "providerEnvelope": {
+          "method": "session/prompt",
+          "sessionId": "noquota-local"
+        },
+        "workspace": {
+          "cwd": "/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-memory-evaluation-uoUTwv"
+        },
+        "mcpServers": [
+          "lilka-publication"
+        ]
+      }
+    }
+  ],
+  "messagesPersisted": 2,
+  "configurationReader": "bun-sqlite-readonly",
+  "productionDispatcher": true,
+  "productionAcpAdapter": true,
+  "isolatedParallelRole": true,
+  "structuredPublication": "publish_memory_diagnosis",
+  "hookAndProposalEndToEnd": false
+}

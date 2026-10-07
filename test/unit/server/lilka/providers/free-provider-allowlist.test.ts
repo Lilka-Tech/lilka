@@ -26,15 +26,24 @@ describe('free-provider-allowlist', () => {
   });
 
   it('unifies free-resource detection', () => {
-    expect(isFreeAllowlistedProvider(ProviderName.CEREBRAS)).toBe(true);
+    expect(isFreeAllowlistedProvider(ProviderName.OPENROUTER)).toBe(true);
     expect(isFreeAllowlistedProvider('openai-account')).toBe(true);
+    expect(isFreeAllowlistedProvider(ProviderName.OPENCODE)).toBe(false);
+    expect(isFreeAllowlistedProvider(ProviderName.CEREBRAS)).toBe(false);
     expect(isFreeAllowlistedProvider(ProviderName.ANTHROPIC)).toBe(false);
   });
 
   describe('isFreeModel', () => {
-    it('is free when the provider is an allowlisted free tier regardless of price', () => {
+    it('is free when the provider is an exclusive free tier regardless of price', () => {
       expect(isFreeModel({ provider: { name: ProviderName.GROQ } })).toBe(true);
       expect(isFreeModel({ provider: { name: ProviderName.GROQ }, pricePerMTokensIn: 5, pricePerMTokensOut: 5 })).toBe(true);
+    });
+
+    it('requires a free signal for mixed-catalog allowlisted providers', () => {
+      expect(isFreeModel({ provider: { name: ProviderName.MISTRAL }, pricePerMTokensIn: 3, pricePerMTokensOut: 6 })).toBe(false);
+      expect(isFreeModel({ provider: { name: ProviderName.MISTRAL }, pricePerMTokensIn: 0, pricePerMTokensOut: 0 })).toBe(true);
+      expect(isFreeModel({ provider: { name: ProviderName.GOOGLE }, name: 'gemini-2.0-flash' })).toBe(false);
+      expect(isFreeModel({ provider: { name: ProviderName.GOOGLE }, name: 'gemini-2.0-flash', pricePerMTokensIn: 0, pricePerMTokensOut: 0 })).toBe(true);
     });
 
     it('is free when a reported price is zero', () => {
@@ -60,10 +69,27 @@ describe('free-provider-allowlist', () => {
     });
   });
 
+  it('includes only free OpenRouter variants even with a paid-capable API key', () => {
+    expect(isFreeModel({ name: 'vendor/model:free', provider: { name: ProviderName.OPENROUTER } })).toBe(true);
+    expect(isFreeModel({ name: 'openrouter/free', provider: { name: ProviderName.OPENROUTER } })).toBe(true);
+    expect(isFreeModel({ name: 'vendor/paid', provider: { name: ProviderName.OPENROUTER }, pricePerMTokensIn: 3 })).toBe(false);
+    expect(isFreeModel({ name: 'vendor/unknown', provider: { name: ProviderName.OPENROUTER } })).toBe(false);
+    expect(
+      isFreeModel({
+        name: 'meta-llama/llama-3.3-70b-instruct',
+        openRouterId: 'meta-llama/llama-3.3-70b-instruct',
+        provider: { name: ProviderName.OPENROUTER },
+        pricePerMTokensIn: 0,
+        pricePerMTokensOut: 0,
+      }),
+    ).toBe(true);
+  });
+
   it('exposes non-empty curated catalogs', () => {
     expect(FREE_TIER_API_PROVIDERS.length).toBeGreaterThan(0);
     expect(FREE_OAUTH_ACCOUNT_PROVIDERS.length).toBeGreaterThan(0);
-    expect(FREE_ACP_REGISTRY_IDS).toContain('kilo');
-    expect(FREE_ACP_REGISTRY_IDS).toContain('grok-build');
+    expect(FREE_ACP_REGISTRY_IDS).toEqual(['kilo', 'grok-build', 'antigravity-acp', 'mistral-vibe', 'opencode']);
+    expect(FREE_TIER_API_PROVIDERS).not.toContain(ProviderName.OPENCODE);
+    expect(FREE_TIER_API_PROVIDERS).not.toContain(ProviderName.CEREBRAS);
   });
 });

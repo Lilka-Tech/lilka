@@ -9,10 +9,12 @@ describe('delegated compression engine', () => {
       toolCallPermissions: [],
       executionSequence: [],
       model: null,
+      acpOptions: { model: 'paid', mode: 'plan' },
       acpProvider: null,
     };
     const source = {
       id: 'source',
+      lilkaFreeRouting: true,
       systemPrompt: 'Original user task.',
       toolCallPermissions: ['write-files'],
       model: { id: 'source-model' },
@@ -42,6 +44,8 @@ describe('delegated compression engine', () => {
       model: { id: 'source-model' },
       executionSequence: source.executionSequence,
       resolvedExecutionSequence: source.resolvedExecutionSequence,
+      lilkaFreeRouting: true,
+      acpOptions: null,
     });
     expect(compressor.model).toBeNull();
     expect(compressor.executionSequence).toEqual([]);

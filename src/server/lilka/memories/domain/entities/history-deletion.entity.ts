@@ -14,6 +14,8 @@ export type HistoryDeletionProviderOperation = {
   state: 'pending' | 'unknown' | 'logical-removed' | 'verified' | 'reassessed';
   residuals: 'not-inspected' | 'present' | 'absent';
   checkpointEvidence?: { checkpoint: string; inspectedAt: string; commits: number; objects: number };
+  /** Native SQLite/projection cleanup only; never claims legacy Git/backups erased. */
+  nativeCleanup?: { version: 1; state: 'unknown' | 'processed'; coverage?: 'database' | 'database-and-projection'; verifiedAt?: string };
   sqlCleanup?: {
     version: 1;
     state: 'unknown' | 'processed';

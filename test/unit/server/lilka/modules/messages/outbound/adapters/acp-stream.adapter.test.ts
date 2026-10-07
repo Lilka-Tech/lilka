@@ -2238,6 +2238,92 @@ describe('AcpStreamAdapter', () => {
     expect(contextSnapshot?.requestMetadata).not.toHaveProperty('tools');
   });
 
+  describe('Lilka Free native defaults', () => {
+    function freeSession(): ScriptStep {
+      return (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            sessionId: 's1',
+            configOptions: [
+              {
+                id: 'model',
+                name: 'Model',
+                category: 'model',
+                type: 'select',
+                currentValue: 'paid',
+                options: [
+                  { value: 'paid', name: 'Paid' },
+                  { value: 'default-free', name: 'Default Free' },
+                ],
+              },
+            ],
+            modes: {
+              currentModeId: 'plan',
+              availableModes: [
+                { id: 'plan', name: 'Plan' },
+                { id: 'agent', name: 'Agent' },
+              ],
+            },
+          },
+        });
+    }
+    function freeAdapter(process: any) {
+      return new AcpStreamAdapter(
+        createProcessManager(process),
+        createFileValidator(),
+        createWorkspaceDispatcher(),
+        createToolRegistry(),
+        { assertExecutableAllowed: () => undefined } as any,
+        new AcpUserPromptCoordinator(),
+        new StreamIdlePauseTracker(),
+        createPinoLoggerMock() as any,
+      );
+    }
+    it('applies default free and agent mode instead of persisted paid/plan options', async () => {
+      const confirmFree: ScriptStep = (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            configOptions: [{ id: 'model', name: 'Model', type: 'select', currentValue: 'default-free', options: [] }],
+          },
+        });
+      const { process, received } = createScriptedAgent([respondOk(), freeSession(), confirmFree, respondOk(), respondOk()]);
+      const adapter = freeAdapter(process);
+      await drain(
+        adapter.generateStream({ agent: createAgent({ lilkaFreeRouting: true, acpOptions: { model: 'paid', mode: 'plan' } }), history: [], userPrompt: 'go' }),
+      );
+      expect(received.find((item) => item.method === 'session/set_config_option')?.params.value).toBe('default-free');
+      expect(received.find((item) => item.method === 'session/set_mode')?.params.modeId).toBe('agent');
+      expect(received.some((item) => item.method === 'session/prompt')).toBe(true);
+    });
+    it('never sends a prompt when applying the free model fails', async () => {
+      const fail: ScriptStep = (msg, write) => write({ jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: 'free unavailable' } });
+      const { process, received } = createScriptedAgent([respondOk(), freeSession(), fail]);
+      await expect(
+        drain(freeAdapter(process).generateStream({ agent: createAgent({ lilkaFreeRouting: true }), history: [], userPrompt: 'go' })),
+      ).rejects.toThrow('free unavailable');
+      expect(received.some((item) => item.method === 'session/prompt')).toBe(false);
+    });
+    it('never sends a prompt if the agent acknowledges but keeps the paid model selected', async () => {
+      const unchanged: ScriptStep = (msg, write) =>
+        write({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            configOptions: [{ id: 'model', name: 'Model', type: 'select', currentValue: 'paid', options: [] }],
+          },
+        });
+      const { process, received } = createScriptedAgent([respondOk(), freeSession(), unchanged]);
+      await expect(
+        drain(freeAdapter(process).generateStream({ agent: createAgent({ lilkaFreeRouting: true }), history: [], userPrompt: 'go' })),
+      ).rejects.toThrow('não confirmou');
+      expect(received.some((item) => item.method === 'session/prompt')).toBe(false);
+    });
+  });
+
   describe('applySavedAcpOptions', () => {
     function respondSessionNewWithOptions(): ScriptStep {
       return (msg, write) =>
@@ -2672,6 +2758,32 @@ describe('AcpStreamAdapter', () => {
       ]);
       expect(received.some((m) => m.method === 'session/prompt')).toBe(false);
       expect(received.some((m) => m.method === 'session/close')).toBe(true);
+    });
+
+    it('allows a longer human authentication window while keeping connectivity probes short', async () => {
+      const withBrowserAuth: ScriptStep = (msg, write) => write({ jsonrpc: '2.0', id: msg.id, result: { authMethods: [{ id: 'browser-login' }] } });
+      const delayedAuth: ScriptStep = (msg, write) => {
+        setTimeout(() => write({ jsonrpc: '2.0', id: msg.id, result: {} }), 30);
+      };
+      async function discover(authenticationTimeoutMs?: number) {
+        const { process } = createScriptedAgent([withBrowserAuth, delayedAuth, respondSessionNew()]);
+        const adapter = new AcpStreamAdapter(
+          createProcessManager(process),
+          createFileValidator(),
+          createWorkspaceDispatcher(),
+          createToolRegistry(),
+          { assertExecutableAllowed: () => undefined } as any,
+          new AcpUserPromptCoordinator(),
+          new StreamIdlePauseTracker(),
+          createPinoLoggerMock() as any,
+        );
+        const nativeRead = (adapter as any).readWithTimeout.bind(adapter);
+        (adapter as any).readWithTimeout = (iterator: any, request: any, client: any, update: any, timeout: number | undefined) =>
+          nativeRead(iterator, request, client, update, timeout ?? 10);
+        return adapter.discoverOptions({ acpCommand: 'fake-acp', ...(authenticationTimeoutMs ? { authenticationTimeoutMs } : {}) });
+      }
+      expect((await discover()).ok).toBe(false);
+      expect((await discover(100)).ok).toBe(true);
     });
 
     it('returns ok: false with the error message when the ACP process fails to respond', async () => {

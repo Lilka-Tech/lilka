@@ -16,7 +16,6 @@ import { AgentExecutionsSection } from './AgentExecutionsSection';
 import { AgentIdentitySection } from './AgentIdentitySection';
 import { AgentOverviewSection } from './AgentOverviewSection';
 import { AgentPromptSection } from './AgentPromptSection';
-import { AgentRuntimeSection } from './AgentRuntimeSection';
 
 interface AgentEditorShellProps {
   agentId: string;
@@ -77,8 +76,8 @@ export function AgentEditorShell({ agentId, section, onSectionChange, projectId,
     );
   }
 
-  // Validate section
-  const validSection = AGENT_SECTIONS.some((s) => s.id === section) ? section : 'overview';
+  const normalizedSection = section === 'runtime' ? 'identity' : section;
+  const validSection = AGENT_SECTIONS.some((s) => s.id === normalizedSection) ? normalizedSection : 'overview';
 
   const isProtected = isNativeAgentIdentity(agent);
 
@@ -142,9 +141,7 @@ function AgentSectionContent({
     case 'prompt':
       return <AgentPromptSection agent={agent} />;
     case 'identity':
-      return <AgentIdentitySection agent={agent} />;
-    case 'runtime':
-      return projectId ? <AgentRuntimeSection agent={agent} projectId={projectId} /> : null;
+      return <AgentIdentitySection agent={agent} projectId={projectId} />;
     case 'capabilities':
       return <AgentCapabilitiesSection agent={agent} />;
     case 'executions':

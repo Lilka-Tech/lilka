@@ -113,7 +113,7 @@ test.describe('embedded System 1 Decision', () => {
       expect(persisted?.entryNodeId).toBe('decision');
       // The runtime tab shows the embedded "Perguntas & Decisão" section for a System 1 agent and
       // never a Workshop "Engine System 1" picker (the engine resource was removed in Phase D/F).
-      await page.goto(`/projects/${projectId}/harness/workshop/agents/${agent.id}/runtime`);
+      await page.goto(`/projects/${projectId}/harness/workshop/agents/${agent.id}/identity`);
       await expect(page.getByRole('region', { name: /Perguntas & Decisão|Questions & Decision|Preguntas y Decisión/ })).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole('combobox', { name: 'Engine System 1' })).toHaveCount(0);
     } finally {
@@ -131,7 +131,7 @@ test.describe('embedded System 1 Decision', () => {
     });
     const agentId = temporary.id;
     try {
-      await page.goto(`/projects/${projectId}/harness/workshop/agents/${agentId}/runtime`);
+      await page.goto(`/projects/${projectId}/harness/workshop/agents/${agentId}/identity`);
       await expect(page.getByRole('region', { name: /Agent engine|Engine do Agent/ })).toBeVisible();
       const kind = page.getByRole('combobox', { name: /Execution type|Tipo de execução/ });
       await expect(kind).toBeVisible();

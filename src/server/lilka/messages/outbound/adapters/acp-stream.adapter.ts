@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -23,6 +23,7 @@ import {
   toCursorAskQuestionResponse,
   toElicitationCreateResponse,
 } from '@/server/lilka/messages/domain/services/acp-user-prompt-conversion';
+import { lilkaFreeAcpOptions } from '@/server/lilka/messages/domain/services/lilka-free-acp-options';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -34,6 +35,8 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { ISOLATED_KIRO_AGENT_NAME, isolatedAcpExecutableFingerprint } from '@/server/shared/helpers/acp-executable-identity.helper';
+import { redactSecrets } from '@/server/shared/helpers/log-redaction.helper';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
@@ -46,7 +49,7 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import { AcpUserPromptCoordinator } from '../../domain/services/acp-user-prompt-coordinator.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
-import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
+import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context';
 import { decodeCompressionHookResult, decodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { HookContentStore } from '../../domain/services/hook-content-store';
@@ -62,11 +65,13 @@ import {
 } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
+import type { StructuredPublicationDefinition } from '../../domain/services/structured-publication-session';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
 import { AcpSessionUpdateMapper } from './acp-session-update.mapper';
+import { AcpStructuredPublicationBridge } from './acp-structured-publication.bridge';
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
 
@@ -203,6 +208,8 @@ function resolveGitMetadataPaths(workspaceRoot: string): string[] {
 }
 
 export type OpenAcpConnectionParams = {
+  structuredPublication?: StructuredPublicationDefinition;
+  isolatedEvaluation?: boolean;
   nativePermissionPolicy?: 'deny';
   userPrompt?: string;
   taskId?: string;
@@ -222,6 +229,9 @@ export type OpenAcpConnectionParams = {
 };
 
 type AcpStreamParams = {
+  structuredPublication?: StructuredPublicationDefinition;
+  isolatedEvaluation?: boolean;
+  memoryPrincipal?: string | null;
   nativePermissionPolicy?: 'deny';
   agent: AgentEntity;
   history: MessageEntity[];
@@ -282,7 +292,36 @@ export class AcpStreamAdapter {
     return yield* this.generateAttempt(params);
   }
 
-  private async *generateAttempt(params: AcpStreamParams, onPromptSent?: () => void): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+  private async *generateAttempt(
+    inputParams: AcpStreamParams,
+    onPromptSent?: () => void,
+  ): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    const params: AcpStreamParams = inputParams.isolatedEvaluation
+      ? {
+          ...inputParams,
+          history: [],
+          images: undefined,
+          projectId: undefined,
+          conversationId: undefined,
+          memoryPrincipal: null,
+          taskId: undefined,
+          stepId: undefined,
+          generationRunId: undefined,
+          skills: [],
+          permittedMcps: [],
+          agencyContext: '',
+          memoryContext: {},
+          knowledgeContext: '',
+          taskMissionContext: '',
+          conversationContext: '',
+          sessionContext: '',
+          guideContext: undefined,
+          orchestration: undefined,
+          connection: undefined,
+          keepAlive: false,
+          agent: { ...inputParams.agent, toolCallPermissions: [] },
+        }
+      : inputParams;
     const {
       agent,
       history,
@@ -301,16 +340,18 @@ export class AcpStreamAdapter {
       keepAlive: requestedKeepAlive = false,
     } = params;
     if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
+    if (params.isolatedEvaluation && !params.structuredPublication) throw new Error('Isolated ACP requires structured publication');
     const privateCuration = Boolean(await this.curationPolicy?.allowedTools(params.taskId));
-    const skills = privateCuration ? [] : suppliedSkills;
-    const permittedMcps = privateCuration ? [] : (params.permittedMcps ?? []);
+    const isolated = !!params.isolatedEvaluation;
+    const skills = privateCuration || isolated ? [] : suppliedSkills;
+    const permittedMcps = privateCuration || isolated ? [] : (params.permittedMcps ?? []);
     // Private evidence gets an ephemeral session, never a borrowed conversation's
     // accumulated context/capabilities. Leave the borrowed connection untouched.
-    const existingConnection = privateCuration ? undefined : suppliedConnection;
-    const keepAlive = privateCuration ? false : requestedKeepAlive;
+    const existingConnection = privateCuration || isolated ? undefined : suppliedConnection;
+    const keepAlive = privateCuration || isolated ? false : requestedKeepAlive;
     const [toolAfterPlan, activeProject] = await Promise.all([
-      resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId),
-      this.resolveActiveProject(params.projectId),
+      isolated ? Promise.resolve(EMPTY_TOOL_AFTER_PLAN) : resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId),
+      isolated ? Promise.resolve(null) : this.resolveActiveProject(params.projectId),
     ]);
 
     let connection =
@@ -331,13 +372,16 @@ export class AcpStreamAdapter {
         acpArgs: params.acpArgs,
         acpEnv: params.acpEnv,
         generationRunId: params.generationRunId,
-        nativePermissionPolicy: params.nativePermissionPolicy,
+        nativePermissionPolicy: isolated ? 'deny' : params.nativePermissionPolicy,
+        isolatedEvaluation: isolated,
+        structuredPublication: params.structuredPublication,
       }));
     connection.requestContext.toolAfterPlan = toolAfterPlan;
     if (params.nativePermissionPolicy === 'deny') connection.requestContext.nativePermissionPolicy = 'deny';
     const bindExecutionContext = () =>
       connection.workspaceBridge?.setExecutionContext({
         taskId: params.taskId,
+        memoryPrincipal: params.memoryPrincipal,
         conversationId: params.conversationId,
       });
     connection.workspaceBridge?.setObjective(userPrompt);
@@ -369,6 +413,7 @@ export class AcpStreamAdapter {
         Boolean(connection.orchestrationBridge),
         toolAfterPlan,
         (connection.workspaceBridge?.toolCount ?? 0) > 0,
+        currentUserPrompt,
       );
       instructionBlocks.splice(
         agent.systemPrompt?.trim() ? 1 : 0,
@@ -417,7 +462,9 @@ export class AcpStreamAdapter {
         acpArgs: params.acpArgs,
         acpEnv: params.acpEnv,
         generationRunId: params.generationRunId,
-        nativePermissionPolicy: params.nativePermissionPolicy,
+        nativePermissionPolicy: params.isolatedEvaluation ? 'deny' : params.nativePermissionPolicy,
+        isolatedEvaluation: isolated,
+        structuredPublication: params.structuredPublication,
       });
       if (existingConnection) {
         Object.assign(existingConnection, replacement);
@@ -456,6 +503,7 @@ export class AcpStreamAdapter {
                 Boolean(connection.orchestrationBridge),
                 toolAfterPlan,
                 (connection.workspaceBridge?.toolCount ?? 0) > 0,
+                userPrompt,
               ),
             ).length / ACP_ESTIMATED_CHARACTERS_PER_TOKEN,
           );
@@ -755,7 +803,7 @@ export class AcpStreamAdapter {
     }
 
     if (connection.stderrOutput.trim()) {
-      this.logger.warn(`ACP stderr: ${connection.stderrOutput.trim()}`);
+      this.logger.warn(params.isolatedEvaluation ? 'Isolated ACP emitted diagnostic stderr' : `ACP stderr: ${connection.stderrOutput.trim()}`);
     }
 
     return {
@@ -999,7 +1047,22 @@ export class AcpStreamAdapter {
     });
   }
 
-  async openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
+  async openConnection(inputParams: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
+    const params: OpenAcpConnectionParams = inputParams.isolatedEvaluation
+      ? {
+          ...inputParams,
+          taskId: undefined,
+          projectId: undefined,
+          conversationId: undefined,
+          generationRunId: undefined,
+          skills: [],
+          permittedMcps: [],
+          orchestration: undefined,
+          toolAfterPlan: EMPTY_TOOL_AFTER_PLAN,
+          nativePermissionPolicy: 'deny',
+          agent: { ...inputParams.agent, toolCallPermissions: [] },
+        }
+      : inputParams;
     const retryDelays = [500, 1_500];
     let lastError: unknown;
     for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
@@ -1052,14 +1115,18 @@ export class AcpStreamAdapter {
   }
 
   private async openConnectionOnce(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
-    const { agent, workspaceCwd, abortSignal, orchestration } = params;
+    const { agent, workspaceCwd, abortSignal } = params;
+    const orchestration = params.isolatedEvaluation ? undefined : params.orchestration;
+    if (params.isolatedEvaluation && !params.structuredPublication) throw new Error('Isolated ACP requires structured publication');
     if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(params.taskId);
-    const toolAfterPlan = params.toolAfterPlan ?? (await resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId));
+    const toolAfterPlan = params.isolatedEvaluation
+      ? EMPTY_TOOL_AFTER_PLAN
+      : (params.toolAfterPlan ?? (await resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId)));
     const requestId = { current: 0 };
     const stderrOutput = { value: '' };
     const terminals = new Map<string, AcpTerminalHandle>();
-    const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? [], {
+    const clientCapabilities = this.resolveClientCapabilities(params.isolatedEvaluation ? [] : (agent.toolCallPermissions ?? []), {
       disableNativeTerminal: true,
       disableNativeFs: true,
     });
@@ -1070,7 +1137,7 @@ export class AcpStreamAdapter {
     };
     const requestContext: AcpIncomingRequestContext = {
       clientCapabilities,
-      nativePermissionPolicy: params.nativePermissionPolicy,
+      nativePermissionPolicy: params.isolatedEvaluation ? 'deny' : params.nativePermissionPolicy,
       workspaceCwd,
       projectId: params.projectId,
       agentId: params.agent.id,
@@ -1097,24 +1164,28 @@ export class AcpStreamAdapter {
         })
       : null;
     const customToolResolutions: CustomToolResolution[] = [];
-    const workspaceBridge = await this.createWorkspaceBridge(
-      agent,
-      params.projectId,
-      clientCapabilities,
-      toolAfterPlan,
-      enqueueToolInput,
-      toolInputTracker,
-      runId,
-      (resolution) => customToolResolutions.push({ ...resolution, delivery: 'mcp' }),
-      params.taskId,
-      workspaceCwd,
-      params.userPrompt,
-      params.skills,
-    );
+    const publicationBridge = params.structuredPublication ? new AcpStructuredPublicationBridge(params.structuredPublication) : null;
+    const workspaceBridge = params.isolatedEvaluation
+      ? null
+      : await this.createWorkspaceBridge(
+          agent,
+          params.projectId,
+          clientCapabilities,
+          toolAfterPlan,
+          enqueueToolInput,
+          toolInputTracker,
+          runId,
+          (resolution) => customToolResolutions.push({ ...resolution, delivery: 'mcp' }),
+          params.taskId,
+          workspaceCwd,
+          params.userPrompt,
+          params.skills,
+        );
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
       command: params.acpCommand ?? undefined,
       args: params.acpArgs ?? undefined,
       env: params.acpEnv ?? undefined,
+      ...(params.isolatedEvaluation ? { isolatedEvaluation: { cwd: workspaceCwd ?? '', publicationToolName: params.structuredPublication!.name } } : {}),
     });
     const rl = createInterface({
       input: acpProcess.stdout as NodeJS.ReadableStream,
@@ -1190,16 +1261,23 @@ export class AcpStreamAdapter {
       });
 
       const orchestrationMcp = orchestrationBridge ? await orchestrationBridge.open() : null;
+      const publicationMcp = publicationBridge ? await publicationBridge.open(params.isolatedEvaluation ? { isolatedCwd: workspaceCwd } : {}) : null;
       const workspaceMcp = workspaceBridge && workspaceBridge.toolCount > 0 ? await workspaceBridge.open() : null;
       const observedMcpServers: AcpMcpServerConfig[] = [];
       const mcpServerNames = [
         ...observedMcpServers.map((server) => server.name),
         ...(orchestrationMcp ? [orchestrationMcp.name] : []),
         ...(workspaceMcp ? [workspaceMcp.name] : []),
+        ...(publicationMcp ? [publicationMcp.name] : []),
       ];
       const sessionRequest = writeRequest('session/new', {
         cwd: workspaceCwd || process.cwd(),
-        mcpServers: [...observedMcpServers, ...(orchestrationMcp ? [orchestrationMcp] : []), ...(workspaceMcp ? [workspaceMcp] : [])],
+        mcpServers: [
+          ...observedMcpServers,
+          ...(orchestrationMcp ? [orchestrationMcp] : []),
+          ...(workspaceMcp ? [workspaceMcp] : []),
+          ...(publicationMcp ? [publicationMcp] : []),
+        ],
       });
       let availableCommands: AcpDiscoveryResult['availableCommands'] = [];
       const sessionResult = await this.readUntilResponsePaused(runId, iterator, sessionRequest, handleClientRequest, (update) => {
@@ -1212,7 +1290,10 @@ export class AcpStreamAdapter {
       const applied = await this.applySavedAcpOptions({
         sessionId,
         sessionResult,
-        acpOptions: agent.acpOptions,
+        acpOptions: agent.lilkaFreeRouting ? lilkaFreeAcpOptions(this.parseDiscoveryOptions(sessionResult)) : agent.acpOptions,
+        strict: params.isolatedEvaluation || agent.lilkaFreeRouting,
+        lockAgentMode:
+          params.isolatedEvaluation && basename(isolatedAcpExecutableFingerprint(params.acpCommand ?? agent.acpCommand ?? '').configuredPath) === 'kiro-cli',
         writeRequest,
         readUntilResponse: (request) => this.readUntilResponsePaused(runId, iterator, request, handleClientRequest),
       });
@@ -1249,6 +1330,11 @@ export class AcpStreamAdapter {
         requestContext,
         orchestrationBridge,
         workspaceBridge,
+        publicationBridge,
+        isolatedAgentMode:
+          params.isolatedEvaluation && basename(isolatedAcpExecutableFingerprint(params.acpCommand ?? agent.acpCommand ?? '').configuredPath) === 'kiro-cli'
+            ? ISOLATED_KIRO_AGENT_NAME
+            : undefined,
         customToolResolutions,
         mcpObservabilityBridges,
         pendingToolInputChunks,
@@ -1266,6 +1352,20 @@ export class AcpStreamAdapter {
     } catch (error) {
       await orchestrationBridge?.close().catch(() => undefined);
       await workspaceBridge?.close().catch(() => undefined);
+      await publicationBridge?.close().catch(() => undefined);
+      if (params.isolatedEvaluation && error instanceof Error && stderrOutput.value.trim()) {
+        const stderr = redactSecrets(stderrOutput.value)
+          .trim()
+          .split('\n')
+          .slice(-4)
+          .join(' ')
+          .replace(/(Bearer\s+)[^\s]+/gi, '$1[redacted]')
+          .replace(/((?:token|api[-_]?key|password|secret|authorization)["']?\s*[:=]\s*["']?)[^\s"']+/gi, '$1[redacted]')
+          .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?/g, '[redacted]')
+          .replace(/https?:\/\/[^\s]+/g, '[url-redacted]')
+          .slice(0, 1000);
+        error = new Error(`${error.message}; ACP_ISOLATED_STDERR: ${stderr}`);
+      }
       await Promise.all(mcpObservabilityBridges.map((bridge) => bridge.close().catch(() => undefined)));
       try {
         rl.close();
@@ -1292,13 +1392,22 @@ export class AcpStreamAdapter {
     }
 
     this.cleanupTerminals(connection.terminals);
-    await connection.orchestrationBridge?.close();
-    await connection.workspaceBridge?.close();
-    await Promise.all(connection.mcpObservabilityBridges.map((bridge) => bridge.close().catch(() => undefined)));
-    connection.rl.close();
-    if (killProcess) {
-      connection.acpProcess.kill();
+    let closed: PromiseSettledResult<unknown>[] = [];
+    try {
+      closed = await Promise.allSettled([
+        connection.orchestrationBridge?.close(),
+        connection.workspaceBridge?.close(),
+        connection.publicationBridge?.close(),
+        ...connection.mcpObservabilityBridges.map((bridge) => bridge.close()),
+      ]);
+    } finally {
+      try {
+        connection.rl.close();
+      } finally {
+        if (killProcess) connection.acpProcess.kill();
+      }
     }
+    if (closed.some((result) => result.status === 'rejected')) throw new Error('ACP resource cleanup failed');
   }
 
   toDiscoveryResult(connection: AcpLiveConnection): AcpDiscoveryResult {
@@ -1323,6 +1432,20 @@ export class AcpStreamAdapter {
     },
   ): Promise<AcpDiscoveryResult> {
     const { sessionId, iterator, writeRequest, handleClientRequest, discovery } = connection;
+    const changedOption = discovery.configOptions.find((option) => option.id === change.optionId);
+    if (
+      connection.isolatedAgentMode &&
+      (change.kind === 'mode' ||
+        [change.optionId, changedOption?.name, changedOption?.category].some((value) => ['mode', 'agent'].includes(String(value).trim().toLowerCase()))) &&
+      change.value !== connection.isolatedAgentMode
+    )
+      throw new Error('Isolated Kiro agent mode cannot be changed');
+    if (
+      connection.isolatedAgentMode &&
+      (change.kind === 'mode' ||
+        [change.optionId, changedOption?.name, changedOption?.category].some((value) => ['mode', 'agent'].includes(String(value).trim().toLowerCase())))
+    )
+      return discovery;
     const notification: { options: AcpConfigOption[] | null } = {
       options: null,
     };
@@ -1361,6 +1484,16 @@ export class AcpStreamAdapter {
     // The response is authoritative and carries the complete config-option state; fall back to a
     // notification-provided state, then to a locally patched value if the agent returned nothing.
     const responseOptions = this.parseConfigOptions(response);
+    if (
+      connection.isolatedAgentMode &&
+      ((this.parseSessionModes(response)?.currentModeId && this.parseSessionModes(response)?.currentModeId !== connection.isolatedAgentMode) ||
+        responseOptions.some(
+          (option) =>
+            [option.id, option.name, option.category].some((value) => ['mode', 'agent'].includes(String(value).trim().toLowerCase())) &&
+            option.currentValue !== connection.isolatedAgentMode,
+        ))
+    )
+      throw new Error('Isolated Kiro changed its owned publication agent');
     const nextConfigOptions =
       responseOptions.length > 0
         ? responseOptions
@@ -1368,6 +1501,17 @@ export class AcpStreamAdapter {
           ? notification.options
           : discovery.configOptions.map((option) => (option.id === change.optionId ? { ...option, currentValue: change.value } : option));
 
+    if (connection.isolatedAgentMode) {
+      if (!responseOptions.length && !notification.options?.length) throw new Error('Isolated ACP did not confirm the configuration change');
+      if (
+        nextConfigOptions.some(
+          (option) =>
+            [option.id, option.name, option.category].some((value) => ['mode', 'agent'].includes(String(value).trim().toLowerCase())) &&
+            option.currentValue !== connection.isolatedAgentMode,
+        )
+      )
+        throw new Error('Isolated Kiro changed its owned publication agent');
+    }
     connection.discovery = {
       ...discovery,
       configOptions: nextConfigOptions,
@@ -1990,7 +2134,8 @@ export class AcpStreamAdapter {
       (initialCapabilities?.skills.length ?? suppliedSkills.length) +
       (initialCapabilities?.toolPermissions ?? toolPermissions).filter((permission) => permission.kind === ToolCallPermissionKind.MCP).length;
     const resolveTools = this.toolSetBuilder
-      ? async (): Promise<DomainToolSet> => {
+      ? async (context: { taskId?: string; memoryPrincipal?: string | null } = {}): Promise<DomainToolSet> => {
+          const taskId = context.taskId;
           const live = await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID | undefined);
           const allowed = await this.curationPolicy?.allowedTools(taskId);
           const permissions = (live?.toolPermissions ?? toolPermissions).filter(
@@ -1998,6 +2143,7 @@ export class AcpStreamAdapter {
           );
           const skills = allowed ? [] : (live?.skills ?? suppliedSkills);
           const tools = await this.toolSetBuilder!.buildToolSet(permissions, {
+            memoryPrincipal: context.memoryPrincipal ?? null,
             toolUseMode: agent.toolUseMode ?? AgentCapabilityMode.DIRECT,
             skillUseMode: agent.skillUseMode ?? AgentCapabilityMode.DIRECT,
             mcpUseMode: agent.mcpUseMode ?? AgentCapabilityMode.DIRECT,
@@ -2069,6 +2215,7 @@ export class AcpStreamAdapter {
     hasOrchestrationMcp = false,
     toolAfterPlan: ResolvedToolAfterPlan = EMPTY_TOOL_AFTER_PLAN,
     hasWorkspaceMcp = false,
+    taskText = '',
   ): InstructionBlock[] {
     const operational = [
       agencyContext.trim(),
@@ -2087,7 +2234,7 @@ export class AcpStreamAdapter {
       ...(agent.systemPrompt?.trim() ? [{ source: 'agent' as const, content: agent.systemPrompt.trim() }] : []),
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
       ...(agent.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false })
+        ? buildDirectSkillInstructionBlocks(skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false, taskText: taskText || taskMissionContext })
         : []),
       ...memoryInstructionBlocks(memoryContext),
       ...guideInstructionBlocks(guideContext),
@@ -2157,6 +2304,8 @@ export class AcpStreamAdapter {
     sessionId: string;
     sessionResult: unknown;
     acpOptions?: Record<string, unknown> | null;
+    strict?: boolean;
+    lockAgentMode?: boolean;
     writeRequest: (method: string, params: Record<string, unknown>) => JsonRpcRequest;
     readUntilResponse: (request: JsonRpcRequest) => Promise<unknown>;
   }): Promise<{
@@ -2164,7 +2313,21 @@ export class AcpStreamAdapter {
     modeApplied: string | null;
   } | null> {
     const { sessionId, sessionResult, acpOptions, writeRequest, readUntilResponse } = params;
+    if (params.lockAgentMode && this.parseSessionModes(sessionResult)?.currentModeId !== ISOLATED_KIRO_AGENT_NAME)
+      throw new Error('Isolated Kiro did not confirm its owned publication agent');
     if (!acpOptions || Object.keys(acpOptions).length === 0) return null;
+    if (params.lockAgentMode) {
+      const modes = this.parseSessionModes(sessionResult);
+      const options = this.parseConfigOptions(sessionResult);
+      for (const [key, value] of Object.entries(acpOptions)) {
+        const option = options.find((item) => item.id === key);
+        const identities = [key, option?.name, option?.category].filter(Boolean).map((item) => String(item).trim().toLowerCase());
+        if (identities.some((item) => item === 'mode' || item === 'agent')) {
+          const current = option?.currentValue ?? modes?.currentModeId;
+          if (value !== null && value !== undefined && value !== current) throw new Error('Isolated Kiro agent mode cannot be changed');
+        }
+      }
+    }
 
     // The set of config options is model-dependent: the params a model exposes (reasoning effort,
     // context window, thinking, …) only appear AFTER the model is selected. So we apply the model
@@ -2176,14 +2339,38 @@ export class AcpStreamAdapter {
 
     const applyOption = async (option: AcpConfigOption): Promise<void> => {
       const savedValue = acpOptions[option.id];
+      if (
+        params.lockAgentMode &&
+        [option.id, option.name, option.category].some((value) => ['mode', 'agent'].includes(String(value).trim().toLowerCase())) &&
+        savedValue !== undefined &&
+        savedValue !== null &&
+        savedValue !== option.currentValue
+      )
+        throw new Error('Isolated Kiro agent mode cannot be changed');
       if (savedValue === undefined || savedValue === null || savedValue === option.currentValue) return;
       try {
         const request = writeRequest('session/set_config_option', this.buildSetConfigOptionParams(sessionId, option, savedValue));
         const response = await readUntilResponse(request);
         const refreshed = this.parseConfigOptions(response);
+        if (params.lockAgentMode) {
+          const refreshedMode = this.parseSessionModes(response)?.currentModeId;
+          if (refreshedMode && refreshedMode !== ISOLATED_KIRO_AGENT_NAME) throw new Error('Isolated Kiro changed its owned publication agent');
+          if (
+            refreshed.some(
+              (candidate) =>
+                [candidate.id, candidate.name, candidate.category].some((value) => ['mode', 'agent'].includes(String(value).trim().toLowerCase())) &&
+                candidate.currentValue !== ISOLATED_KIRO_AGENT_NAME,
+            )
+          )
+            throw new Error('Isolated Kiro changed its owned publication agent');
+        }
+        if (params.strict && refreshed.find((candidate) => candidate.id === option.id)?.currentValue !== savedValue) {
+          throw new Error(`ACP não confirmou a configuração gratuita "${option.id}".`);
+        }
         if (refreshed.length > 0) configOptions = refreshed;
       } catch (error) {
         this.logger.warn(`ACP session/set_config_option("${option.id}") failed: ${this.errorMessage(error)}`);
+        if (params.strict) throw error;
       }
     };
 
@@ -2199,9 +2386,24 @@ export class AcpStreamAdapter {
       (option) => (option.category ?? '').trim().toLowerCase() === 'mode' || option.id.trim().toLowerCase() === 'mode',
     );
     for (const key of Object.keys(acpOptions)) {
-      if (key === 'mode' && !modeConfigOption) continue;
+      if (key === 'mode' && !modeConfigOption) {
+        const modes = this.parseSessionModes(sessionResult);
+        if (
+          params.strict &&
+          acpOptions[key] !== null &&
+          acpOptions[key] !== undefined &&
+          (!modes || !modes.availableModes.some((mode) => mode.id === acpOptions[key]))
+        )
+          throw new Error('ACP does not expose the requested configuration option');
+        continue;
+      }
       const option = configOptions.find((candidate) => candidate.id === key);
-      if (!option || isModelOption(option)) continue;
+      if (!option) {
+        if (params.strict && acpOptions[key] !== null && acpOptions[key] !== undefined)
+          throw new Error('ACP does not expose the requested configuration option');
+        continue;
+      }
+      if (isModelOption(option)) continue;
       await applyOption(option);
     }
 
@@ -2224,6 +2426,7 @@ export class AcpStreamAdapter {
         modeApplied = savedModeId;
       } catch (error) {
         this.logger.warn(`ACP session/set_mode("${savedModeId}") failed: ${this.errorMessage(error)}`);
+        if (params.strict) throw error;
       }
     }
 
@@ -2236,7 +2439,12 @@ export class AcpStreamAdapter {
    * immediately closing the session and killing the process. Exposed via `AcpRouter.discoverOptions`
    * for ACP provider testing/install flows; chat surfaces discover options through the warm session.
    */
-  async discoverOptions(params: { acpCommand: string; acpArgs?: string | null; acpEnv?: string | null }): Promise<AcpDiscoveryResult> {
+  async discoverOptions(params: {
+    acpCommand: string;
+    acpArgs?: string | null;
+    acpEnv?: string | null;
+    authenticationTimeoutMs?: number;
+  }): Promise<AcpDiscoveryResult> {
     const pseudoAgent = {
       id: 'acp-options-discovery',
       acpCommand: params.acpCommand,
@@ -2305,7 +2513,7 @@ export class AcpStreamAdapter {
 
       await this.authenticateIfRequired(initializeResult, {
         writeRequest,
-        readUntilResponse: (request) => this.readWithTimeout(iterator, request, handleClientRequest),
+        readUntilResponse: (request) => this.readWithTimeout(iterator, request, handleClientRequest, undefined, params.authenticationTimeoutMs),
       });
 
       const sessionRequest = writeRequest('session/new', {
@@ -2348,13 +2556,14 @@ export class AcpStreamAdapter {
     request: JsonRpcRequest,
     handleClientRequest: (message: JsonRpcMessage) => Promise<void>,
     onSessionUpdate?: (update: unknown) => void,
+    timeoutMs = ACP_DISCOVERY_TIMEOUT_MS,
   ): Promise<unknown> {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
         this.readUntilResponse(iterator, request, handleClientRequest, onSessionUpdate),
         new Promise<never>((_, reject) => {
-          timeout = setTimeout(() => reject(new Error(`ACP ${request.method} timed out after ${ACP_DISCOVERY_TIMEOUT_MS / 1000}s`)), ACP_DISCOVERY_TIMEOUT_MS);
+          timeout = setTimeout(() => reject(new Error(`ACP ${request.method} timed out after ${timeoutMs / 1000}s`)), timeoutMs);
         }),
       ]);
     } finally {

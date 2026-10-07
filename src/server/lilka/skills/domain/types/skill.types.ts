@@ -124,6 +124,9 @@ export const InstallSkillMutationInput = SkillDto.InstallSkillMutationInput;
 export const DeleteSkillFileMutationInput = SkillDto.DeleteSkillFileMutationInput;
 
 export type SkillCreateData = z.infer<typeof SkillDto.CreateInput> & {
+  /** Server-assigned immutable application identity; absent from public DTOs. */
+  operationKey?: string;
+  learningProvenance?: import('../services/skill-learning-provenance').SkillLearningProvenance;
   installationOrigin?: 'system' | 'downloaded' | 'local';
   promptTemplate?: string;
   originProjectId?: string | null;

@@ -448,7 +448,7 @@ function OrderedParts({
           const segmentDisclosureKey = activityDisclosureKey ? `${activityDisclosureKey}:${segment.startIndex}` : undefined;
           return (
             <ExecutionDisclosureContext.Provider key={`activity-${segment.startIndex}`} value={segmentDisclosureKey}>
-              <ExecutionDisclosureDefaultContext.Provider value={isStreaming}>
+              <ExecutionDisclosureDefaultContext.Provider value={false}>
                 <ExecutionActivityDropdown
                   parts={segment.parts}
                   compact={compact}
@@ -578,7 +578,7 @@ function ExecutionActivityDropdown({
   useGeneratedSummary: boolean;
 }) {
   const detailsId = useId();
-  const [open, setOpen] = useExecutionDisclosure(isStreaming);
+  const [open, setOpen] = useExecutionDisclosure(false);
   const [hovered, setHovered] = useState(false);
   // The key this activity dropdown was given; child parts get their own derived
   // keys so each tool/reasoning toggles independently (not with the whole group).

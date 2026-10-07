@@ -1,4 +1,6 @@
-import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
+import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
@@ -177,12 +179,15 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
+  const freeSetupQuery = trpc.freeSetupRouter.describeFreeSetup.useQuery();
+  const lilkaFreeConfigured = isLilkaFreeConfigured(freeSetupQuery.data);
   const models = (modelsQuery.data ?? []) as Array<{
     id: string;
     name: string;
     interactionKind?: 'choice' | 'generative';
     provider?: { name?: string | null } | null;
   }>;
+  const modelGroups = useMemo(() => groupModelsForPicker(models, { lilkaFreeConfigured }), [models, lilkaFreeConfigured]);
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
   const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
   const systemOneSelected = backendKind === 'model' && models.some((model) => model.id === selectedModelId && model.interactionKind === 'choice');
@@ -193,7 +198,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
     onSuccess: (agent) => {
       void utils.agentRouter.queryAgents.invalidate();
       if (scopeProjectId) void utils.agentRouter.queryAgentsByProject.invalidate({ projectId: scopeProjectId });
-      onCreated(agent.id, systemOneSelected ? 'runtime' : undefined);
+      onCreated(agent.id, systemOneSelected ? 'identity' : undefined);
       onClose();
     },
     onError: (err) => {
@@ -364,12 +369,15 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
                 aria-label={uiText('projects.select.a.model.a1b2c4')}
               >
                 <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
-                {models.map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {model.name}
-                    {model.provider?.name ? ` (${model.provider.name})` : ''}
-                    {model.interactionKind === 'choice' ? ' · System 1 (choice)' : ''}
-                  </option>
+                {modelGroups.map((group) => (
+                  <optgroup key={group.providerName} label={group.displayName}>
+                    {group.models.map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.name}
+                        {model.interactionKind === 'choice' ? ' · System 1 (choice)' : ''}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             ) : null}

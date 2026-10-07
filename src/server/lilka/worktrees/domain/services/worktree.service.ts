@@ -30,6 +30,9 @@ import type {
 import { DiffParserService } from './diff-parser.service';
 
 const GIT_TIMEOUT_MS = 10_000;
+/** Per-file diff buffer; repo-wide `git diff` can exceed the default 1MB exec limit. */
+const GIT_FILE_DIFF_MAX_BUFFER = 8 * 1024 * 1024;
+const UNTRACKED_PREVIEW_MAX_LINES = 500;
 
 @Injectable()
 export class WorktreeService {
@@ -565,14 +568,39 @@ export class WorktreeService {
 
   private async memberChanges(member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
     const cwd = await realpath(member.worktreePath);
-    const [stagedDiff, unstagedDiff] = await Promise.all([
-      this.runGit(cwd, ['diff', '--cached', '--no-ext-diff', '--unified=3', '--']),
-      this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', '--']),
+    const diffBuffer = { maxBuffer: GIT_FILE_DIFF_MAX_BUFFER };
+    const [stagedStatusRaw, unstagedStatusRaw] = await Promise.all([
+      this.runGit(cwd, ['diff', '--cached', '--name-status', '-z', '--']),
+      this.runGit(cwd, ['diff', '--name-status', '-z', '--']),
     ]);
-    const parsed = [
-      ...this.diffParser.parse(stagedDiff).map((entry) => this.decorate({ ...entry, changeArea: 'staged' }, member)),
-      ...this.diffParser.parse(unstagedDiff).map((entry) => this.decorate({ ...entry, changeArea: 'unstaged' }, member)),
-    ];
+    const stagedGroups = this.parseGitNameStatusZ(stagedStatusRaw);
+    const unstagedGroups = this.parseGitNameStatusZ(unstagedStatusRaw);
+
+    const [stagedDiffs, unstagedDiffs] = await Promise.all([
+      Promise.all(
+        stagedGroups.map((group) =>
+          this.runGit(cwd, ['diff', '--cached', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => ''),
+        ),
+      ),
+      Promise.all(
+        unstagedGroups.map((group) =>
+          this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => ''),
+        ),
+      ),
+    ]);
+
+    const parsed: FileChangeEntry[] = [];
+    for (let index = 0; index < stagedGroups.length; index += 1) {
+      const diff = stagedDiffs[index];
+      if (!diff.trim()) continue;
+      parsed.push(...this.diffParser.parse(diff).map((entry) => this.decorate({ ...entry, changeArea: 'staged' }, member)));
+    }
+    for (let index = 0; index < unstagedGroups.length; index += 1) {
+      const diff = unstagedDiffs[index];
+      if (!diff.trim()) continue;
+      parsed.push(...this.diffParser.parse(diff).map((entry) => this.decorate({ ...entry, changeArea: 'unstaged' }, member)));
+    }
+
     const untrackedRaw = await this.runGit(cwd, ['ls-files', '--others', '--exclude-standard', '-z']);
     const untracked = untrackedRaw.split('\0').filter(Boolean);
     for (const path of untracked) {
@@ -582,14 +610,24 @@ export class WorktreeService {
       try {
         const content = await readFile(absolute, 'utf8');
         if (!content.includes('\0')) {
-          const lines = content.split('\n');
+          const allLines = content.split('\n');
+          const truncated = allLines.length > UNTRACKED_PREVIEW_MAX_LINES;
+          const visibleLines = truncated ? allLines.slice(0, UNTRACKED_PREVIEW_MAX_LINES) : allLines;
+          const diffLines = visibleLines.map((line, lineIndex) => ({ type: '+' as const, content: line, newLineNumber: lineIndex + 1 }));
+          if (truncated) {
+            diffLines.push({
+              type: '+',
+              content: `… (${allLines.length - UNTRACKED_PREVIEW_MAX_LINES} linhas omitidas)`,
+              newLineNumber: UNTRACKED_PREVIEW_MAX_LINES + 1,
+            });
+          }
           hunks = [
             {
               oldStart: 0,
               oldCount: 0,
               newStart: 1,
-              newCount: lines.length,
-              lines: lines.map((line, index) => ({ type: '+' as const, content: line, newLineNumber: index + 1 })),
+              newCount: visibleLines.length + (truncated ? 1 : 0),
+              lines: diffLines,
             },
           ];
         }
@@ -599,6 +637,30 @@ export class WorktreeService {
       parsed.push(this.decorate({ path, status: 'added', changeArea: 'untracked', hunks }, member));
     }
     return this.consolidateByFile(parsed);
+  }
+
+  /** Porcelain `-z` records from `git diff --name-status`: one or two paths per change (renames/copies). */
+  private parseGitNameStatusZ(raw: string): Array<{ paths: string[] }> {
+    const tokens = raw.split('\0').filter((token) => token.length > 0);
+    const groups: Array<{ paths: string[] }> = [];
+    let index = 0;
+    while (index < tokens.length) {
+      const status = tokens[index];
+      index += 1;
+      if (!status) break;
+      const firstPath = tokens[index];
+      if (!firstPath) break;
+      index += 1;
+      if (status.startsWith('R') || status.startsWith('C')) {
+        const secondPath = tokens[index];
+        if (!secondPath) break;
+        index += 1;
+        groups.push({ paths: [firstPath, secondPath] });
+      } else {
+        groups.push({ paths: [firstPath] });
+      }
+    }
+    return groups;
   }
 
   /**
@@ -828,8 +890,8 @@ export class WorktreeService {
     if (result.exitCode !== 0) throw new BadRequestException(`Branch-base não encontrada: ${branch}`);
   }
 
-  private async runGit(cwd: string, args: string[]): Promise<string> {
-    const result = await ExecHelper.execFile('git', args, { cwd, timeout: GIT_TIMEOUT_MS });
+  private async runGit(cwd: string, args: string[], options?: { maxBuffer?: number }): Promise<string> {
+    const result = await ExecHelper.execFile('git', args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: options?.maxBuffer });
     if (result.exitCode !== 0 && result.exitCode !== 1) throw new Error(result.stderr || result.stdout || `Git exited with ${result.exitCode}`);
     return result.stdout;
   }

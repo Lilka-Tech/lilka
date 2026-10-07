@@ -9,10 +9,10 @@ async function run(tools: DomainToolSet, makePort: (events: string[]) => Surface
     system: 'system2',
     resolveTools: async () => tools,
     userMessages: ['save note'],
-    config: { enabledProviders: ['tools'], maxSteps: 5 },
+    config: { enabledProviders: ['tools'] },
   });
   const parts: MessageStreamChunk[] = [];
-  const generator = runSurfaceSystemTwo(runtime, makePort(events), 5);
+  const generator = runSurfaceSystemTwo(runtime, makePort(events));
   let next = await generator.next();
   while (!next.done) {
     parts.push(next.value);

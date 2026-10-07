@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import type { ActionCandidate } from '@/server/shared/types/action-surface';
-import { createActionSurfaceRuntime, createActionSurfaceExtensionProvider } from '@/server/lilka/messages/domain/action-surface/action-provider-registry';
 import type { ProviderContext } from '@/server/lilka/messages/domain/action-surface/action-provider';
-import { createToolInvokeProxy } from '@/server/lilka/messages/domain/action-surface/action-surface-tool-invoke.proxy';
+import { createActionSurfaceExtensionProvider, createActionSurfaceRuntime } from '@/server/lilka/messages/domain/action-surface/action-provider-registry';
 import type { ActionSurfaceSandboxHandlerModule } from '@/server/lilka/messages/domain/action-surface/action-surface-sandbox.types';
+import { createToolInvokeProxy } from '@/server/lilka/messages/domain/action-surface/action-surface-tool-invoke.proxy';
 import { SandboxActionSurfaceProvider } from '@/server/lilka/messages/domain/action-surface/sandbox-action-surface.provider';
 import type { DeclarativeManifest } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
+import type { ActionCandidate } from '@/server/shared/types/action-surface';
 
 const readPolicy = {
   risk: 'low' as const,

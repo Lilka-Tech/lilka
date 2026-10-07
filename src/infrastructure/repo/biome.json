@@ -91,10 +91,39 @@
       "!.superpowers",
       "!dist-bundle-report.json",
       "!test/e2e/lilka/chat/.server-url",
-      "!test/e2e/lilka/agency/.server-url"
+      "!test/e2e/lilka/agency/.server-url",
+      "!temp"
     ]
   },
   "overrides": [
+    {
+      "includes": [
+        "src/server/lilka/improvements/domain/services/memory-engine-evaluation-fixtures.ts",
+        "src/server/lilka/improvements/domain/services/memory-engine-held-out-fixtures.ts",
+        "src/server/lilka/improvements/domain/services/memory-engine-fact-grader.ts",
+        "src/server/lilka/improvements/domain/services/memory-engine-acceptance-grader.ts",
+        "src/server/lilka/improvements/domain/services/memory-engine-evaluation-prompt.ts",
+        "src/server/lilka/agents/outbound/seed/memory-manager-agent.prompt.ts",
+        "src/server/lilka/memories/domain/memory-candidate.types.ts",
+        "src/server/shared/helpers/native-memory-path.helper.ts"
+      ],
+      "formatter": {
+        "enabled": false
+      },
+      "assist": {
+        "actions": {
+          "source": {
+            "organizeImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["docs/sdd/evidence/**/*.json", "docs/desktop-server/agent-orchestration/lilka-qa-fixture-2026-10-04.json"],
+      "formatter": {
+        "enabled": false
+      }
+    },
     {
       "includes": ["test/**", "src/server/shared/helpers/create-nest-app.helper.ts"],
       "linter": {

@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActionSurfaceSettings } from './ActionSurfaceSettings';
 import './decision-graph.css';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import {
+  type AgentCognitiveKind as CognitiveKind,
+  currentAcpFallbackModelSequence,
+  currentAcpId,
+  currentModelSequence,
+  deriveCognitiveKind,
+  deriveSystem2Backend,
+  isChoiceModel,
+  type System2Backend,
+} from '@/client/lilka/utils/agent-cognitive-kind';
+import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
+import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
-import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
-import { DecisionGraphEditor } from './DecisionGraphEditor';
 
 type AgentRuntimeSectionProps = {
   agent: AgentResponse;
   projectId: string;
+  embedded?: boolean;
 };
 type RuntimeModel = {
   id: string;
@@ -22,49 +31,18 @@ type RuntimeModel = {
 };
 type AcpBackend = { id: string; name: string; command: string };
 
-/** Ordered list of model ids: the first entry is the primary, the rest are fallbacks in order. */
-function currentModelSequence(agent: AgentResponse): string[] {
-  const fromSequence = (agent.executionSequence ?? []).filter((entry) => entry.type === 'model').map((entry) => String(entry.id));
-  if (fromSequence.length) return fromSequence;
-  const primary = agent.model?.id ? [String(agent.model.id)] : [];
-  const fallbacks = (agent.fallbackModelIds ?? []).map((id) => String(id));
-  return [...primary, ...fallbacks];
-}
-function currentAcpId(agent: AgentResponse): string {
-  return String(agent.executionSequence?.find((entry) => entry.type === 'acp')?.id ?? agent.acpProvider?.id ?? '');
-}
-
-/**
- * Cognitive execution kind is UI-only. System 1 vs System 2 is derived from the primary model's
- * interactionKind when the backend is a model sequence; ACP is always System 2 (generative path).
- */
-type CognitiveKind = 'system1' | 'system2';
-type System2Backend = 'model' | 'acp';
-
-/** System 1 models decide via a typed choice; everything else (generative or unknown) is System 2. */
-function isChoiceModel(model?: RuntimeModel): boolean {
-  return model?.interactionKind === 'choice';
-}
-
-function deriveCognitiveKind(acpId: string, primaryModel?: RuntimeModel): CognitiveKind {
-  if (acpId) return 'system2';
-  return isChoiceModel(primaryModel) ? 'system1' : 'system2';
-}
-
-function deriveSystem2Backend(acpId: string): System2Backend {
-  return acpId ? 'acp' : 'model';
-}
-
-export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionProps) {
+export function AgentRuntimeSection({ agent, projectId, embedded }: AgentRuntimeSectionProps) {
   const runtime = trpc.agentRouter.queryAgentEffectiveRuntime.useQuery({ agentId: agent.id, projectId }, { enabled: Boolean(agent.id && projectId) });
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
+  const freeSetupQuery = trpc.freeSetupRouter.describeFreeSetup.useQuery();
+  const lilkaFreeConfigured = isLilkaFreeConfigured(freeSetupQuery.data);
   const acpQuery = trpc.acpRouter?.queryAcpProviders?.useQuery?.();
   const acpProviders = (acpQuery?.data ?? []) as AcpBackend[];
   const models = (modelsQuery.data ?? []) as RuntimeModel[];
   const utils = trpc.useUtils();
   const [modelSequence, setModelSequence] = useState<string[]>(() => currentModelSequence(agent));
   const [acpId, setAcpId] = useState<string>(currentAcpId(agent));
-  const [generationModelId, setGenerationModelId] = useState<string>(agent.generationModelId ?? '');
+  const [acpFallbackSequence, setAcpFallbackSequence] = useState<string[]>(() => currentAcpFallbackModelSequence(agent));
   const [errors, setErrors] = useState<string[]>([]);
   const save = trpc.agentRouter.updateAgent.useMutation();
   const primaryModel = models.find((model) => model.id === modelSequence[0]);
@@ -72,23 +50,13 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   const initialPrimary = models.find((model) => model.id === currentModelSequence(agent)[0]);
   const [cognitiveKind, setCognitiveKind] = useState<CognitiveKind>(() => deriveCognitiveKind(initialAcpId, initialPrimary));
   const [system2Backend, setSystem2Backend] = useState<System2Backend>(() => deriveSystem2Backend(initialAcpId));
-  // Decision Card v2 (Phase G) — a System 1 model decides via a single embedded Decision.
-  // The Decision is edited directly on the Agent (agent.decisionGraph), defaulting to the
-  // single-Decision preset when the agent has none yet.
-  const isSystemOne = cognitiveKind === 'system1';
-  const [decisionGraph, setDecisionGraph] = useState<DecisionGraphV1>(() => agent.decisionGraph ?? createSystemOneGraphPreset());
-  // Authorized tool names for the Decision editor's tool pickers, taken from the effective
-  // runtime capability scope (dynamic catalog) when available.
-  const availableTools = useMemo(() => {
-    const scopes = (runtime.data?.operations ?? []).flatMap((operation) => operation.capabilityScope?.allowed ?? []);
-    return [...new Set(scopes)];
-  }, [runtime.data]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Agent identity changes reset this selection; background refetch must not interrupt it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on agent identity changes only; query refresh must preserve the user's unsaved runtime selection.
   useEffect(() => {
     const nextSequence = currentModelSequence(agent);
     const nextAcpId = currentAcpId(agent);
     setModelSequence(nextSequence);
     setAcpId(nextAcpId);
+    setAcpFallbackSequence(currentAcpFallbackModelSequence(agent));
     setCognitiveKind(
       deriveCognitiveKind(
         nextAcpId,
@@ -96,20 +64,12 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
       ),
     );
     setSystem2Backend(deriveSystem2Backend(nextAcpId));
-    setDecisionGraph(agent.decisionGraph ?? createSystemOneGraphPreset());
-    setGenerationModelId(agent.generationModelId ?? '');
   }, [agent.id]);
 
   useEffect(() => {
-    setGenerationModelId(agent.generationModelId ?? '');
-  }, [agent.generationModelId]);
-
-  // Models can load after the first render; reconcile cognitive kind for a model backend only.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Only re-derive when the primary model resolves; user toggles between system1/system2 are preserved by the model filter, which keeps the sequence compatible.
-  useEffect(() => {
     if (system2Backend === 'acp' || !primaryModel) return;
     setCognitiveKind(isChoiceModel(primaryModel) ? 'system1' : 'system2');
-  }, [primaryModel?.id, primaryModel?.interactionKind]);
+  }, [primaryModel, system2Backend]);
 
   const saveModelSequence = async (nextSequence: string[]) => {
     const previousSequence = modelSequence;
@@ -131,14 +91,21 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
     }
   };
 
-  const saveAcp = async (nextAcpId: string) => {
-    if (!nextAcpId) return;
+  const buildAcpExecutionSequence = (primaryAcpId: string, fallbackModelIds: string[]) => [
+    { type: 'acp' as const, id: primaryAcpId },
+    ...fallbackModelIds.map((id) => ({ type: 'model' as const, id })),
+  ];
+
+  const saveAcpExecution = async (primaryAcpId: string, fallbackModelIds: string[]) => {
+    if (!primaryAcpId) return;
     const previousAcpId = acpId;
-    setAcpId(nextAcpId);
+    const previousFallbacks = acpFallbackSequence;
+    setAcpId(primaryAcpId);
+    setAcpFallbackSequence(fallbackModelIds);
     try {
       await save.mutateAsync({
         id: agent.id,
-        executionSequence: [{ type: 'acp', id: nextAcpId }],
+        executionSequence: buildAcpExecutionSequence(primaryAcpId, fallbackModelIds),
       });
       setModelSequence([]);
       setErrors([]);
@@ -146,9 +113,14 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
       await runtime.refetch();
     } catch (error) {
       setAcpId(previousAcpId);
+      setAcpFallbackSequence(previousFallbacks);
       setErrors([error instanceof Error ? error.message : uiText('agentRuntime.saveAcpFailed')]);
     }
   };
+
+  const saveAcp = async (nextAcpId: string) => saveAcpExecution(nextAcpId, acpFallbackSequence);
+
+  const saveAcpFallbackSequence = async (nextFallbacks: string[]) => saveAcpExecution(acpId, nextFallbacks);
 
   const changeCognitiveKind = (next: CognitiveKind) => {
     if (next === cognitiveKind) return;
@@ -178,25 +150,8 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
 
   const modelFilter = (model: RuntimeModel): boolean => (cognitiveKind === 'system1' ? isChoiceModel(model) : !isChoiceModel(model));
 
-  // Persist the embedded Decision to the Agent. Optimistic: apply locally, roll back on error,
-  // then invalidate the project agents list and refetch the effective runtime like the other
-  // sections do so the read-only inspection reflects the saved graph.
-  const saveDecisionGraph = async (nextGraph: DecisionGraphV1) => {
-    const previousGraph = decisionGraph;
-    setDecisionGraph(nextGraph);
-    try {
-      await save.mutateAsync({ id: agent.id, decisionGraph: nextGraph });
-      setErrors([]);
-      await utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
-      await runtime.refetch();
-    } catch (error) {
-      setDecisionGraph(previousGraph);
-      setErrors([error instanceof Error ? error.message : uiText('agentRuntime.decision.saveFailed')]);
-    }
-  };
-
   return (
-    <div className="lk-agent-runtime">
+    <div className="lk-agent-runtime" data-embedded={embedded || undefined}>
       <RuntimeModelSelector
         models={models}
         acpProviders={acpProviders}
@@ -211,108 +166,16 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
         loading={modelsQuery.isLoading}
         onChangeModelSequence={saveModelSequence}
         onSelectAcp={saveAcp}
+        acpFallbackSequence={acpFallbackSequence}
+        onChangeAcpFallbackSequence={saveAcpFallbackSequence}
       />
-      {isSystemOne ? (
-        <section className="lk-agent-runtime__notice" aria-label="Generation delegation">
-          <h3>Optional System 2 generator</h3>
-          <p>
-            System 1 always decides with choice. Configure a System 2 model to generate declared fields after an action is selected. Without a generator, only
-            fully materialized actions are available. Delegation adds a model request and its token/cost usage only when the selected action requires generated
-            fields.
-          </p>
-          <label htmlFor="action-generation-model">Default generation model</label>
-          <select
-            id="action-generation-model"
-            aria-label="Default generation model"
-            disabled={save.isPending}
-            value={generationModelId}
-            onChange={async (event) => {
-              const selected = event.target.value;
-              const previous = generationModelId;
-              setGenerationModelId(selected);
-              try {
-                await save.mutateAsync({ id: agent.id, generationModelId: selected || null });
-                await utils.agentRouter.invalidate();
-                await runtime.refetch();
-                setErrors([]);
-              } catch (error) {
-                setGenerationModelId(previous);
-                setErrors([error instanceof Error ? error.message : String(error)]);
-              }
-            }}
-          >
-            <option value="">None — choice-only actions</option>
-            {models
-              .filter((model) => model.interactionKind === 'generative')
-              .map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-          </select>
-          <p>
-            {generationModelId
-              ? 'Availability: choice actions and actions with delegated generate fields.'
-              : 'Availability: choice actions only; generate fields are unavailable.'}
-          </p>
-        </section>
-      ) : null}
-      <ActionSurfaceSettings
-        value={agent.actionSurface}
-        systemOne={isSystemOne}
-        delegatedGeneration={isSystemOne && Boolean(generationModelId)}
-        busy={save.isPending}
-        externalAcp={system2Backend === 'acp'}
-        onSave={async (actionSurface) => {
-          await save.mutateAsync({ id: agent.id, actionSurface });
-          await utils.agentRouter.invalidate();
-        }}
-      />
-      {isSystemOne &&
-      decisionGraph.nodes.some(
-        (node) =>
-          node.kind === 'decision' &&
-          (node.questions.some((question) => question.kind !== 'choice') ||
-            (node.assembly?.toolPlans ?? []).some((plan) => plan.toolRef.kind !== 'fromQuestion' || Object.keys(plan.arguments).length > 0)),
-      ) ? (
-        <section className="lk-agent-runtime__notice" role="alert">
-          <p>
-            This saved Decision uses legacy questions or manually assembled tool arguments. Action Surface decisions support choice exclusively. Reset to the
-            choice preset to configure this agent.
-          </p>
-          <button
-            type="button"
-            disabled={save.isPending}
-            onClick={() =>
-              void saveDecisionGraph({
-                ...createSystemOneGraphPreset(),
-                revision: decisionGraph.revision + 1,
-                defaultResponses: decisionGraph.defaultResponses,
-              })
-            }
-          >
-            Reset to choice preset
-          </button>
-        </section>
-      ) : isSystemOne ? (
-        <section className="lk-agent-runtime__decision" aria-label={uiText('agentRuntime.decision.title')}>
-          <DecisionGraphEditor
-            graph={decisionGraph}
-            onChange={(graph) => void saveDecisionGraph(graph)}
-            availableTools={availableTools}
-            agentRuntime
-            onResetToDefault={() =>
-              void saveDecisionGraph({
-                ...createSystemOneGraphPreset(),
-                revision: decisionGraph.revision + 1,
-                defaultResponses: decisionGraph.defaultResponses,
-              })
-            }
-          />
-        </section>
-      ) : null}
       {cognitiveKind === 'system2' && system2Backend === 'model' ? (
         <RuntimeModelNotice primaryModel={primaryModel} fallbackCount={Math.max(0, modelSequence.length - 1)} />
+      ) : null}
+      {cognitiveKind === 'system2' && system2Backend === 'acp' && acpFallbackSequence.length > 0 ? (
+        <section className="lk-agent-runtime__notice" aria-label={uiText('agentRuntime.notice.acpFallbackLabel')}>
+          <p>{uiText('agentRuntime.notice.acpFallbackDefaults')}</p>
+        </section>
       ) : null}
       {errors.length ? <p role="alert">{errors.join('; ')}</p> : null}
     </div>
@@ -369,6 +232,8 @@ function RuntimeModelSelector({
   loading,
   onChangeModelSequence,
   onSelectAcp,
+  acpFallbackSequence,
+  onChangeAcpFallbackSequence,
 }: {
   models: RuntimeModel[];
   acpProviders: AcpBackend[];
@@ -383,8 +248,11 @@ function RuntimeModelSelector({
   loading: boolean;
   onChangeModelSequence: (sequence: string[]) => void;
   onSelectAcp: (id: string) => Promise<void>;
+  acpFallbackSequence: string[];
+  onChangeAcpFallbackSequence: (sequence: string[]) => Promise<void>;
 }) {
   const showModelPicker = cognitiveKind === 'system1' || (cognitiveKind === 'system2' && system2Backend === 'model');
+  const acpGenerativeFilter = (model: RuntimeModel) => !isChoiceModel(model);
   return (
     <section className="lk-runtime-model" aria-label={uiText('agentRuntime.selector.label')}>
       <FieldLabel
@@ -438,7 +306,19 @@ function RuntimeModelSelector({
               </option>
             ))}
           </select>
-          <p>{uiText('agentRuntime.selector.acpNote')}</p>
+          {acpFallbackSequence.length === 0 ? <p>{uiText('agentRuntime.selector.acpNote')}</p> : null}
+          <ModelSequencePickerControl
+            models={models}
+            modelFilter={acpGenerativeFilter}
+            sequence={acpFallbackSequence}
+            busy={busy}
+            loading={loading}
+            onChange={(sequence) => void onChangeAcpFallbackSequence(sequence)}
+            label={uiText('agentRuntime.selector.acpFallbackLabel')}
+            hint={uiText('agentRuntime.selector.acpFallbackHint')}
+            emptySummary={uiText('agentRuntime.selector.acpFallbackEmpty')}
+            lilkaFreeConfigured={lilkaFreeConfigured}
+          />
         </>
       ) : null}
       {showModelPicker ? (
@@ -449,6 +329,7 @@ function RuntimeModelSelector({
           busy={busy}
           loading={loading}
           onChange={onChangeModelSequence}
+          lilkaFreeConfigured={lilkaFreeConfigured}
         />
       ) : null}
     </section>
@@ -462,6 +343,10 @@ function ModelSequencePickerControl({
   busy,
   loading,
   onChange,
+  label = uiText('agentRuntime.models.label'),
+  hint = uiText('agentRuntime.models.hint'),
+  emptySummary = uiText('agentRuntime.models.summaryEmpty'),
+  lilkaFreeConfigured = false,
 }: {
   models: RuntimeModel[];
   modelFilter: (model: RuntimeModel) => boolean;
@@ -469,6 +354,10 @@ function ModelSequencePickerControl({
   busy: boolean;
   loading: boolean;
   onChange: (sequence: string[]) => void;
+  label?: string;
+  hint?: string;
+  emptySummary?: string;
+  lilkaFreeConfigured?: boolean;
 }) {
   const modelById = useMemo(() => new Map(models.map((model) => [model.id, model])), [models]);
   const formatModel = (id: string) => {
@@ -477,13 +366,13 @@ function ModelSequencePickerControl({
     return `${model.name}${model.provider?.name ? ` (${model.provider.name})` : ''}`;
   };
   const fallbackCount = Math.max(0, sequence.length - 1);
-  const summary = sequence[0] != null ? formatModel(sequence[0]) : uiText('agentRuntime.models.summaryEmpty');
+  const summary = sequence[0] != null ? formatModel(sequence[0]) : emptySummary;
 
   return (
     <div className="lk-model-picker-control">
       <div className="lk-model-picker__label-row">
-        <span className="lk-model-picker__label">{uiText('agentRuntime.models.label')}</span>
-        <InlineInfoTip label={uiText('agentRuntime.models.hint')} />
+        <span className="lk-model-picker__label">{label}</span>
+        <InlineInfoTip label={hint} />
       </div>
       <details className="lk-model-picker-details">
         <summary className="lk-model-picker__open" aria-label={uiText('agentRuntime.models.expandPickerAria')}>
@@ -506,6 +395,7 @@ function ModelSequencePickerControl({
           loading={loading}
           onChange={onChange}
           collapsibleFallbacks
+          lilkaFreeConfigured={lilkaFreeConfigured}
         />
       </details>
     </div>
@@ -521,6 +411,7 @@ function ModelSequencePicker({
   onChange,
   collapsibleFallbacks = false,
   inModal = false,
+  lilkaFreeConfigured = false,
 }: {
   models: RuntimeModel[];
   modelFilter: (model: RuntimeModel) => boolean;
@@ -530,26 +421,27 @@ function ModelSequencePicker({
   onChange: (sequence: string[]) => void;
   collapsibleFallbacks?: boolean;
   inModal?: boolean;
+  lilkaFreeConfigured?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const modelById = useMemo(() => new Map(models.map((model) => [model.id, model])), [models]);
   const selectedSet = useMemo(() => new Set(sequence), [sequence]);
 
   const query = search.trim().toLowerCase();
-  const availableModels = useMemo(
+  const providerGroups = useMemo(
     () =>
-      models
-        // Only offer models compatible with the selected System type, so the primary and every
-        // fallback share the same interactionKind (a fallback cannot differ from the primary).
-        .filter((model) => modelFilter(model))
-        .filter((model) => !selectedSet.has(model.id))
-        .filter((model) => !query || `${model.name} ${model.provider?.name ?? ''}`.toLowerCase().includes(query)),
-    [models, modelFilter, selectedSet, query],
+      groupModelsForPicker(models, {
+        lilkaFreeConfigured,
+        filter: modelFilter,
+        excludeIds: selectedSet,
+        query,
+      }),
+    [models, modelFilter, selectedSet, query, lilkaFreeConfigured],
   );
+  const availableCount = useMemo(() => providerGroups.reduce((total, group) => total + group.models.length, 0), [providerGroups]);
 
   const add = (id: string) => {
     if (busy || selectedSet.has(id)) return;
-    // Guard against adding a model of the wrong type even if the id is passed directly.
     const model = modelById.get(id);
     if (model && !modelFilter(model)) return;
     onChange([...sequence, id]);
@@ -687,16 +579,22 @@ function ModelSequencePicker({
         <ul className="lk-model-picker__list" aria-label={uiText('agentRuntime.models.availableAria')}>
           {loading ? (
             <li className="lk-model-picker__list-empty">{uiText('agentRuntime.models.loading')}</li>
-          ) : availableModels.length ? (
-            availableModels.map((model) => (
-              <li key={model.id}>
-                <button type="button" className="lk-model-picker__option" disabled={busy} onClick={() => add(model.id)}>
-                  <span className="lk-model-picker__option-name">{model.name}</span>
-                  {model.provider?.name ? <span className="lk-model-picker__option-provider">{model.provider.name}</span> : null}
-                  <span className="lk-model-picker__option-add" aria-hidden="true">
-                    {sequence.length ? uiText('agentRuntime.models.addFallback') : uiText('agentRuntime.models.addPrimary')}
-                  </span>
-                </button>
+          ) : availableCount ? (
+            providerGroups.map((group) => (
+              <li key={group.providerName} className="lk-model-picker__provider-group" role="presentation">
+                <div className="lk-model-picker__provider-label">{group.displayName}</div>
+                <ul className="lk-model-picker__provider-models" aria-label={group.displayName}>
+                  {group.models.map((model) => (
+                    <li key={model.id}>
+                      <button type="button" className="lk-model-picker__option" disabled={busy} onClick={() => add(model.id)}>
+                        <span className="lk-model-picker__option-name">{model.name}</span>
+                        <span className="lk-model-picker__option-add" aria-hidden="true">
+                          {sequence.length ? uiText('agentRuntime.models.addFallback') : uiText('agentRuntime.models.addPrimary')}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))
           ) : (

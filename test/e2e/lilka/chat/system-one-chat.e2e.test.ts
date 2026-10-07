@@ -22,7 +22,7 @@ async function trace(): Promise<{ requests: Array<{ state: any; questions: any }
 }
 
 test.describe('System One normal chat', () => {
-  test('configures Action Surface in the frontend, discovers a tool, executes and reloads its result', async ({ page, mockApi }) => {
+  test('discovers a tool from runtime permissions, executes and reloads its result', async ({ page, mockApi }) => {
     await mockApi.clearFixtures();
     const query = async (method: string) => {
       const response = await fetch(`${baseUrl()}/trpc/${method}`);
@@ -32,19 +32,8 @@ test.describe('System One normal chat', () => {
     const projects = await query('projectRouter.queryProjects');
     const agents = await query('agentRouter.queryAgents');
     const agent = agents.find((item: { name: string }) => item.name === 'Jev E2E Agent');
-    await page.goto(`/projects/${projects[0].id}/harness/workshop/agents/${agent.id}/runtime`);
-    const configuration = page.getByRole('region', { name: 'Action Surface' });
-    await expect(configuration).toBeVisible({ timeout: 20000 });
-    await configuration.getByLabel('Maximum actions per surface').fill('8');
-    await configuration.getByRole('checkbox', { name: 'Filesystem (navigation, read, search)' }).uncheck();
-    await configuration.getByRole('checkbox', { name: 'MCP (capability search)' }).uncheck();
-    await configuration.getByRole('checkbox', { name: 'Skills (skill search)' }).uncheck();
-    await configuration.getByRole('button', { name: 'Save Action Surface' }).click();
-    await expect
-      .poll(async () => (await query('agentRouter.queryAgents')).find((item: { id: string }) => item.id === agent.id)?.actionSurface?.maxActions)
-      .toBe(8);
-    await page.reload();
-    await expect(configuration.getByLabel('Maximum actions per surface')).toHaveValue('8');
+    await page.goto(`/projects/${projects[0].id}/harness/workshop/agents/${agent.id}/identity`);
+    await expect(page.getByText('jev-latest', { exact: false }).first()).toBeVisible({ timeout: 20000 });
     await choose('tools:search', 'tools:execute:package_version', 'result:last');
     await openAgentDraft(page, 'Jev E2E Agent');
     await page.getByRole('combobox', { name: /^Agent:/ }).selectOption({ label: 'Jev E2E Agent' });
@@ -163,12 +152,8 @@ test('Agent Runtime tab shows the complete choice plan from the live inspector',
     `${baseUrl()}/trpc/agentRouter.queryAgentEffectiveRuntime?input=${encodeURIComponent(JSON.stringify({ agentId: agent.id, projectId }))}`,
   );
   expect(inspected.ok).toBe(true);
-  await page.goto(`/projects/${projectId}/harness/workshop/agents/${agent.id}/runtime`);
-  const surface = page.getByRole('region', { name: 'Action Surface' });
-  await expect(surface).toBeVisible({ timeout: 20_000 });
-  await expect(surface).toContainText('Discovery is required');
-  await expect(surface).toContainText('System 1 executes fully materialized choice actions');
-  await expect(surface.getByLabel('Maximum actions per surface')).toHaveValue('24');
+  await page.goto(`/projects/${projectId}/harness/workshop/agents/${agent.id}/identity`);
+  await expect(page.getByText('jev-latest', { exact: false }).first()).toBeVisible({ timeout: 20_000 });
   const runtime = (await inspected.json()).result.data;
   expect(runtime.actionSurface.discovery).toBe('required');
   expect(runtime.actionSurface.decision).toBe('choice');

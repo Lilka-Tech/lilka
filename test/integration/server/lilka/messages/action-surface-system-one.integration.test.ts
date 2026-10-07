@@ -7,6 +7,7 @@ import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/servi
 import { SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
 import type { ChoiceRequest } from '@/server/lilka/messages/outbound/adapters/typesafe-choice.codec';
 import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
+import { chooseSurfaceLabel, chooseSurfaceResult } from './system-one-choice.harness';
 
 const collect = async (stream: ReturnType<SystemOneEngineAdapter['run']>) => {
   const chunks = [];
@@ -17,16 +18,9 @@ const collect = async (stream: ReturnType<SystemOneEngineAdapter['run']>) => {
   }
   return { chunks, result: next.value };
 };
-const chooseLabel = (request: ChoiceRequest, label: string) => {
-  const question = Object.keys(request.questions)[0]!;
-  const options = request.questions[question]!.criteria;
-  const selected = Object.entries(options).find(([, description]) => description === label || description.includes(label))?.[0];
-  if (!selected) throw new Error(`Missing action ${label}: ${JSON.stringify(options)}`);
-  return { answers: { [question]: { type: 'choice', choice: selected } } };
-};
 describe('System 1 shared Action Surface integration', () => {
   for (const configured of [false, true])
-    it(`navigates a real workspace and executes only the materialized read (${configured ? 'shipped graph' : 'choice loop'})`, async () => {
+    it(`navigates a real workspace and executes only the materialized read (${configured ? 'shipped graph' : 'default preset'})`, async () => {
       const root = await mkdtemp(join(tmpdir(), 'lilka-action-s1-'));
       await mkdir(join(root, 'src'));
       await writeFile(join(root, 'src', 'main.ts'), 'export const answer = 42;');
@@ -54,10 +48,8 @@ describe('System 1 shared Action Surface integration', () => {
             ...(configured ? { graph: createSystemOneGraphPreset() } : {}),
             choice: async (request) => {
               const label = labels.shift();
-              if (label) return chooseLabel(request, label);
-              const question = Object.keys(request.questions)[0]!;
-              const selected = Object.keys(request.questions[question]!.criteria).find((id) => id.startsWith('result:'))!;
-              return { answers: { [question]: { type: 'choice', choice: selected } } };
+              if (label) return chooseSurfaceLabel(request, label);
+              return chooseSurfaceResult(request);
             },
           }),
         );
@@ -102,11 +94,8 @@ describe('System 1 shared Action Surface integration', () => {
         choice: async (request) => {
           requests.push(request);
           const label = labels.shift();
-          if (label) return chooseLabel(request, label);
-          const question = Object.keys(request.questions)[0]!;
-          return {
-            answers: { [question]: { type: 'choice', choice: Object.keys(request.questions[question]!.criteria).find((id) => id.startsWith('result:'))! } },
-          };
+          if (label) return chooseSurfaceLabel(request, label);
+          return chooseSurfaceResult(request);
         },
       }),
     );
@@ -152,10 +141,8 @@ it('System 1 reads a discovered skill and continues to execute a relevant tool',
       resolveTools: async () => tools,
       choice: async (request) => {
         const label = labels.shift();
-        if (label) return chooseLabel(request, label);
-        const question = Object.keys(request.questions)[0]!;
-        const ids = Object.keys(request.questions[question]!.criteria).filter((id) => id.startsWith('result:'));
-        return { answers: { [question]: { type: 'choice', choice: ids.at(-1)! } } };
+        if (label) return chooseSurfaceLabel(request, label);
+        return chooseSurfaceResult(request);
       },
     }),
   );

@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
 import { formatProtectedToolPayload } from '@/shared/helpers/presentation-redaction.helper';
 
@@ -5,9 +6,9 @@ import { formatProtectedToolPayload } from '@/shared/helpers/presentation-redact
 export function ActionSurfaceDetails({ activity }: { activity: ActionSurfaceActivity }) {
   const { phase, providerId, actionId, detail } = activity.payload;
   return (
-    <details aria-label={`Action Surface ${phase}`} style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
+    <details aria-label={uiText('runtime.actionSurface.phaseLabel', { phase })} style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
       <summary>
-        Action Surface · {phase}
+        {uiText('runtime.actionSurface.phaseSummary', { phase })}
         {providerId ? ` · ${providerId}` : ''}
         {actionId ? ` · ${actionId}` : ''}
       </summary>

@@ -3,15 +3,13 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
+import { ActionSurfaceConfigSchema, normalizePersistedActionSurface } from '@/server/shared/types/action-surface';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
@@ -88,6 +86,7 @@ export class CreateAgentUseCase {
     const normalizedData = this.normalizeExecutionData({
       ...mutationData,
       description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
+      ...(mutationData.actionSurface !== undefined ? { actionSurface: normalizePersistedActionSurface(mutationData.actionSurface as never) } : {}),
     });
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const graphData = await this.initialDecisionGraph(data, modelId);
@@ -127,11 +126,7 @@ export class CreateAgentUseCase {
   private async initialDecisionGraph(data: AgentMutationData, modelId: string | null | undefined): Promise<Pick<AgentMutationData, 'decisionGraph'>> {
     if (data.decisionGraph !== undefined) return { decisionGraph: data.decisionGraph };
     if (!modelId || !this.database) return {};
-    // System 1 agents (choice model) are born with the embedded single-Decision preset, which is
-    // now the single source of truth (Decision Card v2 — the Workshop Engine was removed in Phase D).
-    const model = await this.database.getRepository(ModelEntity).findOneBy({ id: modelId as UUID });
-    if (model?.interactionKind !== 'choice') return {};
-    return { decisionGraph: createSystemOneGraphPreset() };
+    return {};
   }
 
   /**

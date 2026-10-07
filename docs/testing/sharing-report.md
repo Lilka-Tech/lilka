@@ -72,3 +72,8 @@ Edições externas do manifesto são detectadas por comparação otimista antes 
 Arquivos principais: `test/e2e/sharing/*`, `.github/workflows/sharing-e2e.yml`, `package.json`, `harness/portable*`, `harness/history/*`, `harness-projection-refresh.service.ts`, `projects/domain/use-cases/*project-snapshot*`, `database/middlewares/sqlite-query-isolation.middleware.ts`, `knowledge-portable.service.ts`, `project-memory-text-bridge.ts`, `scoped-memory-mcp-gateway.service.ts`, `skill-filesystem.adapter.ts`, `ConversationWorkspacePicker`, adapters de mensagens e regressões em `test/unit`/`test/integration`. A documentação de arquitetura está em `docs/testing/sharing*.md`.
 
 O checkout já continha alterações de outras tarefas; elas foram preservadas. Nenhum commit, push ou publicação foi realizado.
+
+
+### Native memory migration follow-up — 2026-10-05
+
+The former `project-memory-text-bridge.ts` helper listed in the historical file inventory above was unreferenced after the SQLite/native-memory migration and has been removed. Project Markdown sharing now follows the native store/projection/synchronization services and the Harness synchronization setting; the original report is retained as historical evidence, not a current runtime inventory.

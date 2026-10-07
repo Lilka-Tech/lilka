@@ -18,6 +18,7 @@ import { purgeHistoryTaskModelCalls } from './history-task-model-call-purge';
 import { purgeHistoryTaskPayloads } from './history-task-payload-purge';
 import { purgeHistoryTaskResponses } from './history-task-response-purge';
 import { purgeHistoryTaskSnapshots } from './history-task-snapshot-purge';
+import { redactDeletedMemoryCandidates } from './memory-candidate.service';
 import { memoryRecordIdentity } from './memory-record-identity';
 
 @Injectable()
@@ -216,6 +217,7 @@ export class HistoryDeletionService {
       // Tombstones also prevent the structured collector from re-importing the
       // same source identity. Files remain until the persisted worker removes them.
       await manager.getRepository(HistorySourceEntity).update({ id: In(ids), principalId }, { state: 'deleted' });
+      await redactDeletedMemoryCandidates(manager, principalId, ids);
       // Remove every affected revision from queries in the same transaction as
       // the tombstones. Secure SQLite/WAL erasure is a separate residual gate.
       if (chronicles.length) await manager.getRepository(ChronicleEntity).delete({ id: In(chronicles.map((chronicle) => chronicle.id)) });
@@ -265,7 +267,7 @@ export class HistoryDeletionService {
       ) OR (deletion.state = 'provider-pending' AND EXISTS (
         SELECT 1 FROM json_each(deletion.providerOperations) item
         WHERE (json_extract(item.value, '$.backend') = 'operational'
-          AND (json_extract(item.value, '$.residuals') = 'not-inspected' OR json_extract(item.value, '$.sqlCleanup.state') = 'unknown')
+          AND ((json_extract(item.value, '$.residuals') = 'not-inspected' AND COALESCE(json_extract(item.value, '$.nativeCleanup.state'), '') <> 'processed') OR json_extract(item.value, '$.sqlCleanup.state') = 'unknown')
           AND ((json_extract(item.value, '$.action') = 'reassess' AND json_extract(item.value, '$.state') = 'reassessed')
             OR (json_extract(item.value, '$.action') = 'remove' AND json_extract(item.value, '$.state') = 'logical-removed')))
         OR json_extract(item.value, '$.action') = 'remove'

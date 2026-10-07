@@ -1,4 +1,5 @@
 import { Activity, type CSSProperties, lazy, Suspense, useEffect } from 'react';
+import { trpc } from '@/client/lilka/service';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -109,10 +110,17 @@ function ProjectWorkspaceShell() {
   useWorkspaceNavigationPerformance(activeTab);
   const isWorkTab = activeTab === 'work';
 
+  const utils = trpc.useUtils();
+
   useEffect(() => {
     writeProjectLastTab(projectId, activeTab);
     writeLastActiveProjectId(projectId);
   }, [projectId, activeTab]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    void utils.conversationRouter.queryConversations.prefetch({ projectId });
+  }, [projectId, utils]);
 
   // Publish the active tab so chrome CSS can scope the full-height sidebars and
   // transparent titlebar treatment to the Work surface only (the Harness keeps

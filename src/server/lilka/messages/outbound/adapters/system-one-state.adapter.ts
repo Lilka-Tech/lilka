@@ -5,6 +5,7 @@ export type SystemOneChoiceState = {
   context: Array<{ source: string; content: string }>;
   userMessages: string[];
   observations: unknown[];
+  actionPath: Array<Record<string, unknown>>;
 };
 
 type ComposeInput = {
@@ -12,6 +13,7 @@ type ComposeInput = {
   instructionBlocks?: InstructionBlock[];
   userMessages: string[];
   observations: unknown[];
+  actionPath?: Array<Record<string, unknown>>;
 };
 
 const UNTRUSTED_BLOCK_SOURCES = new Set(['conversation', 'knowledge', 'task']);
@@ -30,6 +32,7 @@ export class SystemOneStateAdapter {
       context: blocks.filter((block) => UNTRUSTED_BLOCK_SOURCES.has(block.source)),
       userMessages: [...input.userMessages],
       observations: [...input.observations],
+      actionPath: [...(input.actionPath ?? [])],
     };
   }
 }

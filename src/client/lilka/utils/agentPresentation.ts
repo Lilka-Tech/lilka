@@ -40,6 +40,22 @@ export function isAcpAgent(agent: {
   return agent.type === 'acp' || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
 }
 
+export function hasAcpExecutionFallback(agent: {
+  executionSequence?: Array<{ type: string }> | null;
+  fallbackModelIds?: string[] | null;
+  fallbackAcpProviderIds?: string[] | null;
+}): boolean {
+  const sequence = agent.executionSequence ?? [];
+  if (sequence[0]?.type === 'acp' && sequence.length > 1) return true;
+  if (sequence[0]?.type === 'acp' && (agent.fallbackModelIds?.length ?? 0) > 0) return true;
+  return (agent.fallbackAcpProviderIds?.length ?? 0) > 0;
+}
+
+/** Chat exposes ACP session options only when ACP is the sole backend (no model/ACP fallbacks). */
+export function shouldExposeAcpOptionsInChat(agent: Parameters<typeof isAcpAgent>[0] & Parameters<typeof hasAcpExecutionFallback>[0]): boolean {
+  return isAcpAgent(agent) && !hasAcpExecutionFallback(agent);
+}
+
 export function getPrimaryAcpProvider(agent: {
   acpProvider?: { id: string; name: string; command: string } | null;
   executionSequence?: Array<{ type: string; id: string; name: string; command?: string }> | null;

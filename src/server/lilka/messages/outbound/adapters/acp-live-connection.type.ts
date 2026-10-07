@@ -4,6 +4,7 @@ import type { MessageStreamChunk } from '@/server/shared/types/message-generatio
 import type { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
 import type { AcpOrchestrationBridge } from './acp-orchestration-bridge';
 import type { AcpProcess } from './acp-process-manager.adapter';
+import type { AcpStructuredPublicationBridge } from './acp-structured-publication.bridge';
 import type { AcpToolInputTracker } from './acp-tool-input-tracker';
 import type { AcpClientCapabilities, AcpDiscoveryResult } from './acp-types';
 import type { AcpWorkspaceBridge } from './acp-workspace-bridge';
@@ -51,6 +52,7 @@ export type AcpIncomingRequestContext = {
 
 /** Live JSON-RPC transport to an external ACP process, kept open for warm sessions. */
 export type AcpLiveConnection = {
+  isolatedAgentMode?: string;
   acpProcess: AcpProcess;
   rl: ReadlineInterface;
   iterator: AsyncIterator<string>;
@@ -60,6 +62,7 @@ export type AcpLiveConnection = {
   requestContext: AcpIncomingRequestContext;
   orchestrationBridge: AcpOrchestrationBridge | null;
   workspaceBridge: AcpWorkspaceBridge | null;
+  publicationBridge?: AcpStructuredPublicationBridge | null;
   customToolResolutions?: CustomToolResolution[];
   mcpObservabilityBridges: AcpMcpObservabilityBridge[];
   pendingToolInputChunks: MessageStreamChunk[];

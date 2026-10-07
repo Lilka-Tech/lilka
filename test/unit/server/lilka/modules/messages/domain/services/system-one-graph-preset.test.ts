@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { createSystemOneGraphPreset, isUpgradableSystemOnePreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import {
+  createIntentStepSystemOneGraphPreset,
+  createLegacySystemOneGraphPreset,
+  createSystemOneGraphPreset,
+  isUpgradableSystemOnePreset,
+  usesIntentStepDecisionGraph,
+} from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { createShippedConcretePreset, createShippedInertPreset } from '@/server/lilka/messages/domain/services/system-one-shipped-presets';
 import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 
@@ -14,7 +20,8 @@ describe('System One default engine preset', () => {
     const graph = createSystemOneGraphPreset();
     expect(DecisionGraphV1Schema.safeParse(graph).success).toBe(true);
     expect(graph.entryNodeId).toBe('decision');
-    expect(graph.maxSteps).toBe(12);
+    expect(graph.maxSteps).toBe(4096);
+    expect(graph.maxProviderCalls).toBe(4096);
   });
   test('the top level holds one decision plus the deliver and blocked terminals', () => {
     const graph = createSystemOneGraphPreset();
@@ -30,18 +37,19 @@ describe('System One default engine preset', () => {
     expect(graph.defaultResponses).toEqual([]);
     expect(DecisionGraphV1Schema.parse({ ...graph, defaultResponses: undefined }).defaultResponses).toEqual([]);
   });
-  test('offers only a materialized action choice and deliverable choices', () => {
+  test('asks one next_action choice with runtime authorized tools', () => {
     const questions = decisionOf(createSystemOneGraphPreset()).questions;
     expect(questions).toHaveLength(1);
-    expect(questions[0]).toMatchObject({
-      id: 'next_action',
-      kind: 'choice',
-      sources: ['authorized_tools', 'default_responses', 'prior_results', 'prior_result_items'],
-    });
+    expect(questions[0]?.id).toBe('next_action');
+    expect(questions[0]?.sources).toEqual(['authorized_tools', 'default_responses', 'prior_results', 'prior_result_items']);
   });
-  test('executes the selected Action Surface candidate without auto-arguments', () => {
+  test('executes the selected action through a single tool plan', () => {
     expect(decisionOf(createSystemOneGraphPreset()).assembly?.toolPlans).toEqual([
-      { id: 'act', toolRef: { kind: 'fromQuestion', questionId: 'next_action' }, arguments: {} },
+      {
+        id: 'act',
+        toolRef: { kind: 'fromQuestion', questionId: 'next_action' },
+        arguments: {},
+      },
     ]);
   });
   test('observes every action result and asks for the next choice', () => {
@@ -57,6 +65,10 @@ describe('System One default engine preset', () => {
     const withoutOne = { ...graph, edges: graph.edges.filter((edge) => edge.id !== 'decision_abstain') };
     expect(DecisionGraphV1Schema.safeParse(withoutOne).success).toBe(true);
   });
+  test('detects superseded intent/step graphs', () => {
+    expect(usesIntentStepDecisionGraph(createIntentStepSystemOneGraphPreset())).toBe(true);
+    expect(usesIntentStepDecisionGraph(createSystemOneGraphPreset())).toBe(false);
+  });
 });
 
 describe('isUpgradableSystemOnePreset', () => {
@@ -66,6 +78,7 @@ describe('isUpgradableSystemOnePreset', () => {
   test('recognizes the inert can_complete default and the first action loop', () => {
     expect(isUpgradableSystemOnePreset(canComplete)).toBe(true);
     expect(isUpgradableSystemOnePreset(firstActionLoop())).toBe(true);
+    expect(isUpgradableSystemOnePreset(createIntentStepSystemOneGraphPreset())).toBe(true);
   });
   test('leaves the current default and any edited graph alone', () => {
     expect(isUpgradableSystemOnePreset(createSystemOneGraphPreset())).toBe(false);

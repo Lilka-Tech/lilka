@@ -74,7 +74,7 @@ describe('AiPort', () => {
       }
       if (provider === ProviderName.LILKA_FREE) {
         await expect(port.getModelInstanceAsync(config)).rejects.toThrow(
-          'O modelo "Lilka Free" só pode ser usado com o roteador cognitivo. Selecione-o em um agente que utilize política cognitiva.',
+          'Lilka Free é um provedor automático. Execute-o por um agente para resolver os recursos gratuitos disponíveis.',
         );
         continue;
       }

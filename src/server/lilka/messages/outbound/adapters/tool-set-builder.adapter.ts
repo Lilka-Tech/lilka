@@ -28,6 +28,19 @@ import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.se
 import { validateAgentHarnessCapabilities } from './agent-harness-capabilities';
 
 const CONVERSATION_MEMORY_TOOL_NAMES = [
+  'memory_engine_read',
+  'memory_engine_create_draft',
+  'memory_engine_update_draft',
+  'memory_engine_evaluate',
+  'memory_engine_propose_activation',
+
+  'memory_list',
+  'memory_read',
+  'memory_search',
+  'memory_write',
+  'memory_delete',
+  'memory_move',
+
   'list_recent_conversations',
   'search_conversations',
   'read_conversation_messages',
@@ -48,6 +61,19 @@ const CONVERSATION_MEMORY_TOOL_NAMES = [
   'write_investigative_memory',
 ] as const;
 const MEMORY_CURATION_WRITE_TOOL_NAMES = [
+  'memory_engine_read',
+  'memory_engine_create_draft',
+  'memory_engine_update_draft',
+  'memory_engine_evaluate',
+  'memory_engine_propose_activation',
+
+  'memory_list',
+  'memory_read',
+  'memory_search',
+  'memory_write',
+  'memory_delete',
+  'memory_move',
+
   'write_operational_memory',
   'write_investigative_memory',
   'publish_reassessment_decision',
@@ -670,7 +696,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   }
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {
-    if ((CONVERSATION_MEMORY_TOOL_NAMES as readonly string[]).includes(name)) args.__activeProjectId = options?.projectId ?? null;
+    delete args.__activeMemoryPrincipal;
+    if ((CONVERSATION_MEMORY_TOOL_NAMES as readonly string[]).includes(name)) {
+      args.__activeProjectId = options?.projectId ?? null;
+      if (name.includes('memor')) args.__activeMemoryPrincipal = options?.memoryPrincipal ?? null;
+    }
     if ((MEMORY_CURATION_WRITE_TOOL_NAMES as readonly string[]).includes(name)) args.__activeTaskId = options?.taskContext?.taskId ?? null;
     if (
       [

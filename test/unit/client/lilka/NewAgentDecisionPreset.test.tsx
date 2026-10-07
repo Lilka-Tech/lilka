@@ -104,12 +104,12 @@ it('does not embed a preset diagram in the dialog — the Decision is edited in 
     expect(root.querySelector('[aria-label="Add decision step"]')).toBeNull();
   }));
 
-it('creates a System 1 Agent and requests its Runtime editor (CSOL-01/21)', async () =>
+it('creates a System 1 Agent and opens its identity section (CSOL-01/21)', async () =>
   mount(async ({ selectModel, submit, created }) => {
     await selectModel(modelId);
     await submit();
     expect(createCalls[0]).toMatchObject({ executionSequence: [{ type: 'model', id: modelId }], scopeProjectId: 'project-1' });
-    expect(created()).toEqual([['new-agent', 'runtime']]);
+    expect(created()).toEqual([['new-agent', 'identity']]);
   }));
 
 it('keeps generative creation without a System 1 preview or Runtime redirect (CSOL-21)', async () =>

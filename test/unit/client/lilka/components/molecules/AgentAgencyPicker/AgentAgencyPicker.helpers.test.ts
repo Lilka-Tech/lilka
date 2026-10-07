@@ -65,7 +65,15 @@ describe('AgentAgencyPicker helpers', () => {
     }
   });
 
-  it('recognizes Assistente Geral as the default chat agent', () => {
+  it('recognizes lilkagent as the default chat agent', () => {
+    const agents = [
+      { id: 'other', name: 'Researcher' },
+      { id: 'default', name: 'lilkagent' },
+    ];
+    expect(findDefaultChatAgent(agents)?.id).toBe('default');
+  });
+
+  it('still recognizes legacy Assistente Geral as the default chat agent', () => {
     const agents = [
       { id: 'custom', name: 'Custom' },
       { id: 'default', name: 'Assistente Geral' },
@@ -74,7 +82,7 @@ describe('AgentAgencyPicker helpers', () => {
 
     expect(findDefaultChatAgent(agents)?.id).toBe('default');
     expect(isBuiltInChatAgent({ name: 'Assistente Geral' })).toBe(true);
-    expect(displayChatAgentName('Assistente Geral')).toBe('Assistente Geral');
+    expect(displayChatAgentName('Assistente Geral')).toBe('lilkagent');
   });
 
   it('resolves chat agent selection to the first available agent', () => {

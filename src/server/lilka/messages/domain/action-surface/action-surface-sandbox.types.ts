@@ -1,5 +1,5 @@
-import type { ActionCandidate, ActionObservation } from '@/server/shared/types/action-surface';
 import type { DeclarativeManifest } from '@/server/lilka/plugins/domain/action-surface/declarative-action-surface-manifest.schema';
+import type { ActionCandidate, ActionObservation } from '@/server/shared/types/action-surface';
 import type { ToolInvokeProxy } from './action-surface-tool-invoke.proxy';
 
 export type SandboxActionSurfaceContext = {
@@ -16,10 +16,5 @@ export type ActionSurfaceSandboxHandlerModule = {
   observe(context: SandboxActionSurfaceContext): Promise<ActionObservation | { summary: string }>;
   discover(context: SandboxActionSurfaceContext): Promise<ActionCandidate[]>;
   execute(context: SandboxActionSurfaceContext, action: ActionCandidate, args: Record<string, unknown>): Promise<unknown>;
-  acceptResult?(
-    context: SandboxActionSurfaceContext,
-    action: ActionCandidate,
-    args: Record<string, unknown>,
-    result: unknown,
-  ): void | Promise<void>;
+  acceptResult?(context: SandboxActionSurfaceContext, action: ActionCandidate, args: Record<string, unknown>, result: unknown): void | Promise<void>;
 };

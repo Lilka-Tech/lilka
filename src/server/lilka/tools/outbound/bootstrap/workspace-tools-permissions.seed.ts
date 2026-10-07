@@ -16,6 +16,7 @@ const OPERATIONAL_CURATOR = 'Operational Memory Curator';
 const MEMORY_CURATORS = new Set([OPERATIONAL_CURATOR, 'Chronicle Curator']);
 const DEFAULT_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Turbo', 'Improvement Manager', 'Lilka', 'General Assistant', ...MEMORY_CURATORS]);
 const MEMORY_WRITE_TOOLS = new Set([
+  'publish_memory_candidates',
   'write_operational_memory',
   'publish_chronicle',
   'publish_reassessment_decision',
@@ -24,6 +25,7 @@ const MEMORY_WRITE_TOOLS = new Set([
   'read_previous_chronicle',
 ]);
 const CURATOR_COMMON_TOOLS = new Set([
+  'publish_memory_candidates',
   'read_trigger_source',
   'read_curation_sources',
   'list_recent_conversations',

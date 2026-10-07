@@ -30,7 +30,7 @@ Gerencia **servidores MCP** (Model Context Protocol) — configuração, conexã
 2. `connectMcp` spawna processo e handshake MCP.
 3. **Discovery obrigatório** — o provider MCP oferece busca de capabilities autorizadas. Schemas descobertos são materializados como ações limitadas.
 4. **Execução** — choice seleciona uma ação; System 2 pode gerar os campos declarados. O executor MCP relista e valida a capability antes de chamar o servidor, tratando desconexão ou remoção como falha.
-5. **Expansão Action Surface (opcional)** — campo `actionSurfaceExpansion` (array JSON) define listagem, paginação e templates de ações materializadas por item; o usuário escolhe tools MCP e ligações de argumentos. Providers `mcp-exp:{mcpId}:{expansionId}` são aditivos ao provider `mcp` genérico.
+5. **Expansão Action Surface (automática)** — com o MCP conectado e tools catalogadas, o runtime infere pares list/search + read/get e expõe choices por item. Ver [mcp-action-surface-expansion.md](./mcp-action-surface-expansion.md). Providers `mcp-exp:{mcpId}:{expansionId}` são aditivos ao provider `mcp` genérico.
 6. Permissões via `toolCallPermissions` (`kind: mcp`).
 
 ## 5. Integrações com outros módulos

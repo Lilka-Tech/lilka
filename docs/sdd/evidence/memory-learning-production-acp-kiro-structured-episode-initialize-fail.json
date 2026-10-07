@@ -1,0 +1,11 @@
+{
+  "passed": false,
+  "providerChunks": [],
+  "error": "Error",
+  "errorCode": "ACP process exited before initialize completed",
+  "configurationReader": "bun-sqlite-readonly",
+  "productionDispatcher": true,
+  "productionAcpAdapter": true,
+  "isolatedParallelRole": true,
+  "structuredPublication": "publish_learning_signal"
+}

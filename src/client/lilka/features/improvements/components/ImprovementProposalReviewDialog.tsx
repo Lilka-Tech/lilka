@@ -3,14 +3,15 @@ import { useEffect, useId, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { MemorySection } from '@/client/lilka/features/memories/components/MemorySection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 
 export type ImprovementProposalSummary = {
   id: string;
+  source?: string | null;
   targetType: ImprovementTargetType;
   targetName: string | null;
   title: string;
@@ -23,6 +24,7 @@ export type ImprovementProposalSummary = {
 };
 
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
+  [ImprovementTargetType.MEMORY_ENGINE]: uiText('memory.engine.title'),
   [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
   [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
@@ -51,11 +53,11 @@ const dialogStyle: CSSProperties = {
   zIndex: 1,
   display: 'flex',
   flexDirection: 'column',
-  width: 'min(520px, calc(100vw - 32px))',
+  width: 'min(760px, calc(100vw - 32px))',
   maxHeight: 'calc(100dvh - 32px)',
   overflow: 'hidden',
   border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-lg)',
+  borderRadius: 18,
   background: 'var(--lk-panel)',
   color: 'var(--lk-fg)',
   boxShadow: 'var(--lk-sh-pop)',
@@ -66,10 +68,10 @@ const bodyStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
   overflowY: 'auto',
-  padding: '14px 16px',
+  padding: '20px 24px',
   display: 'flex',
   flexDirection: 'column',
-  gap: 12,
+  gap: 20,
 };
 
 const textStyle: CSSProperties = {
@@ -90,6 +92,8 @@ const codeStyle: CSSProperties = {
   fontSize: 11,
   lineHeight: 1.45,
   overflowX: 'auto',
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
   fontFamily: 'var(--lk-ff-mono)',
   maxHeight: 180,
 };
@@ -97,6 +101,11 @@ const codeStyle: CSSProperties = {
 interface ImprovementProposalReviewDialogProps {
   proposal: ImprovementProposalSummary | null;
   isOpen: boolean;
+  isApprover?: boolean;
+  isValidating?: boolean;
+  onValidate?: () => void;
+  isCompensating?: boolean;
+  onCompensate?: () => void;
   isApplying?: boolean;
   isRejecting?: boolean;
   actionError?: string | null;
@@ -109,6 +118,11 @@ interface ImprovementProposalReviewDialogProps {
 export function ImprovementProposalReviewDialog({
   proposal,
   isOpen,
+  isApprover = true,
+  isValidating = false,
+  onValidate,
+  isCompensating = false,
+  onCompensate,
   isApplying = false,
   isRejecting = false,
   actionError = null,
@@ -122,8 +136,8 @@ export function ImprovementProposalReviewDialog({
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const idBase = useId();
   const titleId = `${idBase}-title`;
-  const isPending = isApplying || isRejecting;
-  const canReview = proposal?.status === ImprovementProposalStatus.PENDING;
+  const isPending = isApplying || isRejecting || isValidating || isCompensating;
+  const canReview = isApprover && proposal?.status === ImprovementProposalStatus.PENDING;
   const requiresReconciliation = Boolean(proposal?.metadata?.reconciliationRequired);
 
   useEffect(() => {
@@ -207,24 +221,50 @@ export function ImprovementProposalReviewDialog({
           {actionError ? <InlineStatus tone="error">{actionError}</InlineStatus> : null}
           {actionSuccess ? <InlineStatus tone="success">{actionSuccess}</InlineStatus> : null}
 
-          <CollapsibleCard defaultExpanded title={uiText('components.rationale.45c169')} subtitle={uiText('components.proposal.reason.739801')}>
-            <p style={textStyle}>{proposal.rationale?.trim() || uiText('improvements.no.rationale.provided.a33570')}</p>
-          </CollapsibleCard>
-
-          {proposal.riskAssessment ? (
-            <CollapsibleCard defaultExpanded={false} title={uiText('components.risks.0c0ab1')} subtitle={uiText('components.expected.impact.54db6d')}>
-              <p style={textStyle}>{proposal.riskAssessment}</p>
-            </CollapsibleCard>
+          {proposal.source === 'compensation' && proposal.proposedChange?.reviewedDiff && typeof proposal.proposedChange.reviewedDiff === 'object' ? (
+            <MemorySection defaultExpanded title={uiText('memory.learning.restorationDiff')}>
+              <p>{uiText('memory.learning.before')}</p>
+              <pre style={codeStyle}>{JSON.stringify((proposal.proposedChange.reviewedDiff as Record<string, unknown>).before, null, 2)}</pre>
+              <p>{uiText('memory.learning.after')}</p>
+              <pre style={codeStyle}>{JSON.stringify((proposal.proposedChange.reviewedDiff as Record<string, unknown>).after, null, 2)}</pre>
+            </MemorySection>
           ) : null}
 
+          <MemorySection defaultExpanded title={uiText('components.rationale.45c169')} subtitle={uiText('components.proposal.reason.739801')}>
+            <p style={textStyle}>{proposal.rationale?.trim() || uiText('improvements.no.rationale.provided.a33570')}</p>
+          </MemorySection>
+
+          {proposal.riskAssessment ? (
+            <MemorySection defaultExpanded={false} title={uiText('components.risks.0c0ab1')} subtitle={uiText('components.expected.impact.54db6d')}>
+              <p style={textStyle}>{proposal.riskAssessment}</p>
+            </MemorySection>
+          ) : null}
+
+          {proposal.targetType === ImprovementTargetType.MEMORY_ENGINE ? (
+            <MemorySection defaultExpanded title={uiText('memory.engine.evaluation')}>
+              <pre style={codeStyle}>
+                {JSON.stringify(
+                  {
+                    baseRevisionId: proposal.proposedChange?.baseRevisionId,
+                    candidateRevisionId: proposal.proposedChange?.candidateRevisionId,
+                    evaluationId: proposal.proposedChange?.evaluationId,
+                    evaluation: proposal.metadata?.evaluation,
+                    owner: proposal.metadata?.engineOwner,
+                  },
+                  null,
+                  2,
+                )}
+              </pre>
+            </MemorySection>
+          ) : null}
           {proposal.validationPlan ? (
-            <CollapsibleCard defaultExpanded={false} title={uiText('chat.validation.a5089c')} subtitle={uiText('improvements.how.to.verify.the.change.56a1a4')}>
+            <MemorySection defaultExpanded={false} title={uiText('chat.validation.a5089c')} subtitle={uiText('improvements.how.to.verify.the.change.56a1a4')}>
               <p style={textStyle}>{proposal.validationPlan}</p>
-            </CollapsibleCard>
+            </MemorySection>
           ) : null}
 
           {typeof proposal.proposedChange?.body === 'string' || typeof proposal.proposedChange?.systemPromptDelta === 'string' ? (
-            <CollapsibleCard defaultExpanded title={uiText('improvements.proposed.change.ce7c43')}>
+            <MemorySection defaultExpanded title={uiText('improvements.proposed.change.ce7c43')}>
               {typeof proposal.proposedChange.path === 'string' ? (
                 <p style={textStyle}>
                   {uiText('processing.target')}: {proposal.proposedChange.path}
@@ -236,23 +276,51 @@ export function ImprovementProposalReviewDialog({
                   {uiText('processing.expectedVersion')}: {proposal.proposedChange.expectedVersion}
                 </p>
               ) : null}
-            </CollapsibleCard>
+            </MemorySection>
+          ) : null}
+          {proposal.targetType === ImprovementTargetType.SKILL && proposal.proposedChange?.learningPackage === true ? (
+            <MemorySection defaultExpanded title={uiText('memory.learning.skillFiles')}>
+              {(Array.isArray(proposal.proposedChange.filePatches)
+                ? proposal.proposedChange.filePatches
+                : Array.isArray(proposal.proposedChange.files)
+                  ? proposal.proposedChange.files
+                  : []
+              ).map((file, index) => {
+                if (!file || typeof file !== 'object' || typeof file.path !== 'string') return null;
+                return (
+                  <section key={`${file.path}:${index}`}>
+                    <strong>{file.path}</strong>
+                    {typeof file.before === 'string' ? (
+                      <>
+                        <p>{uiText('memory.learning.before')}</p>
+                        <pre style={codeStyle}>{file.before}</pre>
+                      </>
+                    ) : null}
+                    <p>{uiText('memory.learning.after')}</p>
+                    <pre style={codeStyle}>
+                      {typeof file.after === 'string' ? file.after : typeof file.content === 'string' ? file.content : uiText('memory.learning.fileRemoved')}
+                    </pre>
+                  </section>
+                );
+              })}
+            </MemorySection>
+          ) : null}
+          {Array.isArray(proposal.metadata?.dependentProposalIds) && proposal.metadata.dependentProposalIds.length > 0 ? (
+            <InlineStatus tone="info">
+              {uiText('memory.learning.dependencies')}: {proposal.metadata.dependentProposalIds.filter((id) => typeof id === 'string').join(', ')}
+            </InlineStatus>
           ) : null}
           {proposal.metadata?.evidence ? (
-            <CollapsibleCard defaultExpanded title={uiText('processing.evidence')}>
+            <MemorySection defaultExpanded title={uiText('processing.evidence')}>
               <pre style={codeStyle}>
                 {typeof proposal.metadata.evidence === 'string' ? proposal.metadata.evidence : JSON.stringify(proposal.metadata.evidence, null, 2)}
               </pre>
-            </CollapsibleCard>
+            </MemorySection>
           ) : null}
 
-          <CollapsibleCard
-            defaultExpanded={false}
-            title={uiText('improvements.proposed.change.ce7c43')}
-            subtitle={uiText('improvements.change.payload.7fc00f')}
-          >
+          <MemorySection defaultExpanded={false} title={uiText('improvements.proposed.change.ce7c43')} subtitle={uiText('improvements.change.payload.7fc00f')}>
             <pre style={codeStyle}>{JSON.stringify(proposal.proposedChange ?? {}, null, 2)}</pre>
-          </CollapsibleCard>
+          </MemorySection>
         </div>
 
         <div
@@ -269,8 +337,22 @@ export function ImprovementProposalReviewDialog({
           <Button variant="ghost" size="sm" onClick={handleClose} disabled={isPending}>
             {canReview ? uiText('components.close.7b2006') : uiText('components.finish.13e7b0')}
           </Button>
+          {isApprover &&
+          proposal.status === ImprovementProposalStatus.APPLIED &&
+          proposal.source === 'learning-engine' &&
+          proposal.targetType !== ImprovementTargetType.MEMORY_ENGINE &&
+          onCompensate ? (
+            <Button variant="ghost" size="sm" onClick={onCompensate} disabled={isPending}>
+              {uiText('memory.learning.proposeRestore')}
+            </Button>
+          ) : null}
           {canReview ? (
             <>
+              {proposal.targetType === ImprovementTargetType.SKILL && proposal.proposedChange?.learningPackage === true && onValidate ? (
+                <Button variant="ghost" size="sm" onClick={onValidate} disabled={isPending}>
+                  {uiText('memory.learning.validateSkill')}
+                </Button>
+              ) : null}
               <Button variant="ghost" size="sm" onClick={onReject} disabled={isPending}>
                 {isRejecting ? uiText('components.rejecting.1e80c1') : uiText('components.reject.eedfd1')}
               </Button>

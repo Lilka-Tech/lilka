@@ -69,6 +69,7 @@ export function materializeCapability(
         return {
           id: `${providerId}:execute:${name}${variants.length > 1 ? `:${index}` : ''}${suffix}`,
           providerId: providerId,
+          choiceKind: 'effect',
           label: `${name}${variants.length > 1 ? ` ${JSON.stringify(variant)}` : ''}${suffix ? ' with generated options' : ''}`,
           description: `${tool.description ?? name}${Object.keys(variant).length ? ` Bound arguments: ${JSON.stringify(variant)}` : ''}`,
           toolName: context.tools[name] ? name : executor,
@@ -100,6 +101,7 @@ export function discoveryCandidates(providerId: string, label: string, context: 
   const bound: ActionCandidate = {
     id: `${providerId}:search`,
     providerId,
+    choiceKind: 'navigation',
     label,
     description: `Discover ${providerId} capabilities`,
     fixedArgs: { query: context.objective },
@@ -120,7 +122,7 @@ export function discoveryCandidates(providerId: string, label: string, context: 
     : [bound];
 }
 const internal = new Set(['execute_tool', 'execute_mcp', 'search_tools', 'find_mcp', 'search_skills']);
-const filesystem = /^(file_|dir_|shell_cat$|shell_ls$|find_project_folders$)/;
+const filesystem = /^(file_|dir_|shell_cat$|cat$|shell_ls$|find_project_folders$)/;
 export class CapabilityActionProvider implements ActionProvider {
   readonly id = 'tools' as const;
   private discovered = false;

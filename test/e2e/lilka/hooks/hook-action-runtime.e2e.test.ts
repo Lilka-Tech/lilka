@@ -1,142 +1,191 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+import { createScript, mutate, openScope, query, serverUrl } from './hook-ui-fixture';
 
-const serverUrl = () => readFileSync(resolve('test/e2e/lilka/hooks/.server-url'), 'utf8').trim();
-
-async function query<T>(procedure: string, input?: unknown): Promise<T> {
-  const suffix = input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`;
-  const response = await fetch(`${serverUrl()}/trpc/${procedure}${suffix}`);
-  expect(response.ok).toBe(true);
-  return ((await response.json()) as { result: { data: T } }).result.data;
-}
-
-async function mutate<T>(procedure: string, input: unknown): Promise<T> {
-  const response = await fetch(`${serverUrl()}/trpc/${procedure}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(input),
+async function scriptedChat(page: Page, real = false) {
+  const folder = mkdtempSync(join(tmpdir(), 'lilka-hook-supported-e2e-'));
+  execFileSync('git', ['init', '--quiet', '--initial-branch=main'], {
+    cwd: folder,
   });
-  const body = await response.text();
-  expect(response.ok, body).toBe(true);
-  return (JSON.parse(body) as { result: { data: T } }).result.data;
-}
-
-test('saved Hook Action executes around a Jev Engine chat and keeps its trace after reload', async ({ page }) => {
-  const folder = mkdtempSync(join(tmpdir(), 'lilka-hook-jev-e2e-'));
-  execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: folder });
-  const project = await mutate<{ id: string }>('projectRouter.createProject', { name: `Hook Jev isolation ${Date.now()}`, localFolderPath: folder });
-  const model = (await query<Array<{ id: string; name: string }>>('modelRouter.queryModels')).find((item) => item.name === 'jev-latest');
-  if (!model) throw new Error('Jev E2E model was not seeded');
-  const agentName = `Jev Hook isolation ${Date.now()}`;
-  const agent = await mutate<{ id: string }>('agentRouter.createAgent', {
-    name: agentName,
-    description: 'Isolated Hook and Jev Engine acceptance Agent',
-    systemPrompt: 'Return a blocked answer for unavailable capabilities.',
-    modelId: model.id,
+  const project = await mutate<{ id: string }>('projectRouter.createProject', {
+    name: `Hook controlled ${Date.now()}`,
+    localFolderPath: folder,
   });
-  await mutate('projectRouter.linkAgent', { projectId: project.id, agentId: agent.id });
   try {
-    await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/hooks`);
-    const editor = page.locator('[data-hook-scope="agent"]');
-    await expect(editor).toBeVisible({ timeout: 20_000 });
-    await editor.locator('[data-hook-boundary="run"] > summary').click();
-    await editor.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
-    await editor.getByLabel('Hook resolution').selectOption('compose');
-    await editor.getByLabel('New Action kind').selectOption('command');
-    await editor.getByRole('button', { name: 'Add Action' }).click();
-    await editor.locator('[data-action-kind="command"] textarea[aria-label$=" input"]').fill('["/bin/echo","jev-hook"]');
+    const model = (await query<Array<{ id: string; name: string }>>('modelRouter.queryModels')).find(
+      (row) => row.name === (real ? 'qwen/qwen3-4b' : 'jev-latest'),
+    );
+    expect(model).toBeTruthy();
+    const agent = await mutate<{ id: string }>('agentRouter.createAgent', {
+      name: `Hook controlled Agent ${Date.now()}`,
+      description: 'Owned controlled hook validation',
+      systemPrompt: 'Return a blocked answer when capabilities are unavailable.',
+      executionSequence: [{ type: 'model', id: model!.id }],
+      scopeProjectId: project.id,
+      decisionGraph: {
+        version: 1,
+        revision: 0,
+        entryNodeId: 'decision',
+        maxSteps: 4,
+        maxProviderCalls: 1,
+        nodes: [
+          {
+            id: 'decision',
+            kind: 'decision',
+            prompt: 'Select the controlled outcome.',
+            enabled: true,
+            order: 0,
+            questions: [
+              {
+                id: 'outcome',
+                kind: 'choice',
+                prompt: 'How should this request end?',
+                options: [
+                  {
+                    id: 'blocked',
+                    description: 'No authorized capability can complete it.',
+                  },
+                ],
+                sources: [],
+              },
+            ],
+            assembly: {
+              routes: [
+                {
+                  id: 'to_blocked',
+                  when: [
+                    {
+                      kind: 'choiceIs',
+                      questionId: 'outcome',
+                      optionId: 'blocked',
+                    },
+                  ],
+                  to: 'to_blocked',
+                },
+              ],
+            },
+          },
+          {
+            id: 'blocked',
+            kind: 'terminal',
+            result: 'blocked',
+            reason: 'Não foi possível atender ao pedido com as Tools disponíveis.',
+          },
+        ],
+        edges: [
+          {
+            id: 'route_blocked',
+            from: 'decision',
+            port: 'route:to_blocked',
+            to: 'blocked',
+            priority: 0,
+            enabled: true,
+          },
+        ],
+        defaultResponses: [],
+      },
+    });
+    await mutate('projectRouter.linkAgent', {
+      projectId: project.id,
+      agentId: agent.id,
+    });
+    const skill = await createScript(project.id);
+    const editor = await openScope(page, 'agent', { projectId: project.id, agentId: agent.id }, 'user_message_before');
+    await editor.getByLabel('Action kind', { exact: true }).selectOption('script');
+    await editor.locator('select[aria-label$=" script"]').selectOption(`${skill.id}:verify`);
     await editor.getByRole('button', { name: 'Save agent Hook' }).click();
     await expect(editor.getByLabel('Saved Hook owner')).toContainText(`agent:${agent.id}`);
-
-    const choice = await fetch(`${serverUrl()}/__e2e/choice`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ choices: ['blocked'] }),
-    });
-    expect(choice.ok).toBe(true);
-    await page.goto(`/projects/${project.id}/chat?agent=${agent.id}`);
-    await page.getByRole('combobox', { name: /^Agent:/ }).selectOption({ label: agentName });
-    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Use the local Engine');
-    await page.getByRole('textbox', { name: 'Message', exact: true }).press('Enter');
-    await expect(
-      page.getByRole('region', { name: 'Conversation messages' }).getByText('Não foi possível atender ao pedido com as Tools disponíveis.').first(),
-    ).toBeVisible({ timeout: 20_000 });
-
-    await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/hooks`);
-    const inspection = page.getByRole('region', { name: 'Hook execution inspection' }).first();
-    await expect(inspection).toContainText('command', { timeout: 15_000 });
-    await expect(inspection).toContainText('completed');
-    await expect(inspection).not.toContainText('/bin/echo');
     await page.reload();
-    await expect(page.getByRole('region', { name: 'Hook execution inspection' }).first()).toContainText('completed');
+    await editor.locator('[data-hook-event-select]').selectOption('user_message_before');
+    await expect(editor.locator('select[aria-label$=" script"]')).toHaveValue(`${skill.id}:verify`);
+    if (!real) {
+      const response = await fetch(`${serverUrl()}/__e2e/choice`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ choices: ['blocked'] }),
+      });
+      expect(response.ok).toBe(true);
+    }
+    await page.goto(`/projects/${project.id}/chat?agent=${agent.id}`);
+    await page.getByRole('combobox', { name: /^Agent:/ }).selectOption(agent.id);
+    const message = page.getByRole('textbox', { name: 'Message', exact: true });
+    await expect(message).toBeEnabled();
+    await message.fill('Perform the controlled hook readback');
+    await message.press('Enter');
+    if (!real)
+      await expect(
+        page.getByRole('region', { name: 'Conversation messages' }).getByText('Não foi possível atender ao pedido com as Tools disponíveis.').first(),
+      ).toBeVisible({ timeout: 20_000 });
+    const inspect = () =>
+      query<{
+        items: Array<{
+          id: string;
+          type: string;
+          status: string | null;
+          payload: any;
+        }>;
+      }>('hookConfigurationRouter.inspectHookExecutions', {
+        projectId: project.id,
+      });
+    await expect
+      .poll(async () => (await inspect()).items.some((row) => row.status === 'completed' && JSON.stringify(row.payload).includes('script')), { timeout: 30000 })
+      .toBe(true);
+    const before = (await inspect()).items;
+    expect(JSON.stringify(before)).not.toContain('/bin/sh');
+    await page.reload();
+    expect((await inspect()).items.map((row) => row.id)).toEqual(before.map((row) => row.id));
   } finally {
     await mutate('projectRouter.deleteProject', { id: project.id });
     rmSync(folder, { recursive: true, force: true });
   }
-});
-
-test('Agent without a runtime selects one System 1 model and attaches a Workshop engine', async ({ page }) => {
-  const folder = mkdtempSync(join(tmpdir(), 'lilka-runtime-choice-e2e-'));
-  execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: folder });
-  const project = await mutate<{ id: string }>('projectRouter.createProject', { name: `Runtime choice ${Date.now()}`, localFolderPath: folder });
+}
+test('registered Skill script Hook executes through a real chat and retains its redacted trace after reload', async ({ page }) => scriptedChat(page));
+test('Agent without a runtime selects a System 1 model and persists its explicit execution sequence', async ({ page }) => {
+  const folder = mkdtempSync(join(tmpdir(), 'lilka-hook-runtime-e2e-'));
+  execFileSync('git', ['init', '--quiet', '--initial-branch=main'], {
+    cwd: folder,
+  });
+  const project = await mutate<{ id: string }>('projectRouter.createProject', {
+    name: `Runtime choice ${Date.now()}`,
+    localFolderPath: folder,
+  });
   try {
-    const model = (await query<Array<{ id: string; name: string }>>('modelRouter.queryModels')).find((item) => item.name === 'jev-latest');
-    if (!model) throw new Error('Jev E2E model was not seeded');
-    const agent = await mutate<{ id: string }>('agentRouter.createAgent', { name: `Unconfigured Agent ${Date.now()}`, scopeProjectId: project.id });
-    await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/runtime`);
-    const selector = page.getByRole('combobox', { name: 'Modelo de execução' });
-    await expect(selector).toHaveValue('');
-    await expect(page.getByRole('combobox', { name: 'Engine System 1' })).toHaveCount(0);
-    await selector.selectOption(model.id);
-    await expect(page.getByRole('combobox', { name: 'Engine System 1' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('combobox', { name: 'Engine System 1' })).not.toHaveValue('');
-    await expect(page.getByText('Inspeção técnica da execução')).toBeVisible();
-    await expect(selector).toBeEnabled({ timeout: 15_000 });
-    const agents = await query<Array<{ id: string; decisionEngineId: string; decisionGraph: { maxSteps: number }; executionSequence: Array<{ type: string; id: string }> }>>('agentRouter.queryAgentsByProject', {
-      projectId: project.id,
+    const model = (await query<Array<{ id: string; name: string }>>('modelRouter.queryModels')).find((row) => row.name === 'jev-latest')!;
+    const agent = await mutate<{ id: string }>('agentRouter.createAgent', {
+      name: `Unconfigured Agent ${Date.now()}`,
+      scopeProjectId: project.id,
     });
-    expect(agents.find((item) => item.id === agent.id)?.executionSequence.map(({ type, id }) => ({ type, id }))).toEqual([{ type: 'model', id: model.id }]);
-    expect(agents.find((item) => item.id === agent.id)?.decisionEngineId).toBeTruthy();
-    expect(agents.find((item) => item.id === agent.id)?.decisionGraph.maxSteps).toBe(12);
+    await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/identity`);
+    await page.locator('#agent-runtime-backend').selectOption('system1');
+    await page.locator('.lk-model-picker-details > summary').click();
+    await page.locator('button.lk-model-picker__option').filter({ hasText: model.name }).click();
+    const sequence = async () =>
+      (
+        await query<
+          Array<{
+            id: string;
+            executionSequence: Array<{ type: string; id: string }>;
+          }>
+        >('agentRouter.queryAgentsByProject', {
+          projectId: project.id,
+        })
+      )
+        .find((row) => row.id === agent.id)
+        ?.executionSequence.map(({ type, id }) => ({ type, id }));
+    await expect.poll(sequence).toEqual([{ type: 'model', id: model.id }]);
+    await page.reload();
+    await expect(page.locator('.lk-model-picker-details > summary')).toContainText(model.name);
+    await expect(page.getByRole('combobox', { name: 'Engine System 1' })).toHaveCount(0);
   } finally {
     await mutate('projectRouter.deleteProject', { id: project.id });
     rmSync(folder, { recursive: true, force: true });
   }
 });
-
-test('real LM Studio Engine completes a chat with a persisted Hook Action', async ({ page }) => {
+test('opt-in local LM Studio chat executes the same registered Skill hook', async ({ page }) => {
   test.skip(process.env.LILKA_HOOK_REAL_PROVIDER !== '1', 'Opt in with local LM Studio qwen/qwen3-4b');
-  test.setTimeout(120_000);
-  const project = (await query<Array<{ id: string }>>('projectRouter.queryProjects'))[0];
-  if (!project) throw new Error('No Project in isolated Hook E2E server');
-  const agent = (await query<Array<{ id: string; name: string }>>('agentRouter.queryAgentsByProject', { projectId: project.id })).find(
-    (item) => item.name === 'Assistente Geral',
-  );
-  if (!agent) throw new Error('Default Agent was not seeded');
-
-  await page.goto(`/projects/${project.id}/harness/settings/hooks`);
-  const editor = page.locator('[data-hook-scope="project"]');
-  await expect(editor).toBeVisible({ timeout: 20_000 });
-  await editor.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
-  await editor.getByLabel('New Action kind').selectOption('command');
-  await editor.getByRole('button', { name: 'Add Action' }).click();
-  await editor.locator('[data-action-kind="command"] textarea[aria-label$=" input"]').fill('["/bin/echo","real-provider-hook"]');
-  await editor.getByRole('button', { name: 'Save project Hook' }).click();
-  await expect(editor.getByLabel('Saved Hook owner')).toContainText(`project:${project.id}`);
-
-  await page.goto(`/projects/${project.id}/chat?agent=${agent.id}`);
-  await page.getByRole('combobox', { name: /^Agent:/ }).selectOption({ label: 'Assistente Geral' });
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Reply with exactly READY.');
-  await page.getByRole('textbox', { name: 'Message', exact: true }).press('Enter');
-  await expect(page.getByRole('region', { name: 'Conversation messages' }).getByText('READY').first()).toBeVisible({ timeout: 90_000 });
-
-  await page.goto(`/projects/${project.id}/harness/settings/hooks`);
-  const inspection = page.getByRole('region', { name: 'Hook execution inspection' }).first();
-  await expect(inspection).toContainText('command', { timeout: 15_000 });
-  await expect(inspection).toContainText('completed');
-  await page.reload();
-  await expect(page.getByRole('region', { name: 'Hook execution inspection' }).first()).toContainText('completed');
+  test.setTimeout(120000);
+  await scriptedChat(page, true);
 });

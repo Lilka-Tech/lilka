@@ -17,6 +17,8 @@ export const McpExpansionMaterializeTemplateSchema = z.object({
 export const McpExpansionActionBindingSchema = z.object({
   actionId: z.string().min(1).max(64),
   executeTool: z.string().min(1).default('execute_mcp'),
+  /** Overrides expansion.materialize for this action (e.g. read vs open on the same list). */
+  materialize: McpExpansionMaterializeTemplateSchema.optional(),
 });
 
 export const McpActionSurfaceExpansionSchema = z.object({

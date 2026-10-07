@@ -673,8 +673,9 @@ describe('scoped lifecycle sink', () => {
     const definitions = await repository.listForOwner('user', userId);
     expect(definitions).toHaveLength(1);
     expect(definitions[0]?.actions[0]?.config).toMatchObject({
-      kind: 'retrieval',
-      source: { id: 'user-memory' },
+      kind: 'transform',
+      transform: { id: 'memory-extraction' },
+      config: { scope: 'user' },
     });
     await repository.deleteDefinition(definitions[0]!.id, 1);
     await migration.ensureUserMemory(userId);

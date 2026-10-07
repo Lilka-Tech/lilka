@@ -231,7 +231,14 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
             : null;
     if (event.metadata.tableName === 'message_entity' && !projectId) {
       const conversationId = typeof entity?.conversationId === 'string' ? entity.conversationId : null;
-      if (!conversationId) return;
+      if (!conversationId) {
+        // Repository.update emits only the supplied partial fields; no owning
+        // conversation can be recovered from this event. Preserve the mutation
+        // instead of silently leaving portable history stale.
+        this.mutationVersions.set('*', ++this.mutationVersion);
+        this.invalidate();
+        return;
+      }
       // Messages do not store projectId. Resolve their conversation instead of
       // refreshing every unrelated project after each chat message.
       void event.manager
@@ -329,7 +336,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     if (portable && this.isPortableProjection(portable)) {
       return this.refreshPortableProject(project, portable, { ...attempt, projectIds: context.projectIds, localInvalidation: context.localInvalidation });
     }
-    return this.refreshLegacyProject(project, harnessRoot, attempt);
+    return this.refreshLegacyProject(project, harnessRoot, attempt, context.localInvalidation || Boolean(context.projectIds?.has(project.id)));
   }
 
   private isProjectInScope(project: ProjectEntity, projectIds?: Set<string>): boolean {
@@ -471,11 +478,11 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     this.logger.warn(`projectId="${project.id}" portable history projection failed: ${this.message(error)}`);
   }
 
-  private async refreshLegacyProject(project: ProjectEntity, harnessRoot: string, attempt: ProjectionAttempt): Promise<boolean> {
+  private async refreshLegacyProject(project: ProjectEntity, harnessRoot: string, attempt: ProjectionAttempt, invalidated = false): Promise<boolean> {
     try {
       const fingerprint = await this.legacyFingerprint(harnessRoot);
       const previous = this.legacyProjectionStates.get(project.id);
-      if (previous?.fingerprint === fingerprint && previous.mutationVersion === attempt.mutationVersion) return false;
+      if (!invalidated && previous?.fingerprint === fingerprint && previous.mutationVersion === attempt.mutationVersion) return false;
       const snapshot = await this.prepareLegacyRefresh(project, harnessRoot, attempt);
       if (!snapshot) return false;
       if (this.shouldAbort()) return true;

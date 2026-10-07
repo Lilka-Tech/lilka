@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-10-05T19:57:32.223909+00:00",
+  "command": "bunx playwright test --config test/e2e/lilka/hooks/playwright.ui.config.ts",
+  "browser": "firefox",
+  "headless": true,
+  "fixture": {
+    "port": 5177,
+    "reuseExistingServer": false,
+    "LILKA_HOOK_REAL_PROVIDER": "0"
+  },
+  "stats": {
+    "startTime": "2026-10-05T19:56:16.925Z",
+    "duration": 54127.644,
+    "expected": 15,
+    "skipped": 1,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "paidModelCalls": false,
+  "reportSha256": "5e835d6e3c1d4cce7e7a16818d30ad8014332463a45e9d20cc1796db76ffc9b9",
+  "skipped": "Opt-in LM Studio is outside ACP Kiro matrix and remains explicit",
+  "sourceFilesSha256": {
+    "test/e2e/lilka/hooks/hook-action-runtime.e2e.test.ts": "11e5f45bdd98c4def72586f5a40b469b651a41daebea90dcc3b670c2dfefac3c",
+    "test/e2e/lilka/hooks/scoped-hooks.e2e.test.ts": "a490584e62c665a059b4aa34b4ade5792546b9494899bfd2258e1f12959a0095",
+    "test/e2e/lilka/hooks/hook-ui-fixture.ts": "5e84b60b27737cbb0ec10884c6d9d6abf503008f0f8152f35f808eb85ceec52f",
+    "test/e2e/lilka/hooks/playwright.ui.config.ts": "e797238f3e4d78c837432aaf457e5b53873566c26c3a1ae6135f71bd8641b0e0"
+  },
+  "strengthenedProof": "Explicit executionSequence + embedded controlled Decision graph produces visible terminal assistant response; registered Skill script completes and its redacted trace IDs persist across reload.",
+  "navigationReadiness": "DOMContentLoaded then authoritative owning region/event assertions; no retries or timeout increase.",
+  "priorFailedAttempts": [
+    "/tmp/lilka-memory-hooks-final-playwright-complete.log (old Agent fixture lacked explicit Decision graph)",
+    "/tmp/lilka-memory-hooks-final-playwright-graph.log (Firefox global load navigation timeout; business assertions completed in final run)"
+  ]
+}

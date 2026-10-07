@@ -211,14 +211,14 @@ function SidebarItem({
         <Icon name={icon} size="md" />
         {badge ? <InboxBadge /> : null}
       </span>
-      {label}
+      <span className="lk-projects-sidebar-label">{label}</span>
     </button>
   );
 }
 
 function ProjectsSidebar({ view, onSelectView, onNewProject }: { view: ProjectsView; onSelectView: (view: ProjectsView) => void; onNewProject: () => void }) {
   return (
-    <aside style={sidebarStyle} aria-label={uiText('components.projects.2ae76d')}>
+    <aside className="lk-projects-sidebar" style={sidebarStyle} aria-label={uiText('components.projects.2ae76d')}>
       <div style={headerBarStyle}>
         <img src={lilkaWordmark} alt="Lilka" style={logoStyle} />
       </div>

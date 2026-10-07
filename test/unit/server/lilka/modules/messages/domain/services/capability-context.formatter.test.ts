@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { buildDirectSkillInstructionBlocks, formatDirectSkillInstructions } from '@/server/lilka/messages/domain/services/capability-context.formatter';
+import { buildDirectSkillInstructionBlocks, formatDirectSkillInstructions } from '@/server/lilka/messages/domain/services/capability-context';
 
 describe('formatDirectSkillInstructions', () => {
   it('includes complete SKILL.md files in attachment order and excludes supporting files when injection is enabled', () => {

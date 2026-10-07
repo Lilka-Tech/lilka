@@ -11,3 +11,5 @@ Configurações antigas de cognitive mode, delivery DIRECT/DISCOVERY e grafos de
 ACP recebe capabilities Lilka pelo transporte de Action Surface. Capacidades que pertencem internamente a um engine ACP externo permanecem controladas por ele; essa diferença aparece na configuração do Agent.
 
 Configuração: Agent Runtime → Action Surface. Inspeção: atividades de execução → Action Surface. Providers, limites e permissões efetivas são visíveis ao usuário; eventos e resultados permanecem persistidos no fluxo normal de execução.
+
+Validação offline dos engines suportados: `bun run test:cognitive-runtime:smoke`. O smoke executa cenários locais de System 1, SDK do System 2 e transporte ACP/MCP com processo sintético, sem chamada paga de provedor e sem serviço corporativo.

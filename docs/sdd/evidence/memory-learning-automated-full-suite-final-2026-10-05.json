@@ -1,0 +1,369 @@
+{
+  "timestamp": "2026-10-05T19:29:55.044739+00:00",
+  "command": "LILKA_REGENERATE_MANIFEST=true LILKA_TEST_RUN_MUTATION=false bun run test",
+  "batchSummary": {
+    "total_batches": 1279,
+    "passed": 1279,
+    "failed": 0,
+    "skipped": 0,
+    "duration_ms": 756923,
+    "shard_index": 1,
+    "shard_count": 1
+  },
+  "caseReportFiles": 1279,
+  "caseCounts": {
+    "tests": 7068,
+    "assertions": 86216,
+    "failures": 0,
+    "skipped": 85
+  },
+  "conditionalSkips": [
+    {
+      "name": "loads the shipped native addon and enforces read budgets on private artifacts",
+      "classname": ""
+    },
+    {
+      "name": "admits serialized writes against physical usage and recovers after rejection",
+      "classname": ""
+    },
+    {
+      "name": "rolls back staged text when physical quota refuses its screenshot (segment=false)",
+      "classname": ""
+    },
+    {
+      "name": "rolls back staged text when physical quota refuses its screenshot (segment=true)",
+      "classname": ""
+    },
+    {
+      "name": "rebuilds persisted consent after database reopen and dispatches on the real minute clock",
+      "classname": ""
+    },
+    {
+      "name": "enforces the current launcher on a process and its descendant",
+      "classname": ""
+    },
+    {
+      "name": "executes the launcher from the packaged runtime native directory",
+      "classname": ""
+    },
+    {
+      "name": "reads the NestJS version: \"Qual vers\u00e3o do NestJS est\u00e1 sendo usada?\"",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "reads the NestJS version: \"Which NestJS version does this project use?\"",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "lists the workspace root: \"Liste a pasta atual\"",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "lists the workspace root: \"List the files in the current directory\"",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "reports the current directory",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "reads the package name",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "reads a file named in the message: \"Leia o arquivo README.md\"",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "reads a file named in the message: \"Mostre o conte\u00fado do package.json\"",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "reads a file named in the message: \"Read the tsconfig.json file\"",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "reads a file named in the message: \"Leia src/main.ts\"",
+      "classname": "answers from one tool call and delivers its result > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "asks for the directory together with the action and uses the chosen value",
+      "classname": "discovers fixed arguments before choosing an action > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "names the resolved argument in the action candidate",
+      "classname": "discovers fixed arguments before choosing an action > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "delivers a ready-made answer when it is the only fit",
+      "classname": "ends coherently without a tool > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "prefers the ready-made answer for a vague request even with tools available",
+      "classname": "ends coherently without a tool > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "blocks when nothing can serve the request",
+      "classname": "ends coherently without a tool > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "stops with the error instead of repeating a failed call",
+      "classname": "ends coherently without a tool > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "stays bounded and delivers a real result",
+      "classname": "multi-step mode (ask the Engine again after a tool) > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "never re-runs a satisfied tool",
+      "classname": "multi-step mode (ask the Engine again after a tool) > default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "rejects legacy score and Sim/N\u00e3o before asking the real checkpoint",
+      "classname": "default System 1 engine with the local Laya model"
+    },
+    {
+      "name": "reads a real synthetic GTK window through AT-SPI without exposing password text",
+      "classname": ""
+    },
+    {
+      "name": "Liste a pasta atual",
+      "classname": "lists folders > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Liste a pasta src",
+      "classname": "lists folders > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Liste a pasta docs",
+      "classname": "lists folders > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "O que tem dentro de src/users?",
+      "classname": "lists folders > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Qual a vers\u00e3o do package.json?",
+      "classname": "reads files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Quais scripts o projeto tem?",
+      "classname": "reads files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Show me the project README",
+      "classname": "reads files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Leia o guide.md",
+      "classname": "reads files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Leia o arquivo app.module.ts",
+      "classname": "reads files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Mostre as 2 primeiras linhas do README.md requires a configured generation executor",
+      "classname": "reads files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Encontre os arquivos markdown do projeto requires a configured generation executor",
+      "classname": "finds files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Onde est\u00e1 o arquivo users.service.ts?",
+      "classname": "finds files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Procure onde NestFactory \u00e9 usado requires a configured generation executor",
+      "classname": "searches content > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Em quais arquivos aparece UsersService? requires a configured generation executor",
+      "classname": "searches content > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Which files mention bootstrap? requires a configured generation executor",
+      "classname": "searches content > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Quantas linhas tem o README.md?",
+      "classname": "inspects files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Qual o tamanho do tsconfig.json?",
+      "classname": "inspects files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "Em qual diret\u00f3rio estamos?",
+      "classname": "inspects files > System 1 workspace agent with the local Laya model (real tools only)"
+    },
+    {
+      "name": "blocks terminal execution when a filesystem sandbox is unavailable",
+      "classname": "ACP native terminal filesystem sandbox"
+    },
+    {
+      "name": "reads a clean SQLite image via native Node-API and refuses recovery siblings",
+      "classname": ""
+    },
+    {
+      "name": "reads verified binary objects through the real native boundary and rejects redirected stores",
+      "classname": ""
+    },
+    {
+      "name": "counts unindexed files and desktop queues through native containment and rejects redirects",
+      "classname": ""
+    },
+    {
+      "name": "admits only one competing process and preserves retries at the shared quota (desktop status=false)",
+      "classname": ""
+    },
+    {
+      "name": "admits only one competing process and preserves retries at the shared quota (desktop status=true)",
+      "classname": ""
+    },
+    {
+      "name": "blocks mutable execution when OS enforcement is unavailable",
+      "classname": ""
+    },
+    {
+      "name": "maps actual interprocess lock contention and writes only after the holder exits",
+      "classname": ""
+    },
+    {
+      "name": "discovers package-version capability before executing a fixed tool choice",
+      "classname": "real Laya Action Surface choice-only runtime"
+    },
+    {
+      "name": "observes a real directory, enters src, reads main.ts and explicitly selects its result",
+      "classname": "real Laya Action Surface choice-only runtime"
+    },
+    {
+      "name": "discovers a skill, selects it and reads materialized SKILL.md without arbitrary arguments",
+      "classname": "real Laya Action Surface choice-only runtime"
+    },
+    {
+      "name": "real Laya chooses a generative action then System 2 SDK fixture produces declared content",
+      "classname": ""
+    },
+    {
+      "name": "stages state transitions once and retries diagnostics without recapturing or losing their identity",
+      "classname": ""
+    },
+    {
+      "name": "drains previously saved diagnostics even when staging fails at capacity",
+      "classname": ""
+    },
+    {
+      "name": "registers one polling timer and one set of power listeners and cannot restart a disposed observer",
+      "classname": ""
+    },
+    {
+      "name": "discards screenshots when native accessibility reports an interrupted scan",
+      "classname": ""
+    },
+    {
+      "name": "does not start delivery if the session locks during pending recovery",
+      "classname": ""
+    },
+    {
+      "name": "discards a native capture result completed after observer shutdown",
+      "classname": ""
+    },
+    {
+      "name": "applies configured sample and idle intervals and does not collect without a selected surface",
+      "classname": ""
+    },
+    {
+      "name": "applies native domain exclusions before requesting screenshots and fails closed on missing identity",
+      "classname": ""
+    },
+    {
+      "name": "discards navigation or identity loss during capture and persists a stable authorized origin",
+      "classname": ""
+    },
+    {
+      "name": "discards changed or lost document identity and persists a stable native path",
+      "classname": ""
+    },
+    {
+      "name": "recovers durable pending data without a selected surface and preserves revoked generations",
+      "classname": ""
+    },
+    {
+      "name": "flushes due segments during inactivity and retries the same batch without recapturing",
+      "classname": ""
+    },
+    {
+      "name": "reconciles expired-image receipts before delivering text-only pending events over HTTP",
+      "classname": ""
+    },
+    {
+      "name": "performs cold-start retention while locked without contacting the server or collecting a screen",
+      "classname": ""
+    },
+    {
+      "name": "(unnamed)",
+      "classname": "PostgreSQL runner coordination"
+    },
+    {
+      "name": "gives one runner the lease and persists one terminal outcome",
+      "classname": "PostgreSQL runner coordination"
+    },
+    {
+      "name": "dead-letters an incompatible job schema without claiming it",
+      "classname": "PostgreSQL runner coordination"
+    },
+    {
+      "name": "prefers a tenant that has not recently received a lease",
+      "classname": "PostgreSQL runner coordination"
+    },
+    {
+      "name": "exports only the requested tenant and excludes secret hashes",
+      "classname": "PostgreSQL runner coordination"
+    },
+    {
+      "name": "deletes operational data while preserving financial records",
+      "classname": "PostgreSQL runner coordination"
+    },
+    {
+      "name": "blocks deletion while a legal hold is active",
+      "classname": "PostgreSQL runner coordination"
+    },
+    {
+      "name": "(unnamed)",
+      "classname": "PostgreSQL runner coordination"
+    },
+    {
+      "name": "(unnamed)",
+      "classname": "PostgreSQL tenancy and billing contracts"
+    },
+    {
+      "name": "applies 1500 incrementally over a database already at 1400 and supports rollback/reapply",
+      "classname": "PostgreSQL tenancy and billing contracts"
+    },
+    {
+      "name": "serializes concurrent quota reservations per tenant",
+      "classname": "PostgreSQL tenancy and billing contracts"
+    },
+    {
+      "name": "concurrent owner demotions cannot leave a tenant without an owner",
+      "classname": "PostgreSQL tenancy and billing contracts"
+    },
+    {
+      "name": "HTTP billing boundary authenticates and rejects explicit foreign tenants",
+      "classname": "PostgreSQL tenancy and billing contracts"
+    },
+    {
+      "name": "(unnamed)",
+      "classname": "PostgreSQL tenancy and billing contracts"
+    }
+  ],
+  "selectedManifestSha256": "ed4f1e56d7615a0bec01b290fd2a251c3534ca3edb33ae8ee638fe6bc74812e7",
+  "summarySha256": "f6bc220dd0e012d1574defe486dac9f571c892a3a1d92eb9a3eed40873ed59e8",
+  "manifestTotalFiles": 1378,
+  "nativeCargoTests": 17,
+  "mutationExecuted": false,
+  "paidModelCalls": false,
+  "scope": "Final macOS conventional complete suite after architecture and UI edits; later pure formatting recorded independently"
+}

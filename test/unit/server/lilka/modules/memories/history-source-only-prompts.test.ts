@@ -2,7 +2,7 @@ import { expect, it } from 'bun:test';
 import { MEMORY_MANAGER_PROMPT_VERSION, OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.prompt';
 
 it('keeps no-op audit in Lilka task output rather than either provider', () => {
-  expect(MEMORY_MANAGER_PROMPT_VERSION).toBe('dual-memory-v7-store-lifecycle');
+  expect(MEMORY_MANAGER_PROMPT_VERSION).toBe('native-memory-v11-sqlite');
   for (const prompt of [OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT]) {
     expect(prompt).toContain('Your curation activity is not source evidence');
     expect(prompt).toContain('A no-op must not create an operational page');

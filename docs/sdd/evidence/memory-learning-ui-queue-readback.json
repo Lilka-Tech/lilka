@@ -1,0 +1,71 @@
+{
+  "isolated": true,
+  "browser": "Firefox",
+  "actions": [
+    "render private diagnosis and scoped queue",
+    "dismiss via UI",
+    "reload",
+    "read real API"
+  ],
+  "checks": {
+    "improvementRouter.queryLearningSignals": [
+      {
+        "id": "f73a8de6-fc7b-4005-8070-1b61792f1664",
+        "version": 1,
+        "batchId": "ui-fixture",
+        "runId": "ui-fixture",
+        "principalId": "3d21aaa7-6b20-4d67-9a47-3f7e9d2146df",
+        "scope": {
+          "type": "user",
+          "id": "3d21aaa7-6b20-4d67-9a47-3f7e9d2146df"
+        },
+        "episodeKey": "ui-fixture",
+        "engineRevision": 1,
+        "sourceHashes": {},
+        "fingerprint": "ui-fixture",
+        "input": {
+          "version": 1,
+          "category": "procedure",
+          "problem": "Synthetic feedback: publication was not checked.",
+          "cause": {
+            "status": "confirmed",
+            "explanation": "The fixture trace shows the missing readback."
+          },
+          "sourceIds": [
+            "f32c102a-6b23-45de-81fe-2baf776df2d7"
+          ],
+          "routes": [
+            {
+              "targetType": "skill",
+              "targetId": null,
+              "title": "Add publication verification",
+              "reason": "Readback is missing.",
+              "proposedChange": {},
+              "validationPlan": "Check the local fixture.",
+              "dependsOn": []
+            }
+          ]
+        },
+        "state": "no-op",
+        "attempts": 0,
+        "proposalIds": [],
+        "errorCode": null,
+        "createdAt": "2026-10-05T16:20:43.542Z"
+      }
+    ],
+    "improvementRouter.queryLearningRuntimeStatus": {
+      "queued": 0,
+      "running": 0,
+      "failed": 0,
+      "oldestQueuedAt": null,
+      "replay": {
+        "lastAttemptAt": "2026-10-05T16:24:43.277Z",
+        "lastSuccessAt": "2026-10-05T16:24:43.278Z",
+        "lastErrorCode": null
+      }
+    }
+  },
+  "errorsFixed": [
+    "browser schema imported Nest/serverprocess; sharedpurehelper nowbrowser-safe"
+  ]
+}

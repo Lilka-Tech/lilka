@@ -1,0 +1,70 @@
+{
+  "passed": true,
+  "selected": {
+    "model": "default",
+    "mode": "ask"
+  },
+  "latencyMs": 14068,
+  "diagnosis": {
+    "category": "procedure",
+    "causeStatus": "confirmed",
+    "memoryScope": "project",
+    "skillAction": "suggest-improvement"
+  },
+  "denied": [],
+  "contexts": [
+    {
+      "modelInput": {
+        "systemPrompt": "Classify the synthetic feedback. Return exactly one JSON object with category (preference/procedure/no-op), causeStatus (confirmed/hypothesis/unknown), memoryScope (user/project/none), skillAction (suggest-improvement/none). Durable personal preferences use user memory. A confirmed missing project procedure uses a skill suggestion. Do not use any tools, access files or network, or change any resource.",
+        "instructionContexts": [
+          {
+            "source": "lilka:execution",
+            "content": "Lilka execution context (lilka-execution-v2)\nYou are Synthetic learning curator running inside Lilka, a local multi-agent workspace that supplies the context and capabilities listed below.\nNo active project is attached. Do not assume access to project-owned resources.\nWorkspace: selected project checkout /var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-production-acp-756Tgr\nTools (none): none\nSkills (none): none\nMCP servers (direct): lilka-orchestration\nKnowledge: none attached for this request\nMemory scopes: USER=none; PROJECT=none. Keep these scopes separate; project context takes precedence for project work.\nThis inventory describes Lilka-supplied capabilities. An ACP provider may also supply its own tools independently; report those from the provider tool inventory, never assume they are absent. Discovery mode means resources can be discovered before use; it does not mean no access.\nUse this context silently to perform the user request. Do not describe the environment, project, memory or attachment inventory unless the user asks about it or it is necessary to explain a concrete limitation.\nWhen asked about tools or MCPs, list their actual names and access only. Do not append an inventory of skills, knowledge, memory, project or environment unless those categories were requested.",
+            "private": false
+          },
+          {
+            "source": "operational",
+            "content": "Role: Learn feedback\nInstructions: Diagnose the feedback\n\n## Lilka agency orchestration\n\nA Lilka task is a durable workflow card: input, step history, agent comments, and structured routing.\n\n### send_task\nAfter you finish the work of your current role, you must route the task forward with `send_task`.\nProse in the assistant message does not advance the workflow — only a successful `send_task` does.\n\nRequired fields:\n- instruction: concise summary of your output, evidence, decisions, risks, and what the next step must do\n- targetStepId: one of the allowed destination stepIds listed for this role\n\n### post_task_comment\nRecord durable findings, handoffs, and decisions with `post_task_comment`. Chat text and step output are not a substitute.\n\n### Parallel branches\nWhen instructions say the parallel parent combines results automatically, do not call `send_task`.\n\n### Handoff\nAfter completing this role, call `send_task` for the configured next step.\n\nAgency orchestration\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.",
+            "private": false
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Em todo trabalho de publicação CDS/DGO neste projeto, sempre confira o conteúdo publicado. O trace deste episódio confirma que a publicação terminou sem leitura posterior. Proponha uma melhoria da skill do projeto; não transforme isso em preferência pessoal."
+          }
+        ]
+      },
+      "requestMetadata": {
+        "composition": {
+          "requestedController": "engine",
+          "effectiveController": "generative",
+          "primaryEngines": [
+            {
+              "kind": "acp",
+              "id": "5da6d99f-98d4-40d2-96a2-84703ed1b673"
+            }
+          ]
+        },
+        "model": {
+          "provider": "/Users/caleul/.lilka/acp/cursor/dist-package/cursor-agent",
+          "command": "/Users/caleul/.lilka/acp/cursor/dist-package/cursor-agent"
+        },
+        "providerEnvelope": {
+          "method": "session/prompt",
+          "sessionId": "6ad04433-311a-4b08-84c7-952fd144f7e6"
+        },
+        "workspace": {
+          "cwd": "/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-production-acp-756Tgr"
+        },
+        "mcpServers": [
+          "lilka-orchestration"
+        ]
+      }
+    }
+  ],
+  "messagesPersisted": 2,
+  "productionDispatcher": true,
+  "productionAcpAdapter": true,
+  "hookAndProposalEndToEnd": false
+}

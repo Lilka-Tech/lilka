@@ -14,7 +14,10 @@ import type {
 import type { AssistantGenerationResult, AttachedSkillMetadata, DomainToolSet, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import { createActionSurfaceRuntime } from '../../domain/action-surface/action-provider-registry';
 import type { ActionSurfaceRuntime } from '../../domain/action-surface/action-surface-runtime';
+import { resolveActionSurfaceRuntimeConfig } from '../../domain/action-surface/resolve-action-surface-runtime-config';
+import { buildActionPath } from '../../domain/action-surface/system-one-action-path';
 import { type DecisionAnswerMap, evaluateAssembly } from '../../domain/services/decision-assembly';
+import { createSystemOneGraphPreset } from '../../domain/services/system-one-graph-preset';
 import { presentSystemOneResult } from '../../domain/services/system-one-result-presentation';
 import type { SystemOneObservation, SystemOnePendingInput, SystemOneResumeState } from '../../domain/types/system-one-resume.types';
 import { SystemOneGraphRunner } from './system-one-graph-runner';
@@ -89,6 +92,7 @@ export type RunInput = {
   onToolLifecycle?: (event: ToolLifecycleEvent) => void | Promise<void>;
   signal?: AbortSignal;
   maxSteps?: number;
+  contextWindowTokens?: number | null;
   workspaceRoot?: string;
   actionSurfaceConfig?: Partial<ActionSurfaceConfig> | null;
   extensionBindings?: ActionSurfaceExtensionBinding[];
@@ -126,20 +130,28 @@ export class SystemOneEngineAdapter {
   private readonly toolCallIds = new WeakMap<ActionSurfaceRuntime, string>();
 
   async *run(input: RunInput): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    const runInput = {
-      ...input,
-      actionRuntime: this.createActionRuntime(input),
-    };
-    if (runInput.graph) return yield* this.runConfigured(runInput, runInput.graph);
-    return yield* this.runSurface(runInput);
+    const actionRuntime = await this.createActionRuntime(input);
+    const runInput = { ...input, actionRuntime };
+    const graph = runInput.graph ?? createSystemOneGraphPreset();
+    return yield* this.runConfigured(runInput, graph);
   }
 
-  private createActionRuntime(input: RunInput): ActionSurfaceRuntime {
+  private async createActionRuntime(input: RunInput): Promise<ActionSurfaceRuntime> {
+    const tools = await input.resolveTools();
+    const config = resolveActionSurfaceRuntimeConfig({
+      persisted: input.actionSurfaceConfig,
+      contextWindow: input.contextWindowTokens,
+      tools,
+      workspaceRoot: input.workspaceRoot,
+      attachedSkills: input.attachedSkills,
+      extensionBindings: input.extensionBindings,
+      mcpExpansionBindings: input.mcpExpansionBindings,
+    });
     const runtime = createActionSurfaceRuntime({
       resolveTools: input.resolveTools,
       userMessages: input.userMessages,
       workspaceRoot: input.workspaceRoot,
-      config: input.actionSurfaceConfig,
+      config,
       extensionBindings: input.extensionBindings,
       mcpExpansionBindings: input.mcpExpansionBindings,
       system: 'system1',
@@ -187,7 +199,7 @@ export class SystemOneEngineAdapter {
         ...(terminal ? { terminal } : {}),
       },
     });
-    for (let step = 0; step < (input.maxSteps ?? input.actionSurfaceConfig?.maxSteps ?? 16); step++) {
+    for (;;) {
       if (input.signal?.aborted) return finish('', 'cancelled');
       const surface = await runtime.discover();
       for (const part of this.actionTrace(input)) {
@@ -218,6 +230,7 @@ export class SystemOneEngineAdapter {
         instructionBlocks: input.instructionBlocks,
         userMessages: input.userMessages,
         observations: [...snapshot.observations, ...surface.observations],
+        actionPath: buildActionPath({ observations, trace: runtime.trace }),
       });
       const request = this.codec.encodeNextAction(state, candidates, input.model);
       await input.onProviderExchange?.({ request });
@@ -286,12 +299,18 @@ export class SystemOneEngineAdapter {
                 toolName: action.toolName,
                 ok: true,
                 result: result.result,
+                actionId: action.id,
+                actionLabel: action.label,
+                providerId: action.providerId,
               }
             : {
                 toolCallId,
                 toolName: action.toolName,
                 ok: false,
                 error: result.error,
+                actionId: action.id,
+                actionLabel: action.label,
+                providerId: action.providerId,
               },
         );
         const part: MessageStreamChunk = result.success
@@ -312,13 +331,6 @@ export class SystemOneEngineAdapter {
       }
       if (result.uncertain) return finish('', 'execution_uncertain');
     }
-    const limitText = 'Action Surface step limit reached before a final response was selected.';
-    const textPart: MessageStreamChunk = { type: 'text-delta', text: limitText };
-    const finishPart: MessageStreamChunk = { type: 'finish', finishReason: 'step_limit' };
-    parts.push(textPart, finishPart);
-    yield textPart;
-    yield finishPart;
-    return finish(limitText, 'step_limit');
   }
 
   /**
@@ -411,17 +423,16 @@ export class SystemOneEngineAdapter {
       ),
     };
     const userRequest = input.userMessages.at(-1)?.trim() ?? '';
-    const calls: ConcreteCalls = new Map(
-      surface.actions.map((action) => [
-        action.id,
-        {
-          toolName: action.toolName,
-          args: action.fixedArgs,
-          actionId: action.id,
-          surfaceVersion: surface.version,
-        },
-      ]),
-    );
+    const calls: ConcreteCalls = new Map();
+    for (const action of surface.actions) {
+      const call = {
+        toolName: action.toolName,
+        args: action.fixedArgs,
+        actionId: action.id,
+        surfaceVersion: surface.version,
+      };
+      calls.set(action.id, call);
+    }
     const questions = node.questions
       .filter((question) => !this.isArgumentQuestion(question))
       .map((question) => {
@@ -443,6 +454,7 @@ export class SystemOneEngineAdapter {
       instructionBlocks: input.instructionBlocks,
       userMessages: input.userMessages,
       observations: [...snapshot.observations, ...surface.observations],
+      actionPath: buildActionPath({ observations, trace: input.actionRuntime!.trace }),
     });
     // A decision is a SINGLE provider call: bump the budget by exactly +1 (never +N).
     if (++budget.calls > graph.maxProviderCalls) return { kind: 'finished', reason: 'provider_call_limit' };
@@ -655,12 +667,14 @@ export class SystemOneEngineAdapter {
               toolName: call.toolName,
               ok: true,
               result: result.result,
+              actionId: call.actionId,
             }
           : {
               toolCallId,
               toolName: call.toolName,
               ok: false,
               error: result.error,
+              actionId: call.actionId,
             },
       );
       yield emit(

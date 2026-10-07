@@ -9,7 +9,9 @@ export type AgentModelSummary = {
 };
 
 export function currentModelSequence(agent: AgentResponse): string[] {
-  const fromSequence = (agent.executionSequence ?? []).filter((entry) => entry.type === 'model').map((entry) => String(entry.id));
+  const sequence = agent.executionSequence ?? [];
+  if (sequence[0]?.type === 'acp') return [];
+  const fromSequence = sequence.filter((entry) => entry.type === 'model').map((entry) => String(entry.id));
   if (fromSequence.length) return fromSequence;
   const primary = agent.model?.id ? [String(agent.model.id)] : [];
   const fallbacks = (agent.fallbackModelIds ?? []).map((id) => String(id));
@@ -17,7 +19,16 @@ export function currentModelSequence(agent: AgentResponse): string[] {
 }
 
 export function currentAcpId(agent: AgentResponse): string {
-  return String(agent.executionSequence?.find((entry) => entry.type === 'acp')?.id ?? agent.acpProvider?.id ?? '');
+  const sequence = agent.executionSequence ?? [];
+  if (sequence[0]?.type === 'acp') return String(sequence[0].id);
+  return String(sequence.find((entry) => entry.type === 'acp')?.id ?? agent.acpProvider?.id ?? '');
+}
+
+/** Model fallbacks configured after the primary ACP backend in the execution sequence. */
+export function currentAcpFallbackModelSequence(agent: AgentResponse): string[] {
+  const sequence = agent.executionSequence ?? [];
+  if (sequence[0]?.type !== 'acp') return [];
+  return sequence.slice(1).filter((entry) => entry.type === 'model').map((entry) => String(entry.id));
 }
 
 export function isChoiceModel(model?: AgentModelSummary | null): boolean {

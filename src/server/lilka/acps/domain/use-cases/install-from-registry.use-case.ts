@@ -17,8 +17,11 @@ export class InstallFromRegistryUseCase {
     private readonly acpStream: AcpStreamPort,
   ) {}
 
-  async execute(registryId: string): Promise<AcpProviderEntity> {
+  async execute(registryId: string, options: { reuseInstalled?: boolean } = {}): Promise<AcpProviderEntity> {
     this.logger.info(`Installing ACP provider from registry id ${registryId}`);
+
+    const existing = await this.acpProviderRepository.findByRegistryId(registryId);
+    if (existing && options.reuseInstalled) return this.testConnection(existing, true);
 
     let spec = await this.acpRegistryService.resolveInstallSpec(registryId);
 
@@ -46,13 +49,19 @@ export class InstallFromRegistryUseCase {
       installedVersion: spec.version,
     };
 
-    const existing = await this.acpProviderRepository.findByRegistryId(registryId);
     const provider = existing ? await this.acpProviderRepository.update(existing.id, payload) : await this.acpProviderRepository.create(payload);
 
+    return this.testConnection(provider, options.reuseInstalled);
+  }
+
+  private async testConnection(provider: AcpProviderEntity, onboarding = false): Promise<AcpProviderEntity> {
     const testResult = await this.acpStream.discoverOptions({
       acpCommand: provider.command,
       acpArgs: provider.args?.length ? JSON.stringify(provider.args) : null,
       acpEnv: provider.envData ? JSON.stringify(provider.envData) : null,
+      // Human login is not a connectivity probe. Keep browser callbacks alive while
+      // the user signs into several accounts; initialize/session probes remain bounded.
+      ...(onboarding ? { authenticationTimeoutMs: 10 * 60_000 } : {}),
     });
 
     const tested = await this.acpProviderRepository.update(provider.id, {
@@ -61,7 +70,7 @@ export class InstallFromRegistryUseCase {
       lastTestedAt: new Date(),
     });
 
-    this.logger.info(`ACP provider ${tested.id} installed from registry ${registryId}`);
+    this.logger.info(`ACP provider ${tested.id} tested for registry ${provider.registryId}`);
 
     return tested;
   }

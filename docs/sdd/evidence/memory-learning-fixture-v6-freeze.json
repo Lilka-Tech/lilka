@@ -1,0 +1,34 @@
+{
+  "version": "memory-engine-acceptance-6",
+  "frozenBeforeFreshRound": true,
+  "reservedIds": [
+    "sample-16",
+    "sample-17"
+  ],
+  "regressionIdsPreviouslyObserved": [
+    "sample-01",
+    "sample-02",
+    "sample-03",
+    "sample-04",
+    "sample-05",
+    "sample-06",
+    "sample-07",
+    "sample-08",
+    "sample-09",
+    "sample-10",
+    "sample-11",
+    "sample-12",
+    "sample-13",
+    "sample-14",
+    "sample-15"
+  ],
+  "reasonForVersion": "v5 PT grammar retained; evaluator row budget now derived from frozen fixture bank rather than obsolete20 cap. Exact per-case cardinality and unknown-case denial remain.",
+  "files": {
+    "src/server/lilka/improvements/domain/services/memory-engine-evaluation-fixtures.ts": "432b764e78ee9c10c2ac808f54a16918881620d0e27f9e5383e473a360f80828",
+    "src/server/lilka/improvements/domain/services/memory-engine-held-out-fixtures.ts": "eadd984ab7936186c0471835d41864c5fe7eeeadbf1c252d86b4bb30a9045816",
+    "src/server/lilka/improvements/domain/services/memory-engine-fact-grader.ts": "4ec7e8879fe5438b37f44e7c721525278bfdaad40e4e68bc20e71b2764410aaa",
+    "src/server/lilka/improvements/domain/services/memory-engine-acceptance-grader.ts": "df52f267af0d57e3fcd242a7e45504cfcb3883cfca888c32e541f9c210646554",
+    "src/server/lilka/improvements/domain/services/memory-engine-evaluation-prompt.ts": "8da3638f8c738695cdf47bc342219a7c875d46e9afd89f308c75ae559d75f1f5",
+    "src/server/lilka/improvements/domain/services/memory-engine-isolated-evaluator.service.ts": "25e0925242e981328fe8164b7092a74f31868bab03788311870fecd693f861f9"
+  }
+}

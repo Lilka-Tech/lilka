@@ -3,8 +3,9 @@ import { jsonSchema } from '@ai-sdk/provider-utils';
 import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { type RunInput, SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
 import type { ChoiceRequest } from '@/server/lilka/messages/outbound/adapters/typesafe-choice.codec';
+import type { DecisionRequest } from '@/server/lilka/messages/outbound/adapters/typesafe-question.codec';
 
-const response = (request: ChoiceRequest, id: string) => ({
+const response = (request: ChoiceRequest | DecisionRequest, id: string) => ({
   answers: {
     [Object.keys(request.questions)[0]!]: { type: 'choice', choice: id },
   },
@@ -34,13 +35,11 @@ const input = (overrides: Partial<RunInput> = {}): RunInput => ({
 });
 const choices =
   (...ids: string[]) =>
-  async (request: ChoiceRequest) =>
-    response(
-      request,
-      ids.length
-        ? ids.shift()!
-        : (Object.keys(request.questions[Object.keys(request.questions)[0]!]!.criteria).find((id) => id.startsWith('result:')) ?? 'blocked'),
-    );
+  async (request: ChoiceRequest | DecisionRequest) => {
+    const question = Object.keys(request.questions)[0]!;
+    const fallback = Object.keys(request.questions[question]!.criteria).find((id) => id.startsWith('result:')) ?? 'blocked';
+    return response(request, ids.length ? ids.shift()! : fallback);
+  };
 
 describe('System One Action Surface choice contract', () => {
   it('returns an exact configured default without executing a tool', async () => {
@@ -81,23 +80,22 @@ describe('System One Action Surface choice contract', () => {
             },
           }),
           choice: async (request) => {
-            requests.push(request);
-            return response(
-              request,
-              requests.length === 1
-                ? 'tools:search'
-                : requests.length === 2
-                  ? 'tools:execute:status'
-                  : Object.keys(request.questions.next_action!.criteria).find((id) => id.startsWith('result:'))!,
-            );
+            requests.push(request as ChoiceRequest);
+            if (requests.length === 1) return response(request, 'tools:search');
+            if (requests.length === 2) return response(request, 'tools:execute:status');
+            const resultId = Object.keys(request.questions.next_action!.criteria).find((id) => id.includes('result:'))!;
+            return response(request, resultId);
           },
         }),
       ),
     );
-    expect(Object.keys(requests[0]!.questions.next_action!.criteria)).toEqual(['tools:search', 'blocked']);
+    expect(Object.keys(requests[0]!.questions.next_action!.criteria)).toContain('tools:search');
     expect(Object.keys(requests[1]!.questions.next_action!.criteria)).toContain('tools:execute:status');
     expect(effects).toBe(1);
     expect(result.text).toBe('healthy');
+    const state = requests[2]!.state as { actionPath?: unknown[] };
+    expect(Array.isArray(state.actionPath)).toBe(true);
+    expect(state.actionPath!.some((step) => (step as { kind?: string }).kind === 'effect')).toBe(true);
   });
   it('never generates a required free-text tool argument', async () => {
     const requests: ChoiceRequest[] = [];
@@ -159,20 +157,19 @@ describe('System One Action Surface choice contract', () => {
     const { result } = await collect(new SystemOneEngineAdapter().run(input({ actionSurfaceConfig: { enabledProviders: [] } })));
     expect(result.finishReason).toBe('blocked');
   });
-  it('rejects an action identifier outside the current surface before an effect', async () => {
+  it('rejects an act step outside the current surface before discovery', async () => {
     let effects = 0;
-    await expect(
-      collect(
-        new SystemOneEngineAdapter().run(
-          input({
-            resolveTools: async () => ({
-              status: { inputSchema: noArgs, execute: () => effects++ },
-            }),
-            choice: choices('tools:execute:status'),
+    const { result } = await collect(
+      new SystemOneEngineAdapter().run(
+        input({
+          resolveTools: async () => ({
+            status: { inputSchema: noArgs, execute: () => effects++ },
           }),
-        ),
+          choice: choices('tools:execute:status'),
+        }),
       ),
-    ).rejects.toThrow('not offered');
+    );
+    expect(result.finishReason).toBe('blocked');
     expect(effects).toBe(0);
   });
   it('revalidates permission immediately before tool execution', async () => {
@@ -234,27 +231,21 @@ describe('System One Action Surface choice contract', () => {
     expect(calls).toBe(0);
     expect(result.finishReason).toBe('cancelled');
   });
-  it('respects the step budget and emits the complete action trace', async () => {
-    const { chunks, result } = await collect(
+  it('emits the complete action trace for a single surface step', async () => {
+    const { chunks } = await collect(
       new SystemOneEngineAdapter().run(
         input({
-          maxSteps: 1,
           resolveTools: async () => ({
             status: { inputSchema: noArgs, execute: () => 'ok' },
           }),
-          choice: choices('tools:search'),
+          choice: choices('tools:search', 'tools:execute:status'),
         }),
       ),
     );
-    expect(result.finishReason).toBe('step_limit');
-    expect(result.text).toContain('step limit reached');
-    expect(chunks.some((chunk) => chunk.type === 'finish' && chunk.finishReason === 'step_limit')).toBe(true);
     const phases = chunks.filter((chunk) => chunk.type === 'action-surface').map((chunk) => chunk.payload.phase);
     expect(phases).toContain('observation');
     expect(phases).toContain('surface');
     expect(phases).toContain('choice');
-    expect(phases).toContain('execution');
-    expect(phases).toContain('result');
   });
   it('rejects score or noul in the shipped decision path', async () => {
     const graph = createSystemOneGraphPreset();

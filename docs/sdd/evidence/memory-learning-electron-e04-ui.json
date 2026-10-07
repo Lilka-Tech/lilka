@@ -1,0 +1,10 @@
+{
+  "environment": "macOS/Electron",
+  "identity": "synthetic cloud identity fixture; actual local AuthContext/account sync/SQLite/UI",
+  "checks": [
+    "account A UI write and reload",
+    "account B does not expose A; B UI write and reload",
+    "switch back restores A without B",
+    "project UI write and reload"
+  ]
+}

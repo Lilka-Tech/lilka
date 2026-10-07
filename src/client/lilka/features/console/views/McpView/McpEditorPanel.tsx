@@ -9,7 +9,6 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { type McpActionSurfaceExpansion, McpActionSurfaceExpansionListSchema } from '@/server/lilka/mcps/domain/schemas/mcp-action-surface-expansion.schema';
 
 type McpServer = {
   id: string;
@@ -24,14 +23,13 @@ type McpServer = {
   isProjectShadow?: boolean;
   originCapabilityId?: string | null;
   originProjectId?: string | null;
-  actionSurfaceExpansion?: unknown;
 };
 
 type ConnectStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'disconnected';
 
-type McpDraft = { name: string; command: string; args: string; env: string; actionSurfaceExpansionJson: string };
+type McpDraft = { name: string; command: string; args: string; env: string };
 
-const emptyDraft = (): McpDraft => ({ name: '', command: '', args: '', env: '', actionSurfaceExpansionJson: '' });
+const emptyDraft = (): McpDraft => ({ name: '', command: '', args: '', env: '' });
 
 function isMcpConnected(mcp: McpServer): boolean {
   return mcp.connectionStatus === 'connected';
@@ -72,16 +70,7 @@ function draftFromServer(mcp: McpServer): McpDraft {
     command: mcp.command ?? '',
     args: formatArgs(mcp.args),
     env: formatEnv(mcp.envData),
-    actionSurfaceExpansionJson: mcp.actionSurfaceExpansion == null ? '' : JSON.stringify(mcp.actionSurfaceExpansion, null, 2),
   };
-}
-
-function parseActionSurfaceExpansion(raw: string): McpActionSurfaceExpansion[] | null | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const parsed = JSON.parse(trimmed) as unknown;
-  if (!Array.isArray(parsed)) throw new Error('actionSurfaceExpansion must be a JSON array');
-  return McpActionSurfaceExpansionListSchema.parse(parsed);
 }
 
 const sectionBodyStyle = consoleSectionBodyStyle;
@@ -150,13 +139,6 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
     setFormError(null);
     setStatusMessage(null);
 
-    let actionSurfaceExpansion: McpActionSurfaceExpansion[] | null | undefined;
-    try {
-      actionSurfaceExpansion = parseActionSurfaceExpansion(draft.actionSurfaceExpansionJson);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : String(err));
-      return;
-    }
     const payload = {
       name,
       transport: 'stdio' as const,
@@ -164,7 +146,6 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
       args: parseArgs(draft.args),
       url: undefined,
       envData: parseEnv(draft.env),
-      actionSurfaceExpansion,
     };
     try {
       const result = (isCreating || !server
@@ -243,27 +224,6 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
               />
             </label>
           </div>
-        </div>
-      </CollapsibleCard>
-
-      <CollapsibleCard
-        defaultExpanded={false}
-        title="Action Surface expansion"
-        subtitle="Optional JSON array: listTool, itemsPath, materialize templates, execute_mcp bindings"
-      >
-        <div style={sectionBodyStyle}>
-          <label style={labelStyle}>
-            <span style={labelTextStyle}>actionSurfaceExpansion (JSON)</span>
-            <textarea
-              value={draft.actionSurfaceExpansionJson}
-              onChange={(e) => setDraft((d) => ({ ...d, actionSurfaceExpansionJson: e.target.value }))}
-              placeholder={
-                '[\n  {\n    "expansionId": "repos",\n    "listTool": "list_repos",\n    "itemsPath": "$.items",\n    "materialize": {\n      "label": "open {item.name}",\n      "description": "{item.name}",\n      "fixedArgs": { "name": "open_repo", "args": { "id": "{item.id}" } }\n    },\n    "actions": [{ "actionId": "open", "executeTool": "execute_mcp" }]\n  }\n]'
-              }
-              rows={10}
-              style={{ ...inputStyle, height: 'auto', padding: '8px 10px', resize: 'vertical', fontFamily: 'var(--lk-ff-mono)' }}
-            />
-          </label>
         </div>
       </CollapsibleCard>
 

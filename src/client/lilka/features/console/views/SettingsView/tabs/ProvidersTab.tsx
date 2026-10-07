@@ -8,6 +8,10 @@ import { INPUT_CLASS, inputStyle } from '@/client/lilka/components/molecules/inp
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import {
+  consoleCatalogCardDescStyle,
+  consoleCatalogCardTitleStyle,
+} from '@/client/lilka/features/console/consoleViewLayout';
 import { providerDisplayName as sharedProviderDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { LilkaFreeSetupDialog } from '@/client/lilka/features/console/views/AiView/LilkaFreeWizard';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -114,6 +118,65 @@ type ProviderTestResult = {
   modelCount?: number;
 };
 
+const lilkaFreeFeaturedCardStyle: CSSProperties = {
+  width: '100%',
+  boxSizing: 'border-box',
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 16,
+  padding: '20px 22px',
+  borderRadius: 12,
+  border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, var(--lk-border))',
+  background:
+    'linear-gradient(135deg, color-mix(in oklab, var(--lk-accent) 14%, var(--lk-panel)) 0%, var(--lk-panel) 55%, color-mix(in oklab, var(--lk-accent) 6%, var(--lk-bg-2)) 100%)',
+  boxShadow: 'var(--lk-sh-1)',
+};
+
+function LilkaFreeFeaturedProviderCard({ onOpenSetup }: { onOpenSetup: () => void }) {
+  return (
+    <article style={lilkaFreeFeaturedCardStyle} aria-label={providerDisplayName(ProviderName.LILKA_FREE)}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flex: '1 1 280px', minWidth: 0 }}>
+        <span
+          style={{
+            flexShrink: 0,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 40,
+            height: 40,
+            borderRadius: 10,
+            background: 'color-mix(in oklab, var(--lk-accent) 18%, var(--lk-bg-2))',
+            border: '1px solid color-mix(in oklab, var(--lk-accent) 35%, var(--lk-border))',
+            color: 'var(--lk-accent)',
+          }}
+        >
+          <Icon name="Model" size="md" />
+        </span>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <h3 style={{ ...consoleCatalogCardTitleStyle, fontSize: 16, whiteSpace: 'normal' }}>{providerDisplayName(ProviderName.LILKA_FREE)}</h3>
+            <Chip tone="ok">{uiText('lilkaFree.free')}</Chip>
+            <Chip tone="default">{uiText('components.system.2bd603')}</Chip>
+          </div>
+          <p style={{ ...consoleCatalogCardDescStyle, margin: 0, fontSize: 12.5, lineHeight: 1.5, maxWidth: 'min(720px, 100%)' }}>
+            {uiText('lilkaFree.providerDescription')}
+          </p>
+          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45, maxWidth: 'min(720px, 100%)' }}>
+            {uiText('lilkaFree.guidedIntro')}
+          </p>
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexShrink: 0, alignItems: 'center', justifyContent: 'flex-end', marginLeft: 'auto' }}>
+        <Button variant="primary" size="md" leftIcon={<Icon name="Settings" size="sm" />} onClick={onOpenSetup}>
+          {uiText('lilkaFree.setup')}
+        </Button>
+      </div>
+    </article>
+  );
+}
+
 function providerGridItem(
   provider: ProviderListItem,
   state: {
@@ -122,36 +185,11 @@ function providerGridItem(
     removePending: boolean;
   },
   actions: {
-    openFreeWizard: () => void;
     test: () => void;
     edit: () => void;
     remove: () => void;
   },
 ): ConsoleCatalogGridItem {
-  if (provider.name === ProviderName.LILKA_FREE) {
-    return {
-      id: provider.id,
-      name: providerDisplayName(provider.name),
-      description: uiText('lilkaFree.providerDescription'),
-      icon: 'Model',
-      badges: <Chip tone="ok">{uiText('lilkaFree.free')}</Chip>,
-      footer: (
-        <div
-          style={{
-            display: 'flex',
-            gap: 6,
-            flexWrap: 'wrap',
-            justifyContent: 'flex-end',
-          }}
-        >
-          <Button variant="primary" size="sm" leftIcon={<Icon name="Settings" size="sm" />} onClick={actions.openFreeWizard}>
-            {uiText('lilkaFree.setup')}
-          </Button>
-        </div>
-      ),
-    };
-  }
-
   const hasAuth = providerHasAuth(provider);
   const systemProvider = isSystemProvider(provider.name);
   return {
@@ -347,6 +385,8 @@ export function ProvidersTab() {
 
   const canCreate = draft.name.trim() && draft.baseUrl.trim() && !create.isPending;
   const providerList = providers.data ?? [];
+  const lilkaFreeProvider = providerList.find((provider) => provider.name === ProviderName.LILKA_FREE);
+  const catalogProviders = providerList.filter((provider) => provider.name !== ProviderName.LILKA_FREE);
 
   const handleTestProvider = async (providerId: string) => {
     setTestingProviderId(providerId);
@@ -366,7 +406,7 @@ export function ProvidersTab() {
     }
   };
 
-  const providerGridItems = providerList.map((provider) =>
+  const providerGridItems = catalogProviders.map((provider) =>
     providerGridItem(
       provider,
       {
@@ -375,7 +415,6 @@ export function ProvidersTab() {
         removePending: remove.isPending,
       },
       {
-        openFreeWizard: () => setFreeWizardOpen(true),
         test: () => void handleTestProvider(provider.id),
         edit: () => startEdit(provider),
         remove: () => setPendingProviderDelete({ id: provider.id, name: provider.name }),
@@ -429,6 +468,10 @@ export function ProvidersTab() {
         {update.isError ? <InlineStatus tone="error">{update.error?.message ?? uiText('console.could.not.save.the.provider.3779ec')}</InlineStatus> : null}
         {remove.isPending ? <InlineStatus compact>{uiText('components.removing.custom.provider.439180')}</InlineStatus> : null}
         {remove.isError ? <InlineStatus tone="error">{remove.error?.message ?? uiText('console.could.not.remove.the.provider.645f9c')}</InlineStatus> : null}
+
+        {!providers.isError && !providers.isLoading && lilkaFreeProvider ? (
+          <LilkaFreeFeaturedProviderCard onOpenSetup={() => setFreeWizardOpen(true)} />
+        ) : null}
 
         {!providers.isError ? (
           <ConsoleCatalogGrid

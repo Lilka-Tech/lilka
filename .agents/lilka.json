@@ -1,0 +1,204 @@
+{
+  "aliases": {},
+  "checkpoint": {
+    "reconciledAt": "2026-10-07T11:38:54.392Z",
+    "revision": 3
+  },
+  "extensions": {
+    "lilka:configuration-conflicts": []
+  },
+  "migration": {
+    "backupPath": null,
+    "incomplete": false,
+    "migratedAt": null,
+    "source": null,
+    "sourceVersion": null
+  },
+  "project": {
+    "id": "7f2bb84c-faea-41f6-af7c-b7a62b7ac758",
+    "name": "Lilka"
+  },
+  "resources": [
+    {
+      "dbRevision": null,
+      "digest": "d3f65f48b3dd967913aeebb6d651e5cd441fc5df4b90bef4f08c79f386fb4d73",
+      "extensions": {},
+      "generation": 1,
+      "id": "070cab5c-01af-41c2-887e-476a1d5a069e",
+      "kind": "agency",
+      "path": "agencies/070cab5c-01af-41c2-887e-476a1d5a069e/agency.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "5b9c8d34184cfedb3d29b0e964e9a59df13c02e52ec86b3cf3fe13e2f77d57a9",
+      "extensions": {},
+      "generation": 1,
+      "id": "127e310e-0570-4fa6-9deb-39cd3597cbf4",
+      "kind": "agency",
+      "path": "agencies/127e310e-0570-4fa6-9deb-39cd3597cbf4/agency.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "60342944408393dd306343925015e8a303b5781d01b4f3381500a523d52102a5",
+      "extensions": {},
+      "generation": 1,
+      "id": "409a9762-c98c-4613-8d3e-e483f93d5cd8",
+      "kind": "agency",
+      "path": "agencies/409a9762-c98c-4613-8d3e-e483f93d5cd8/agency.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "25765076bca3ac5da1056798e064b56cc73fbd3d57ab964023b5a388c4202969",
+      "extensions": {},
+      "generation": 1,
+      "id": "6b47f6ec-280e-4fb2-ac66-1620217492a6",
+      "kind": "agency",
+      "path": "agencies/6b47f6ec-280e-4fb2-ac66-1620217492a6/agency.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "ecf3f26d1c2861f81f4c0f75e3a8be9d071f5959c46b39e0e5dfa24bfcd1490c",
+      "extensions": {},
+      "generation": 1,
+      "id": "83b3ffff-8264-4c5e-84cd-3c989744f21a",
+      "kind": "agency",
+      "path": "agencies/83b3ffff-8264-4c5e-84cd-3c989744f21a/agency.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "efed5c9ccf293b44a0beecaf3e9ee8d6d20a1d3e8961e941f8d173953465b8f8",
+      "extensions": {},
+      "generation": 1,
+      "id": "b5e369f8-08a2-4185-8d43-81253e881f2d",
+      "kind": "agency",
+      "path": "agencies/b5e369f8-08a2-4185-8d43-81253e881f2d/agency.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "8e9e2c90d7974b63c65d3a96382f485ce0fa6a6b7ca7e891bb272a288b9c0651",
+      "extensions": {},
+      "generation": 1,
+      "id": "f8755076-2bfb-46d2-9d28-9c5fbd849244",
+      "kind": "agency",
+      "path": "agencies/f8755076-2bfb-46d2-9d28-9c5fbd849244/agency.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "a631da3e5304420cf3993651b1912da9da9e038c2173667bf87fb3147b72abd6",
+      "extensions": {},
+      "generation": 1,
+      "id": "131a0fb7-3116-4aad-9b05-6a9add48fa99",
+      "kind": "agent",
+      "path": "lilka-agents/131a0fb7-3116-4aad-9b05-6a9add48fa99/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "80733cfa83110881cd5c7a429b97fbfb8f8ca76f5b5fa435d941724fa15ecd06",
+      "extensions": {},
+      "generation": 1,
+      "id": "330c2cfc-7a84-4dbf-a2cf-066c573e8e26",
+      "kind": "agent",
+      "path": "lilka-agents/330c2cfc-7a84-4dbf-a2cf-066c573e8e26/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "3f4aee2fb6011281552ef1cad96582bfbc4813d8a3e7e1c1c9adce7ff1883bdf",
+      "extensions": {},
+      "generation": 1,
+      "id": "6449f45f-80e5-4e40-858a-31c718cf4d71",
+      "kind": "agent",
+      "path": "lilka-agents/6449f45f-80e5-4e40-858a-31c718cf4d71/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "4ae101faeb4861ee9c50cf8ad5b21a222ceadef16372a5b35b2f38caad0533ee",
+      "extensions": {},
+      "generation": 1,
+      "id": "ab38e97b-5755-4830-8266-b37cf6ceb34a",
+      "kind": "agent",
+      "path": "lilka-agents/ab38e97b-5755-4830-8266-b37cf6ceb34a/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "ba9d151109070bd2563184a5adc98302a568a31692e568f9ebaeb33a7f319220",
+      "extensions": {},
+      "generation": 1,
+      "id": "b283e9db-eb66-496e-82cb-0f4c9d40118b",
+      "kind": "agent",
+      "path": "lilka-agents/b283e9db-eb66-496e-82cb-0f4c9d40118b/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "a401927f1da50cabf99c7377e94dfc0dc82d0d06b56bd34293c9a58c9b7c3ee4",
+      "extensions": {},
+      "generation": 1,
+      "id": "c9c89026-73a0-44eb-9bb4-f46ce814455e",
+      "kind": "agent",
+      "path": "lilka-agents/c9c89026-73a0-44eb-9bb4-f46ce814455e/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "ce68ee22a378e12b09e8d70e786c6a0a898f398dee4596a6bf8862d42915b487",
+      "extensions": {},
+      "generation": 1,
+      "id": "cd9d6e5a-3274-4182-a7f3-8b5e8beaf664",
+      "kind": "agent",
+      "path": "lilka-agents/cd9d6e5a-3274-4182-a7f3-8b5e8beaf664/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "76b2ae20cb50056c02f2764acc4f39e8a788401a02d57956bdb53ddd0785350f",
+      "extensions": {},
+      "generation": 1,
+      "id": "dc56a0c1-be63-4c82-8282-67a4b8a57d15",
+      "kind": "agent",
+      "path": "lilka-agents/dc56a0c1-be63-4c82-8282-67a4b8a57d15/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "c8972d60eee924013b5d29c84953c93dd2820aff907bbf9bd4bf32a7a9a35fae",
+      "extensions": {},
+      "generation": 1,
+      "id": "e2a3cd26-ac9b-49dd-bf27-375490cb22c9",
+      "kind": "agent",
+      "path": "lilka-agents/e2a3cd26-ac9b-49dd-bf27-375490cb22c9/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "c7dfb3b6dbfbe85b1169c865621b0ab7aef6a2302ca819775bc431e1c43672f8",
+      "extensions": {},
+      "generation": 1,
+      "id": "eedb4708-2245-4550-9af8-250bfc211704",
+      "kind": "agent",
+      "path": "lilka-agents/eedb4708-2245-4550-9af8-250bfc211704/agent.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "extensions": {},
+      "generation": 1,
+      "id": "project-instructions",
+      "kind": "instructions",
+      "path": "agents.md"
+    },
+    {
+      "dbRevision": null,
+      "digest": "3c283042e5d918d60ddeb887d4b3af842fea558ac88dd2d542d56b13d040fd9c",
+      "extensions": {},
+      "generation": 1,
+      "id": "f9cd3ff9-fee2-4dcd-ac0f-ddda9f963132",
+      "kind": "skill",
+      "path": "skills/f9cd3ff9-fee2-4dcd-ac0f-ddda9f963132"
+    }
+  ],
+  "schemaVersion": 1,
+  "tombstones": [
+    {
+      "deletedAt": "2026-10-04T16:37:41.380Z",
+      "generation": 2,
+      "id": "tlc-spec-driven",
+      "kind": "skill",
+      "lastDigest": "623ebf925e931d0d5318dad7ec924c0c15f87cb6f5409b7decbb97deffdfbac2"
+    }
+  ]
+}

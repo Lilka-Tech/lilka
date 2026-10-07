@@ -1,0 +1,96 @@
+import { readSkillLearningConditions } from '@/server/lilka/skills/domain/services/skill-learning-package';
+
+export type SkillInstructionSource = {
+  id?: string;
+  name: string;
+  description: string;
+  files?: Array<{ path: string; content?: string | null }>;
+};
+
+function isSkillMarkdown(path: string): boolean {
+  return path.split(/[\\/]/).pop()?.toLowerCase() === 'skill.md';
+}
+
+function selectSkillMarkdown(skill: SkillInstructionSource): { path: string; content?: string | null } | undefined {
+  const candidates = (skill.files ?? []).filter((file) => isSkillMarkdown(file.path));
+  const root = candidates.find((file) => file.path.replaceAll('\\', '/').toLowerCase() === 'skill.md');
+  if (root) return root;
+  if (candidates.length > 1) throw new Error(`SKILL_ENTRYPOINT_AMBIGUOUS: ${skill.name}`);
+  return candidates[0];
+}
+
+export type DirectSkillInstructionBlock = {
+  source: `skill:${string}`;
+  content: string;
+};
+
+export type DirectSkillInstructionOptions = {
+  /**
+   * When false (default), the `SKILL.md` body is omitted and only the skill name/description are
+   * emitted. When true, the full `SKILL.md` instructions are injected. Gated per agent by
+   * `AgentEntity.injectSkillMarkdown`.
+   */
+  includeSkillMarkdown?: boolean;
+  taskText?: string;
+};
+
+export function buildDirectSkillInstructionBlocks(
+  skills: SkillInstructionSource[],
+  options: DirectSkillInstructionOptions = {},
+): DirectSkillInstructionBlock[] {
+  const includeSkillMarkdown = options.includeSkillMarkdown ?? false;
+  const task = (options.taskText ?? '').normalize('NFKC').toLocaleLowerCase();
+  const candidates = skills.map((skill) => ({
+    skill,
+    conditions: readSkillLearningConditions(skill.files ?? []),
+  }));
+  const applicable = candidates.filter(
+    ({ conditions }) =>
+      !conditions ||
+      (conditions.enabled &&
+        conditions.triggers.some((trigger) => task.includes(trigger.normalize('NFKC').toLocaleLowerCase())) &&
+        !conditions.excludes.some((exclude) => task.includes(exclude.normalize('NFKC').toLocaleLowerCase()))),
+  );
+  const sameDomain = (left: string, right: string) => left.normalize('NFKC').toLocaleLowerCase() === right.normalize('NFKC').toLocaleLowerCase();
+  const selected = applicable.filter(
+    ({ conditions }) =>
+      !conditions ||
+      !applicable.some(
+        (other) => other.conditions && sameDomain(other.conditions.domain, conditions.domain) && other.conditions.priority > conditions.priority,
+      ),
+  );
+  for (const value of selected) {
+    const conditions = value.conditions;
+    if (conditions && selected.some((other) => other !== value && other.conditions && sameDomain(other.conditions.domain, conditions.domain)))
+      throw new Error(`SKILL_PRECEDENCE_UNRESOLVED: ${conditions.domain}`);
+  }
+  return selected.map(({ skill, conditions }, index) => {
+    const skillMarkdown = includeSkillMarkdown || conditions ? selectSkillMarkdown(skill) : undefined;
+    const content = skillMarkdown?.content;
+    if (conditions && !content?.trim()) throw new Error(`SKILL_REQUIRED_UNAVAILABLE: ${skill.name}`);
+    const instructionBlock = content?.trim() ? `### SKILL.md\n${content}` : '';
+    return {
+      source: `skill:${skill.id ?? index}`,
+      content: [
+        `## ${skill.name}`,
+        skill.description,
+        conditions
+          ? `Selected and read before execution: domain=${conditions.domain}; priority=${conditions.priority}. Follow this procedure and its validation for this task.`
+          : 'Before domain work, select the applicable skill and read its SKILL.md using read_skill. Do not claim to have followed an unread procedure.',
+        instructionBlock,
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+    };
+  });
+}
+
+export function formatDirectSkillInstructions(skills: SkillInstructionSource[], options: DirectSkillInstructionOptions = {}): string {
+  if (!skills.length) return '';
+
+  const names = skills.map((skill) => skill.name).join(', ');
+
+  const blocks = buildDirectSkillInstructionBlocks(skills, options).map((block) => block.content);
+
+  return ['Skills disponíveis neste agente:', `As seguintes skills foram dadas diretamente a este agente: ${names}.`, ...blocks].join('\n\n');
+}

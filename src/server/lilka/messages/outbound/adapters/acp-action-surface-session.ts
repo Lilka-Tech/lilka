@@ -17,14 +17,13 @@ export class AcpActionSurfaceSession {
   constructor(
     private readonly runtime: ActionSurfaceRuntime,
     private readonly onTrace?: (event: ActionSurfaceTraceEvent) => void | Promise<void>,
-    private readonly maxSteps = 16,
   ) {}
   private async flushTrace(): Promise<void> {
     for (const event of this.runtime.trace.slice(this.traceCursor)) await this.onTrace?.(event);
     this.traceCursor = this.runtime.trace.length;
   }
   async tools(): Promise<AcpSurfaceTool[]> {
-    if (this.uncertain || (!this.pending && this.choices >= this.maxSteps)) return [];
+    if (this.uncertain) return [];
     if (this.pending)
       return [
         {
@@ -86,7 +85,6 @@ export class AcpActionSurfaceSession {
       ({ action, version } = this.pending);
       generated = args;
     } else {
-      if (this.choices >= this.maxSteps) throw new Error('ACTION_STEP_LIMIT');
       if (name !== 'choice' || Object.keys(args).some((key) => key !== 'choice') || typeof args.choice !== 'string') throw new Error('ACTION_CHOICE_REQUIRED');
       await this.tools();
       const selected = this.surface?.actions.find((action) => action.id === args.choice);

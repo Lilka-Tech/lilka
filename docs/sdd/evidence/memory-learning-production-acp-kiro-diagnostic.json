@@ -1,0 +1,57 @@
+{
+  "passed": false,
+  "rawOutput": "{\"category\":\"procedure\",\"causeStatus\":\"confirmed\",\"memoryScope\":\"project\",\"skillAction\":\"suggest-improvement\"}\n\nNow routing the task forward per the orchestration requirements.",
+  "providerChunks": [
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "text-delta"
+    },
+    {
+      "type": "tool-call"
+    },
+    {
+      "type": "finish",
+      "finishReason": "stop"
+    }
+  ],
+  "error": "SyntaxError",
+  "errorCode": "JSON Parse error: Unable to parse JSON string",
+  "configurationReader": "bun-sqlite-readonly",
+  "productionDispatcher": true,
+  "productionAcpAdapter": true
+}

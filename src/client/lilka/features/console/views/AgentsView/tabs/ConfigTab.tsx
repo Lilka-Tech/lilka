@@ -10,6 +10,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { resolveAgentCognitiveKind } from '@/client/lilka/utils/agent-cognitive-kind';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
@@ -67,6 +68,12 @@ const contextStrategyOptions = [
  */
 export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
+  const modelsQuery = trpc.modelRouter.queryModels.useQuery();
+  const cognitiveKind = resolveAgentCognitiveKind(
+    agent,
+    (modelsQuery.data ?? []).map((model) => ({ id: String(model.id), interactionKind: model.interactionKind as 'choice' | 'generative' | null | undefined })),
+  );
+  const showGenerationParameters = cognitiveKind === 'system1';
   const knowledgeLabsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery(
     { projectId: agent.scopeProjectId as never },
     { enabled: Boolean(agent.scopeProjectId) },
@@ -83,8 +90,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [knowledgeLabIds, setKnowledgeLabIds] = useState<string[]>(agent.knowledgeLabIds ?? []);
   const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
   const [injectSkillMarkdown, setInjectSkillMarkdown] = useState<boolean>(agent.injectSkillMarkdown ?? true);
-  const [injectProjectMemory, setInjectProjectMemory] = useState<boolean>(agent.injectProjectMemory ?? true);
-  const [injectUserMemory, setInjectUserMemory] = useState<boolean>(agent.injectUserMemory ?? true);
   const [injectKnowledgeContext, setInjectKnowledgeContext] = useState<boolean>(agent.injectKnowledgeContext ?? true);
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
@@ -98,8 +103,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
     setInjectSkillMarkdown(agent.injectSkillMarkdown ?? true);
-    setInjectProjectMemory(agent.injectProjectMemory ?? true);
-    setInjectUserMemory(agent.injectUserMemory ?? true);
     setInjectKnowledgeContext(agent.injectKnowledgeContext ?? true);
   }, [agent.id]);
 
@@ -206,24 +209,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             }}
           />
           <Toggle
-            on={injectProjectMemory}
-            label={uiText('console.inject.project.memory.555eee')}
-            helpText={uiText('console.inject.project.memory.help.666fff')}
-            onChange={(next) => {
-              setInjectProjectMemory(next);
-              updateField('injectProjectMemory', next as never);
-            }}
-          />
-          <Toggle
-            on={injectUserMemory}
-            label={uiText('console.inject.user.memory.777aaa')}
-            helpText={uiText('console.inject.user.memory.help.888bbb')}
-            onChange={(next) => {
-              setInjectUserMemory(next);
-              updateField('injectUserMemory', next as never);
-            }}
-          />
-          <Toggle
             on={injectKnowledgeContext}
             label={uiText('console.inject.knowledge.context.999ccc')}
             helpText={uiText('console.inject.knowledge.context.help.000ddd')}
@@ -276,44 +261,46 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </CollapsibleCard>
       )}
 
-      <CollapsibleCard defaultExpanded={false} title={uiText('console.parameters.405e9a')} subtitle={uiText('console.generation.controls.d7dd53')}>
-        <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginBottom: 8 }}>
-          {uiText('console.applies.only.when.the.active.backend.is.an.llm.f97fbf')}
-        </div>
-        <Slider
-          label={uiText('components.temperature.df1278')}
-          value={temperature}
-          max={1}
-          step={0.05}
-          help={uiText('components.higher.more.creative.fc68cd')}
-          onChange={(v) => {
-            setTemperature(v);
-            updateField('temperature', v);
-          }}
-        />
-        <Slider
-          label="Top P"
-          value={topP}
-          max={1}
-          step={0.01}
-          help="Nucleus sampling."
-          onChange={(v) => {
-            setTopP(v);
-            updateField('topP', v);
-          }}
-        />
-        <Slider
-          label={uiText('console.repetition.penalty.fc2ba2')}
-          value={frequencyPenalty}
-          min={-2}
-          max={2}
-          step={0.05}
-          onChange={(v) => {
-            setFrequencyPenalty(v);
-            updateField('frequencyPenalty', v);
-          }}
-        />
-      </CollapsibleCard>
+      {showGenerationParameters ? (
+        <CollapsibleCard defaultExpanded={false} title={uiText('console.parameters.405e9a')} subtitle={uiText('console.generation.controls.d7dd53')}>
+          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, marginBottom: 8 }}>
+            {uiText('console.applies.only.when.the.active.backend.is.an.llm.f97fbf')}
+          </div>
+          <Slider
+            label={uiText('components.temperature.df1278')}
+            value={temperature}
+            max={1}
+            step={0.05}
+            help={uiText('components.higher.more.creative.fc68cd')}
+            onChange={(v) => {
+              setTemperature(v);
+              updateField('temperature', v);
+            }}
+          />
+          <Slider
+            label="Top P"
+            value={topP}
+            max={1}
+            step={0.01}
+            help="Nucleus sampling."
+            onChange={(v) => {
+              setTopP(v);
+              updateField('topP', v);
+            }}
+          />
+          <Slider
+            label={uiText('console.repetition.penalty.fc2ba2')}
+            value={frequencyPenalty}
+            min={-2}
+            max={2}
+            step={0.05}
+            onChange={(v) => {
+              setFrequencyPenalty(v);
+              updateField('frequencyPenalty', v);
+            }}
+          />
+        </CollapsibleCard>
+      ) : null}
     </div>
   );
 }

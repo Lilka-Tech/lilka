@@ -11,5 +11,6 @@ export abstract class MemoryContextContract {
     projectId?: UUID | null;
     conversationId?: UUID | null;
     query: string;
+    retrieval?: boolean;
   }): Promise<MemoryContextBundle>;
 }

@@ -28,12 +28,15 @@ type MemoryInjectionPreviewProps = {
 
 export function MemoryInjectionPreview({ projectId, title = uiText('memories.preview.what.agents.receive.9ef607') }: MemoryInjectionPreviewProps) {
   const [expanded, setExpanded] = useState(false);
+  const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
+  const principal = settings.data?.activeAccountId ?? settings.data?.id;
   const contextQuery = trpc.memoryRouter.buildMemoryContext.useQuery(
     {
       projectId: projectId ?? null,
       query: '',
+      expectedPrincipal: principal,
     },
-    { enabled: expanded, staleTime: 30_000 },
+    { enabled: expanded && Boolean(principal), staleTime: 30_000 },
   );
 
   const context = contextQuery.data?.context?.trim() ?? '';
@@ -61,7 +64,7 @@ export function MemoryInjectionPreview({ projectId, title = uiText('memories.pre
       )}
       {expanded && context && (
         <>
-          <div style={memoryLabelStyle}>{uiText('components.ai.memory.80fc0c')}</div>
+          <div style={memoryLabelStyle}>{uiText('memory.native.principal')}</div>
           <pre style={previewStyle}>{context}</pre>
         </>
       )}

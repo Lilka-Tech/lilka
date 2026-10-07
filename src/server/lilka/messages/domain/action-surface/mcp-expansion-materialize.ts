@@ -1,18 +1,32 @@
+import type {
+  McpActionSurfaceExpansion,
+  McpExpansionActionBinding,
+  McpExpansionMaterializeTemplate,
+} from '@/server/lilka/mcps/domain/schemas/mcp-action-surface-expansion.schema';
 import type { ActionCandidate } from '@/server/shared/types/action-surface';
-import type { McpActionSurfaceExpansion, McpExpansionActionBinding, McpExpansionMaterializeTemplate } from '@/server/lilka/mcps/domain/schemas/mcp-action-surface-expansion.schema';
 import { readPolicy } from './action-provider';
 
 const ITEM_PLACEHOLDER = /^\{item(?:\.([a-zA-Z0-9_.]+))?\}$/;
 
-export function extractExpansionItems(data: unknown, itemsPath: string): unknown[] {
-  if (itemsPath === '$') return Array.isArray(data) ? data : [];
-  const segments =
-    itemsPath.startsWith('$.') ? itemsPath.slice(2).split('.').filter(Boolean) : itemsPath.startsWith('$') ? [] : [itemsPath];
+function pathSegments(path: string): string[] {
+  if (path === '$') return [];
+  if (path.startsWith('$.')) return path.slice(2).split('.').filter(Boolean);
+  if (path.startsWith('$')) return [];
+  return [path];
+}
+
+export function readJsonPath(data: unknown, path: string): unknown {
   let current: unknown = data;
-  for (const segment of segments) {
-    if (current == null || typeof current !== 'object') return [];
+  for (const segment of pathSegments(path)) {
+    if (current == null || typeof current !== 'object') return undefined;
     current = (current as Record<string, unknown>)[segment];
   }
+  return current;
+}
+
+export function extractExpansionItems(data: unknown, itemsPath: string): unknown[] {
+  if (itemsPath === '$') return Array.isArray(data) ? data : [];
+  const current = readJsonPath(data, itemsPath.startsWith('$') ? itemsPath : `$.${itemsPath}`);
   return Array.isArray(current) ? current : [];
 }
 
@@ -55,13 +69,15 @@ export function materializeExpansionActions(input: {
   const candidates: ActionCandidate[] = [];
   for (const [index, item] of input.items.entries()) {
     for (const binding of bindings) {
+      const itemTemplate = binding.materialize ?? template;
       candidates.push({
         id: `${input.providerId}:item:${index}:${binding.actionId}`,
         providerId: input.providerId,
-        label: String(interpolateExpansionTemplate(template.label, item)),
-        description: String(interpolateExpansionTemplate(template.description, item)),
+        choiceKind: 'effect',
+        label: String(interpolateExpansionTemplate(itemTemplate.label, item)),
+        description: String(interpolateExpansionTemplate(itemTemplate.description, item)),
         toolName: binding.executeTool,
-        fixedArgs: interpolateExpansionTemplate(template.fixedArgs, item) as Record<string, unknown>,
+        fixedArgs: interpolateExpansionTemplate(itemTemplate.fixedArgs, item) as Record<string, unknown>,
         generatedFields: {},
         policy: readPolicy,
       });

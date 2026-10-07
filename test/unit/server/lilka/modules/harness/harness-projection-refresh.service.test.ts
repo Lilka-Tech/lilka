@@ -15,17 +15,26 @@ import { createPinoLoggerMock } from '../../../../../utils/logger.mock';
 describe('HarnessProjectionRefreshService', () => {
   it('does not queue another projection when a poll overlaps an in-flight refresh', async () => {
     let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     let entered!: () => void;
-    const started = new Promise<void>((resolve) => { entered = resolve; });
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
     const findAll = mock(async () => {
       entered();
       await held;
       return [];
     });
     const service = new HarnessProjectionRefreshService(
-      { findAll } as never, {} as never, {} as never, {} as never, {} as never,
-      { subscribers: [] } as never, createPinoLoggerMock() as never,
+      { findAll } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { subscribers: [] } as never,
+      createPinoLoggerMock() as never,
     );
     const first = service.refresh();
     await started;
@@ -492,15 +501,22 @@ describe('HarnessProjectionRefreshService', () => {
   });
   it('does not schedule another refresh for writes imported by the projection itself', () => {
     const service = new HarnessProjectionRefreshService(
-      {} as never, {} as never, {} as never, {} as never, {} as never,
-      { subscribers: [] } as never, createPinoLoggerMock() as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { subscribers: [] } as never,
+      createPinoLoggerMock() as never,
     );
     const internal = service as unknown as {
       projectionContext: { run<T>(value: boolean, callback: () => T): T };
       captureMutation(event: unknown): void;
       dirtyProjects: Set<string>;
     };
-    internal.projectionContext.run(true, () => internal.captureMutation({ metadata: { tableName: 'agent_entity' }, entity: { projectId: 'imported-project' } }));
+    internal.projectionContext.run(true, () =>
+      internal.captureMutation({ metadata: { tableName: 'agent_entity' }, entity: { projectId: 'imported-project' } }),
+    );
     expect([...internal.dirtyProjects]).toEqual([]);
     service.onApplicationShutdown();
   });

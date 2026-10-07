@@ -42,8 +42,7 @@ describe('AgencyVersionRepository', () => {
     const classRepository = {
       findOne: classRepositoryFindOne,
       manager: {
-        connection: {},
-        transaction: mock(async (callback: (transactionManager: typeof manager) => unknown) => callback(manager)),
+        connection: { transaction: mock(async (callback: (transactionManager: typeof manager) => unknown) => callback(manager)) },
       },
     };
 

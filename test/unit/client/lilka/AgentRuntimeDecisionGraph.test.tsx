@@ -61,10 +61,7 @@ mock.module('@/client/lilka/service', () => ({
 }));
 mock.module('@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix', () => ({ AgentRuntimeMatrix: () => null }));
 
-async function mount(
-  test: (root: HTMLDivElement, browser: Window, refreshGeneration: (generationModelId: string | null) => Promise<void>) => Promise<void>,
-  model = true,
-) {
+async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<void>, model = true) {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -95,27 +92,11 @@ async function mount(
             } as never
           }
           projectId="project-1"
+          embedded
         />,
       ),
     );
-    const refreshGeneration = async (generationModelId: string | null) => {
-      await act(async () =>
-        app.render(
-          <AgentRuntimeSection
-            agent={
-              {
-                id: 'agent-1',
-                model: model ? { id: 'choice-model' } : null,
-                executionSequence: model ? [{ type: 'model', id: 'choice-model' }] : [],
-                generationModelId,
-              } as never
-            }
-            projectId="project-1"
-          />,
-        ),
-      );
-    };
-    await test(root, browser, refreshGeneration);
+    await test(root, browser);
   } finally {
     await act(async () => app.unmount());
     root.remove();
@@ -182,8 +163,6 @@ it('lists only generative models in System 2', async () =>
     expect(names).toContain('Text model');
     expect(names).toContain('jev-1.13-free');
     expect(names).not.toContain('Laya typed');
-    // System 2 is not System 1, so no embedded Decision editor.
-    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
   }, false));
 
 it('cannot add a fallback of a different type than the primary', async () =>
@@ -195,33 +174,6 @@ it('cannot add a fallback of a different type than the primary', async () =>
     expect(names).not.toContain('jev-1.13-free');
   }));
 
-it('embeds the single-Decision editor when the model is System 1 and persists decisionGraph edits', async () =>
-  mount(async (root, browser) => {
-    const section = root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`);
-    expect(section).not.toBeNull();
-    expect(root.querySelector(`[aria-label="${uiText('decisionFlow.diagram')}"]`)).not.toBeNull();
-    expect(root.querySelector(`[role="toolbar"][aria-label="${uiText('decisionFlow.addStep')}"]`)).toBeNull();
-    expect(root.querySelector(`[aria-label="${uiText('decisionFlow.problemsLabel')}"]`)).toBeNull();
-    const prompt = root.querySelector<HTMLTextAreaElement>(`[aria-label="${uiText('decisionFlow.decisionQuestionPrompt')}"]`)!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(browser.HTMLTextAreaElement.prototype, 'value')?.set?.call(prompt, 'Updated prompt');
-      prompt.dispatchEvent(new browser.Event('input', { bubbles: true }));
-      prompt.dispatchEvent(new browser.Event('change', { bubbles: true }));
-    });
-    expect(writes.at(-1)).toMatchObject({ id: 'agent-1' });
-    expect(writes.at(-1)?.decisionGraph).toBeDefined();
-  }));
-
-it('shows the Questions & Decision section only for System 1', async () =>
-  mount(async (root, browser) => {
-    // Starts on System 1 (choice-model primary) → section present.
-    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).not.toBeNull();
-    // Switching to System 2 drops the incompatible choice sequence and hides the section.
-    await select(root, browser, uiText('agentRuntime.selector.executionType'), 'system2');
-    expect(writes.at(-1)).toMatchObject({ executionSequence: [] });
-    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
-  }));
-
 it('permits switching a model Agent to ACP', async () =>
   mount(async (root, browser) => {
     await select(root, browser, uiText('agentRuntime.selector.executionType'), 'system2');
@@ -230,9 +182,7 @@ it('permits switching a model Agent to ACP', async () =>
     expect(writes.at(-1)).toMatchObject({
       executionSequence: [{ type: 'acp', id: 'acp-provider' }],
     });
-    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)).toBeNull();
-    // ACP is not System 1 → no embedded Decision editor.
-    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
+    expect(root.textContent).toContain(uiText('agentRuntime.selector.acpFallbackLabel'));
   }));
 
 it('lets the user add a primary model and an ordered fallback of the same type', async () =>
@@ -257,35 +207,9 @@ it('describes the selected model backend without claiming typed decisions', asyn
     await pickModel(root, 'jev-1.13-free');
     expect(root.textContent).toContain('jev-1.13-free');
     expect(root.textContent).not.toContain('interface tipada de decisão');
-    // jev-1.13-free is generative (no interactionKind) → not System 1, no embedded Decision editor.
-    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
   }, false));
 
 it('does not render the effective-configuration status text', async () =>
   mount(async (root) => {
     expect(root.textContent).not.toContain('Configuração efetiva carregada');
-  }));
-
-it('configures a separate optional generative model while preserving the System 1 choice engine', async () =>
-  mount(async (root, browser) => {
-    expect(root.textContent).toContain('choice actions only');
-    const generator = root.querySelector('[aria-label="Default generation model"]') as HTMLSelectElement;
-    expect([...generator.options].map((option) => option.value)).not.toContain('choice-model');
-    await select(root, browser, 'Default generation model', 'text-model');
-    expect(writes.at(-1)).toEqual({ id: 'agent-1', generationModelId: 'text-model' });
-    expect(root.textContent).toContain('delegated generate fields');
-    expect(root.textContent).toContain('delegated to the configured System 2');
-    await select(root, browser, 'Default generation model', '');
-    expect(writes.at(-1)).toEqual({ id: 'agent-1', generationModelId: null });
-    expect(root.textContent).toContain('choice actions only');
-  }));
-
-it('refreshes the generator availability when the saved reference changes on the same Agent', async () =>
-  mount(async (root, _browser, refreshGeneration) => {
-    await refreshGeneration('text-model');
-    expect((root.querySelector('[aria-label="Default generation model"]') as HTMLSelectElement).value).toBe('text-model');
-    expect(root.textContent).toContain('delegated generate fields');
-    await refreshGeneration(null);
-    expect((root.querySelector('[aria-label="Default generation model"]') as HTMLSelectElement).value).toBe('');
-    expect(root.textContent).toContain('choice actions only');
   }));

@@ -17,9 +17,9 @@ export type SurfaceSystemTwoPort = {
 export async function* runSurfaceSystemTwo(
   runtime: ActionSurfaceRuntime,
   port: SurfaceSystemTwoPort,
-  maxSteps: number,
-  signal?: AbortSignal,
+  options: { maxSteps?: number; signal?: AbortSignal } = {},
 ): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+  const { maxSteps, signal } = options;
   const parts: MessageStreamChunk[] = [];
   const results: unknown[] = [];
   let text = '';
@@ -34,7 +34,7 @@ export async function* runSurfaceSystemTwo(
     if (part.type === 'text-delta') text += part.text;
     return part;
   };
-  for (let step = 0; step < maxSteps; step++) {
+  for (let step = 0; maxSteps === undefined || step < maxSteps; step++) {
     if (signal?.aborted) {
       finishReason = 'cancelled';
       break;

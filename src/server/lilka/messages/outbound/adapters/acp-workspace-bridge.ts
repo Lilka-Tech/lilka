@@ -44,10 +44,10 @@ export class AcpWorkspaceBridge {
   private readonly token = randomUUID();
   private server: Server | null = null;
   private readonly filteredTools: WorkspaceToolSchema[];
-  private readonly resolveLiveTools?: () => Promise<DomainToolSet>;
+  private readonly resolveLiveTools?: (context: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null }) => Promise<DomainToolSet>;
   private readonly availableCount: number;
   private readonly initialToolNames?: string[];
-  private executionContext: { taskId?: string; conversationId?: string } = {};
+  private executionContext: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null } = {};
 
   constructor(
     private readonly permittedToolNames: string[],
@@ -68,7 +68,7 @@ export class AcpWorkspaceBridge {
       workspaceRoot?: string;
       objective?: string;
       config?: Partial<ActionSurfaceConfig> | null;
-      resolveTools?: () => Promise<DomainToolSet>;
+      resolveTools?: (context: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null }) => Promise<DomainToolSet>;
       availableCount?: number;
       initialToolNames?: string[];
       attachedSkills?: AttachedSkillMetadata[];
@@ -85,7 +85,7 @@ export class AcpWorkspaceBridge {
 
   private async directTools(): Promise<WorkspaceToolSchema[]> {
     if (!this.resolveLiveTools) return this.filteredTools;
-    const tools = await this.resolveLiveTools();
+    const tools = await this.resolveLiveTools({ ...this.executionContext });
     return Object.entries(tools).map(([name, tool]) => ({
       name,
       description: tool.description ?? name,
@@ -106,7 +106,7 @@ export class AcpWorkspaceBridge {
     return this.toolAfterPlan?.transforms ?? [];
   }
 
-  setExecutionContext(context: { taskId?: string; conversationId?: string }): void {
+  setExecutionContext(context: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null }): void {
     this.executionContext = { ...context };
   }
 
@@ -178,12 +178,17 @@ export class AcpWorkspaceBridge {
       };
       const toolName = parsed.name;
 
+      // Execution identity belongs to the captured server context. Reject it
+      // before either the direct dispatcher or a live SDK tool sees input.
+      if (Object.keys(parsed.arguments ?? {}).some((key) => key.startsWith('__active'))) throw new Error('Caller-owned execution context is forbidden');
+
       if (typeof toolName !== 'string' || !toolName.trim()) {
         this.respond(response, 400, { error: 'Tool name is required' });
         return;
       }
 
-      const tools = this.resolveLiveTools ? await this.resolveLiveTools() : undefined;
+      const executionContext = { ...this.executionContext };
+      const tools = this.resolveLiveTools ? await this.resolveLiveTools(executionContext) : undefined;
       if (tools ? !tools[toolName] : !this.filteredTools.some((tool) => tool.name === toolName)) throw new Error(`Tool "${toolName}" is not authorized`);
       const schema = (await this.directTools()).find((tool) => tool.name === toolName)?.inputSchema;
       if (schema && !new Ajv({ strict: false, validateFormats: false }).validate(schema, parsed.arguments ?? {})) throw new Error('Invalid tool arguments');
@@ -200,7 +205,7 @@ export class AcpWorkspaceBridge {
         } finally {
           this.onToolExecuteEnd?.();
         }
-      } else result = await this.executePermittedTool(toolName, this.scopedArguments(parsed.arguments ?? {}));
+      } else result = await this.executePermittedTool(toolName, this.scopedArguments(parsed.arguments ?? {}, executionContext));
       this.respond(response, 200, { result });
     } catch (error) {
       this.respond(response, 400, {
@@ -209,9 +214,11 @@ export class AcpWorkspaceBridge {
     }
   }
 
-  private scopedArguments(input: Record<string, unknown>): Record<string, unknown> {
+  private scopedArguments(input: Record<string, unknown>, context = this.executionContext): Record<string, unknown> {
     // Project ownership is authoritative server context, never ACP input.
     const args = { ...input };
+    delete args.__activeMemoryPrincipal;
+    args.__activeMemoryPrincipal = context.memoryPrincipal ?? null;
     delete args.__activeProjectId;
     delete args.__activeTaskId;
     delete args.__activeConversationId;
@@ -220,8 +227,8 @@ export class AcpWorkspaceBridge {
     if (this.activeProjectId) args.__activeProjectId = this.activeProjectId;
     if (this.activeAgentId) args.__activeAgentId = this.activeAgentId;
     if (this.generationRunId) args.__generationRunId = this.generationRunId;
-    if (this.executionContext.taskId) args.__activeTaskId = this.executionContext.taskId;
-    if (this.executionContext.conversationId) args.__activeConversationId = this.executionContext.conversationId;
+    if (context.taskId) args.__activeTaskId = context.taskId;
+    if (context.conversationId) args.__activeConversationId = context.conversationId;
     return args;
   }
 
@@ -273,8 +280,9 @@ export class AcpWorkspaceBridge {
       __activeProjectId: this.activeProjectId,
       __activeAgentId: this.activeAgentId,
       __generationRunId: this.generationRunId,
-      __activeTaskId: this.executionContext.taskId,
-      __activeConversationId: this.executionContext.conversationId,
+      __activeMemoryPrincipal: args.__activeMemoryPrincipal ?? null,
+      __activeTaskId: args.__activeTaskId,
+      __activeConversationId: args.__activeConversationId,
     };
     this.onToolExecute?.(event.toolName, patchedArgs);
     const result = await this.executeTool(event.toolName, patchedArgs);

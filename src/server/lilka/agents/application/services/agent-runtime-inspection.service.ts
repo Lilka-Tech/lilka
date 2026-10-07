@@ -138,7 +138,7 @@ export class AgentRuntimeInspector {
     return RuntimeInspectionSchema.parse({
       controller: 'generative',
       actionSurface: {
-        ...ActionSurfaceConfigSchema.parse(input.agent.actionSurface ?? {}),
+        ...ActionSurfaceConfigSchema.parse(input.agent.actionSurface ?? { providerTimeoutMs: 10_000 }),
         discovery: 'required',
         decision: 'choice',
         generation: primary?.interactionKind === 'choice' ? (input.agent.generationModel ? 'delegated_after_choice' : 'unavailable') : 'after_choice',

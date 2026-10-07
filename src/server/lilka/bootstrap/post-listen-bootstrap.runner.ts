@@ -1,10 +1,8 @@
 import { Injectable, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { VideoEditingAgencySeed } from '../agencies/outbound/seed/video-editing-agency.seed';
 import { AgentTopologyRemovalMigrationSeed } from '../agents/outbound/seed/agent-topology-removal-migration.seed';
-import { AgentSeed } from '../agents/outbound/seed/agents.seed';
 import { ExecutionSequenceMigrationSeed } from '../agents/outbound/seed/execution-sequence-migration.seed';
-import { VideoEditorAgentSeed } from '../agents/outbound/seed/video-editor-agent.seed';
+import { LilkagentProjectsMigrationSeed } from '../agents/outbound/seed/lilkagent-projects-migration.seed';
 import { AppearanceIconSeed } from '../appearance-icons/outbound/seed/appearance-icon.seed';
 import { AppearanceThemeSeed } from '../appearance-themes/outbound/seed/appearance-theme.seed';
 import { ExecutionJournalMigrationSeed } from '../execution-traces/outbound/seed/execution-journal-migration.seed';
@@ -60,9 +58,7 @@ const POST_LISTEN_STEPS: Array<{ name: string; token: Type<unknown> }> = [
   { name: 'modelPreference', token: ModelPreferenceSeed },
   { name: 'appearanceTheme', token: AppearanceThemeSeed },
   { name: 'appearanceIcon', token: AppearanceIconSeed },
-  { name: 'agentSeed', token: AgentSeed },
-  { name: 'videoEditorAgent', token: VideoEditorAgentSeed },
-  { name: 'videoEditingAgency', token: VideoEditingAgencySeed },
+  { name: 'lilkagentProjectsMigration', token: LilkagentProjectsMigrationSeed },
   { name: 'memoryStoreLifecycle', token: MemoryStoreLifecycleService },
   { name: 'historyCaptureCredential', token: HistoryCaptureCredentialService },
   { name: 'historyRetention', token: HistoryRetentionService },

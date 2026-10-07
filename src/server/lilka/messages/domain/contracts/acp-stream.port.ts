@@ -88,6 +88,15 @@ export type OpenAcpConnectionParams = {
 };
 
 export type AcpGenerateStreamParams = {
+  isolatedEvaluation?: boolean;
+  structuredPublication?: {
+    name: string;
+    inputSchema: Record<string, unknown>;
+    publish: (value: unknown) => Promise<void> | void;
+    reject?: (error: string) => void;
+  };
+
+  memoryPrincipal?: string | null;
   agent: AgentEntity;
   engine?: { kind: 'acp' | 'model'; id: string };
   traceId?: string;
@@ -132,7 +141,12 @@ export type AcpGenerateStreamParams = {
  * Port for ACP stream operations. Concrete adapters live in outbound.
  */
 export abstract class AcpStreamPort {
-  abstract discoverOptions(params: { acpCommand: string; acpArgs?: string | null; acpEnv?: string | null }): Promise<AcpDiscoveryResult>;
+  abstract discoverOptions(params: {
+    acpCommand: string;
+    acpArgs?: string | null;
+    acpEnv?: string | null;
+    authenticationTimeoutMs?: number;
+  }): Promise<AcpDiscoveryResult>;
   abstract openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnectionHandle>;
   abstract closeConnection(connection: AcpLiveConnectionHandle, options?: { closeSession?: boolean; killProcess?: boolean }): Promise<void>;
   abstract toDiscoveryResult(connection: AcpLiveConnectionHandle): AcpDiscoveryResult;

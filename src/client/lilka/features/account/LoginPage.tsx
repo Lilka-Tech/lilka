@@ -34,7 +34,7 @@ export function LoginPage() {
   const { isAuthenticated, isAuthEnabled, completeGoogleLogin, mockLogin } = useAuth();
   const [mockValues, setMockValues] = useState({ name: 'Caleul', email: 'caleul@lilka.local', password: 'demo1234' });
   const [error, setError] = useState<string | null>(null);
-  const [postLoginPath] = useState(() => consumeLoginReturnPath() ?? '/chat');
+  const [postLoginPath] = useState(() => consumeLoginReturnPath() ?? '/projects');
 
   if (isAuthenticated) {
     return <Navigate to={postLoginPath} replace />;
