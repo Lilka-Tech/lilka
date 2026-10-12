@@ -27,8 +27,19 @@ Orquestra **geração de conversas** — streaming de respostas de agentes (LLM 
 | `updateMessage` | Mutation | Edita mensagem persistida |
 | `queryHasGithubPrCapability` | Query | Verifica capability de PR GitHub |
 | `subscribeTaskMessageStream` | Subscription | Stream de mensagens em tasks |
+| `submitA2uiAction` | Mutation | Autoriza e processa ações de UI gerada (protocolo A2UI) |
 
 No client: `trpc.messageRouter.*` — fluxo de chat = `startConversationGeneration` (mutation) + `subscribeConversationGeneration` (subscription).
+
+### Generative UI (A2UI v0.9)
+
+Agentes com `generativeUiEnabled` recebem instruções para emitir mensagens A2UI em blocos Markdown ` ```a2ui-jsonl `. O runtime:
+
+1. Faz streaming de `text-delta` (Markdown visível) e `a2ui-message` (JSON validado com `@a2ui/web_core`) em paralelo.
+2. Persiste ambos em `streamParts` para replay offline.
+3. O cliente renderiza superfícies com `@a2ui/react/v0_9` e encaminha ações interativas via `submitA2uiAction` (autorização de tools/`userMessage`).
+
+Isto não altera o mecanismo System 1 `choice` nem exige tool dedicada — o modelo inclui JSONL na resposta textual.
 
 ## 4. Fluxos de execução
 

@@ -104,6 +104,10 @@ export class AgentEntity {
   @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
   injectSkillMarkdown!: boolean;
 
+  /** When true, the runtime instructs the model it may emit A2UI v0.9 JSONL in assistant replies. */
+  @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
+  generativeUiEnabled!: boolean;
+
   /**
    * When true (default), automatic Knowledge context retrieval (hybrid semantic search) runs for
    * this agent when it has active Knowledge Lab bindings (workspace knowledge tools are unaffected).

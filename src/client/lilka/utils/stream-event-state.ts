@@ -62,7 +62,8 @@ export type StreamUiPart =
   | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }
   | { type: 'reasoning'; text: string; isActive?: boolean; agentName?: string | null; stepName?: string | null }
   | { type: 'tool-call'; toolCall: StreamUiToolCall; agentName?: string | null; stepName?: string | null }
-  | { type: 'activity'; activity: StreamUiActivity; agentName?: string | null; stepName?: string | null };
+  | { type: 'activity'; activity: StreamUiActivity; agentName?: string | null; stepName?: string | null }
+  | { type: 'a2ui'; messages: Record<string, unknown>[]; errors: string[] };
 
 export interface StreamUiState {
   text: string;
@@ -105,6 +106,8 @@ export type ParsedStreamUiEvent =
   | { type: 'cognitive-operation'; activity: CognitiveOperationActivity; rawEvent: Record<string, unknown> }
   | { type: 'subagent'; rawEvent: Record<string, unknown> }
   | { type: 'finish'; usage?: StreamUiState['usage']; rawEvent: Record<string, unknown> }
+  | { type: 'a2ui-message'; message: Record<string, unknown>; rawEvent: Record<string, unknown> }
+  | { type: 'a2ui-error'; code: string; rawEvent: Record<string, unknown> }
   | { type: 'error'; message: string; rawEvent: Record<string, unknown> };
 
 export function createStreamUiState(): StreamUiState {
@@ -192,8 +195,33 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
     return { type: 'subagent', rawEvent: event };
   }
   if (type === 'finish') return { type, usage: event.totalUsage as StreamUiState['usage'], rawEvent: event };
+  if (type === 'a2ui-message' && event.message && typeof event.message === 'object') {
+    return { type: 'a2ui-message', message: event.message as Record<string, unknown>, rawEvent: event };
+  }
+  if (type === 'a2ui-error' && typeof event.code === 'string') {
+    return { type: 'a2ui-error', code: event.code, rawEvent: event };
+  }
   if (type === 'error') return { type, message: extractStreamEventErrorMessage(event.error ?? event), rawEvent: event };
   return null;
+}
+
+function appendA2uiMessage(state: StreamUiState, message: Record<string, unknown>): void {
+  const last = state.parts.at(-1);
+  if (last?.type === 'a2ui') {
+    last.messages.push(message);
+  } else {
+    state.parts.push({ type: 'a2ui', messages: [message], errors: [] });
+  }
+  state.currentTextPart = null;
+}
+
+function appendA2uiError(state: StreamUiState, code: string): void {
+  const last = state.parts.at(-1);
+  if (last?.type === 'a2ui') {
+    last.errors.push(code);
+  } else {
+    state.parts.push({ type: 'a2ui', messages: [], errors: [code] });
+  }
 }
 
 export function reduceStreamTextDelta(state: StreamUiState, text: string, rawEvent?: Record<string, unknown>): StreamUiState {
@@ -229,6 +257,16 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
   const event = parsed.rawEvent;
 
   if (parsed.type === 'text-delta') return reduceStreamTextDelta(state, parsed.text, event);
+
+  if (parsed.type === 'a2ui-message') {
+    appendA2uiMessage(state, parsed.message);
+    return state;
+  }
+
+  if (parsed.type === 'a2ui-error') {
+    appendA2uiError(state, parsed.code);
+    return state;
+  }
 
   if (parsed.type === 'reasoning-start') {
     closeReasoningPart(state);

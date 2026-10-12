@@ -139,6 +139,7 @@ export class PortableConfigurationProjectionService {
           toolUseMode: agent.toolUseMode,
           toolExecutionMode: agent.toolExecutionMode,
           injectSkillMarkdown: agent.injectSkillMarkdown,
+          generativeUiEnabled: agent.generativeUiEnabled,
           injectKnowledgeContext: agent.injectKnowledgeContext,
           injectProjectMemory: agent.injectProjectMemory,
           injectUserMemory: agent.injectUserMemory,

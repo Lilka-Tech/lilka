@@ -268,7 +268,9 @@ export type AssistantDomainStreamChunk =
       reason?: string;
       hadToolActivity?: boolean;
       continuationPartsCount?: number;
-    };
+    }
+  | { type: 'a2ui-message'; message: Record<string, unknown>; lineIndex?: number }
+  | { type: 'a2ui-error'; code: string; details?: string; rawLine?: string };
 
 export type GenerationInterruptionCode = 'stream_idle_timeout' | 'provider_connection_lost' | 'runtime_restart' | 'fallback_exhausted' | 'internal_error';
 

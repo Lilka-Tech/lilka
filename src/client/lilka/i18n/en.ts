@@ -774,6 +774,11 @@ export const en: Record<string, Message> = {
 
   'console.context.injection.a1b2c3': 'Context injection',
   'console.control.what.this.agent.injects.into.its.context.d4e5f6': 'Choose what this agent injects into its context. Both are off by default.',
+  'console.generativeUi.enabled': 'Generative UI (A2UI)',
+  'console.generativeUi.enabledHelp':
+    'When enabled, the agent is instructed it may emit A2UI v0.9 JSONL inside ```a2ui-jsonl fences alongside Markdown. Rendering uses the official @a2ui/react catalog; actions are authorized on the server.',
+  'chat.a2ui.surfaceRegion': 'Agent-generated interface',
+  'chat.a2ui.building': 'Building interface…',
   'console.inject.skill.markdown.111aaa': 'Inject SKILL.md directly',
   'console.inject.skill.markdown.help.222bbb':
     'When on, the full SKILL.md instructions of each directly-attached skill are injected into the system context. When off, only the skill name and description are shown.',

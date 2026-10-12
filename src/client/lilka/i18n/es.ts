@@ -4749,6 +4749,11 @@ export const es: Record<string, Message> = {
   'metrics.cost.help': 'Costo reportado o calculado a partir de los precios conocidos del proveedor; nunca se deduce a partir del tiempo.',
   'console.context.injection.a1b2c3': 'Inyección de contexto',
   'console.control.what.this.agent.injects.into.its.context.d4e5f6': 'Elija lo que este agente inyecta en su contexto. Ambos están desactivados por defecto.',
+  'console.generativeUi.enabled': 'UI generativa (A2UI)',
+  'console.generativeUi.enabledHelp':
+    'Cuando está activo, el agente recibe instrucciones para emitir JSONL A2UI v0.9 dentro de bloques ```a2ui-jsonl junto con Markdown. El renderizado usa el catálogo oficial @a2ui/react; las acciones se autorizan en el servidor.',
+  'chat.a2ui.surfaceRegion': 'Interfaz generada por el agente',
+  'chat.a2ui.building': 'Construyendo interfaz…',
   'console.inject.skill.markdown.111aaa': 'Inyectar directamente SKILL.md',
   'console.inject.skill.markdown.help.222bbb':
     'Cuando está activado, inyecta el contenido completo del SKILL.md de cada habilidad directamente adherida en el contexto del sistema. Cuando está desactivado, solo se muestra el nombre y la descripción de la habilidad.',

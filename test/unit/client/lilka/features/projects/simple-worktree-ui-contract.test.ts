@@ -23,7 +23,7 @@ describe('simple worktree UI contract', () => {
     const titlebar = read('src/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar.tsx');
     expect(work).not.toContain('id: "changes"');
     expect(work).toContain('<WorkspaceChangesView');
-    expect(work).toContain('const changesVisible = !codeSidebarHidden && !isHomeProject && hasGitRepositories');
+    expect(work).toContain('const changesVisible = !codeSidebarHidden && showChangesOption');
     expect(work).toContain('const filesVisible = !codeSidebarHidden && !changesVisible');
     expectLabel(reviewWorkspace, 'Workspace review');
     expect(reviewWorkspace).toContain('<ReviewPanelViewToggle');
@@ -46,13 +46,15 @@ describe('simple worktree UI contract', () => {
     expect(reviewWorkspace).not.toContain('refetchInterval: 15_000');
     expect(reviewWorkspace).toContain('filesystemWatcherRouter.subscribeFolderChanges.useSubscription');
     expectLabel(titlebar, 'Show files and terminals');
+    expect(titlebar).toContain('ProjectWorktreeSwitcher');
+    expect(titlebar).toContain('projectHasGitWorkspace');
     expect(titlebar).toContain('toggleCodeSidebarHidden');
     expect(work).toContain('{changesVisible ?');
     expect(work).not.toContain('setCodeSidebarHidden(true)');
     expect(work).toContain('filesVisible ?');
     expect(work).toContain('<WorkspaceFilesPanel');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('<ReviewPanelViewToggle');
-    expect(work).toContain('showChangesOption={hasGitRepositories && !isHomeProject}');
+    expect(work).toContain('showChangesOption={showChangesOption}');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('resolveCodeExplorerRoot');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('resolveCodeExplorerRoot');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('hideExplorerTab');

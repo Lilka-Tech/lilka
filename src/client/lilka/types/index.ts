@@ -53,6 +53,7 @@ export type MessagePart =
   | { type: 'reasoning'; text: string; isActive: boolean }
   | { type: 'tool-call'; toolCall: ToolCallState }
   | { type: 'text'; text: string }
+  | { type: 'a2ui'; messages: Record<string, unknown>[]; errors: string[] }
   | {
       type: 'activity';
       activity:

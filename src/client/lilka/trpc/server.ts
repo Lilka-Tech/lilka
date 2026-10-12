@@ -50,7 +50,7 @@ import { HistoryDeletionIdSchema, HistoryDeletionListSchema, HistoryDeletionPage
 import { ConfigureHistorySchema, HistoryJournalInputSchema, HistoryJournalOutputSchema, HistoryOverviewSchema, HistoryOverviewTargetSchema, HistorySourceIdSchema, HistoryStorageInputSchema, HistoryStorageUsageSchema, HistoryTargetSchema, ReadHistoryResponseSchema, ReauthorizeHistoryBatchSchema, RunHistoryResponseSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/history.dto";
 import { EngineCandidateResolveSchema, EngineCandidateSchema, EngineCandidatesInputSchema, EngineCandidatesSchema, EngineConfigurationUpdateSchema, EngineCreateDraftSchema, EngineDomainInputSchema, EngineDomainSchema, EngineDraftIdSchema, EngineDraftSchema, EngineEffectiveSchema, EngineEvaluationSchema, EngineMigrationInputSchema, EngineMigrationPreviewSchema, EngineProjectionResolveSchema, EngineProjectionStatusSchema, EngineRevisionSchema, EngineRollbackSchema, EngineTargetSchema, EngineUpdateDraftSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory-engine.dto";
 import { BuildMemoryContextResponseSchema, BuildMemoryContextSchema, NativeMemoryConflictSchema, NativeMemoryDeleteSchema, NativeMemoryInjectionResponseSchema, NativeMemoryInjectionSchema, NativeMemoryListResponseSchema, NativeMemoryListSchema, NativeMemoryMigrationPreviewSchema, NativeMemoryMigrationResolveSchema, NativeMemoryMigrationResponseSchema, NativeMemoryMoveSchema, NativeMemoryReadSchema, NativeMemoryRecordSchema, NativeMemorySearchSchema, NativeMemoryStatusSchema, NativeMemoryTargetSchema, NativeMemoryWriteSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
-import { ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, CancelConversationGenerationInputSchema, CompactConversationContextInputSchema, ConversationGenerationConversationIdSchema, ConversationGenerationRunHistorySchema, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, QueryConversationGenerationRunsByAgentInputSchema, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, ResumeClosedExecutionInputSchema, StartConversationGenerationResponseSchema, SubscriptionConversationGenerationInput, SubscriptionConversationStreamInput, SubscriptionTaskMessageStreamInput, UpdateMessageInputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
+import { ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, CancelConversationGenerationInputSchema, CompactConversationContextInputSchema, ConversationGenerationConversationIdSchema, ConversationGenerationRunHistorySchema, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, QueryConversationGenerationRunsByAgentInputSchema, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, ResumeClosedExecutionInputSchema, StartConversationGenerationResponseSchema, SubmitA2uiActionInputSchema, SubmitA2uiActionResponseSchema, SubscriptionConversationGenerationInput, SubscriptionConversationStreamInput, SubscriptionTaskMessageStreamInput, UpdateMessageInputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ConversationContextCheckpointSchema } from "@/server/lilka/conversations/inbound/dtos/conversation.dto";
 import { AiUsageReportSchema, CostResultSchema, CreateModelSchema, DeleteModelSchema, EstimateCostSchema, ModelListResponseSchema, ModelResponseSchema, QueryModelByIdSchema, QueryModelsByProviderSchema, SyncAccountModelsResultSchema, UpdateModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { CompleteOAuthFlowResponseSchema, CompleteOAuthFlowSchema, DisconnectOAuthSchema, InitOAuthFlowResponseSchema, InitOAuthFlowSchema, OAuthConnectionListSchema, OAuthSupportedProvidersSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
@@ -1325,6 +1325,10 @@ const appRouter = t.router({
       .input(RespondAcpUserPromptInputSchema)
       .output(RespondAcpUserPromptResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    submitA2uiAction: publicProcedure
+      .input(SubmitA2uiActionInputSchema)
+      .output(SubmitA2uiActionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryActiveConversationGeneration: publicProcedure
       .input(ConversationGenerationConversationIdSchema)
       .output(ConversationGenerationRunSchema.nullable())
@@ -1362,7 +1366,7 @@ const appRouter = t.router({
     queryHasGithubPrCapability: publicProcedure
       .input(QueryHasGithubPrCapabilityInputSchema)
       .output(QueryHasGithubPrCapabilityOutputSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   modelRouter: t.router({
     queryModels: publicProcedure

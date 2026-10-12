@@ -213,5 +213,6 @@ function toMessagePart(part: StreamUiPart): MessagePart {
     return { type: 'reasoning', text: part.text, isActive: Boolean(part.isActive) };
   }
   if (part.type === 'activity') return { type: 'activity', activity: part.activity };
+  if (part.type === 'a2ui') return { type: 'a2ui', messages: part.messages, errors: part.errors };
   return { type: 'text', text: part.text };
 }

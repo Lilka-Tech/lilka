@@ -3,6 +3,8 @@ import type { LanguageModelV3CallOptions, LanguageModelV3StreamPart } from '@ai-
 import { jsonSchema } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
+import { A2uiMessageValidationService } from '@/server/lilka/a2ui/domain/services/a2ui-message-validation.service';
+import { A2uiResponseStreamService } from '@/server/lilka/messages/domain/services/a2ui-response-stream.service';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
 import { AiStreamMapper } from '@/server/lilka/messages/outbound/mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '@/server/lilka/messages/outbound/services/ai-stream-log-redactor.service';
@@ -61,6 +63,7 @@ function adapterFixture(model = modelFixture().model, tools: DomainToolSet = {})
     new AiStreamLogRedactorService(),
     resolver as never,
     {} as never,
+    new A2uiResponseStreamService(new A2uiMessageValidationService()),
   );
   return { adapter, builds, resolver, port, logger };
 }

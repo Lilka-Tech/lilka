@@ -10,6 +10,7 @@ import { AgencyTasksPanel } from './AgencyTasksPanel';
 import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
+import { repositoryFolderLabel } from '../projectGitWorkspace';
 import { toWorkspaceSelectionInput } from './workspace-selection-input';
 
 export function WorkspaceChangesView({ projectId, showChangesOption = true }: { projectId: string; showChangesOption?: boolean }) {
@@ -60,6 +61,12 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
     return members.length === repositories.length ? { version: 1 as const, members } : null;
   }, [fallbackSelection, repositories, worktrees.data?.selection?.members]);
   const [repositoryPath, setRepositoryPath] = useState('');
+  const gitRepositoryCount = Math.max(repositories.length, scope?.project.gitRepositories.length ?? 0);
+  const showRepositoryPicker = gitRepositoryCount > 1;
+  useEffect(() => {
+    if (!repositories.length) return;
+    setRepositoryPath((current) => (repositories.some((repository) => repository.repositoryPath === current) ? current : repositories[0]!.repositoryPath));
+  }, [repositories]);
   const activeRepository = repositories.find((repository) => repository.repositoryPath === repositoryPath) ?? repositories[0] ?? null;
   const activeMember = activeRepository
     ? (activeRepository.worktrees.find(
@@ -250,17 +257,17 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
             borderTop: '1px solid var(--lk-border)',
           }}
         >
-          {repositories.length > 1 ? (
+          {showRepositoryPicker ? (
             <select
               className="lk-select lk-control-compact"
               style={{ gridColumn: '1 / -1' }}
-              aria-label={uiText('chat.repository.for.the.new.worktree.2798fa')}
+              aria-label={uiText('projects.select.repository.ab595a')}
               value={activeRepository.repositoryPath}
               onChange={(event) => setRepositoryPath(event.target.value)}
             >
               {repositories.map((repository) => (
                 <option key={repository.repositoryPath} value={repository.repositoryPath}>
-                  {repository.repositoryRelativePath}
+                  {repositoryFolderLabel(repository.repositoryRelativePath)}
                 </option>
               ))}
             </select>

@@ -435,6 +435,7 @@ export class PortableConfigurationReconciliationService {
         ...progressiveCapabilityModes(),
         toolExecutionMode: config.toolExecutionMode,
         injectSkillMarkdown: config.injectSkillMarkdown,
+        generativeUiEnabled: config.generativeUiEnabled,
         injectKnowledgeContext: config.injectKnowledgeContext,
         injectProjectMemory: config.injectProjectMemory,
         injectUserMemory: config.injectUserMemory,

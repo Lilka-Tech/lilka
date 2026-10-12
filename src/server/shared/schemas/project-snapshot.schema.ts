@@ -374,6 +374,7 @@ export const AgentSnapshotSchema = z.preprocess(
       mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
       toolExecutionMode: z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC),
       injectSkillMarkdown: z.boolean().optional(),
+      generativeUiEnabled: z.boolean().optional(),
       injectKnowledgeContext: z.boolean().optional(),
       injectProjectMemory: z.boolean().optional(),
       injectUserMemory: z.boolean().optional(),

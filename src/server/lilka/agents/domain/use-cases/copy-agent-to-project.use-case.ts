@@ -247,6 +247,7 @@ export class CopyAgentToProjectUseCase {
         ...progressiveCapabilityModes(),
         toolExecutionMode: source.toolExecutionMode,
         injectSkillMarkdown: source.injectSkillMarkdown,
+        generativeUiEnabled: source.generativeUiEnabled,
         injectKnowledgeContext: source.injectKnowledgeContext,
         injectProjectMemory: source.injectProjectMemory,
         injectUserMemory: source.injectUserMemory,

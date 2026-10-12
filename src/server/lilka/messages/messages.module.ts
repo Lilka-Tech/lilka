@@ -80,6 +80,10 @@ import { StreamIdlePauseTracker } from './domain/services/stream-idle-pause-trac
 import { SubagentDialogueCoordinator } from './domain/services/subagent-dialogue-coordinator.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
+import { A2uiActionAuthorizationService } from '@/server/lilka/a2ui/domain/services/a2ui-action-authorization.service';
+import { A2uiMessageValidationService } from '@/server/lilka/a2ui/domain/services/a2ui-message-validation.service';
+import { SubmitA2uiActionUseCase } from '@/server/lilka/a2ui/domain/use-cases/submit-a2ui-action.use-case';
+import { A2uiResponseStreamService } from './domain/services/a2ui-response-stream.service';
 import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-conversation-stream.use-case';
 import { GenerateTaskStepMessageUseCase } from './domain/use-cases/generate-task-step-message.use-case';
 import { PrepareConversationContextUseCase } from './domain/use-cases/prepare-conversation-context.use-case';
@@ -229,6 +233,10 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AcpWarmSessionService,
     AiStreamMapper,
     AiStreamLogRedactorService,
+    A2uiMessageValidationService,
+    A2uiActionAuthorizationService,
+    A2uiResponseStreamService,
+    SubmitA2uiActionUseCase,
     MessageAuthorshipMigrationSeed,
     MessageRouter,
 

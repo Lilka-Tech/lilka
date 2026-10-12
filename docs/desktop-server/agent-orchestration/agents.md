@@ -13,6 +13,7 @@ Define e persiste **agentes de IA** — entidades com prompt, seleção de Engin
 - Action Surface: `actionSurface` persiste providers habilitados, máximo de ações/passos e timeout de discovery. Valor `null` usa defaults explícitos mostrados no editor.
 - Capacidades: permissões de tools, skills e MCPs continuam sendo a autoridade de acesso. Entrega ao LLM é **sempre** via proxies de discovery (`progressive`); `toolUseMode`, `skillUseMode` e `mcpUseMode` persistem apenas como campos legados normalizados para `progressive` na escrita e na migration de boot.
 - Contexto: ações de Hook selecionam instruções, Knowledge e memória; os antigos flags de injeção permanecem apenas para migração.
+- **Generative UI:** `generativeUiEnabled` (opt-in) instrui o modelo a emitir A2UI v0.9 em blocos ` ```a2ui-jsonl ` na resposta textual, sem tool dedicada nem alteração ao fluxo `choice`.
 - ACP: `acpCommand`, `acpArgs`, `acpEnv`, `acpOptions`, relação `acpProvider`
 - Relações: `model`, `toolCallPermissions`, skills (M:N), `knowledgeLabBindings`
 - Escopo: `scopeType`, `scopeProjectId` e vínculos de projeto

@@ -43,6 +43,7 @@ import { DecisionEngineRemovalMigrationSeed } from './outbound/seed/decision-eng
 import { EntityEmojiRemovalSeed } from './outbound/seed/entity-emoji-removal.seed';
 import { ExecutionSequenceMigrationSeed } from './outbound/seed/execution-sequence-migration.seed';
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
+import { GenerativeUiMigrationSeed } from './outbound/seed/generative-ui-migration.seed';
 import { InjectionTogglesMigrationSeed } from './outbound/seed/injection-toggles-migration.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
 import { LilkagentProjectsMigrationSeed } from './outbound/seed/lilkagent-projects-migration.seed';
@@ -85,6 +86,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     DecisionEngineRemovalMigrationSeed,
     AdvisorToolsMigrationSeed,
     InjectionTogglesMigrationSeed,
+    GenerativeUiMigrationSeed,
     AgentCapabilityModeMigrationSeed,
     EntityEmojiRemovalSeed,
     ExecutionSequenceMigrationSeed,

@@ -231,6 +231,21 @@ export const RespondAcpUserPromptResponseSchema = z.object({
   ok: z.literal(true),
 });
 
+export const SubmitA2uiActionInputSchema = z.object({
+  conversationId: UuidSchema,
+  agentId: UuidSchema,
+  surfaceId: z.string().min(1).max(256),
+  payload: z.record(z.string(), z.unknown()),
+});
+
+export const SubmitA2uiActionResponseSchema = z.object({
+  status: z.literal('ok'),
+  outcome: z.enum(['ack', 'user_message', 'tool']),
+  userMessage: z.string().optional(),
+  toolName: z.string().optional(),
+  note: z.string().optional(),
+});
+
 export const TaskMessageStreamEventSchema = z
   .object({
     id: z.string(),
@@ -264,3 +279,5 @@ export type QueryHasGithubPrCapabilityInput = z.infer<typeof QueryHasGithubPrCap
 export type QueryHasGithubPrCapabilityOutput = z.infer<typeof QueryHasGithubPrCapabilityOutputSchema>;
 export type RespondAcpUserPromptInput = z.infer<typeof RespondAcpUserPromptInputSchema>;
 export type RespondAcpUserPromptResponse = z.infer<typeof RespondAcpUserPromptResponseSchema>;
+export type SubmitA2uiActionInput = z.infer<typeof SubmitA2uiActionInputSchema>;
+export type SubmitA2uiActionResponse = z.infer<typeof SubmitA2uiActionResponseSchema>;

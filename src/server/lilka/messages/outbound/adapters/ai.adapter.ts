@@ -64,7 +64,9 @@ import {
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
+import { A2uiResponseStreamService } from '../../domain/services/a2ui-response-stream.service';
 import { AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
+import { a2uiGenerativeInstructionBlock } from '@/server/shared/prompts/a2ui-generative.prompt';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
 import { AgentToolInvocationAdapter } from './agent-tool-invocation.adapter';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
@@ -96,6 +98,7 @@ export class AiAdapter implements AiContract {
     private readonly logRedactor: AiStreamLogRedactorService,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
+    private readonly a2uiResponseStream: A2uiResponseStreamService,
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
   ) {}
@@ -290,6 +293,7 @@ export class AiAdapter implements AiContract {
       ...guideInstructionBlocks(params.guideContext),
       ...(taskMissionBlock ? [taskMissionBlock] : []),
       ...(knowledgeBlock ? [knowledgeBlock] : []),
+      { source: 'operational' as const, content: a2uiGenerativeInstructionBlock() },
     ];
     const serializedInstructionBlocks = instructionBlocks.map((block) => block.content.trim());
     let lastError: unknown;
@@ -556,6 +560,7 @@ export class AiAdapter implements AiContract {
     callerOwnsDelegation = false,
     authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>(),
   ): AsyncGenerator<MessageStreamChunk> {
+    const a2uiExtractor = this.a2uiResponseStream.createExtractor();
     for await (const chunk of result.fullStream) {
       yield* this.drainAuthoredArguments(authoredArguments, state, onStreamPart);
       if (isContextCompactionActivityEvent(chunk)) {
@@ -579,7 +584,21 @@ export class AiAdapter implements AiContract {
         await onStreamPart?.(this.aiStreamMapper.normalizeChunk(chunk));
         throw new AiModelFallbackError(chunk.error);
       }
-      this.aiStreamMapper.captureChunk(chunk, state);
+      if (chunk.type === 'text-delta') {
+        state.generationMetrics?.capture(chunk);
+        state.accumulatedText += chunk.text;
+        for (const part of this.a2uiResponseStream.pushTextDelta(a2uiExtractor, chunk.text)) {
+          const normalized =
+            part.type === 'text-delta'
+              ? part
+              : ({ ...part, occurredAt: new Date().toISOString() } as MessageStreamChunk);
+          state.streamParts.push(normalized as (typeof state.streamParts)[number]);
+          await onStreamPart?.(normalized);
+          yield normalized;
+        }
+      } else {
+        this.aiStreamMapper.captureChunk(chunk, state);
+      }
 
       if (!callerOwnsDelegation && this.shouldInterceptSubagentCall(chunk, model, sdkSubagentTools)) {
         const subagentResult = yield* this.handleSubagentToolCall(
@@ -599,8 +618,17 @@ export class AiAdapter implements AiContract {
         continue;
       }
 
+      if (chunk.type === 'text-delta') continue;
+
       const mapped = this.aiStreamMapper.normalizeChunk(chunk);
       const normalized = ['tool-call', 'tool-result', 'tool-error'].includes(mapped.type) ? { ...mapped, occurredAt: new Date().toISOString() } : mapped;
+      await onStreamPart?.(normalized);
+      yield normalized;
+    }
+    for (const part of this.a2uiResponseStream.flush(a2uiExtractor)) {
+      const normalized =
+        part.type === 'text-delta' ? part : ({ ...part, occurredAt: new Date().toISOString() } as MessageStreamChunk);
+      state.streamParts.push(normalized as (typeof state.streamParts)[number]);
       await onStreamPart?.(normalized);
       yield normalized;
     }
@@ -1195,7 +1223,9 @@ export class AiAdapter implements AiContract {
 
   private hasMeaningfulStreamOutput(state: AiStreamState): boolean {
     if (state.accumulatedText.trim().length > 0) return true;
-    return state.streamParts.some((part) => ['text-delta', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error'].includes(part.type));
+    return state.streamParts.some((part) =>
+      ['text-delta', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error', 'a2ui-message'].includes(part.type),
+    );
   }
 
   private isRateLimitError(error: unknown): boolean {

@@ -11,6 +11,7 @@ import { ConversationGenerationRunService } from '../../domain/services/conversa
 import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
 import { PrepareConversationContextUseCase } from '../../domain/use-cases/prepare-conversation-context.use-case';
+import { SubmitA2uiActionUseCase } from '@/server/lilka/a2ui/domain/use-cases/submit-a2ui-action.use-case';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
 import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-stream.mapper';
 import {
@@ -39,6 +40,9 @@ import {
   type RespondAcpUserPromptInput,
   RespondAcpUserPromptInputSchema,
   RespondAcpUserPromptResponseSchema,
+  SubmitA2uiActionInputSchema,
+  SubmitA2uiActionResponseSchema,
+  type SubmitA2uiActionInput,
   type ResumeClosedExecutionInput,
   ResumeClosedExecutionInputSchema,
   StartConversationGenerationResponseSchema,
@@ -75,6 +79,7 @@ export class MessageRouter {
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly agents: AgentContract,
     private readonly prepareConversationContext: PrepareConversationContextUseCase,
+    private readonly submitA2uiActionUseCase: SubmitA2uiActionUseCase,
     readonly _conversations: ConversationRepository,
   ) {}
 
@@ -134,6 +139,14 @@ export class MessageRouter {
   respondAcpUserPrompt(@Input() data: RespondAcpUserPromptInput) {
     this.logger.debug(`input=${JSON.stringify({ ...data, answers: data.answers?.length ?? 0 })}`);
     return this.conversationGenerationRuns.respondAcpUserPrompt(data);
+  }
+
+  @Mutation({
+    input: SubmitA2uiActionInputSchema,
+    output: SubmitA2uiActionResponseSchema,
+  })
+  submitA2uiAction(@Input() data: SubmitA2uiActionInput) {
+    return this.submitA2uiActionUseCase.execute(data);
   }
 
   @Query({

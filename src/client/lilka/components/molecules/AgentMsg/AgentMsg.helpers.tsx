@@ -49,7 +49,8 @@ export type AgentMsgPart =
       type: 'acp-user-prompt';
       prompt: AcpUserPromptState;
       resolved?: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] };
-    };
+    }
+  | { type: 'a2ui'; messages: Record<string, unknown>[]; errors?: string[] };
 
 /**
  * Normalize raw tool-call payloads from the stream into the chat-display

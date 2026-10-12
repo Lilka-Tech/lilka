@@ -32,6 +32,7 @@ import { Icon } from '../../atoms/Icon';
 import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
 import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
 import { resolveStreamingStatusPhrases } from '../StreamingIndicator/streaming-status-phrases';
+import { A2uiPartHost } from '@/client/lilka/features/chat/components/A2uiPart/A2uiPartHost';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
@@ -126,6 +127,9 @@ export interface AgentMsgProps {
   awaitingUserPrompt?: boolean;
   awaitingToolCallId?: string;
   progress?: ConversationProgress;
+  conversationId?: string;
+  agentId?: string;
+  onA2uiUserMessage?: (text: string) => void;
 }
 
 /**
@@ -157,6 +161,9 @@ export const AgentMsg = memo(function AgentMsg({
   awaitingUserPrompt = false,
   awaitingToolCallId,
   progress,
+  conversationId,
+  agentId,
+  onA2uiUserMessage,
 }: AgentMsgProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const markdownComponents = useMemo(() => buildMarkdownComponents(compact), [compact]);
@@ -220,6 +227,9 @@ export const AgentMsg = memo(function AgentMsg({
           compact={compact}
           markdownComponents={markdownComponents}
           isStreaming={streaming}
+          conversationId={conversationId}
+          agentId={agentId}
+          onA2uiUserMessage={onA2uiUserMessage}
           awaitingUserPrompt={awaitingUserPrompt}
           tools={tools}
           activityDisclosureKey={activityDisclosureKey}
@@ -270,24 +280,22 @@ export const AgentMsg = memo(function AgentMsg({
           <button
             className="lk-agent-response-copy"
             type="button"
-            aria-label={uiText('chat.copy.response')}
-            title={uiText('chat.copy.response')}
+            aria-label={copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}
+            title={copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}
             onClick={() => void copyResponse()}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 5,
-              padding: '4px 6px',
+              justifyContent: 'center',
+              padding: 4,
               borderRadius: 6,
               border: 0,
-              background: 'transparent',
+              background: 'none',
               color: 'var(--lk-fg-2)',
-              fontSize: 12,
               cursor: 'pointer',
             }}
           >
             <Icon name="Copy" size="sm" />
-            <span>{copiedText === responseText ? uiText('chat.response.copied') : uiText('chat.copy.response')}</span>
           </button>
           {copyFailed && (
             <span role="status" style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
@@ -379,7 +387,7 @@ export const AgentMsg = memo(function AgentMsg({
 function buildRenderParts(parts: AgentMsgPart[] | undefined, displayBody: string, tools: AgentMsgToolCall[]): AgentMsgPart[] {
   const meaningfulParts = parts
     ? coalesceActionSurfaceText(parts).filter((part) => {
-        if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
+        if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt' || part.type === 'a2ui') return true;
         return part.text.trim().length > 0;
       })
     : undefined;
@@ -417,6 +425,9 @@ function OrderedParts({
   awaitingUserPrompt = false,
   tools,
   activityDisclosureKey,
+  conversationId,
+  agentId,
+  onA2uiUserMessage,
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
@@ -425,6 +436,9 @@ function OrderedParts({
   awaitingUserPrompt?: boolean;
   tools?: AgentMsgToolCall[];
   activityDisclosureKey?: string;
+  conversationId?: string;
+  agentId?: string;
+  onA2uiUserMessage?: (text: string) => void;
 }) {
   const disclosureKeys = useContext(ExecutionDisclosureKeysContext);
   const inheritedDisclosureKey = useContext(ExecutionDisclosureContext);
@@ -474,6 +488,9 @@ function OrderedParts({
               compact={compact}
               markdownComponents={markdownComponents}
               isStreaming={isStreaming && segment.index === parts.length - 1 && part.type === 'text'}
+              conversationId={conversationId}
+              agentId={agentId}
+              onA2uiUserMessage={onA2uiUserMessage}
             />
           </ExecutionDisclosureContext.Provider>
         );
@@ -703,6 +720,9 @@ function PartView({
   markdownComponents,
   isStreaming,
   embedded = false,
+  conversationId,
+  agentId,
+  onA2uiUserMessage,
 }: {
   part: AgentMsgPart;
   segmentKey: string;
@@ -710,7 +730,20 @@ function PartView({
   markdownComponents: Components;
   isStreaming?: boolean;
   embedded?: boolean;
+  conversationId?: string;
+  agentId?: string;
+  onA2uiUserMessage?: (text: string) => void;
 }) {
+  if (part.type === 'a2ui') {
+    return (
+      <A2uiPartHost
+        messages={part.messages}
+        conversationId={conversationId}
+        agentId={agentId}
+        onUserMessage={onA2uiUserMessage}
+      />
+    );
+  }
   if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} segmentKey={segmentKey} embedded={embedded} />;
   if (part.type === 'activity') return <ActivityPart activity={part.activity} segmentKey={segmentKey} />;
   if (part.type === 'acp-user-prompt') {
@@ -1302,7 +1335,7 @@ function groupPartsByAgent(parts: AgentMsgPart[]): Array<{ name: string; parts: 
 
 function getPartAgentName(part: AgentMsgPart): string | null | undefined {
   if (part.type === 'tool-call') return part.agentName ?? part.toolCall.agentName;
-  if (part.type === 'acp-user-prompt') return undefined;
+  if (part.type === 'acp-user-prompt' || part.type === 'a2ui') return undefined;
   return part.agentName;
 }
 

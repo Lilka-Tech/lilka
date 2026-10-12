@@ -480,6 +480,7 @@ export class ApplyProjectSnapshotUseCase {
         }),
         toolExecutionMode: item.toolExecutionMode,
         ...(item.injectSkillMarkdown !== undefined ? { injectSkillMarkdown: item.injectSkillMarkdown } : {}),
+        ...(item.generativeUiEnabled !== undefined ? { generativeUiEnabled: item.generativeUiEnabled } : {}),
         ...(item.injectKnowledgeContext !== undefined ? { injectKnowledgeContext: item.injectKnowledgeContext } : {}),
         ...(item.injectProjectMemory !== undefined ? { injectProjectMemory: item.injectProjectMemory } : {}),
         ...(item.injectUserMemory !== undefined ? { injectUserMemory: item.injectUserMemory } : {}),

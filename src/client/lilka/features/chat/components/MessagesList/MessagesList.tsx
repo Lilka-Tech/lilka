@@ -361,6 +361,8 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                           duration={messageRecordedDuration(msg)}
                           groupByAgent={conversation.kind === 'agency'}
                           hideIdentity={conversation.kind !== 'agency'}
+                          conversationId={conversation.id}
+                          agentId={conversation.targetId ?? undefined}
                         />
                       </MessageCommentContext.Provider>
                     </MessageSelectionLayer>
@@ -406,6 +408,8 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 isStreaming
                 awaitingToolCallId={streaming.acpUserPrompt?.toolCallId}
                 awaitingUserPrompt={streaming.acpUserPrompt?.status === 'pending' || streaming.acpUserPrompt?.status === 'submitting'}
+                conversationId={conversation.id}
+                agentId={conversation.targetId ?? undefined}
               />
               {streaming.acpUserPrompt ? (
                 <AcpUserPromptCard
@@ -527,7 +531,7 @@ function streamingHasRenderableContent(streaming: ConversationStreamingState): b
   if (streaming.text.trim().length > 0) return true;
   if (streaming.toolCalls.length > 0) return true;
   return streaming.parts.some((part) => {
-    if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
+    if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt' || part.type === 'a2ui') return true;
     return part.text.trim().length > 0;
   });
 }
@@ -541,7 +545,7 @@ export function resolveAgentMsgParts(msg: ConversationResponse['messages'][numbe
 }
 
 function isMeaningfulAgentMsgPart(part: AgentMsgPart): boolean {
-  if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt') return true;
+  if (part.type === 'tool-call' || part.type === 'activity' || part.type === 'acp-user-prompt' || part.type === 'a2ui') return true;
   return part.text.trim().length > 0;
 }
 
@@ -566,6 +570,30 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       parts.push(next);
       currentText = null;
       currentReasoning = null;
+      continue;
+    }
+
+    if (type === 'a2ui-message' && part.message && typeof part.message === 'object') {
+      const message = part.message as Record<string, unknown>;
+      const last = parts.at(-1);
+      if (last?.type === 'a2ui') {
+        last.messages.push(message);
+      } else {
+        parts.push({ type: 'a2ui', messages: [message], errors: [] });
+      }
+      currentText = null;
+      currentReasoning = null;
+      continue;
+    }
+
+    if (type === 'a2ui-error') {
+      const code = typeof part.code === 'string' ? part.code : 'a2ui_error';
+      const last = parts.at(-1);
+      if (last?.type === 'a2ui') {
+        last.errors = [...(last.errors ?? []), code];
+      } else {
+        parts.push({ type: 'a2ui', messages: [], errors: [code] });
+      }
       continue;
     }
 

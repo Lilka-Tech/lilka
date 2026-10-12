@@ -7,6 +7,7 @@ import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import { t as uiText } from '@/client/lilka/i18n';
 import { type BrokerArchiveType, BrokerArchiveTypeSwitch } from '../components/BrokerArchiveTypeSwitch';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
+import { projectHasGitWorkspace } from '../projectGitWorkspace';
 import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { ArchivedTasksPanel } from './ArchivedTasksPanel';
 import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
@@ -39,7 +40,7 @@ export function ProjectWorkPage() {
   const { codeSidebarHidden, workLeftSidebarHidden, setWorkConversationFocus, setCodeSidebarHidden } = useWorkspaceChrome();
   const activeSection = workSectionFromLocation(location.pathname, searchParams.get('view'));
   const archiveType: BrokerArchiveType = searchParams.get('archive') === 'tasks' ? 'tasks' : 'conversations';
-  const hasGitRepositories = (scope?.project.gitRepositories.length ?? 0) > 0;
+  const hasGitRepositories = projectHasGitWorkspace(scope?.project);
   const isHomeProject = scope?.project.workspaceKind === 'home';
   // An unavailable inspection must not remove the diff entry. The changes
   // panel can show the query error and retry when the server recovers.

@@ -6,7 +6,9 @@ import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { RecordingsDropdown } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
+import { ProjectWorktreeSwitcher } from '@/client/lilka/features/projects/components/ProjectWorktreeSwitcher';
 import { HarnessCategorySwitcher } from '@/client/lilka/features/projects/harness/HarnessCategorySwitcher';
+import { projectHasGitWorkspace } from '@/client/lilka/features/projects/projectGitWorkspace';
 import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { harnessHasLeftSidebar, projectWorkspaceContextFromPath } from '@/client/lilka/features/projects/workspacePathContext';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -22,6 +24,7 @@ type LeftPanelKind = 'none' | 'work' | 'harness-sections' | 'harness-workshop';
 interface ElectronTitlebarProps {
   projectTitle?: string | null;
   projectId?: string | null;
+  hasGitRepositories?: boolean;
   leftPanel?: LeftPanelKind;
   /** Whether the current work view is the archived list (for the archived pin). */
   workArchived?: boolean;
@@ -70,6 +73,7 @@ function TitlebarDockToggle({
 export function ElectronTitlebar({
   projectTitle,
   projectId,
+  hasGitRepositories = false,
   leftPanel = 'none',
   workArchived = false,
   onToggleArchived,
@@ -139,6 +143,9 @@ export function ElectronTitlebar({
 
       <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label={uiText('console.project.a29580')}>
         <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
+        {inProjectWorkspace && hasGitRepositories && projectId ? (
+          <ProjectWorktreeSwitcher projectId={projectId} projectName={projectTitle} />
+        ) : null}
       </nav>
 
       <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>
@@ -256,6 +263,7 @@ export function ElectronTitlebarContainer() {
     <ElectronTitlebar
       projectTitle={projectQuery.data?.name ?? null}
       projectId={activeProjectId}
+      hasGitRepositories={projectHasGitWorkspace(projectQuery.data)}
       leftPanel={leftPanel}
       workArchived={workArchived}
       onToggleArchived={onToggleArchived}

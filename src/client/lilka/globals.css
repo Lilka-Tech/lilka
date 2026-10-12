@@ -273,6 +273,14 @@ body {
     background-color: transparent !important;
   }
 
+  [data-background-canvas-content] .lk-agent-response-copy {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: none !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+
   [data-background-canvas-content] :is(div, section, article, main, li)[style*="background"]:not([style*="background: transparent"]):not([style*="background:transparent"]):not([style*="background: none"]):not([style*="background:none"]) {
     -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
     backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
@@ -2338,7 +2346,33 @@ body[data-work-right-panel-expanded="true"] .lk-worktree-bar-band {
 .lk-agent-response-copy {
   opacity: 0;
   transition: opacity 120ms ease;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
 }
+.lk-agent-response-copy:hover,
+.lk-agent-response-copy:focus-visible {
+  background: none !important;
+  background-color: transparent !important;
+}
+
+.a2ui-lilka-host .a2ui-lilka-surface {
+  border: 1px solid var(--lk-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--lk-bg-2) 92%, var(--lk-accent-soft));
+  max-width: min(100%, 420px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--lk-fg) 6%, transparent);
+}
+
+.a2ui-lilka-host .a2ui-lilka-surface .a2ui-card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
 .lk-agent-response:hover .lk-agent-response-copy,
 .lk-agent-response:focus-within .lk-agent-response-copy {
   opacity: 1;
