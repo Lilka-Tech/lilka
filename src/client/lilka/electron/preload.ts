@@ -40,6 +40,34 @@ function initPreload() {
       ipcRenderer.on('work-browser-open-url', handler);
       return () => ipcRenderer.removeListener('work-browser-open-url', handler);
     },
+    registerWorkBrowserTab: (payload: {
+      projectId: string;
+      tabId: string;
+      webContentsId: number;
+      url: string;
+      title: string;
+      active: boolean;
+    }) => ipcRenderer.invoke('work-browser-register-tab', payload) as Promise<{ ok: boolean }>,
+    updateWorkBrowserTab: (payload: {
+      projectId: string;
+      tabId: string;
+      url?: string;
+      title?: string;
+      active?: boolean;
+      webContentsId?: number;
+    }) => ipcRenderer.invoke('work-browser-update-tab', payload) as Promise<{ ok: boolean }>,
+    unregisterWorkBrowserTab: (payload: { projectId: string; tabId: string }) =>
+      ipcRenderer.invoke('work-browser-unregister-tab', payload) as Promise<{ ok: boolean }>,
+    onWorkBrowserAgentOpenTab: (listener: (payload: { projectId: string; url: string; activate?: boolean }) => void) => {
+      const handler = (_event: IpcRendererEvent, payload: { projectId: string; url: string; activate?: boolean }) => listener(payload);
+      ipcRenderer.on('work-browser-agent-open-tab', handler);
+      return () => ipcRenderer.removeListener('work-browser-agent-open-tab', handler);
+    },
+    onWorkBrowserAgentFocusTab: (listener: (payload: { projectId: string; tabId: string }) => void) => {
+      const handler = (_event: IpcRendererEvent, payload: { projectId: string; tabId: string }) => listener(payload);
+      ipcRenderer.on('work-browser-agent-focus-tab', handler);
+      return () => ipcRenderer.removeListener('work-browser-agent-focus-tab', handler);
+    },
     captureWebview: (webContentsId: number) => ipcRenderer.invoke('capture-webview', webContentsId),
     getAutoUpdateState: () => ipcRenderer.invoke('get-auto-update-state'),
     onAutoUpdateState: (listener: (state: AutoUpdateState) => void) => {

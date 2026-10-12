@@ -49,6 +49,7 @@ export const WORKSPACE_TOOL_GROUP = 'workspace';
 export const MCP_TOOL_GROUP = 'mcp';
 export const SKILL_TOOL_GROUP = 'skills';
 export const COMPUTER_USE_TOOL_GROUP = 'computer_use';
+export const WORK_BROWSER_TOOL_GROUP = 'work_browser';
 
 export type HttpFetchMethod = HttpMethod;
 

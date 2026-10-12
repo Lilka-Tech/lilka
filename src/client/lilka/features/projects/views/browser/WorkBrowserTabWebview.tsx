@@ -33,6 +33,7 @@ export function WorkBrowserTabWebview({
   onTitleChange,
   onFaviconChange,
   onWebviewReady,
+  onGuestDomReady,
 }: {
   projectId: string;
   tabId: string;
@@ -42,11 +43,12 @@ export function WorkBrowserTabWebview({
   onTitleChange: (tabId: string, title: string) => void;
   onFaviconChange?: (tabId: string, faviconUrl: string) => void;
   onWebviewReady?: (tabId: string, webview: ElectronWebviewElement | null) => void;
+  onGuestDomReady?: (tabId: string, webview: ElectronWebviewElement) => void;
 }) {
   const webviewRef = useRef<ElectronWebviewElement | null>(null);
   const domReadyRef = useRef(false);
-  const callbacksRef = useRef({ onUrlChange, onTitleChange, onFaviconChange });
-  callbacksRef.current = { onUrlChange, onTitleChange, onFaviconChange };
+  const callbacksRef = useRef({ onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady });
+  callbacksRef.current = { onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady };
   const attachWebview = useCallback((node: ElectronWebviewElement | null) => {
     domReadyRef.current = false;
     webviewRef.current = node;
@@ -97,6 +99,7 @@ export function WorkBrowserTabWebview({
     const onDomReady = () => {
       domReadyRef.current = true;
       onTitleUpdated(new Event('dom-ready'));
+      callbacksRef.current.onGuestDomReady?.(tabId, webview);
     };
 
     webview.addEventListener('did-navigate', syncFromEvent);

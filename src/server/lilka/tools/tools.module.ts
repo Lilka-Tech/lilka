@@ -55,6 +55,8 @@ import { ToolRouter } from './inbound/routers/tool.router';
 import { ToolGroupRouter } from './inbound/routers/tool-group.router';
 import { BashAdapter } from './outbound/adapters/bash.adapter';
 import { CursorOverlayHttpAdapter } from './outbound/adapters/cursor-overlay-http.adapter';
+import { WorkBrowserHttpAdapter } from './outbound/adapters/work-browser-http.adapter';
+import { WorkBrowserPort } from './domain/contracts/work-browser.port';
 import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.builder';
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
 import { McpToolClientAdapter } from './outbound/adapters/mcp-tool-client.adapter';
@@ -67,6 +69,7 @@ import { AstGrepToolsProvider } from './outbound/tools/system/code/ast-grep.tool
 import { CodeToolsProvider } from './outbound/tools/system/code/code.tools';
 import { CodeModeToolsProvider } from './outbound/tools/system/code-mode/code-mode.tools';
 import { ComputerUseToolsProvider } from './outbound/tools/system/computer-use/computer-use.tools';
+import { WorkBrowserToolsProvider } from './outbound/tools/system/work-browser/work-browser.tools';
 import { AppPermissionPolicy, FilePermissionStore } from './outbound/tools/system/computer-use/permissions/app-permission.policy';
 import { DapToolsProvider } from './outbound/tools/system/dap/dap.tools';
 import { DirToolsProvider } from './outbound/tools/system/filesystem/dir.tools';
@@ -150,6 +153,11 @@ import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-e
       provide: CursorOverlayPort,
       useExisting: CursorOverlayHttpAdapter,
     },
+    WorkBrowserHttpAdapter,
+    {
+      provide: WorkBrowserPort,
+      useExisting: WorkBrowserHttpAdapter,
+    },
     {
       // Single shared per-app allow-list, used by both the tools and the UI router.
       provide: AppPermissionPolicy,
@@ -171,6 +179,7 @@ import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-e
     ShellToolsProvider,
     ShellCommandsToolsProvider,
     ComputerUseToolsProvider,
+    WorkBrowserToolsProvider,
     CodeToolsProvider,
     AstGrepToolsProvider,
     LspToolsProvider,

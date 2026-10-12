@@ -1,0 +1,286 @@
+import { randomBytes } from 'node:crypto';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { BrowserWindow, WebContents } from 'electron';
+import {
+  listWorkBrowserTabs,
+  resolveWorkBrowserWebContents,
+  type RegisteredWorkBrowserTab,
+} from './work-browser-tab-registry';
+
+export type WorkBrowserBridgeCommand =
+  | { command: 'list_tabs'; projectId: string }
+  | { command: 'navigate'; projectId: string; tabId?: string; url: string }
+  | { command: 'screenshot'; projectId: string; tabId?: string }
+  | { command: 'open_tab'; projectId: string; url: string; activate?: boolean }
+  | { command: 'focus_tab'; projectId: string; tabId: string }
+  | { command: 'snapshot'; projectId: string; tabId?: string; interactive?: boolean }
+  | { command: 'click'; projectId: string; tabId?: string; ref: string }
+  | { command: 'type'; projectId: string; tabId?: string; ref: string; text: string; submit?: boolean }
+  | { command: 'list_page_tools'; projectId: string; tabId?: string }
+  | { command: 'call_page_tool'; projectId: string; tabId?: string; name: string; arguments?: Record<string, unknown> };
+
+export type WorkBrowserBridgeResult =
+  | { ok: true; data: unknown }
+  | { ok: false; error: string; code?: string };
+
+export type WorkBrowserHost = {
+  notifyRenderer: (channel: string, payload: Record<string, unknown>) => void;
+};
+
+function readJsonBody(req: IncomingMessage, maxBytes: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > maxBytes) reject(new Error('body too large'));
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
+}
+
+function publicTab(tab: RegisteredWorkBrowserTab) {
+  return {
+    tabId: tab.tabId,
+    url: tab.url,
+    title: tab.title,
+    active: tab.active,
+  };
+}
+
+async function buildAccessibilitySnapshot(wc: WebContents, interactive?: boolean): Promise<{ tree: string; url: string; title: string }> {
+  const payload = await wc.executeJavaScript(
+    `(async () => {
+      const maxNodes = ${interactive ? 400 : 800};
+      const onlyInteractive = ${interactive ? 'true' : 'false'};
+      function roleOf(el) {
+        const explicit = el.getAttribute && el.getAttribute('role');
+        if (explicit) return explicit;
+        const tag = (el.tagName || '').toLowerCase();
+        if (tag === 'button') return 'button';
+        if (tag === 'a' && el.href) return 'link';
+        if (tag === 'input') return 'textbox';
+        if (tag === 'select') return 'combobox';
+        if (tag === 'textarea') return 'textbox';
+        return tag || 'generic';
+      }
+      function isInteractive(el) {
+        const tag = (el.tagName || '').toLowerCase();
+        if (['button','a','input','select','textarea','summary'].includes(tag)) return true;
+        if (el.getAttribute && el.getAttribute('tabindex') !== null) return true;
+        if (el.getAttribute && el.getAttribute('role') === 'button') return true;
+        return false;
+      }
+      let counter = 0;
+      const lines = [];
+      function walk(el, depth) {
+        if (!el || counter >= maxNodes) return;
+        if (el.nodeType !== 1) return;
+        const interactive = isInteractive(el);
+        if (onlyInteractive && !interactive) {
+          for (const child of el.children || []) walk(child, depth);
+          return;
+        }
+        counter += 1;
+        const ref = 'e' + counter;
+        el.setAttribute('data-lk-ref', ref);
+        const role = roleOf(el);
+        const name = (el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText || el.value || '').trim().slice(0, 120);
+        lines.push('  '.repeat(Math.min(depth, 8)) + ref + ' ' + role + (name ? ' "' + name.replace(/"/g, "'") + '"' : ''));
+        for (const child of el.children || []) walk(child, depth + 1);
+      }
+      walk(document.body, 0);
+      return { tree: lines.join('\\n'), url: location.href, title: document.title || location.href };
+    })()`,
+    true,
+  );
+  return payload as { tree: string; url: string; title: string };
+}
+
+async function clickByRef(wc: WebContents, ref: string): Promise<void> {
+  await wc.executeJavaScript(
+    `(async () => {
+      const el = document.querySelector('[data-lk-ref="${ref}"]');
+      if (!el) throw new Error('ref not found: ${ref}');
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+      el.click();
+    })()`,
+    true,
+  );
+}
+
+async function typeByRef(wc: WebContents, ref: string, text: string, submit?: boolean): Promise<void> {
+  const escaped = JSON.stringify(text);
+  await wc.executeJavaScript(
+    `(async () => {
+      const el = document.querySelector('[data-lk-ref="${ref}"]');
+      if (!el) throw new Error('ref not found: ${ref}');
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+      el.focus();
+      if ('value' in el) {
+        el.value = ${escaped};
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        el.textContent = ${escaped};
+      }
+      if (${submit ? 'true' : 'false'} && el.form) el.form.requestSubmit();
+    })()`,
+    true,
+  );
+}
+
+async function listWebMcpTools(wc: WebContents): Promise<unknown> {
+  return wc.executeJavaScript(
+    `(async () => {
+      const ctx = navigator.modelContext;
+      if (!ctx) return { supported: false, tools: [] };
+      if (typeof ctx.listTools === 'function') {
+        const tools = await ctx.listTools();
+        return { supported: true, tools };
+      }
+      return { supported: true, tools: [], note: 'WebMCP present but listTools unavailable in this Chromium build' };
+    })()`,
+    true,
+  );
+}
+
+async function callWebMcpTool(wc: WebContents, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const argsJson = JSON.stringify(args ?? {});
+  return wc.executeJavaScript(
+    `(async () => {
+      const ctx = navigator.modelContext;
+      if (!ctx || typeof ctx.callTool !== 'function') throw new Error('WebMCP callTool is not available');
+      return await ctx.callTool(${JSON.stringify(name)}, ${argsJson});
+    })()`,
+    true,
+  );
+}
+
+export async function executeWorkBrowserCommand(host: WorkBrowserHost, message: WorkBrowserBridgeCommand): Promise<WorkBrowserBridgeResult> {
+  try {
+    switch (message.command) {
+      case 'list_tabs': {
+        const tabs = listWorkBrowserTabs(message.projectId).map(publicTab);
+        return { ok: true, data: { tabs } };
+      }
+      case 'open_tab': {
+        host.notifyRenderer('work-browser-agent-open-tab', {
+          projectId: message.projectId,
+          url: message.url,
+          activate: message.activate !== false,
+        });
+        return { ok: true, data: { accepted: true } };
+      }
+      case 'focus_tab': {
+        host.notifyRenderer('work-browser-agent-focus-tab', {
+          projectId: message.projectId,
+          tabId: message.tabId,
+        });
+        return { ok: true, data: { accepted: true } };
+      }
+      case 'navigate': {
+        const wc = resolveWorkBrowserWebContents(message.projectId, message.tabId);
+        if (!wc) return { ok: false, error: 'No work browser tab is registered for this project', code: 'no_tab' };
+        await wc.loadURL(message.url);
+        return { ok: true, data: { url: message.url } };
+      }
+      case 'screenshot': {
+        const wc = resolveWorkBrowserWebContents(message.projectId, message.tabId);
+        if (!wc) return { ok: false, error: 'No work browser tab is registered for this project', code: 'no_tab' };
+        const image = await wc.capturePage();
+        return { ok: true, data: { mimeType: 'image/png', dataUrl: image.toDataURL() } };
+      }
+      case 'snapshot': {
+        const wc = resolveWorkBrowserWebContents(message.projectId, message.tabId);
+        if (!wc) return { ok: false, error: 'No work browser tab is registered for this project', code: 'no_tab' };
+        const snapshot = await buildAccessibilitySnapshot(wc, message.interactive);
+        return { ok: true, data: snapshot };
+      }
+      case 'click': {
+        const wc = resolveWorkBrowserWebContents(message.projectId, message.tabId);
+        if (!wc) return { ok: false, error: 'No work browser tab is registered for this project', code: 'no_tab' };
+        await clickByRef(wc, message.ref);
+        return { ok: true, data: { clicked: message.ref } };
+      }
+      case 'type': {
+        const wc = resolveWorkBrowserWebContents(message.projectId, message.tabId);
+        if (!wc) return { ok: false, error: 'No work browser tab is registered for this project', code: 'no_tab' };
+        await typeByRef(wc, message.ref, message.text, message.submit);
+        return { ok: true, data: { typed: message.ref } };
+      }
+      case 'list_page_tools': {
+        const wc = resolveWorkBrowserWebContents(message.projectId, message.tabId);
+        if (!wc) return { ok: false, error: 'No work browser tab is registered for this project', code: 'no_tab' };
+        const tools = await listWebMcpTools(wc);
+        return { ok: true, data: tools };
+      }
+      case 'call_page_tool': {
+        const wc = resolveWorkBrowserWebContents(message.projectId, message.tabId);
+        if (!wc) return { ok: false, error: 'No work browser tab is registered for this project', code: 'no_tab' };
+        const result = await callWebMcpTool(wc, message.name, message.arguments ?? {});
+        return { ok: true, data: result };
+      }
+      default:
+        return { ok: false, error: 'Unknown command', code: 'unknown_command' };
+    }
+  } catch (error) {
+    const messageText = error instanceof Error ? error.message : String(error);
+    return { ok: false, error: messageText, code: 'execution_failed' };
+  }
+}
+
+export type StartedWorkBrowserBridge = {
+  host: string;
+  port: number;
+  token: string;
+  close: () => void;
+};
+
+export function startWorkBrowserBridge(hostImpl: WorkBrowserHost, host = '127.0.0.1'): Promise<StartedWorkBrowserBridge> {
+  const token = randomBytes(24).toString('hex');
+
+  const server: Server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    if (req.method !== 'POST' || req.url !== '/work-browser') {
+      res.writeHead(404).end();
+      return;
+    }
+    if (req.headers['x-lilka-work-browser-token'] !== token) {
+      res.writeHead(401).end();
+      return;
+    }
+    try {
+      const body = await readJsonBody(req, 256_000);
+      const parsed = JSON.parse(body) as WorkBrowserBridgeCommand;
+      const result = await executeWorkBrowserCommand(hostImpl, parsed);
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
+    } catch {
+      res.writeHead(400).end();
+    }
+  });
+
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, host, () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      resolve({
+        host,
+        port,
+        token,
+        close: () => server.close(),
+      });
+    });
+  });
+}
+
+export function createWorkBrowserHost(getWindows: () => BrowserWindow[]): WorkBrowserHost {
+  return {
+    notifyRenderer(channel, payload) {
+      for (const win of getWindows()) {
+        if (win.isDestroyed()) continue;
+        win.webContents.send(channel, payload);
+      }
+    },
+  };
+}

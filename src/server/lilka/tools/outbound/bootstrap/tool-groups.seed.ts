@@ -40,6 +40,12 @@ const GROUPS = [
     icon: 'monitor',
   },
   {
+    name: 'Work Browser',
+    slug: 'work_browser',
+    description: 'Controla o navegador integrado do projeto (perfil, abas, WebMCP e leitura DOM)',
+    icon: 'globe',
+  },
+  {
     name: 'Custom Tools',
     slug: 'custom_tools',
     description: 'Tools HTTP, MCP, compostas e de script criadas no projeto',

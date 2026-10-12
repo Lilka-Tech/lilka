@@ -193,14 +193,36 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
     [activeTabId, persistTabs],
   );
 
+  const syncTabRegistry = useCallback(
+    (tabId: string, activeOverride?: boolean) => {
+      const tab = tabsSnapshot.find((entry) => entry.id === tabId);
+      const webview = webviewsRef.current.get(tabId);
+      const webContentsId = webview?.getWebContentsId?.();
+      if (!tab || !webContentsId || !scopedProjectId) return;
+      void window.electronAPI?.registerWorkBrowserTab?.({
+        projectId: scopedProjectId,
+        tabId,
+        webContentsId,
+        url: tab.url,
+        title: tab.title || tab.url,
+        active: activeOverride ?? activeTabId === tabId,
+      });
+    },
+    [activeTabId, scopedProjectId, tabsSnapshot],
+  );
+
   const handleSelectTab = useCallback(
     (tabId: string) => {
       setActiveTabId(tabId);
       persistTabs(tabsSnapshot, tabId);
       const tab = tabsSnapshot.find((entry) => entry.id === tabId);
       if (tab) setUrlValue(tab.url);
+      syncTabRegistry(tabId, true);
+      for (const entry of tabsSnapshot) {
+        if (entry.id !== tabId) syncTabRegistry(entry.id, false);
+      }
     },
-    [persistTabs, tabsSnapshot],
+    [persistTabs, syncTabRegistry, tabsSnapshot],
   );
 
   const handleTabKeyDown = useCallback(
@@ -213,10 +235,25 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
     [handleSelectTab],
   );
 
-  const handleWebviewReady = useCallback((tabId: string, webview: ElectronWebviewElement | null) => {
-    if (webview) webviewsRef.current.set(tabId, webview);
-    else webviewsRef.current.delete(tabId);
-  }, []);
+  const handleWebviewReady = useCallback(
+    (tabId: string, webview: ElectronWebviewElement | null) => {
+      if (webview) {
+        webviewsRef.current.set(tabId, webview);
+        syncTabRegistry(tabId);
+      } else {
+        webviewsRef.current.delete(tabId);
+        if (scopedProjectId) void window.electronAPI?.unregisterWorkBrowserTab?.({ projectId: scopedProjectId, tabId });
+      }
+    },
+    [scopedProjectId, syncTabRegistry],
+  );
+
+  const handleGuestDomReady = useCallback(
+    (tabId: string) => {
+      syncTabRegistry(tabId);
+    },
+    [syncTabRegistry],
+  );
 
   const handleUrlChange = useCallback(
     (tabId: string, url: string) => {
@@ -260,6 +297,22 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
     });
     return () => unsubscribe?.();
   }, [navigateActiveTab, openTab, scopedProjectId, visible]);
+
+  useEffect(() => {
+    if (!scopedProjectId) return;
+    const offOpen = window.electronAPI?.onWorkBrowserAgentOpenTab?.((payload) => {
+      if (payload.projectId !== scopedProjectId) return;
+      openTab(payload.url, undefined, payload.activate !== false);
+    });
+    const offFocus = window.electronAPI?.onWorkBrowserAgentFocusTab?.((payload) => {
+      if (payload.projectId !== scopedProjectId) return;
+      handleSelectTab(payload.tabId);
+    });
+    return () => {
+      offOpen?.();
+      offFocus?.();
+    };
+  }, [handleSelectTab, openTab, scopedProjectId]);
 
   const { docked: tabsDocked } = useWorkPanelTabBarDock('browser', visible);
 
@@ -339,6 +392,7 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
             onTitleChange={handleTitleChange}
             onFaviconChange={handleFaviconChange}
             onWebviewReady={handleWebviewReady}
+            onGuestDomReady={handleGuestDomReady}
           />
         ))}
       </div>

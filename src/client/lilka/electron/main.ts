@@ -15,6 +15,12 @@ import { HistoryObserver } from './history-observer';
 import { ensureWorkBrowserProfileMigrated } from './migrate-work-browser-profile';
 import { resolveElectronCompanionScript } from './resolve-electron-companion-path';
 import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
+import {
+  registerWorkBrowserTab,
+  unregisterWorkBrowserTab,
+  updateWorkBrowserTabMeta,
+} from './work-browser-tab-registry';
+import { createWorkBrowserHost, startWorkBrowserBridge } from './work-browser-bridge';
 
 const MAIN_PRELOAD_PATH = resolveElectronCompanionScript('preload.js');
 const OVERLAY_PRELOAD_PATH = resolveElectronCompanionScript('overlay-preload.js');
@@ -203,6 +209,22 @@ function createWindow(): BrowserWindow {
  * Best-effort: any failure here must never block app startup, so it's wrapped
  * and logged rather than thrown.
  */
+async function setupWorkBrowserBridge(): Promise<void> {
+  try {
+    const host = createWorkBrowserHost(() => BrowserWindow.getAllWindows());
+    const bridge = await startWorkBrowserBridge(host);
+    mkdirSync(desktopDataDirectory, { recursive: true });
+    writeFileSync(
+      path.join(desktopDataDirectory, 'work-browser-bridge.json'),
+      JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }),
+      { mode: 0o600 },
+    );
+    app.on('before-quit', () => bridge.close());
+  } catch (error) {
+    console.error('[work-browser] Failed to start bridge:', error);
+  }
+}
+
 async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
   if (process.env.LILKA_COMPUTER_USE_ENABLED !== 'true') return null;
 
@@ -389,6 +411,66 @@ app.whenReady().then(async () => {
     if (typeof projectId !== 'string') return { migrated: false };
     return ensureWorkBrowserProfileMigrated(projectId);
   });
+  ipcMain.handle(
+    'work-browser-register-tab',
+    (
+      _event,
+      payload: {
+        projectId?: string;
+        tabId?: string;
+        webContentsId?: number;
+        url?: string;
+        title?: string;
+        active?: boolean;
+      },
+    ) => {
+      if (
+        typeof payload.projectId !== 'string' ||
+        typeof payload.tabId !== 'string' ||
+        typeof payload.webContentsId !== 'number' ||
+        typeof payload.url !== 'string'
+      ) {
+        return { ok: false };
+      }
+      registerWorkBrowserTab({
+        projectId: payload.projectId,
+        tabId: payload.tabId,
+        webContentsId: payload.webContentsId,
+        url: payload.url,
+        title: typeof payload.title === 'string' ? payload.title : payload.url,
+        active: payload.active === true,
+      });
+      return { ok: true };
+    },
+  );
+  ipcMain.handle(
+    'work-browser-update-tab',
+    (
+      _event,
+      payload: {
+        projectId?: string;
+        tabId?: string;
+        url?: string;
+        title?: string;
+        active?: boolean;
+        webContentsId?: number;
+      },
+    ) => {
+      if (typeof payload.projectId !== 'string' || typeof payload.tabId !== 'string') return { ok: false };
+      updateWorkBrowserTabMeta(payload.projectId, payload.tabId, {
+        ...(typeof payload.url === 'string' ? { url: payload.url } : {}),
+        ...(typeof payload.title === 'string' ? { title: payload.title } : {}),
+        ...(typeof payload.active === 'boolean' ? { active: payload.active } : {}),
+        ...(typeof payload.webContentsId === 'number' ? { webContentsId: payload.webContentsId } : {}),
+      });
+      return { ok: true };
+    },
+  );
+  ipcMain.handle('work-browser-unregister-tab', (_event, payload: { projectId?: string; tabId?: string }) => {
+    if (typeof payload.projectId !== 'string' || typeof payload.tabId !== 'string') return { ok: false };
+    unregisterWorkBrowserTab(payload.projectId, payload.tabId);
+    return { ok: true };
+  });
   ipcMain.handle('inject-cookies', async (_event, input: Partial<BrowserCookieImportRequest> | BrowserCookie[]) => {
     const cookies = Array.isArray(input) ? input : (input.cookies ?? []);
     const partition = Array.isArray(input) ? DEFAULT_BROWSER_PARTITION : normalizeBrowserPartition(input.partition);
@@ -456,6 +538,7 @@ app.whenReady().then(async () => {
     (patch) => autoUpdatePreferences.write(patch),
   );
 
+  void setupWorkBrowserBridge();
   void setupComputerUseOverlay();
 
   app.on('before-quit', (event: ElectronEvent) => {
@@ -488,6 +571,9 @@ app.whenReady().then(async () => {
     ipcMain.removeHandler('get-screen-access');
     ipcMain.removeHandler('set-pending-desktop-capture-source');
     ipcMain.removeHandler('ensure-work-browser-profile');
+    ipcMain.removeHandler('work-browser-register-tab');
+    ipcMain.removeHandler('work-browser-update-tab');
+    ipcMain.removeHandler('work-browser-unregister-tab');
     ipcMain.removeHandler('inject-cookies');
     ipcMain.removeHandler('capture-webview');
   });

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
 import type { ToolDefinition, ToolExecuteIn } from '../../domain/types/tool.types';
 import { InstructionTools, MetaDiscoveryTools } from '../tools/runtime';
@@ -11,6 +11,7 @@ import { AstGrepToolsProvider } from '../tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from '../tools/system/code/code.tools';
 import { CodeModeToolsProvider } from '../tools/system/code-mode/code-mode.tools';
 import { ComputerUseToolsProvider } from '../tools/system/computer-use/computer-use.tools';
+import { WorkBrowserToolsProvider } from '../tools/system/work-browser/work-browser.tools';
 import { DapToolsProvider } from '../tools/system/dap/dap.tools';
 import { DirToolsProvider } from '../tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from '../tools/system/filesystem/file-ops.tools';
@@ -50,6 +51,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly videoEditingToolsProvider: VideoEditingToolsProvider,
     private readonly officeToolsProvider: OfficeToolsProvider,
     private readonly codeModeToolsProvider: CodeModeToolsProvider,
+    @Optional() private readonly workBrowserToolsProvider?: WorkBrowserToolsProvider,
   ) {
     this.tools = {
       ...this.httpToolsProvider.build(),
@@ -65,6 +67,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...this.dirToolsProvider.build(),
       ...this.gitToolsProvider.build(),
       ...this.computerUseToolsProvider.build(),
+      ...(this.workBrowserToolsProvider?.build() ?? {}),
       ...this.codeToolsProvider.build(),
       ...this.astGrepToolsProvider.build(),
       ...this.lspToolsProvider.build(),

@@ -28,6 +28,8 @@ import { GitTagToolsProvider } from '@/server/lilka/tools/outbound/tools/system/
 import { LspToolsProvider } from '@/server/lilka/tools/outbound/tools/system/lsp/lsp.tools';
 import { OfficeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/office/office.tools';
 import { VideoEditingToolsProvider } from '@/server/lilka/tools/outbound/tools/system/video/video-editing.tools';
+import { WorkBrowserToolsProvider } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser.tools';
+import { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
 import { ReviewRouterService } from '@/server/lilka/video-editing/domain/services/review-router.service';
 import { SilenceDetectionService } from '@/server/lilka/video-editing/domain/services/silence-detection.service';
 import { TimelineMapperService } from '@/server/lilka/video-editing/domain/services/timeline-mapper.service';
@@ -82,6 +84,20 @@ const buildRegistry = () => {
   );
   const officeTools = new OfficeToolsProvider(fileValidator, {} as any);
   const codeModeTools = { build: () => ({}) } as CodeModeToolsProvider;
+  class StubWorkBrowserPort extends WorkBrowserPort {
+    isAvailable = () => false;
+    listTabs = async () => ({ tabs: [] });
+    openTab = async () => ({ accepted: true });
+    focusTab = async () => ({ accepted: true });
+    navigate = async () => ({ url: '' });
+    screenshot = async () => ({ mimeType: 'image/png', dataUrl: '' });
+    snapshot = async () => ({ tree: '', url: '', title: '' });
+    click = async () => ({ clicked: '' });
+    type = async () => ({ typed: '' });
+    listPageTools = async () => ({});
+    callPageTool = async () => ({});
+  }
+  const workBrowserTools = new WorkBrowserToolsProvider(new StubWorkBrowserPort());
 
   return new ToolRegistry(
     httpTools,
@@ -101,6 +117,7 @@ const buildRegistry = () => {
     videoEditingTools,
     officeTools,
     codeModeTools,
+    workBrowserTools,
   );
 };
 
