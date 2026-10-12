@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
@@ -7,9 +7,7 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { RecordingsDropdown } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
 import { HarnessCategorySwitcher } from '@/client/lilka/features/projects/harness/HarnessCategorySwitcher';
-import { useProjectWorktreeSelection } from '@/client/lilka/features/projects/hooks/useProjectWorktreeSelection';
 import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/projectWorkspaceStorage';
-import { WorkspaceChangesBar } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
 import { harnessHasLeftSidebar, projectWorkspaceContextFromPath } from '@/client/lilka/features/projects/workspacePathContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
@@ -31,8 +29,6 @@ interface ElectronTitlebarProps {
   onToggleArchived?: () => void;
   /** Left work sidebar is in minified rail mode — archived pin is unavailable. */
   workLeftSidebarRail?: boolean;
-  /** Branch/workspace selector rendered next to the Home action (always visible). */
-  branchSelector?: ReactNode;
 }
 
 function projectIdFromPath(pathname: string): string | null {
@@ -78,7 +74,6 @@ export function ElectronTitlebar({
   workArchived = false,
   onToggleArchived,
   workLeftSidebarRail = false,
-  branchSelector,
 }: ElectronTitlebarProps) {
   const { workLeftSidebarHidden, toggleWorkLeftSidebarHidden, codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
   const inProjectWorkspace = Boolean(projectId);
@@ -90,7 +85,7 @@ export function ElectronTitlebar({
     if (leftPanel === 'work') {
       return {
         hidden: workLeftSidebarHidden,
-        label: workLeftSidebarHidden ? uiText('components.show.conversation.list.ef815c') : uiText('layouts.hide.conversation.list.a8ffe4'),
+        label: workLeftSidebarHidden ? uiText('work.showThreads') : uiText('work.hideThreads'),
         onClick: toggleWorkLeftSidebarHidden,
       };
     }
@@ -147,7 +142,6 @@ export function ElectronTitlebar({
       </nav>
 
       <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>
-        {branchSelector}
         {isHarness && projectId ? (
           <Tooltip label={uiText('layouts.open.project.chat.7c3d9e')}>
             <NavLink
@@ -181,40 +175,6 @@ export function ElectronTitlebar({
           onClick={toggleCodeSidebarHidden}
         />
       ) : null}
-    </div>
-  );
-}
-
-/**
- * Branch/workspace selector rendered in the titlebar next to Home. Uses the
- * shared worktree hook (same tRPC cache as the review panel). The active branch
- * reflects the server-stored project workspace selection. Renders nothing when
- * the project has no git worktrees.
- */
-function TitlebarBranchSelector({ projectId }: { projectId: string }) {
-  const worktree = useProjectWorktreeSelection(projectId);
-  const activeRepository = worktree.resolveActiveRepository();
-  const activeMember = worktree.resolveActiveMember();
-  if (!activeRepository) return null;
-  const activateByPath = (repositoryPath: string, worktreePath: string) => {
-    const repository = worktree.repositories.find((item) => item.repositoryPath === repositoryPath);
-    const descriptor = repository?.worktrees.find((item) => item.worktreePath === worktreePath);
-    if (descriptor) worktree.onActivateWorkspace(descriptor);
-  };
-  return (
-    <div className="lk-titlebar-branch-selector">
-      <WorkspaceChangesBar
-        repositories={worktree.repositories}
-        activeRepository={activeRepository}
-        activeMember={activeMember}
-        showRepositoryPicker={worktree.hasMultipleRepositories}
-        actionsDisabled={worktree.actionsDisabled}
-        onSelectRepository={worktree.onSelectRepository}
-        onSelectWorktree={activateByPath}
-        onActivateWorkspace={(descriptor) => worktree.onActivateWorkspace(descriptor)}
-        onCreateWorktree={(repositoryPath, branch) => worktree.onCreateWorktree(repositoryPath, branch)}
-        onDeleteWorktree={(descriptor) => worktree.onDeleteWorktree(descriptor)}
-      />
     </div>
   );
 }
@@ -300,7 +260,6 @@ export function ElectronTitlebarContainer() {
       workArchived={workArchived}
       onToggleArchived={onToggleArchived}
       workLeftSidebarRail={workLeftSidebarRail}
-      branchSelector={activeProjectId && leftPanel === 'work' ? <TitlebarBranchSelector projectId={activeProjectId} /> : null}
     />
   );
 }

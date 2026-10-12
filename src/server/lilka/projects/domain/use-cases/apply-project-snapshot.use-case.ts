@@ -10,6 +10,7 @@ import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/de
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { normalizeAgentCapabilityModes } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
@@ -23,7 +24,6 @@ import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/d
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { type LegacyDecisionGraph, legacyGraphToSingleDecision } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
@@ -467,20 +467,17 @@ export class ApplyProjectSnapshotUseCase {
         projectName: project.name,
         excludedId: existingId ?? undefined,
       });
-      if (item.generationModelRef) {
-        const generationModel = await this.models?.findById(this.requiredMapping(ids, item.generationModelRef, 'agent generation model') as UUID);
-        if (!generationModel || generationModel.interactionKind !== 'generative')
-          throw new BadRequestException('The generation model must be a System 2 generative model');
-      }
       const payload = {
         name: uniqueName,
         description: item.description,
         type: item.type,
         systemPrompt: item.systemPrompt ?? null,
         defaultResponses: item.defaultResponses,
-        toolUseMode: item.toolUseMode,
-        skillUseMode: item.skillUseMode,
-        mcpUseMode: item.mcpUseMode,
+        ...normalizeAgentCapabilityModes({
+          toolUseMode: item.toolUseMode,
+          skillUseMode: item.skillUseMode,
+          mcpUseMode: item.mcpUseMode,
+        }),
         toolExecutionMode: item.toolExecutionMode,
         ...(item.injectSkillMarkdown !== undefined ? { injectSkillMarkdown: item.injectSkillMarkdown } : {}),
         ...(item.injectKnowledgeContext !== undefined ? { injectKnowledgeContext: item.injectKnowledgeContext } : {}),
@@ -506,11 +503,6 @@ export class ApplyProjectSnapshotUseCase {
                 registryId: entry.registryId ?? snapshot.harness.acpProviders?.find((item) => item.ref === snapshotExecutionBackendRef(entry))?.registryId,
               },
         ),
-        ...(item.actionSurface !== undefined ? { actionSurface: item.actionSurface } : {}),
-        ...(item.generationModelRef !== undefined
-          ? { generationModelId: item.generationModelRef ? (this.requiredMapping(ids, item.generationModelRef, 'agent generation model') as UUID) : null }
-          : {}),
-        ...(item.decisionGraph !== undefined ? { decisionGraph: this.materializeSnapshotDecisionGraph(item.decisionGraph) } : {}),
         model: item.modelRef
           ? ({
               id: this.requiredMapping(ids, item.modelRef, 'agent model'),
@@ -1465,24 +1457,6 @@ export class ApplyProjectSnapshotUseCase {
     return id;
   }
 
-  /**
-   * Decision Card v2 (Phase E) — normalize the agent snapshot's embedded decision graph. New
-   * snapshots emit a valid single-Decision `DecisionGraphV1` and pass through unchanged. A
-   * snapshot written before Phase A may carry a LEGACY multi-node graph (accepted by the schema
-   * as a passthrough object); it is converted to the single-Decision shape via
-   * `legacyGraphToSingleDecision` (read-only retrocompat). No DecisionEngineEntity is involved —
-   * the entity/route were removed in Phase D.
-   */
-  private materializeSnapshotDecisionGraph(graph: ProjectSnapshot['harness']['agents'][number]['decisionGraph']): DecisionGraphV1 | null {
-    if (graph == null) return null;
-    const parsed = DecisionGraphV1Schema.safeParse(graph);
-    if (parsed.success) return parsed.data;
-    if (typeof graph === 'object' && Array.isArray((graph as { nodes?: unknown }).nodes)) {
-      return legacyGraphToSingleDecision(graph as LegacyDecisionGraph);
-    }
-    return DecisionGraphV1Schema.parse(graph);
-  }
-
   async describeAcpBindings(projectId: string, requirements: Array<{ ref: string; name: string; registryId?: string }>) {
     const profile = await this.registryBindings?.captureResolver();
     return Promise.all(
@@ -1584,8 +1558,6 @@ export class ApplyProjectSnapshotUseCase {
         if (!agents.has(binding.agentRef) || binding.agentRef === agent.ref)
           throw new BadRequestException(`Snapshot advisor reference is missing or self-referencing: ${binding.agentRef}`);
       }
-      if (agent.generationModelRef && !models.has(agent.generationModelRef))
-        throw new NotFoundException(`Snapshot agent generation model ref is missing: ${agent.generationModelRef}`);
       if (agent.modelRef && !models.has(agent.modelRef)) throw new NotFoundException(`Snapshot agent model ref is missing: ${agent.modelRef}`);
       for (const entry of agent.executionSequence ?? []) {
         if (entry.type === 'acp' && acpProviders && !acpProviders.has(snapshotExecutionBackendRef(entry))) {

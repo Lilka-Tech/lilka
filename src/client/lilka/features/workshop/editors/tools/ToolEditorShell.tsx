@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { SecretReferenceInput } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceInput';
+import { SecretReferenceTextarea } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceTextarea';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
@@ -26,6 +28,10 @@ export function ToolEditorShell({
   const utils = trpc.useUtils();
   const catalog = trpc.customToolRouter.list.useQuery({ projectId });
   const tool = catalog.data?.tools.find((item) => item.ref === toolRef);
+  const extraSecretNames = useMemo(() => {
+    const manifest = tool?.permissionManifest as { secrets?: unknown } | null | undefined;
+    return Array.isArray(manifest?.secrets) ? manifest.secrets.filter((entry): entry is string => typeof entry === 'string') : [];
+  }, [tool?.permissionManifest]);
   const initialArtifact = useMemo(
     () =>
       tool
@@ -305,15 +311,23 @@ export function ToolEditorShell({
               </Button>
             </div>
             {advanced || !parsed ? (
-              <textarea
+              <SecretReferenceTextarea
                 aria-label={uiText('workshop.tool.json.definition.cff342')}
+                projectId={projectId}
+                extraSecretNames={extraSecretNames}
                 spellCheck={false}
                 style={{ ...editorStyle, minHeight: 520 }}
                 value={definition}
-                onChange={(event) => setDefinition(event.target.value)}
+                onChange={setDefinition}
               />
             ) : (
-              <GuidedToolEditor artifact={parsed} patch={patch} patchExecutor={patchExecutor} />
+              <GuidedToolEditor
+                artifact={parsed}
+                patch={patch}
+                patchExecutor={patchExecutor}
+                projectId={projectId}
+                extraSecretNames={extraSecretNames}
+              />
             )}
           </section>
         )}
@@ -335,10 +349,14 @@ function GuidedToolEditor({
   artifact,
   patch,
   patchExecutor,
+  projectId,
+  extraSecretNames,
 }: {
   artifact: Record<string, unknown>;
   patch: (update: Record<string, unknown>) => void;
   patchExecutor: (update: Record<string, unknown>) => void;
+  projectId: string;
+  extraSecretNames: string[];
 }) {
   const executor = artifact.executor as Record<string, unknown>;
   const type = String(executor.type ?? 'http');
@@ -390,9 +408,9 @@ function GuidedToolEditor({
   return (
     <div style={sectionStyle}>
       <div style={gridStyle}>
-        <Field label={uiText('account.name.13030d')} value={String(artifact.name ?? '')} onChange={(name) => patch({ name })} />
-        <Field label="runtimeName" value={String(artifact.runtimeName ?? '')} onChange={(runtimeName) => patch({ runtimeName })} />
-        <Field label={uiText('console.version.eb428e')} value={String(artifact.version ?? '')} onChange={(version) => patch({ version })} />
+        <Field label={uiText('account.name.13030d')} value={String(artifact.name ?? '')} onChange={(name) => patch({ name })} projectId={projectId} extraSecretNames={extraSecretNames} />
+        <Field label="runtimeName" value={String(artifact.runtimeName ?? '')} onChange={(runtimeName) => patch({ runtimeName })} projectId={projectId} extraSecretNames={extraSecretNames} />
+        <Field label={uiText('console.version.eb428e')} value={String(artifact.version ?? '')} onChange={(version) => patch({ version })} projectId={projectId} extraSecretNames={extraSecretNames} />
         <label style={labelStyle}>
           Executor
           <select className="lk-select lk-control-compact" value={type} onChange={(event) => setType(event.target.value)}>
@@ -406,16 +424,18 @@ function GuidedToolEditor({
       </div>
       <label style={labelStyle}>
         {uiText('components.description.469768')}
-        <textarea
+        <SecretReferenceTextarea
+          projectId={projectId}
+          extraSecretNames={extraSecretNames}
           style={{ ...editorStyle, minHeight: 90 }}
           value={String(artifact.description ?? '')}
-          onChange={(event) => patch({ description: event.target.value })}
+          onChange={(description) => patch({ description })}
         />
       </label>
       {type === 'http' ? (
         <div style={gridStyle}>
-          <Field label="URL" value={String(executor.url ?? '')} onChange={(url) => patchExecutor({ url })} />
-          <Field label={uiText('workshop.method.49ddd8')} value={String(executor.method ?? 'GET')} onChange={(method) => patchExecutor({ method })} />
+          <Field label="URL" value={String(executor.url ?? '')} onChange={(url) => patchExecutor({ url })} projectId={projectId} extraSecretNames={extraSecretNames} />
+          <Field label={uiText('workshop.method.49ddd8')} value={String(executor.method ?? 'GET')} onChange={(method) => patchExecutor({ method })} projectId={projectId} extraSecretNames={extraSecretNames} />
         </div>
       ) : null}
       {type === 'mcp' ? (
@@ -424,11 +444,15 @@ function GuidedToolEditor({
             label={uiText('components.mcp.requirement.2aa3d3')}
             value={String(executor.serverRequirementRef ?? '')}
             onChange={(serverRequirementRef) => patchExecutor({ serverRequirementRef })}
+            projectId={projectId}
+            extraSecretNames={extraSecretNames}
           />
           <Field
             label={uiText('components.remote.tool.535706')}
             value={String(executor.remoteToolName ?? '')}
             onChange={(remoteToolName) => patchExecutor({ remoteToolName })}
+            projectId={projectId}
+            extraSecretNames={extraSecretNames}
           />
         </div>
       ) : null}
@@ -438,6 +462,8 @@ function GuidedToolEditor({
             label={uiText('workshop.cognitiveRuntimeTool.behaviorKey.a1c051')}
             value={String(executor.behaviorKey ?? 'reasoning-auxiliary')}
             onChange={(behaviorKey) => patchExecutor({ behaviorKey })}
+            projectId={projectId}
+            extraSecretNames={extraSecretNames}
           />
           <p style={{ margin: 0, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.45, gridColumn: '1 / -1' }}>
             {uiText('workshop.cognitiveRuntimeTool.help.a1c052')}
@@ -447,17 +473,19 @@ function GuidedToolEditor({
       {type === 'script' ? (
         <>
           <div style={gridStyle}>
-            <Field label="Runtime" value={String(executor.runtime ?? '')} onChange={(runtime) => patchExecutor({ runtime })} />
-            <Field label="Entrypoint" value={String(executor.entrypoint ?? '')} onChange={(entrypoint) => patchExecutor({ entrypoint })} />
+            <Field label="Runtime" value={String(executor.runtime ?? '')} onChange={(runtime) => patchExecutor({ runtime })} projectId={projectId} extraSecretNames={extraSecretNames} />
+            <Field label="Entrypoint" value={String(executor.entrypoint ?? '')} onChange={(entrypoint) => patchExecutor({ entrypoint })} projectId={projectId} extraSecretNames={extraSecretNames} />
           </div>
           <label style={labelStyle}>
             {uiText('workshop.json.files.2a2b09')}
-            <textarea
+            <SecretReferenceTextarea
+              projectId={projectId}
+              extraSecretNames={extraSecretNames}
               style={{ ...editorStyle, minHeight: 260 }}
               value={JSON.stringify(executor.files ?? {}, null, 2)}
-              onChange={(event) => {
+              onChange={(raw) => {
                 try {
-                  patchExecutor({ files: JSON.parse(event.target.value) });
+                  patchExecutor({ files: JSON.parse(raw) });
                 } catch {
                   /* keep last valid files */
                 }
@@ -467,17 +495,24 @@ function GuidedToolEditor({
         </>
       ) : null}
       {type === 'composition' ? (
-        <CompositionEditor nodes={Array.isArray(executor.nodes) ? executor.nodes : []} onChange={(nodes) => patchExecutor({ nodes })} />
+        <CompositionEditor
+          nodes={Array.isArray(executor.nodes) ? executor.nodes : []}
+          onChange={(nodes) => patchExecutor({ nodes })}
+          projectId={projectId}
+          extraSecretNames={extraSecretNames}
+        />
       ) : null}
       <div style={gridStyle}>
         <label style={labelStyle}>
           Input JSON Schema
-          <textarea
+          <SecretReferenceTextarea
+            projectId={projectId}
+            extraSecretNames={extraSecretNames}
             style={editorStyle}
             value={JSON.stringify(artifact.inputSchema ?? {}, null, 2)}
-            onChange={(event) => {
+            onChange={(raw) => {
               try {
-                patch({ inputSchema: JSON.parse(event.target.value) });
+                patch({ inputSchema: JSON.parse(raw) });
               } catch {
                 /* keep last valid schema */
               }
@@ -486,12 +521,14 @@ function GuidedToolEditor({
         </label>
         <label style={labelStyle}>
           Output JSON Schema
-          <textarea
+          <SecretReferenceTextarea
+            projectId={projectId}
+            extraSecretNames={extraSecretNames}
             style={editorStyle}
             value={JSON.stringify(artifact.outputSchema ?? null, null, 2)}
-            onChange={(event) => {
+            onChange={(raw) => {
               try {
-                patch({ outputSchema: JSON.parse(event.target.value) });
+                patch({ outputSchema: JSON.parse(raw) });
               } catch {
                 /* keep last valid schema */
               }
@@ -511,7 +548,17 @@ type CompositionNodeDraft = {
   retries: number;
 };
 
-function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (nodes: CompositionNodeDraft[]) => void }) {
+function CompositionEditor({
+  nodes,
+  onChange,
+  projectId,
+  extraSecretNames,
+}: {
+  nodes: unknown[];
+  onChange: (nodes: CompositionNodeDraft[]) => void;
+  projectId: string;
+  extraSecretNames: string[];
+}) {
   const drafts = nodes as CompositionNodeDraft[];
   const graphError = validateCompositionDraft(drafts);
   const update = (index: number, patch: Partial<CompositionNodeDraft>) =>
@@ -555,8 +602,8 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
       <div style={gridStyle}>
         {drafts.map((node, index) => (
           <article key={node.id} style={cardStyle}>
-            <Field label={uiText('workshop.node.id.afb599')} value={node.id} onChange={(id) => update(index, { id })} />
-            <Field label="Tool ref" value={node.toolRef} onChange={(toolRef) => update(index, { toolRef })} />
+            <Field label={uiText('workshop.node.id.afb599')} value={node.id} onChange={(id) => update(index, { id })} projectId={projectId} extraSecretNames={extraSecretNames} />
+            <Field label="Tool ref" value={node.toolRef} onChange={(toolRef) => update(index, { toolRef })} projectId={projectId} extraSecretNames={extraSecretNames} />
             <Field
               label={uiText('workshop.depends.on.comma.separated.2ea019')}
               value={(node.dependsOn ?? []).join(', ')}
@@ -568,6 +615,8 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
                     .filter(Boolean),
                 })
               }
+              projectId={projectId}
+              extraSecretNames={extraSecretNames}
             />
             <label style={labelStyle}>
               Retries
@@ -582,14 +631,16 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
             </label>
             <label style={labelStyle}>
               {uiText('components.input.mapping.39e96e')}
-              <textarea
+              <SecretReferenceTextarea
+                projectId={projectId}
+                extraSecretNames={extraSecretNames}
                 style={{ ...editorStyle, minHeight: 90 }}
                 value={typeof node.input === 'string' ? node.input : JSON.stringify(node.input ?? '$input', null, 2)}
-                onChange={(event) => {
+                onChange={(raw) => {
                   try {
-                    update(index, { input: JSON.parse(event.target.value) });
+                    update(index, { input: JSON.parse(raw) });
                   } catch {
-                    update(index, { input: event.target.value });
+                    update(index, { input: raw });
                   }
                 }}
               />
@@ -626,11 +677,29 @@ function validateCompositionDraft(nodes: CompositionNodeDraft[]): string | null 
   return nodes.every((node) => visit(node.id)) ? null : uiText('workshop.the.graph.contains.a.cycle.0ef52c');
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function Field({
+  label,
+  value,
+  onChange,
+  projectId,
+  extraSecretNames,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  projectId: string;
+  extraSecretNames: string[];
+}) {
   return (
     <label style={labelStyle}>
       {label}
-      <input style={inputStyle} value={value} onChange={(event) => onChange(event.target.value)} />
+      <SecretReferenceInput
+        projectId={projectId}
+        extraSecretNames={extraSecretNames}
+        style={inputStyle}
+        value={value}
+        onChange={onChange}
+      />
     </label>
   );
 }

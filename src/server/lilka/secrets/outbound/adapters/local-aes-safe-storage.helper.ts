@@ -1,0 +1,75 @@
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { SafeStoragePort } from '../../domain/ports/safe-storage.port';
+
+/** Distinguishes local AES ciphertext from Electron safeStorage payloads. */
+export const LOCAL_SECRET_CIPHERTEXT_PREFIX = 'lk1:';
+
+const ALGORITHM = 'aes-256-gcm';
+const IV_LENGTH = 12;
+const TAG_LENGTH = 16;
+const DEFAULT_KEY_PATH = path.join(os.homedir(), '.lilka', '.local-secret-cache-key');
+
+export function isLocalAesCiphertext(ciphertext: string): boolean {
+  return ciphertext.startsWith(LOCAL_SECRET_CIPHERTEXT_PREFIX);
+}
+
+function getOrCreateKey(keyPath: string): Buffer {
+  try {
+    const existing = fs.readFileSync(keyPath);
+    if (existing.length === 32) return existing;
+  } catch {
+    /* create below */
+  }
+  const key = randomBytes(32);
+  fs.mkdirSync(path.dirname(keyPath), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(keyPath, key, { mode: 0o600 });
+  return key;
+}
+
+export function encryptWithLocalAesKey(plaintext: string, keyPath = DEFAULT_KEY_PATH): string {
+  const key = getOrCreateKey(keyPath);
+  const iv = randomBytes(IV_LENGTH);
+  const cipher = createCipheriv(ALGORITHM, key, iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return LOCAL_SECRET_CIPHERTEXT_PREFIX + Buffer.concat([iv, tag, encrypted]).toString('base64');
+}
+
+export function decryptWithLocalAesKey(ciphertext: string, keyPath = DEFAULT_KEY_PATH): string {
+  if (!isLocalAesCiphertext(ciphertext)) throw new Error('Not a local AES secret ciphertext');
+  const key = getOrCreateKey(keyPath);
+  const data = Buffer.from(ciphertext.slice(LOCAL_SECRET_CIPHERTEXT_PREFIX.length), 'base64');
+  const iv = data.subarray(0, IV_LENGTH);
+  const tag = data.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
+  const encrypted = data.subarray(IV_LENGTH + TAG_LENGTH);
+  const decipher = createDecipheriv(ALGORITHM, key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
+}
+
+/** AES-GCM fallback when Electron safeStorage is unavailable (dev server / tests). */
+export class LocalAesSafeStorageAdapter extends SafeStoragePort {
+  constructor(private readonly keyPath: string = DEFAULT_KEY_PATH) {
+    super();
+  }
+
+  isEncryptionAvailable(): boolean {
+    try {
+      getOrCreateKey(this.keyPath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  encryptString(plaintext: string): string {
+    return encryptWithLocalAesKey(plaintext, this.keyPath);
+  }
+
+  decryptString(ciphertext: string): string {
+    return decryptWithLocalAesKey(ciphertext, this.keyPath);
+  }
+}

@@ -5,16 +5,16 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 
 const originalProject = { id: 'project-a', name: 'Project A', localFolderPath: '/owned/a', harnessSharingEnabled: false, harnessAdoptionStatus: 'declined' };
-const movedProject = { ...originalProject, localFolderPath: '/owned/new', orphanedHarnessPath: '/owned/a/.lilka' };
+const movedProject = { ...originalProject, localFolderPath: '/owned/new', orphanedHarnessPath: '/owned/a/.agents' };
 const oldStatus = {
-  harnessPath: '/owned/a/.lilka',
+  harnessPath: '/owned/a/.agents',
   harnessMode: 'project',
   state: 'dirty',
   manifestVersion: 2,
   resourceCounts: { commands: 1 },
   changedPaths: [],
 };
-const newStatus = { harnessPath: '/owned/new/.lilka', harnessMode: 'project', state: 'unconfigured', resourceCounts: {}, changedPaths: [] };
+const newStatus = { harnessPath: '/owned/new/.agents', harnessMode: 'project', state: 'unconfigured', resourceCounts: {}, changedPaths: [] };
 let updateSucceeded: (project: typeof movedProject) => unknown;
 let refreshProject: () => Promise<void>;
 let refreshStatus: () => Promise<void>;
@@ -144,9 +144,9 @@ it('refreshes the effective Harness location and manifest after saving a changed
       await updateSucceeded(movedProject);
     });
     expect(container.textContent).toContain('The previous Harness remains on disk at');
-    expect(container.textContent).toContain('/owned/a/.lilka');
+    expect(container.textContent).toContain('/owned/a/.agents');
     expect(container.textContent).toContain('Workspace portable root');
-    expect(container.textContent).toContain('/owned/new/.lilka');
+    expect(container.textContent).toContain('/owned/new/.agents');
     expect(container.textContent).not.toContain('Manifest v2');
   } finally {
     await act(async () => root.unmount());

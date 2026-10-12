@@ -369,9 +369,9 @@ export const AgentSnapshotSchema = z.preprocess(
       type: z.enum(AgentType).default(AgentType.INTERNAL),
       systemPrompt: SafeTextSchema.nullable().optional(),
       defaultResponses: AgentDefaultResponsesSchema.default([]),
-      toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
-      skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
-      mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
+      toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
+      skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
+      mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY),
       toolExecutionMode: z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC),
       injectSkillMarkdown: z.boolean().optional(),
       injectKnowledgeContext: z.boolean().optional(),
@@ -876,13 +876,38 @@ function migrateLegacyProjectHooks(harness: Record<string, unknown>, meta: unkno
   if (hooks.length) return { ...harness, hooks };
   const legacyMeta = meta && typeof meta === 'object' ? (meta as Record<string, unknown>) : {};
   const migrated: PortableProjectHook[] = [];
-  if (legacyMeta.useRtk === true) migrated.push(legacyFlagHook('legacy:project:rtk', 'tool_calling_after', 'transform', 'transform:rtk'));
+  if (legacyMeta.useRtk === true) migrated.push(legacyRtkToolHook());
   if (legacyMeta.injectMemoryContext !== false)
     migrated.push(legacyFlagHook('legacy:project:memory-context', 'user_message_before', 'retrieval', 'retrieval:project-memory'));
   for (const [index, _item] of (Array.isArray(harness.sessionContextHooks) ? harness.sessionContextHooks : []).entries()) {
     migrated.push(legacyFlagHook(`legacy:project:session-context:${index}`, 'user_message_before', 'script', `script:session-context:${index}`));
   }
   return { ...harness, hooks: migrated };
+}
+
+function legacyRtkToolHook(): PortableProjectHook {
+  const ref = 'legacy:project:rtk';
+  return {
+    ref,
+    event: 'tool_calling_after',
+    resolution: 'compose',
+    enabled: true,
+    order: 0,
+    condition: { op: 'eq', path: 'tool.name', value: 'run_shell' },
+    migrationSource: { kind: 'legacy-project-setting', ref },
+    actions: [
+      {
+        ref: `${ref}:action`,
+        kind: 'tool',
+        enabled: true,
+        order: 0,
+        condition: null,
+        reference: { type: 'tool', ref: 'tool:rtk_filter_text' },
+        config: { inputTemplate: '{"text":"{{tool.output}}"}' },
+        failurePolicy: { kind: 'continue' },
+      },
+    ],
+  };
 }
 
 function legacyFlagHook(

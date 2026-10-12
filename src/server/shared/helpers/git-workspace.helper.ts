@@ -3,6 +3,7 @@ import { access, readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import { PathHelper } from './path.helper';
 
 const execFileAsync = promisify(execFile);
@@ -29,6 +30,8 @@ const DISCOVERY_CACHE_TTL_MS = 15_000;
 export enum GitWorkspaceKind {
   Unconfigured = 'unconfigured',
   Home = 'home',
+  /** Folder project with no Git repository at the root or in direct children. */
+  PlainFolder = 'plain_folder',
   SingleRepository = 'single_repository',
   RepositoryContainer = 'repository_container',
 }
@@ -48,15 +51,26 @@ interface DiscoveryCacheEntry {
 
 const discoveryCache = new Map<string, DiscoveryCacheEntry>();
 
+// Spawn failures (for example EMFILE or a missing Git executable) are not
+// evidence that a workspace has no repositories. Let callers surface/retry them.
+function isGitCommandFailure(error: unknown): boolean {
+  return typeof (error as { code?: unknown } | null)?.code === 'number';
+}
+
 async function isGitRepository(dirPath: string): Promise<boolean> {
   try {
     await access(path.join(dirPath, '.git'));
+  } catch {
+    return false;
+  }
+  try {
     const [{ stdout }, canonicalDir] = await Promise.all([
       execFileAsync('git', ['rev-parse', '--show-toplevel'], { cwd: dirPath, encoding: 'utf8', maxBuffer: 1024 * 1024 }),
       realpath(dirPath),
     ]);
     return (await realpath(stdout.trim())) === canonicalDir;
-  } catch {
+  } catch (error) {
+    if (!isGitCommandFailure(error)) throw error;
     return false;
   }
 }
@@ -77,7 +91,7 @@ async function runDiscovery(normalizedRoot: string): Promise<string[]> {
   const candidates = entries
     .filter((entry) => {
       if (!entry.isDirectory() || entry.name === '.git' || GIT_DISCOVERY_PRUNED_DIR_NAMES.has(entry.name)) return false;
-      return !entry.name.startsWith('.') || entry.name === '.lilka';
+      return !entry.name.startsWith('.') || entry.name === HARNESS_DIRECTORY_NAME;
     })
     .map((entry) => path.join(normalizedRoot, entry.name))
     .sort((left, right) => left.localeCompare(right));
@@ -114,11 +128,18 @@ export async function inspectGitWorkspace(workspaceRoot: string, options?: { fre
     });
     const repositoryRoot = await realpath(stdout.trim());
     return { root, kind: GitWorkspaceKind.SingleRepository, repositories: [repositoryRoot] };
-  } catch {
+  } catch (error) {
+    if (!isGitCommandFailure(error)) throw error;
     const discovered = await discoverGitRepositories(root, options);
-    const expectedControlRoot = path.join(root, '.lilka');
+    const expectedControlRoot = path.join(root, HARNESS_DIRECTORY_NAME);
     const workspaceControlRepository = discovered.find((repository) => repository === expectedControlRoot) ?? null;
     const repositories = discovered.filter((repository) => repository !== workspaceControlRepository);
+    if (repositories.length === 0) {
+      if (workspaceControlRepository) {
+        return { root, kind: GitWorkspaceKind.RepositoryContainer, repositories: [], workspaceControlRepository };
+      }
+      return { root, kind: GitWorkspaceKind.PlainFolder, repositories: [] };
+    }
     return { root, kind: GitWorkspaceKind.RepositoryContainer, repositories, workspaceControlRepository };
   }
 }

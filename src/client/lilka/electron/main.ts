@@ -12,6 +12,13 @@ import { startCursorOverlayBridge } from './cursor-overlay-bridge';
 import { resolveDesktopDataDirectory } from './desktop-data-directory';
 import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
 import { HistoryObserver } from './history-observer';
+import { ensureWorkBrowserProfileMigrated } from './migrate-work-browser-profile';
+import { resolveElectronCompanionScript } from './resolve-electron-companion-path';
+import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
+
+const MAIN_PRELOAD_PATH = resolveElectronCompanionScript('preload.js');
+const OVERLAY_PRELOAD_PATH = resolveElectronCompanionScript('overlay-preload.js');
+const WEBVIEW_GUEST_PRELOAD_PATH = resolveElectronCompanionScript('webview-guest-preload.js');
 
 const desktopDataDirectory = resolveDesktopDataDirectory();
 if (app.isPackaged) process.env.LILKA_HISTORY_BRIDGE_TOKEN ??= randomBytes(32).toString('hex');
@@ -81,8 +88,20 @@ function normalizeBrowserPartition(partition: unknown): string {
 }
 
 function configureWebviewContents(contents: WebContents): void {
+  const workBrowserGuest = isWorkBrowserPartition(contents.session?.partition ?? '');
+
   contents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
+      if (workBrowserGuest) {
+        const projectId = extractWorkBrowserProjectId(contents.session?.partition ?? '');
+        const host = contents.hostWebContents;
+        if (projectId && host && !host.isDestroyed()) {
+          host.send('work-browser-open-url', { projectId, url, openInNewTab: true });
+          return { action: 'deny' };
+        }
+        void contents.loadURL(url);
+        return { action: 'deny' };
+      }
       void shell.openExternal(url);
       return { action: 'deny' };
     }
@@ -121,7 +140,7 @@ function createWindow(): BrowserWindow {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      preload: path.join(__dirname, 'preload.js'),
+      preload: MAIN_PRELOAD_PATH,
       webviewTag: true,
     },
   });
@@ -192,7 +211,7 @@ async function setupComputerUseOverlay(): Promise<CursorOverlay | null> {
       BrowserWindow,
       ipcMain,
       screen,
-      preloadPath: path.join(__dirname, 'overlay-preload.js'),
+      preloadPath: OVERLAY_PRELOAD_PATH,
       getAccentColor: () => {
         try {
           // macOS/Windows expose a system accent; fall back to Lilka's brand color.
@@ -314,7 +333,11 @@ app.whenReady().then(async () => {
   // dynamic local server URL synchronously, because the renderer resolves the
   // tRPC URL at module-import time. An async invoke would race that.
   ipcMain.on('get-desktop-bootstrap', (event) => {
-    event.returnValue = { appVersion: app.getVersion(), localServerUrl: desktopRuntime?.baseUrl ?? null };
+    event.returnValue = {
+      appVersion: app.getVersion(),
+      localServerUrl: desktopRuntime?.baseUrl ?? null,
+      workBrowserWebviewPreloadPath: WEBVIEW_GUEST_PRELOAD_PATH,
+    };
   });
   ipcMain.handle('get-auto-update-state', () => autoUpdates?.getState() ?? { status: 'unavailable' });
   ipcMain.handle('restart-to-update', () => autoUpdates?.restartToUpdate() ?? false);
@@ -361,6 +384,10 @@ app.whenReady().then(async () => {
   ipcMain.handle('get-screen-access', () => getScreenAccess());
   ipcMain.handle('set-pending-desktop-capture-source', (_event, sourceId: string | null) => {
     pendingDesktopCaptureSourceId = sourceId;
+  });
+  ipcMain.handle('ensure-work-browser-profile', async (_event, projectId: unknown) => {
+    if (typeof projectId !== 'string') return { migrated: false };
+    return ensureWorkBrowserProfileMigrated(projectId);
   });
   ipcMain.handle('inject-cookies', async (_event, input: Partial<BrowserCookieImportRequest> | BrowserCookie[]) => {
     const cookies = Array.isArray(input) ? input : (input.cookies ?? []);
@@ -460,6 +487,7 @@ app.whenReady().then(async () => {
     ipcMain.removeHandler('get-desktop-sources');
     ipcMain.removeHandler('get-screen-access');
     ipcMain.removeHandler('set-pending-desktop-capture-source');
+    ipcMain.removeHandler('ensure-work-browser-profile');
     ipcMain.removeHandler('inject-cookies');
     ipcMain.removeHandler('capture-webview');
   });

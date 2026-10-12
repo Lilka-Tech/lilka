@@ -1,4 +1,3 @@
-import lilkaLogo from '@brand/logo-mark.jpeg';
 import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef } from 'react';
 import { type AcpUserPromptAnswer, AcpUserPromptCard, type AcpUserPromptOutcome } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
@@ -14,7 +13,6 @@ import {
 import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
-import { Reveal } from '@/client/lilka/components/motion';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { conversationTransitionAriaLabel, conversationTransitionLabel } from '@/client/lilka/features/chat/conversation-transition-label';
@@ -77,23 +75,6 @@ const scrollerStyle: CSSProperties = {
   padding: '32px clamp(16px, 4vw, 48px)',
   display: 'flex',
   justifyContent: 'center',
-};
-
-const emptyMessageStyle: CSSProperties = {
-  alignSelf: 'center',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 10,
-  padding: 18,
-};
-
-const emptyMessageLogoStyle: CSSProperties = {
-  width: 72,
-  height: 72,
-  borderRadius: 16,
-  boxShadow: 'var(--lk-sh-2)',
-  opacity: 0.9,
 };
 
 export function messageRecordedDuration(message: ConversationResponse['messages'][number]): string | undefined {
@@ -406,12 +387,6 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
           {trailingDegradedCheckpoints.map((checkpoint) => (
             <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} degraded />
           ))}
-
-          {!hasVisibleMessages && !streaming && (
-            <Reveal as="div" style={emptyMessageStyle} role="status">
-              <img src={lilkaLogo} alt="Lilka" style={emptyMessageLogoStyle} />
-            </Reveal>
-          )}
 
           {streaming && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

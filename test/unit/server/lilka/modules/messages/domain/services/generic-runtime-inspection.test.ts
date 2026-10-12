@@ -28,7 +28,7 @@ const agent = {
 } as any;
 
 describe('generic Agent runtime inspection', () => {
-  it('serves the effective choice plan through the Agent query route', async () => {
+  it('reports legacy choice engines as unavailable through the Agent query route', async () => {
     const router = Object.create(AgentRouter.prototype) as AgentRouter & { queryAgentByIdUseCase: unknown; runtimeInspector: unknown };
     router.queryAgentByIdUseCase = {
       execute: async () => ({ ...agent, resolvedExecutionSequence: [{ type: 'model', id: 'jev-1', entity: { name: 'Jev', interactionKind: 'choice' } }] }),
@@ -36,10 +36,13 @@ describe('generic Agent runtime inspection', () => {
     router.runtimeInspector = new AgentRuntimeInspector();
     const plan = await router.queryAgentEffectiveRuntime({ agentId: 'agent-1', projectId: 'project-1' });
     expect(plan.operations[0]?.engine?.interactionKind).toBe('choice');
-    expect(plan.operations[0]?.contract).toMatchObject({ providerNeutral: { question: 'next_action' } });
+    expect(plan.operations[0]?.contractStatus).toBe('unavailable');
+    expect(plan.compatibilityDiagnostics).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'system_one_removed' })]),
+    );
     await expect(router.queryAgentEffectiveRuntime({ agentId: 'agent-1', projectId: 'other' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
-  it('exposes Jev choice actions, default responses, direct results, limits and ordered fallback without credentials', async () => {
+  it('redacts credentials and default-response text while marking choice engines unavailable', async () => {
     const choice = {
       ...agent,
       defaultResponses: [{ id: 'default-1', label: 'No access', text: 'Cannot access that file.' }],
@@ -60,14 +63,9 @@ describe('generic Agent runtime inspection', () => {
     expect(result.operations[0]?.questionKind).toBe('choice');
     expect(result.operations[0]?.capabilityScope.allowed).toEqual(['advisor:Research', 'file_read']);
     expect(result.operations[0]?.fallbackOn).toEqual(['provider_error', 'unsupported_capability']);
-    expect(result.operations[0]?.executionLimits).toEqual({ maxSteps: 12, inputCheckpoint: true });
-    expect(result.operations[0]?.contract).toMatchObject({
-      providerNeutral: {
-        question: 'next_action',
-        defaults: [{ id: 'default-1', label: 'No access' }],
-        terminal: ['send_tool_result', 'send_default_response', 'ask_user', 'blocked'],
-      },
-    });
+    expect(result.operations[0]?.status).toBe('unavailable');
+    expect(result.operations[0]?.contractStatus).toBe('unavailable');
+    expect(result.operations[0]?.contract).toBeUndefined();
     expect(result.operations[1]?.engine?.name).toBe('Fallback');
     expect(JSON.stringify(result)).not.toContain('secret-key');
     expect(JSON.stringify(result)).not.toContain('Cannot access that file.');

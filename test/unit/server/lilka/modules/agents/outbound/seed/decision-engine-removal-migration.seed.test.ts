@@ -5,7 +5,7 @@ import {
   DECISION_ENGINE_REMOVAL_MIGRATION_ID,
   DecisionEngineRemovalMigrationSeed,
 } from '@/server/lilka/agents/outbound/seed/decision-engine-removal-migration.seed';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
 
 /**
  * Phase D — the removal seed drops the obsolete `agent_entity.decisionEngineId` column and the
@@ -29,7 +29,7 @@ describe('DecisionEngineRemovalMigrationSeed', () => {
   it('drops the decisionEngineId column and the engine table, preserving the embedded decisionGraph, and records a marker', async () => {
     const dataSource = await createLegacyDataSource();
     try {
-      const authored = createSystemOneGraphPreset();
+      const authored = emptyDecisionGraphFallback();
       await dataSource.query("INSERT INTO decision_engine_entity VALUES ('engine-1', '{}')");
       await dataSource.query("INSERT INTO agent_entity VALUES ('agent-1', 'Mapped', 'model-choice', 'engine-1', ?)", [JSON.stringify(authored)]);
 

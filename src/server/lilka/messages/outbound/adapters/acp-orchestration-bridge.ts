@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { ActionSurfaceConfig, ActionSurfaceTraceEvent } from '@/server/shared/types/action-surface';
 import { buildSendTaskRouteCatalog, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpOrchestrationIntent, AcpOrchestrationSession } from './acp-orchestration.types';
@@ -32,8 +31,6 @@ export class AcpOrchestrationBridge {
     private readonly hooks?: {
       onExecuteStart?: () => void;
       onExecuteEnd?: () => void;
-      onTrace?: (event: ActionSurfaceTraceEvent) => void | Promise<void>;
-      config?: Partial<ActionSurfaceConfig> | null;
     },
   ) {}
 

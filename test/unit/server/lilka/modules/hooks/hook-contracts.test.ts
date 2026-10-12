@@ -108,7 +108,7 @@ describe('Hook contracts', () => {
       { ...base, kind: 'tool', tool: { type: 'tool', id: 'shell' }, inputTemplate: '{}' },
       { ...base, kind: 'mcp', server: { type: 'mcp', id: 'github' }, toolName: 'search', inputTemplate: '{}' },
       { ...base, kind: 'retrieval', source: { type: 'retrieval', id: 'project-memory' }, queryTemplate: 'q', limit: 10 },
-      { ...base, kind: 'transform', transform: { type: 'transform', id: 'rtk' }, config: {} },
+      { ...base, kind: 'transform', transform: { type: 'transform', id: 'memory-extraction' }, config: { scope: 'project' } },
     ];
     expect(actions.map((action) => HookActionConfigSchema.safeParse(action).success)).toEqual(Array(7).fill(true));
   });

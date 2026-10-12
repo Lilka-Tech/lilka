@@ -4,6 +4,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { SecretReferenceTextarea } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceTextarea';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
@@ -353,11 +354,12 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
                   onChange={(event) => setNewFilePath(event.target.value)}
                   placeholder="scripts/run.py"
                 />
-                <textarea
+                <SecretReferenceTextarea
                   rows={5}
                   aria-label={uiText('console.initial.contents.of.the.new.skill.file.fe9923')}
+                  projectId={projectId}
                   value={newFileContent}
-                  onChange={(event) => setNewFileContent(event.target.value)}
+                  onChange={setNewFileContent}
                   placeholder={uiText('console.initial.contents.51c1ab')}
                   style={{ ...inputStyle, minHeight: 120, height: 'auto', resize: 'vertical', padding: '10px 12px', fontFamily: 'var(--lk-ff-mono)' }}
                 />
@@ -381,9 +383,10 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
                   </label>
                   <label style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 6, minHeight: 0 }}>
                     <span style={labelStyle}>{uiText('components.content.bdc1d8')}</span>
-                    <textarea
+                    <SecretReferenceTextarea
+                      projectId={projectId ?? skill?.projectId}
                       value={fileContent}
-                      onChange={(event) => setFileContent(event.target.value)}
+                      onChange={setFileContent}
                       spellCheck={false}
                       style={{
                         ...inputStyle,

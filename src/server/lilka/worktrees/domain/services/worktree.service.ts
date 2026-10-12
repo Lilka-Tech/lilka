@@ -32,6 +32,16 @@ import { DiffParserService } from './diff-parser.service';
 const GIT_TIMEOUT_MS = 10_000;
 /** Per-file diff buffer; repo-wide `git diff` can exceed the default 1MB exec limit. */
 const GIT_FILE_DIFF_MAX_BUFFER = 8 * 1024 * 1024;
+const GIT_DIFF_CONCURRENCY = 4;
+
+async function mapGitDiffs<T>(items: T[], readDiff: (item: T) => Promise<string>): Promise<string[]> {
+  const results: string[] = [];
+  for (let offset = 0; offset < items.length; offset += GIT_DIFF_CONCURRENCY) {
+    results.push(...(await Promise.all(items.slice(offset, offset + GIT_DIFF_CONCURRENCY).map(readDiff))));
+  }
+  return results;
+}
+
 const UNTRACKED_PREVIEW_MAX_LINES = 500;
 
 @Injectable()
@@ -116,8 +126,16 @@ export class WorktreeService {
             worktrees: await Promise.all(
               worktrees.map(async (worktree) => ({
                 ...worktree,
+                ...(() => {
+                  const source =
+                    effectiveSelection.members.find((member) => member.worktreePath === worktree.worktreePath && member.baseBranch) ??
+                    assignments.find((member) => member.worktreePath === worktree.worktreePath && member.baseBranch);
+                  return source ? { baseBranch: source.baseBranch, baseSha: source.baseSha, createdAt: source.createdAt } : {};
+                })(),
                 repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)),
-                assignedTo: assignments.filter((assignment) => assignment.worktreePath === worktree.worktreePath).map(({ worktreePath: _, ...rest }) => rest),
+                assignedTo: assignments
+                  .filter((assignment) => assignment.worktreePath === worktree.worktreePath)
+                  .map(({ kind, id, label }) => ({ kind, id, label })),
                 clean: worktree.isMain
                   ? undefined
                   : await this.worktreeState(worktree.worktreePath).then(
@@ -186,6 +204,24 @@ export class WorktreeService {
 
   async setProjectSelection(projectId: string, selection: WorkspaceSelection): Promise<WorkspaceSelection> {
     await this.validateSelection(projectId, selection);
+    // Keep creation ancestry when this project later switches back to its main
+    // checkout, even for worktrees that have no conversation/task owner.
+    await Promise.all(
+      selection.members
+        .filter((member) => member.baseBranch && !member.detached)
+        .map((member) =>
+          this.runGit(member.repositoryPath, [
+            'config',
+            '--local',
+            `branch.${member.branch}.lilkaOrigin`,
+            JSON.stringify({
+              baseBranch: member.baseBranch,
+              baseSha: member.baseSha,
+              createdAt: member.createdAt,
+            }),
+          ]),
+        ),
+    );
     const updated = await this.projects.update(projectId, { workspaceSelection: selection });
     if (!updated.affected) throw new NotFoundException('Projeto não encontrado.');
     return selection;
@@ -452,11 +488,16 @@ export class WorktreeService {
     return { repositoryPath: member.repositoryPath, worktreePath: member.worktreePath, branch, branchDeleted };
   }
 
-  async queryChanges(projectId: string, selection: WorkspaceSelection, repositoryPath?: string): Promise<{ changes: FileChangeEntry[] }> {
+  async queryChanges(
+    projectId: string,
+    selection: WorkspaceSelection,
+    repositoryPath?: string,
+    comparison?: { baseBranch: string; headBranch: string },
+  ): Promise<{ changes: FileChangeEntry[] }> {
     await this.validateSelection(projectId, selection);
     const members = repositoryPath ? selection.members.filter((member) => member.repositoryPath === repositoryPath) : selection.members;
     if (repositoryPath && members.length !== 1) throw new BadRequestException('O repositório selecionado não pertence ao workspace.');
-    const changes = (await Promise.all(members.map((member) => this.memberChanges(member)))).flat();
+    const changes = (await Promise.all(members.map((member) => (comparison ? this.branchChanges(member, comparison) : this.memberChanges(member))))).flat();
     return { changes };
   }
 
@@ -566,6 +607,24 @@ export class WorktreeService {
     throw new BadRequestException('O checkout do terminal não é um worktree Git registrado neste projeto.');
   }
 
+  private async branchChanges(member: WorkspaceSelectionMember, comparison: { baseBranch: string; headBranch: string }): Promise<FileChangeEntry[]> {
+    const cwd = await realpath(member.worktreePath);
+    // Resolve each ref independently before constructing a revision range. This also
+    // prevents user-supplied refs from being interpreted as Git options or ranges.
+    const resolveRef = async (ref: string) => {
+      if (ref.startsWith('-') || ref.includes('..')) throw new BadRequestException('Branch inválida.');
+      return (await this.runGit(cwd, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`])).trim();
+    };
+    const [base, head] = await Promise.all([resolveRef(comparison.baseBranch), resolveRef(comparison.headBranch)]);
+    const mergeBase = (await this.runGit(cwd, ['merge-base', base, head])).trim();
+    const status = await this.runGit(cwd, ['diff', '--name-status', '-z', mergeBase, head, '--']);
+    const groups = this.parseGitNameStatusZ(status);
+    const diffs = await mapGitDiffs(groups, (group) =>
+      this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', mergeBase, head, '--', ...group.paths], { maxBuffer: GIT_FILE_DIFF_MAX_BUFFER }),
+    );
+    return diffs.flatMap((diff) => this.diffParser.parse(diff).map((entry) => this.decorate(entry, member)));
+  }
+
   private async memberChanges(member: WorkspaceSelectionMember): Promise<FileChangeEntry[]> {
     const cwd = await realpath(member.worktreePath);
     const diffBuffer = { maxBuffer: GIT_FILE_DIFF_MAX_BUFFER };
@@ -577,16 +636,10 @@ export class WorktreeService {
     const unstagedGroups = this.parseGitNameStatusZ(unstagedStatusRaw);
 
     const [stagedDiffs, unstagedDiffs] = await Promise.all([
-      Promise.all(
-        stagedGroups.map((group) =>
-          this.runGit(cwd, ['diff', '--cached', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => ''),
-        ),
+      mapGitDiffs(stagedGroups, (group) =>
+        this.runGit(cwd, ['diff', '--cached', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => ''),
       ),
-      Promise.all(
-        unstagedGroups.map((group) =>
-          this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => ''),
-        ),
-      ),
+      mapGitDiffs(unstagedGroups, (group) => this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', '--', ...group.paths], diffBuffer).catch(() => '')),
     ]);
 
     const parsed: FileChangeEntry[] = [];
@@ -823,6 +876,23 @@ export class WorktreeService {
     const result = await ExecHelper.execFile('git', ['worktree', 'list', '--porcelain'], { cwd: repositoryPath, timeout: GIT_TIMEOUT_MS });
     if (result.exitCode !== 0) throw new Error(result.stderr || 'Não foi possível listar os worktrees.');
     const canonicalRepositoryPath = await realpath(repositoryPath);
+    const originConfig = await this.runGit(repositoryPath, ['config', '--local', '--get-regexp', '^branch\\..*\\.lilkaorigin$']);
+    const origins = new Map<string, { baseBranch: string; baseSha?: string; createdAt?: string }>();
+    for (const line of originConfig.split('\n')) {
+      const separator = line.indexOf(' ');
+      if (separator < 0) continue;
+      try {
+        const value = JSON.parse(line.slice(separator + 1));
+        if (typeof value.baseBranch !== 'string') continue;
+        origins.set(line.slice('branch.'.length, separator - '.lilkaorigin'.length), {
+          baseBranch: value.baseBranch,
+          ...(typeof value.baseSha === 'string' ? { baseSha: value.baseSha } : {}),
+          ...(typeof value.createdAt === 'string' ? { createdAt: value.createdAt } : {}),
+        });
+      } catch {
+        /* Ignore malformed optional origin metadata. */
+      }
+    }
     return result.stdout
       .trim()
       .split(/\n\n+/)
@@ -840,6 +910,7 @@ export class WorktreeService {
           repositoryPath: canonicalRepositoryPath,
           worktreePath,
           branch: branchRef.replace(/^refs\/heads\//, '') || fields.HEAD || '',
+          ...origins.get(branchRef.replace(/^refs\/heads\//, '')),
           detached: fields.detached === 'true' || !branchRef,
           managed: isInside(managedWorktreeRoot(), worktreePath),
           // `git worktree list --porcelain` always emits the primary checkout first,
@@ -871,6 +942,9 @@ export class WorktreeService {
             id: owner.id,
             label: owner.title,
             worktreePath: member.worktreePath,
+            baseBranch: member.baseBranch,
+            baseSha: member.baseSha,
+            createdAt: member.createdAt,
           })) ?? [],
       ),
       ...tasks.flatMap(
@@ -880,6 +954,9 @@ export class WorktreeService {
             id: owner.id,
             label: owner.input || 'Task',
             worktreePath: member.worktreePath,
+            baseBranch: member.baseBranch,
+            baseSha: member.baseSha,
+            createdAt: member.createdAt,
           })) ?? [],
       ),
     ];

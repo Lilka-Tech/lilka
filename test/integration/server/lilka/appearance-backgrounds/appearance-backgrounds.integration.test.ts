@@ -8,12 +8,14 @@ import { AppearanceBackgroundEntity } from '@/server/lilka/appearance-background
 import { AppearanceBackgroundRepository } from '@/server/lilka/appearance-backgrounds/domain/repositories/appearance-background.repository';
 import {
   ActivateAppearanceBackgroundUseCase,
-  DeleteAppearanceBackgroundUseCase,
   QueryActiveAppearanceBackgroundUseCase,
   QueryAppearanceBackgroundsUseCase,
-  SaveAppearanceBackgroundUseCase,
 } from '@/server/lilka/appearance-backgrounds/domain/use-cases/appearance-background.use-cases';
-import { AppearanceBackgroundSeed } from '@/server/lilka/appearance-backgrounds/outbound/seed/appearance-background.seed';
+import {
+  AppearanceBackgroundSeed,
+  BUILTIN_BACKGROUND_PRESET_COUNT,
+  DEFAULT_ACTIVE_BACKGROUND_NAME,
+} from '@/server/lilka/appearance-backgrounds/outbound/seed/appearance-background.seed';
 import { createTestApp } from '../setup';
 
 let app: any;
@@ -27,41 +29,25 @@ afterAll(async () => {
 });
 
 describe('appearance backgrounds integration', () => {
-  it('seeds builtins idempotently and keeps no-effect active', async () => {
+  it('seeds builtins idempotently and keeps the default background active', async () => {
     const queryAll = app.get(QueryAppearanceBackgroundsUseCase);
     const queryActive = app.get(QueryActiveAppearanceBackgroundUseCase);
     const seed = app.get(AppearanceBackgroundSeed);
-    expect((await queryAll.execute()).length).toBe(18);
-    expect((await queryActive.execute()).definition.effect).toBe('none');
+    expect((await queryAll.execute()).length).toBe(BUILTIN_BACKGROUND_PRESET_COUNT);
+    expect((await queryActive.execute()).name).toBe(DEFAULT_ACTIVE_BACKGROUND_NAME);
 
     await seed.onModuleInit();
-    expect((await queryAll.execute()).length).toBe(18);
+    expect((await queryAll.execute()).length).toBe(BUILTIN_BACKGROUND_PRESET_COUNT);
   });
 
-  it('saves independently, activates transactionally, and protects the active item', async () => {
-    const save = app.get(SaveAppearanceBackgroundUseCase);
+  it('activates transactionally and keeps a single active background', async () => {
     const activate = app.get(ActivateAppearanceBackgroundUseCase);
-    const remove = app.get(DeleteAppearanceBackgroundUseCase);
     const repository = app.get(AppearanceBackgroundRepository);
-    const custom = await save.execute({
-      name: 'Integration custom',
-      definition: {
-        manifestVersion: '1.0',
-        effect: 'particles',
-        kind: 'ambient',
-        renderer: 'canvas2d',
-        colors: ['#8f46c7'],
-        opacity: 0.2,
-        scale: 24,
-        intensity: 0.5,
-        speed: 0.4,
-        reactive: false,
-      },
-    });
+    const grid = (await repository.list()).find((item) => item.name === 'Grade técnica');
+    expect(grid).toBeDefined();
 
-    await activate.execute(custom.id);
-    expect((await repository.findActive()).id).toBe(custom.id);
-    expect(remove.execute(custom.id)).rejects.toThrow('Active appearance background cannot be deleted');
+    await activate.execute(grid!.id);
+    expect((await repository.findActive()).id).toBe(grid!.id);
     expect((await repository.list()).filter((item) => item.isActive)).toHaveLength(1);
   });
 
@@ -78,8 +64,8 @@ describe('appearance backgrounds integration', () => {
       await seed.onModuleInit();
       await seed.onModuleInit();
 
-      expect((await repository.list()).length).toBe(18);
-      expect((await repository.findActive()).definition.effect).toBe('none');
+      expect((await repository.list()).length).toBe(BUILTIN_BACKGROUND_PRESET_COUNT);
+      expect((await repository.findActive()).name).toBe(DEFAULT_ACTIVE_BACKGROUND_NAME);
     } finally {
       if (dataSource.isInitialized) await dataSource.destroy();
       await rm(directory, { recursive: true, force: true });

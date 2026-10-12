@@ -1,9 +1,10 @@
-import { Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { LinkVerificationService } from './link-verification.service';
+import { LocalSecretVaultService } from './local-secret-vault.service';
 
 /** A reference to a named secret discovered in an env template like `${OPENAI_KEY}`. */
-const SECRET_REFERENCE = /^\$\{([A-Z_][A-Z0-9_]*)\}$/;
+const SECRET_REFERENCE = /^\$\{([^}]+)\}$/;
 
 /** Resolves secret names to ids for a given consumer, so the runtime can pull values from cache. */
 export abstract class SecretDirectoryPort {
@@ -33,10 +34,12 @@ export interface RuntimeSecretContext {
  * A reference that cannot be resolved is left untouched by default so a missing optional secret does
  * not crash a launch; callers that require strictness can inspect the returned `unresolved` list.
  */
+@Injectable()
 export class SecretRuntimeResolverService {
   constructor(
-    private readonly directory: SecretDirectoryPort,
+    @Inject(SecretDirectoryPort) private readonly directory: SecretDirectoryPort,
     private readonly links: LinkVerificationService,
+    @Optional() private readonly localVault?: LocalSecretVaultService,
     @Optional() @InjectPinoLogger(SecretRuntimeResolverService.name) private readonly logger?: PinoLogger,
   ) {}
 
@@ -53,7 +56,11 @@ export class SecretRuntimeResolverService {
         resolved[key] = value;
         continue;
       }
-      const name = match[1];
+      const name = match[1].trim();
+      if (!name) {
+        resolved[key] = value;
+        continue;
+      }
       const secretValue = await this.resolveByName(name, ctx);
       if (secretValue === null) {
         unresolved.push(name);
@@ -72,7 +79,8 @@ export class SecretRuntimeResolverService {
     if (ctx.projectId) {
       const projectSecretId = await this.directory.findProjectSecretId(ctx.projectId, name);
       if (projectSecretId) return this.links.downloadAndCache(ctx.projectId, projectSecretId);
-      // A team secret takes precedence; a personal-in-project secret fills what the team does not define (AD-022).
+      const localUserProject = await this.localVault?.resolveUserProjectByName(ctx.userId, ctx.projectId, name);
+      if (localUserProject) return localUserProject;
       const userProjectSecretId = await this.directory.findUserProjectSecretId(ctx.userId, ctx.projectId, name);
       if (userProjectSecretId) return this.links.downloadAndCacheUserProjectSecret(ctx.userId, ctx.projectId, userProjectSecretId);
     }

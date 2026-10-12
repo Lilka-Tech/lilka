@@ -1,1 +1,1 @@
-export { LegacyHookStateMigrationSeed } from '../../domain/services/legacy-hook-state-migration.service';
+export { LegacyHookStateMigrationSeed, ProjectHookDefaultsService } from '../../domain/services/project-hook-defaults.service';

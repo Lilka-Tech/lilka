@@ -1,16 +1,13 @@
 import { t as uiText } from '@/client/lilka/i18n';
-import type { ActionSurfaceConfig } from '@/server/shared/types/action-surface';
-
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 interface AgentSource {
   id: string;
   name: string;
   description?: string;
   systemPrompt?: string;
-  generationModelId?: string | null;
   toolUseMode?: string;
   skillUseMode?: string;
   mcpUseMode?: string;
-  actionSurface?: ActionSurfaceConfig | null;
   reasoningEffort?: number;
   capabilityBindings?: Array<{
     id: string;
@@ -32,11 +29,9 @@ interface AgentDuplicateInput {
   name: string;
   description?: string;
   systemPrompt?: string;
-  generationModelId?: string | null;
   toolUseMode?: string;
   skillUseMode?: string;
   mcpUseMode?: string;
-  actionSurface?: ActionSurfaceConfig | null;
   reasoningEffort?: number;
   capabilityBindings?: Array<{
     sourceKind: string;
@@ -57,11 +52,9 @@ export function buildAgentDuplicateInput(agent: AgentSource): AgentDuplicateInpu
     name: uiText('console.copy.4b4cec', { value0: agent.name }),
     description: agent.description,
     systemPrompt: agent.systemPrompt,
-    generationModelId: agent.generationModelId ?? null,
-    toolUseMode: agent.toolUseMode,
-    skillUseMode: agent.skillUseMode,
-    mcpUseMode: agent.mcpUseMode,
-    actionSurface: agent.actionSurface ? structuredClone(agent.actionSurface) : agent.actionSurface,
+    toolUseMode: AgentCapabilityMode.DISCOVERY,
+    skillUseMode: AgentCapabilityMode.DISCOVERY,
+    mcpUseMode: AgentCapabilityMode.DISCOVERY,
     reasoningEffort: agent.reasoningEffort,
     capabilityBindings: agent.capabilityBindings?.map(({ sourceKind, localSkillId, localMcpId }) => ({
       sourceKind,

@@ -174,10 +174,6 @@ export function SkillsLayout() {
             )}
           </form>
         )}
-        <section aria-label={uiText('console.skills.actionSurface.label')} className="lk-agent-runtime__notice">
-          <h3>{uiText('console.skills.actionSurface.title')}</h3>
-          <p>{uiText('console.skills.actionSurface.description')}</p>
-        </section>
         <ConsoleCatalogGrid
           sections={sections}
           isLoading={skillsQuery.isLoading}

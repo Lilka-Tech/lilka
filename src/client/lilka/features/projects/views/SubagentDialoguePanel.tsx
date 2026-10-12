@@ -1,7 +1,8 @@
 import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { editorTabStyle, editorTabsBarStyle, editorTabsScrollStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
+import { editorTabStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { t as uiText } from '@/client/lilka/i18n';
+import { useWorkPanelTabBarDock, WorkPanelTabBarPortal } from './WorkPanelTabBarPortal';
 import type { SubagentDialogueEntry, SubagentState, ToolCallState } from '@/client/lilka/types';
 
 const panelStyle: CSSProperties = {
@@ -75,32 +76,32 @@ export function SubagentDialoguePanel({ subagents, visible }: SubagentDialoguePa
     }
   };
 
+  const { docked: tabsDocked } = useWorkPanelTabBarDock('subagents', visible);
+
   return (
     <div style={{ ...panelStyle, display: visible ? 'flex' : 'none' }} data-work-surface="subagents" aria-hidden={!visible}>
-      <div style={editorTabsBarStyle} role="tablist" aria-label={uiText('subagentDialogue.title')}>
-        <div style={editorTabsScrollStyle}>
-          {entries.map((subagent) => {
-            const selected = subagent.id === activeTabId;
-            const title = subagent.role?.trim() || uiText('subagentDialogue.tab.fallback');
-            return (
-              <div
-                key={subagent.id}
-                role="tab"
-                aria-selected={selected}
-                tabIndex={visible ? 0 : -1}
-                title={title}
-                onClick={() => setActiveTabId(subagent.id)}
-                onKeyDown={(event) => handleTabKeyDown(event, subagent.id)}
-                style={editorTabStyle(selected)}
-              >
-                <Icon name="Agents" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
-                <SubagentStatusDot status={subagent.status} />
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <WorkPanelTabBarPortal dockView="subagents" dockActive={visible} ariaLabel={uiText('subagentDialogue.title')}>
+        {entries.map((subagent) => {
+          const selected = subagent.id === activeTabId;
+          const title = subagent.role?.trim() || uiText('subagentDialogue.tab.fallback');
+          return (
+            <div
+              key={subagent.id}
+              role="tab"
+              aria-selected={selected}
+              tabIndex={visible ? 0 : -1}
+              title={title}
+              onClick={() => setActiveTabId(subagent.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, subagent.id)}
+              style={editorTabStyle(selected, false, tabsDocked)}
+            >
+              <Icon name="Agents" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+              <SubagentStatusDot status={subagent.status} />
+            </div>
+          );
+        })}
+      </WorkPanelTabBarPortal>
 
       {!hasTabs ? (
         <div

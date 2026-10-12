@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { HttpException, HttpStatus, Inject, Injectable, NotFoundException, Optional, PayloadTooLargeException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { resolveUserShell } from '@/server/shared/helpers/resolve-user-shell.helper';
+import { WORKSPACE_EPHEMERAL_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { TerminalPtyContract, type TerminalPtyHandle } from '../contracts/terminal-pty.contract';
 import type { TerminalOutput, TerminalResize, TerminalSession } from '../entities/terminal-session.entity';
@@ -383,7 +384,7 @@ export class TerminalSessionService {
   }): Promise<{ shell: string; args?: string[]; env: Record<string, string> }> {
     const userShell = resolveUserShell();
     const workspaceRoot = options.sandboxRoot ?? options.cwd;
-    const sandboxTmp = resolve(workspaceRoot, '.lilka-tmp');
+    const sandboxTmp = resolve(workspaceRoot, WORKSPACE_EPHEMERAL_DIRECTORY_NAME);
     await mkdir(sandboxTmp, { recursive: true }).catch(() => undefined);
 
     const env: Record<string, string> = {

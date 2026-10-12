@@ -1,0 +1,20 @@
+.lk-document-markdown {
+  display: flow-root;
+}
+
+.lk-document-markdown > :first-child {
+  margin-top: 0 !important;
+}
+
+.lk-document-markdown p:last-child,
+.lk-document-markdown li:last-child {
+  margin-bottom: 0;
+}
+
+.lk-document-markdown pre {
+  margin: 0;
+}
+
+.lk-document-markdown table {
+  font-size: 14px;
+}

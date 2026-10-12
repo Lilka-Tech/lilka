@@ -13,12 +13,28 @@ const rootStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'row',
   overflow: 'hidden',
-  backgroundColor: 'var(--lk-bg)',
+  backgroundColor: 'transparent',
   position: 'relative',
-  isolation: 'isolate',
 };
 
-const contentStyle: CSSProperties = {
+const canvasHostStyle: CSSProperties = {
+  position: 'relative',
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'row',
+  overflow: 'hidden',
+};
+
+const canvasLayerStyle: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  zIndex: 0,
+  pointerEvents: 'none',
+};
+
+const foregroundStyle: CSSProperties = {
   position: 'relative',
   zIndex: 1,
   flex: 1,
@@ -51,10 +67,37 @@ export function WorkspaceShell({ responsiveCss, children }: WorkspaceShellProps)
     <div style={rootStyle}>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static responsive CSS, no user input */}
       <style dangerouslySetInnerHTML={{ __html: responsiveCss ?? RESPONSIVE_CSS }} />
-      <BackgroundCanvas />
-      <div data-background-canvas-content style={contentStyle}>
-        {children}
+      <div data-background-canvas-content style={canvasHostStyle}>
+        <div style={canvasLayerStyle} aria-hidden="true">
+          <BackgroundCanvas />
+        </div>
+        <div style={foregroundStyle}>{children}</div>
       </div>
     </div>
   );
+}
+
+/** Foreground flex row when a parent already hosts {@link BackgroundCanvas}. */
+const embeddedFrameStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'row',
+  overflow: 'hidden',
+  background: 'transparent',
+  position: 'relative',
+};
+
+export function WorkspaceShellFrame({ children }: { children: ReactNode }) {
+  return <div style={embeddedFrameStyle}>{children}</div>;
+}
+
+export function WorkspaceShellOrFrame({
+  embedded,
+  responsiveCss,
+  children,
+}: WorkspaceShellProps & { embedded?: boolean }) {
+  if (embedded) return <WorkspaceShellFrame>{children}</WorkspaceShellFrame>;
+  return <WorkspaceShell responsiveCss={responsiveCss}>{children}</WorkspaceShell>;
 }

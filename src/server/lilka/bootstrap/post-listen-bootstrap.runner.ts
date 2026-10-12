@@ -21,7 +21,6 @@ import { MemoryCurationSchemaMigrationSeed } from '../memories/outbound/seed/mem
 import { ConversationGenerationBootstrapService } from '../messages/domain/services/conversation-generation-bootstrap.service';
 import { ProjectGitOriginsMigrationSeed } from '../projects/outbound/seed/project-git-origins-migration.seed';
 import { ProjectMemoryInjectionSeed } from '../projects/outbound/seed/project-memory-injection.seed';
-import { ProjectRtkPreferenceSeed } from '../projects/outbound/seed/project-rtk-preference.seed';
 import { ProjectWorkspaceSnapshotMigrationSeed } from '../projects/outbound/seed/project-workspace-snapshot-migration.seed';
 import { AgencyGraphMigrationSeed } from '../steps/outbound/seed/agency-graph-migration.seed';
 import { TaskCommentExecutionScopeMigrationSeed } from '../task-comments/outbound/seed/task-comment-execution-scope-migration.seed';
@@ -47,7 +46,6 @@ const POST_LISTEN_STEPS: Array<{ name: string; token: Type<unknown> }> = [
   { name: 'agencyGraphMigration', token: AgencyGraphMigrationSeed },
   { name: 'projectWorkspaceSnapshotMigration', token: ProjectWorkspaceSnapshotMigrationSeed },
   { name: 'projectGitOriginsMigration', token: ProjectGitOriginsMigrationSeed },
-  { name: 'projectRtkPreference', token: ProjectRtkPreferenceSeed },
   { name: 'projectMemoryInjection', token: ProjectMemoryInjectionSeed },
   { name: 'executionSequenceMigration', token: ExecutionSequenceMigrationSeed },
   { name: 'agentTopologyRemovalMigration', token: AgentTopologyRemovalMigrationSeed },

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { watch } from 'node:fs';
 import { get } from 'node:http';
 import {
   DEFAULT_ACTIVE_GENERATION_FAILURE_LIMIT,
@@ -13,7 +14,11 @@ import { completeSupervisorRestart, createSupervisorMonitorState, markSupervisor
 const separator = process.argv.indexOf('--');
 const commandOffset = separator >= 0 ? separator + 1 : 2;
 const command = process.argv[commandOffset];
-const args = process.argv.slice(commandOffset + 1);
+const requestedArgs = process.argv.slice(commandOffset + 1);
+// Bun's in-process watch reloads retain import descriptors on large servers.
+// Restart a fresh child instead so each reload releases all runtime resources.
+const watchSources = requestedArgs.includes('--watch');
+const args = requestedArgs.filter((arg) => arg !== '--watch');
 if (!command) throw new Error('Usage: bun supervise-lilka-server.mjs -- <command> [args...]');
 
 const healthUrl = process.env.LILKA_SUPERVISOR_HEALTH_URL ?? 'http://127.0.0.1:3000/health';
@@ -93,9 +98,10 @@ function restartChild(reason, activeGenerations, failureLimit) {
   console.error(
     `[lilka-supervisor] ${reason} (failedHealthChecks=${monitorState.failedHealthChecks}, activeGenerations=${activeGenerations}, failureLimit=${failureLimit}, eventLoopGrace=${activeGenerations > 0})`,
   );
+  const restartingChild = child;
   stopChild('SIGTERM');
   setTimeout(() => {
-    if (child?.exitCode === null) stopChild('SIGKILL');
+    if (child === restartingChild && child?.exitCode === null) stopChild('SIGKILL');
     completeSupervisorRestart(monitorState);
   }, sigtermGraceMs).unref();
 }
@@ -120,6 +126,20 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     stopChild(signal);
     setTimeout(() => process.exit(0), 5_000).unref();
   });
+}
+
+if (watchSources) {
+  let sourceChangeTimer;
+  for (const root of ['src/server', 'src/infrastructure/env']) {
+    const watcher = watch(root, { recursive: true }, () => {
+      clearTimeout(sourceChangeTimer);
+      sourceChangeTimer = setTimeout(() => {
+        if (!stopping) restartChild('source changed; restarting fresh runtime', 0, healthFailureLimit);
+      }, 400);
+    });
+    watcher.on('error', (error) => console.error(`[lilka-supervisor] source watch failed: ${error.message}`));
+    process.once('exit', () => watcher.close());
+  }
 }
 
 launch();

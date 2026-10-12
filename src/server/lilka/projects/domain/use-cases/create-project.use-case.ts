@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/domain/services/legacy-hook-state-migration.service';
+import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
+import { SystemAgenciesSeed } from '@/server/lilka/agencies/outbound/seed/system-agencies.seed';
 import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -29,7 +30,8 @@ export class CreateProjectUseCase {
     @Optional() private readonly harnessDetector?: ProjectHarnessCreationDetectorService,
     @Optional() private readonly systemSeed?: ProjectSystemSeedContract,
     @Optional() private readonly defaultKnowledgeLab?: ProjectDefaultKnowledgeLabContract,
-    @Optional() private readonly hookDefaults?: LegacyHookStateMigrationSeed,
+    @Optional() private readonly hookDefaults?: ProjectHookDefaultsService,
+    @Optional() private readonly systemAgencies?: SystemAgenciesSeed,
   ) {}
 
   async execute(data: CreateProjectInput): Promise<Result<ProjectEntity>> {
@@ -56,7 +58,6 @@ export class CreateProjectUseCase {
         harnessAdoptionStatus: harnessDiscovery?.status ?? 'not_checked',
       });
       project.harnessDiscovery = harnessDiscovery;
-      await this.hookDefaults?.ensureProjectDefaults(project.id);
       if (this.systemSeed) {
         try {
           await this.systemSeed.seedForProject(project.id);
@@ -65,6 +66,14 @@ export class CreateProjectUseCase {
           this.logger.error(`Failed to seed lilkagent for project ${project.id}; will be reconciled on next bootstrap: ${error}`);
         }
       }
+      if (this.systemAgencies) {
+        try {
+          await this.systemAgencies.seedForProject(project.id, false);
+        } catch (error) {
+          this.logger.error(`Failed to seed system agencies for project ${project.id}: ${error}`);
+        }
+      }
+      await this.hookDefaults?.ensureProjectDefaults(project.id);
       if (this.defaultKnowledgeLab) {
         try {
           await this.defaultKnowledgeLab.ensureForProject(project.id);

@@ -17,6 +17,21 @@ export const editorTabsBarStyle: CSSProperties = {
   borderBottom: '1px solid var(--lk-border)',
 };
 
+/** Tabs hoisted into the work side-panel title band (inside the active menu segment). */
+export const editorTabsBarDockedStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  minWidth: 0,
+  height: 28,
+  minHeight: 28,
+  maxHeight: 28,
+  flex: 1,
+  padding: 0,
+  boxSizing: 'border-box',
+  background: 'transparent',
+  borderBottom: 0,
+};
+
 export const editorTabsScrollStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
@@ -26,6 +41,13 @@ export const editorTabsScrollStyle: CSSProperties = {
   overflowX: 'auto',
   overflowY: 'hidden',
   scrollbarWidth: 'none',
+};
+
+export const editorTabsScrollDockedStyle: CSSProperties = {
+  ...editorTabsScrollStyle,
+  alignItems: 'center',
+  alignSelf: 'stretch',
+  height: '100%',
 };
 
 export const editorTabAddButtonStyle: CSSProperties = {
@@ -45,23 +67,40 @@ export const editorTabAddButtonStyle: CSSProperties = {
   cursor: 'pointer',
 };
 
-export function editorTabStyle(selected: boolean, monospace = false): CSSProperties {
+export const editorTabAddButtonDockedStyle: CSSProperties = {
+  ...editorTabAddButtonStyle,
+  alignSelf: 'center',
+  width: 28,
+  minWidth: 28,
+  height: 24,
+};
+
+export function editorTabsScrollStyleFor(docked: boolean): CSSProperties {
+  return docked ? editorTabsScrollDockedStyle : editorTabsScrollStyle;
+}
+
+export function editorTabAddButtonStyleFor(docked: boolean): CSSProperties {
+  return docked ? editorTabAddButtonDockedStyle : editorTabAddButtonStyle;
+}
+
+export function editorTabStyle(selected: boolean, monospace = false, docked = false): CSSProperties {
+  const height = docked ? 24 : EDITOR_TAB_HEIGHT;
   return {
     display: 'flex',
     alignItems: 'center',
     gap: 6,
-    padding: '0 10px',
+    padding: docked ? '0 8px' : '0 10px',
     width: EDITOR_TAB_WIDTH,
     minWidth: EDITOR_TAB_WIDTH,
     maxWidth: EDITOR_TAB_WIDTH,
-    height: EDITOR_TAB_HEIGHT,
+    height,
     boxSizing: 'border-box',
     flexShrink: 0,
-    background: selected ? 'var(--lk-bg)' : 'transparent',
+    background: selected ? (docked ? 'var(--lk-bg-3)' : 'var(--lk-bg)') : 'transparent',
     border: 0,
-    borderRadius: '8px 8px 0 0',
+    borderRadius: docked ? 6 : '8px 8px 0 0',
     color: selected ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-    fontSize: 11.5,
+    fontSize: docked ? 11 : 11.5,
     fontWeight: selected ? 600 : 400,
     fontFamily: monospace ? 'var(--lk-ff-mono)' : undefined,
     cursor: 'pointer',

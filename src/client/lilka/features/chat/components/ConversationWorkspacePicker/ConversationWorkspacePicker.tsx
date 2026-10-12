@@ -37,7 +37,8 @@ export function ConversationWorkspacePicker({
   // binding yet, auto-adopt each repository's main worktree (the current checkout)
   // and only fall back to the manual picker if that is impossible.
   const mainMembers = repositories.flatMap((repository) => {
-    const main = repository.worktrees.find((worktree) => worktree.isMain) ?? repository.worktrees[0];
+    const selectedPath = worktrees.data?.selection?.members.find((member) => member.repositoryPath === repository.repositoryPath)?.worktreePath;
+    const main = repository.worktrees.find((worktree) => worktree.worktreePath === selectedPath) ?? repository.worktrees.find((worktree) => worktree.isMain) ?? repository.worktrees[0];
     return main
       ? [toWorkspaceSelectionInput({ ...main, repositoryPath: repository.repositoryPath, repositoryRelativePath: repository.repositoryRelativePath })]
       : [];

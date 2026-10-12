@@ -22,9 +22,9 @@ function agent(id: string, modelId = parentModelId): AgentEntity {
     model,
     resolvedExecutionSequence: [{ type: 'model', id: modelId, entity: model }],
     resolvedCognitiveEngines: [{ type: 'model', id: modelId, entity: model }],
-    toolUseMode: 'direct',
-    skillUseMode: 'direct',
-    mcpUseMode: 'direct',
+    toolUseMode: 'progressive',
+    skillUseMode: 'progressive',
+    mcpUseMode: 'progressive',
     scopeProjectId: null,
   } as unknown as AgentEntity;
 }

@@ -1,15 +1,11 @@
-import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from 'react';
+import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { SideChatPane, SideChatPaneLoading } from '@/client/lilka/features/chat/components/SideChatsDrawer/SideChatPane';
 import { useSideChats } from '@/client/lilka/features/chat/hooks/useSideChats';
 import { publishSideChatTargets, registerSideChatCreateHandler, registerSideChatOpenTabHandler } from '@/client/lilka/features/chat/sideChatTargets';
-import {
-  editorTabAddButtonStyle,
-  editorTabStyle,
-  editorTabsBarStyle,
-  editorTabsScrollStyle,
-} from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
+import { editorTabAddButtonStyleFor, editorTabStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { t as uiText } from '@/client/lilka/i18n';
+import { useWorkPanelTabBarDock, WorkPanelTabBarPortal } from './WorkPanelTabBarPortal';
 import { trpc } from '@/client/lilka/service';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -42,24 +38,9 @@ export interface SideChatsPanelProps {
  * generation keeps running in parallel on the server even when a tab is hidden.
  */
 export function SideChatsPanel({ parentConversationId, parentAgentId, workspaceCwd, visible, onError, onInfo }: SideChatsPanelProps) {
-  const { children, openTabIds, activeTabId, createSideChat, openTab, closeTab, isLoading, isCreating } = useSideChats(parentConversationId);
+  const { children, openTabIds, activeTabId, createSideChat, openTab, closeTab, isCreating } = useSideChats(parentConversationId);
   const childById = new Map<string, (typeof children)[number]>(children.map((child) => [String(child.id), child]));
   const hasTabs = openTabIds.length > 0;
-
-  // Like the terminal panel, keep one working tab available whenever this view
-  // is visible. Closing the final tab therefore creates a fresh side chat.
-  // A ref guard prevents duplicate requests while creation is in flight.
-  const autoCreateGuardRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!visible || isLoading || isCreating) return;
-    if (openTabIds.length > 0) {
-      autoCreateGuardRef.current = null;
-      return;
-    }
-    if (autoCreateGuardRef.current === parentConversationId) return;
-    autoCreateGuardRef.current = parentConversationId;
-    void createSideChat();
-  }, [visible, isLoading, isCreating, openTabIds.length, parentConversationId, createSideChat]);
 
   const openTabIdsKey = openTabIds.join(',');
 
@@ -107,63 +88,63 @@ export function SideChatsPanel({ parentConversationId, parentAgentId, workspaceC
     closeTab(tabId);
   };
 
+  const { docked: tabsDocked } = useWorkPanelTabBarDock('sidechats', visible);
+
   return (
     <div style={{ ...panelStyle, display: visible ? 'flex' : 'none' }} data-work-surface="sidechats" aria-hidden={!visible}>
-      <div style={editorTabsBarStyle} role="tablist" aria-label={uiText('sideChats.title')}>
-        <div style={editorTabsScrollStyle}>
-          {openTabIds.map((tabId) => {
-            const child = childById.get(tabId);
-            const selected = tabId === activeTabId;
-            return (
-              <div
-                key={tabId}
-                role="tab"
-                aria-selected={selected}
-                tabIndex={visible ? 0 : -1}
-                title={child?.title ?? uiText('sideChats.title')}
-                onClick={() => openTab(tabId)}
-                onKeyDown={(event) => handleTabKeyDown(event, tabId)}
-                style={editorTabStyle(selected)}
+      <WorkPanelTabBarPortal dockView="sidechats" dockActive={visible} ariaLabel={uiText('sideChats.title')}>
+        {openTabIds.map((tabId) => {
+          const child = childById.get(tabId);
+          const selected = tabId === activeTabId;
+          return (
+            <div
+              key={tabId}
+              role="tab"
+              aria-selected={selected}
+              tabIndex={visible ? 0 : -1}
+              title={child?.title ?? uiText('sideChats.title')}
+              onClick={() => openTab(tabId)}
+              onKeyDown={(event) => handleTabKeyDown(event, tabId)}
+              style={editorTabStyle(selected, false, tabsDocked)}
+            >
+              <Icon name="Chat" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {child?.title ?? uiText('sideChats.title')}
+              </span>
+              <button
+                type="button"
+                aria-label={uiText('sideChats.close.tab.aria')}
+                onClick={(event) => handleCloseTab(event, tabId)}
+                style={{
+                  marginLeft: 2,
+                  display: 'grid',
+                  placeItems: 'center',
+                  width: 14,
+                  height: 14,
+                  border: 0,
+                  background: 'transparent',
+                  color: 'var(--lk-fg-4)',
+                  cursor: 'pointer',
+                  borderRadius: 3,
+                  flexShrink: 0,
+                }}
               >
-                <Icon name="Chat" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {child?.title ?? uiText('sideChats.title')}
-                </span>
-                <button
-                  type="button"
-                  aria-label={uiText('sideChats.close.tab.aria')}
-                  onClick={(event) => handleCloseTab(event, tabId)}
-                  style={{
-                    marginLeft: 2,
-                    display: 'grid',
-                    placeItems: 'center',
-                    width: 14,
-                    height: 14,
-                    border: 0,
-                    background: 'transparent',
-                    color: 'var(--lk-fg-4)',
-                    cursor: 'pointer',
-                    borderRadius: 3,
-                    flexShrink: 0,
-                  }}
-                >
-                  <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
-                </button>
-              </div>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => void createSideChat()}
-            disabled={isCreating}
-            aria-label={uiText('sideChats.new.aria')}
-            title={uiText('sideChats.new')}
-            style={editorTabAddButtonStyle}
-          >
-            <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
-          </button>
-        </div>
-      </div>
+                <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+              </button>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => void createSideChat()}
+          disabled={isCreating}
+          aria-label={uiText('sideChats.new.aria')}
+          title={uiText('sideChats.new')}
+          style={editorTabAddButtonStyleFor(tabsDocked)}
+        >
+          <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+        </button>
+      </WorkPanelTabBarPortal>
 
       {!hasTabs ? (
         // Keep the layout stable during the short replacement interval. The

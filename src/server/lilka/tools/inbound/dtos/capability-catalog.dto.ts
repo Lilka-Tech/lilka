@@ -18,15 +18,6 @@ export const CapabilityCatalogItemSchema = z.object({
   packRef: z.string().optional(),
   description: z.string(),
   parametersSchema: z.record(z.string(), z.unknown()).optional(),
-  actionSurface: z
-    .object({
-      provider: z.enum(['filesystem', 'tools', 'mcp', 'skills']),
-      mode: z.enum(['choice', 'choice+generate', 'contextual']),
-      generatedFields: z.array(z.string()),
-      discovery: z.literal('required'),
-      systemOne: z.enum(['available_after_discovery', 'context_dependent', 'unavailable']),
-    })
-    .optional(),
   group: z.object({ key: z.string(), name: z.string(), icon: z.string().optional() }),
   origin: z.enum([
     'registry',

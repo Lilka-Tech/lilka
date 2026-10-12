@@ -11,7 +11,7 @@ Define e persiste **agentes de IA** — entidades com prompt, seleção de Engin
 - Identidade: `id`, `name`, `description`, `type` (`INTERNAL`, `ACP`, `SYSTEM`, etc.)
 - Comportamento: `systemPrompt`; a seleção de Engine e os Hooks autorizados governam a execução. `executionSequence`, `contextStrategy` e `toolExecutionMode` permanecem como dados legados para migração.
 - Action Surface: `actionSurface` persiste providers habilitados, máximo de ações/passos e timeout de discovery. Valor `null` usa defaults explícitos mostrados no editor.
-- Capacidades: permissões de tools, skills e MCPs continuam sendo a autoridade de acesso. Discovery é obrigatório; os antigos `toolUseMode`, `skillUseMode`, `mcpUseMode` permanecem para compatibilidade de configuração/transporte.
+- Capacidades: permissões de tools, skills e MCPs continuam sendo a autoridade de acesso. Entrega ao LLM é **sempre** via proxies de discovery (`progressive`); `toolUseMode`, `skillUseMode` e `mcpUseMode` persistem apenas como campos legados normalizados para `progressive` na escrita e na migration de boot.
 - Contexto: ações de Hook selecionam instruções, Knowledge e memória; os antigos flags de injeção permanecem apenas para migração.
 - ACP: `acpCommand`, `acpArgs`, `acpEnv`, `acpOptions`, relação `acpProvider`
 - Relações: `model`, `toolCallPermissions`, skills (M:N), `knowledgeLabBindings`

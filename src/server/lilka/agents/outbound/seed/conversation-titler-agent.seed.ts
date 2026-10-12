@@ -35,7 +35,7 @@ export class ConversationTitlerAgentSeed {
         description: 'Creates concise conversation titles only when invoked by a visible project trigger.',
         type: AgentType.SYSTEM,
         systemPrompt: CONVERSATION_TITLE_PROMPT,
-        toolUseMode: AgentCapabilityMode.DIRECT,
+        toolUseMode: AgentCapabilityMode.DISCOVERY,
         temperature: 0.2,
         ...(modelId ? { modelId } : {}),
       },

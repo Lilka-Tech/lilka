@@ -169,3 +169,15 @@ export function describeAgentCopy(report?: AgentResponse['copyReport']): string 
   }
   return parts.join(' ');
 }
+
+/** Prepare ACP backends even when a model or the Lilka Free facade runs first. */
+export function shouldWarmAcpInChat(
+  agent: Parameters<typeof getPrimaryAcpProvider>[0] & { model?: { provider?: { name?: string } | null } | null; fallbackAcpProviderIds?: string[] | null },
+): boolean {
+  return Boolean(
+    getPrimaryAcpProvider(agent) ||
+      agent.fallbackAcpProviderIds?.length ||
+      agent.model?.provider?.name === 'lilka-free' ||
+      agent.executionSequence?.some((entry) => entry.type === 'model' && (entry as { provider?: { name?: string } }).provider?.name === 'lilka-free'),
+  );
+}

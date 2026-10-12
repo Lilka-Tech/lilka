@@ -653,11 +653,11 @@ export function ChatComposer({
         )}
         {assistOpen && <PromptAssistPanel options={assist.options} activeIndex={assistIndex} onSelect={selectAssistOption} />}
         <div
+          className="lk-chat-composer"
           style={{
-            background: 'var(--lk-panel)',
-            border: '1px solid var(--lk-border-strong)',
+            border: '1px solid color-mix(in oklab, var(--lk-border-strong) 72%, transparent)',
             borderRadius: 12,
-            boxShadow: 'var(--lk-sh-3)',
+            boxShadow: 'none',
             padding: 10,
             opacity: disabled ? 0.6 : 1,
           }}

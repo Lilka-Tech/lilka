@@ -1,11 +1,7 @@
 import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import {
-  editorTabAddButtonStyle,
-  editorTabStyle,
-  editorTabsBarStyle,
-  editorTabsScrollStyle,
-} from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
+import { editorTabAddButtonStyleFor, editorTabStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
+import { useWorkPanelTabBarDock, WorkPanelTabBarPortal } from './WorkPanelTabBarPortal';
 import { TerminalView } from '@/client/lilka/features/code/components/organisms/TerminalView/TerminalView';
 import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
@@ -97,6 +93,9 @@ export function ReviewTerminalPanel({
     }
   }, []);
 
+  const dockActive = visible && workspaceActive;
+  const { docked: tabsDocked } = useWorkPanelTabBarDock('terminal', dockActive);
+
   const rootStyle: CSSProperties = overlay
     ? {
         ...panelStyle,
@@ -112,59 +111,56 @@ export function ReviewTerminalPanel({
       };
 
   return (
-    <div style={rootStyle} data-work-surface="terminal" aria-hidden={!visible}>
-      <div style={editorTabsBarStyle} role="tablist" aria-label={uiText('components.open.terminals.74889a')}>
-        <div style={editorTabsScrollStyle}>
-          {openTerminals.map((terminal) => {
-            const key = `__terminal__/${terminal.id}`;
-            const selected = activeTerminalId === terminal.id;
-            return (
-              <div
-                key={key}
-                role="tab"
-                aria-selected={selected}
-                tabIndex={visible ? 0 : -1}
-                title={terminal.label}
-                onClick={() => setActiveTerminalId(terminal.id)}
-                onKeyDown={(event) => handleTabKeyDown(event, terminal.id)}
-                style={editorTabStyle(selected, true)}
+    <div className="lk-glass-surface" style={rootStyle} data-work-surface="terminal" aria-hidden={!visible}>
+      <WorkPanelTabBarPortal dockView="terminal" dockActive={dockActive} ariaLabel={uiText('components.open.terminals.74889a')}>
+        {openTerminals.map((terminal) => {
+          const key = `__terminal__/${terminal.id}`;
+          const selected = activeTerminalId === terminal.id;
+          return (
+            <div
+              key={key}
+              role="tab"
+              aria-selected={selected}
+              tabIndex={visible ? 0 : -1}
+              title={terminal.label}
+              onClick={() => setActiveTerminalId(terminal.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, terminal.id)}
+              style={editorTabStyle(selected, true, tabsDocked)}
+            >
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{terminal.label}</span>
+              <button
+                type="button"
+                aria-label={uiText('projects.close.030ba4', { value0: terminal.label })}
+                onClick={(event) => void handleCloseTerminal(event, terminal.id, terminal.sessionId)}
+                style={{
+                  marginLeft: 2,
+                  display: 'grid',
+                  placeItems: 'center',
+                  width: 14,
+                  height: 14,
+                  border: 0,
+                  background: 'transparent',
+                  color: 'var(--lk-fg-4)',
+                  cursor: 'pointer',
+                  borderRadius: 3,
+                  flexShrink: 0,
+                }}
               >
-                <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{terminal.label}</span>
-                <button
-                  type="button"
-                  aria-label={uiText('projects.close.030ba4', { value0: terminal.label })}
-                  onClick={(event) => void handleCloseTerminal(event, terminal.id, terminal.sessionId)}
-                  style={{
-                    marginLeft: 2,
-                    display: 'grid',
-                    placeItems: 'center',
-                    width: 14,
-                    height: 14,
-                    border: 0,
-                    background: 'transparent',
-                    color: 'var(--lk-fg-4)',
-                    cursor: 'pointer',
-                    borderRadius: 3,
-                    flexShrink: 0,
-                  }}
-                >
-                  <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
-                </button>
-              </div>
-            );
-          })}
-          <button
-            type="button"
-            aria-label={uiText('code.new.terminal.ca1e38')}
-            title={uiText('code.new.terminal.ca1e38')}
-            onClick={() => void requestTerminal()}
-            style={editorTabAddButtonStyle}
-          >
-            <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
-          </button>
-        </div>
-      </div>
+                <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+              </button>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          aria-label={uiText('code.new.terminal.ca1e38')}
+          title={uiText('code.new.terminal.ca1e38')}
+          onClick={() => void requestTerminal()}
+          style={editorTabAddButtonStyleFor(tabsDocked)}
+        >
+          <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+        </button>
+      </WorkPanelTabBarPortal>
       <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex' }}>
         {openTerminals.map((terminal) => (
           <TerminalView key={terminal.id} sessionId={terminal.sessionId} active={activeTerminalId === terminal.id} />

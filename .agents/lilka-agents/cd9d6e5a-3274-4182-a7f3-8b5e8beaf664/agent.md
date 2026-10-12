@@ -116,9 +116,9 @@ No auxiliary agent is initially configured. The user may add any permitted auxil
     "tool:builtin/shell_which"
   ],
   "advisorBindings": [],
-  "skillUseMode": "direct",
-  "mcpUseMode": "direct",
-  "toolUseMode": "direct",
+  "skillUseMode": "progressive",
+  "mcpUseMode": "progressive",
+  "toolUseMode": "progressive",
   "toolExecutionMode": "sync",
   "injectSkillMarkdown": true,
   "injectKnowledgeContext": true,

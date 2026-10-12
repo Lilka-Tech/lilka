@@ -1,7 +1,7 @@
 import { type CSSProperties, lazy, type ReactNode, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -116,7 +116,7 @@ function taskLabel(input: string | null | undefined): string {
  * list of archived tasks with the search input pinned to the bottom. Selecting a
  * task opens its history inline in the main pane.
  */
-export function ArchivedTasksPanel({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
+export function ArchivedTasksPanel({ sidebarHeader, embeddedInWorkShell = false }: { sidebarHeader?: ReactNode; embeddedInWorkShell?: boolean }) {
   const { projectId, scope } = useActiveProject();
   const { workLeftSidebarHidden } = useWorkspaceChrome();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -164,7 +164,7 @@ export function ArchivedTasksPanel({ sidebarHeader }: { sidebarHeader?: ReactNod
   };
 
   return (
-    <WorkspaceShell>
+    <WorkspaceShellOrFrame embedded={embeddedInWorkShell}>
       <div data-work-surface="archived-tasks" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
         {!workLeftSidebarHidden ? (
           <WorkspaceSidebar title={uiText('ui.archived.tasks.8c1dfd')} ariaLabel={uiText('components.archived.40f199')} minWidth={280} hideHeader>
@@ -241,6 +241,6 @@ export function ArchivedTasksPanel({ sidebarHeader }: { sidebarHeader?: ReactNod
           )}
         </main>
       </div>
-    </WorkspaceShell>
+    </WorkspaceShellOrFrame>
   );
 }

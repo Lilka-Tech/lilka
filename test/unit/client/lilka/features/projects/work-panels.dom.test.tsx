@@ -54,7 +54,8 @@ it('keeps project panels available without Git and limits only Home diff, cleari
   };
   try {
     await render('project', false);
-    expect(container.textContent).toContain('Arquivos Terminais Diff vazio');
+    expect(container.textContent).toContain('Arquivos Terminais');
+    expect(container.textContent).not.toContain('Diff');
     expect(focusCleared).toBe(true);
     expect(container.querySelector('[data-conversation-focus]')?.getAttribute('data-conversation-focus')).toBe('false');
     expect(container.textContent).not.toContain('Foco na conversa');

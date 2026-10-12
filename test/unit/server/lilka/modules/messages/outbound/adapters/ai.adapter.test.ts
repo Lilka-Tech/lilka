@@ -131,12 +131,12 @@ describe('AiAdapter System 2 direct capabilities', () => {
     expect(result.text).toBe('Done');
     expect(step).toBe(2);
   });
-  it('preserves the configured direct and discovery capability modes', async () => {
+  it('normalizes stored capability modes to progressive delivery at build time', async () => {
     const fixture = adapterFixture();
     await execute(fixture.adapter, {
       agent: { ...base.agent, toolUseMode: AgentCapabilityMode.DIRECT, skillUseMode: AgentCapabilityMode.DISCOVERY, mcpUseMode: AgentCapabilityMode.DISCOVERY },
     });
-    expect(fixture.builds[0].options).toMatchObject({ toolUseMode: 'direct', skillUseMode: 'progressive', mcpUseMode: 'progressive' });
+    expect(fixture.builds[0].options).toMatchObject({ toolUseMode: 'progressive', skillUseMode: 'progressive', mcpUseMode: 'progressive' });
   });
   it('records supplied tools separately from the model prose and omits Action Surface metadata', async () => {
     const fixture = adapterFixture(undefined, { status: { inputSchema: { type: 'object' } } });
@@ -149,7 +149,7 @@ describe('AiAdapter System 2 direct capabilities', () => {
     expect(snapshot.modelInput.tools[0].name).toBe('status');
     expect(snapshot.modelInput.actionSurface).toBeUndefined();
     expect(snapshot.requestMetadata.actionSurface).toBeUndefined();
-    expect(JSON.stringify(snapshot.modelInput.instructionContexts)).toContain('Tools (direct): status');
+    expect(JSON.stringify(snapshot.modelInput.instructionContexts)).toContain('Tools (discovery): status');
   });
   it('sends attached skill names and direct skill instructions in provider context', async () => {
     const provider = modelFixture();
@@ -159,8 +159,8 @@ describe('AiAdapter System 2 direct capabilities', () => {
       mcpIds: [],
       toolPermissions: [],
     });
-    await execute(fixture.adapter, { agent: { ...base.agent, skillUseMode: AgentCapabilityMode.DIRECT } });
-    expect(JSON.stringify(provider.requests[0].prompt)).toContain('Review code carefully');
+    await execute(fixture.adapter, { agent: { ...base.agent, skillUseMode: AgentCapabilityMode.DISCOVERY } });
+    expect(JSON.stringify(provider.requests[0].prompt)).toContain('Skills (discovery): Review');
   });
   it('preserves provider errors emitted during streaming', async () => {
     const provider = modelFixture();
@@ -196,11 +196,10 @@ describe('learned domain skill before SDK work', () => {
       ] as never,
     });
     await execute(adapter, {
-      agent: { ...base.agent, skillUseMode: AgentCapabilityMode.DIRECT, injectSkillMarkdown: false },
+      agent: { ...base.agent, skillUseMode: AgentCapabilityMode.DISCOVERY, injectSkillMarkdown: false },
       parsedPrompt: [{ type: 'text', text: 'Quero publicar CDS' }],
     });
     expect(fixture.requests.length).toBeGreaterThan(0);
-    expect(JSON.stringify(fixture.requests[0].prompt)).toContain('Verify the published page before reporting success.');
-    expect(JSON.stringify(fixture.requests[0].prompt)).toContain('Selected and read before execution: domain=CDS/DGO');
+    expect(JSON.stringify(fixture.requests[0].prompt)).toContain('Skills (discovery): CDS publication');
   });
 });

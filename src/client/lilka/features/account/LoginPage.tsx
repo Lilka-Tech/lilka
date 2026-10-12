@@ -42,6 +42,7 @@ export function LoginPage() {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (isAuthEnabled) return;
     const validationError = validateMockSignIn(mockValues);
     if (validationError) {
       setError(validationError);
@@ -52,9 +53,11 @@ export function LoginPage() {
     navigate(postLoginPath);
   };
 
+  const Wrapper = isAuthEnabled ? 'div' : 'form';
+
   return (
     <div style={pageStyle}>
-      <form style={cardStyle} onSubmit={onSubmit} aria-labelledby="login-title">
+      <Wrapper style={cardStyle} {...(!isAuthEnabled ? { onSubmit } : {})} aria-labelledby="login-title">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Icon name="User" size="md" style={{ width: 20, height: 20, color: 'var(--lk-accent)' }} />
           <div>
@@ -83,7 +86,7 @@ export function LoginPage() {
             }
           }}
         />
-      </form>
+      </Wrapper>
     </div>
   );
 }

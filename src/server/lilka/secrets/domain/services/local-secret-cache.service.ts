@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { LocalSecretCacheEntity } from '../entities/local-secret-cache.entity';
 import { SafeStoragePort } from '../ports/safe-storage.port';
 
-/** Raised when the OS keychain is unavailable and caching would require plaintext at rest (SEC-15). */
+/** Raised when no encryption backend is available and caching would require plaintext at rest (SEC-15). */
 export class SafeStorageUnavailableError extends Error {
   constructor() {
-    super('Refusing to cache secret: OS keychain (safeStorage) is unavailable');
+    super('Refusing to cache secret: no encryption backend is available for local secret storage');
     this.name = 'SafeStorageUnavailableError';
   }
 }
@@ -50,10 +51,12 @@ export class LocalSecretCacheService {
     if (existing) {
       existing.ciphertext = ciphertext;
       existing.version = version;
-      await this.cache.save(existing);
+      await runSerializedRepositoryWrite(this.cache, () => this.cache.save(existing));
       return;
     }
-    await this.cache.save(this.cache.create({ projectId: cacheKey, secretId, ciphertext, version }));
+    await runSerializedRepositoryWrite(this.cache, () =>
+      this.cache.save(this.cache.create({ projectId: cacheKey, secretId, ciphertext, version })),
+    );
   }
 
   async read(cacheKey: string, secretId: string): Promise<string | null> {
@@ -64,6 +67,8 @@ export class LocalSecretCacheService {
   }
 
   async evict(cacheKey: string, secretId?: string): Promise<void> {
-    await this.cache.delete(secretId ? { projectId: cacheKey, secretId } : { projectId: cacheKey });
+    await runSerializedRepositoryWrite(this.cache, () =>
+      this.cache.delete(secretId ? { projectId: cacheKey, secretId } : { projectId: cacheKey }),
+    );
   }
 }

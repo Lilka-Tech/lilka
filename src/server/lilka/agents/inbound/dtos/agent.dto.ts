@@ -6,10 +6,8 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
-import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
@@ -46,7 +44,6 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   acpProviderId: UuidSchema.nullable().optional(),
   fallbackAcpProviderIds: z.array(UuidSchema).optional(),
   modelId: UuidSchema.optional(),
-  generationModelId: UuidSchema.nullable().optional(),
   fallbackModelIds: FallbackModelIdsSchema.optional(),
   executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
   contextStrategy: z.enum(AgentContextStrategy).optional(),
@@ -86,7 +83,6 @@ export const UpdateAgentSchema = z
         acpProviderId: UuidSchema.nullable().optional(),
         fallbackAcpProviderIds: z.array(UuidSchema).optional(),
         modelId: UuidSchema.nullable().optional(),
-        generationModelId: UuidSchema.nullable().optional(),
         fallbackModelIds: FallbackModelIdsSchema.optional(),
         executionSequence: z.array(ExecutionBackendEntrySchema).optional(),
         contextStrategy: z.enum(AgentContextStrategy).optional(),
@@ -160,8 +156,6 @@ export const AgentResponseSchema = z.object({
   description: z.string().max(20_000),
   systemPrompt: z.string().nullable().optional(),
   defaultResponses: AgentDefaultResponsesSchema,
-  decisionGraph: DecisionGraphV1Schema.nullable().optional(),
-  actionSurface: ActionSurfaceConfigSchema.nullable().optional(),
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
@@ -176,8 +170,6 @@ export const AgentResponseSchema = z.object({
   scopeType: z.enum(AgentScopeType),
   scopeProjectId: UuidSchema.nullable().optional(),
   model: ModelResponseSchema.nullable().optional(),
-  generationModelId: UuidSchema.nullable().optional(),
-  generationModel: ModelResponseSchema.nullable().optional(),
   fallbackModelIds: FallbackModelIdsSchema.optional(),
   fallbackModels: ModelResponseSchema.array().optional(),
   executionSequence: z.array(
@@ -281,8 +273,6 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     description: entity.description,
     systemPrompt: entity.systemPrompt ?? null,
     defaultResponses: entity.defaultResponses ?? [],
-    decisionGraph: entity.decisionGraph ?? null,
-    actionSurface: entity.actionSurface ?? null,
     acpCommand: entity.acpCommand ?? null,
     acpArgs: entity.acpArgs ?? null,
     acpEnv: entity.acpEnv ?? null,
@@ -297,8 +287,6 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     scopeType: entity.scopeType,
     scopeProjectId: entity.scopeProjectId ?? null,
     model: entity.model ? toModelResponse(entity.model) : null,
-    generationModelId: entity.generationModelId ?? entity.generationModel?.id ?? null,
-    generationModel: entity.generationModel ? toModelResponse(entity.generationModel) : null,
     fallbackModelIds: entity.fallbackModelIds ?? [],
     fallbackModels: entity.fallbackModels?.map((model) => toModelResponse(model)) ?? [],
     executionSequence: buildExecutionSequenceResponse(entity),

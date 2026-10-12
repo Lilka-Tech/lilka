@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type LegacyDecisionGraph, legacyGraphToSingleDecision } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { type LegacyDecisionGraph, legacyGraphToSingleDecision } from '@/server/shared/types/decision-graph-legacy';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
 import { type ProjectSnapshot, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
@@ -147,7 +147,7 @@ export class PortableConfigurationProjectionService {
           agentType: agent.type,
           executionSequence,
           decisionGraph: normalizeProjectedDecisionGraph(agent.decisionGraph),
-          actionSurface: agent.actionSurface ?? null,
+          actionSurface: null,
           generation: {
             temperature: agent.temperature,
             topP: agent.topP,

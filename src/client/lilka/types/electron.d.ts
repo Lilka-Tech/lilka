@@ -44,6 +44,8 @@ export interface ElectronAPI {
   appVersion: string;
   /** Dynamic local server origin (e.g. http://127.0.0.1:52431). Null in dev. */
   localServerUrl: string | null;
+  /** Absolute path to the empty preload used by work-browser `<webview>` guests. */
+  workBrowserWebviewPreloadPath?: string;
   isElectron: true;
   openPath?: (path: string) => Promise<{ success: boolean }>;
   /** Open an http(s) URL in the user's default browser (never an Electron window). */
@@ -63,6 +65,11 @@ export interface ElectronAPI {
   /** Must be set before getDisplayMedia() so the main process picks the right source. */
   setPendingDesktopCaptureSource?: (sourceId: string | null) => Promise<void>;
   injectCookies?: (input: BrowserCookieImportRequest) => Promise<{ success: boolean }>;
+  /** Migrates legacy work-browser partition data into the canonical per-project profile. */
+  ensureWorkBrowserProfile?: (projectId: string) => Promise<{ migrated: boolean }>;
+  onWorkBrowserOpenUrl?: (
+    listener: (payload: { projectId: string; url: string; openInNewTab: boolean }) => void,
+  ) => () => void;
   captureWebview?: (webContentsId: number) => Promise<string>;
   getAutoUpdateState?: () => Promise<AutoUpdateState>;
   onAutoUpdateState?: (listener: (state: AutoUpdateState) => void) => () => void;

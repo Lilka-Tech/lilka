@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
-import { createSystemOneGraphPreset, type LegacyDecisionGraph } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { emptyDecisionGraphFallback, type LegacyDecisionGraph } from '@/server/shared/types/decision-graph-legacy';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 
 const projectId = 'project-1';
@@ -165,13 +165,13 @@ describe('ImportMarketplacePackageUseCase', () => {
       ...importInput({
         ...GENERAL_ASSISTANT_PACKAGE,
         semver: '2.0.0',
-        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, description: 'Updated', systemPrompt: 'New prompt', decisionGraph: createSystemOneGraphPreset() },
+        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, description: 'Updated', systemPrompt: 'New prompt', decisionGraph: emptyDecisionGraphFallback() },
       }),
       source,
     });
 
     expect(result.agentId).toBe('agent-existing');
-    expect(updated).toMatchObject({ description: 'Updated', systemPrompt: 'New prompt', decisionGraph: createSystemOneGraphPreset() });
+    expect(updated).toMatchObject({ description: 'Updated', systemPrompt: 'New prompt', decisionGraph: emptyDecisionGraphFallback() });
   });
 
   it('imports a marketplace agent package', async () => {
@@ -201,7 +201,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     const result = await useCase.execute(
       importInput({
         ...GENERAL_ASSISTANT_PACKAGE,
-        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, decisionGraph: createSystemOneGraphPreset() },
+        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, decisionGraph: emptyDecisionGraphFallback() },
       }),
     );
 
@@ -210,7 +210,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     expect(result.agentId).toBe('agent-1');
     expect(createdAgents).toHaveLength(1);
     expect(createdAgents[0]?.name).toBe('General Assistant');
-    expect(createdInput?.decisionGraph).toEqual(createSystemOneGraphPreset());
+    expect(createdInput?.decisionGraph).toEqual(emptyDecisionGraphFallback());
     expect(createdInput?.modelId).toBe(choiceModel.id);
   });
 
@@ -295,7 +295,7 @@ describe('ImportMarketplacePackageUseCase', () => {
       useCase.execute(
         importInput({
           ...GENERAL_ASSISTANT_PACKAGE,
-          agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, decisionGraph: createSystemOneGraphPreset() },
+          agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, decisionGraph: emptyDecisionGraphFallback() },
         }),
       ),
     ).rejects.toThrow('System 1');

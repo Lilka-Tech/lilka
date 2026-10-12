@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResolvedColorTheme } from '@/server/shared/schemas/appearance-schemas';
 import { BUILTIN_COLOR_THEME_ID, ResolvedColorThemeSchema } from '@/server/shared/schemas/appearance-schemas';
+import { applyThemeSurfaceTokens } from '@/client/lilka/lib/glassSurface';
 import { trpc } from '../service';
 
 export type Theme = 'light' | 'dark';
@@ -42,10 +43,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     for (const token of appliedTokenNames.current) root.style.removeProperty(token);
     appliedTokenNames.current = [];
     if (activeTheme) {
-      for (const [token, value] of Object.entries(activeTheme.tokens)) {
-        root.style.setProperty(token, value);
-        appliedTokenNames.current.push(token);
-      }
+      appliedTokenNames.current.push(...applyThemeSurfaceTokens(root, activeTheme.tokens));
     }
 
     try {

@@ -29,7 +29,7 @@ export const HARNESS_EVENT_DIRECTORIES = ['conversations', 'tasks', 'task-commen
 /**
  * Filesystem access for a single harness root. The harness root is the absolute
  * directory that holds `manifest.yaml`, `resources/` and `events/`. It is either
- * the embedded `<localFolderPath>/.lilka` folder or a dedicated external
+ * the embedded `<localFolderPath>/.agents` folder or a dedicated external
  * repository — resolution is owned by `HarnessLocationResolver`, never here.
  */
 @Injectable()

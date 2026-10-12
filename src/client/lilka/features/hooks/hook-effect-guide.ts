@@ -114,12 +114,6 @@ export function resolveHookEffectGuide(kind: HookActionKind, event: HookEventNam
 
   if (kind === 'transform') {
     // executor.executeTransform: effect depends on the transform id and a strict event match.
-    if (event === 'tool_calling_after')
-      return {
-        outcome: 'effect',
-        descriptionKey: 'hooks.effect.transform.toolOutput',
-        requirementKey: 'hooks.effect.transform.rtkRequirement',
-      };
     if (event === 'context_compression_before')
       return {
         outcome: 'effect',
@@ -137,7 +131,16 @@ export function resolveHookEffectGuide(kind: HookActionKind, event: HookEventNam
 
   // command / tool / mcp are fire-and-forget: they run but never patch the run flow.
   if (kind === 'command') return { outcome: 'sideEffect', descriptionKey: 'hooks.effect.command.side' };
-  if (kind === 'tool') return { outcome: 'sideEffect', descriptionKey: 'hooks.effect.tool.side' };
+  if (kind === 'tool') {
+    if (event === 'tool_calling_after') {
+      return {
+        outcome: 'effect',
+        descriptionKey: 'hooks.effect.transform.toolOutput',
+        requirementKey: 'hooks.effect.tool.rtkRequirement',
+      };
+    }
+    return { outcome: 'sideEffect', descriptionKey: 'hooks.effect.tool.side' };
+  }
   return { outcome: 'sideEffect', descriptionKey: 'hooks.effect.mcp.side' };
 }
 

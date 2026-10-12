@@ -27,8 +27,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
   private readonly agentRelations = [
     'model',
     'model.provider',
-    'generationModel',
-    'generationModel.provider',
     'acpProvider',
     'toolCallPermissions',
     'toolCallPermissions.tool',

@@ -112,10 +112,6 @@ export function McpLayout() {
       description={uiText('console.registered.servers.and.cataloged.tools.this.list.does.not.42a29e')}
       icon="Web"
     >
-      <section aria-label={uiText('console.mcp.actionSurface.label')} className="lk-agent-runtime__notice">
-        <h3>{uiText('console.mcp.actionSurface.title')}</h3>
-        <p>{uiText('console.mcp.actionSurface.description')}</p>
-      </section>
       <ConsoleCatalogGrid
         items={gridItems}
         isLoading={mcpsQuery.isLoading}

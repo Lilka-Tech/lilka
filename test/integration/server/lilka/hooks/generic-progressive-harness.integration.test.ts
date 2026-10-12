@@ -2,11 +2,6 @@ import { describe, expect, it } from 'bun:test';
 import { AgentHarnessCapabilityError, validateAgentHarnessCapabilities } from '@/server/lilka/messages/outbound/adapters/agent-harness-capabilities';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 
-const direct = {
-  tool: AgentCapabilityMode.DIRECT,
-  skill: AgentCapabilityMode.DIRECT,
-  mcp: AgentCapabilityMode.DIRECT,
-};
 const progressive = {
   tool: AgentCapabilityMode.DISCOVERY,
   skill: AgentCapabilityMode.DISCOVERY,
@@ -21,16 +16,6 @@ const compatible = (engineKind: 'traditional' | 'fast-local' | 'acp' | 'other') 
 
 describe('generic progressive Agent harness', () => {
   for (const engineKind of ['traditional', 'fast-local', 'acp', 'other'] as const) {
-    it(`preserves direct capability modes for a compatible ${engineKind} Engine`, () => {
-      expect(
-        validateAgentHarnessCapabilities({
-          capabilities: compatible(engineKind),
-          modes: direct,
-          hasAuthorizedCapabilities: true,
-        }),
-      ).toEqual(direct);
-    });
-
     it(`preserves progressive capability modes for a compatible ${engineKind} Engine`, () => {
       expect(
         validateAgentHarnessCapabilities({
@@ -59,7 +44,7 @@ describe('generic progressive Agent harness', () => {
           ...compatible('traditional'),
           supportsStructuredToolResults: false,
         },
-        modes: direct,
+        modes: progressive,
         hasAuthorizedCapabilities: true,
       }),
     ).toThrow(new AgentHarnessCapabilityError('ENGINE_STRUCTURED_TOOL_RESULT_REQUIRED'));

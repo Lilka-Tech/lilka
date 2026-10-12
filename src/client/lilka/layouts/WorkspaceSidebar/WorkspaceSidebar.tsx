@@ -83,9 +83,9 @@ const headerAccessoryStyle: CSSProperties = {
 const resizeHandleStyle: CSSProperties = {
   position: 'absolute',
   top: 0,
-  right: -22,
+  right: 0,
   bottom: 0,
-  width: 44,
+  width: 8,
   border: 0,
   margin: 0,
   padding: 0,
@@ -114,26 +114,16 @@ function clampWidth(width: number, minWidth: number, maxWidth: number): number {
   return Math.min(maxWidth, Math.max(minWidth, Math.round(width)));
 }
 
-/**
- * Narrowest width that still shows labels, search, and section headers. Between
- * {@link SIDEBAR_RAIL_WIDTH} and this value the UI uses rail mode (icons/dots only)
- * so the sidebar never sits in an awkward "squeezed text" band.
- */
+/** Minimum width keeps labels and search visible, including old persisted rail widths. */
 export const SIDEBAR_EXPANDED_MIN_WIDTH = 220;
 
-/** True when the sidebar should render its minified rail UI (not full labels). */
-export function isWorkSidebarRail(width: number): boolean {
-  return width <= SIDEBAR_RAIL_WIDTH || width < SIDEBAR_EXPANDED_MIN_WIDTH;
+/** Legacy consumers keep the expanded layout at every allowed width. */
+export function isWorkSidebarRail(_width: number): boolean {
+  return false;
 }
 
-/** Snap out of the dead zone between rail and expanded widths (used after resize). */
-export function normalizeWorkSidebarWidth(width: number, minWidth = SIDEBAR_RAIL_MIN_WIDTH, maxWidth = WORK_SIDEBAR_MAX_WIDTH): number {
-  const clamped = clampWidth(width, minWidth, maxWidth);
-  if (clamped > SIDEBAR_RAIL_WIDTH && clamped < SIDEBAR_EXPANDED_MIN_WIDTH) {
-    const midpoint = (SIDEBAR_RAIL_WIDTH + SIDEBAR_EXPANDED_MIN_WIDTH) / 2;
-    return clamped < midpoint ? SIDEBAR_RAIL_WIDTH : SIDEBAR_EXPANDED_MIN_WIDTH;
-  }
-  return clamped;
+export function normalizeWorkSidebarWidth(width: number, minWidth = SIDEBAR_EXPANDED_MIN_WIDTH, maxWidth = WORK_SIDEBAR_MAX_WIDTH): number {
+  return clampWidth(width, Math.max(SIDEBAR_EXPANDED_MIN_WIDTH, minWidth), maxWidth);
 }
 
 /**
@@ -144,19 +134,8 @@ export function normalizeWorkSidebarWidth(width: number, minWidth = SIDEBAR_RAIL
  */
 export const WORK_SIDEBAR_MAX_WIDTH = 340;
 
-/**
- * At or below this width the sidebar collapses into a "rail": a narrow column
- * where the section segment becomes a vertical toggle, conversation rows become
- * dots, and the footer keeps only the round new-conversation button. Consumers
- * read this through {@link useSidebarRail}.
- */
-export const SIDEBAR_RAIL_WIDTH = 72;
-
-/**
- * The narrowest the rail is allowed to get while still fitting a centered
- * icon/dot with comfortable padding. The resize handle clamps to this.
- */
-export const SIDEBAR_RAIL_MIN_WIDTH = 60;
+/** Compatibility for existing sidebar consumers; narrow icon mode has been removed. */
+export const SIDEBAR_RAIL_MIN_WIDTH = SIDEBAR_EXPANDED_MIN_WIDTH;
 
 export function WorkspaceSidebar({
   title,
@@ -179,24 +158,24 @@ export function WorkspaceSidebar({
   // When `hideCollapseToggle` is set, visibility is controlled externally (e.g. titlebar).
   const sidebarCollapsed = hideHeader || hideCollapseToggle ? false : sharedSidebarCollapsed;
 
-  const expandedSidebarWidth = clampWidth(sidebarWidths[mode] ?? expandedWidth, minWidth, maxWidth);
+  const expandedSidebarWidth = normalizeWorkSidebarWidth(sidebarWidths[mode] ?? expandedWidth, minWidth, maxWidth);
   widthRef.current = expandedSidebarWidth;
   const width = sidebarCollapsed ? 56 : expandedSidebarWidth;
 
-  const rail = !sidebarCollapsed && isWorkSidebarRail(width);
+  const rail = false;
 
   useEffect(() => {
     if (sidebarCollapsed || resizing) return;
     const normalized = normalizeWorkSidebarWidth(expandedSidebarWidth, minWidth, maxWidth);
-    if (normalized !== expandedSidebarWidth) setSidebarWidth(mode, normalized);
-  }, [expandedSidebarWidth, maxWidth, minWidth, mode, resizing, setSidebarWidth, sidebarCollapsed]);
+    if (sidebarWidths[mode] !== undefined && normalized !== sidebarWidths[mode]) setSidebarWidth(mode, normalized);
+  }, [expandedSidebarWidth, maxWidth, minWidth, mode, resizing, setSidebarWidth, sidebarCollapsed, sidebarWidths]);
 
   useEffect(() => {
     if (!resizing) return;
     const onPointerMove = (event: PointerEvent) => {
       const start = dragStartRef.current;
       if (!start) return;
-      setSidebarWidth(mode, clampWidth(start.width + event.clientX - start.x, minWidth, maxWidth));
+      setSidebarWidth(mode, normalizeWorkSidebarWidth(start.width + event.clientX - start.x, minWidth, maxWidth));
     };
     const onPointerUp = () => {
       dragStartRef.current = null;
@@ -250,7 +229,7 @@ export function WorkspaceSidebar({
 
   return (
     <SidebarRailContext.Provider value={rail}>
-      <aside className="lk-workspace-sidebar" data-rail={rail ? 'true' : undefined} style={{ ...sidebarStyle, width }} aria-label={ariaLabel}>
+      <aside className="lk-workspace-sidebar lk-glass-surface" data-rail={rail ? 'true' : undefined} style={{ ...sidebarStyle, width }} aria-label={ariaLabel}>
         {!hideHeader && (
           <div style={sidebarCollapsed || rail ? collapsedHeaderStyle : headerStyle}>
             {!hideCollapseToggle ? (

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { createServer, type Server } from 'node:http';
+import { encryptToken } from '@/server/lilka/oauth-connections/domain/services/token-encryption.service';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 
 const service = new CustomToolRuntimeService(
@@ -73,6 +74,69 @@ describe('CustomToolRuntimeService contracts', () => {
 
     await expect(definition?.execute?.({})).rejects.toThrow('revision changed after it was attached');
     expect(revisionTraces).toMatchObject([{ version: '1.0.0', digest: 'sha256:attached', status: 'failed', source: 'agent' }]);
+  });
+
+  it('injects configured tool secrets into HTTP header templates', async () => {
+    const server = createServer((request, response) => {
+      expect(request.headers.authorization).toBe('Bearer workshop-secret');
+      response.setHeader('content-type', 'application/json');
+      response.end(JSON.stringify({ ok: true }));
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('fixture did not bind');
+    const entity = {
+      id: 'tool-http-secret',
+      kind: 'custom',
+      status: 'ready',
+      projectId: 'project-a',
+      ref: 'secure-lookup',
+      runtimeName: 'secure_lookup',
+      version: '1.0.0',
+      digest: 'sha256:secret',
+      name: 'Secure lookup',
+      description: 'Secure lookup',
+      executor: {
+        type: 'http',
+        method: 'GET',
+        url: `http://127.0.0.1:${address.port}/secure`,
+        query: {},
+        headers: { Authorization: 'Bearer ${{secrets.api token}}' },
+        responseType: 'json',
+        allowRedirects: false,
+        maxRedirects: 0,
+      },
+      parametersSchema: { type: 'object' },
+      outputSchema: null,
+      permissionManifest: {
+        network: { hosts: ['127.0.0.1'], protocols: ['http'], methods: ['GET'], allowRedirects: false, allowPrivate: true },
+        filesystem: 'none',
+        subprocess: false,
+        secrets: ['api token'],
+        limits: { timeoutMs: 2000, memoryMiB: 64, maxInputBytes: 1024, maxOutputBytes: 4096, maxConcurrency: 1 },
+      },
+    } as never;
+    const runtime = new CustomToolRuntimeService(
+      { findOneBy: async () => ({ localFolderPath: process.cwd() }) } as never,
+      { findOne: async () => entity } as never,
+      {
+        find: async () => [{ name: 'api token', encryptedValue: encryptToken('workshop-secret') }],
+      } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {
+        create: (value: Record<string, unknown>) => value,
+        save: async (value: Record<string, unknown>) => value,
+        findOne: async () => ({ id: 'trace-1', projectId: 'project-a', toolRef: 'secure-lookup' }),
+      } as never,
+      { findOneBy: async () => ({}) } as never,
+    );
+
+    const result = await runtime.executeByRefDetailed('project-a', 'secure-lookup', {});
+    expect(result.output).toMatchObject({ status: 200, body: { ok: true } });
   });
 
   it('executes an approved local HTTP fixture and records a Workshop trace without payload contents', async () => {

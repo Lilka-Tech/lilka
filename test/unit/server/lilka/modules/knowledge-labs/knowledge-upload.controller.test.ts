@@ -45,7 +45,7 @@ describe('Knowledge managed upload validation', () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'lilka-upload-scope-'));
     const outside = await mkdtemp(join(tmpdir(), 'lilka-upload-outside-'));
     temporaryDirectories.push(projectRoot, outside);
-    await symlink(outside, join(projectRoot, '.lilka'));
+    await symlink(outside, join(projectRoot, '.agents'));
     let handler: ((request: unknown, reply: unknown) => Promise<unknown>) | undefined;
     let persisted = false;
     const fastify = {
@@ -143,7 +143,7 @@ describe('Knowledge managed upload validation', () => {
       },
       reply,
     );
-    const uploadDirectory = join(projectRoot, '.lilka', 'knowledge', 'uploads', '00000000-0000-4000-8000-000000000002');
+    const uploadDirectory = join(projectRoot, '.agents', 'knowledge', 'uploads', '00000000-0000-4000-8000-000000000002');
     expect(response.status).toBe(422);
     expect(await readdir(uploadDirectory)).toEqual([]);
   });

@@ -40,7 +40,7 @@ describe('Project Hook snapshot portability', () => {
     expect(JSON.stringify(parsed.harness.hooks)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
   });
 
-  it('migrates an old RTK flag into a portable transform Hook', () => {
+  it('migrates an old RTK flag into a portable tool Hook', () => {
     const legacy = {
       ...structuredClone(EMPTY_PROJECT_SNAPSHOT),
       schemaVersion: 11,
@@ -48,7 +48,11 @@ describe('Project Hook snapshot portability', () => {
       harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined },
     };
     expect(ProjectSnapshotSchema.parse(legacy).harness.hooks).toContainEqual(
-      expect.objectContaining({ ref: 'legacy:project:rtk', event: 'tool_calling_after' }),
+      expect.objectContaining({
+        ref: 'legacy:project:rtk',
+        event: 'tool_calling_after',
+        actions: [expect.objectContaining({ kind: 'tool', reference: { type: 'tool', ref: 'tool:rtk_filter_text' } })],
+      }),
     );
   });
 

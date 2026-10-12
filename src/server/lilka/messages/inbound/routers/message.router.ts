@@ -3,7 +3,6 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
-import { ActionSurfacePluginRegistryService } from '@/server/lilka/messages/domain/action-surface/action-surface-plugin-registry.service';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import { AgentContract } from '../../domain/contracts/agent.contract';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
@@ -14,7 +13,6 @@ import { MessageStreamService } from '../../domain/services/message-stream.servi
 import { PrepareConversationContextUseCase } from '../../domain/use-cases/prepare-conversation-context.use-case';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
 import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-stream.mapper';
-import { type ActionSurfacePluginCatalogItem, ActionSurfacePluginCatalogSchema } from '../dtos/action-surface-plugin.dto';
 import {
   type ActiveConversationGenerationsInput,
   ActiveConversationGenerationsInputSchema,
@@ -78,7 +76,6 @@ export class MessageRouter {
     private readonly agents: AgentContract,
     private readonly prepareConversationContext: PrepareConversationContextUseCase,
     readonly _conversations: ConversationRepository,
-    private readonly actionSurfacePlugins: ActionSurfacePluginRegistryService,
   ) {}
 
   @Mutation({
@@ -255,10 +252,4 @@ export class MessageRouter {
     return { hasGithubMcp };
   }
 
-  @Query({
-    output: ActionSurfacePluginCatalogSchema,
-  })
-  queryActionSurfacePlugins(): ActionSurfacePluginCatalogItem[] {
-    return this.actionSurfacePlugins.listCatalog();
-  }
 }

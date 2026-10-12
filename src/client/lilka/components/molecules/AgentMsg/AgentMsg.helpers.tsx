@@ -94,28 +94,38 @@ function safeJsonString(value: unknown): string {
   }
 }
 
+export type MarkdownRenderSurface = 'chat' | 'document';
+
 /**
- * Inline tweaks for `react-markdown` so it matches the mock's spacing and
- * font scale (no plugin-driven CSS file needed for the chat surface).
+ * Inline tweaks for `react-markdown` — chat uses compact rhythm; document uses
+ * readable prose spacing for the code editor preview.
  */
-export function buildMarkdownComponents(compact: boolean): Components {
-  const baseFont = compact ? 12 : 13;
-  const scaled = (size: number) => `calc(${size}px * var(--lk-chat-font-scale, 1))`;
-  const paragraph: CSSProperties = { margin: 0, fontSize: scaled(baseFont), lineHeight: 1.58, overflowWrap: 'anywhere' };
-  const list: CSSProperties = { margin: '4px 0 4px 18px', padding: 0, fontSize: scaled(baseFont), lineHeight: 1.55, overflowWrap: 'anywhere' };
-  const heading: CSSProperties = {
-    margin: '8px 0 3px',
+export function buildMarkdownComponents(compact: boolean, surface: MarkdownRenderSurface = 'chat'): Components {
+  const isDocument = surface === 'document';
+  const baseFont = compact ? 12 : isDocument ? 15 : 13;
+  const scaled = (size: number) =>
+    isDocument ? `${size}px` : `calc(${size}px * var(--lk-chat-font-scale, 1))`;
+  const paragraph: CSSProperties = isDocument
+    ? { margin: '0 0 1.15em', fontSize: scaled(baseFont), lineHeight: 1.75, overflowWrap: 'anywhere' }
+    : { margin: 0, fontSize: scaled(baseFont), lineHeight: 1.58, overflowWrap: 'anywhere' };
+  const list: CSSProperties = isDocument
+    ? { margin: '0.4em 0 1.15em', paddingLeft: '1.35em', fontSize: scaled(baseFont), lineHeight: 1.7, overflowWrap: 'anywhere' }
+    : { margin: '4px 0 4px 18px', padding: 0, fontSize: scaled(baseFont), lineHeight: 1.55, overflowWrap: 'anywhere' };
+  const headingBase: CSSProperties = {
     fontWeight: 650,
-    lineHeight: 1.3,
+    lineHeight: 1.28,
     color: 'var(--lk-fg)',
     overflowWrap: 'anywhere',
     textWrap: 'pretty',
   };
+  const heading: CSSProperties = isDocument
+    ? { ...headingBase, margin: '1.35em 0 0.55em' }
+    : { ...headingBase, margin: '8px 0 3px' };
   const codeInline: CSSProperties = {
     fontFamily: 'var(--lk-ff-mono)',
     fontSize: scaled(baseFont - 1),
     background: 'var(--lk-bg-3)',
-    padding: '1px 5px',
+    padding: isDocument ? '2px 6px' : '1px 5px',
     borderRadius: 4,
     overflowWrap: 'anywhere',
   };
@@ -125,14 +135,14 @@ export function buildMarkdownComponents(compact: boolean): Components {
     fontSize: scaled(baseFont - 1),
     background: 'var(--lk-bg-2)',
     border: '1px solid var(--lk-border)',
-    padding: 10,
-    borderRadius: 6,
+    padding: isDocument ? '14px 16px' : 10,
+    borderRadius: isDocument ? 8 : 6,
     overflowX: 'auto',
-    margin: '6px 0',
+    margin: isDocument ? '1em 0 1.25em' : '6px 0',
     maxWidth: '100%',
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
-    lineHeight: 1.55,
+    lineHeight: 1.6,
   };
   const tableCell: CSSProperties = {
     padding: '7px 9px',
@@ -140,7 +150,7 @@ export function buildMarkdownComponents(compact: boolean): Components {
     borderRight: '1px solid var(--lk-border)',
     verticalAlign: 'top',
     minWidth: 0,
-    maxWidth: compact ? 220 : 320,
+    maxWidth: compact ? 220 : isDocument ? 480 : 320,
     overflowWrap: 'anywhere',
     wordBreak: 'break-word',
   };
@@ -158,13 +168,51 @@ export function buildMarkdownComponents(compact: boolean): Components {
       </ol>
     ),
     li: ({ children }) => (
-      <li style={{ marginBottom: 2, overflowWrap: 'anywhere' }} dir="auto">
+      <li style={{ marginBottom: isDocument ? 6 : 2, overflowWrap: 'anywhere' }} dir="auto">
         {children}
       </li>
     ),
-    h1: ({ children }) => <div style={{ ...heading, fontSize: scaled(15) }}>{children}</div>,
-    h2: ({ children }) => <div style={{ ...heading, fontSize: scaled(13.5) }}>{children}</div>,
-    h3: ({ children }) => <div style={{ ...heading, fontSize: scaled(12.5) }}>{children}</div>,
+    h1: ({ children }) =>
+      isDocument ? (
+        <h1 style={{ ...heading, fontSize: scaled(26), marginTop: '0.2em' }}>{children}</h1>
+      ) : (
+        <div style={{ ...heading, fontSize: scaled(15) }}>{children}</div>
+      ),
+    h2: ({ children }) =>
+      isDocument ? (
+        <h2 style={{ ...heading, fontSize: scaled(20) }}>{children}</h2>
+      ) : (
+        <div style={{ ...heading, fontSize: scaled(13.5) }}>{children}</div>
+      ),
+    h3: ({ children }) =>
+      isDocument ? (
+        <h3 style={{ ...heading, fontSize: scaled(17) }}>{children}</h3>
+      ) : (
+        <div style={{ ...heading, fontSize: scaled(12.5) }}>{children}</div>
+      ),
+    blockquote: ({ children }) => (
+      <blockquote
+        style={{
+          margin: isDocument ? '1.1em 0' : '6px 0',
+          padding: isDocument ? '0.65em 1em' : '4px 10px',
+          borderLeft: `3px solid color-mix(in oklab, var(--lk-accent) 55%, var(--lk-border))`,
+          color: 'var(--lk-fg-2)',
+          background: isDocument ? 'color-mix(in oklab, var(--lk-bg-2) 70%, transparent)' : undefined,
+          borderRadius: isDocument ? '0 8px 8px 0' : undefined,
+        }}
+      >
+        {children}
+      </blockquote>
+    ),
+    hr: () => (
+      <hr
+        style={{
+          border: 0,
+          borderTop: '1px solid var(--lk-border)',
+          margin: isDocument ? '2em 0' : '10px 0',
+        }}
+      />
+    ),
     strong: ({ children }) => <strong style={{ fontWeight: 600 }}>{children}</strong>,
     em: ({ children }) => <em style={{ fontStyle: 'italic' }}>{children}</em>,
     table: ({ children }) => (

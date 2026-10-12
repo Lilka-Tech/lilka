@@ -8,7 +8,6 @@ import { PortableConfigurationImportService } from '@/server/lilka/harness/porta
 import { PortableConfigurationProjectionService } from '@/server/lilka/harness/portable-resources/portable-configuration-projection.service';
 import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
 import { PortableConfigurationStore } from '@/server/lilka/harness/portable-resources/portable-configuration-store.service';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { EMPTY_PROJECT_SNAPSHOT, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 it('projects instructions, Skills, Guides, Lilka agents and agencies into their portable namespaces', async () => {
@@ -73,14 +72,12 @@ it('projects instructions, Skills, Guides, Lilka agents and agencies into their 
             description: '',
             type: 'internal',
             systemPrompt: 'Ship safely',
-            toolUseMode: 'direct',
-            skillUseMode: 'direct',
-            mcpUseMode: 'direct',
+            toolUseMode: 'progressive',
+            skillUseMode: 'progressive',
+            mcpUseMode: 'progressive',
             toolExecutionMode: 'sync',
             modelRef: null,
             executionSequence: [],
-            decisionGraph: createSystemOneGraphPreset(),
-            actionSurface: { enabledProviders: ['skills'], maxActions: 8, maxSteps: 4, providerTimeoutMs: 1000 },
             toolPermissionRefs: [],
             mcpRefs: [],
             skillRefs: ['skill:deploy'],
@@ -122,8 +119,6 @@ it('projects instructions, Skills, Guides, Lilka agents and agencies into their 
     expect((await store.readGuide(root, 'runbooks', 'deploy')).metadata.audience).toBe('selected-agents');
     expect((await store.readAgent(root, 'release')).systemPrompt).toBe('Ship safely');
     expect((await store.readAgent(root, 'release')).config.knowledgeLabRefs).toEqual(['00000000-0000-4000-8000-000000000081']);
-    expect((await store.readAgent(root, 'release')).config.decisionGraph).toEqual(createSystemOneGraphPreset());
-    expect((await store.readAgent(root, 'release')).config.actionSurface).toEqual(snapshot.harness.agents[0].actionSurface);
     expect((await store.readAgency(root, 'release')).config.entryStepId).toBe('step:one');
     expect((await store.readAgency(root, 'release')).config.versions).toEqual(snapshot.harness.agencies[0]?.versions);
     expect((await store.readAgency(root, 'release')).config.steps[0]?.curationStage).toBe('summary');
@@ -162,8 +157,6 @@ it('projects instructions, Skills, Guides, Lilka agents and agencies into their 
       clonedFrom: { version: '2.1.0' },
     });
     expect(adopted.snapshot.harness.agencies[0]?.versions).toEqual(snapshot.harness.agencies[0]?.versions);
-    expect(adopted.snapshot.harness.agents[0]?.decisionGraph).toEqual(createSystemOneGraphPreset());
-    expect(adopted.snapshot.harness.agents[0]?.actionSurface).toEqual(snapshot.harness.agents[0].actionSurface);
     expect(adopted.snapshot.meta.linkedAgencyRefs).toContain('agency:release');
     const importedAgent = imports.find((item) => item.kind === 'agent');
     expect(importedAgent).toMatchObject({

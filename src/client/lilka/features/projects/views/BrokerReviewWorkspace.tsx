@@ -15,6 +15,7 @@ import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/l
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import { WorkBrowserPanel } from './browser/WorkBrowserPanel';
 import type { ReviewAuxiliaryView } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { resolveReviewFilePath } from './reviewWorkspacePaths';
@@ -33,6 +34,7 @@ export interface BrokerReviewWorkspaceProps {
   repositories?: ListedRepository[];
   selection: WorkspaceSelection;
   changes: FileChangeEntry[];
+  branchComparison?: boolean;
   isLoading: boolean;
   error: Error | null;
   auxiliaryView: ReviewAuxiliaryView;
@@ -49,17 +51,23 @@ export interface BrokerReviewWorkspaceProps {
 export function BrokerReviewWorkspace(props: BrokerReviewWorkspaceProps) {
   const explorerRoot = useMemo(
     () =>
-      resolveCodeExplorerRoot({
-        projectFolderPath: props.projectFolderPath,
-        projectRoot: props.projectFolderPath,
-        preferredWorktreePath: props.projectFolderPath,
-        repositories: props.repositories,
-      }) ?? props.projectFolderPath,
-    [props.projectFolderPath, props.repositories],
+      (props.rootPath !== props.repositoryPath
+        ? props.rootPath
+        : resolveCodeExplorerRoot({
+            projectFolderPath: props.projectFolderPath,
+            projectRoot: props.projectFolderPath,
+            preferredWorktreePath: props.projectFolderPath,
+            repositories: props.repositories,
+          })) ?? props.projectFolderPath,
+    [props.projectFolderPath, props.repositories, props.rootPath, props.repositoryPath],
   );
 
   return (
-    <ProjectProvider overrideProjectRoot={explorerRoot} workspaceBoundaryRoot={props.projectFolderPath} projectScopeId={props.projectId}>
+    <ProjectProvider
+      overrideProjectRoot={explorerRoot}
+      workspaceBoundaryRoot={props.rootPath !== props.repositoryPath ? props.rootPath : props.projectFolderPath}
+      projectScopeId={props.projectId}
+    >
       <EditorProvider projectId={`${props.projectId}:review:${props.sessionKey}`}>
         <EditorTerminalSessionLifetimeOwner />
         <BrokerReviewWorkspaceContent {...props} />
@@ -70,10 +78,12 @@ export function BrokerReviewWorkspace(props: BrokerReviewWorkspaceProps) {
 
 function BrokerReviewWorkspaceContent({
   active,
+  projectId,
   rootPath,
   repositoryPath,
   selection,
   changes,
+  branchComparison = false,
   isLoading,
   error,
   auxiliaryView,
@@ -85,7 +95,7 @@ function BrokerReviewWorkspaceContent({
   onRegisterNavigateToFilesRoot,
 }: BrokerReviewWorkspaceProps) {
   const { openFile, openTerminal, setActiveTab, closeAllTerminals, openScratchDocument } = useEditor();
-  const { projectId, projectRoot, projectRootStatus, workspaceBoundaryRoot } = useProject();
+  const { projectId: editorProjectId, projectRoot, projectRootStatus, workspaceBoundaryRoot } = useProject();
   const subagents = useConversationSubagents(parentConversationId ?? null);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [explorerResetKey, setExplorerResetKey] = useState(0);
@@ -141,12 +151,12 @@ function BrokerReviewWorkspaceContent({
   );
 
   const handleNewTerminal = useCallback(async () => {
-    if (!projectId) return;
+    if (!editorProjectId) return;
     try {
       const session = await trpcClient.terminalRouter.createSession.mutate({
         cols: 80,
         rows: 24,
-        projectId,
+        projectId: editorProjectId,
         worktreePath: rootPath,
         repositoryPath,
       });
@@ -163,7 +173,7 @@ function BrokerReviewWorkspaceContent({
           : uiText('projects.could.not.open.this.worktree.s.terminal.cda146'),
       );
     }
-  }, [onAuxiliaryViewChange, openTerminal, projectId, repositoryPath, rootPath]);
+  }, [editorProjectId, onAuxiliaryViewChange, openTerminal, repositoryPath, rootPath]);
 
   useEffect(() => {
     const onNewTerminal = () => {
@@ -225,8 +235,8 @@ function BrokerReviewWorkspaceContent({
         changes={changes}
         isLoading={isLoading}
         error={error}
-        emptyTitle={uiText('components.clean.worktree.1fb3bb')}
-        emptyDescription={uiText('projects.there.are.no.staged.unstaged.or.untracked.changes.in.990750')}
+        emptyTitle={uiText(branchComparison ? 'projects.diff.branches' : 'components.clean.worktree.1fb3bb')}
+        emptyDescription={uiText(branchComparison ? 'projects.diff.empty' : 'projects.there.are.no.staged.unstaged.or.untracked.changes.in.990750')}
         showHeader={false}
         showRepositoryGroups={false}
         parentConversationId={parentConversationId}
@@ -242,7 +252,8 @@ function BrokerReviewWorkspaceContent({
           flex: 1,
           minHeight: 0,
           minWidth: 0,
-          display: auxiliaryView === 'terminal' || auxiliaryView === 'sidechats' || auxiliaryView === 'subagents' ? 'none' : 'flex',
+          display:
+            auxiliaryView === 'terminal' || auxiliaryView === 'sidechats' || auxiliaryView === 'subagents' || auxiliaryView === 'browser' ? 'none' : 'flex',
         }}
       >
         <CodeEditorArea
@@ -257,6 +268,7 @@ function BrokerReviewWorkspaceContent({
           explorerContent={explorerContent}
           separateTerminalTabs
           onTerminalShortcut={() => void handleNewTerminal()}
+          dockTabsInTitleBar={active && auxiliaryView === 'files' ? 'files' : null}
         />
       </div>
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'flex' : 'none' }}>
@@ -265,6 +277,7 @@ function BrokerReviewWorkspaceContent({
       {parentConversationId ? (
         <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'sidechats' ? 'flex' : 'none' }}>
           <SideChatsPanel
+              key={parentConversationId}
             parentConversationId={parentConversationId}
             parentAgentId={parentAgentId}
             workspaceCwd={rootPath}
@@ -275,6 +288,9 @@ function BrokerReviewWorkspaceContent({
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'subagents' ? 'flex' : 'none' }}>
         <SubagentDialoguePanel subagents={subagents} visible={active && auxiliaryView === 'subagents'} />
       </div>
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'browser' ? 'flex' : 'none' }}>
+        <WorkBrowserPanel projectId={projectId} visible={active && auxiliaryView === 'browser'} />
+      </div>
     </div>
   );
 }
@@ -284,7 +300,7 @@ const explorerShellStyle: CSSProperties = {
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
-  background: 'var(--lk-bg-2)',
+  background: 'transparent',
 };
 
 const filesToolbarBarStyle: CSSProperties = {
@@ -294,6 +310,8 @@ const filesToolbarBarStyle: CSSProperties = {
   minHeight: 36,
   padding: '4px 8px',
   borderTop: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
+  background: 'var(--lk-bg-3)',
+  WebkitBackdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
+  backdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
   flexShrink: 0,
 };

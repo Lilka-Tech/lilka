@@ -24,8 +24,6 @@ import { type GraphExecution, graphExecutionFromMetadata } from './decision-grap
 import { isInternalPersistenceError } from './internal-persistence-error';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
 import { SubagentDialogueCoordinator } from './subagent-dialogue-coordinator.service';
-import { SystemOneCheckpointService } from './system-one-checkpoint.service';
-
 export type {
   ClosedConversationExecutionSession,
   StartConversationGenerationInput,
@@ -206,8 +204,6 @@ export class ConversationGenerationRunService {
     @Optional()
     private readonly closedSessionFactory?: ClosedConversationSessionService,
     @Optional()
-    private readonly systemOneCheckpoints?: SystemOneCheckpointService,
-    @Optional()
     private readonly messagesRepository?: MessagesRepository,
   ) {
     this.emitter.setMaxListeners(100);
@@ -355,26 +351,6 @@ export class ConversationGenerationRunService {
   }
 
   async resumeClosedExecution(input: { runId: UUID; expectedVersion: number; values: Record<string, unknown> }): Promise<ConversationGenerationRunSnapshot> {
-    const normalRun = await this.runRepo.findById(input.runId);
-    if (normalRun?.executorKind === 'generative' && (normalRun.closedCheckpoint as { systemOne?: unknown } | null)?.systemOne) {
-      if (!this.systemOneCheckpoints) throw new ConflictException('System One checkpoint service is unavailable');
-      const checkpoint = normalRun.closedCheckpoint as ClosedExecutionCheckpoint;
-      if (normalRun.status !== 'waiting_input') throw new ConflictException('System One run is not waiting for input');
-      const live = this.runs.get(input.runId);
-      if (live && live.status !== 'waiting_input') throw new ConflictException('System One run is not waiting for input');
-      const resume = await this.systemOneCheckpoints.resume({ ...input, ownerId: checkpoint.ownerId });
-      if (live) {
-        live.status = 'running';
-        live.waitingRequestId = undefined;
-        return this.toResponse(live);
-      }
-      if (!checkpoint.startInput || !normalRun.conversationId) throw new ConflictException('System One original input is unavailable');
-      const restored = this.restoreClosedRun(normalRun);
-      restored.status = 'running';
-      restored.waitingRequestId = undefined;
-      this.execute(restored, { ...checkpoint.startInput, conversationId: normalRun.conversationId, generationRunId: input.runId, systemOneResume: resume });
-      return this.toResponse(restored);
-    }
     if (!this.closedCheckpoints) throw new ConflictException('Closed execution runtime is unavailable');
     const checkpoint = await this.closedCheckpoints.resumeForRun(input);
     const persisted = await this.runRepo.findById(input.runId);

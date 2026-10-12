@@ -9,6 +9,7 @@ import {
   isAcpAgent,
   isMissingLlmModel,
   shouldExposeAcpOptionsInChat,
+  shouldWarmAcpInChat,
 } from '@/client/lilka/utils/agentPresentation';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 
@@ -83,4 +84,19 @@ describe('agentPresentation', () => {
     expect(getAgentSidebarMeta(agents[0], duplicates)).toContain('a_111111');
     expect(getAgentSidebarMeta(agents[1], duplicates)).toContain('a_222222');
   });
+});
+
+it('prewarms model-to-ACP fallbacks and the free facade without exposing native options', () => {
+  const fallback = {
+    executionSequence: [
+      { type: 'model', id: 'm', name: 'Model' },
+      { type: 'acp', id: 'a', name: 'ACP', command: 'acp' },
+    ],
+  };
+  const free = { executionSequence: [{ type: 'model', id: 'f', name: 'Lilka Free', provider: { name: 'lilka-free' } }] };
+  expect(shouldWarmAcpInChat(fallback)).toBe(true);
+  expect(shouldWarmAcpInChat(free)).toBe(true);
+  expect(shouldExposeAcpOptionsInChat(fallback)).toBe(false);
+  expect(shouldExposeAcpOptionsInChat(free)).toBe(false);
+  expect(shouldWarmAcpInChat({ executionSequence: [{ type: 'model', id: 'm', name: 'Model' }] })).toBe(false);
 });

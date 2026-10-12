@@ -748,7 +748,7 @@ export class CustomToolRuntimeService {
     const exact = value.match(/^\$(input|steps)(?:\.(.+))?$/);
     if (exact) return String(this.readPath(exact[1] === 'input' ? context.input : context.steps, exact[2] ?? '') ?? '');
     return value
-      .replace(/\$\{\{secrets\.([A-Z][A-Z0-9_]*)\}\}/g, (_match, name: string) => context.secrets[name] ?? '')
+      .replace(/\$\{\{secrets\.([^}]+)\}\}/g, (_match, rawName: string) => context.secrets[rawName.trim()] ?? '')
       .replace(/\$\{(input|steps)\.([^}]+)\}/g, (_match, root: string, path: string) =>
         String(this.readPath(root === 'input' ? context.input : context.steps, path) ?? ''),
       );

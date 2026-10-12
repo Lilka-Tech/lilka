@@ -80,8 +80,8 @@ export function HarnessLayout() {
       <Routes>
         <Route index element={<HarnessRedirect to="resources/agents" />} />
         <Route path="overview" element={<HarnessRedirect to="resources/agents" />} />
-        <Route path="resources/sharing" element={<HarnessRedirect to="settings/general" />} />
-        <Route path="settings/sharing" element={<HarnessRedirect to="settings/general" />} />
+        <Route path="resources/sharing" element={<HarnessRedirect to="settings/subscription" />} />
+        <Route path="settings/sharing" element={<HarnessRedirect to="settings/subscription" />} />
         <Route path="resources/:sectionId" element={<HarnessShell toast={{ showSuccess, showInfo, showError }} />} />
         <Route path="harness-improvements" element={<HarnessRedirect to="resources/improvements" />} />
         <Route path="settings/team" element={<HarnessRedirect to="settings/general" />} />

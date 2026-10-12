@@ -7,5 +7,5 @@ export type CustomToolResolution = {
   status: string;
   reasonCode: string;
   reason: string;
-  delivery?: 'direct' | 'discovery' | 'mcp';
+  delivery?: 'discovery' | 'mcp';
 };

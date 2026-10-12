@@ -50,6 +50,6 @@ it('refuses a paid-only model selector instead of silently using its paid defaul
     lilkaFreeAcpOptions({ configOptions: [{ id: 'model', name: 'Model', type: 'select', options: [{ value: 'paid', name: 'Paid' }] }], modes: null }),
   ).toThrow('opção gratuita');
 });
-it('keeps the native default when an ACP exposes no options', () => {
-  expect(lilkaFreeAcpOptions({ configOptions: [], modes: null })).toEqual({});
+it('refuses an unverified default when an ACP exposes no model options', () => {
+  expect(() => lilkaFreeAcpOptions({ configOptions: [], modes: null })).toThrow('não confirma');
 });

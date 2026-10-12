@@ -6,6 +6,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 const dialogBackdropStyle: CSSProperties = {
   position: 'fixed',
@@ -190,15 +191,11 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const modelGroups = useMemo(() => groupModelsForPicker(models, { lilkaFreeConfigured }), [models, lilkaFreeConfigured]);
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
   const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
-  const systemOneSelected = backendKind === 'model' && models.some((model) => model.id === selectedModelId && model.interactionKind === 'choice');
-  // NOTE(Phase G — Decision Card v2): System 1 agents are born with the embedded single-Decision
-  // preset (agent.decisionGraph) on the server; the Workshop Engine picker was removed in Phase D.
-
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
       void utils.agentRouter.queryAgents.invalidate();
       if (scopeProjectId) void utils.agentRouter.queryAgentsByProject.invalidate({ projectId: scopeProjectId });
-      onCreated(agent.id, systemOneSelected ? 'identity' : undefined);
+      onCreated(agent.id, undefined);
       onClose();
     },
     onError: (err) => {
@@ -216,6 +213,14 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
       previousFocusRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!lilkaFreeConfigured || backendKind !== 'none' || selectedModelId) return;
+    const lilkaFreeModel = models.find((model) => model.provider?.name === ProviderName.LILKA_FREE);
+    if (!lilkaFreeModel) return;
+    setBackendKind('model');
+    setSelectedModelId(lilkaFreeModel.id);
+  }, [backendKind, lilkaFreeConfigured, models, selectedModelId]);
 
   const handleSubmit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -374,7 +379,6 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
                     {group.models.map((model) => (
                       <option key={model.id} value={model.id}>
                         {model.name}
-                        {model.interactionKind === 'choice' ? ' · System 1 (choice)' : ''}
                       </option>
                     ))}
                   </optgroup>

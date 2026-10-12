@@ -13,7 +13,7 @@ import { DataSource } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
-import { EMPTY_TOOL_AFTER_PLAN, resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
+import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -31,11 +31,11 @@ import { CustomToolRuntimeService } from '@/server/lilka/tools/application/servi
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import type { CustomToolResolution, ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
-import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ISOLATED_KIRO_AGENT_NAME, isolatedAcpExecutableFingerprint } from '@/server/shared/helpers/acp-executable-identity.helper';
+import { WORKSPACE_EPHEMERAL_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import { redactSecrets } from '@/server/shared/helpers/log-redaction.helper';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
@@ -49,6 +49,7 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import { AcpUserPromptCoordinator } from '../../domain/services/acp-user-prompt-coordinator.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context';
 import { decodeCompressionHookResult, decodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
@@ -208,6 +209,7 @@ function resolveGitMetadataPaths(workspaceRoot: string): string[] {
 }
 
 export type OpenAcpConnectionParams = {
+  readinessProbe?: boolean;
   structuredPublication?: StructuredPublicationDefinition;
   isolatedEvaluation?: boolean;
   nativePermissionPolicy?: 'deny';
@@ -229,6 +231,7 @@ export type OpenAcpConnectionParams = {
 };
 
 type AcpStreamParams = {
+  readinessProbe?: boolean;
   structuredPublication?: StructuredPublicationDefinition;
   isolatedEvaluation?: boolean;
   memoryPrincipal?: string | null;
@@ -350,8 +353,8 @@ export class AcpStreamAdapter {
     const existingConnection = privateCuration || isolated ? undefined : suppliedConnection;
     const keepAlive = privateCuration || isolated ? false : requestedKeepAlive;
     const [toolAfterPlan, activeProject] = await Promise.all([
-      isolated ? Promise.resolve(EMPTY_TOOL_AFTER_PLAN) : resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId),
-      isolated ? Promise.resolve(null) : this.resolveActiveProject(params.projectId),
+      Promise.resolve(EMPTY_TOOL_AFTER_PLAN),
+      isolated || params.readinessProbe ? Promise.resolve(null) : this.resolveActiveProject(params.projectId),
     ]);
 
     let connection =
@@ -373,6 +376,7 @@ export class AcpStreamAdapter {
         acpEnv: params.acpEnv,
         generationRunId: params.generationRunId,
         nativePermissionPolicy: isolated ? 'deny' : params.nativePermissionPolicy,
+        readinessProbe: params.readinessProbe,
         isolatedEvaluation: isolated,
         structuredPublication: params.structuredPublication,
       }));
@@ -424,16 +428,16 @@ export class AcpStreamAdapter {
           hasWorkspace: Boolean(params.workspaceCwd ?? connection.requestContext.workspaceCwd),
           workspacePath: params.workspaceCwd ?? connection.requestContext.workspaceCwd,
           toolNames: connection.workspaceBridge?.toolNames ?? [],
-          toolMode: connection.workspaceBridge?.toolCount ? 'direct' : 'none',
+          toolMode: connection.workspaceBridge?.toolCount ? 'progressive' : 'none',
           nativeCapabilities: [
             ...(connection.requestContext.clientCapabilities.fs?.readTextFile ? ['fs/read_text_file'] : []),
             ...(connection.requestContext.clientCapabilities.fs?.writeTextFile ? ['fs/write_text_file'] : []),
             ...(connection.requestContext.clientCapabilities.terminal ? ['terminal'] : []),
           ],
           skillNames: skills.map((skill) => skill.name),
-          skillMode: skills.length ? agent.skillUseMode : 'none',
+          skillMode: skills.length ? 'progressive' : 'none',
           mcpNames: connection.mcpServerNames,
-          mcpMode: connection.mcpServerNames.length ? 'direct' : 'none',
+          mcpMode: connection.mcpServerNames.length ? 'progressive' : 'none',
           hasKnowledge: Boolean(knowledgeContext.trim()),
           hasUserMemory: Boolean(memoryContext.userMemory),
           hasProjectMemory: Boolean(memoryContext.projectMemory),
@@ -463,6 +467,7 @@ export class AcpStreamAdapter {
         acpEnv: params.acpEnv,
         generationRunId: params.generationRunId,
         nativePermissionPolicy: params.isolatedEvaluation ? 'deny' : params.nativePermissionPolicy,
+        readinessProbe: params.readinessProbe,
         isolatedEvaluation: isolated,
         structuredPublication: params.structuredPublication,
       });
@@ -1120,9 +1125,7 @@ export class AcpStreamAdapter {
     if (params.isolatedEvaluation && !params.structuredPublication) throw new Error('Isolated ACP requires structured publication');
     if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(params.taskId);
-    const toolAfterPlan = params.isolatedEvaluation
-      ? EMPTY_TOOL_AFTER_PLAN
-      : (params.toolAfterPlan ?? (await resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId)));
+    const toolAfterPlan = params.isolatedEvaluation ? EMPTY_TOOL_AFTER_PLAN : (params.toolAfterPlan ?? EMPTY_TOOL_AFTER_PLAN);
     const requestId = { current: 0 };
     const stderrOutput = { value: '' };
     const terminals = new Map<string, AcpTerminalHandle>();
@@ -1157,15 +1160,11 @@ export class AcpStreamAdapter {
         }
       : undefined;
     const orchestrationBridge = orchestration
-      ? new AcpOrchestrationBridge(orchestration, {
-          config: agent.actionSurface,
-          ...bridgePauseHooks,
-          onTrace: (payload) => enqueueToolInput({ type: 'action-surface', eventId: randomUUID(), payload }),
-        })
+      ? new AcpOrchestrationBridge(orchestration, bridgePauseHooks)
       : null;
     const customToolResolutions: CustomToolResolution[] = [];
     const publicationBridge = params.structuredPublication ? new AcpStructuredPublicationBridge(params.structuredPublication) : null;
-    const workspaceBridge = params.isolatedEvaluation
+    const workspaceBridge = params.isolatedEvaluation || params.readinessProbe
       ? null
       : await this.createWorkspaceBridge(
           agent,
@@ -1897,7 +1896,7 @@ export class AcpStreamAdapter {
   }
 
   private async createTerminalEnvironment(workspaceCwd: string, envEntries: Array<{ name?: unknown; value?: unknown }>): Promise<NodeJS.ProcessEnv> {
-    const sandboxTmp = resolve(workspaceCwd, '.lilka-tmp');
+    const sandboxTmp = resolve(workspaceCwd, WORKSPACE_EPHEMERAL_DIRECTORY_NAME);
     await mkdir(sandboxTmp, { recursive: true });
     const env: NodeJS.ProcessEnv = {
       // biome-ignore lint/style/useNamingConvention: environment variable name
@@ -2144,9 +2143,9 @@ export class AcpStreamAdapter {
           const skills = allowed ? [] : (live?.skills ?? suppliedSkills);
           const tools = await this.toolSetBuilder!.buildToolSet(permissions, {
             memoryPrincipal: context.memoryPrincipal ?? null,
-            toolUseMode: agent.toolUseMode ?? AgentCapabilityMode.DIRECT,
-            skillUseMode: agent.skillUseMode ?? AgentCapabilityMode.DIRECT,
-            mcpUseMode: agent.mcpUseMode ?? AgentCapabilityMode.DIRECT,
+            toolUseMode: resolveAgentCapabilityMode(agent.toolUseMode),
+            skillUseMode: resolveAgentCapabilityMode(agent.skillUseMode),
+            mcpUseMode: resolveAgentCapabilityMode(agent.mcpUseMode),
             agentId: agent.id,
             projectId: activeProjectId,
             workspaceCwd: workspaceRoot,
@@ -2233,9 +2232,10 @@ export class AcpStreamAdapter {
     return [
       ...(agent.systemPrompt?.trim() ? [{ source: 'agent' as const, content: agent.systemPrompt.trim() }] : []),
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
-      ...(agent.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false, taskText: taskText || taskMissionContext })
-        : []),
+      ...buildDirectSkillInstructionBlocks(skills, {
+        includeSkillMarkdown: agent.injectSkillMarkdown ?? true,
+        taskText,
+      }),
       ...memoryInstructionBlocks(memoryContext),
       ...guideInstructionBlocks(guideContext),
       ...(() => {

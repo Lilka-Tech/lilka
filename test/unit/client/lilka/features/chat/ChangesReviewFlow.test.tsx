@@ -3,16 +3,33 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { ChangesPanel, limitDiffHunks } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
+import { highlightDiffLines } from '@/client/lilka/features/chat/components/ChangesPanel/diffSyntaxHighlight';
 import {
   buildComposerSubmission,
   type ChatComposerAttachment,
   type ReviewCommentAttachment,
   ReviewCommentAttachmentCard,
 } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
-import { publishSideChatTargets } from '@/client/lilka/features/chat/sideChatTargets';
+import { publishSideChatTargets, registerSideChatCreateHandler, registerSideChatOpenTabHandler } from '@/client/lilka/features/chat/sideChatTargets';
 
 let root: Root;
 let container: HTMLDivElement;
+
+// Resolve offsets through token spans, as a native selection does in highlighted code.
+function contentPoint(row: HTMLElement | null, offset: number): [Node, number] {
+  const content = row?.querySelector('[data-selection-line]');
+  if (!content) throw new Error('Missing diff content');
+  const walker = document.createTreeWalker(content, 4);
+  let remaining = offset;
+  let node = walker.nextNode();
+  while (node) {
+    const length = node.textContent?.length ?? 0;
+    if (remaining <= length) return [node, remaining];
+    remaining -= length;
+    node = walker.nextNode();
+  }
+  throw new Error('Offset outside diff content');
+}
 
 const review: ReviewCommentAttachment = {
   kind: 'review-comment',
@@ -25,6 +42,7 @@ const review: ReviewCommentAttachment = {
 
 describe('Changes review flow', () => {
   beforeEach(() => {
+    expect(highlightDiffLines([{ type: '+', content: 'const n = 1', newLineNumber: 1 }], 'test.ts')[0].length).toBeGreaterThan(0);
     const browser = new Window();
     Object.assign(globalThis, {
       window: browser,
@@ -82,14 +100,13 @@ describe('Changes review flow', () => {
     );
 
     expect(document.querySelector('textarea')).toBeNull();
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
 
     const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
-    const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
-    expect(contentNode).toBeTruthy();
+
+    expect(row).toBeTruthy();
     const range = document.createRange();
-    range.setStart(contentNode!, 6);
-    range.setEnd(contentNode!, 12);
+    range.setStart(...contentPoint(row, 6));
+    range.setEnd(...contentPoint(row, 12));
     window.getSelection()?.removeAllRanges();
     window.getSelection()?.addRange(range);
     await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
@@ -130,6 +147,8 @@ describe('Changes review flow', () => {
     const sideChatId = 'side-chat-1';
     // The SideChatsPanel publishes its open tabs; the diff popover consumes them.
     publishSideChatTargets(parentConversationId, [{ id: sideChatId, title: 'Lateral A' }]);
+    registerSideChatCreateHandler(async () => null);
+    registerSideChatOpenTabHandler(async () => {});
     const onSendLineComment = mock(() => undefined);
     const addEvents: Array<{ targetConversationId?: string; comment?: string }> = [];
     const onAdd = (event: Event) => {
@@ -164,12 +183,11 @@ describe('Changes review flow', () => {
         ),
       );
 
-      await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
       const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
-      const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
+
       const range = document.createRange();
-      range.setStart(contentNode!, 6);
-      range.setEnd(contentNode!, 12);
+      range.setStart(...contentPoint(row, 6));
+      range.setEnd(...contentPoint(row, 12));
       window.getSelection()?.removeAllRanges();
       window.getSelection()?.addRange(range);
       await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
@@ -205,6 +223,8 @@ describe('Changes review flow', () => {
       expect(addEvents.some((detail) => detail.targetConversationId === sideChatId && detail.comment === 'Comentário para o lateral.')).toBe(true);
     } finally {
       window.removeEventListener('lilka:work:add-review-to-chat', onAdd);
+      registerSideChatCreateHandler(null);
+      registerSideChatOpenTabHandler(null);
       publishSideChatTargets(null, []);
     }
   });
@@ -234,12 +254,12 @@ describe('Changes review flow', () => {
         />,
       ),
     );
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
+
     const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
-    const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
+
     const range = document.createRange();
-    range.setStart(contentNode!, 0);
-    range.setEnd(contentNode!, 8);
+    range.setStart(...contentPoint(row, 0));
+    range.setEnd(...contentPoint(row, 8));
     window.getSelection()?.addRange(range);
     await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
     expect(container.querySelector('[data-diff-selection-ui="stick"]')).not.toBeNull();
@@ -266,12 +286,12 @@ describe('Changes review flow', () => {
         />,
       ),
     );
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
+
     const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
-    const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
+
     const range = document.createRange();
-    range.setStart(contentNode!, 0);
-    range.setEnd(contentNode!, 8);
+    range.setStart(...contentPoint(row, 0));
+    range.setEnd(...contentPoint(row, 8));
     window.getSelection()?.addRange(range);
     await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
     expect(container.querySelector('[data-diff-selection-ui="stick"]')).not.toBeNull();
@@ -307,12 +327,12 @@ describe('Changes review flow', () => {
         />,
       ),
     );
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
+
     const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
-    const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
+
     const range = document.createRange();
-    range.setStart(contentNode!, 0);
-    range.setEnd(contentNode!, 8);
+    range.setStart(...contentPoint(row, 0));
+    range.setEnd(...contentPoint(row, 8));
     window.getSelection()?.addRange(range);
     await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'A', bubbles: true })));
@@ -372,6 +392,8 @@ describe('Changes review flow', () => {
 
     const openCard = container.querySelector<HTMLElement>('[data-change-path="src/open.ts"]');
     await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-expanded]')?.click());
+    expect(openCard?.querySelector('[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false');
+    expect(openCard?.querySelector('.lk-diff-line-row')).toBeNull();
     expect(onOpenFile).not.toHaveBeenCalled();
 
     const openFullFileButton = openCard?.querySelector<HTMLButtonElement>('[aria-label="View full file in Files: src/open.ts"]');
@@ -391,6 +413,35 @@ describe('Changes review flow', () => {
     expect(deletedFileButton?.querySelector<SVGElement>('svg')?.style.color).toBe('var(--lk-fg)');
   });
 
+  it('opens every file with syntax colors and lets users collapse files independently across refreshes', async () => {
+    const changes = ['src/first.ts', 'src/second.ts'].map((path) => ({
+      path,
+      status: 'modified' as const,
+      hunks: [
+        {
+          oldStart: 1,
+          oldCount: 1,
+          newStart: 1,
+          newCount: 1,
+          lines: [{ type: '+' as const, content: 'const html = "<img src=x onerror=alert(1)>";', newLineNumber: 1 }],
+        },
+      ],
+    }));
+    await act(async () => root.render(<ChangesPanel changes={changes} isLoading={false} error={null} />));
+    expect(container.querySelectorAll('[aria-expanded="true"]')).toHaveLength(2);
+    expect(container.querySelectorAll('.hljs-keyword')).toHaveLength(2);
+    expect(container.querySelector('img')).toBeNull();
+    const first = container.querySelector<HTMLElement>('[data-change-path="src/first.ts"]');
+    const toggle = first?.querySelector<HTMLButtonElement>('[aria-expanded]');
+    await act(async () => toggle?.click());
+    expect(first?.querySelector('.lk-diff-line-row')).toBeNull();
+    expect(container.querySelector('[data-change-path="src/second.ts"] .lk-diff-line-row')).not.toBeNull();
+    await act(async () => root.render(<ChangesPanel changes={changes.map((entry) => ({ ...entry }))} isLoading={false} error={null} />));
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => toggle?.click());
+    expect(first?.querySelector('.hljs-string')?.textContent).toBe('"<img src=x onerror=alert(1)>"');
+  });
+
   it('mounts large diffs progressively instead of blocking on every line', async () => {
     const lines = Array.from({ length: 2_000 }, (_, index) => ({ type: '+' as const, content: `line ${index}`, newLineNumber: index + 1 }));
     expect(limitDiffHunks([{ oldStart: 0, oldCount: 0, newStart: 1, newCount: lines.length, lines }], 240)[0]?.lines).toHaveLength(240);
@@ -404,9 +455,18 @@ describe('Changes review flow', () => {
         />,
       ),
     );
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="package-lock.json"] [aria-expanded]')?.click());
+
+    expect(container.querySelector('[aria-expanded]')?.getAttribute('aria-expanded')).toBe('true');
     expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(240);
-    expect(container.querySelector('[aria-label="Load more lines from package-lock.json"]')).not.toBeNull();
+    const more = container.querySelector<HTMLButtonElement>('[aria-label="Load more lines from package-lock.json"]');
+    expect(more).not.toBeNull();
+    await act(async () => more?.click());
+    expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(740);
+    const toggle = container.querySelector<HTMLButtonElement>('[aria-expanded]');
+    await act(async () => toggle?.click());
+    expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(0);
+    await act(async () => toggle?.click());
+    expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(740);
   });
 });
 

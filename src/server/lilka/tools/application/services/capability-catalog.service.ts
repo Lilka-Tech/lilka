@@ -12,15 +12,12 @@ import { advisorToolName, advisorToolNamesFor } from '@/server/lilka/tools/domai
 import { isToolPermissionSelectable } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import type { CapabilityCatalogItem, CapabilityCatalogOrigin } from '@/server/lilka/tools/domain/types/capability-catalog.types';
 import type { ToolDefinition, ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
-import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { isSubagentToolAvailable, type SubagentRole } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-
-import { capabilityActionProfile } from './capability-action-profile';
 
 const SKILL_ACCESS_NAMES = new Set(['search_skills', 'read_skill', 'execute_skill_script']);
 const DISCOVERY_PROXY_NAMES = new Set(['search_tools', 'execute_tool', 'find_mcp', 'execute_mcp']);
@@ -71,8 +68,6 @@ export class CapabilityCatalogService {
     const selectedSkills = (agent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.SKILL && permission.skill);
     const selectedMcps = (agent.toolCallPermissions ?? []).filter((permission) => permission.kind === ToolCallPermissionKind.MCP && permission.mcp);
     const isAcp = agent.executionSequence?.length ? agent.executionSequence.some((entry) => entry.type === 'acp') : agent.type === AgentType.ACP;
-    const isSystemOne = !isAcp && agent.model?.interactionKind === 'choice';
-    const toolMode = agent.toolUseMode ?? AgentCapabilityMode.DIRECT;
     const activeProjectId = input.projectId ?? agent.scopeProjectId ?? undefined;
 
     const result = this.registry.values().map((definition) => {
@@ -85,20 +80,18 @@ export class CapabilityCatalogService {
       const selectable = isToolPermissionSelectable(Boolean(entity), definition);
       const selected = Boolean(entity && selectedToolIds.has(entity.id));
       const discoveryEffective =
-        discovery && this.discoveryProxyEffective(definition.name, selectedToolIds.size, selectedSkills.length, selectedMcps.length, agent);
+        discovery && this.discoveryProxyEffective(definition.name, selectedToolIds.size, selectedSkills.length, selectedMcps.length);
       const effective = background
         ? agent.toolExecutionMode === ToolExecutionMode.ASYNC
         : skill
-          ? selectedSkills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT && definition.name !== 'search_skills'
+          ? selectedSkills.length > 0
           : discovery
             ? discoveryEffective
             : subagent
-              ? selected &&
-                toolMode === AgentCapabilityMode.DIRECT &&
-                isSubagentToolAvailable(definition.name, input.currentDepth === undefined ? undefined : input)
+              ? selected && isSubagentToolAvailable(definition.name, input.currentDepth === undefined ? undefined : input)
               : instruction
                 ? false
-                : selected && toolMode === AgentCapabilityMode.DIRECT;
+                : false;
       const origin: CapabilityCatalogOrigin = skill
         ? 'skill-runtime'
         : discovery || instruction
@@ -151,7 +144,7 @@ export class CapabilityCatalogService {
       const selectable = readiness?.available ?? (Boolean(tool.executor && tool.runtimeName && tool.projectId) && tool.status === 'ready');
       const selected = selectedToolIds.has(tool.id);
       const customTransport = isAcp ? (resolveAcpToolStrategy(agent) === 'native' ? 'ignored' : 'mcp') : 'native-tool';
-      const effective = selectable && selected && (isAcp ? customTransport !== 'ignored' : toolMode === AgentCapabilityMode.DIRECT);
+      const effective = false;
       const displayName = tool.displayName?.trim() || tool.name;
       result.push({
         key: `project-tool:${tool.id}`,
@@ -176,13 +169,13 @@ export class CapabilityCatalogService {
         effective,
         reasonCode: selectable
           ? selected
-            ? effective
-              ? 'EFFECTIVE_IN_AGENT_CONTEXT'
-              : 'SELECTED_MODE_INACTIVE'
+            ? 'PROXY_AUTHORIZED'
             : 'NOT_SELECTED'
           : (readiness?.reasonCode ?? 'PROJECT_TOOL_NOT_READY'),
         reason: selectable
-          ? `${selected ? 'Linked' : 'Available'} in this project · v${tool.version ?? 'unversioned'} · ${tool.status}.`
+          ? selected
+            ? `Linked in this project · v${tool.version ?? 'unversioned'} · ${tool.status}; authorized through execute_tool.`
+            : `Available in this project · v${tool.version ?? 'unversioned'} · ${tool.status}.`
           : (readiness?.reason ?? `Cannot be linked: status ${tool.status}; review the executor, runtime and revision approval.`),
         permission: { kind: 'tool', id: tool.id },
         protocolEffect: customTransport,
@@ -215,11 +208,8 @@ export class CapabilityCatalogService {
       }
     }
 
-    await this.appendAdvisorItems(result, agent, activeProjectId, toolMode);
+    await this.appendAdvisorItems(result, agent, activeProjectId);
 
-    if (isSystemOne) {
-      for (const item of result) item.actionSurface = capabilityActionProfile(item);
-    }
     return result.sort((a, b) => a.group.name.localeCompare(b.group.name) || a.name.localeCompare(b.name));
   }
 
@@ -228,14 +218,9 @@ export class CapabilityCatalogService {
    * advisors are agents in the SAME project as the caller (globals are not eligible) excluding the
    * caller itself. Selecting an item creates a `kind: 'advisor'` permission targeting that agent.
    * Every project agent is selectable agent-to-agent (a2a), including ACP agents, which are
-   * consulted through their configured ACP runtime. Effective only in DIRECT tool mode.
+   * consulted through their configured ACP runtime. Effective when selected for this agent.
    */
-  private async appendAdvisorItems(
-    result: CapabilityCatalogItem[],
-    agent: AgentEntity,
-    activeProjectId: string | undefined,
-    toolMode: AgentCapabilityMode,
-  ): Promise<void> {
+  private async appendAdvisorItems(result: CapabilityCatalogItem[], agent: AgentEntity, activeProjectId: string | undefined): Promise<void> {
     if (!activeProjectId) return;
     const candidates = (await this.agents.find({ where: { scopeProjectId: activeProjectId as UUID }, relations: ['model'] })).filter(
       (candidate) => candidate.id !== agent.id,
@@ -255,7 +240,7 @@ export class CapabilityCatalogService {
       const isAcpAdvisor = advisor.type === AgentType.ACP;
       // Any project agent can be consulted agent-to-agent. ACP advisors run through the ACP runtime
       // (using their configured command/engine), so they are just as selectable as LLM advisors.
-      const effective = selected && toolMode === AgentCapabilityMode.DIRECT;
+      const effective = selected;
       result.push({
         key: `advisor:${advisor.id}`,
         kind: 'tool',
@@ -275,9 +260,7 @@ export class CapabilityCatalogService {
         reasonCode: effective ? 'EFFECTIVE_IN_AGENT_CONTEXT' : selected ? 'SELECTED_MODE_INACTIVE' : 'NOT_SELECTED',
         reason: effective
           ? 'Included in the effective set: the agent can consult this advisor.'
-          : selected
-            ? 'Selected, but only effective in direct tool mode (DIRECT).'
-            : 'Available in the catalog, but not selected for this agent.',
+          : 'Available in the catalog, but not selected for this agent.',
         permission: { kind: 'advisor', id: advisor.id },
         protocolEffect: 'native-tool',
       });
@@ -302,9 +285,9 @@ export class CapabilityCatalogService {
     };
   }
 
-  private discoveryProxyEffective(name: string, toolCount: number, skillCount: number, mcpCount: number, agent: AgentEntity): boolean {
-    if (name === 'find_mcp' || name === 'execute_mcp') return mcpCount > 0 && agent.mcpUseMode === AgentCapabilityMode.DISCOVERY;
-    return (toolCount > 0 && agent.toolUseMode === AgentCapabilityMode.DISCOVERY) || (skillCount > 0 && agent.skillUseMode === AgentCapabilityMode.DISCOVERY);
+  private discoveryProxyEffective(name: string, toolCount: number, skillCount: number, mcpCount: number): boolean {
+    if (name === 'find_mcp' || name === 'execute_mcp') return mcpCount > 0;
+    return toolCount > 0 || skillCount > 0;
   }
 
   private protocolEffect(definition: Pick<ToolDefinition, 'name'>, agent: AgentEntity): 'fs' | 'terminal' | 'mcp' | 'ignored' {
@@ -331,6 +314,7 @@ export class CapabilityCatalogService {
     if (input.skill) return 'SKILL_ATTACHMENT_REQUIRED';
     if (input.background) return 'ASYNC_MODE_REQUIRED';
     if (input.selectable && !input.selected) return 'NOT_SELECTED';
+    if (input.selectable && input.selected) return 'PROXY_AUTHORIZED';
     return 'NOT_EFFECTIVE_IN_CONTEXT';
   }
 
@@ -349,10 +333,11 @@ export class CapabilityCatalogService {
         ? 'The selected permission is exposed through the configured ACP strategy (native protocol or MCP bridge).'
         : 'Included in the effective set for the current agent configuration.';
     if (input.instruction) return 'Internal instruction sent by the runtime when the matching progressive mode is active.';
-    if (input.discovery) return 'Automatic proxy; only effective when authorized capabilities exist in progressive mode.';
-    if (input.skill) return 'Tool derived from an attached skill; it has no individual permission.';
+    if (input.discovery) return 'Automatic proxy; effective when authorized capabilities exist (invoked through execute_tool / execute_mcp).';
+    if (input.skill) return 'Skill access tool; effective when a skill is attached to the agent.';
     if (input.background) return 'Automatic helper available only in asynchronous execution mode.';
     if (input.selectable && !input.selected) return 'Available in the catalog, but not selected for this agent.';
+    if (input.selectable && input.selected) return 'Selected permission; runtime access is authorized through the execute_tool proxy.';
     return 'Visible for transparency, but not effective in this context.';
   }
 
@@ -374,4 +359,3 @@ export class CapabilityCatalogService {
 }
 
 /** Catalog classification describes materialization requirements; the live surface remains authoritative. */
-export { capabilityActionProfile } from './capability-action-profile';

@@ -4,16 +4,14 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import {
-  type AgentCognitiveKind as CognitiveKind,
   currentAcpFallbackModelSequence,
   currentAcpId,
   currentModelSequence,
-  deriveCognitiveKind,
-  deriveSystem2Backend,
   isChoiceModel,
-  type System2Backend,
 } from '@/client/lilka/utils/agent-cognitive-kind';
 import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
+
+type ExecutionBackend = 'model' | 'acp';
 import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
@@ -46,10 +44,7 @@ export function AgentRuntimeSection({ agent, projectId, embedded }: AgentRuntime
   const [errors, setErrors] = useState<string[]>([]);
   const save = trpc.agentRouter.updateAgent.useMutation();
   const primaryModel = models.find((model) => model.id === modelSequence[0]);
-  const initialAcpId = currentAcpId(agent);
-  const initialPrimary = models.find((model) => model.id === currentModelSequence(agent)[0]);
-  const [cognitiveKind, setCognitiveKind] = useState<CognitiveKind>(() => deriveCognitiveKind(initialAcpId, initialPrimary));
-  const [system2Backend, setSystem2Backend] = useState<System2Backend>(() => deriveSystem2Backend(initialAcpId));
+  const [executionBackend, setExecutionBackend] = useState<ExecutionBackend>(() => (currentAcpId(agent) ? 'acp' : 'model'));
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on agent identity changes only; query refresh must preserve the user's unsaved runtime selection.
   useEffect(() => {
     const nextSequence = currentModelSequence(agent);
@@ -57,19 +52,8 @@ export function AgentRuntimeSection({ agent, projectId, embedded }: AgentRuntime
     setModelSequence(nextSequence);
     setAcpId(nextAcpId);
     setAcpFallbackSequence(currentAcpFallbackModelSequence(agent));
-    setCognitiveKind(
-      deriveCognitiveKind(
-        nextAcpId,
-        models.find((model) => model.id === nextSequence[0]),
-      ),
-    );
-    setSystem2Backend(deriveSystem2Backend(nextAcpId));
+    setExecutionBackend(nextAcpId ? 'acp' : 'model');
   }, [agent.id]);
-
-  useEffect(() => {
-    if (system2Backend === 'acp' || !primaryModel) return;
-    setCognitiveKind(isChoiceModel(primaryModel) ? 'system1' : 'system2');
-  }, [primaryModel, system2Backend]);
 
   const saveModelSequence = async (nextSequence: string[]) => {
     const previousSequence = modelSequence;
@@ -122,33 +106,17 @@ export function AgentRuntimeSection({ agent, projectId, embedded }: AgentRuntime
 
   const saveAcpFallbackSequence = async (nextFallbacks: string[]) => saveAcpExecution(acpId, nextFallbacks);
 
-  const changeCognitiveKind = (next: CognitiveKind) => {
-    if (next === cognitiveKind) return;
-    setCognitiveKind(next);
-    if (next === 'system2') {
-      setSystem2Backend(acpId ? 'acp' : 'model');
-      if (acpId) return;
-    } else if (acpId) {
-      setSystem2Backend('model');
-      void saveModelSequence([]);
-      return;
-    }
-    const wantChoice = next === 'system1';
-    const stillCompatible = modelSequence.every((id) => isChoiceModel(models.find((model) => model.id === id)) === wantChoice);
-    if (modelSequence.length && !stillCompatible) void saveModelSequence([]);
-  };
-
-  const changeSystem2Backend = (next: System2Backend) => {
-    if (next === system2Backend) return;
-    setSystem2Backend(next);
+  const changeExecutionBackend = (next: ExecutionBackend) => {
+    if (next === executionBackend) return;
+    setExecutionBackend(next);
     if (next === 'acp') {
       if (modelSequence.length) void saveModelSequence([]);
       return;
     }
-    if (acpId) void saveModelSequence([]);
+    if (acpId) void saveModelSequence(modelSequence);
   };
 
-  const modelFilter = (model: RuntimeModel): boolean => (cognitiveKind === 'system1' ? isChoiceModel(model) : !isChoiceModel(model));
+  const modelFilter = (model: RuntimeModel): boolean => !isChoiceModel(model);
 
   return (
     <div className="lk-agent-runtime" data-embedded={embedded || undefined}>
@@ -157,22 +125,21 @@ export function AgentRuntimeSection({ agent, projectId, embedded }: AgentRuntime
         acpProviders={acpProviders}
         modelSequence={modelSequence}
         acpId={acpId}
-        cognitiveKind={cognitiveKind}
-        system2Backend={system2Backend}
-        onCognitiveKindChange={changeCognitiveKind}
-        onSystem2BackendChange={changeSystem2Backend}
+        executionBackend={executionBackend}
+        onExecutionBackendChange={changeExecutionBackend}
         modelFilter={modelFilter}
         busy={save.isPending}
         loading={modelsQuery.isLoading}
+        lilkaFreeConfigured={lilkaFreeConfigured}
         onChangeModelSequence={saveModelSequence}
         onSelectAcp={saveAcp}
         acpFallbackSequence={acpFallbackSequence}
         onChangeAcpFallbackSequence={saveAcpFallbackSequence}
       />
-      {cognitiveKind === 'system2' && system2Backend === 'model' ? (
+      {executionBackend === 'model' ? (
         <RuntimeModelNotice primaryModel={primaryModel} fallbackCount={Math.max(0, modelSequence.length - 1)} />
       ) : null}
-      {cognitiveKind === 'system2' && system2Backend === 'acp' && acpFallbackSequence.length > 0 ? (
+      {executionBackend === 'acp' && acpFallbackSequence.length > 0 ? (
         <section className="lk-agent-runtime__notice" aria-label={uiText('agentRuntime.notice.acpFallbackLabel')}>
           <p>{uiText('agentRuntime.notice.acpFallbackDefaults')}</p>
         </section>
@@ -223,13 +190,12 @@ function RuntimeModelSelector({
   acpProviders,
   modelSequence,
   acpId,
-  cognitiveKind,
-  system2Backend,
-  onCognitiveKindChange,
-  onSystem2BackendChange,
+  executionBackend,
+  onExecutionBackendChange,
   modelFilter,
   busy,
   loading,
+  lilkaFreeConfigured,
   onChangeModelSequence,
   onSelectAcp,
   acpFallbackSequence,
@@ -239,19 +205,17 @@ function RuntimeModelSelector({
   acpProviders: AcpBackend[];
   modelSequence: string[];
   acpId: string;
-  cognitiveKind: CognitiveKind;
-  system2Backend: System2Backend;
-  onCognitiveKindChange: (kind: CognitiveKind) => void;
-  onSystem2BackendChange: (backend: System2Backend) => void;
+  executionBackend: ExecutionBackend;
+  onExecutionBackendChange: (backend: ExecutionBackend) => void;
   modelFilter: (model: RuntimeModel) => boolean;
   busy: boolean;
   loading: boolean;
+  lilkaFreeConfigured: boolean;
   onChangeModelSequence: (sequence: string[]) => void;
   onSelectAcp: (id: string) => Promise<void>;
   acpFallbackSequence: string[];
   onChangeAcpFallbackSequence: (sequence: string[]) => Promise<void>;
 }) {
-  const showModelPicker = cognitiveKind === 'system1' || (cognitiveKind === 'system2' && system2Backend === 'model');
   const acpGenerativeFilter = (model: RuntimeModel) => !isChoiceModel(model);
   return (
     <section className="lk-runtime-model" aria-label={uiText('agentRuntime.selector.label')}>
@@ -263,31 +227,16 @@ function RuntimeModelSelector({
       <select
         id="agent-runtime-backend"
         aria-label={uiText('agentRuntime.selector.executionType')}
-        value={cognitiveKind}
+        value={executionBackend}
         disabled={busy}
-        onChange={(event) => onCognitiveKindChange(event.target.value as CognitiveKind)}
+        onChange={(event) => onExecutionBackendChange(event.target.value as ExecutionBackend)}
       >
-        <option value="system1">{uiText('agentRuntime.selector.optionSystem1')}</option>
-        <option value="system2">{uiText('agentRuntime.selector.optionSystem2')}</option>
+        <option value="model">{uiText('agentRuntime.selector.optionModel')}</option>
+        <option value="acp" disabled={!acpProviders.length}>
+          {acpProviders.length ? uiText('agentRuntime.selector.optionAcp') : uiText('agentRuntime.selector.optionAcpNoProvider')}
+        </option>
       </select>
-      {cognitiveKind === 'system2' ? (
-        <>
-          <label htmlFor="agent-runtime-system2-backend">{uiText('agentRuntime.selector.system2Backend')}</label>
-          <select
-            id="agent-runtime-system2-backend"
-            aria-label={uiText('agentRuntime.selector.system2Backend')}
-            value={system2Backend}
-            disabled={busy}
-            onChange={(event) => onSystem2BackendChange(event.target.value as System2Backend)}
-          >
-            <option value="model">{uiText('agentRuntime.selector.optionModel')}</option>
-            <option value="acp" disabled={!acpProviders.length}>
-              {acpProviders.length ? uiText('agentRuntime.selector.optionAcp') : uiText('agentRuntime.selector.optionAcpNoProvider')}
-            </option>
-          </select>
-        </>
-      ) : null}
-      {cognitiveKind === 'system2' && system2Backend === 'acp' ? (
+      {executionBackend === 'acp' ? (
         <>
           <label htmlFor="agent-runtime-acp">{uiText('agentRuntime.selector.acpLabel')}</label>
           <select
@@ -321,7 +270,7 @@ function RuntimeModelSelector({
           />
         </>
       ) : null}
-      {showModelPicker ? (
+      {executionBackend === 'model' ? (
         <ModelSequencePickerControl
           models={models}
           modelFilter={modelFilter}

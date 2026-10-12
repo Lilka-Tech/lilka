@@ -493,8 +493,8 @@ export const SERVER_MESSAGE_CATALOG = [
   {
     key: 'errors.projects.theProjectAlreadyHasAnEmbeddedHarness',
     source:
-      'O projeto já possui um harness embutido em .lilka. Remova-o antes de vincular um repositório de harness dedicado — um projeto só pode ter um harness.',
-    en: 'The project already has an embedded Harness in .lilka. Remove it before linking a dedicated Harness repository; a project can have only one Harness.',
+      'O projeto já possui um harness embutido em .agents. Remova-o antes de vincular um repositório de harness dedicado — um projeto só pode ter um harness.',
+    en: 'The project already has an embedded Harness in .agents. Remove it before linking a dedicated Harness repository; a project can have only one Harness.',
   },
   {
     key: 'errors.projects.selectASpecificFolderForTheHarness',

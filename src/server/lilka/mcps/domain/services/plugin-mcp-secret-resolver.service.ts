@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { McpEntity } from '../entities/mcp.entity';
 
-const SECRET_REFERENCE = /^\$\{([A-Z_][A-Z0-9_]*)\}$/;
+const SECRET_REFERENCE = /^\$\{([^}]+)\}$/;
 
 @Injectable()
 export class PluginMcpSecretResolverService {
@@ -12,7 +12,8 @@ export class PluginMcpSecretResolverService {
     if (!mcp.envData || !mcp.originCapabilityId) return mcp.envData;
     const references = Object.entries(mcp.envData).flatMap(([key, value]) => {
       const match = SECRET_REFERENCE.exec(value);
-      return match ? [{ key, name: match[1] }] : [];
+      const name = match?.[1]?.trim();
+      return name ? [{ key, name }] : [];
     });
     if (references.length === 0) return mcp.envData;
 
@@ -30,7 +31,8 @@ export class PluginMcpSecretResolverService {
     return Object.fromEntries(
       Object.entries(mcp.envData).map(([key, value]) => {
         const match = SECRET_REFERENCE.exec(value);
-        return [key, match ? (values.get(match[1]) ?? '') : value];
+        const name = match?.[1]?.trim();
+        return [key, name ? (values.get(name) ?? '') : value];
       }),
     );
   }

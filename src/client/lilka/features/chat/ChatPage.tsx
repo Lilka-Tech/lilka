@@ -1,4 +1,3 @@
-import lilkaLogo from '@brand/logo-mark.jpeg';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
@@ -9,8 +8,7 @@ import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { StreamingIndicator } from '@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg/UserMsg';
-import { Reveal } from '@/client/lilka/components/motion';
-import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { resolveBackgroundActivity } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundActivity';
@@ -20,6 +18,7 @@ import { ConversationActivity } from '@/client/lilka/features/conversation-debug
 import { useActiveProjectWork } from '@/client/lilka/features/projects/contexts/ActiveProjectWorkContext';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
+import { ThreadAccessPanel } from '@/client/lilka/features/projects/views/ThreadAccessPanel';
 import { WorkshopImportDialog } from '@/client/lilka/features/workshop/WorkshopImportDialog';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
@@ -30,7 +29,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { SubagentState } from '@/client/lilka/types';
-import { getPrimaryAcpProvider, isAcpAgent, shouldExposeAcpOptionsInChat } from '@/client/lilka/utils/agentPresentation';
+import { getPrimaryAcpProvider, isAcpAgent, shouldExposeAcpOptionsInChat, shouldWarmAcpInChat } from '@/client/lilka/utils/agentPresentation';
 import { createStreamUiState, reduceStreamEventState } from '@/client/lilka/utils/stream-event-state';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
@@ -75,6 +74,7 @@ type ChatAgent = {
     envData?: Record<string, string> | null;
   } | null;
   model?: {
+    provider?: { name?: string } | null;
     inputModalities?: string[] | null;
     contextWindow?: number | null;
   } | null;
@@ -213,12 +213,21 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
 export interface ChatPageProps {
   projectScope?: ProjectScope | null;
   hideContextNav?: boolean;
+  /** Parent {@link ProjectWorkPage} already wraps the work layout in {@link WorkspaceShell}. */
+  embeddedInWorkShell?: boolean;
   category?: ChatCategory;
   sidebarHeader?: ReactNode;
   openInLocalDraft?: boolean;
 }
 
-export function ChatPage({ projectScope = null, hideContextNav = false, category, sidebarHeader, openInLocalDraft = false }: ChatPageProps) {
+export function ChatPage({
+  projectScope = null,
+  hideContextNav = false,
+  embeddedInWorkShell = false,
+  category,
+  sidebarHeader,
+  openInLocalDraft = false,
+}: ChatPageProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [shareConversationId, setShareConversationId] = useState<string | null>(null);
@@ -229,6 +238,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const [renameError, setRenameError] = useState<string | null>(null);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [importAgentOpen, setImportAgentOpen] = useState(false);
+  const pendingRowExportRef = useRef<{ conversationId: string; action: ChatAction } | null>(null);
   const [activeConversationMenu, setActiveConversationMenu] = useState<ActiveConversationMenuOptions>({});
   const [activityConversationId, setActivityConversationId] = useState<string | null>(null);
   const activePaneMenuRef = useRef<((action: ChatAction) => void) | null>(null);
@@ -269,6 +279,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   );
   const handleSelectConversation = useCallback(
     (id: string | null) => {
+      if (pendingRowExportRef.current?.conversationId !== id) pendingRowExportRef.current = null;
       setIsDraftOpen(false);
       if (id && id === activeConversationId && activityConversationId === id) {
         setActivityConversationId(null);
@@ -372,15 +383,16 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     };
   }, [activeConversationId, getDraft, isDraftOpen, setDraft, setIsDraftOpen]);
   const isWorkspaceSurfaceActive = useWorkspaceSurfaceActive();
-  const wasWorkspaceSurfaceActive = useRef(false);
+  const openedProjectRef = useRef<string | null>(null);
   const { publish: publishActiveWork } = useActiveProjectWork();
   useEffect(() => {
-    const opened = isWorkspaceSurfaceActive && !wasWorkspaceSurfaceActive.current;
-    wasWorkspaceSurfaceActive.current = isWorkspaceSurfaceActive;
+    const projectKey = projectScope?.projectId ?? 'global';
+    const opened = isWorkspaceSurfaceActive && openedProjectRef.current !== projectKey;
+    openedProjectRef.current = isWorkspaceSurfaceActive ? projectKey : null;
     if (!openInLocalDraft || !opened || searchParams.has('conversation')) return;
     setChatUseWorkspace(false);
     handleStartDraft();
-  }, [handleStartDraft, isWorkspaceSurfaceActive, openInLocalDraft, searchParams]);
+  }, [handleStartDraft, isWorkspaceSurfaceActive, openInLocalDraft, projectScope?.projectId, searchParams]);
   useEffect(() => {
     if (!isWorkspaceSurfaceActive) return;
     publishActiveWork('work', projectScope && !isDraftOpen && activeConversationId ? { conversationId: activeConversationId } : null);
@@ -619,15 +631,12 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       nextParams.delete('conversation');
       changed = true;
     }
-    if (agencyId) {
-      if (projectScope) {
-        navigate(projectAgenciesPath(projectScope.projectId, agencyId));
-      }
+    if (agencyId && !projectScope) {
       nextParams.delete('agency');
       changed = true;
     }
     if (changed) setSearchParams(nextParams, { replace: true });
-  }, [navigate, projectScope, searchParams, setActiveConversationId, setIsDraftOpen, setSearchParams, setSelectedAgentId]);
+  }, [projectScope, searchParams, setActiveConversationId, setIsDraftOpen, setSearchParams, setSelectedAgentId]);
 
   // Auto-select the most recent conversation that already has content; otherwise open a draft.
   useEffect(() => {
@@ -812,13 +821,25 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     return () => window.removeEventListener(WORK_NEW_CHAT_EVENT, onNewChat);
   }, [handleStartDraft, projectScope, resetChatWorktreeBranchState, setSearchParams]);
 
-  // Share/rename/delete/archive live on each sidebar row. Export, inspect, and
-  // manage-agent also live there for the active conversation, delegated to the
-  // loaded pane via `activePaneMenuRef`.
+  // Row actions always target the selected row. Inactive exports wait for its pane to load.
   const handleSidebarConversationAction = useCallback(
     (conversationId: string, action: 'share' | 'rename' | 'delete' | 'archive' | 'unarchive' | ChatAction) => {
-      if (action === 'manage-agent' || action === 'inspect' || action === 'export-json' || action === 'export-md') {
+      if (action === 'manage-agent') {
+        const target = typedAllConversations.find((conversation) => conversation.id === conversationId);
+        if (target?.targetId) handleManageAgent(target.targetId);
+        return;
+      }
+      if (action === 'inspect') {
+        if (conversationId !== activeConversationId) handleSelectConversation(conversationId);
+        setActivityConversationId(conversationId);
+        return;
+      }
+      if (action === 'export-json' || action === 'export-md') {
         if (conversationId === activeConversationId) activePaneMenuRef.current?.(action);
+        else {
+          pendingRowExportRef.current = { conversationId, action };
+          handleSelectConversation(conversationId);
+        }
         return;
       }
       if (action === 'share') {
@@ -858,7 +879,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         },
       );
     },
-    [activeConversationId, typedAllConversations, remove, setActiveConversationId, showError, showInfo, update.mutate],
+    [activeConversationId, typedAllConversations, remove, setActiveConversationId, showError, showInfo, update.mutate, handleManageAgent, handleSelectConversation],
   );
 
   const handleRenameConfirm = (nextTitle: string) => {
@@ -878,6 +899,11 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   const handleRegisterActivePaneMenu = useCallback((handler: ((action: ChatAction) => void) | null, options: ActiveConversationMenuOptions) => {
     activePaneMenuRef.current = handler;
+    const pending = pendingRowExportRef.current;
+    if (handler && pending?.conversationId === activeConversationId) {
+      pendingRowExportRef.current = null;
+      handler(pending.action);
+    }
     setActiveConversationMenu((previous) => {
       if (!handler) {
         return previous.canManageAgent === undefined && previous.canInspect === undefined ? previous : {};
@@ -887,7 +913,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       }
       return options;
     });
-  }, []);
+  }, [activeConversationId]);
 
   // Determine which sidebar to render
   const renderSidebar = () => {
@@ -924,10 +950,11 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           ) : undefined
         }
         onConversationAction={handleSidebarConversationAction}
-        activeConversationMenu={activeConversationMenu}
+        activeConversationMenu={{ ...activeConversationMenu, canInspect: Boolean(projectScope?.projectId) }}
         targetIdentity={targetIdentity}
         groupByAgent={chatCategory === 'by-agent'}
         header={sidebarHeader}
+        renderThreadChildren={projectScope && chatCategory !== 'archived' ? (conversationId) => <ThreadAccessPanel conversationId={conversationId} onSelectParent={() => handleSelectConversation(conversationId)} /> : undefined}
       />
     );
   };
@@ -1024,7 +1051,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const mainColumnClassName = projectScope ? mainClassName : `${mainClassName} flex flex-col min-h-0`;
 
   return (
-    <WorkspaceShell>
+    <WorkspaceShellOrFrame embedded={embeddedInWorkShell}>
       {!hideContextNav && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setInternalChatCategory} counts={categoryCounts} />}
       <div data-work-surface="chat" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
         <SidebarSlide hidden={leftSidebarHidden} side="left" fluidWidth>
@@ -1036,13 +1063,13 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
             className={`${mainClassName} flex-1 min-h-0`}
             aria-label={
               projectScope
-                ? uiText('chat.project.chat.8d9d87', {
-                    value0: projectScope.project.name,
+                ? uiText('work.projectThread', {
+                    name: projectScope.project.name,
                   })
                 : uiText('chat.conversation.b70a33')
             }
           >
-            <h1 className="lk-sr-only">{projectScope ? `Chat · ${projectScope.project.name}` : 'Chat'}</h1>
+            <h1 className="lk-sr-only">{projectScope ? `${uiText('work.currentThread')} · ${projectScope.project.name}` : 'Chat'}</h1>
             {renderMainPane()}
           </main>
         </div>
@@ -1074,7 +1101,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           onClose={() => setImportAgentOpen(false)}
         />
       )}
-    </WorkspaceShell>
+    </WorkspaceShellOrFrame>
   );
 }
 
@@ -1460,7 +1487,7 @@ export function ActiveChatPane({
     conversationId: conversation.id,
     agentId: warmAgentId,
     workspaceCwd,
-    enabled: Boolean(surfaceActive && acpProvider && warmAgentId && projectId),
+    enabled: Boolean(surfaceActive && selectedAssistant && shouldWarmAcpInChat(selectedAssistant as ChatAgent) && warmAgentId && projectId),
   });
   const {
     messages,
@@ -1656,12 +1683,12 @@ export function ActiveChatPane({
   }, []);
 
   useEffect(() => {
-    onRegisterMenuHandler?.(dispatchMenuAction, {
+    onRegisterMenuHandler?.(isLoading ? null : dispatchMenuAction, {
       canManageAgent,
       canInspect: Boolean(projectId),
     });
     return () => onRegisterMenuHandler?.(null, {});
-  }, [canManageAgent, dispatchMenuAction, onRegisterMenuHandler, projectId]);
+  }, [canManageAgent, dispatchMenuAction, onRegisterMenuHandler, projectId, isLoading]);
 
   if (isAgencyConversation && conversationTargetId) {
     return (
@@ -2102,7 +2129,7 @@ export function EmptyState({
     conversationId: draftConversationId,
     agentId: selectedAgent,
     workspaceCwd: projectScope?.project?.localFolderPath ?? undefined,
-    enabled: Boolean(acpProvider && selectedAgent && projectScope?.projectId),
+    enabled: Boolean(resolvedAgent && shouldWarmAcpInChat(resolvedAgent) && selectedAgent && projectScope?.projectId),
   });
 
   return (
@@ -2119,30 +2146,15 @@ export function EmptyState({
       {pendingSend ? (
         <OptimisticSendingPane text={pendingSend.text} attachmentCount={pendingSend.attachments.length} />
       ) : (
-        <Reveal
-          as="div"
+        <div
           className={emptyStateClassName}
           style={{
             flex: 1,
+            minHeight: 0,
             overflowY: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
           }}
-        >
-          <img
-            src={lilkaLogo}
-            alt="Lilka"
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: 16,
-              boxShadow: 'var(--lk-sh-2)',
-              opacity: 0.9,
-            }}
-          />
-        </Reveal>
+          aria-hidden="true"
+        />
       )}
 
       <ChatComposer

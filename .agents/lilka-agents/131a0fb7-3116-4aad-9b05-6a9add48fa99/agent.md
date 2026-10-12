@@ -142,9 +142,9 @@ An optional agent tool is available: Evaluate a bounded decision using only the 
       }
     }
   ],
-  "skillUseMode": "direct",
-  "mcpUseMode": "direct",
-  "toolUseMode": "direct",
+  "skillUseMode": "progressive",
+  "mcpUseMode": "progressive",
+  "toolUseMode": "progressive",
   "toolExecutionMode": "sync",
   "injectSkillMarkdown": true,
   "injectKnowledgeContext": true,

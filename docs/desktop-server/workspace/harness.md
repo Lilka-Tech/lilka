@@ -14,6 +14,7 @@
 | Raiz de repositório Harness dedicado | Mesma árvore relativa, sem subpasta `.agents` extra |
 | `~/.lilka/` | Dados da **instalação** Lilka (SQLite principal, caches, plugins e cópias privadas de memória) — **não** é pasta do projeto |
 | `<workspace>/.lilka/` | Formato legado v4; **não** é lido nem escrito pelo harness v0 embutido |
+| `<workspace>/.agents-tmp/` | Scratch efêmero para processos filhos (ACP/terminal); não faz parte do Harness versionável |
 
 Um snapshot legado v4 que tenha sido arquivado manualmente pode permanecer em `.agents/lilka/harness-v4/` apenas como referência; o runtime v0 **não** o consulta.
 

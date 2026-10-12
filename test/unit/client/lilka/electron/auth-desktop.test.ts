@@ -20,8 +20,9 @@ describe('Google Desktop Behavior (AuthContext)', () => {
       expect(authSource).toMatch(/isAuthEnabled.*=.*Boolean\(GOOGLE_CLIENT_ID\)/);
     });
 
-    it('falls back to mock auth when Google client ID is absent', () => {
-      expect(authSource).toMatch(/isMockAuth\s*=\s*!isAuthEnabled/);
+    it('treats mock users as local-only sessions even when Google auth is enabled', () => {
+      expect(authSource).toMatch(/'provider'\s+in\s+user/);
+      expect(authSource).toMatch(/readMockUser/);
     });
   });
 

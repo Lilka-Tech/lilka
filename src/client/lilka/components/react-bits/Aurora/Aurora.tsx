@@ -96,6 +96,7 @@ void main() {
   
   vec3 rampColor;
   COLOR_RAMP(colors, uv.x, rampColor);
+  rampColor = clamp(rampColor, 0.0, 1.0);
   
   float height = snoise(vec2(uv.x * 2.0 + uTime * 0.1, uTime * 0.25)) * 0.5 * uAmplitude;
   height = exp(height);
@@ -106,6 +107,8 @@ void main() {
   float auroraAlpha = smoothstep(midPoint - uBlend * 0.5, midPoint + uBlend * 0.5, intensity);
   
   vec3 auroraColor = intensity * rampColor;
+  float peak = max(auroraColor.r, max(auroraColor.g, auroraColor.b));
+  auroraColor = peak > 0.0001 ? auroraColor / peak * min(peak, 1.0) : auroraColor;
   
   if (uLightMode > 0.5) {
     float energy = clamp(max(intensity, 0.0), 0.0, 1.0);

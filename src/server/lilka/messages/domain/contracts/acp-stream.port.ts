@@ -71,6 +71,7 @@ export type AcpClientCapabilities = {
 export type AcpLiveConnectionHandle = unknown;
 
 export type OpenAcpConnectionParams = {
+  readinessProbe?: boolean;
   acpCommand?: string | null;
   acpArgs?: string | null;
   acpEnv?: string | null;
@@ -88,6 +89,8 @@ export type OpenAcpConnectionParams = {
 };
 
 export type AcpGenerateStreamParams = {
+  readinessProbe?: boolean;
+  nativePermissionPolicy?: 'deny';
   isolatedEvaluation?: boolean;
   structuredPublication?: {
     name: string;

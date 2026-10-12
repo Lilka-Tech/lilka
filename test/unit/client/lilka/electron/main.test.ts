@@ -315,6 +315,8 @@ describe('Electron Main Process', () => {
       const attachHandler = getDidAttachWebviewHandler(win);
 
       const webviewContents = {
+        session: { partition: 'persist:acp-login' },
+        loadURL: mock((_url: string) => {}),
         setWindowOpenHandler: mock((_handler: (details: { url: string }) => { action: string }) => {}),
         on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
       };
@@ -327,6 +329,34 @@ describe('Electron Main Process', () => {
       const result = windowOpenHandler({ url: 'https://example.com/popup' });
       expect(result).toEqual({ action: 'deny' });
       expect(mockShell.openExternal).toHaveBeenCalledWith('https://example.com/popup');
+      expect(webviewContents.loadURL).not.toHaveBeenCalled();
+    });
+
+    it('opens http(s) popup targets as new work browser tabs via the host renderer', async () => {
+      const win = await loadMainAndReady();
+      const attachHandler = getDidAttachWebviewHandler(win);
+
+      const hostWebContents = { send: mock((_channel: string, _payload: unknown) => {}), isDestroyed: () => false };
+      const webviewContents = {
+        session: { partition: 'persist:lilka-project-browser:project-123' },
+        hostWebContents,
+        loadURL: mock((_url: string) => {}),
+        setWindowOpenHandler: mock((_handler: (details: { url: string }) => { action: string }) => {}),
+        on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
+      };
+
+      attachHandler?.({}, webviewContents);
+      const windowOpenHandler = webviewContents.setWindowOpenHandler.mock.calls[0][0];
+
+      const result = windowOpenHandler({ url: 'https://example.com/docs' });
+      expect(result).toEqual({ action: 'deny' });
+      expect(hostWebContents.send).toHaveBeenCalledWith('work-browser-open-url', {
+        projectId: 'project-123',
+        url: 'https://example.com/docs',
+        openInNewTab: true,
+      });
+      expect(webviewContents.loadURL).not.toHaveBeenCalled();
+      expect(mockShell.openExternal).not.toHaveBeenCalled();
     });
 
     it('allows about:blank and data: URLs for in-webview flows', async () => {
@@ -334,6 +364,8 @@ describe('Electron Main Process', () => {
       const attachHandler = getDidAttachWebviewHandler(win);
 
       const webviewContents = {
+        session: { partition: 'persist:acp-login' },
+        loadURL: mock((_url: string) => {}),
         setWindowOpenHandler: mock((_handler: (details: { url: string }) => { action: string }) => {}),
         on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
       };

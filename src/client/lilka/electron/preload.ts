@@ -6,14 +6,20 @@ function initPreload() {
   // populated before any renderer module evaluates. config.ts resolves the
   // tRPC URL at import time from `localServerUrl`, so it must be present up
   // front — an async invoke would race the renderer module graph.
-  const bootstrap: { appVersion: string; localServerUrl: string | null } = ipcRenderer.sendSync('get-desktop-bootstrap');
+  const bootstrap: {
+    appVersion: string;
+    localServerUrl: string | null;
+    workBrowserWebviewPreloadPath?: string;
+  } = ipcRenderer.sendSync('get-desktop-bootstrap');
   const appVersion = bootstrap.appVersion;
   const localServerUrl = bootstrap.localServerUrl;
+  const workBrowserWebviewPreloadPath = bootstrap.workBrowserWebviewPreloadPath;
 
   const electronAPI: ElectronAPI = {
     platform: process.platform,
     appVersion,
     localServerUrl,
+    workBrowserWebviewPreloadPath,
     isElectron: true,
     openPath: (path: string) => ipcRenderer.invoke('open-path', path),
     openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
@@ -26,6 +32,14 @@ function initPreload() {
     getScreenAccess: () => ipcRenderer.invoke('get-screen-access'),
     setPendingDesktopCaptureSource: (sourceId: string | null) => ipcRenderer.invoke('set-pending-desktop-capture-source', sourceId),
     injectCookies: (input: BrowserCookieImportRequest) => ipcRenderer.invoke('inject-cookies', input),
+    ensureWorkBrowserProfile: (projectId: string) =>
+      ipcRenderer.invoke('ensure-work-browser-profile', projectId) as Promise<{ migrated: boolean }>,
+    onWorkBrowserOpenUrl: (listener: (payload: { projectId: string; url: string; openInNewTab: boolean }) => void) => {
+      const handler = (_event: IpcRendererEvent, payload: { projectId: string; url: string; openInNewTab: boolean }) =>
+        listener(payload);
+      ipcRenderer.on('work-browser-open-url', handler);
+      return () => ipcRenderer.removeListener('work-browser-open-url', handler);
+    },
     captureWebview: (webContentsId: number) => ipcRenderer.invoke('capture-webview', webContentsId),
     getAutoUpdateState: () => ipcRenderer.invoke('get-auto-update-state'),
     onAutoUpdateState: (listener: (state: AutoUpdateState) => void) => {

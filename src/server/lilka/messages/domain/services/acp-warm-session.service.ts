@@ -4,7 +4,7 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
-import { EMPTY_TOOL_AFTER_PLAN, resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
+import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -13,7 +13,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { type AcpDiscoveryResult, type AcpLiveConnectionHandle, type AcpPermittedMcp, AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AgentCapabilityResolverService } from './agent-capability-resolver.service';
-import { resolveAgentExecutionEntries } from './agent-execution-sequence';
+import { FreeResourceReadinessService, type ResourceReadiness } from './free-resource-readiness.service';
 
 export type AcpWarmSessionStatus = 'warming' | 'ready' | 'busy' | 'error';
 
@@ -34,6 +34,7 @@ export type AcpWarmSessionSnapshot = {
   configOptions: AcpDiscoveryResult['configOptions'];
   modes: AcpDiscoveryResult['modes'];
   availableCommands: AcpDiscoveryResult['availableCommands'];
+  readiness?: ResourceReadiness[];
 };
 
 type WarmSessionEntry = {
@@ -51,6 +52,9 @@ type WarmSessionEntry = {
   releaseRequested: boolean;
   workspaceCwd?: string;
   error?: string;
+  siblings?: UUID[];
+  standbyPromise?: Promise<void>;
+  automatic?: boolean;
 };
 
 @Injectable()
@@ -70,6 +74,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     private readonly targetScope: ConversationTargetScopeService,
     @Optional() @Inject(ModuleRef) private readonly moduleRef?: ModuleRef,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
+    @Optional() private readonly readiness?: FreeResourceReadinessService,
   ) {
     this.cleanupTimer = setInterval(() => void this.pruneIdleSessions(), 30_000);
   }
@@ -83,11 +88,48 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
   async ensure(input: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionSnapshot> {
     await this.targetScope.assertAgentPrewarm(input);
-    const key = this.buildKey(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
-    if (agent.lilkaFreeRouting) throw new ConflictException('Lilka Free usa configurações automáticas e não oferece opções de sessão ACP.');
-    const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, input.projectId);
-    const conversationAcpOptions = await this.resolveConversationAcpOptions(input.conversationId);
+    if (agent.lilkaFreeRouting && this.readiness) {
+      const models = (agent.resolvedExecutionSequence ?? []).flatMap((entry) => (entry.type === 'model' ? [entry.entity] : []));
+      void this.readiness.auditModels(models).catch(() => {});
+    }
+    const providers = agent.resolvedExecutionSequence?.filter((entry) => entry.type === 'acp') ?? [];
+    if (!providers.length) return this.ensureOne(input, agent);
+    for (const [index, provider] of providers.entries()) {
+      const result = await this.ensureOne(input, this.forProvider(agent, provider.id));
+      if (!result.ok) continue;
+      const root = this.sessions.get(result.warmSessionId);
+      if (root && !root.standbyPromise && !root.siblings?.length) {
+        root.standbyPromise = (async () => {
+          for (const standby of providers.slice(index + 1)) {
+            if (this.sessions.get(root.warmSessionId) !== root) break;
+            const ready = await this.ensureOne(input, this.forProvider(agent, standby.id), standby.id);
+            if (!ready.ok) continue;
+            if (this.sessions.get(root.warmSessionId) === root) root.siblings = [ready.warmSessionId];
+            else await this.release(ready.warmSessionId);
+            break;
+          }
+        })()
+          .catch((error) => this.logger.warn(`ACP standby preparation failed: ${this.errorMessage(error)}`))
+          .finally(() => {
+            root.standbyPromise = undefined;
+          });
+      }
+      return result;
+    }
+    throw new Error('Nenhum ACP disponível para aquecimento. Confira autenticação, cota e modelos disponíveis.');
+  }
+
+  private forProvider(agent: AgentEntity, providerId?: string): AgentEntity {
+    const entries = agent.resolvedExecutionSequence ?? [];
+    const selected = entries.find((entry) => entry.type === 'acp' && entry.id === providerId);
+    return selected ? { ...agent, resolvedExecutionSequence: [selected, ...entries.filter((entry) => entry !== selected)] } : agent;
+  }
+
+  private async ensureOne(input: EnsureAcpWarmSessionInput, agent: AgentEntity, siblingId?: string): Promise<AcpWarmSessionSnapshot> {
+    const key = this.buildKey(input) + (siblingId ? `:${siblingId}` : '');
+    const toolAfterPlan = EMPTY_TOOL_AFTER_PLAN;
+    const conversationAcpOptions = agent.lilkaFreeRouting ? null : await this.resolveConversationAcpOptions(input.conversationId);
     const fingerprint = await this.buildFingerprint(agent, toolAfterPlan, input.projectId, conversationAcpOptions);
 
     const existingId = this.keyIndex.get(key);
@@ -113,6 +155,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       conversationId: input.conversationId,
       key,
       status: 'warming',
+      automatic: agent.lilkaFreeRouting,
       fingerprint,
       connection: null,
       discovery: {
@@ -163,13 +206,14 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   async acquire(warmSessionId: UUID, scope: EnsureAcpWarmSessionInput): Promise<AcpLiveConnectionHandle> {
     await this.targetScope.assertAgentExecution(scope);
     const entry = this.requireEntry(warmSessionId);
-    if (entry.key !== this.buildKey(scope)) throw new Error('ACP warm session does not belong to this execution scope');
+    if (entry.key !== this.buildKey(scope) && entry.key !== `${this.buildKey(scope)}:${entry.providerId}`)
+      throw new Error('ACP warm session does not belong to this execution scope');
     if (entry.status !== 'ready' || !entry.connection) {
       throw new Error(`ACP warm session ${warmSessionId} is not ready (status=${entry.status})`);
     }
-    const agent = await this.agentService.queryAgentById(scope.agentId);
-    const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, scope.projectId);
-    const conversationAcpOptions = await this.resolveConversationAcpOptions(scope.conversationId);
+    const agent = this.forProvider(await this.agentService.queryAgentById(scope.agentId), entry.providerId);
+    const toolAfterPlan = EMPTY_TOOL_AFTER_PLAN;
+    const conversationAcpOptions = agent.lilkaFreeRouting ? null : await this.resolveConversationAcpOptions(scope.conversationId);
     if (
       entry.fingerprint !== (await this.buildFingerprint(agent, toolAfterPlan, scope.projectId, conversationAcpOptions)) ||
       (scope.workspaceCwd && entry.workspaceCwd !== scope.workspaceCwd)
@@ -185,6 +229,20 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return entry.connection;
   }
 
+  async acquireProvider(
+    warmSessionId: UUID,
+    providerId: string,
+    scope: EnsureAcpWarmSessionInput,
+  ): Promise<{ warmSessionId: UUID; connection: AcpLiveConnectionHandle } | undefined> {
+    const root = this.requireEntry(warmSessionId);
+    if (root.providerId !== providerId) await root.standbyPromise;
+    for (const id of [warmSessionId, ...(root.siblings ?? [])]) {
+      const entry = this.sessions.get(id);
+      if (entry?.providerId === providerId) return { warmSessionId: id, connection: await this.acquire(id, scope) };
+    }
+    return undefined;
+  }
+
   releaseAcquire(warmSessionId: UUID): void {
     const entry = this.sessions.get(warmSessionId);
     if (!entry) return;
@@ -194,6 +252,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         void this.release(warmSessionId);
         return;
       }
+      if (!entry.discovery.ok) throw new Error(entry.discovery.error ?? 'ACP discovery failed');
       entry.status = 'ready';
       entry.lastHeartbeatAt = Date.now();
     }
@@ -204,13 +263,18 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     if (!entry) return;
     entry.status = 'error';
     entry.error = error;
-    void this.release(warmSessionId);
+    if (entry.siblings?.length || entry.standbyPromise) {
+      const connection = entry.connection;
+      entry.connection = null;
+      if (connection) void this.acpStream.closeConnection(connection, { closeSession: true, killProcess: true }).catch(() => {});
+    } else void this.release(warmSessionId);
   }
 
   heartbeat(warmSessionId: UUID): boolean {
     const entry = this.sessions.get(warmSessionId);
     if (!entry) return false;
     entry.lastHeartbeatAt = Date.now();
+    for (const id of entry.siblings ?? []) this.heartbeat(id);
     return true;
   }
 
@@ -229,6 +293,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     },
   ): Promise<AcpWarmSessionSnapshot> {
     const entry = this.requireEntry(warmSessionId);
+    if (entry.automatic) throw new ConflictException('Lilka Free usa configurações automáticas.');
     if (entry.status !== 'ready' || !entry.connection) {
       throw new ConflictException(`ACP warm session ${warmSessionId} is not ready (status=${entry.status}).`);
     }
@@ -255,6 +320,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       return;
     }
 
+    for (const id of entry.siblings ?? []) await this.release(id);
     this.sessions.delete(warmSessionId);
     if (this.keyIndex.get(entry.key) === warmSessionId) {
       this.keyIndex.delete(entry.key);
@@ -304,6 +370,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       const open = () =>
         this.acpStream.openConnection({
           agent: sessionAgent,
+          abortSignal: AbortSignal.timeout(30_000),
           projectId: input.projectId,
           toolAfterPlan,
           // The server-owned conversation worktree is authoritative. The client still
@@ -316,10 +383,18 @@ export class AcpWarmSessionService implements OnModuleDestroy {
           acpArgs: provider.args?.length ? JSON.stringify(provider.args) : null,
           acpEnv: provider.envData ? JSON.stringify(provider.envData) : null,
         });
+      if (this.readiness) await this.readiness.checkAcp(agent, provider);
+      if (this.sessions.get(entry.warmSessionId) !== entry) throw new Error('ACP selection released during probe');
       const connection = await open();
+      // A selection may have been released while initialize/session-new was in flight.
+      if (this.sessions.get(entry.warmSessionId) !== entry) {
+        await this.acpStream.closeConnection(connection, { closeSession: true, killProcess: true });
+        throw new Error('ACP warm session released during initialization');
+      }
 
       entry.connection = connection;
       entry.discovery = this.acpStream.toDiscoveryResult(connection);
+      if (!entry.discovery.ok) throw new Error(entry.discovery.error ?? 'ACP discovery failed');
       entry.status = 'ready';
       entry.lastHeartbeatAt = Date.now();
 
@@ -375,7 +450,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
             systemPrompt: agent.systemPrompt,
             knowledgeLabIds: agent.knowledgeLabIds,
           },
-          executionSequence: resolveAgentExecutionEntries(agent).map(({ type, id }) => ({ type, id })),
+          automaticRouting: Boolean(agent.lilkaFreeRouting),
           skills: skills
             .map((skill) => ({
               id: skill.id,
@@ -572,6 +647,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
   private toSnapshot(entry: WarmSessionEntry): AcpWarmSessionSnapshot {
     return {
+      readiness: this.readiness?.reports(),
       warmSessionId: entry.warmSessionId,
       providerId: entry.providerId,
       providerName: entry.providerName,

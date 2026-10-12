@@ -117,6 +117,24 @@ textarea.lk-textarea {
   max-width: 420px;
 }
 
+.lk-account-profile-stack {
+  display: grid;
+  gap: 20px;
+  width: min(440px, 100%);
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+
+.lk-account-profile-stack .lk-settings-fields {
+  max-width: none;
+  width: 100%;
+}
+
+.lk-account-profile-stack .lk-form-panel {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .lk-select,
 select:not([data-unstyled]) {
   --lk-control-height: 44px;

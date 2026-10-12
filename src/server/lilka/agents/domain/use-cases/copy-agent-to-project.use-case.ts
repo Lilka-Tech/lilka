@@ -17,6 +17,7 @@ import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
+import { progressiveCapabilityModes } from '../services/agent-capability-mode.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 import { CreateAgentUseCase } from './create-agent.use-case';
 
@@ -237,18 +238,13 @@ export class CopyAgentToProjectUseCase {
         description: portableText('description') as string,
         systemPrompt: portableText('systemPrompt'),
         defaultResponses: source.defaultResponses ?? [],
-        generationModelId: source.generationModelId ?? source.generationModel?.id ?? null,
-        actionSurface: source.actionSurface ? structuredClone(source.actionSurface) : source.actionSurface,
-        decisionGraph: source.decisionGraph ? structuredClone(source.decisionGraph) : source.decisionGraph,
         acpCommand: portableLaunchField('acpCommand'),
         acpArgs: portableLaunchField('acpArgs'),
         // ACP environment values are credentials/configuration owned by the source.
         // The destination must configure them explicitly.
         acpEnv: null,
         acpOptions,
-        toolUseMode: source.toolUseMode,
-        skillUseMode: source.skillUseMode,
-        mcpUseMode: source.mcpUseMode,
+        ...progressiveCapabilityModes(),
         toolExecutionMode: source.toolExecutionMode,
         injectSkillMarkdown: source.injectSkillMarkdown,
         injectKnowledgeContext: source.injectKnowledgeContext,

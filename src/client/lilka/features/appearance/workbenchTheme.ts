@@ -68,35 +68,47 @@ function normalizeWorkbenchColor(value: string | null | undefined, fallback: str
   if (!trimmed) return fallback;
   if (/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(trimmed)) return trimmed;
   if (/^rgba?\(/i.test(trimmed) || /^hsla?\(/i.test(trimmed)) return trimmed;
+  if (/^oklch\(/i.test(trimmed) || /^oklab\(/i.test(trimmed) || /^lab\(/i.test(trimmed) || /^lch\(/i.test(trimmed)) return trimmed;
   return fallback;
 }
 
-function readToken(token: string, fallback: string): string {
+/** Resolve a theme CSS variable to a concrete color Monaco and canvas can consume. */
+function readResolvedCssColor(varName: string, fallback: string): string {
   if (typeof window === 'undefined') return fallback;
-  const value = window.getComputedStyle(document.documentElement).getPropertyValue(token);
-  return normalizeWorkbenchColor(value, fallback);
+  const root = document.documentElement;
+  const authored = root.style.getPropertyValue(varName).trim() || getComputedStyle(root).getPropertyValue(varName).trim();
+  const direct = normalizeWorkbenchColor(authored, '');
+  if (direct) return direct;
+
+  const probe = document.createElement('div');
+  probe.style.display = 'none';
+  probe.style.backgroundColor = `var(${varName})`;
+  root.appendChild(probe);
+  const computed = getComputedStyle(probe).backgroundColor.trim();
+  root.removeChild(probe);
+  return normalizeWorkbenchColor(computed, fallback);
 }
 
 export function readWorkbenchThemeSnapshot(mode: WorkbenchThemeMode): WorkbenchThemeSnapshot {
   const fallback = FALLBACKS[mode];
   return {
-    bg: readToken('--lk-bg', fallback.bg),
-    bg2: readToken('--lk-bg-2', fallback.bg2),
-    bg3: readToken('--lk-bg-3', fallback.bg3),
-    panel: readToken('--lk-panel', fallback.panel),
-    border: readToken('--lk-border', fallback.border),
-    borderStrong: readToken('--lk-border-strong', fallback.borderStrong),
-    fg: readToken('--lk-fg', fallback.fg),
-    fg2: readToken('--lk-fg-2', fallback.fg2),
-    fg3: readToken('--lk-fg-3', fallback.fg3),
-    fg4: readToken('--lk-fg-4', fallback.fg4),
-    accent: readToken('--lk-accent', fallback.accent),
-    accent2: readToken('--lk-accent-2', fallback.accent2),
-    accentSoft: readToken('--lk-accent-soft', fallback.accentSoft),
-    ok: readToken('--lk-ok', fallback.ok),
-    run: readToken('--lk-run', fallback.run),
-    err: readToken('--lk-err', fallback.err),
-    info: readToken('--lk-info', fallback.info),
+    bg: readResolvedCssColor('--lk-bg-solid', fallback.bg),
+    bg2: readResolvedCssColor('--lk-bg-2-solid', fallback.bg2),
+    bg3: readResolvedCssColor('--lk-bg-3-solid', fallback.bg3),
+    panel: readResolvedCssColor('--lk-panel-solid', fallback.panel),
+    border: readResolvedCssColor('--lk-border', fallback.border),
+    borderStrong: readResolvedCssColor('--lk-border-strong', fallback.borderStrong),
+    fg: readResolvedCssColor('--lk-fg', fallback.fg),
+    fg2: readResolvedCssColor('--lk-fg-2', fallback.fg2),
+    fg3: readResolvedCssColor('--lk-fg-3', fallback.fg3),
+    fg4: readResolvedCssColor('--lk-fg-4', fallback.fg4),
+    accent: readResolvedCssColor('--lk-accent', fallback.accent),
+    accent2: readResolvedCssColor('--lk-accent-2', fallback.accent2),
+    accentSoft: readResolvedCssColor('--lk-accent-soft', fallback.accentSoft),
+    ok: readResolvedCssColor('--lk-ok', fallback.ok),
+    run: readResolvedCssColor('--lk-run', fallback.run),
+    err: readResolvedCssColor('--lk-err', fallback.err),
+    info: readResolvedCssColor('--lk-info', fallback.info),
   };
 }
 

@@ -112,7 +112,7 @@ describe('SecretRuntimeResolverService', () => {
   it('never writes a user_project secret value to any logger call (SEC-28)', async () => {
     const dir = directory({ findUserProjectSecretId: mock(async () => 'up-1') as any });
     const logger = loggerSpy();
-    const service = new SecretRuntimeResolverService(dir, links(), logger);
+    const service = new SecretRuntimeResolverService(dir, links(), undefined, logger);
 
     const { env } = await service.resolveEnv({ DB: '${DB_URL}' }, { userId: 'u1', projectId: 'p1' });
 
@@ -132,7 +132,7 @@ describe('SecretRuntimeResolverService', () => {
   it('never writes the secret value to any logger call during injection (SEC-09)', async () => {
     const dir = directory({ findUserSecretId: mock(async () => 'us-1') as any });
     const logger = loggerSpy();
-    const service = new SecretRuntimeResolverService(dir, links(), logger);
+    const service = new SecretRuntimeResolverService(dir, links(), undefined, logger);
 
     const { env } = await service.resolveEnv({ OPENAI_API_KEY: '${OPENAI_KEY}' }, { userId: 'u1' });
 

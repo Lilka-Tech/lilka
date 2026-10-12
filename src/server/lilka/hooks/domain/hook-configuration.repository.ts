@@ -4,6 +4,7 @@ import { HookActionGraphSchema } from '@/server/shared/hooks';
 import { HookActionEntity } from './entities/hook-action.entity';
 import { HookDefinitionEntity } from './entities/hook-definition.entity';
 import { HookReactionDispatchEntity } from './entities/hook-reaction-dispatch.entity';
+import { isLilkagentDefaultMigrationSource, recordLilkagentDefaultDismissal } from './services/lilkagent-hook-default-dismissal';
 
 export class HookRevisionConflictError extends Error {
   constructor() {
@@ -105,10 +106,16 @@ export class HookConfigurationRepository {
   }
 
   async deleteDefinition(id: string, expectedRevision: number) {
+    const existing = await this.dataSource.getRepository(HookDefinitionEntity).findOne({
+      where: { id, revision: expectedRevision },
+    });
     const result = await runSerializedRepositoryWrite(this.dataSource.getRepository(HookDefinitionEntity), () =>
       this.dataSource.getRepository(HookDefinitionEntity).delete({ id, revision: expectedRevision }),
     );
     if (result.affected !== 1) throw new HookRevisionConflictError();
+    if (existing && isLilkagentDefaultMigrationSource(existing.migrationSource)) {
+      await recordLilkagentDefaultDismissal(this.dataSource, existing.migrationSource, existing.ownerId);
+    }
   }
 
   async deleteOwner(ownerType: HookDefinitionEntity['ownerType'], ownerId: string) {

@@ -1,10 +1,8 @@
 import type { ClosedExecutionInput, ClosedExecutionResult } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 import type { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import type { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
-import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import type { LocalAttachmentRef, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { SystemOneResumeState } from './system-one-resume.types';
 
 export type StartConversationGenerationInput = {
   conversationId?: UUID;
@@ -28,8 +26,6 @@ export type StartConversationGenerationInput = {
   requestStartedAt?: number;
   lifecycleTrigger?: 'conversation' | 'child' | 'manual' | 'schedule';
   parentRunId?: string;
-  systemOneResume?: SystemOneResumeState;
-  decisionGraphSnapshot?: DecisionGraphV1;
   hookActionPath?: string[];
   /** Internal Hook execution only: borrow the conversation engine, never its tools or prompt. */
   compressionSourceAgentId?: UUID;

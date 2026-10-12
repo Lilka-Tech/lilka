@@ -96,7 +96,7 @@ function createAgent(overrides: Record<string, any> = {}) {
     acpCommand: 'fake-acp-agent',
     acpArgs: null,
     acpEnv: null,
-    skillUseMode: AgentCapabilityMode.DIRECT,
+    skillUseMode: AgentCapabilityMode.DISCOVERY,
     injectSkillMarkdown: true,
     toolCallPermissions: [],
     ...overrides,
@@ -439,7 +439,7 @@ describe('AcpStreamAdapter', () => {
       customToolRuntime: { definition: () => null },
     });
     const agent = createAgent({
-      toolUseMode: AgentCapabilityMode.DIRECT,
+      toolUseMode: AgentCapabilityMode.DISCOVERY,
       toolCallPermissions: [
         {
           kind: ToolCallPermissionKind.TOOL,
@@ -472,7 +472,7 @@ describe('AcpStreamAdapter', () => {
     const context = snapshot.modelInput.instructionContexts.find((block: any) => block.source === 'lilka:execution').content;
     expect(context).not.toContain('unavailable_tool');
     expect(context).not.toContain('foreign_tool');
-    expect(context).toContain('Tools (direct): none');
+    expect(context).toContain('Tools (discovery): available through discovery; no resources loaded yet');
   });
 
   it('keeps the scoped Guide bridge when acpToolStrategy is native', async () => {
@@ -566,8 +566,8 @@ describe('AcpStreamAdapter', () => {
         projectId: 'project-a',
       }),
     );
-    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('Tools (direct): deploy_local');
-    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('MCP servers (direct): lilka-workspace');
+    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('Tools (discovery): deploy_local');
+    expect(received.find((message) => message.method === 'session/prompt').params.prompt[0].text).toContain('MCP servers (discovery): lilka-workspace');
 
     const sessionRequest = received.find((message) => message.method === 'session/new');
     expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(true);
@@ -950,6 +950,7 @@ describe('AcpStreamAdapter', () => {
     expect(text).not.toContain('DO NOT INJECT ACP SUPPORT FILE');
     expect(text).toContain('<messages>');
     expect(text).toContain('The deployment uses blue-green releases.');
+    expect(text).toContain('Skills (discovery): Deploy');
     expect(text).toContain('## Deploy');
     expect(text.indexOf('Be extremely concise.')).toBeLessThan(text.indexOf('<messages>'));
     expect(contextSnapshot?.modelInput.systemPrompt).toBe('Be extremely concise.');
@@ -992,7 +993,7 @@ describe('AcpStreamAdapter', () => {
     });
   });
 
-  it('does not inject attached skill content when the ACP agent uses discovery mode', async () => {
+  it('does not inject SKILL.md bodies when injectSkillMarkdown is off', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const adapter = new AcpStreamAdapter(
       createProcessManager(process),
@@ -1004,7 +1005,7 @@ describe('AcpStreamAdapter', () => {
       new StreamIdlePauseTracker(),
       createPinoLoggerMock() as any,
     );
-    const agent = createAgent({ skillUseMode: AgentCapabilityMode.DISCOVERY });
+    const agent = createAgent({ injectSkillMarkdown: false });
     const skills = [
       {
         id: 'skill-1',

@@ -33,7 +33,8 @@ describe('simple worktree UI contract', () => {
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('permanentExplorerTab');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('ReviewTerminalPanel');
     expect(reviewWorkspace).not.toContain('>Alterações não comitadas<');
-    expect(reviewWorkspace).toContain('repositories.length > 1');
+    expect(reviewWorkspace).not.toContain('WorkspaceChangesBar');
+    expect(titlebar).not.toContain('WorkspaceChangesBar');
     expect(taskDetail).not.toContain('ChangesPanel');
     expect(taskDetail).not.toContain('Alterações não comitadas');
     expect(chat).toContain("kind: 'review-comment'");
@@ -51,7 +52,7 @@ describe('simple worktree UI contract', () => {
     expect(work).toContain('filesVisible ?');
     expect(work).toContain('<WorkspaceFilesPanel');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('<ReviewPanelViewToggle');
-    expect(work).toContain('showChangesOption={!isHomeProject}');
+    expect(work).toContain('showChangesOption={hasGitRepositories && !isHomeProject}');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('resolveCodeExplorerRoot');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('resolveCodeExplorerRoot');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('hideExplorerTab');
@@ -60,8 +61,16 @@ describe('simple worktree UI contract', () => {
     expect(reviewToggle).toContain('onNavigateToFilesRoot');
     expect(reviewToggle).not.toContain('filesSlotWrapStyle');
     expect(reviewToggle).toContain("'subagents'");
-    expect(reviewToggle).toContain('name="Agents"');
+    expect(reviewToggle).toContain("'browser'");
+    expect(reviewToggle).toContain('icon="Agents"');
+    expect(reviewToggle).toContain('icon="Web"');
+    expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('WorkBrowserPanel');
+    expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('WorkBrowserPanel');
     expect(reviewToggle).toContain('expandToFill');
+    expect(reviewToggle).toContain('setTerminalHostEl');
+    expect(reviewToggle).not.toContain('setChangesHostEl');
+    expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain("auxiliaryView === 'files' ? 'files' : null");
+    expect(read('src/client/lilka/features/projects/views/ProjectWorkPage.tsx')).toContain('hasGitRepositories');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('borderTop');
   });
 

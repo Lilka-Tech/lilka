@@ -44,19 +44,61 @@ function createFakeConnection(discovery: AcpDiscoveryResult): AcpLiveConnection 
 }
 
 describe('AcpWarmSessionService', () => {
-  it('does not expose a configurable warm ACP session for Lilka Free', async () => {
+  it('warms Lilka Free with automatic options and refuses manual configuration', async () => {
+    const discovery = { ok: true, configOptions: [], modes: null, availableCommands: [] };
     const openConnection = mock(async () => ({}));
     const service = new AcpWarmSessionService(
-      { openConnection } as never,
-      { queryAgentById: async () => ({ lilkaFreeRouting: true }) } as never,
-      {} as never,
-      {} as never,
+      { openConnection, closeConnection: async () => {}, toDiscoveryResult: () => discovery } as never,
+      { queryAgentById: async () => ({ id: agentId, lilkaFreeRouting: true, acpProvider: { id: 'free', command: 'free' } }) } as never,
+      { resolve: async () => ({ skills: [] }) } as never,
+      { getOwnerSelection: async () => null } as never,
       createPinoLoggerMock() as never,
       { assertAgentPrewarm: async () => {} } as never,
     );
     try {
-      await expect(service.ensure({ projectId, conversationId, agentId })).rejects.toThrow('configurações automáticas');
-      expect(openConnection).not.toHaveBeenCalled();
+      const warm = await service.ensure({ projectId, conversationId, agentId });
+      expect(warm.ok).toBe(true);
+      expect(openConnection).toHaveBeenCalledTimes(1);
+      await expect(service.applyConfigOption(warm.warmSessionId, { optionId: 'model', value: 'paid', kind: 'config' })).rejects.toThrow(
+        'configurações automáticas',
+      );
+    } finally {
+      service.onModuleDestroy();
+    }
+  });
+
+  it('reuses the correct standby ACP after a model and an ACP failure, and releases the whole group', async () => {
+    const discovery = { ok: true, configOptions: [], modes: null, availableCommands: [] };
+    const agent = {
+      id: agentId,
+      resolvedExecutionSequence: [
+        { type: 'model', id: 'model', entity: { id: 'model' } },
+        ...['a', 'b', 'c'].map((id) => ({ type: 'acp', id, entity: { id, command: id } })),
+      ],
+    };
+    const openConnection = mock(async (params: any) => ({ command: params.acpCommand }));
+    const closeConnection = mock(async () => {});
+    const service = new AcpWarmSessionService(
+      { openConnection, closeConnection, toDiscoveryResult: () => discovery } as never,
+      { queryAgentById: async () => agent } as never,
+      { resolve: async () => ({ skills: [] }) } as never,
+      { getOwnerSelection: async () => null } as never,
+      createPinoLoggerMock() as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
+    );
+    try {
+      const scope = { projectId, conversationId, agentId };
+      const warm = await service.ensure(scope);
+      expect(await service.acquireProvider(warm.warmSessionId, 'model', scope)).toBeUndefined();
+      const primary = await service.acquireProvider(warm.warmSessionId, 'a', scope);
+      service.invalidate(primary!.warmSessionId, 'quota');
+      const standby = await service.acquireProvider(warm.warmSessionId, 'b', scope);
+      expect(standby?.connection).toEqual({ command: 'b' });
+      expect(openConnection).toHaveBeenCalledTimes(2);
+      service.releaseAcquire(standby!.warmSessionId);
+      await service.release(warm.warmSessionId);
+      expect(closeConnection).toHaveBeenCalledTimes(2);
+      expect(service.heartbeat(standby!.warmSessionId)).toBe(false);
     } finally {
       service.onModuleDestroy();
     }

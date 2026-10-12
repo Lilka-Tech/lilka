@@ -109,7 +109,19 @@ describe('appearance backgrounds client contract', () => {
     expect(result.definition.effect).toBe('orb');
   });
 
-  it('migrates and activates a legacy custom preset only after it is persisted', async () => {
+  it('migrates legacy local presets to the default builtin background', async () => {
+    const dotsDefinition = {
+      manifestVersion: '1.0' as const,
+      effect: 'dots' as const,
+      kind: 'static' as const,
+      renderer: 'css' as const,
+      colors: ['var(--lk-accent)'],
+      opacity: 0.16,
+      scale: 18,
+      intensity: 0.5,
+      speed: 0,
+      reactive: false,
+    };
     const storage = installFakeStorage();
     storage.setItem(
       BACKGROUNDS_STORAGE_KEY,
@@ -119,31 +131,35 @@ describe('appearance backgrounds client contract', () => {
     let activated = '';
 
     expect(
-      await migrateLegacyBackgrounds(
-        [],
-        async () => ({ id: 'persisted-id' }),
-        async (id) => {
-          activated = id;
-        },
-      ),
+      await migrateLegacyBackgrounds([{ id: 'meu-passado', name: 'O meu passado', description: null, definition: dotsDefinition, isBuiltin: true, isActive: true }], async (id) => {
+        activated = id;
+      }),
     ).toBe(true);
-    expect(activated).toBe('persisted-id');
+    expect(activated).toBe('meu-passado');
     expect(storage.getItem(BACKGROUNDS_MIGRATION_KEY)).toBe('true');
     expect(storage.getItem(BACKGROUNDS_STORAGE_KEY)).toBeNull();
   });
 
-  it('retains legacy data when persistence fails so the migration can retry', async () => {
+  it('retains legacy data when activation fails so the migration can retry', async () => {
     const storage = installFakeStorage();
     storage.setItem(BACKGROUNDS_STORAGE_KEY, JSON.stringify([{ id: 'legacy-custom', name: 'Legacy', pattern: 'grid' }]));
+    const dotsDefinition = {
+      manifestVersion: '1.0' as const,
+      effect: 'dots' as const,
+      kind: 'static' as const,
+      renderer: 'css' as const,
+      colors: ['var(--lk-accent)'],
+      opacity: 0.16,
+      scale: 18,
+      intensity: 0.5,
+      speed: 0,
+      reactive: false,
+    };
 
     expect(
-      migrateLegacyBackgrounds(
-        [],
-        async () => {
-          throw new Error('offline');
-        },
-        async () => {},
-      ),
+      migrateLegacyBackgrounds([{ id: 'meu-passado', name: 'O meu passado', description: null, definition: dotsDefinition, isBuiltin: true, isActive: true }], async () => {
+        throw new Error('offline');
+      }),
     ).rejects.toThrow('Could not migrate local backgrounds');
     expect(storage.getItem(BACKGROUNDS_STORAGE_KEY)).not.toBeNull();
     expect(storage.getItem(BACKGROUNDS_MIGRATION_KEY)).toBeNull();

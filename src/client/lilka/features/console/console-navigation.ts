@@ -16,7 +16,6 @@ export type ConsoleSectionId =
   | 'computer-use'
   | 'transcription'
   | 'execution'
-  | 'secrets'
   | 'updates';
 
 export interface ConsoleSectionDefinition {
@@ -70,7 +69,6 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
       { id: 'computer-use', label: 'Computer Use', icon: 'Lock', owner: 'device' },
       { id: 'transcription', label: uiText('console.transcription.cd57aa'), icon: 'Mic', owner: 'device' },
       { id: 'execution', label: uiText('console.execution.52a6ac'), icon: 'Activity', owner: 'device' },
-      { id: 'secrets', label: uiText('console.secrets.7b4c21'), icon: 'Lock', owner: 'runtime' },
       { id: 'updates', label: uiText('console.updates.cfeb11'), icon: 'Download', owner: 'device' },
     ],
   },
@@ -126,5 +124,6 @@ export function retiredConsoleDestination(path: string): string {
   if (/^\/console\/intelligence\/memor(?:y|ies)(?:[/?#]|$)/.test(path)) return personalSettingsPath('memory');
   if (/^\/console\/intelligence\/behaviors(?:[/?#]|$)/.test(path)) return '/projects';
   if (/^\/console\/capabilities\/skills(?:[/?#]|$)/.test(path)) return consolePath('intelligence', 'catalog');
+  if (/^\/console\/system\/secrets(?:[/?#]|$)/.test(path)) return '/projects';
   return path;
 }

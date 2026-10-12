@@ -7,9 +7,10 @@ import Ajv from 'ajv';
 import type { JSONSchema7 } from 'json-schema';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
-import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
+import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
@@ -19,7 +20,6 @@ import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/s
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -202,7 +202,7 @@ export class AiAdapter implements AiContract {
     };
     const compressionEnabled = false;
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
-    const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId);
+    const toolAfterPlan = EMPTY_TOOL_AFTER_PLAN;
     const customToolResolutions = new Map<string, CustomToolResolution>();
     // Advisor tools are synthetic and stream-intercepted. Derive the tool-name -> advisor binding
     // once so the tool set exposes them and the interception layer can resolve the fixed advisor.
@@ -219,9 +219,9 @@ export class AiAdapter implements AiContract {
               supportsStructuredToolResults: models[0]?.supportsTools ?? false,
             },
             onCustomToolResolution: (resolution) => customToolResolutions.set(resolution.ref ?? resolution.reasonCode, resolution),
-            toolUseMode: agent.toolUseMode,
-            skillUseMode: agent.skillUseMode,
-            mcpUseMode: agent.mcpUseMode,
+            toolUseMode: resolveAgentCapabilityMode(agent.toolUseMode),
+            skillUseMode: resolveAgentCapabilityMode(agent.skillUseMode),
+            mcpUseMode: resolveAgentCapabilityMode(agent.mcpUseMode),
             toolExecutionMode: agent.toolExecutionMode ?? ToolExecutionMode.SYNC,
             workspaceCwd: params.context?.currentPath,
             skillRefs: this.getSkillRefs(capabilities.skills),
@@ -277,11 +277,11 @@ export class AiAdapter implements AiContract {
         hasWorkspace: Boolean(params.context?.currentPath),
         workspacePath: params.context?.currentPath,
         toolNames: Object.keys(preBuiltTools),
-        toolMode: Object.keys(preBuiltTools).length ? (agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? 'progressive' : 'direct') : 'none',
+        toolMode: Object.keys(preBuiltTools).length ? 'progressive' : 'none',
         skillNames: this.getAttachedSkills(resolvedCapabilities.skills).map((skill) => skill.name),
-        skillMode: resolvedCapabilities.skills.length ? agent.skillUseMode : 'none',
+        skillMode: resolvedCapabilities.skills.length ? 'progressive' : 'none',
         mcpNames: resolvedCapabilities.toolPermissions.filter((permission) => permission.mcp).map((permission) => permission.mcp?.name ?? ''),
-        mcpMode: resolvedCapabilities.toolPermissions.some((permission) => permission.mcp) ? agent.mcpUseMode : 'none',
+        mcpMode: resolvedCapabilities.toolPermissions.some((permission) => permission.mcp) ? 'progressive' : 'none',
         hasKnowledge: Boolean(params.knowledgeContext?.trim()),
         hasUserMemory: Boolean(params.memoryContext?.userMemory),
         hasProjectMemory: Boolean(params.memoryContext?.projectMemory),
@@ -778,13 +778,12 @@ export class AiAdapter implements AiContract {
     ]
       .filter(Boolean)
       .join('\n\n');
-    const skillBlocks: InstructionBlock[] =
-      agent.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false, taskText })
-        : [];
     const instructionBlocks: InstructionBlock[] = [
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
-      ...skillBlocks,
+      ...buildDirectSkillInstructionBlocks(this.getAttachedSkills(resolvedCapabilities.skills), {
+        includeSkillMarkdown: agent.injectSkillMarkdown ?? true,
+        taskText: taskText ?? '',
+      }),
       ...memoryInstructionBlocks(memoryContext),
       ...(() => {
         const block = projectInstructionsInstructionBlock(sessionContext ?? '');

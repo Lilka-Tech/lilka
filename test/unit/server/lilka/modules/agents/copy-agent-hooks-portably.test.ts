@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { AgentRuntimeInspector } from '@/server/lilka/agents/application/services/agent-runtime-inspection.service';
 import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
 import { HookActionEntity, HookConfigurationRepository, HookDefinitionEntity, HookReactionDispatchEntity } from '@/server/lilka/hooks/domain';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
 
 describe('copy Agent Hooks portably', () => {
   let db: DataSource;
@@ -68,7 +68,7 @@ describe('copy Agent Hooks portably', () => {
 
   it('copies only Agent-owned Hooks and reports omitted scopes', async () => {
     await createHook('agent', sourceId, [
-      action({ id: randomUUID(), kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} }),
+      action({ id: randomUUID(), kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'memory-extraction' }, config: { scope: 'project' } }),
     ]);
     await createHook('project', sourceProjectId, []);
     await createHook('user', randomUUID(), []);
@@ -149,11 +149,11 @@ describe('copy Agent Hooks portably', () => {
     const firstId = randomUUID();
     const secondId = randomUUID();
     await createHook('agent', sourceId, [
-      action({ id: firstId, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} }, 0, {
+      action({ id: firstId, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'memory-extraction' }, config: { scope: 'project' } }, 0, {
         kind: 'fallback',
         actionId: secondId,
       }),
-      action({ id: secondId, kind: 'transform', enabled: true, order: 1, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} }, 1),
+      action({ id: secondId, kind: 'transform', enabled: true, order: 1, condition: null, transform: { type: 'transform', id: 'memory-extraction' }, config: { scope: 'user' } }, 1),
     ]);
     await copyHooks(useCase());
     const copied = (await hooks.listForOwner('agent', targetId))[0]!.actions;
@@ -165,7 +165,7 @@ describe('copy Agent Hooks portably', () => {
   it('leaves no source Agent, Hook, or Action IDs in the copied graph', async () => {
     const actionId = randomUUID();
     const definition = await createHook('agent', sourceId, [
-      action({ id: actionId, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} }),
+      action({ id: actionId, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'memory-extraction' }, config: { scope: 'project' } }),
     ]);
     await copyHooks(useCase());
     const serialized = JSON.stringify(await hooks.listForOwner('agent', targetId));
@@ -208,7 +208,7 @@ it('preserves configured default responses when copying an Agent to another proj
 it('keeps portable graph questions and flags a missing destination Tool before execution (CSOL-24)', async () => {
   const sourceId = randomUUID();
   const targetProjectId = randomUUID();
-  const graph = createSystemOneGraphPreset();
+  const graph = emptyDecisionGraphFallback();
   graph.nodes.push({ id: 'remember', kind: 'tool', toolId: 'memory_write', argumentSource: 'fixed', arguments: {} });
   const model = { id: 'model-1', name: 'Jev', interactionKind: 'choice', outputModalities: ['decision:choice'] };
   const source = {

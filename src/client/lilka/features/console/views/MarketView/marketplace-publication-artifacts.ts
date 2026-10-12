@@ -1,5 +1,4 @@
 import { t as uiText } from '@/client/lilka/i18n';
-import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 
 type SkillFile = { path: string; content: string };
 type ScriptListing = { name: string; description?: string; args?: Record<string, string> };
@@ -52,13 +51,7 @@ export function buildSkillPublicationContent(sourceFiles: SkillFile[], version: 
   return { files, scripts: listings };
 }
 
-/**
- * Portable publication: credentials, local IDs and runtime state never leave this boundary.
- *
- * Decision Card v2 (Phase E) — the shared agent carries its embedded `agent.decisionGraph`
- * directly. The Workshop Engine was removed in Phase D, so a publication no longer fetches or
- * serializes any `decisionEngine` metadata; the single-Decision graph IS the source of truth.
- */
+/** Portable publication: credentials, local IDs and runtime state never leave this boundary. */
 export function buildAgentPublication(agent: Record<string, unknown>, tools: Array<Record<string, unknown>>) {
   const permissions = (agent.toolCallPermissions ?? []) as Array<Record<string, unknown>>;
   if (permissions.some((permission) => permission.kind !== 'tool')) throw new Error(uiText('marketplace.publication.unsupportedDependencies'));
@@ -67,11 +60,6 @@ export function buildAgentPublication(agent: Record<string, unknown>, tools: Arr
     if (!tool || typeof tool.name !== 'string') throw new Error(uiText('marketplace.publication.missingTool'));
     return tool.name;
   });
-  const decisionGraph = agent.decisionGraph == null ? null : DecisionGraphV1Schema.parse(agent.decisionGraph);
-  const model = agent.model as { interactionKind?: string } | null | undefined;
-  if (decisionGraph && model && model.interactionKind !== 'choice') {
-    throw new Error('Selecione um modelo System 1 para este Agent antes de publicar seu fluxo de decisão.');
-  }
   return {
     name: String(agent.name ?? ''),
     description: String(agent.description ?? ''),
@@ -81,8 +69,7 @@ export function buildAgentPublication(agent: Record<string, unknown>, tools: Arr
     presencePenalty: agent.presencePenalty ?? null,
     frequencyPenalty: agent.frequencyPenalty ?? null,
     toolRefs,
-    ...(decisionGraph ? { decisionGraph } : {}),
-    modelPolicy: { requirements: { supportsTools: toolRefs.length > 0, ...(decisionGraph ? { interactionKind: 'choice' } : {}) } },
+    modelPolicy: { requirements: { supportsTools: toolRefs.length > 0 } },
   };
 }
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -20,9 +19,9 @@ function createUseCase() {
     name: 'Projeto agent',
     description: 'Escopo do projeto',
     type: AgentType.INTERNAL,
-    toolUseMode: AgentCapabilityMode.DIRECT,
-    skillUseMode: AgentCapabilityMode.DIRECT,
-    mcpUseMode: AgentCapabilityMode.DIRECT,
+    toolUseMode: AgentCapabilityMode.DISCOVERY,
+    skillUseMode: AgentCapabilityMode.DISCOVERY,
+    mcpUseMode: AgentCapabilityMode.DISCOVERY,
     toolCallPermissions: [{ mcpId: permittedMcpId }, { skillId: permittedSkillId }, { toolId: '00000000-0000-4000-8000-000000000099' }],
   };
   const mcp = (id: string, originProjectId: string | null = null) => ({
@@ -102,13 +101,12 @@ function createUseCase() {
 }
 
 describe('BuildProjectSnapshotUseCase capability closure', () => {
-  it('exports the Agent-owned System 1 flow with the project snapshot', async () => {
+  it('does not export a legacy decision graph on project snapshots', async () => {
     const useCase = createUseCase();
     const agent = (await useCase.agentRepository.findAgentsByIds())[0];
     agent.toolCallPermissions = [];
-    agent.decisionGraph = createSystemOneGraphPreset();
     const snapshot = await useCase.execute(projectId);
-    expect(snapshot.harness.agents[0].decisionGraph).toEqual(agent.decisionGraph);
+    expect(snapshot.harness.agents[0].decisionGraph).toBeNull();
   });
   it('fails automatic sharing before silently dropping a local custom-tool permission', async () => {
     for (const permission of [

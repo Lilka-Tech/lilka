@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { decisionQuestionKindsFor } from '@/server/lilka/models/domain/services/decision-question-kinds';
 import type { RuntimeInspectionPort } from '@/server/shared/modules/runtime/runtime-inspection.port';
-import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 
 const EngineInspectionSchema = z.object({
   kind: z.enum(['model', 'acp']),
@@ -45,12 +43,6 @@ const OperationInspectionSchema = z.object({
 
 export const RuntimeInspectionSchema = z.object({
   controller: z.literal('generative'),
-  actionSurface: ActionSurfaceConfigSchema.extend({
-    discovery: z.literal('required'),
-    decision: z.literal('choice'),
-    generation: z.enum(['unavailable', 'after_choice', 'delegated_after_choice']),
-    generationModelId: z.string().nullable(),
-  }),
   effectivePolicyHash: z.string(),
   capabilitySetHash: z.string().nullable(),
   capabilitySetHashStatus: z.enum(['runtime_snapshot_required', 'available']),
@@ -73,15 +65,6 @@ export const RuntimeInspectionSchema = z.object({
       message: z.string(),
     }),
   ),
-  decisionGraph: z
-    .object({
-      version: z.number().int(),
-      revision: z.number().int(),
-      questions: z.array(z.object({ id: z.string(), kind: z.enum(['choice', 'noul', 'score']), prompt: z.string(), enabled: z.boolean(), order: z.number() })),
-      routes: z.array(z.object({ id: z.string(), from: z.string(), port: z.string(), to: z.string(), priority: z.number(), enabled: z.boolean() })),
-      diagnostics: z.array(z.object({ code: z.string(), message: z.string() })),
-    })
-    .nullable(),
 });
 
 type InspectionInput = {
@@ -129,21 +112,19 @@ export class AgentRuntimeInspector {
         ...(permission.advisorAgent?.name ? [`advisor:${permission.advisorAgent.name}`] : []),
       ])
       .sort();
-    const graphInfo = inspectGraph(input.agent, allowedTools);
-    const defaults = (input.agent.decisionGraph?.defaultResponses ?? input.agent.defaultResponses ?? []).map((response: { id: string; label: string }) => ({
+    const defaults = (input.agent.defaultResponses ?? []).map((response: { id: string; label: string }) => ({
       id: response.id,
       label: response.label,
     }));
-    const operations = engines.map((engine: any, index: number) => inspectEngineOperation(engine, index, engines.length, allowedTools, defaults, graphInfo));
+    const operations = engines.map((engine: any, index: number) => inspectEngineOperation(engine, index, engines.length, allowedTools, defaults));
+    if (engines.some((engine: any) => engine.interactionKind === 'choice')) {
+      diagnostics.push({
+        code: 'system_one_removed',
+        message: 'Choice/System 1 engines were removed; replace them with a generative model in the execution sequence.',
+      });
+    }
     return RuntimeInspectionSchema.parse({
       controller: 'generative',
-      actionSurface: {
-        ...ActionSurfaceConfigSchema.parse(input.agent.actionSurface ?? { providerTimeoutMs: 10_000 }),
-        discovery: 'required',
-        decision: 'choice',
-        generation: primary?.interactionKind === 'choice' ? (input.agent.generationModel ? 'delegated_after_choice' : 'unavailable') : 'after_choice',
-        generationModelId: input.agent.generationModelId ?? null,
-      },
       effectivePolicyHash: effectivePlanHash,
       capabilitySetHash:
         runtimeFacts?.capabilitySetHash ??
@@ -163,7 +144,6 @@ export class AgentRuntimeInspector {
       toolRoutingEngine: primary ? { kind: primary.kind, ref: primary.ref } : { kind: 'none', ref: null },
       operations,
       compatibilityDiagnostics: diagnostics,
-      decisionGraph: graphInfo.inspection,
     });
   }
 }
@@ -178,86 +158,31 @@ function hash(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
-type GraphInspection = z.infer<typeof RuntimeInspectionSchema>['decisionGraph'];
-type GraphInfo = { inspection: GraphInspection; maxSteps?: number; diagnostics: Array<{ code: string; message: string }> };
-
-function inspectGraph(agent: any, allowedTools: string[]): GraphInfo {
-  const graph = agent.decisionGraph ?? null;
-  if (!graph) return { inspection: null, diagnostics: [] };
-  // Decision Card v2 — the single-Decision authoring model nests its typed questions inside the
-  // `decision` node, so surface those alongside any dormant top-level question nodes. Nested
-  // questions inherit the parent decision's enabled/order for the read-only inspection view.
-  const topLevelQuestions = graph.nodes
-    .filter((node: any) => ['choice', 'noul', 'score'].includes(node.kind))
-    .map((node: any) => ({ id: node.id, kind: node.kind, prompt: node.prompt, enabled: node.enabled, order: node.order }));
-  const decisionQuestions = graph.nodes
-    .filter((node: any) => node.kind === 'decision')
-    .flatMap((node: any) =>
-      (node.questions ?? []).map((question: any) => ({
-        id: question.id,
-        kind: question.kind,
-        prompt: question.prompt,
-        enabled: node.enabled ?? true,
-        order: node.order ?? 0,
-      })),
-    );
-  const questions = [...topLevelQuestions, ...decisionQuestions];
-  const selectedModel = (agent.resolvedExecutionSequence ?? []).find(
-    (entry: any) => entry.type === 'model' && entry.entity?.interactionKind === 'choice',
-  )?.entity;
-  const diagnostics = graphDiagnostics(graph.nodes, questions, selectedModel, allowedTools);
-  return {
-    maxSteps: graph.maxSteps,
-    diagnostics,
-    inspection: {
-      version: graph.version,
-      revision: graph.revision,
-      questions,
-      routes: graph.edges.map((edge: any) => ({ id: edge.id, from: edge.from, port: edge.port, to: edge.to, priority: edge.priority, enabled: edge.enabled })),
-      diagnostics,
-    },
-  };
-}
-
-function graphDiagnostics(nodes: any[], questions: any[], selectedModel: any, allowedTools: string[]): Array<{ code: string; message: string }> {
-  const supported = selectedModel ? decisionQuestionKindsFor(selectedModel) : [];
-  const diagnostics = questions
-    .filter((node: any) => node.enabled && !supported.includes(node.kind))
-    .map((node: any) => ({ code: 'unsupported_question_kind', message: `${node.id}: ${node.kind} is unsupported by the selected Engine` }));
-  if (!selectedModel && questions.some((node: any) => node.enabled)) {
-    diagnostics.unshift({ code: 'unavailable_engine_reference', message: 'System 1 Engine is unavailable for this graph' });
-  }
-  for (const node of nodes) {
-    if (node.kind !== 'tool' || node.selectedCandidate) continue;
-    if (!allowedTools.includes(node.toolId)) {
-      diagnostics.push({ code: 'unavailable_tool_reference', message: `${node.id}: Tool ${node.toolId} is unavailable in this Agent` });
-    }
-  }
-  return diagnostics;
-}
-
-function choiceContract(allowedTools: string[], defaults: Array<{ id: string; label: string }>, graphInfo: GraphInfo) {
-  if (graphInfo.inspection) return { providerNeutral: { questions: graphInfo.inspection.questions.map(({ id, kind, prompt }) => ({ id, kind, prompt })) } };
-  return {
-    providerNeutral: {
-      question: 'next_action',
-      actions: allowedTools,
-      defaults,
-      terminal: ['send_tool_result', 'send_default_response', 'ask_user', 'blocked'],
-    },
-    wire: { endpoint: '/v1/systemone', questionKind: 'choice', state: 'trusted Agent instructions plus separate user and Tool observations' },
-    normalization: { accepted: 'offered choice ID only' },
-  };
-}
-
 function inspectEngineOperation(
   engine: z.infer<typeof EngineInspectionSchema>,
   index: number,
   total: number,
   allowedTools: string[],
   defaults: Array<{ id: string; label: string }>,
-  graphInfo: GraphInfo,
 ) {
+  if (engine.interactionKind === 'choice') {
+    return {
+      operation: `engine:${index + 1}`,
+      controller: 'generative' as const,
+      engine,
+      fallbackOn: index < total - 1 ? ['provider_error', 'unsupported_capability'] : [],
+      onUnsupported: index < total - 1 ? ('skip' as const) : ('error' as const),
+      source: 'agent' as const,
+      limits: { timeoutMs: null, maxRetries: null, minConfidence: null },
+      questionKind: 'choice' as const,
+      capabilityScope: { allowed: allowedTools, denied: [], dynamicCatalog: true as const },
+      argumentCoverage: { status: 'dynamic' as const, sources: ['tool_observation', 'validated_user_input'] },
+      contractStatus: 'unavailable' as const,
+      contractReason: 'system_one_engine_removed',
+      status: 'unavailable' as const,
+      diagnostics: [{ code: 'system_one_removed', message: 'Choice/System 1 engine is no longer supported.' }],
+    };
+  }
   return {
     operation: `engine:${index + 1}`,
     controller: 'generative' as const,
@@ -266,27 +191,8 @@ function inspectEngineOperation(
     onUnsupported: index < total - 1 ? ('skip' as const) : ('error' as const),
     source: 'agent' as const,
     limits: { timeoutMs: null, maxRetries: null, minConfidence: null },
-    ...(engine.interactionKind === 'choice' ? choiceOperationFields(allowedTools, defaults, graphInfo) : genericOperationFields(engine.capabilities)),
-  };
-}
-
-function choiceOperationFields(allowedTools: string[], defaults: Array<{ id: string; label: string }>, graphInfo: GraphInfo) {
-  return {
-    questionKind: 'choice' as const,
-    capabilityScope: { allowed: allowedTools, denied: [], dynamicCatalog: true as const },
-    argumentCoverage: { status: 'dynamic' as const, sources: ['tool_observation', 'validated_user_input'] },
-    contractStatus: 'available' as const,
-    contract: choiceContract(allowedTools, defaults, graphInfo),
-    executionLimits: { maxSteps: graphInfo.maxSteps ?? 12, inputCheckpoint: true },
-    status: graphInfo.diagnostics.length ? ('incompatible' as const) : ('compatible' as const),
-    diagnostics: graphInfo.diagnostics,
-  };
-}
-
-function genericOperationFields(capabilities: string[]) {
-  return {
     questionKind: null,
-    capabilityScope: { allowed: capabilities, denied: [], dynamicCatalog: true as const },
+    capabilityScope: { allowed: engine.capabilities, denied: [], dynamicCatalog: true as const },
     argumentCoverage: { status: 'not_applicable' as const, sources: [] },
     contractStatus: 'not_applicable' as const,
     contractReason: 'engine_execution_uses_provider_contract',

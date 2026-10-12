@@ -12,7 +12,7 @@ describe('Lilka instruction context', () => {
       project: { name: 'Lilka', description: 'Local agent workspace' },
       hasWorkspace: true,
       toolNames: ['write_file', 'read_file', 'write_file'],
-      toolMode: 'direct',
+      toolMode: 'progressive',
       skillNames: [],
       skillMode: 'none',
       mcpNames: ['github'],
@@ -25,7 +25,7 @@ describe('Lilka instruction context', () => {
     expect(block.source).toBe('lilka:execution');
     expect(block.content).toContain('You are Builder running inside Lilka');
     expect(block.content).toContain('Active project name (exact): "Lilka". Project description: "Local agent workspace".');
-    expect(block.content).toContain('Tools (direct): read_file, write_file');
+    expect(block.content).toContain('Tools (discovery): read_file, write_file');
     expect(block.content).toContain('MCP servers (discovery): github');
     expect(block.content).not.toContain('/Users/');
   });

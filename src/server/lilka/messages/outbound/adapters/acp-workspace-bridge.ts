@@ -7,7 +7,6 @@ import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts
 import { type ToolDefinition, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
-import type { ActionSurfaceConfig, ActionSurfaceTraceEvent } from '@/server/shared/types/action-surface';
 import type { AttachedSkillMetadata, DomainToolSet } from '@/server/shared/types/message-generation.type';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpClientCapabilities } from './acp-types';
@@ -67,12 +66,10 @@ export class AcpWorkspaceBridge {
     surfaceOptions: {
       workspaceRoot?: string;
       objective?: string;
-      config?: Partial<ActionSurfaceConfig> | null;
       resolveTools?: (context: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null }) => Promise<DomainToolSet>;
       availableCount?: number;
       initialToolNames?: string[];
       attachedSkills?: AttachedSkillMetadata[];
-      onTrace?: (event: ActionSurfaceTraceEvent) => void | Promise<void>;
     } = {},
   ) {
     this.filteredTools = this.resolveFilteredTools();

@@ -262,7 +262,7 @@ export const InitializeHarnessResponseSchema = z.object({
  * - `cloneUrl` + `repositoryPath`: clone the remote into `repositoryPath` first,
  *   then link it.
  * - Passing neither (both null) clears the dedicated link and reverts to the
- *   embedded `.lilka` model.
+ *   embedded `.agents` layout.
  */
 export const SetHarnessRepositoryInputSchema = z.object({
   projectId: z.uuid(),

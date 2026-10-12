@@ -1,6 +1,6 @@
-import lilkaWordmark from '@brand/logo-wordmark.jpeg';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
@@ -24,6 +24,7 @@ import {
 } from '@/client/lilka/features/settings/settings-navigation';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
+import { glassSurfaceStyle } from '@/client/lilka/lib/glassSurface';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
@@ -42,6 +43,7 @@ const gridStyle: CSSProperties = {
 };
 
 const itemStyle: CSSProperties = {
+  ...glassSurfaceStyle('--lk-bg'),
   width: '100%',
   minHeight: 136,
   display: 'flex',
@@ -52,44 +54,11 @@ const itemStyle: CSSProperties = {
   padding: 14,
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
-  background: 'var(--lk-bg)',
   color: 'var(--lk-fg)',
   cursor: 'pointer',
   fontFamily: 'var(--lk-ff)',
   textAlign: 'left',
   transition: 'border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out',
-};
-
-const projectCardGearStyle: CSSProperties = {
-  position: 'absolute',
-  top: 10,
-  right: 10,
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: 26,
-  height: 26,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg)',
-  color: 'var(--lk-fg-3)',
-  cursor: 'pointer',
-  transition: 'background 120ms ease, color 120ms ease, border-color 120ms ease',
-};
-
-const headerBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 10,
-  padding: '16px 14px 12px',
-  flexShrink: 0,
-};
-
-const logoStyle: CSSProperties = {
-  height: 26,
-  width: 'auto',
-  objectFit: 'contain',
-  borderRadius: 6,
 };
 
 const layoutStyle: CSSProperties = {
@@ -101,12 +70,12 @@ const layoutStyle: CSSProperties = {
 };
 
 const sidebarStyle: CSSProperties = {
+  ...glassSurfaceStyle('--lk-bg'),
   width: 216,
   minWidth: 216,
   display: 'flex',
   flexDirection: 'column',
   borderRight: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
   flexShrink: 0,
   height: '100%',
   boxSizing: 'border-box',
@@ -147,12 +116,6 @@ const sidebarItemStyle: CSSProperties = {
   transition: 'background 120ms ease, color 120ms ease',
 };
 
-const sidebarItemAccentStyle: CSSProperties = {
-  ...sidebarItemStyle,
-  color: 'var(--lk-accent)',
-  fontWeight: 650,
-};
-
 const sidebarIconWrapStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
@@ -187,16 +150,14 @@ function SidebarItem({
   active,
   badge,
 }: {
-  icon: 'FolderPlus' | 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User';
+  icon: 'FolderOpen' | 'Search' | 'Bell' | 'Market' | 'Box' | 'User';
   label: string;
   onClick: () => void;
-  accent?: boolean;
   active?: boolean;
   badge?: boolean;
 }) {
   const [hovered, setHovered] = useState(false);
-  const base = accent ? sidebarItemAccentStyle : sidebarItemStyle;
-  const style = hovered || active ? { ...base, background: 'var(--lk-accent-soft)', color: 'var(--lk-accent)' } : base;
+  const style = hovered || active ? { ...sidebarItemStyle, background: 'var(--lk-accent-soft)', color: 'var(--lk-accent)' } : sidebarItemStyle;
   return (
     <button
       type="button"
@@ -216,13 +177,9 @@ function SidebarItem({
   );
 }
 
-function ProjectsSidebar({ view, onSelectView, onNewProject }: { view: ProjectsView; onSelectView: (view: ProjectsView) => void; onNewProject: () => void }) {
+function ProjectsSidebar({ view, onSelectView }: { view: ProjectsView; onSelectView: (view: ProjectsView) => void }) {
   return (
-    <aside className="lk-projects-sidebar" style={sidebarStyle} aria-label={uiText('components.projects.2ae76d')}>
-      <div style={headerBarStyle}>
-        <img src={lilkaWordmark} alt="Lilka" style={logoStyle} />
-      </div>
-
+    <aside className="lk-projects-sidebar lk-glass-surface" style={sidebarStyle} aria-label={uiText('components.projects.2ae76d')}>
       <nav style={sidebarNavStyle} aria-label={uiText('components.projects.2ae76d')}>
         <SidebarItem icon="FolderOpen" label={uiText('components.projects.2ae76d')} onClick={() => onSelectView('projects')} active={view === 'projects'} />
         <SidebarItem
@@ -237,7 +194,6 @@ function ProjectsSidebar({ view, onSelectView, onNewProject }: { view: ProjectsV
 
         <div style={sidebarBottomStyle}>
           <div style={sidebarDividerStyle} />
-          <SidebarItem icon="FolderPlus" label={uiText('chat.new.project.77aee6')} onClick={onNewProject} accent />
           <SidebarItem icon="User" label={uiText('settings.profile.d197d5')} onClick={() => onSelectView('settings')} active={view === 'settings'} />
         </div>
       </nav>
@@ -363,7 +319,7 @@ export function ProjectsListLayout() {
     <WorkspaceShell>
       <ContentShell breadcrumbs={[uiText('components.projects.2ae76d')]} hideHeader title={uiText('components.projects.2ae76d')} constrainWidth={false}>
         <div style={layoutStyle}>
-          <ProjectsSidebar view={view} onSelectView={selectView} onNewProject={() => setCreateOpen(true)} />
+          <ProjectsSidebar view={view} onSelectView={selectView} />
 
           <div style={contentAreaStyle}>
             {view === 'notifications' ? (
@@ -378,28 +334,49 @@ export function ProjectsListLayout() {
               <SettingsContent section={settingsSection} onSectionChange={selectSettingsSection} />
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '20px 24px', width: '100%', boxSizing: 'border-box' }}>
-                <label style={{ position: 'relative', width: 'min(360px, 100%)' }}>
-                  <span className="lk-sr-only">{uiText('chat.search.projects.6edafa')}</span>
-                  <Icon name="Search" size="sm" style={{ position: 'absolute', top: 8, left: 9, color: 'var(--lk-fg-3)' }} />
-                  <input
-                    ref={searchInputRef}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={uiText('projects.search.projects.63db2a')}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: 'min(360px, 100%)' }}>
+                  <label style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+                    <span className="lk-sr-only">{uiText('chat.search.projects.6edafa')}</span>
+                    <Icon name="Search" size="sm" style={{ position: 'absolute', top: 8, left: 9, color: 'var(--lk-fg-3)' }} />
+                    <input
+                      ref={searchInputRef}
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      placeholder={uiText('projects.search.projects.63db2a')}
+                      style={{
+                        ...glassSurfaceStyle('--lk-bg-2'),
+                        width: '100%',
+                        height: 32,
+                        boxSizing: 'border-box',
+                        padding: '0 10px 0 30px',
+                        border: '1px solid var(--lk-border)',
+                        borderRadius: 6,
+                        color: 'var(--lk-fg)',
+                        fontFamily: 'var(--lk-ff)',
+                        fontSize: 12,
+                      }}
+                    />
+                  </label>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    iconOnly
+                    aria-label={uiText('chat.new.project.77aee6')}
+                    title={uiText('chat.new.project.77aee6')}
+                    onClick={() => setCreateOpen(true)}
                     style={{
-                      width: '100%',
+                      ...glassSurfaceStyle('--lk-bg-2'),
+                      width: 32,
                       height: 32,
-                      boxSizing: 'border-box',
-                      padding: '0 10px 0 30px',
-                      border: '1px solid var(--lk-border)',
+                      minWidth: 32,
+                      minHeight: 32,
                       borderRadius: 6,
-                      background: 'var(--lk-bg)',
-                      color: 'var(--lk-fg)',
-                      fontFamily: 'var(--lk-ff)',
-                      fontSize: 12,
+                      boxShadow: 'none',
                     }}
-                  />
-                </label>
+                  >
+                    <Icon name="Plus" size="sm" />
+                  </Button>
+                </div>
 
                 {isLoading ? (
                   <InlineStatus icon="Refresh">{uiText('projects.loading.projects.3a7212')}</InlineStatus>
@@ -464,9 +441,10 @@ export function ProjectsListLayout() {
                               )}
                             </span>
                           </button>
-                          <button
-                            type="button"
-                            style={projectCardGearStyle}
+                          <Button
+                            variant="default"
+                            size="sm"
+                            iconOnly
                             aria-label={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
                             title={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
                             onClick={(event) => {
@@ -474,9 +452,22 @@ export function ProjectsListLayout() {
                               openHarness(project.id);
                             }}
                             onMouseEnter={() => prefetchProject(project.id)}
+                            style={{
+                              ...glassSurfaceStyle('--lk-bg-2'),
+                              position: 'absolute',
+                              top: 10,
+                              right: 10,
+                              width: 26,
+                              height: 26,
+                              minWidth: 26,
+                              minHeight: 26,
+                              borderRadius: 6,
+                              boxShadow: 'none',
+                              color: 'var(--lk-fg-3)',
+                            }}
                           >
                             <Icon name="Settings" size="sm" />
-                          </button>
+                          </Button>
                         </li>
                       );
                     })}

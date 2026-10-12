@@ -1,8 +1,8 @@
 {
   "aliases": {},
   "checkpoint": {
-    "reconciledAt": "2026-10-07T11:38:54.392Z",
-    "revision": 3
+    "reconciledAt": "2026-10-09T18:20:40.635Z",
+    "revision": 5
   },
   "extensions": {
     "lilka:configuration-conflicts": []
@@ -84,7 +84,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "a631da3e5304420cf3993651b1912da9da9e038c2173667bf87fb3147b72abd6",
+      "digest": "11b33e7bb6049118db6f999aba6861a6f13786b49dce4ccb0249d91e0ed7ef90",
       "extensions": {},
       "generation": 1,
       "id": "131a0fb7-3116-4aad-9b05-6a9add48fa99",
@@ -93,7 +93,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "80733cfa83110881cd5c7a429b97fbfb8f8ca76f5b5fa435d941724fa15ecd06",
+      "digest": "4216b4b0264f0a2093902431884d0f40a96059c5c34309b51b4389dea07ca144",
       "extensions": {},
       "generation": 1,
       "id": "330c2cfc-7a84-4dbf-a2cf-066c573e8e26",
@@ -102,7 +102,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "3f4aee2fb6011281552ef1cad96582bfbc4813d8a3e7e1c1c9adce7ff1883bdf",
+      "digest": "4197bfe3b352fc6bae2e072dda378dfa1a16aa50533eea323bd4d7434e306100",
       "extensions": {},
       "generation": 1,
       "id": "6449f45f-80e5-4e40-858a-31c718cf4d71",
@@ -111,7 +111,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "4ae101faeb4861ee9c50cf8ad5b21a222ceadef16372a5b35b2f38caad0533ee",
+      "digest": "227ec32ce0b9673af7799a15f15e46fda9818fca89d995fb6d97d410cad2adf6",
       "extensions": {},
       "generation": 1,
       "id": "ab38e97b-5755-4830-8266-b37cf6ceb34a",
@@ -120,7 +120,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "ba9d151109070bd2563184a5adc98302a568a31692e568f9ebaeb33a7f319220",
+      "digest": "62d2b83795b2bf3f52a2579772e873e08fde0d1dfc22be8d91a0fd8616fa8963",
       "extensions": {},
       "generation": 1,
       "id": "b283e9db-eb66-496e-82cb-0f4c9d40118b",
@@ -129,7 +129,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "a401927f1da50cabf99c7377e94dfc0dc82d0d06b56bd34293c9a58c9b7c3ee4",
+      "digest": "434a393164c8804f69fcdc570c00c7a17c7b6319a88140e487e3eaf330690346",
       "extensions": {},
       "generation": 1,
       "id": "c9c89026-73a0-44eb-9bb4-f46ce814455e",
@@ -138,7 +138,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "ce68ee22a378e12b09e8d70e786c6a0a898f398dee4596a6bf8862d42915b487",
+      "digest": "c8122418306d5d29128cf9f48680d9e70751030cd193837ca55b8860970454e1",
       "extensions": {},
       "generation": 1,
       "id": "cd9d6e5a-3274-4182-a7f3-8b5e8beaf664",
@@ -147,7 +147,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "76b2ae20cb50056c02f2764acc4f39e8a788401a02d57956bdb53ddd0785350f",
+      "digest": "8594f49f7cef21d74cfd4953b69646908f77106d1e1c1a432e03a1b3283f05bb",
       "extensions": {},
       "generation": 1,
       "id": "dc56a0c1-be63-4c82-8282-67a4b8a57d15",
@@ -156,7 +156,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "c8972d60eee924013b5d29c84953c93dd2820aff907bbf9bd4bf32a7a9a35fae",
+      "digest": "39b10ffc6eb390dda4152645e385a66894b1040c2dd5ebd16dde7a96a0487039",
       "extensions": {},
       "generation": 1,
       "id": "e2a3cd26-ac9b-49dd-bf27-375490cb22c9",
@@ -165,7 +165,7 @@
     },
     {
       "dbRevision": null,
-      "digest": "c7dfb3b6dbfbe85b1169c865621b0ab7aef6a2302ca819775bc431e1c43672f8",
+      "digest": "bb4d4e55833b3207928cb75776e3066954c55ed320d91fc081cb7286163c8a57",
       "extensions": {},
       "generation": 1,
       "id": "eedb4708-2245-4550-9af8-250bfc211704",

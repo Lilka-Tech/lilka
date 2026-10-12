@@ -4,6 +4,7 @@ import type { AcpDiscoveryResult } from '../contracts/acp-stream.port';
 export function lilkaFreeAcpOptions(discovery: Pick<AcpDiscoveryResult, 'configOptions' | 'modes'>): Record<string, string> {
   const result: Record<string, string> = {};
   const model = discovery.configOptions.find((option) => option.category === 'model' || option.id === 'model');
+  if (!model) throw new Error('Este ACP não confirma um modelo gratuito. Lilka Free tentará o próximo recurso.');
   if (model) {
     const options = model.options ?? [];
     const free =

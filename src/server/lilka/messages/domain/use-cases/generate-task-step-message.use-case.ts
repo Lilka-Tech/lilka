@@ -699,7 +699,7 @@ export class GenerateTaskStepMessageUseCase {
       }
 
       // Use the model that actually ran for cost calculation
-      const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, agent.generationModel, generation.providerMetadata);
+      const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, null, generation.providerMetadata);
       if (generation.usage && costModel) {
         const cost = LanguageModelUsageHelper.calculateCost({
           billingMode: costModel.provider?.billingMode,

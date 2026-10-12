@@ -41,7 +41,6 @@ it('preserves a prompt-only skill and rejects incomplete or unsafe packages', ()
 
 it('exports portable agent settings without local backend credentials, IDs, or runtime state', async () => {
   const { buildAgentPublication } = await import('@/client/lilka/features/console/views/MarketView/marketplace-publication-artifacts');
-  const { createSystemOneGraphPreset } = await import('@/server/lilka/messages/domain/services/system-one-graph-preset');
   const result = buildAgentPublication(
     {
       id: 'local-agent',
@@ -50,18 +49,14 @@ it('exports portable agent settings without local backend credentials, IDs, or r
       systemPrompt: 'Preserve my words.',
       acpEnv: 'SECRET=x',
       executionSequence: [{ id: 'local-backend' }],
-      decisionGraph: createSystemOneGraphPreset(),
       toolCallPermissions: [{ kind: 'tool', toolId: 'local-tool' }],
     },
     [{ id: 'local-tool', name: 'math' }],
   );
   expect(result.systemPrompt).toBe('Preserve my words.');
   expect(result.toolRefs).toEqual(['math']);
-  // Decision Card v2 (Phase E) — the publication carries the embedded single-Decision graph
-  // directly; the Workshop Engine was removed in Phase D, so no `decisionEngine` is attached.
-  expect(result.decisionGraph).toEqual(createSystemOneGraphPreset());
-  expect('decisionEngine' in result).toBe(false);
-  expect(result.modelPolicy.requirements.interactionKind).toBe('choice');
+  expect('decisionGraph' in result).toBe(false);
+  expect(result.modelPolicy.requirements).toEqual({ supportsTools: true });
   expect(JSON.stringify(result)).not.toMatch(/SECRET|local-agent|local-backend|local-tool/);
   expect(() => buildAgentPublication({ toolCallPermissions: [{ kind: 'mcp', mcpId: 'private' }] }, [])).toThrow();
   expect(() => buildAgentPublication({ toolCallPermissions: [{ kind: 'tool', toolId: 'gone' }] }, [])).toThrow();

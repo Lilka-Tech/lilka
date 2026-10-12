@@ -38,7 +38,7 @@ export class ProjectEntity {
   /**
    * Absolute path to a dedicated external Git repository that stores this
    * project's shared harness. When set, the harness lives at this path instead
-   * of `<localFolderPath>/.lilka`. The relationship is strictly 1:1 — a project
+   * of `<localFolderPath>/.agents`. The relationship is strictly 1:1 — a project
    * has at most one harness location, and a dedicated repository is used by at
    * most one project.
    */
@@ -91,10 +91,6 @@ export class ProjectEntity {
 
   @Column({ type: 'int', nullable: true })
   recordingsTtlDays?: number | null;
-
-  /** Filtra a saída de comandos shell com RTK antes de devolvê-la ao modelo. */
-  @Column({ default: false })
-  useRtk!: boolean;
 
   /** Injeta memory.md do projeto no contexto das conversas. */
   @Column({ default: true })

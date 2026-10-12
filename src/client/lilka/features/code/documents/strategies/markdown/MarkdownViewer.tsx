@@ -7,6 +7,7 @@ import { buildMarkdownComponents } from '@/client/lilka/components/molecules/Age
 import { t as uiText } from '@/client/lilka/i18n';
 import { PlainTextMonacoEditor } from '../../components/PlainTextMonacoEditor';
 import type { DocumentViewerProps } from '../../types';
+import './document-markdown.css';
 
 const wrapStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' };
 
@@ -14,39 +15,46 @@ const toolbarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
-  padding: '2px 6px',
+  padding: '6px 10px',
   borderBottom: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
+  background: 'var(--lk-bg)',
   flexShrink: 0,
   flexWrap: 'wrap',
 };
 
-const scrollStyle: CSSProperties = { flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', background: 'var(--lk-bg)' };
+const scrollStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflow: 'auto',
+  display: 'flex',
+  flexDirection: 'column',
+  background: 'var(--lk-bg)',
+};
 
 const pageStyle: CSSProperties = {
-  maxWidth: 820,
+  maxWidth: 760,
   margin: '0 auto',
-  padding: '28px 32px 96px',
+  padding: '40px 48px 120px',
   minWidth: 0,
+  width: '100%',
+  boxSizing: 'border-box',
   color: 'var(--lk-fg)',
-  fontSize: 14,
-  lineHeight: 1.7,
 };
 
 const modeToggleStyle: CSSProperties = {
   display: 'inline-flex',
   border: '1px solid var(--lk-border)',
-  borderRadius: 3,
+  borderRadius: 6,
   overflow: 'hidden',
   flexShrink: 0,
 };
 
 function modeButtonStyle(active: boolean): CSSProperties {
   return {
-    width: 22,
-    height: 20,
-    minWidth: 22,
-    minHeight: 20,
+    width: 28,
+    height: 26,
+    minWidth: 28,
+    minHeight: 26,
     padding: 0,
     border: 'none',
     boxShadow: 'none',
@@ -64,7 +72,7 @@ export function MarkdownViewer({ ctx }: DocumentViewerProps) {
   const [mode, setMode] = useState<'read' | 'edit'>('read');
   const [previewContent, setPreviewContent] = useState(initialMarkdown);
   const [draftContent, setDraftContent] = useState(initialMarkdown);
-  const mdComponents = useMemo(() => buildMarkdownComponents(false), []);
+  const mdComponents = useMemo(() => buildMarkdownComponents(false, 'document'), []);
 
   const handleDraftChange = useCallback(
     (next: string) => {
@@ -102,7 +110,7 @@ export function MarkdownViewer({ ctx }: DocumentViewerProps) {
 
   return (
     <div style={wrapStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.document.tools.e17b14')}>
+      <div className="lk-glass-surface" style={toolbarStyle} role="toolbar" aria-label={uiText('code.document.tools.e17b14')}>
         <div style={modeToggleStyle}>
           <Button
             type="button"
@@ -133,15 +141,15 @@ export function MarkdownViewer({ ctx }: DocumentViewerProps) {
         </div>
       </div>
 
-      <div style={scrollStyle}>
+      <div className="lk-glass-surface" style={scrollStyle}>
         {mode === 'read' ? (
-          <div style={pageStyle} dir="auto">
+          <div className="lk-document-markdown" style={pageStyle} dir="auto">
             {previewContent.trim() ? (
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
                 {previewContent}
               </ReactMarkdown>
             ) : (
-              <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('code.empty.document.click.edit.to.get.started.d98ac5')}</span>
+              <span style={{ color: 'var(--lk-fg-3)', fontSize: 14, lineHeight: 1.6 }}>{uiText('code.empty.document.click.edit.to.get.started.d98ac5')}</span>
             )}
           </div>
         ) : (

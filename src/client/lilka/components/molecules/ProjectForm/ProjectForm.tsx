@@ -1,9 +1,9 @@
-import { type FormEvent, useCallback, useId, useState } from 'react';
+import { type CSSProperties, type FormEvent, useCallback, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import { pickNativeFolder } from '@/client/lilka/lib/pick-native-folder';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
-import { FolderPickerDialog } from '../FolderPickerDialog';
 import { FormField } from '../FormField/FormField';
 import { RecordingsTtlSelect } from '../RecordingsTtlSelect/RecordingsTtlSelect';
 
@@ -24,12 +24,75 @@ const NAME_MAX = 100;
 const DESCRIPTION_MAX = 500;
 type ProjectFormErrors = Partial<Record<keyof ProjectFormValues, string>>;
 
-const fieldGroupClassName = 'flex min-w-0 w-full flex-col gap-1.5';
-const labelClassName = 'block max-w-full text-[12px] font-semibold leading-5 text-[var(--lk-fg-2)] [overflow-wrap:anywhere]';
-const errorHelperClassName = 'm-0 max-w-[65ch] text-[11.5px] leading-5 text-[var(--lk-err)] [overflow-wrap:anywhere]';
-const inputClassName =
-  'min-h-0 min-w-0 rounded-[var(--lk-r-sm)] border border-[var(--lk-border)] bg-[var(--lk-bg-2)] px-2.5 text-[12.5px] leading-5 text-[var(--lk-fg)] outline-none transition-[border-color,box-shadow,background] duration-150 placeholder:text-[var(--lk-fg-4)] focus-visible:border-[var(--lk-accent)] focus-visible:ring-2 focus-visible:ring-[var(--lk-accent-ring)] disabled:cursor-not-allowed disabled:opacity-60';
-const compactButtonStyle = { minHeight: 32, height: 32 };
+const formStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 18,
+  minWidth: 0,
+};
+
+const fieldGroupStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  width: '100%',
+  minWidth: 0,
+};
+
+const labelStyle: CSSProperties = {
+  display: 'block',
+  maxWidth: '100%',
+  fontSize: 12,
+  fontWeight: 600,
+  lineHeight: '20px',
+  color: 'var(--lk-fg-2)',
+  overflowWrap: 'anywhere',
+};
+
+const errorHelperStyle: CSSProperties = {
+  margin: 0,
+  maxWidth: '65ch',
+  fontSize: 11.5,
+  lineHeight: '20px',
+  color: 'var(--lk-err)',
+  overflowWrap: 'anywhere',
+};
+
+const helperStyle: CSSProperties = {
+  margin: 0,
+  maxWidth: '65ch',
+  fontSize: 11.5,
+  lineHeight: '20px',
+  color: 'var(--lk-fg-3)',
+  overflowWrap: 'anywhere',
+};
+
+const inputStyle: CSSProperties = {
+  minHeight: 0,
+  minWidth: 0,
+  borderRadius: 'var(--lk-r-sm)',
+  border: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  padding: '0 10px',
+  fontSize: 12.5,
+  lineHeight: '20px',
+  color: 'var(--lk-fg)',
+  outline: 'none',
+  height: 34,
+  flex: 1,
+  boxSizing: 'border-box',
+};
+
+const compactButtonStyle: CSSProperties = { minHeight: 32, height: 32, width: 34 };
+
+const actionsRowStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column-reverse',
+  gap: 10,
+  marginTop: 4,
+  paddingTop: 16,
+  borderTop: '1px solid var(--lk-divider)',
+};
 
 /**
  * ProjectForm — molecule form for creating / editing a project.
@@ -50,26 +113,26 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const [description, setDescription] = useState(initialValues?.description ?? '');
   const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
   const [recordingsTtl, setRecordingsTtl] = useState<RecordingTtlValue>(() => recordingsTtlFromDays(initialValues?.recordingsTtlDays));
-  const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
 
   const chooseFolder = useCallback(async () => {
-    const selectFolder = window.electronAPI?.selectFolder;
-    if (selectFolder) {
-      const path = await selectFolder(localFolderPath || undefined);
-      if (path) {
-        setLocalFolderPath(path);
-        setErrors((current) => {
-          if (!current.localFolderPath) return current;
-          const next = { ...current };
-          delete next.localFolderPath;
-          return next;
-        });
-      }
+    const path = await pickNativeFolder(localFolderPath);
+    if (path) {
+      setLocalFolderPath(path);
+      setErrors((current) => {
+        if (!current.localFolderPath) return current;
+        const next = { ...current };
+        delete next.localFolderPath;
+        return next;
+      });
       return;
     }
-    // Fallback for non-Electron contexts: the in-app folder browser.
-    setFolderPickerOpen(true);
+    if (!window.electronAPI?.isElectron) {
+      setErrors((current) => ({
+        ...current,
+        localFolderPath: uiText('projects.native.folder.picker.requires.desktop.e4c91a'),
+      }));
+    }
   }, [localFolderPath]);
 
   const clearError = useCallback((field: keyof ProjectFormErrors) => {
@@ -127,7 +190,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   );
 
   return (
-    <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-3" noValidate>
+    <form onSubmit={handleSubmit} style={formStyle} noValidate>
       <FormField
         id={nameId}
         label={uiText('components.project.name.2d2fe8')}
@@ -141,11 +204,11 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         autoFocus
       />
 
-      <div className={fieldGroupClassName}>
-        <label htmlFor={`${fieldPrefix}-localFolderPath`} className="min-w-0">
-          <span className={labelClassName}>{uiText('components.local.folder.d596fa')}</span>
+      <div style={fieldGroupStyle}>
+        <label htmlFor={`${fieldPrefix}-localFolderPath`} style={{ minWidth: 0 }}>
+          <span style={labelStyle}>{uiText('components.local.folder.d596fa')}</span>
         </label>
-        <div className="flex min-w-0 items-center gap-2">
+        <div style={{ display: 'flex', minWidth: 0, alignItems: 'center', gap: 8 }}>
           <input
             id={`${fieldPrefix}-localFolderPath`}
             aria-describedby={`${fieldPrefix}-localFolderPath-help`}
@@ -153,46 +216,32 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
             value={localFolderPath}
             onChange={(e) => {
               setLocalFolderPath(e.target.value);
-              clearError('localFolderPath' as keyof ProjectFormErrors);
+              clearError('localFolderPath');
             }}
-            className={`${inputClassName} flex-1`}
-            style={{ height: 34 }}
+            style={inputStyle}
           />
           <Button
             type="button"
             variant="default"
             size="sm"
             iconOnly
-            className="shrink-0"
-            style={{ ...compactButtonStyle, width: 34 }}
+            style={compactButtonStyle}
             onClick={() => void chooseFolder()}
             aria-label={uiText('components.choose.folder.7753c1')}
           >
             <Icon name="FolderOpen" size="sm" />
           </Button>
         </div>
-        {errors.localFolderPath && (
-          <p id={`${fieldPrefix}-localFolderPath-help`} role="alert" className={errorHelperClassName}>
-            {errors.localFolderPath as string}
+        {errors.localFolderPath ? (
+          <p id={`${fieldPrefix}-localFolderPath-help`} role="alert" style={errorHelperStyle}>
+            {errors.localFolderPath}
           </p>
-        )}
-        {!errors.localFolderPath && (
-          <p id={`${fieldPrefix}-localFolderPath-help`} className="m-0 max-w-[65ch] text-[11.5px] leading-5 text-[var(--lk-fg-3)] [overflow-wrap:anywhere]">
+        ) : (
+          <p id={`${fieldPrefix}-localFolderPath-help`} style={helperStyle}>
             {uiText('components.select.a.git.repository.root.or.a.folder.whose.57d779')}
           </p>
         )}
       </div>
-
-      <FolderPickerDialog
-        isOpen={folderPickerOpen}
-        initialPath={localFolderPath || undefined}
-        onSelect={(path) => {
-          setLocalFolderPath(path);
-          setFolderPickerOpen(false);
-          clearError('localFolderPath' as keyof ProjectFormErrors);
-        }}
-        onCancel={() => setFolderPickerOpen(false)}
-      />
 
       <RecordingsTtlSelect
         id={`${fieldPrefix}-recordingsTtlDays`}
@@ -202,9 +251,9 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         errorText={errors.recordingsTtlDays}
       />
 
-      <div className={fieldGroupClassName}>
-        <label htmlFor={descriptionId} className="min-w-0">
-          <span className={labelClassName}>{uiText('components.description.469768')}</span>
+      <div style={fieldGroupStyle}>
+        <label htmlFor={descriptionId} style={{ minWidth: 0 }}>
+          <span style={labelStyle}>{uiText('components.description.469768')}</span>
         </label>
         <textarea
           id={descriptionId}
@@ -217,20 +266,29 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           rows={3}
           aria-describedby={errors.description ? descriptionErrorId : undefined}
           aria-invalid={Boolean(errors.description) || undefined}
-          className={`${inputClassName} min-h-[86px] w-full resize-none py-2 [overflow-wrap:anywhere] aria-invalid:border-[var(--lk-err)] aria-invalid:focus-visible:ring-[color-mix(in_oklab,var(--lk-err)_26%,transparent)]`}
+          style={{
+            ...inputStyle,
+            height: 'auto',
+            minHeight: 86,
+            width: '100%',
+            resize: 'none',
+            padding: '8px 10px',
+            overflowWrap: 'anywhere',
+            ...(errors.description ? { borderColor: 'var(--lk-err)' } : {}),
+          }}
         />
-        {errors.description && (
-          <p id={descriptionErrorId} role="alert" className={errorHelperClassName}>
+        {errors.description ? (
+          <p id={descriptionErrorId} role="alert" style={errorHelperStyle}>
             {errors.description}
           </p>
-        )}
+        ) : null}
       </div>
 
-      <div className="mt-1 flex flex-col-reverse gap-2 border-t border-[var(--lk-divider)] pt-3 sm:flex-row sm:flex-wrap sm:justify-end">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel} style={compactButtonStyle}>
+      <div style={actionsRowStyle}>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel} style={{ minHeight: 32, height: 32 }}>
           {uiText('components.cancel.c111e0')}
         </Button>
-        <Button type="submit" variant="accent" size="sm" style={compactButtonStyle}>
+        <Button type="submit" variant="accent" size="sm" style={{ minHeight: 32, height: 32 }}>
           {uiText('components.save.project.e78686')}
         </Button>
       </div>

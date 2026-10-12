@@ -2,10 +2,10 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import { useSearchParams } from 'react-router-dom';
 import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { useConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
+import { EditorTerminalSessionLifetimeOwner } from '@/client/lilka/features/code/components/TerminalSessionLifetimeOwner';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
-import { EditorTerminalSessionLifetimeOwner } from '@/client/lilka/features/code/components/TerminalSessionLifetimeOwner';
 import { EditorProvider, useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { ProjectProvider, useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
@@ -14,17 +14,20 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
+import { AgencyTasksPanel } from './AgencyTasksPanel';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { SideChatsPanel } from './SideChatsPanel';
 import { SubagentDialoguePanel } from './SubagentDialoguePanel';
+import { WorkBrowserPanel } from './browser/WorkBrowserPanel';
+import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
 
 const explorerShellStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
-  background: 'var(--lk-bg-2)',
+  background: 'transparent',
 };
 
 function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: boolean }) {
@@ -35,6 +38,10 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
   const subagents = useConversationSubagents(activeConversationId);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>('files');
+  useWorkAuxiliaryNavigation(setAuxiliaryView);
+  useEffect(() => {
+    if (searchParams.get('view') === 'agencies' || searchParams.has('task')) setAuxiliaryView('tasks');
+  }, [searchParams]);
   useEffect(() => {
     if (!showChangesOption && auxiliaryView === 'changes') setAuxiliaryView('files');
   }, [showChangesOption, auxiliaryView]);
@@ -144,12 +151,12 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
 
   const explorerContent = (
     <div style={explorerShellStyle}>
-      <CodeExplorer
+      {projectRootStatus === 'unconfigured' ? <p role="status" style={{ padding: 16 }}>{uiText('projects.configure.the.local.folder.in.the.project.s.harness.ab989a')}</p> : <CodeExplorer
         workspaceVersion={workspaceChange?.version ?? 0}
         changedPaths={workspaceChange?.changedPaths}
         onFileOpened={activateFiles}
         explorerResetKey={explorerResetKey}
-      />
+      />}
       <div style={filesToolbarBarStyle} role="toolbar" aria-label={uiText('code.explorer.tools.fd0247')}>
         <CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />
       </div>
@@ -179,6 +186,7 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
           flexDirection: 'column',
         }}
       >
+        {auxiliaryView === 'tasks' ? <AgencyTasksPanel /> : null}
         <div
           style={{
             flex: 1,
@@ -197,6 +205,7 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
             explorerContent={explorerContent}
             separateTerminalTabs
             onTerminalShortcut={() => void handleNewTerminal()}
+            dockTabsInTitleBar={auxiliaryView === 'files' ? 'files' : null}
           />
         </div>
         <div
@@ -219,6 +228,7 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
             }}
           >
             <SideChatsPanel
+              key={activeConversationId}
               parentConversationId={activeConversationId}
               parentAgentId={parentAgentId}
               workspaceCwd={projectRoot}
@@ -236,6 +246,16 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
         >
           <SubagentDialoguePanel subagents={subagents} visible={auxiliaryView === 'subagents'} />
         </div>
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'browser' ? 'flex' : 'none',
+          }}
+        >
+          <WorkBrowserPanel projectId={projectId ?? ''} visible={auxiliaryView === 'browser'} />
+        </div>
       </div>
     </>
   );
@@ -247,7 +267,9 @@ const filesToolbarBarStyle: CSSProperties = {
   minHeight: 38,
   padding: '4px 8px',
   borderTop: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
+  background: 'var(--lk-bg-3)',
+  WebkitBackdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
+  backdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
   flexShrink: 0,
 };
 
@@ -277,6 +299,7 @@ export function WorkspaceFilesPanel({
       <EditorProvider projectId={`${projectId}:workspace-files`}>
         <EditorTerminalSessionLifetimeOwner />
         <aside
+          className="lk-work-side-panel-surface"
           style={{
             flex: 1,
             width: '100%',
@@ -284,7 +307,7 @@ export function WorkspaceFilesPanel({
             display: 'flex',
             flexDirection: 'column',
             minHeight: 0,
-            background: 'var(--lk-bg-2)',
+            background: 'transparent',
           }}
           aria-label={uiText('projects.workspace.files.705374')}
         >

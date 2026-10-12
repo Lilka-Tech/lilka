@@ -11,17 +11,24 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
 import {
-  editorTabAddButtonStyle,
+  editorTabAddButtonStyleFor,
   editorTabStyle,
+  editorTabsBarDockedStyle,
   editorTabsBarStyle,
-  editorTabsScrollStyle,
+  editorTabsScrollStyleFor,
 } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
+import {
+  useWorkPanelTabsHost,
+  workPanelTabsHostForView,
+  type WorkPanelTabsDockView,
+} from '@/client/lilka/features/projects/views/workPanelTabsHostContext';
 import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
@@ -87,6 +94,8 @@ interface CodeEditorAreaProps {
   explorerContent?: ReactNode;
   separateTerminalTabs?: boolean;
   onTerminalShortcut?: () => void;
+  /** Mount the editor tab strip inside the work side-panel title band for this view. */
+  dockTabsInTitleBar?: WorkPanelTabsDockView | null;
 }
 
 /**
@@ -108,7 +117,11 @@ export function CodeEditorArea({
   explorerContent,
   separateTerminalTabs = false,
   onTerminalShortcut,
+  dockTabsInTitleBar = null,
 }: CodeEditorAreaProps) {
+  const tabsHost = useWorkPanelTabsHost();
+  const tabsPortalTarget = dockTabsInTitleBar ? workPanelTabsHostForView(dockTabsInTitleBar, tabsHost) : null;
+  const tabsDocked = Boolean(dockTabsInTitleBar && tabsPortalTarget);
   const utils = trpc.useUtils();
   const {
     openTabs,
@@ -148,8 +161,11 @@ export function CodeEditorArea({
     (isScratchDocumentPath(activeFilePath) || activeStrategy?.loadMode === 'monaco-text' || forcedTextPaths.has(activeFilePath));
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
   const visibleFileTabs = useMemo(() => openTabs.filter(isFileTab), [openTabs]);
-  const showTabsBar =
-    hideExplorerTab && permanentExplorerTab ? !auxiliaryActive && visibleFileTabs.length > 0 : !auxiliaryActive || !permanentExplorerTab || hideExplorerTab;
+  const showTabsBar = dockTabsInTitleBar
+    ? visibleFileTabs.length > 0
+    : hideExplorerTab && permanentExplorerTab
+      ? !auxiliaryActive && visibleFileTabs.length > 0
+      : !auxiliaryActive || !permanentExplorerTab || hideExplorerTab;
   const showExplorer = permanentExplorerTab && !auxiliaryActive && (activeTabKey === EXPLORER_TAB_KEY || (visibleFileTabs.length === 0 && !activeFilePath));
   const handleOpenAsText = useCallback((path: string) => {
     setHtmlBrowserPaths((current) => {
@@ -615,11 +631,15 @@ export function CodeEditorArea({
   }, [onEditorTabActivate, setActiveTab]);
 
   const renderedTabs = separateTerminalTabs ? visibleFileTabs : openTabs;
+  const tabsBarSurfaceStyle = tabsDocked ? editorTabsBarDockedStyle : editorTabsBarStyle;
 
-  return (
-    <div style={containerStyle} data-work-surface={auxiliaryActive ? undefined : 'files'}>
-      {showTabsBar ? (
-        <div style={editorTabsBarStyle} role="tablist" aria-label="Open files">
+  const tabsBar = showTabsBar ? (
+        <div
+          className={`lk-code-editor-tabs${tabsDocked ? ' lk-code-editor-tabs--docked' : ''}`}
+          style={tabsBarSurfaceStyle}
+          role="tablist"
+          aria-label="Open files"
+        >
           {auxiliaryTabs}
           {permanentExplorerTab && !hideExplorerTab ? (
             <div
@@ -635,7 +655,7 @@ export function CodeEditorArea({
                 }
               }}
               style={{
-                ...editorTabStyle(showExplorer),
+                ...editorTabStyle(showExplorer, false, tabsDocked),
                 justifyContent: 'center',
                 width: 42,
                 minWidth: 42,
@@ -645,7 +665,7 @@ export function CodeEditorArea({
               <Icon name="Folder" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
             </div>
           ) : null}
-          <div style={editorTabsScrollStyle}>
+          <div style={editorTabsScrollStyleFor(tabsDocked)}>
             {renderedTabs.map((tab) => {
               const key = tabKey(tab);
               const tabActive = (!auxiliaryActive || hideExplorerTab) && key === activeTabKey;
@@ -676,7 +696,7 @@ export function CodeEditorArea({
                         setActiveTab(key);
                       }
                     }}
-                    style={editorTabStyle(tabActive, true)}
+                    style={editorTabStyle(tabActive, true, tabsDocked)}
                   >
                     <Icon
                       name="Terminal"
@@ -724,7 +744,7 @@ export function CodeEditorArea({
                   }}
                   onAuxClick={(e) => handleTabMiddleClick(e, tab.path)}
                   onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
-                  style={editorTabStyle(tabActive, true)}
+                  style={editorTabStyle(tabActive, true, tabsDocked)}
                 >
                   <FileSystemIconGlyph
                     icon={fileIconFor(basename(tab.path), false, false)}
@@ -786,13 +806,18 @@ export function CodeEditorArea({
               aria-label={uiText('code.new.file.cf9b44')}
               title={uiText('code.new.file.cf9b44')}
               onClick={() => openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext')}
-              style={editorTabAddButtonStyle}
+              style={editorTabAddButtonStyleFor(tabsDocked)}
             >
               <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
             </button>
           </div>
         </div>
-      ) : null}
+  ) : null;
+
+  return (
+    <div className="lk-code-editor-area" style={containerStyle} data-work-surface={auxiliaryActive ? undefined : 'files'}>
+      {tabsBar && !tabsDocked ? tabsBar : null}
+      {tabsBar && tabsDocked && tabsPortalTarget ? createPortal(tabsBar, tabsPortalTarget) : null}
       <div style={{ flex: 1, display: auxiliaryActive ? 'none' : 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
         {explorerContent ? (
           <div style={{ position: 'absolute', inset: 0, display: showExplorer ? 'flex' : 'none', minHeight: 0 }}>{explorerContent}</div>

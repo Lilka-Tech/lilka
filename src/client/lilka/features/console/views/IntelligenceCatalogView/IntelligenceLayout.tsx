@@ -285,10 +285,6 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
         description={uiText('console.browse.agents.agencies.commands.and.custom.tools.each.resource.4f4153')}
         icon="Agents"
       >
-        <section aria-label={uiText('console.intelligence.actionSurface.label')} className="lk-agent-runtime__notice">
-          <h3>{uiText('console.intelligence.actionSurface.title')}</h3>
-          <p>{uiText('console.intelligence.actionSurface.description')}</p>
-        </section>
         <ConsoleCatalogGrid
           sections={projectSections}
           isLoading={isLoading}

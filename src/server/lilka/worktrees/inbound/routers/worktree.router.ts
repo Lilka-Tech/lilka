@@ -77,8 +77,15 @@ export class WorktreeRouter {
   }
 
   @Query({ input: QueryWorkspaceChangesInputSchema, output: WorkspaceChangesResponseSchema })
-  queryWorkspaceChanges(@Input() input: { projectId: string; selection: Parameters<WorktreeService['queryChanges']>[1]; repositoryPath?: string }) {
-    return this.worktrees.queryChanges(input.projectId, input.selection, input.repositoryPath);
+  queryWorkspaceChanges(
+    @Input() input: {
+      projectId: string;
+      selection: Parameters<WorktreeService['queryChanges']>[1];
+      repositoryPath?: string;
+      comparison?: { baseBranch: string; headBranch: string };
+    },
+  ) {
+    return this.worktrees.queryChanges(input.projectId, input.selection, input.repositoryPath, input.comparison);
   }
 
   @Mutation({ input: CleanupOrphanInputSchema, output: ManagedWorktreeCleanupResultSchema })

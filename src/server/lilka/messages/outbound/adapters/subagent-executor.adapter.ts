@@ -279,8 +279,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     });
     return (await this.toolSetBuilder.buildToolSet(permissions, {
       memoryPrincipal: executionContext?.userProfileId ?? resolvePrivateMemoryPrincipal(userSettings),
-      toolUseMode: AgentCapabilityMode.DIRECT,
-      skillUseMode: AgentCapabilityMode.DIRECT,
+      toolUseMode: AgentCapabilityMode.DISCOVERY,
+      skillUseMode: AgentCapabilityMode.DISCOVERY,
       mcpUseMode: AgentCapabilityMode.DISCOVERY,
       workspaceCwd: executionContext?.workspaceRoot,
       toolExecutionMode: parentAgent.toolExecutionMode ?? ToolExecutionMode.SYNC,

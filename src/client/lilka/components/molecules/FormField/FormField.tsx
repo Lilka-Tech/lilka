@@ -19,7 +19,7 @@ export const FormField: React.FC<FormFieldProps> = ({ label, helperText, errorTe
   const { style, error: _error, ...nativeInputProps } = inputProps;
 
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1.5', fullWidth && 'w-full')}>
+    <div className={cn('flex min-w-0 flex-col', fullWidth && 'w-full')} style={{ gap: 8 }}>
       {label && (
         <label htmlFor={fieldId} className="min-w-0">
           <span className="block max-w-full text-[12px] font-semibold leading-5 text-[var(--lk-fg-2)] [overflow-wrap:anywhere]">{label}</span>

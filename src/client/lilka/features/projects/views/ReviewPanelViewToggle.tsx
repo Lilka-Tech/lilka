@@ -1,9 +1,10 @@
 import type { CSSProperties } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
+import { type ReviewAuxiliaryView, useWorkPanelTabsHost } from './workPanelTabsHostContext';
+import { useWorkRightPanelExpand } from './workRightPanelExpandContext';
 
-export type ReviewAuxiliaryView = 'changes' | 'files' | 'terminal' | 'sidechats' | 'subagents';
+export type { ReviewAuxiliaryView };
 
 export function ReviewPanelViewToggle({
   view,
@@ -22,13 +23,16 @@ export function ReviewPanelViewToggle({
   onNavigateToFilesRoot?: () => void;
   expandToFill?: boolean;
 }) {
+  const panelExpand = useWorkRightPanelExpand();
+  const tabsHost = useWorkPanelTabsHost();
+
   const handleChangesClick = () => {
     if (view === 'changes') {
       onNavigateToFilesRoot?.();
       onViewChange('files');
       return;
     }
-    if (view === 'terminal' || view === 'sidechats' || view === 'subagents') {
+    if (view === 'terminal' || view === 'sidechats' || view === 'subagents' || view === 'browser') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('changes');
@@ -39,160 +43,158 @@ export function ReviewPanelViewToggle({
       onNavigateToFilesRoot?.();
       return;
     }
-    if (view === 'terminal' || view === 'sidechats' || view === 'subagents') {
+    if (view === 'terminal' || view === 'sidechats' || view === 'subagents' || view === 'browser') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('files');
   };
 
-  const handleTerminalClick = () => {
-    if (view !== 'terminal') onViewChange('terminal');
-  };
-
-  const handleSideChatsClick = () => {
-    onSideChatsClick?.();
-    if (view !== 'sidechats') onViewChange('sidechats');
-  };
-
-  const handleSubagentsClick = () => {
-    if (view !== 'subagents') onViewChange('subagents');
-  };
-
   return (
     <div
+      className="lk-work-aux-nav"
       style={{
-        ...viewToggleWrapStyle,
         ...(expandToFill ? viewToggleFillStyle : null),
       }}
       role="toolbar"
       aria-label={uiText('projects.side.panel.view.f35076')}
     >
-      <div style={viewToggleRowStyle}>
-        <div style={modeGroupStyle}>
-          <Button
-            type="button"
-            variant="ghost"
-            iconOnly
-            style={modeButtonStyle(view === 'files', view === 'files')}
-            onClick={handleFilesClick}
-            aria-pressed={view === 'files'}
-            aria-label={uiText('components.files.be74c5')}
-            title={uiText('components.files.be74c5')}
-          >
-            <Icon name="Folder" size="sm" />
-          </Button>
-          {showChangesOption ? (
-            <Button
-              type="button"
-              variant="ghost"
-              iconOnly
-              style={modeButtonStyle(view === 'changes', true)}
-              onClick={handleChangesClick}
-              aria-pressed={view === 'changes'}
-              aria-label={uiText('chat.changes.bf529a')}
-              title={uiText('chat.changes.bf529a')}
-            >
-              <Icon name="Git" size="sm" />
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            iconOnly
-            style={modeButtonStyle(view === 'terminal', showSideChatsOption)}
-            onClick={handleTerminalClick}
-            aria-pressed={view === 'terminal'}
-            aria-label="Terminal"
-            title="Terminal"
-          >
-            <Icon name="Terminal" size="sm" />
-          </Button>
-          {showSideChatsOption ? (
-            <Button
-              type="button"
-              variant="ghost"
-              iconOnly
-              style={modeButtonStyle(view === 'sidechats', false)}
-              onClick={handleSideChatsClick}
-              aria-pressed={view === 'sidechats'}
-              aria-label={uiText('sideChats.title')}
-              title={uiText('sideChats.title')}
-            >
-              <Icon name="Chat" size="sm" />
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            iconOnly
-            style={modeButtonStyle(view === 'subagents', false)}
-            onClick={handleSubagentsClick}
-            aria-pressed={view === 'subagents'}
-            aria-label={uiText('subagentDialogue.title')}
-            title={uiText('subagentDialogue.title')}
-          >
-            <Icon name="Agents" size="sm" />
-          </Button>
-        </div>
-      </div>
+      {panelExpand ? (
+        <button
+          type="button"
+          className="lk-work-aux-nav__expand"
+          aria-pressed={panelExpand.expanded}
+          aria-label={
+            panelExpand.expanded
+              ? uiText('projects.restore.side.panel.width.8f2c41')
+              : uiText('projects.expand.side.panel.full.7e1b90')
+          }
+          title={
+            panelExpand.expanded
+              ? uiText('projects.restore.side.panel.width.8f2c41')
+              : uiText('projects.expand.side.panel.full.7e1b90')
+          }
+          onClick={panelExpand.toggleExpanded}
+        >
+          <Icon name={panelExpand.expanded ? 'Minimize' : 'Maximize'} size="sm" />
+        </button>
+      ) : null}
+
+      <AuxiliarySegment
+        viewKey="files"
+        activeView={view}
+        expandable
+        icon="Folder"
+        label={uiText('components.files.be74c5')}
+        onClick={handleFilesClick}
+        tabsHostRef={tabsHost?.setFilesHostEl}
+      />
+
+      {showChangesOption ? (
+        <AuxiliarySegment
+          viewKey="changes"
+          activeView={view}
+          icon="Git"
+          label={uiText('chat.changes.bf529a')}
+          onClick={handleChangesClick}
+        />
+      ) : null}
+
+      <AuxiliarySegment
+        viewKey="terminal"
+        activeView={view}
+        expandable
+        icon="Terminal"
+        label="Terminal"
+        onClick={() => {
+          if (view !== 'terminal') onViewChange('terminal');
+        }}
+        tabsHostRef={tabsHost?.setTerminalHostEl}
+      />
+
+      {showSideChatsOption ? (
+        <AuxiliarySegment
+          viewKey="sidechats"
+          activeView={view}
+          expandable
+          icon="Chat"
+          label={uiText('sideChats.title')}
+          onClick={() => {
+            onSideChatsClick?.();
+            if (view !== 'sidechats') onViewChange('sidechats');
+          }}
+          tabsHostRef={tabsHost?.setSidechatsHostEl}
+        />
+      ) : null}
+
+      <AuxiliarySegment
+        viewKey="tasks"
+        activeView={view}
+        icon="Agency"
+        label={uiText('work.agencyTasks')}
+        onClick={() => onViewChange('tasks')}
+      />
+
+      <AuxiliarySegment
+        viewKey="subagents"
+        activeView={view}
+        expandable
+        icon="Agents"
+        label={uiText('subagentDialogue.title')}
+        onClick={() => {
+          if (view !== 'subagents') onViewChange('subagents');
+        }}
+        tabsHostRef={tabsHost?.setSubagentsHostEl}
+      />
+
+      <AuxiliarySegment
+        viewKey="browser"
+        activeView={view}
+        expandable
+        icon="Web"
+        label={uiText('components.browser.d4fd11')}
+        onClick={() => {
+          if (view !== 'browser') onViewChange('browser');
+        }}
+        tabsHostRef={tabsHost?.setBrowserHostEl}
+      />
     </div>
   );
 }
 
-const viewToggleWrapStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  flexShrink: 0,
-  minWidth: 0,
-};
+function AuxiliarySegment({
+  viewKey,
+  activeView,
+  expandable = false,
+  icon,
+  label,
+  onClick,
+  tabsHostRef,
+}: {
+  viewKey: ReviewAuxiliaryView;
+  activeView: ReviewAuxiliaryView;
+  expandable?: boolean;
+  icon: IconName;
+  label: string;
+  onClick: () => void;
+  tabsHostRef?: (node: HTMLDivElement | null) => void;
+}) {
+  const active = activeView === viewKey;
+  return (
+    <div
+      className="lk-work-aux-segment"
+      data-active={active ? 'true' : 'false'}
+      data-expandable={expandable ? 'true' : 'false'}
+      data-view={viewKey}
+    >
+      <button type="button" className="lk-work-aux-segment__trigger" aria-pressed={active} aria-label={label} title={label} onClick={onClick}>
+        <Icon name={icon} size="sm" />
+      </button>
+      {expandable ? <div className="lk-work-aux-segment__tabs" ref={tabsHostRef} /> : null}
+    </div>
+  );
+}
 
 const viewToggleFillStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
-  justifyContent: 'flex-start',
 };
-
-const viewToggleRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  minWidth: 0,
-  width: '100%',
-  justifyContent: 'flex-start',
-};
-
-const groupShellStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 2,
-  height: 28,
-  border: 0,
-  borderRadius: 6,
-  overflow: 'visible',
-  boxSizing: 'border-box',
-  flexShrink: 0,
-};
-
-const modeGroupStyle: CSSProperties = {
-  ...groupShellStyle,
-};
-
-function modeButtonStyle(active: boolean, _showDivider: boolean): CSSProperties {
-  return {
-    width: 28,
-    height: 28,
-    minWidth: 28,
-    minHeight: 28,
-    padding: 0,
-    border: 'none',
-    boxShadow: 'none',
-    borderRadius: 6,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: active ? 'var(--lk-accent-soft)' : 'transparent',
-    color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
-    cursor: 'pointer',
-    flexShrink: 0,
-  };
-}

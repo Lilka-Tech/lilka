@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { dirname } from 'node:path';
 import { Injectable } from '@nestjs/common';
@@ -195,11 +194,20 @@ export class HookLifecycleActionExecutor {
     if (!tool || !permitted || (tool.projectId && tool.projectId !== scope.project)) throw new Error('HOOK_TOOL_NOT_AUTHORIZED');
     const definition = tool.kind === 'custom' ? await this.customTools.definition(tool, scope.project, new Set([tool.ref ?? ''])) : this.tools.get(tool.name);
     if (!definition?.execute) throw new Error('HOOK_TOOL_UNAVAILABLE');
-    const payload = JSON.parse(config.inputTemplate) as Record<string, unknown>;
-    await definition.execute(payload, event.signal, {
+    const payload = JSON.parse(this.resolveHookTemplate(config.inputTemplate, event, state)) as Record<string, unknown>;
+    const result = await definition.execute(payload, event.signal, {
       projectId: scope.project,
       agentId: scope.agent,
     });
+    if (event.boundary === 'tool' && event.phase === 'after') {
+      const filtered = typeof result === 'string' ? result : result && typeof result === 'object' && 'output' in result ? String((result as { output?: unknown }).output ?? '') : '';
+      if (filtered.trim()) {
+        return {
+          identity: { toolId: tool.id },
+          effects: [{ type: 'tool.output.patch', patch: [{ op: 'replace', path: '/output', value: filtered }] }],
+        };
+      }
+    }
     return { identity: { toolId: tool.id } };
   }
 
@@ -244,19 +252,7 @@ export class HookLifecycleActionExecutor {
         ],
       };
     }
-    if (config.transform.id !== 'rtk') throw new Error('HOOK_TRANSFORM_UNAVAILABLE');
-    if (event.boundary !== 'tool' || event.phase !== 'after' || event.toolName !== 'run_shell') return {};
-    const output = (state.toolOutput as { output?: unknown } | undefined)?.output;
-    if (typeof output !== 'string' || !output) return {};
-    const filtered = await this.filterRtk(output, event.signal);
-    return {
-      effects: [
-        {
-          type: 'tool.output.patch',
-          patch: [{ op: 'replace', path: '/output', value: filtered }],
-        },
-      ],
-    };
+    throw new Error('HOOK_TRANSFORM_UNAVAILABLE');
   }
 
   private async dispatchMemoryExtraction(
@@ -416,8 +412,18 @@ export class HookLifecycleActionExecutor {
     return memory ? `## Delegated memory context\n${memory}\n\n${prompt}` : prompt;
   }
 
+  private resolveHookTemplate(template: string, event: EmittableLifecycleEvent, state: Record<string, unknown>): string {
+    const context = state.context as { query?: string } | undefined;
+    return resolveAgentPromptTemplate(String(template), {
+      name: event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? '',
+      prompt: context?.query,
+      toolOutput: state.toolOutput,
+      conversationId: event.conversationId,
+    });
+  }
+
   private agentPrompt(template: string, event: EmittableLifecycleEvent, state: Record<string, unknown>): string {
-    const prompt = resolveAgentPromptTemplate(String(template), { name: event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? '' });
+    const prompt = this.resolveHookTemplate(template, event, state);
     const context = state.context as { sourceText?: unknown; query?: unknown } | undefined;
     if (event.operationKind === 'compression' && typeof context?.sourceText === 'string')
       return `${prompt}\n\n## Conversation to compress\n${context.sourceText}`;
@@ -579,37 +585,6 @@ export class HookLifecycleActionExecutor {
     };
   }
 
-  private filterRtk(output: string, signal?: AbortSignal): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const child = spawn('rtk', ['pipe'], {
-        stdio: ['pipe', 'pipe', 'pipe'],
-        signal,
-      });
-      let stdout = '';
-      let stderr = '';
-      const timeout = setTimeout(() => child.kill(), 30_000);
-      child.stdout.setEncoding('utf8');
-      child.stderr.setEncoding('utf8');
-      child.stdout.on('data', (chunk: string) => {
-        stdout += chunk;
-        if (stdout.length > 10_000_000) child.kill();
-      });
-      child.stderr.on('data', (chunk: string) => {
-        stderr += chunk;
-        if (stderr.length > 10_000_000) child.kill();
-      });
-      child.on('error', (error) => {
-        clearTimeout(timeout);
-        reject(error);
-      });
-      child.on('close', (code) => {
-        clearTimeout(timeout);
-        if (code === 0) resolve(stdout);
-        else reject(new Error('RTK_TRANSFORM_FAILED'));
-      });
-      child.stdin.end(output);
-    });
-  }
 }
 
 function memoryExtractionTarget(scope: unknown, projectId: string | undefined, userId: string): { type: 'user' | 'project'; id: string } {

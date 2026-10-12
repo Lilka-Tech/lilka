@@ -103,9 +103,9 @@ name: Kiro
     "tool:builtin/shell_which"
   ],
   "advisorBindings": [],
-  "skillUseMode": "direct",
-  "mcpUseMode": "direct",
-  "toolUseMode": "direct",
+  "skillUseMode": "progressive",
+  "mcpUseMode": "progressive",
+  "toolUseMode": "progressive",
   "toolExecutionMode": "sync",
   "injectSkillMarkdown": true,
   "injectKnowledgeContext": true,

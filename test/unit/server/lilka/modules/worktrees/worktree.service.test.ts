@@ -22,6 +22,67 @@ afterEach(async () => {
 });
 
 describe('WorktreeService', () => {
+  it('compares arbitrary branches from their merge base without including dirty files or switching checkout', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-branch-diff-'));
+    roots.push(root);
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'shared.txt'), 'original\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    await git(root, 'checkout', '-b', 'feature');
+    await writeFile(join(root, 'feature.txt'), 'feature content\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'feature');
+    await git(root, 'checkout', 'main');
+    await writeFile(join(root, 'base-only.txt'), 'base advanced\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'base advanced');
+    await writeFile(join(root, 'shared.txt'), 'dirty\n');
+    await writeFile(join(root, 'untracked.txt'), 'untracked\n');
+    const projects = { findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }) } as never;
+    const owners = { find: async () => [], findOneBy: async () => null } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const selection = await service.defaultSelection(projectId);
+    const comparison = await service.queryChanges(projectId, selection, undefined, { baseBranch: 'main', headBranch: 'feature' });
+    expect(comparison.changes.map((entry) => entry.path)).toEqual(['feature.txt']);
+    expect(comparison.changes[0].hunks[0].lines.some((line) => line.content === 'feature content')).toBe(true);
+    expect((await service.queryChanges(projectId, selection)).changes.map((entry) => entry.path).sort()).toEqual(['shared.txt', 'untracked.txt']);
+    expect((await service.queryChanges(projectId, selection, undefined, { baseBranch: 'main', headBranch: 'main' })).changes).toEqual([]);
+    await expect(service.queryChanges(projectId, selection, undefined, { baseBranch: '--output=unsafe', headBranch: 'feature' })).rejects.toThrow();
+    await expect(service.queryChanges(projectId, selection, undefined, { baseBranch: 'missing', headBranch: 'feature' })).rejects.toThrow();
+    expect(await git(root, 'branch', '--show-current')).toBe('main');
+    expect(await Bun.file(join(root, 'shared.txt')).text()).toBe('dirty\n');
+  });
+
+  it('loads every diff in a large dirty workspace across staged, unstaged and branch comparisons', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-many-diffs-'));
+    roots.push(root);
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    const paths = Array.from({ length: 48 }, (_, index) => `file-${index}.txt`);
+    await Promise.all(paths.map((path) => writeFile(join(root, path), 'original\n')));
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    await git(root, 'checkout', '-b', 'feature');
+    await Promise.all(paths.map((path) => writeFile(join(root, path), 'changed\n')));
+    await git(root, 'add', ...paths.slice(0, 24));
+    const projects = { findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }) } as never;
+    const owners = { find: async () => [], findOneBy: async () => null } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const selection = await service.defaultSelection(projectId);
+    const dirty = await service.queryChanges(projectId, selection);
+    expect(dirty.changes.map((entry) => entry.path).sort()).toEqual([...paths].sort());
+    expect(dirty.changes.filter((entry) => entry.changeArea === 'staged')).toHaveLength(24);
+    expect(dirty.changes.filter((entry) => entry.changeArea === 'unstaged')).toHaveLength(24);
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'feature');
+    const branches = await service.queryChanges(projectId, selection, undefined, { baseBranch: 'main', headBranch: 'feature' });
+    expect(branches.changes.map((entry) => entry.path).sort()).toEqual([...paths].sort());
+  });
+
   it('opens a reviewed imported lineage using only local Git objects and preserves the other repository', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-imported-workspace-'));
     roots.push(root);
@@ -559,9 +620,13 @@ describe('WorktreeService', () => {
     await writeFile(join(root, 'README.md'), 'base\n');
     await git(root, 'add', '.');
     await git(root, 'commit', '-m', 'initial');
+    const project: any = { id: projectId, localFolderPath: root, workspaceSelection: null };
     const projects = {
-      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
-      update: async () => ({ affected: 1 }),
+      findOneBy: async () => project,
+      update: async (_id: string, update: any) => {
+        Object.assign(project, update);
+        return { affected: 1 };
+      },
     } as never;
     const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
     const service = new WorktreeService(projects, owners, owners, new DiffParserService());
@@ -571,8 +636,13 @@ describe('WorktreeService', () => {
     expect(created.branch).toBe('feature/new-work');
     expect(created.managed).toBe(true);
     expect(created.baseBranch).toBe('main');
+    await service.setProjectSelection(projectId, { version: 1, members: [created] });
     const listed = await service.listProjectWorktrees(projectId);
+    expect(listed.repositories[0].worktrees.find((entry) => entry.worktreePath === created.worktreePath)?.baseBranch).toBe('main');
     expect(listed.repositories[0].worktrees.some((entry) => entry.branch === 'feature/new-work')).toBe(true);
+    await service.setProjectSelection(projectId, await service.defaultSelection(projectId));
+    const afterSwitch = await service.listProjectWorktrees(projectId);
+    expect(afterSwitch.repositories[0].worktrees.find((entry) => entry.worktreePath === created.worktreePath)?.baseBranch).toBe('main');
 
     // Derives a branch name from the base branch when none is provided.
     await git(root, 'branch', 'release');

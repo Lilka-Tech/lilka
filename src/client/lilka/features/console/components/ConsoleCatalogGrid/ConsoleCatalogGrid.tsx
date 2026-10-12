@@ -57,6 +57,8 @@ export type ConsoleCatalogGridProps = {
   loadingSkeletonCount?: number;
   /** Staggered entry animation per card (off by default — poor fit for bulk-loaded catalogs). */
   staggerEntries?: boolean;
+  /** When false, hides the built-in search field (toolbar-only or no toolbar row). */
+  showSearch?: boolean;
 };
 
 function itemMatchesSearch(item: ConsoleCatalogGridItem, term: string): boolean {
@@ -164,6 +166,7 @@ export function ConsoleCatalogGrid({
   ariaLabel = uiText('console.catalog.d92b81'),
   loadingSkeletonCount = 8,
   staggerEntries = false,
+  showSearch = true,
 }: ConsoleCatalogGridProps) {
   const [localSearch, setLocalSearch] = useState('');
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set());
@@ -203,20 +206,24 @@ export function ConsoleCatalogGrid({
 
   return (
     <div role="region" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-label={ariaLabel}>
-      <div style={consoleCatalogToolbarStyle}>
-        <div style={{ position: 'relative', flex: '1 1 240px' }}>
-          <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
-          <input
-            aria-label={searchPlaceholder}
-            placeholder={searchPlaceholder}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            disabled={isLoading}
-            style={{ ...inputStyle, paddingLeft: 28, width: '100%', opacity: isLoading ? 0.6 : 1 }}
-          />
+      {showSearch || toolbar ? (
+        <div style={consoleCatalogToolbarStyle}>
+          {showSearch ? (
+            <div style={{ position: 'relative', flex: '1 1 240px' }}>
+              <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
+              <input
+                aria-label={searchPlaceholder}
+                placeholder={searchPlaceholder}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                disabled={isLoading}
+                style={{ ...inputStyle, paddingLeft: 28, width: '100%', opacity: isLoading ? 0.6 : 1 }}
+              />
+            </div>
+          ) : null}
+          {toolbar}
         </div>
-        {toolbar}
-      </div>
+      ) : null}
 
       {errorMessage ? (
         <InlineStatus tone="error" compact>

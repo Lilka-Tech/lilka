@@ -2,33 +2,15 @@
 
 ## Execution modes
 
-Each agent configures three independent capability modes:
+Authorized tools, skills and MCPs reach the LLM **only through discovery proxies** (`AgentCapabilityMode.DISCOVERY`, stored as `progressive`). Legacy `direct` values are normalized on write and migrated at boot.
 
-| Field | Governs |
-|-------|---------|
-| `toolUseMode` | Operational tools, including subagents |
-| `skillUseMode` | Skills attached to the agent |
-| `mcpUseMode` | MCP servers permitted for the agent |
+| Proxy family | Runtime tools |
+|--------------|---------------|
+| Tools (incl. subagents, custom project tools) | `search_tools` + `execute_tool` |
+| Skills | `search_skills` + `read_skill` + `execute_skill_script` |
+| MCPs | `find_mcp` + `execute_mcp` |
 
-Modes: `direct` or `discovery` (`AgentCapabilityMode.DIRECT` / `DISCOVERY`).
-
-### Direct
-
-Exposes native tool definitions to the LLM with full schemas.
-
-- **Tools:** each permitted tool is a native function call.
-- **Skills:** metadata (name, description, file list) is injected into the system prompt; `read_skill` and `execute_skill_script` are exposed as native tools scoped to attached skills. `search_skills` is not exposed in direct mode.
-- **MCP:** each MCP tool from permitted servers is expanded into the tool set.
-
-### Discovery
-
-Exposes runtime proxy tools instead of the full catalog.
-
-- **Tools:** `search_tools` + `execute_tool`
-- **Skills:** `search_skills` + `read_skill` + `execute_skill_script` via the same proxy pool
-- **MCP:** `find_mcp` + `execute_mcp`
-
-Prompt instructions for each discovery family are injected into the system prompt when that family uses discovery mode.
+Prompt instructions for each family are injected when the agent has permissions in that family. Synthetic advisor tools (`ask_advisor_*`) and agency runtime tools remain declaration-only exceptions outside this catalog.
 
 ## Permissions
 
@@ -38,9 +20,9 @@ Prompt instructions for each discovery family are injected into the system promp
 | MCPs | `toolCallPermissions` (`kind: mcp`) |
 | Skills | `agent.skills` relation |
 
-Skill access tools are not toggled in the tools catalog UI. They are derived from attached skills and the skill mode.
+Skill access tools are not toggled in the tools catalog UI. They are derived from attached skills and exposed via the skill proxy family.
 
-Subagents (`spawn_subagent`, `spawn_subagent_team`) are normal tools. They follow `toolUseMode` like any other tool.
+Subagents (`spawn_subagent`, `spawn_subagent_team`) are normal permitted tools executed through `execute_tool`.
 
 ## Code layout
 

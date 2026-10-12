@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
+import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -8,7 +9,6 @@ import { type BrokerArchiveType, BrokerArchiveTypeSwitch } from '../components/B
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { ArchivedTasksPanel } from './ArchivedTasksPanel';
-import { ProjectAgenciesPage } from './ProjectAgenciesPage';
 import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
 import { WorkSidebarTopBar } from './WorkSidebarTopBar';
 import { WorkspaceChangesView } from './WorkspaceChangesView';
@@ -36,14 +36,20 @@ export function ProjectWorkPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { scope } = useActiveProject();
-  const { codeSidebarHidden, workLeftSidebarHidden, setWorkConversationFocus } = useWorkspaceChrome();
+  const { codeSidebarHidden, workLeftSidebarHidden, setWorkConversationFocus, setCodeSidebarHidden } = useWorkspaceChrome();
   const activeSection = workSectionFromLocation(location.pathname, searchParams.get('view'));
   const archiveType: BrokerArchiveType = searchParams.get('archive') === 'tasks' ? 'tasks' : 'conversations';
   const hasGitRepositories = (scope?.project.gitRepositories.length ?? 0) > 0;
   const isHomeProject = scope?.project.workspaceKind === 'home';
-  const changesVisible = !codeSidebarHidden && !isHomeProject && hasGitRepositories;
+  // An unavailable inspection must not remove the diff entry. The changes
+  // panel can show the query error and retry when the server recovers.
+  const showChangesOption = !isHomeProject && (hasGitRepositories || scope?.project.workspaceKind === 'unconfigured');
+  const changesVisible = !codeSidebarHidden && showChangesOption;
   const filesVisible = !codeSidebarHidden && !changesVisible;
   const rightPanelVisible = changesVisible || filesVisible;
+  useEffect(() => {
+    if (activeSection === 'agencies' || searchParams.has('task')) setCodeSidebarHidden(false);
+  }, [activeSection, searchParams, setCodeSidebarHidden]);
 
   // Publish whether the right side panel is present so the titlebar can dock the
   // Home/Recordings actions to the right edge when there is no panel to center over.
@@ -113,23 +119,6 @@ export function ProjectWorkPage() {
     };
   }, [workLeftSidebarHidden, activeSection]);
 
-  const handleSectionChange = useCallback(
-    (nextSection: WorkSection) => {
-      const next = new URLSearchParams(searchParams);
-      if (nextSection === 'conversations') next.delete('view');
-      else next.set('view', nextSection);
-      if (nextSection !== 'archived') next.delete('archive');
-
-      if (nextSection !== 'agencies') {
-        next.delete('agency');
-        next.delete('task');
-      }
-      if (nextSection === 'agencies') next.delete('conversation');
-      setSearchParams(next, { replace: false });
-    },
-    [searchParams, setSearchParams],
-  );
-
   const handleArchiveTypeChange = useCallback(
     (nextType: BrokerArchiveType) => {
       const next = new URLSearchParams(searchParams);
@@ -158,66 +147,61 @@ export function ProjectWorkPage() {
         </div>
       </div>
     ) : (
-      <WorkSidebarTopBar activeSection={activeSection} onSelectSection={handleSectionChange} />
+      <WorkSidebarTopBar />
     );
 
   return (
-    <div
-      className="lk-work-layout"
-      data-conversation-focus={false}
-      data-side-panel={changesVisible || filesVisible}
-      style={{
-        flex: 1,
-        minWidth: 0,
-        minHeight: 0,
-        overflow: 'hidden',
-      }}
-    >
+    <WorkspaceShell>
       <div
-        ref={workspaceColumnRef}
-        className="lk-work-layout__workspace"
+        className="lk-work-layout"
+        data-conversation-focus={false}
+        data-side-panel={changesVisible || filesVisible}
         style={{
+          flex: 1,
           minWidth: 0,
           minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
+          overflow: 'hidden',
         }}
       >
-        {activeSection === 'archived' && archiveType === 'tasks' ? (
-          <ArchivedTasksPanel sidebarHeader={sidebarHeader} />
-        ) : activeSection === 'agencies' ? (
-          <ProjectAgenciesPage hideContextNav sidebarHeader={sidebarHeader} />
-        ) : (
-          <ChatPage
-            projectScope={scope}
-            hideContextNav
-            category={activeSection === 'archived' ? 'archived' : 'all'}
-            openInLocalDraft={activeSection === 'conversations'}
-            sidebarHeader={sidebarHeader}
-          />
-        )}
-      </div>
-      <SidebarSlide hidden={!rightPanelVisible} side="right" fluidWidth>
-        {changesVisible ? (
-          <ResizableChangesPanel key={scope.projectId} projectId={scope.projectId} showChangesOption={!isHomeProject} />
-        ) : filesVisible ? (
-          <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.files.panel.9bae71')} storageKey={FILES_PANEL_WIDTH_KEY}>
-            {scope.project.localFolderPath ? (
+        <div
+          ref={workspaceColumnRef}
+          className="lk-work-layout__workspace"
+          style={{
+            minWidth: 0,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          {activeSection === 'archived' && archiveType === 'tasks' ? (
+            <ArchivedTasksPanel embeddedInWorkShell sidebarHeader={sidebarHeader} />
+          ) : (
+            <ChatPage
+              projectScope={scope}
+              hideContextNav
+              embeddedInWorkShell
+              category={activeSection === 'archived' ? 'archived' : 'all'}
+              openInLocalDraft={activeSection !== 'archived'}
+              sidebarHeader={sidebarHeader}
+            />
+          )}
+        </div>
+        <SidebarSlide hidden={!rightPanelVisible} side="right" fluidWidth>
+          {changesVisible ? (
+            <ResizableChangesPanel key={scope.projectId} projectId={scope.projectId} showChangesOption={showChangesOption} />
+          ) : filesVisible ? (
+            <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.files.panel.9bae71')} storageKey={FILES_PANEL_WIDTH_KEY}>
               <WorkspaceFilesPanel
                 key={scope.projectId}
                 projectId={scope.projectId}
-                localFolderPath={scope.project.localFolderPath}
-                showChangesOption={!isHomeProject}
+                localFolderPath={scope.project.localFolderPath ?? ''}
+                showChangesOption={showChangesOption}
               />
-            ) : (
-              <p role="status" style={{ padding: 16 }}>
-                {uiText('projects.configure.the.local.folder.in.the.project.s.harness.ab989a')}
-              </p>
-            )}
-          </ResizableWorkSidePanel>
-        ) : null}
-      </SidebarSlide>
-    </div>
+            </ResizableWorkSidePanel>
+          ) : null}
+        </SidebarSlide>
+      </div>
+    </WorkspaceShell>
   );
 }
 

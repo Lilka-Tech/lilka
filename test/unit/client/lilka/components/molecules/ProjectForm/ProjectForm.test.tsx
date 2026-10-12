@@ -17,13 +17,13 @@ describe('ProjectForm minimalist copy', () => {
 
   it('keeps only validation error messages, not helper text, for localFolderPath', () => {
     const code = source();
-    expect(code).toContain('{errors.localFolderPath && (');
+    expect(code).toContain('errors.localFolderPath ? (');
     expect(code).not.toContain('Aceita ~/ para representar a pasta home.');
   });
 
   it('keeps only validation error messages, not helper text, for description', () => {
     const code = source();
-    expect(code).toContain('{errors.description && (');
+    expect(code).toContain('errors.description ? (');
     expect(code).not.toContain('caracteres.');
   });
 
@@ -40,5 +40,11 @@ describe('ProjectForm minimalist copy', () => {
     expect(code).toContain("uiText('projects.recording.retention.a1b2e0')");
     expect(code).toContain('<RecordingsTtlSelect');
     expect(code).toContain("uiText('components.description.469768')");
+  });
+
+  it('uses the native folder picker instead of the in-app folder browser', () => {
+    const code = source();
+    expect(code).toContain('pickNativeFolder');
+    expect(code).not.toContain('FolderPickerDialog');
   });
 });

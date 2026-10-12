@@ -77,7 +77,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const preferencePrincipalRef = useRef('offline');
 
   const isAuthEnabled = Boolean(GOOGLE_CLIENT_ID);
-  const isMockAuth = !isAuthEnabled;
+  const isMockAuth = useMemo(() => {
+    if (user && 'provider' in user) return true;
+    if (user && 'sub' in user) return false;
+    return !isAuthEnabled;
+  }, [user, isAuthEnabled]);
 
   useEffect(() => {
     if (!isAuthEnabled) {
@@ -95,6 +99,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (storedSession) {
       setUser(storedSession.user);
       setIsAuthenticated(true);
+    } else {
+      const mockUser = readMockUser();
+      if (mockUser) {
+        setUser(mockUser);
+        setIsAuthenticated(true);
+      }
     }
     setIsLoading(false);
   }, [isAuthEnabled]);
@@ -151,6 +161,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       refreshExpiresIn: session.refreshExpiresIn,
       user: session.user,
     });
+    saveMockUser(null);
     sessionRef.current = nextSession;
     saveApiAuthSession(nextSession);
     setUser(nextSession.user);

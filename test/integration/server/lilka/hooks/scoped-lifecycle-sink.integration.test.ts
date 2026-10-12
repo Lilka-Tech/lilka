@@ -11,7 +11,7 @@ import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-fil
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { ScopedLifecycleSink, type SinkLifecycleEvent } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
-import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
+import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
 import { HookLifecycleActionExecutor } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor';
 import { HookLifecycleTraceWriter } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-trace.writer';
@@ -665,20 +665,20 @@ describe('scoped lifecycle sink', () => {
     expect(JSON.stringify(persisted[0]?.event)).not.toContain('protected-memory');
   });
 
-  it('creates a visible User memory Hook once and respects later deletion', async () => {
-    const userId = randomUUID();
-    const migration = new LegacyHookStateMigrationSeed(db);
-    await migration.ensureUserMemory(userId);
+  it('creates lilkagent user-memory extraction once and respects later deletion', async () => {
+    const agentId = randomUUID();
+    const migration = new ProjectHookDefaultsService(db);
+    await migration.ensureForLilkagent(agentId, scope.project);
     const repository = new HookConfigurationRepository(db);
-    const definitions = await repository.listForOwner('user', userId);
-    expect(definitions).toHaveLength(1);
-    expect(definitions[0]?.actions[0]?.config).toMatchObject({
+    const definitions = await repository.listForOwner('agent', agentId);
+    const userExtraction = definitions.find((row) => row.migrationSource?.kind === 'lilkagent-memory-extraction-user-default');
+    expect(userExtraction?.actions[0]?.config).toMatchObject({
       kind: 'transform',
       transform: { id: 'memory-extraction' },
       config: { scope: 'user' },
     });
-    await repository.deleteDefinition(definitions[0]!.id, 1);
-    await migration.ensureUserMemory(userId);
-    expect(await repository.listForOwner('user', userId)).toEqual([]);
+    await repository.deleteDefinition(userExtraction!.id, userExtraction!.revision);
+    await migration.ensureForLilkagent(agentId, scope.project);
+    expect(await repository.listForOwner('agent', agentId)).toHaveLength(definitions.length - 1);
   });
 });

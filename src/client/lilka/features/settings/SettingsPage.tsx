@@ -9,7 +9,7 @@ import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
-import { AccountSignInSection, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
+import { AccountSignInSection, GoogleSignInButton, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
@@ -90,8 +90,6 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
       return <AppearanceSettings />;
     case 'notifications':
       return <NotificationSettings />;
-    case 'agents':
-      return <AgentPreferenceSettings />;
     case 'voice':
       return <VoicePreferenceSettings />;
     case 'memory':
@@ -101,14 +99,27 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
   }
 }
 
-function PersonalContent({ title, description, icon, children }: { title: string; description: string; icon: string; children: ReactNode }) {
+function PersonalContent({
+  title,
+  description,
+  icon,
+  children,
+  headerActions,
+}: {
+  title: string;
+  description: string;
+  icon: string;
+  children: ReactNode;
+  /** Pass `null` to hide header actions; omit for default ownership chip. */
+  headerActions?: ReactNode | null;
+}) {
   return (
     <ContentShell
       breadcrumbs={[uiText('settings.personal.settings.50603a'), title]}
       title={title}
       description={description}
       icon={icon}
-      headerActions={<OwnershipChip owner="user" />}
+      headerActions={headerActions !== undefined ? headerActions : <OwnershipChip owner="user" />}
     >
       {children}
     </ContentShell>
@@ -213,6 +224,78 @@ function InterfaceLanguageField() {
   );
 }
 
+function profileInitials(displayName: string | null): string {
+  const trimmed = displayName?.trim();
+  if (!trimmed) return '?';
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
+  return trimmed.slice(0, 2).toUpperCase();
+}
+
+function AccountProfileHero({
+  name,
+  email,
+  badge,
+}: {
+  name: string | null;
+  email: string | null;
+  badge: string;
+}) {
+  const label = name?.trim() || uiText('settings.lilka.profile.c3a837');
+  return (
+    <div
+      className="lk-form-panel"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 16,
+        padding: '18px 20px',
+      }}
+    >
+      <div
+        aria-hidden
+        style={{
+          width: 52,
+          height: 52,
+          flexShrink: 0,
+          borderRadius: '50%',
+          display: 'grid',
+          placeItems: 'center',
+          fontSize: 15,
+          fontWeight: 700,
+          letterSpacing: '0.02em',
+          color: 'var(--lk-accent-fg, #fff)',
+          background: 'color-mix(in oklab, var(--lk-accent) 88%, #000)',
+          border: '1px solid color-mix(in oklab, var(--lk-accent) 40%, var(--lk-border))',
+        }}
+      >
+        {profileInitials(name)}
+      </div>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3, color: 'var(--lk-fg)' }}>{label}</div>
+        {email ? (
+          <div style={{ marginTop: 4, fontSize: 12.5, lineHeight: 1.4, color: 'var(--lk-fg-3)', wordBreak: 'break-word' }}>{email}</div>
+        ) : null}
+        <div
+          style={{
+            display: 'inline-block',
+            marginTop: 10,
+            padding: '3px 8px',
+            borderRadius: 999,
+            fontSize: 11,
+            fontWeight: 600,
+            color: 'var(--lk-fg-2)',
+            background: 'color-mix(in oklab, var(--lk-fg-3) 12%, transparent)',
+            border: '1px solid var(--lk-border)',
+          }}
+        >
+          {badge}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AccountSettings() {
   const auth = useAuth();
   const name = auth.user?.name ?? null;
@@ -221,6 +304,7 @@ function AccountSettings() {
   const [mockEmail, setMockEmail] = useState('caleul@lilka.local');
   const [mockPassword, setMockPassword] = useState('demo1234');
   const [error, setError] = useState<string | null>(null);
+  const cloudAccount = auth.isAuthenticated && !auth.isMockAuth;
 
   const submitMock = () => {
     const validationError = validateMockSignIn({ name: mockName, email: mockEmail, password: mockPassword });
@@ -232,51 +316,84 @@ function AccountSettings() {
     auth.mockLogin({ name: mockName.trim(), email: mockEmail.trim() });
   };
 
+  const onGoogleCredential = async (credential: string) => {
+    try {
+      setError(null);
+      await auth.completeGoogleLogin(credential);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : uiText('account.could.not.complete.google.sign.in.9441db'));
+    }
+  };
+
   return (
-    <PersonalContent title={uiText('components.account.4d0751')} description={uiText('settings.active.identity.and.private.sync.status.ce865c')} icon="User">
-      <div style={{ display: 'grid', gap: 18, maxWidth: 620 }}>
-        <InlineStatus tone={auth.isAuthenticated && !auth.isMockAuth ? 'success' : 'info'}>
-          {auth.isAuthenticated && !auth.isMockAuth
+    <PersonalContent
+      title={uiText('components.account.4d0751')}
+      description={uiText('settings.active.identity.and.private.sync.status.ce865c')}
+      icon="User"
+      headerActions={
+        auth.isAuthenticated ? (
+          <Button variant="default" onClick={() => void auth.logout()}>
+            {uiText('components.sign.out.3ffa2a')}
+          </Button>
+        ) : null
+      }
+    >
+      <div className="lk-account-profile-stack">
+        {auth.isAuthenticated ? (
+          <AccountProfileHero
+            name={name}
+            email={email}
+            badge={
+              cloudAccount
+                ? uiText('settings.connected.account.private.sync.enabled.f28320')
+                : uiText('settings.local.profile.available.offline.on.this.device.758971')
+            }
+          />
+        ) : null}
+
+        <InlineStatus tone={cloudAccount ? 'success' : 'info'}>
+          {cloudAccount
             ? uiText('settings.connected.account.preferences.and.private.memory.are.separated.by.5f7803')
-            : uiText('settings.local.profile.works.offline.and.is.not.sent.to.f350c1')}
+            : auth.isAuthEnabled
+              ? uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')
+              : uiText('settings.local.profile.works.offline.and.is.not.sent.to.f350c1')}
         </InlineStatus>
-        <div className="lk-settings-fields">
-          <LocalUsernameField signedIn={auth.isAuthenticated && !auth.isMockAuth} accountName={name} />
-          <InterfaceLanguageField />
-        </div>
-        {name || email ? (
-          <div className="lk-form-panel">
-            <strong style={{ fontSize: 13 }}>{name ?? uiText('settings.lilka.profile.c3a837')}</strong>
-            <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, marginTop: 4 }}>{email}</div>
+
+        {!auth.isAuthenticated ? (
+          <div className="lk-form-panel" style={{ display: 'grid', gap: 14, padding: '18px 20px' }}>
+            <strong style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('components.sign.in.7573ba')}</strong>
+            <AccountSignInSection
+              error={error}
+              onError={setError}
+              mockValues={{ name: mockName, email: mockEmail, password: mockPassword }}
+              onMockChange={(patch) => {
+                if (patch.name !== undefined) setMockName(patch.name);
+                if (patch.email !== undefined) setMockEmail(patch.email);
+                if (patch.password !== undefined) setMockPassword(patch.password);
+              }}
+              onMockSubmit={submitMock}
+              onGoogleCredential={onGoogleCredential}
+            />
           </div>
         ) : null}
 
-        {auth.isAuthenticated ? (
-          <div>
-            <Button variant="ghost" onClick={() => void auth.logout()}>
-              {uiText('components.sign.out.3ffa2a')}
-            </Button>
+        {auth.isAuthEnabled && auth.isAuthenticated && auth.isMockAuth ? (
+          <div className="lk-form-panel" style={{ display: 'grid', gap: 12, padding: '18px 20px' }}>
+            <strong style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('settings.account.connect.cloud.title.a1b2c3')}</strong>
+            <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: 'var(--lk-fg-2)' }}>{uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}</p>
+            <GoogleSignInButton width="100%" onSuccess={onGoogleCredential} onError={() => setError(uiText('account.google.sign.in.was.cancelled.or.is.unavailable.e9d43f'))} />
+            {error ? (
+              <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--lk-danger, #c53030)' }}>
+                {error}
+              </p>
+            ) : null}
           </div>
-        ) : (
-          <AccountSignInSection
-            error={error}
-            onError={setError}
-            mockValues={{ name: mockName, email: mockEmail, password: mockPassword }}
-            onMockChange={(patch) => {
-              if (patch.name !== undefined) setMockName(patch.name);
-              if (patch.email !== undefined) setMockEmail(patch.email);
-              if (patch.password !== undefined) setMockPassword(patch.password);
-            }}
-            onMockSubmit={submitMock}
-            onGoogleCredential={async (credential) => {
-              try {
-                await auth.completeGoogleLogin(credential);
-              } catch (err) {
-                setError(err instanceof Error ? err.message : uiText('account.could.not.complete.google.sign.in.9441db'));
-              }
-            }}
-          />
-        )}
+        ) : null}
+
+        <div className="lk-settings-fields">
+          <LocalUsernameField signedIn={cloudAccount} accountName={name} />
+          <InterfaceLanguageField />
+        </div>
       </div>
     </PersonalContent>
   );
@@ -335,65 +452,6 @@ function NotificationSettings() {
         </div>
       )}
       {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
-    </PersonalContent>
-  );
-}
-
-function AgentPreferenceSettings() {
-  const utils = trpc.useUtils();
-  const query = trpc.userSettingsRouter.queryUserSettings.useQuery();
-  const update = trpc.userSettingsRouter.updateUserSettings.useMutation({ onSuccess: () => utils.userSettingsRouter.queryUserSettings.invalidate() });
-  const [draft, setDraft] = useState({ temperature: '', timeout: '', context: '' });
-  useEffect(() => {
-    if (query.data)
-      setDraft({
-        temperature: String(query.data.defaultTemperature ?? 0.7),
-        timeout: String(query.data.defaultTimeout),
-        context: query.data.contextWindowCapTokens ? String(query.data.contextWindowCapTokens) : '',
-      });
-  }, [query.data]);
-  if (!query.data)
-    return (
-      <PersonalContent
-        title={uiText('components.agents.9930c6')}
-        description={uiText('settings.personal.defaults.used.when.an.agent.does.not.define.b4c47c')}
-        icon="Agents"
-      >
-        <InlineStatus>{query.isError ? uiText('console.failed.to.load.preferences.28b52e') : uiText('console.loading.preferences.1c0f4e')}</InlineStatus>
-      </PersonalContent>
-    );
-  const save = () =>
-    update.mutate({
-      id: query.data.id,
-      defaultTemperature: Number(draft.temperature),
-      defaultTimeout: Number(draft.timeout),
-      contextWindowCapTokens: draft.context.trim() ? Number(draft.context) : null,
-    });
-  return (
-    <PersonalContent
-      title={uiText('components.agents.9930c6')}
-      description={uiText('settings.personal.defaults.used.when.an.agent.does.not.define.b4c47c')}
-      icon="Agents"
-    >
-      <div className="lk-settings-fields" style={{ maxWidth: 620 }}>
-        {[
-          [uiText('components.temperature.df1278'), 'temperature'],
-          ['Timeout (ms)', 'timeout'],
-          [uiText('components.context.cap.tokens.c545b7'), 'context'],
-        ].map(([label, key]) => (
-          <FormField
-            key={key}
-            label={label}
-            type="number"
-            value={draft[key as keyof typeof draft]}
-            onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}
-          />
-        ))}
-        <Button variant="primary" disabled={update.isPending} onClick={save}>
-          {uiText('settings.save.preferences.77d894')}
-        </Button>
-        {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
-      </div>
     </PersonalContent>
   );
 }

@@ -1,32 +1,73 @@
-import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { Window } from 'happy-dom';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { ReviewPanelViewToggle } from '@/client/lilka/features/projects/views/ReviewPanelViewToggle';
+import { auxiliaryViewSupportsDockedTabs, type ReviewAuxiliaryView } from '@/client/lilka/features/projects/views/workPanelTabsHostContext';
 
-const source = () => readFileSync('src/client/lilka/features/projects/views/ReviewPanelViewToggle.tsx', 'utf8');
-
-describe('ReviewPanelViewToggle', () => {
-  it('orders controls as files, changes, terminal, side chats, then subagents', () => {
-    const code = source();
-    expect(code.indexOf("uiText('components.files.be74c5')")).toBeLessThan(code.indexOf("uiText('chat.changes.bf529a')"));
-    expect(code.indexOf("uiText('chat.changes.bf529a')")).toBeLessThan(code.indexOf('aria-label="Terminal"'));
-    expect(code.indexOf('aria-label="Terminal"')).toBeLessThan(code.indexOf("uiText('sideChats.title')"));
-    expect(code.indexOf("uiText('sideChats.title')")).toBeLessThan(code.indexOf("uiText('subagentDialogue.title')"));
-    expect(code).not.toContain("uiText('code.explorer.tools.fd0247')");
+let root: Root;
+let container: HTMLDivElement;
+beforeEach(() => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    SVGElement: browser.SVGElement,
+    Node: browser.Node,
+    Event: browser.Event,
+    MouseEvent: browser.MouseEvent,
+    navigator: browser.navigator,
+    IS_REACT_ACT_ENVIRONMENT: true,
   });
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
 
-  it('keeps navigation left aligned without mixing in explorer tools', () => {
-    const code = source();
-    expect(code).toContain("justifyContent: 'flex-start'");
-    expect(code).not.toContain('filesSlotWrapStyle');
-    expect(code).not.toContain('filesToolbarSlotStyle');
-    expect(code).not.toContain('filesExpanded');
-    expect(code).not.toContain('TOOLBAR_EXPAND_MS');
+describe('work right-panel navigation', () => {
+  it('lists agency tasks next to subagents and selects the task list', async () => {
+    const selected: ReviewAuxiliaryView[] = [];
+    await act(async () => root.render(<ReviewPanelViewToggle view="files" onViewChange={(view) => selected.push(view)} showSideChatsOption />));
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>('button')];
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Files',
+      'Changes',
+      'Terminal',
+      'Side chats',
+      'Agency tasks',
+      'Subagents',
+      'Browser',
+    ]);
+    const tasks = buttons.find((button) => button.getAttribute('aria-label') === 'Agency tasks');
+    await act(async () => tasks?.click());
+    expect(selected).toEqual(['tasks']);
+    expect(auxiliaryViewSupportsDockedTabs('tasks')).toBe(false);
   });
-
-  it('re-clicks on changes or files navigate to files root', () => {
-    const code = source();
-    expect(code).toContain('onNavigateToFilesRoot?.()');
-    expect(code).toContain("if (view === 'changes')");
-    expect(code).toContain("if (view === 'files')");
-    expect(code).toContain("view === 'terminal' || view === 'sidechats' || view === 'subagents'");
+  it('marks tasks active and lets files return to the explorer root', async () => {
+    const selected: ReviewAuxiliaryView[] = [];
+    let resets = 0;
+    await act(async () =>
+      root.render(<ReviewPanelViewToggle view="tasks" onViewChange={(view) => selected.push(view)} onNavigateToFilesRoot={() => resets++} />),
+    );
+    expect(container.querySelector('[aria-label="Agency tasks"]')?.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Files"]')?.click());
+    expect(selected).toEqual(['files']);
+    expect(resets).toBe(0);
+    await act(async () =>
+      root.render(<ReviewPanelViewToggle view="files" onViewChange={(view) => selected.push(view)} onNavigateToFilesRoot={() => resets++} />),
+    );
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Files"]')?.click());
+    expect(resets).toBe(1);
+  });
+  it('keeps tasks available without a repository or a persisted thread', async () => {
+    await act(async () => root.render(<ReviewPanelViewToggle view="tasks" onViewChange={() => {}} showChangesOption={false} />));
+    expect(container.querySelector('[aria-label="Agency tasks"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Changes"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Side chats"]')).toBeNull();
   });
 });

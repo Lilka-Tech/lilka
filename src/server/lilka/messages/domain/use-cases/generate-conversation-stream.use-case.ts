@@ -1,3 +1,4 @@
+import { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -28,7 +29,6 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { resolveGenerationCostModel } from '@/server/shared/helpers/generation-cost-model.helper';
 import { mergeHookContexts } from '@/server/shared/helpers/hook-command-output.helper';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
-import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type {
   AssistantGenerationResult,
@@ -48,7 +48,6 @@ import { ConversationContract } from '../contracts/conversation.contract';
 import { ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
 import { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
-import { SystemOneChatPort } from '../contracts/system-one-chat.port';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
@@ -74,22 +73,9 @@ import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.se
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { mergePersistableStreamParts } from '../services/stream-part-coalescence';
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
-import { SystemOneCheckpointService } from '../services/system-one-checkpoint.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 import type { StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
 import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
-
-function captureDecisionGraphSnapshot(
-  input: StartConversationGenerationInput,
-  savedGraph: DecisionGraphV1 | null | undefined,
-): StartConversationGenerationInput & { generationRunId: UUID } {
-  const graph = input.decisionGraphSnapshot ?? savedGraph;
-  return {
-    ...input,
-    generationRunId: input.generationRunId ?? (randomUUID() as UUID),
-    ...(graph ? { decisionGraphSnapshot: structuredClone(graph) } : {}),
-  };
-}
 
 @Injectable()
 export class GenerateConversationStreamUseCase {
@@ -126,8 +112,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly removedContextSelectionSlot?: never,
     @Optional() private readonly removedTelemetrySlot?: never,
-    @Optional() private readonly systemOneChat?: SystemOneChatPort,
-    @Optional() private readonly systemOneCheckpoints?: SystemOneCheckpointService,
+    @Optional() private readonly freeReadiness?: FreeResourceReadinessService,
   ) {}
 
   private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
@@ -156,14 +141,11 @@ export class GenerateConversationStreamUseCase {
         fallbackAcpProviders: source.fallbackAcpProviders,
       };
     }
-    const scopedInput = captureDecisionGraphSnapshot(input, agent.decisionGraph);
-    const observedStreamParts: StoredStreamPart[] = (scopedInput.systemOneResume?.observations ?? []).flatMap((observation) => [
-      { type: 'tool-call' as const, toolCallId: observation.toolCallId, toolName: observation.toolName, input: {} },
-      observation.ok
-        ? { type: 'tool-result' as const, toolCallId: observation.toolCallId, toolName: observation.toolName, output: observation.result }
-        : { type: 'tool-error' as const, toolCallId: observation.toolCallId, toolName: observation.toolName, error: observation.error ?? 'Tool failed' },
-    ]) as StoredStreamPart[];
-    const stream = this.executeForAgent(scopedInput, agent, observedStreamParts);
+    const scopedInput: StartConversationGenerationInput & { generationRunId: UUID } = {
+      ...input,
+      generationRunId: input.generationRunId ?? (randomUUID() as UUID),
+    };
+    const stream = this.executeForAgent(scopedInput, agent, []);
     if (!this.stableLifecycle) return yield* stream;
     const lifecycleProjectId =
       input.projectId ??
@@ -176,6 +158,7 @@ export class GenerateConversationStreamUseCase {
       projectId: lifecycleProjectId,
       userId: input.accountUserId,
       actionPath: input.hookActionPath,
+      conversationId: input.conversationId,
     };
     const turn = this.stableLifecycle.executeStream(
       {
@@ -233,11 +216,6 @@ export class GenerateConversationStreamUseCase {
       continuationPartsCount?: number;
     }> = [];
     const journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null } = { call: null, buffer: null };
-    // Each System 1 provider call (model decision) must produce a distinct, ordered
-    // Activity row. The graph loops (multiple next_action decisions / tool rounds), so
-    // an incrementing index guarantees a unique idempotencyKey per decision instead of
-    // overwriting a single context snapshot.
-    const systemOneDecisionCounter = { completed: 0 };
     let assistantPersisted = false;
     /** Tracks the model entity that was actually used for cost calculation (ISSUE 1). */
     let usedModelEntity: ModelEntity | null | undefined;
@@ -334,7 +312,7 @@ export class GenerateConversationStreamUseCase {
       this.messagesRepository.findHistoryByConversationId(conversationId),
       this.messagesRepository.findContextHistoryByConversationId(conversationId),
     ]);
-    const history = input.systemOneResume ? activeContextHistory.filter((message) => message.generationRunId !== generationRunId) : activeContextHistory;
+    const history = activeContextHistory;
     let executionContextHistory = history;
     let conversationContext: string | undefined;
     let turnHookContext: string | null = null;
@@ -379,14 +357,6 @@ export class GenerateConversationStreamUseCase {
       guideInstructionsLoaded: guideContext?.injected.some((guide) => guide.kind === 'project-instructions') ?? false,
     });
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
-    if (conversationTrace && input.decisionGraphSnapshot) {
-      await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
-        type: 'system-one.graph.started',
-        source: 'model',
-        idempotencyKey: `system-one:graph:${generationRunId}`,
-        payload: { revision: input.decisionGraphSnapshot.revision, version: input.decisionGraphSnapshot.version },
-      });
-    }
     if (conversationTrace && input.lifecycleTrigger === 'child' && input.hookActionPath?.length) {
       await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
         type: 'hook.model-run.started',
@@ -414,16 +384,13 @@ export class GenerateConversationStreamUseCase {
         );
       }
     }
-    const userMessage = input.systemOneResume
-      ? loadedConversationHistory.find((message) => message.generationRunId === generationRunId && message.role === 'user')
-      : await this.messagesRepository.createUserConversationMessage(
-          conversationId,
-          parsedPrompt,
-          authorIdentity.authorId as UUID,
-          generationRunId,
-          authorIdentity.authorName,
-        );
-    if (!userMessage) throw new Error('System One resume user message was not found');
+    const userMessage = await this.messagesRepository.createUserConversationMessage(
+      conversationId,
+      parsedPrompt,
+      authorIdentity.authorId as UUID,
+      generationRunId,
+      authorIdentity.authorName,
+    );
     if (resolvedPrompt.appliedCommandProvenance) {
       await this.messagesRepository.updateMessage(userMessage.id, {
         providerMetadata: {
@@ -520,21 +487,7 @@ export class GenerateConversationStreamUseCase {
       let warmConnection: Awaited<ReturnType<AcpWarmSessionService['acquire']>> | undefined;
       continuationState = this.fallbackContinuation.createEmpty();
 
-      if (input.warmSessionId && executionSequence[0].type === 'acp' && projectId) {
-        try {
-          const warmSessionId = input.warmSessionId;
-          const acquire = () =>
-            this.acpWarmSession.acquire(warmSessionId, {
-              projectId,
-              conversationId,
-              agentId: agent.id,
-              workspaceCwd: effectiveContext?.currentPath,
-            });
-          warmConnection = await acquire();
-        } catch (error) {
-          this.logger.warn(`ACP warm session unavailable, falling back to ephemeral spawn: ${this.errorMessage(error)}`);
-        }
-      }
+      let borrowedWarmSessionId: UUID | undefined;
 
       try {
         for (const [index, entry] of executionSequence.entries()) {
@@ -551,14 +504,23 @@ export class GenerateConversationStreamUseCase {
             await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
 
             if (entry.type === 'acp') {
+              if (input.warmSessionId && projectId) {
+                try {
+                  const borrowed = await this.acpWarmSession.acquireProvider(input.warmSessionId, entry.id, {
+                    projectId, conversationId, agentId: agent.id, workspaceCwd: effectiveContext?.currentPath,
+                  });
+                  warmConnection = borrowed?.connection;
+                  borrowedWarmSessionId = borrowed?.warmSessionId;
+                } catch (error) {
+                  this.logger.warn(`ACP warm session unavailable: ${this.errorMessage(error)}`);
+                }
+              }
               const handoffHistory = this.fallbackContinuation.prependHandoffHistory(executionContextHistory, continuationHandoff);
               const backendContext = await this.prepareConversationContext.execute({
                 conversationId,
                 strategy: agent.contextStrategy,
                 history: handoffHistory,
-                durableHistory: input.systemOneResume
-                  ? loadedConversationHistory.filter((message) => message.generationRunId !== generationRunId)
-                  : loadedConversationHistory,
+                durableHistory: loadedConversationHistory,
                 currentPrompt: parsedPrompt,
                 backend: 'acp',
                 contextOverhead: [
@@ -614,8 +576,8 @@ export class GenerateConversationStreamUseCase {
                 acpCommand: entry.entity.command,
                 acpArgs: entry.entity.args?.length ? JSON.stringify(entry.entity.args) : null,
                 acpEnv: entry.entity.envData ? JSON.stringify(entry.entity.envData) : null,
-                connection: index === 0 ? warmConnection : undefined,
-                keepAlive: index === 0 && Boolean(warmConnection),
+                connection: warmConnection,
+                keepAlive: Boolean(warmConnection),
                 generationRunId,
                 onContextReady: (contextSnapshot) =>
                   this.captureConversationTraceContext(
@@ -633,9 +595,7 @@ export class GenerateConversationStreamUseCase {
                 conversationId,
                 strategy: agent.contextStrategy,
                 history: handoffHistory,
-                durableHistory: input.systemOneResume
-                  ? loadedConversationHistory.filter((message) => message.generationRunId !== generationRunId)
-                  : loadedConversationHistory,
+                durableHistory: loadedConversationHistory,
                 currentPrompt: parsedPrompt,
                 backend: 'model',
                 model: this.withContextWindowCap(entry.entity, input.compressionSourceAgentId ? null : userSettings.contextWindowCapTokens),
@@ -665,75 +625,12 @@ export class GenerateConversationStreamUseCase {
               }
               // For the unified sequence, disable internal model fallback (fallbackModels=[])
               // since the unified sequence is the single source of fallback order.
-              const systemOneBlocks: InstructionBlock[] =
-                entry.entity.interactionKind === 'choice'
-                  ? [
-                      ...memoryInstructionBlocks(memoryContext),
-                      ...guideInstructionBlocks(guideContext),
-                      ...[knowledgeInstructionBlock(linkedKnowledgeContext)].filter((block): block is InstructionBlock => Boolean(block)),
-                      ...[projectInstructionsInstructionBlock(sessionContext ?? '')].filter((block): block is InstructionBlock => Boolean(block)),
-                      ...(conversationContextWithHandoff ? [{ source: 'conversation' as const, content: conversationContextWithHandoff }] : []),
-                      ...(backendContext.history.length ? [{ source: 'conversation' as const, content: JSON.stringify(backendContext.history) }] : []),
-                    ]
-                  : [];
-              resultStream =
-                entry.entity.interactionKind === 'choice'
-                  ? this.requireSystemOneChat().run({
-                      memoryPrincipal: privateMemoryPrincipal,
-                      agent,
-                      decisionGraph: this.requireDecisionGraph(input.decisionGraphSnapshot),
-                      model: entry.entity,
-                      userSettings,
-                      userPrompt: resolvedPrompt.prompt,
-                      systemPrompt,
-                      instructionBlocks: systemOneBlocks,
-                      projectId: (conversation.projectId ?? input.projectId) as UUID | null | undefined,
-                      conversationId,
-                      generationRunId,
-                      workspaceRoot: effectiveContext?.currentPath,
-                      signal: attemptSignal,
-                      onProviderRequest: () => this.markJournalCallSent(journalState),
-                      onProviderExchange: (exchange) =>
-                        this.recordSystemOneDecision(conversationTrace?.id, generationRunId, journalState.call?.id ?? null, systemOneDecisionCounter, exchange),
-                      onInputRequest: async (pending) => {
-                        if (!this.systemOneCheckpoints) throw new Error('System One checkpoint service is unavailable');
-                        const { abortSignal: _abortSignal, systemOneResume: _resume, ...startInput } = input;
-                        const saved = await this.systemOneCheckpoints.suspend({
-                          runId: generationRunId,
-                          ownerId: authorIdentity.authorId as UUID,
-                          pending,
-                          startInput: { ...startInput, conversationId, generationRunId },
-                        });
-                        this.streamIdlePauseTracker.enter(generationRunId);
-                        return saved;
-                      },
-                      awaitInput: async () => {
-                        try {
-                          if (!this.systemOneCheckpoints) throw new Error('System One checkpoint service is unavailable');
-                          return await this.systemOneCheckpoints.waitForResume(generationRunId, attemptSignal);
-                        } finally {
-                          this.streamIdlePauseTracker.exit(generationRunId);
-                        }
-                      },
-                      onToolLifecycle: async (event) => {
-                        if (!conversationTrace) return;
-                        // Bookkeeping — must never abort the run on a trace-write failure.
-                        try {
-                          await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
-                            type: `tool.${event.phase}`,
-                            source: 'tool',
-                            toolCallId: event.toolCallId,
-                            modelCallId: journalState.call?.id ?? null,
-                            idempotencyKey: `system-one:${generationRunId}:${event.toolCallId}:${event.phase}`,
-                            payload: { toolName: event.toolName, status: event.status, errorCode: event.errorCode },
-                          });
-                        } catch (error) {
-                          this.logger.warn(`System One tool-lifecycle trace write failed (non-fatal): ${this.errorMessage(error)}`);
-                        }
-                      },
-                      resume: input.systemOneResume,
-                    })
-                  : this.aiContract.generateStream({
+              if (entry.entity.interactionKind === 'choice') {
+                throw new BadRequestException(
+                  'O motor System 1 (modelos choice) e a Action Surface foram removidos. Atualize a sequência de execução do agente para um modelo generativo.',
+                );
+              }
+              resultStream = this.aiContract.generateStream({
                       userProfileId: privateMemoryPrincipal,
                       agent: { ...agent, systemPrompt, fallbackModels: [] },
                       userSettings,
@@ -794,6 +691,10 @@ export class GenerateConversationStreamUseCase {
             break;
           } catch (error) {
             lastError = error;
+            if (agent.lilkaFreeRouting && !input.abortSignal?.aborted) {
+              this.freeReadiness?.recordFailure(entry.type, entry.id,
+                entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null], error);
+            }
             await journalState.buffer?.flush();
             if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: index + 1 });
             if (error instanceof StreamIdleTimeoutError && conversationTrace) {
@@ -812,8 +713,8 @@ export class GenerateConversationStreamUseCase {
             }
 
             // Invalidate warm session on first ACP failure
-            if (index === 0 && input.warmSessionId && warmConnection) {
-              this.acpWarmSession.invalidate(input.warmSessionId, this.errorMessage(error));
+            if (borrowedWarmSessionId && warmConnection) {
+              this.acpWarmSession.invalidate(borrowedWarmSessionId, this.errorMessage(error));
               warmConnection = undefined;
             }
 
@@ -880,8 +781,8 @@ export class GenerateConversationStreamUseCase {
           }
         }
       } finally {
-        if (input.warmSessionId && warmConnection) {
-          this.acpWarmSession.releaseAcquire(input.warmSessionId);
+        if (borrowedWarmSessionId && warmConnection) {
+          this.acpWarmSession.releaseAcquire(borrowedWarmSessionId);
         }
         this.streamIdlePauseTracker.clear(generationRunId);
       }
@@ -917,7 +818,7 @@ export class GenerateConversationStreamUseCase {
       await journalState.buffer?.flush();
 
       // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path
-      const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, agent.generationModel, generation.providerMetadata);
+      const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, null, generation.providerMetadata);
       if (generation.usage && costModel) {
         const cost = LanguageModelUsageHelper.calculateCost({
           billingMode: costModel.provider?.billingMode,
@@ -1155,16 +1056,6 @@ export class GenerateConversationStreamUseCase {
     return effectiveContextWindow === model.contextWindow ? model : ({ ...model, contextWindow: effectiveContextWindow } as ModelEntity);
   }
 
-  private requireSystemOneChat(): SystemOneChatPort {
-    if (!this.systemOneChat) throw new Error('System One chat adapter is unavailable');
-    return this.systemOneChat;
-  }
-
-  private requireDecisionGraph(graph: DecisionGraphV1 | undefined): DecisionGraphV1 {
-    if (!graph) throw new Error('SYSTEM_ONE_GRAPH_MISSING');
-    return graph;
-  }
-
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
     if (error instanceof StreamIdleTimeoutError) return true;
     if (this.isAbortError(error)) return false;
@@ -1217,50 +1108,6 @@ export class GenerateConversationStreamUseCase {
       idleTimerRegistry.resetAll();
     } catch {
       // Idle timer registry not available — skip silently
-    }
-  }
-
-  /**
-   * Records EACH System 1 provider exchange (one per model decision) as a distinct,
-   * ordered `model.decision` trace event so the Activity timeline renders every step of
-   * the loop instead of a single overwritten context snapshot. Only completed exchanges
-   * (those carrying a `response` or an `error`) become rows; the pre-request notification
-   * (`{ request }` only) is ignored so a single decision yields exactly one row. A
-   * per-decision idempotencyKey (incrementing index) keeps multiple decisions in one run
-   * from being deduplicated. Secrets are redacted by `appendExecutionEvent` itself.
-   */
-  private async recordSystemOneDecision(
-    traceId: string | undefined,
-    generationRunId: UUID,
-    modelCallId: string | null,
-    counter: { completed: number },
-    exchange: { request: unknown; response?: unknown; error?: string },
-  ): Promise<void> {
-    if (!traceId || !this.executionTraces) return;
-    // The adapter fires `{ request }` before the call and `{ request, response|error }`
-    // after. Emit a row only for the resolved decision so N decisions produce N rows.
-    if (exchange.response === undefined && exchange.error === undefined) return;
-    const index = counter.completed++;
-    // Recording a decision is BOOKKEEPING. It must never abort the generation:
-    // this callback is awaited inside the System 1 provider exchange, so a
-    // trace-write failure (e.g. a transient SQLite transaction collision like
-    // "cannot commit - no transaction is active") would otherwise turn a
-    // successful model decision into a failed run. Swallow and log instead.
-    try {
-      await this.executionTraces.appendExecutionEvent(traceId, {
-        type: 'model.decision',
-        source: 'model',
-        modelCallId,
-        idempotencyKey: `system-one:decision:${generationRunId}:${index}`,
-        payload: {
-          index,
-          request: exchange.request,
-          ...(exchange.response !== undefined ? { response: exchange.response } : {}),
-          ...(exchange.error !== undefined ? { error: exchange.error } : {}),
-        },
-      });
-    } catch (error) {
-      this.logger.warn(`System One decision trace write failed (non-fatal) runId=${generationRunId} index=${index}: ${this.errorMessage(error)}`);
     }
   }
 

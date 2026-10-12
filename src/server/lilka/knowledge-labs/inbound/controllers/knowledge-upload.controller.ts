@@ -9,6 +9,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { FastifyInstance } from 'fastify';
 import { DataSource } from 'typeorm';
 import { KnowledgeSourceType } from '@/server/shared/enums/knowledge-labs/knowledge-source-type.enum';
+import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import type { UUID } from '@/server/shared/types/uuid';
 import { KNOWLEDGE_MAX_SOURCE_BYTES } from '../../domain/knowledge-source-limits';
 import { KnowledgeAccessPolicyService } from '../../domain/services/knowledge-access-policy.service';
@@ -125,7 +126,7 @@ export class KnowledgeUploadController implements OnModuleInit {
       if (!rows[0]?.localFolderPath) return reply.status(409).send({ error: 'The project has no configured local folder' });
       const projectRoot = await realpath(rows[0].localFolderPath);
       let uploadDir = projectRoot;
-      for (const segment of ['.lilka', 'knowledge', 'uploads', labId]) {
+      for (const segment of [HARNESS_DIRECTORY_NAME, 'knowledge', 'uploads', labId]) {
         const next = resolve(uploadDir, segment);
         await mkdir(next, { recursive: true });
         uploadDir = await realpath(next);

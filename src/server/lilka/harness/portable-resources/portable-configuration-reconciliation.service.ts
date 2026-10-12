@@ -11,6 +11,7 @@ import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import { deletePortableResource, type PortableManifest, type PortableResourceIndexEntry } from '../portable/portable-manifest.schema';
 import { PortableManifestStore } from '../portable/portable-manifest.store';
 import { type PortableResourceState, reconcilePortableResource } from '../portable/portable-reconciler';
+import { progressiveCapabilityModes } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { PortableConfigurationImport, PortableConfigurationImportService } from './portable-configuration-import.service';
 import { PortableConfigurationProjectionService } from './portable-configuration-projection.service';
 import { publishPortableSkill, removePortableSkill } from './portable-skill-publication';
@@ -431,9 +432,7 @@ export class PortableConfigurationReconciliationService {
         description: value.document.metadata.description,
         type: config.agentType ?? current?.type ?? 'internal',
         systemPrompt: value.document.systemPrompt,
-        toolUseMode: config.toolUseMode,
-        skillUseMode: config.skillUseMode,
-        mcpUseMode: config.mcpUseMode,
+        ...progressiveCapabilityModes(),
         toolExecutionMode: config.toolExecutionMode,
         injectSkillMarkdown: config.injectSkillMarkdown,
         injectKnowledgeContext: config.injectKnowledgeContext,

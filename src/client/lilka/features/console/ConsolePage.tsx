@@ -23,7 +23,6 @@ import { ComputerUseTab } from './views/SettingsView/tabs/ComputerUseTab';
 import { ExecutionRecoveryTab } from './views/SettingsView/tabs/ExecutionRecoveryTab';
 import { ModelsTab } from './views/SettingsView/tabs/ModelsTab';
 import { ProvidersTab } from './views/SettingsView/tabs/ProvidersTab';
-import { SecretsTab } from './views/SettingsView/tabs/SecretsTab';
 import { TranscriptionTab } from './views/SettingsView/tabs/TranscriptionTab';
 import { UpdatesTab } from './views/SettingsView/tabs/UpdatesTab';
 
@@ -265,12 +264,6 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
           owner={owner}
         >
           <UpdatesTab />
-        </TechnicalContent>
-      );
-    case 'secrets':
-      return (
-        <TechnicalContent title={uiText('secrets.title')} description={uiText('secrets.description')} icon="Lock" owner={owner}>
-          <SecretsTab />
         </TechnicalContent>
       );
   }

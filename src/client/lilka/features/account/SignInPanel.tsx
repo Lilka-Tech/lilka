@@ -191,10 +191,10 @@ export function AccountSignInSection({
   const { isAuthEnabled } = useAuth();
 
   return (
-    <div style={{ display: 'grid', gap: 12, maxWidth: 420 }}>
+    <div style={{ display: 'grid', gap: 12, width: '100%', minWidth: 0 }}>
       {isAuthEnabled ? (
         <>
-          <strong style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.sign.in.7573ba')}</strong>
+          <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--lk-fg-2)' }}>{uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}</p>
           <GoogleSignInButton
             width="100%"
             onSuccess={async (credential) => {
@@ -203,18 +203,21 @@ export function AccountSignInSection({
             }}
             onError={() => onError(uiText('account.google.sign.in.was.cancelled.or.is.unavailable.e9d43f'))}
           />
-          <SignInDivider />
         </>
-      ) : null}
-      <strong style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.sign.in.local.mock.2124e4')}</strong>
-      <MockSignInFields values={mockValues} onChange={onMockChange} stack />
-      <div>
-        {footer ?? (
-          <Button variant="primary" onClick={onMockSubmit}>
-            {uiText('account.sign.in.with.email.7889d4')}
-          </Button>
-        )}
-      </div>
+      ) : (
+        <>
+          <strong style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.sign.in.local.mock.2124e4')}</strong>
+          <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('account.local.mock.authentication.configure.vite.google.client.id.for.97a907')}</p>
+          <MockSignInFields values={mockValues} onChange={onMockChange} stack />
+          <div>
+            {footer ?? (
+              <Button variant="primary" onClick={onMockSubmit}>
+                {uiText('account.sign.in.with.email.7889d4')}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
       {error ? (
         <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--lk-danger, #c53030)' }}>
           {error}
@@ -251,13 +254,15 @@ export function LoginPageSignInForm({
             }}
             onError={() => onError(uiText('account.google.sign.in.was.cancelled.or.is.unavailable.e9d43f'))}
           />
-          <SignInDivider />
         </>
-      ) : null}
-      <MockSignInFormFields values={mockValues} onChange={onMockChange} />
-      <Button type="submit" variant="primary" style={{ width: '100%' }}>
-        {uiText('account.sign.in.with.email.7889d4')}
-      </Button>
+      ) : (
+        <>
+          <MockSignInFormFields values={mockValues} onChange={onMockChange} />
+          <Button type="submit" variant="primary" style={{ width: '100%' }}>
+            {uiText('account.sign.in.with.email.7889d4')}
+          </Button>
+        </>
+      )}
       {error ? (
         <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--lk-danger, #c53030)' }}>
           {error}

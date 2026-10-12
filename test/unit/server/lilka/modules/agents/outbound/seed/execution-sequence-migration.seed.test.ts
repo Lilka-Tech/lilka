@@ -111,7 +111,7 @@ describe('planAgentRuntimeMigration', () => {
     acpProvider: null,
     fallbackAcpProviderIds: [],
     toolUseMode: 'progressive',
-    skillUseMode: 'direct',
+    skillUseMode: 'progressive',
     mcpUseMode: 'progressive',
     toolExecutionMode: 'sync',
   } as any;
@@ -119,7 +119,7 @@ describe('planAgentRuntimeMigration', () => {
   it('maps a legacy model preset to the ordered Engine target and keeps Harness modes', () => {
     const plan = planAgentRuntimeMigration({ ...base, executionStrategy: 'system_2_only' }, available);
     expect(plan.after.executionSequence).toEqual([{ type: 'model', id: 'model-1' }]);
-    expect(plan.after.harness).toEqual({ toolUseMode: 'progressive', skillUseMode: 'direct', mcpUseMode: 'progressive', toolExecutionMode: 'sync' });
+    expect(plan.after.harness).toEqual({ toolUseMode: 'progressive', skillUseMode: 'progressive', mcpUseMode: 'progressive', toolExecutionMode: 'sync' });
     expect(plan.changed).toBe(true);
   });
 

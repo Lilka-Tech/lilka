@@ -1,4 +1,4 @@
-import { Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { z } from 'zod';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
@@ -9,9 +9,7 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
-import { type ActionSurfaceConfig, ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { type AgentDefaultResponse, AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
-import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
@@ -60,12 +58,6 @@ export class AgentEntity {
   @ZodColumn({ type: 'simple-json', default: '[]' }, AgentDefaultResponsesSchema.default([]))
   defaultResponses!: AgentDefaultResponse[];
 
-  @ZodColumn({ type: 'simple-json', nullable: true }, DecisionGraphV1Schema.nullable().optional())
-  decisionGraph?: DecisionGraphV1 | null;
-
-  @ZodColumn({ type: 'simple-json', nullable: true }, ActionSurfaceConfigSchema.nullable().optional())
-  actionSurface?: ActionSurfaceConfig | null;
-
   @ZodColumn({ nullable: true }, NullableStringSchema)
   acpCommand?: string | null;
 
@@ -93,13 +85,13 @@ export class AgentEntity {
   @ZodColumn({ type: 'simple-json', default: '[]' }, ExecutionSequenceSchema)
   executionSequence!: ExecutionBackendEntry[];
 
-  @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
+  @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DISCOVERY }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY))
   toolUseMode!: AgentCapabilityMode;
 
-  @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
+  @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DISCOVERY }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY))
   skillUseMode!: AgentCapabilityMode;
 
-  @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DIRECT }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT))
+  @ZodColumn({ type: 'varchar', default: AgentCapabilityMode.DISCOVERY }, z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DISCOVERY))
   mcpUseMode!: AgentCapabilityMode;
 
   @ZodColumn({ type: 'varchar', default: ToolExecutionMode.SYNC }, z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC))
@@ -135,14 +127,6 @@ export class AgentEntity {
 
   @ManyToOne(() => ModelEntity, { nullable: true, onDelete: 'SET NULL' })
   model?: Relation<ModelEntity> | null;
-
-  /** Optional System 2 model used only after an explicit generate action is chosen. */
-  @ZodColumn({ type: 'varchar', nullable: true }, NullableUuidSchema)
-  generationModelId!: UUID | null;
-
-  @ManyToOne(() => ModelEntity, { nullable: true, onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'generationModelId' })
-  generationModel?: Relation<ModelEntity> | null;
 
   @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(UuidSchema).default([]))
   fallbackModelIds!: UUID[];

@@ -157,19 +157,18 @@ void main() {
 
   float glow1 = auroraGlow(t, shift);
   float glow2 = auroraGlow(t + uLayerOffset, shift);
-  vec3 gradient1 = cosineGradient(uv.x + uTime * uSpeed * 0.2 * uColorSpeed, vec3(0.5), vec3(0.5), vec3(1.0), vec3(0.3, 0.20, 0.20));
-  vec3 gradient2 = cosineGradient(uv.x + uTime * uSpeed * 0.1 * uColorSpeed, vec3(0.5), vec3(0.5), vec3(2.0, 1.0, 0.0), vec3(0.5, 0.20, 0.25));
+  float mix1 = clamp(uv.x + 0.08 * sin(t * uColorSpeed), 0.0, 1.0);
+  float mix2 = clamp(uv.x + 0.08 * cos(t * uColorSpeed * 0.85 + 1.2), 0.0, 1.0);
+  vec3 tint1 = mix(uColor1, uColor2, mix1);
+  vec3 tint2 = mix(uColor2, uColor1, mix2);
 
-  vec3 col = 0.99 * glow1 * gradient1 * uColor1;
-  col += 0.99 * glow2 * gradient2 * uColor2;
+  vec3 col = glow1 * tint1 + glow2 * tint2;
 
   col *= uBrightness;
   float alpha = clamp(length(col), 0.0, 1.0);
   if (uLightMode > 0.5) {
-    float phase1 = dot(gradient1, vec3(0.299, 0.587, 0.114));
-    float phase2 = dot(gradient2, vec3(0.299, 0.587, 0.114));
-    float weight1 = pow(max(glow1 * (0.62 + 0.38 * phase1), 0.0), 1.35);
-    float weight2 = pow(max(glow2 * (0.62 + 0.38 * phase2), 0.0), 1.35);
+    float weight1 = pow(max(glow1, 0.0), 1.35);
+    float weight2 = pow(max(glow2, 0.0), 1.35);
     float weightSum = max(weight1 + weight2, 0.0001);
     vec3 chroma = (weight1 * uColor1 + weight2 * uColor2) / weightSum;
     float neutral = min(chroma.r, min(chroma.g, chroma.b));

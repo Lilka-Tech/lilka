@@ -175,6 +175,30 @@ export const SetAcpWarmSessionConfigOptionSchema = z.object({
 export const AcpWarmSessionStatusSchema = z.enum(['warming', 'ready', 'busy', 'error']);
 
 export const AcpWarmSessionResponseSchema = z.object({
+  readiness: z
+    .array(
+      z.object({
+        resourceId: z.string(),
+        kind: z.enum(['acp', 'model']),
+        status: z.enum(['ready', 'unavailable']),
+        checkedAt: z.number(),
+        reason: z.enum(['authentication', 'quota', 'model-unavailable', 'connection']).optional(),
+        quota: z.object({
+          status: z.enum(['unknown', 'reported']),
+          remaining: z.number().nullable().optional(),
+          limit: z.number().nullable().optional(),
+          used: z.number().optional(),
+          freeRequestsRemaining: z.number().optional(),
+          freeRequestsLimit: z.number().optional(),
+          freeRequestsUsed: z.number().optional(),
+          requestsRemaining: z.number().optional(),
+          tokensRemaining: z.number().optional(),
+          requestsReset: z.string().optional(),
+          tokensReset: z.string().optional(),
+        }),
+      }),
+    )
+    .optional(),
   providerId: z.string().optional(),
   providerName: z.string().optional(),
   warmSessionId: UuidSchema,

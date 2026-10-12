@@ -50,10 +50,13 @@ it('shows workspace choices before interaction and restores focus and branch dra
     });
   try {
     await act(async () => root.render(<App />));
-    const currentButton = container.querySelector('button[aria-label="New chat in current workspace"]') as HTMLButtonElement;
+    const currentButton = container.querySelector('button[aria-label="New thread"]') as HTMLButtonElement;
     const trigger = container.querySelector('button[aria-label="New chat in worktree"]') as HTMLButtonElement;
     expect(currentButton).not.toBeNull();
     expect(trigger).not.toBeNull();
+    expect(currentButton.closest('.lk-chat-sidebar-footer')).toBe(
+      container.querySelector('input[aria-label="Search threads by title or agent"]')?.closest('.lk-chat-sidebar-footer'),
+    );
     await act(async () => currentButton.click());
     expect(current).toBe(1);
     expect(worktree).toBe(0);

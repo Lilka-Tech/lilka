@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
+import { HooksModule } from '@/server/lilka/hooks/hooks.module';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { ProjectSystemSeedContract } from '@/server/lilka/projects/domain/contracts/project-system-seed.contract';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
@@ -9,6 +10,7 @@ import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { ToolCallPermissionsModule } from '@/server/lilka/tool-call-permissions/tool-call-permissions.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { ModelEntity } from '../models/domain/entities/model.entity';
+import { ModelsModule } from '../models/models.module';
 import { StepEntity } from '../steps/domain/entities/step.entity';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
@@ -23,20 +25,17 @@ import { QueryAgentsUseCase } from './domain/use-cases/query-agents.use-case';
 import { QueryAgentsByIdsUseCase } from './domain/use-cases/query-agents-by-ids.use-case';
 import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
+import { AgentLilkaFreeDefaultService } from './domain/services/agent-lilka-free-default.service';
 import { ProjectLilkagentSeedService } from './domain/services/project-lilkagent.seed.service';
 import { ProjectLilkagentSeedAdapter } from './outbound/adapters/project-system-seed.adapter';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
+import { AgentCapabilityModeMigrationSeed } from './outbound/seed/agent-capability-mode-migration.seed';
 import { AdvisorToolsMigrationSeed } from './outbound/seed/advisor-tools-migration.seed';
-import { AgentActionSurfaceMigrationSeed } from './outbound/seed/agent-action-surface-migration.seed';
-import { AgentDecisionGraphMigrationSeed } from './outbound/seed/agent-decision-graph-migration.seed';
-import { AgentDefaultEngineUpgradeSeed } from './outbound/seed/agent-default-engine-upgrade.seed';
 import { AgentDefaultResponsesMigrationSeed } from './outbound/seed/agent-default-responses-migration.seed';
-import { AgentEmbeddedDecisionGraphMigrationSeed } from './outbound/seed/agent-embedded-decision-graph-migration.seed';
 import { AgentGenerationModelMigrationSeed } from './outbound/seed/agent-generation-model-migration.seed';
 import { AgentLayaFilesystemToolsSeed } from './outbound/seed/agent-laya-filesystem-tools.seed';
-import { AgentSystemOneLimitRefreshSeed } from './outbound/seed/agent-system-one-limit-refresh.seed';
-import { AgentSystemOneSingleQuestionSeed } from './outbound/seed/agent-system-one-single-question.seed';
 import { AgentTopologyRemovalMigrationSeed } from './outbound/seed/agent-topology-removal-migration.seed';
+import { RemoveSystemOneEngineMigrationSeed } from './outbound/seed/remove-system-one-engine-migration.seed';
 import { AgentSeed } from './outbound/seed/agents.seed';
 import { ContextCompressorAgentSeed } from './outbound/seed/context-compressor-agent.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
@@ -52,11 +51,13 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
 @Module({
   imports: [
     TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity, StepEntity, TriggerEntity, HookDefinitionEntity]),
+    ModelsModule,
     ToolsModule,
     ToolCallPermissionsModule,
     forwardRef(() => ProjectsModule),
     SkillsModule,
     KnowledgeLabsModule,
+    forwardRef(() => HooksModule),
   ],
   providers: [
     AgentRouter,
@@ -65,6 +66,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,
     QueryAgentsByIdsUseCase,
+    AgentLilkaFreeDefaultService,
     CreateAgentUseCase,
     UpdateAgentUseCase,
     DeleteAgentUseCase,
@@ -77,17 +79,13 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     },
     AgentSeed,
     AgentDefaultResponsesMigrationSeed,
-    AgentActionSurfaceMigrationSeed,
     AgentGenerationModelMigrationSeed,
-    AgentDecisionGraphMigrationSeed,
-    AgentEmbeddedDecisionGraphMigrationSeed,
-    AgentDefaultEngineUpgradeSeed,
-    AgentSystemOneLimitRefreshSeed,
-    AgentSystemOneSingleQuestionSeed,
+    RemoveSystemOneEngineMigrationSeed,
     AgentLayaFilesystemToolsSeed,
     DecisionEngineRemovalMigrationSeed,
     AdvisorToolsMigrationSeed,
     InjectionTogglesMigrationSeed,
+    AgentCapabilityModeMigrationSeed,
     EntityEmojiRemovalSeed,
     ExecutionSequenceMigrationSeed,
     AgentTopologyRemovalMigrationSeed,

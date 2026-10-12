@@ -19,7 +19,7 @@ import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
-import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -141,9 +141,10 @@ export interface ProjectAgenciesPageProps {
   hideContextNav?: boolean;
   archived?: boolean;
   sidebarHeader?: ReactNode;
+  embeddedInWorkShell?: boolean;
 }
 
-export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarHeader }: ProjectAgenciesPageProps) {
+export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarHeader, embeddedInWorkShell = false }: ProjectAgenciesPageProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { projectId, scope, isProjectLoading, isEntitiesLoading } = useActiveProject();
@@ -324,7 +325,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   }, [linkedAgencies, search]);
   if (isProjectLoading) {
     return (
-      <WorkspaceShell>
+      <WorkspaceShellOrFrame embedded={embeddedInWorkShell}>
         <div style={{ ...mainStyle, alignItems: 'center', justifyContent: 'center' }}>
           <EmptyState
             icon="Refresh"
@@ -334,12 +335,12 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
             role="status"
           />
         </div>
-      </WorkspaceShell>
+      </WorkspaceShellOrFrame>
     );
   }
 
   return (
-    <WorkspaceShell>
+    <WorkspaceShellOrFrame embedded={embeddedInWorkShell}>
       {/* Column 1 — Context Nav */}
       {!hideContextNav && (
         <ContextNav
@@ -578,6 +579,6 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
       </main>
 
       <ToastRenderer toast={toast} hideToast={hideToast} />
-    </WorkspaceShell>
+    </WorkspaceShellOrFrame>
   );
 }

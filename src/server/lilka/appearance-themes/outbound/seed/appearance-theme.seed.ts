@@ -6,6 +6,8 @@ import { DefaultAppearanceThemeData } from './default-appearance-theme.data';
 import { SolarizedAppearanceThemeData } from './lilka-dark-appearance-theme.data';
 import { LilkaLightAppearanceThemeData } from './lilka-light-appearance-theme.data';
 import { LilkaMediumLightAppearanceThemeData } from './lilka-medium-light-appearance-theme.data';
+import { ClaudeCodeDarkAppearanceThemeData } from './claude-code-dark-appearance-theme.data';
+import { ClaudeCodeLightAppearanceThemeData } from './claude-code-light-appearance-theme.data';
 
 type SeededThemeData = {
   readonly name: string;
@@ -20,6 +22,8 @@ export class AppearanceThemeSeed {
     private readonly solarizedThemeData: SolarizedAppearanceThemeData,
     private readonly lightThemeData: LilkaLightAppearanceThemeData,
     private readonly mediumLightThemeData: LilkaMediumLightAppearanceThemeData,
+    private readonly claudeCodeDarkThemeData: ClaudeCodeDarkAppearanceThemeData,
+    private readonly claudeCodeLightThemeData: ClaudeCodeLightAppearanceThemeData,
   ) {}
 
   async runPostListenBootstrap(): Promise<void> {
@@ -28,6 +32,8 @@ export class AppearanceThemeSeed {
     await this.upsertTheme(this.solarizedThemeData);
     await this.upsertTheme(this.lightThemeData);
     await this.upsertTheme(this.mediumLightThemeData);
+    await this.upsertTheme(this.claudeCodeDarkThemeData);
+    await this.upsertTheme(this.claudeCodeLightThemeData);
     await this.activateDefaultWhenNoThemeIsActive(defaultTheme.id);
   }
 

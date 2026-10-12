@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
+import { SecretsModule } from '@/server/lilka/secrets/secrets.module';
 import { SkillExecutionContract } from './domain/contracts/skill-execution.contract';
 import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.contract';
 import { SkillEntity } from './domain/entities/skill.entity';
@@ -59,7 +60,7 @@ import { SkillInstallationOriginMigration } from './outbound/seed/skill-installa
 import { SkillScopeUniquenessMigration } from './outbound/seed/skill-scope-uniqueness.migration';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([MarketplaceInstallationEntity, SkillEntity, SkillFileEntity, SkillGroupEntity])],
+  imports: [SecretsModule, TypeOrmModule.forFeature([MarketplaceInstallationEntity, SkillEntity, SkillFileEntity, SkillGroupEntity])],
   providers: [
     SkillMutationService,
     SkillGroupService,

@@ -549,8 +549,8 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     );
     const tools = (await this.toolSetBuilder.buildToolSet(permissions, {
       memoryPrincipal: executionContext?.userProfileId ?? null,
-      toolUseMode: AgentCapabilityMode.DIRECT,
-      skillUseMode: AgentCapabilityMode.DIRECT,
+      toolUseMode: AgentCapabilityMode.DISCOVERY,
+      skillUseMode: AgentCapabilityMode.DISCOVERY,
       mcpUseMode: AgentCapabilityMode.DISCOVERY,
       workspaceCwd: executionContext?.workspaceRoot,
       toolExecutionMode: advisor.toolExecutionMode ?? ToolExecutionMode.SYNC,

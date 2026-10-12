@@ -380,7 +380,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         <p style={helperStyle}>
           {project.workspaceKind === 'repository_container'
             ? uiText('projects.logical.workspace.with.repository.repositories.each.chat.or.1832f8', { value0: project.gitRepositories.length })
-            : uiText('components.select.a.git.repository.root.or.a.folder.whose.57d779')}
+            : project.workspaceKind === 'plain_folder'
+              ? uiText('projects.plain.folder.workspace.no.git.features.a7f3c2')
+              : uiText('components.select.a.git.repository.root.or.a.folder.whose.57d779')}
         </p>
       </div>
 

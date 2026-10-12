@@ -17,9 +17,9 @@ function makeAdvisor(overrides: Record<string, unknown> = {}) {
     systemPrompt: 'You are a research advisor.',
     model: llmModel,
     resolvedExecutionSequence: [{ type: 'model', id: 'model-1', entity: llmModel }],
-    toolUseMode: 'direct',
-    skillUseMode: 'direct',
-    mcpUseMode: 'direct',
+    toolUseMode: 'progressive',
+    skillUseMode: 'progressive',
+    mcpUseMode: 'progressive',
     toolCallPermissions: [],
     ...overrides,
   } as any;

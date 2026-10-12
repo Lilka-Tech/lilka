@@ -18,11 +18,11 @@ Cada entidade suporta save, activate e delete; ícones também têm `resolveAppe
 
 | Procedure | Descrição |
 |-----------|-----------|
-| `queryAppearanceBackgrounds` | Lista |
+| `queryAppearanceBackgrounds` | Lista presets nativos instalados |
 | `queryActiveAppearanceBackground` | Ativo |
-| `saveAppearanceBackground` | Salva |
 | `activateAppearanceBackground` | Ativa |
-| `deleteAppearanceBackground` | Remove |
+
+Fundos são presets nativos (React Bits, padrões estáticos e **O meu passado**); cores vêm do tema ativo (`var(--lk-accent)` etc.). Criação/edição local foi removida.
 
 ### Icons (`appearance-icon.router.ts`)
 

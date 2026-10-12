@@ -35,7 +35,7 @@ const MENU_PANEL_Z_INDEX = 90;
 
 const menuStyle: CSSProperties = {
   position: 'fixed',
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-bg-2-solid)',
   border: '1px solid var(--lk-border-strong)',
   borderRadius: 8,
   boxShadow: 'var(--lk-sh-3)',

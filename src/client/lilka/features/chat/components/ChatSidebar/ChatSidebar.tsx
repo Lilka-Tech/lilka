@@ -39,6 +39,7 @@ export interface ChatSidebarProps {
   targetIdentity: TargetIdentityMap;
   groupByAgent?: boolean;
   header?: ReactNode;
+  renderThreadChildren?: (conversationId: string) => ReactNode;
   archived?: boolean;
   /** First fetch with no cached rows — show skeleton instead of an empty list or staggered pop-in. */
   isLoadingInitial?: boolean;
@@ -81,7 +82,8 @@ const footerStyle: CSSProperties = {
   borderTop: '1px solid var(--lk-border)',
   padding: 10,
   display: 'flex',
-  flexDirection: 'column',
+  flexDirection: 'row',
+  alignItems: 'center',
   gap: 8,
   background: 'var(--lk-bg-2)',
 };
@@ -233,9 +235,8 @@ export function conversationWorktreeBranch(conversation: ConversationListItemRes
   return branches.join(', ');
 }
 
-function rowActionItems(
+export function rowActionItems(
   conversation: ConversationListItemResponse,
-  activeId: string | null,
   activeConversationMenu?: ActiveConversationMenuOptions,
 ): ActionMenuItem<ConversationRowAction>[] {
   const lifecycleItems: ActionMenuItem<ConversationRowAction>[] = [
@@ -253,32 +254,24 @@ function rowActionItems(
     },
   ];
 
-  if (conversation.id !== activeId || !activeConversationMenu) return lifecycleItems;
-
   const activeItems: ActionMenuItem<ConversationRowAction>[] = [
-    ...(activeConversationMenu.canManageAgent
-      ? [
-          {
-            action: 'manage-agent' as const,
-            label: uiText('chat.manage.agent.ee8005'),
-            description: uiText('chat.edit.the.agent.in.the.project.f83519'),
-          },
-        ]
-      : []),
-    ...(activeConversationMenu.canInspect
-      ? [
-          {
-            action: 'inspect' as const,
-            label: uiText('components.view.activity.79b4df'),
-            description: uiText('chat.inspect.this.conversation.without.running.it.again.94555a'),
-          },
-        ]
-      : []),
+    {
+      action: 'manage-agent' as const,
+      disabled: conversation.kind !== 'agent' || !conversation.targetId,
+      label: uiText('chat.manage.agent.ee8005'),
+      description: uiText('chat.edit.the.agent.in.the.project.f83519'),
+    },
+    {
+      action: 'inspect' as const,
+      disabled: !activeConversationMenu?.canInspect,
+      label: uiText('components.view.activity.79b4df'),
+      description: uiText('chat.inspect.this.conversation.without.running.it.again.94555a'),
+    },
     {
       action: 'export-json',
       label: uiText('chat.export.json.0a6bd2'),
       description: uiText('chat.download.structured.history.131fe8'),
-      separatorBefore: activeConversationMenu.canManageAgent || activeConversationMenu.canInspect,
+      separatorBefore: true,
     },
     {
       action: 'export-md',
@@ -292,27 +285,24 @@ function rowActionItems(
 
 function ConversationRowMenu({
   conversation,
-  activeId,
   activeConversationMenu,
   onAction,
 }: {
   conversation: ConversationListItemResponse;
-  activeId: string | null;
   activeConversationMenu?: ActiveConversationMenuOptions;
   onAction: (action: ConversationRowAction) => void;
 }) {
   return (
     <ActionMenu
-      items={rowActionItems(conversation, activeId, activeConversationMenu)}
+      items={rowActionItems(conversation, activeConversationMenu)}
       minWidth={260}
       onAction={onAction}
       ariaLabel={uiText('chat.conversation.actions.18fbf9')}
       trigger={(open, toggle) => (
         <div className="lk-conversation-row__menu" data-open={open ? 'true' : undefined}>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
+          <button
+            type="button"
+            className="lk-conversation-row__more"
             aria-label={uiText('chat.more.conversation.actions.e6c1f4')}
             aria-haspopup="menu"
             aria-expanded={open}
@@ -322,7 +312,7 @@ function ConversationRowMenu({
             }}
           >
             <Icon name="Dots" size="sm" />
-          </Button>
+          </button>
         </div>
       )}
     />
@@ -338,6 +328,7 @@ function ConversationRow({
   generating,
   unread,
   rail = false,
+  renderThreadChildren,
 }: {
   conversation: ConversationListItemResponse;
   activeId: string | null;
@@ -347,6 +338,7 @@ function ConversationRow({
   generating?: boolean;
   unread?: boolean;
   rail?: boolean;
+  renderThreadChildren?: (conversationId: string) => ReactNode;
 }) {
   const muted = isPlaceholderConversation(conversation);
   const isActive = conversation.id === activeId;
@@ -358,7 +350,7 @@ function ConversationRow({
       data-selected={isActive}
       data-running={Boolean(generating)}
       data-rail={rail ? 'true' : undefined}
-      style={{ minWidth: 0 }}
+      style={{ minWidth: 0, paddingLeft: renderThreadChildren && !rail ? 20 : undefined }}
     >
       <ConvItem
         id={conversation.id}
@@ -372,6 +364,7 @@ function ConversationRow({
         rail={rail}
         onClick={() => onSelect(conversation.id)}
       />
+      {!rail ? renderThreadChildren?.(conversation.id) : null}
       {generating && (
         <span className="lk-sr-only" role="status">
           {uiText('chat.execution.in.progress.8b4289')}
@@ -381,7 +374,6 @@ function ConversationRow({
         <div className="lk-conversation-row__menu-anchor">
           <ConversationRowMenu
             conversation={conversation}
-            activeId={activeId}
             activeConversationMenu={activeConversationMenu}
             onAction={(action) => onConversationAction(conversation.id, action)}
           />
@@ -394,8 +386,8 @@ function ConversationRow({
 export function ChatSidebar(props: ChatSidebarProps) {
   return (
     <WorkspaceSidebar
-      title="Chat"
-      ariaLabel={uiText('components.conversation.list.69f77b')}
+      title={uiText('work.threads')}
+      ariaLabel={uiText('work.threads')}
       minWidth={SIDEBAR_RAIL_MIN_WIDTH}
       maxWidth={WORK_SIDEBAR_MAX_WIDTH}
       hideHeader
@@ -421,6 +413,7 @@ function ChatSidebarPanel({
   targetIdentity,
   groupByAgent = false,
   header,
+  renderThreadChildren,
   archived = false,
   isLoadingInitial = false,
 }: ChatSidebarProps) {
@@ -444,43 +437,44 @@ function ChatSidebarPanel({
         {isLoadingInitial && !rail ? <ConversationListSkeleton /> : null}
         {!isLoadingInitial &&
           sections.map((section, sectionIndex) => (
-          <section key={section.key} aria-label={section.label}>
-            {!rail && (
-              <div
+            <section key={section.key} aria-label={section.label}>
+              {!rail && (
+                <div
+                  style={{
+                    ...sectionHeaderStyle,
+                    paddingTop: sectionIndex > 0 ? 14 : 8,
+                  }}
+                >
+                  {section.label}
+                </div>
+              )}
+              <ul
                 style={{
-                  ...sectionHeaderStyle,
-                  paddingTop: sectionIndex > 0 ? 14 : 8,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: rail ? 4 : 2,
+                  margin: 0,
+                  padding: 0,
+                  listStyle: 'none',
                 }}
               >
-                {section.label}
-              </div>
-            )}
-            <ul
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: rail ? 4 : 2,
-                margin: 0,
-                padding: 0,
-                listStyle: 'none',
-              }}
-            >
-              {section.items.map((conversation) => (
-                <ConversationRow
-                  key={conversation.id}
-                  conversation={conversation}
-                  generating={generatingConversationIds.has(conversation.id)}
-                  unread={unreadConversationIds.has(conversation.id)}
-                  activeId={activeId}
-                  activeConversationMenu={activeConversationMenu}
-                  onSelect={onSelect}
-                  onConversationAction={onConversationAction}
-                  rail={rail}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
+                {section.items.map((conversation) => (
+                  <ConversationRow
+                    key={conversation.id}
+                    conversation={conversation}
+                    generating={generatingConversationIds.has(conversation.id)}
+                    unread={unreadConversationIds.has(conversation.id)}
+                    activeId={activeId}
+                    activeConversationMenu={activeConversationMenu}
+                    onSelect={onSelect}
+                    onConversationAction={onConversationAction}
+                    rail={rail}
+                    renderThreadChildren={renderThreadChildren}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
         {!isLoadingInitial && sections.length === 0 && !rail && (
           <EmptyState
             icon="Chat"
@@ -499,7 +493,7 @@ function ChatSidebarPanel({
 
       <div className="lk-chat-sidebar-footer" data-rail={rail ? 'true' : undefined} style={rail ? railFooterStyle : footerStyle}>
         {!rail && (
-          <div style={{ position: 'relative' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <Icon
               name="Search"
               size="sm"
@@ -514,14 +508,16 @@ function ChatSidebarPanel({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={uiText('chat.search.by.title.or.target.315307')}
+              placeholder={uiText('work.searchThreads')}
               style={{
                 ...sidebarControlStyle,
                 paddingLeft: 32,
+                height: 34,
+                paddingBlock: 0,
                 width: '100%',
                 boxSizing: 'border-box',
               }}
-              aria-label={uiText('chat.search.conversations.by.title.or.agent.99e190')}
+              aria-label={uiText('work.searchThreads')}
             />
           </div>
         )}
@@ -614,9 +610,10 @@ export function NewConversationButton({
   return (
     <fieldset
       ref={anchorRef}
-      aria-label={t('chat.createChat')}
+      aria-label={t('work.newThread')}
       style={{
         position: 'relative',
+        flexShrink: 0,
         minWidth: 0,
         margin: 0,
         padding: 0,
@@ -650,8 +647,8 @@ export function NewConversationButton({
         <button
           type="button"
           className="lk-new-chat-control__button lk-new-chat-control__current"
-          aria-label={t('chat.newChatCurrent')}
-          title={t('chat.newChatCurrent')}
+          aria-label={t('work.newThread')}
+          title={t('work.newThread')}
           onClick={() => {
             setWorktreeMenuOpen(false);
             onCurrent();

@@ -8,7 +8,6 @@ import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/creat
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
-import { type LegacyDecisionGraph, legacyGraphToSingleDecision } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
@@ -23,7 +22,6 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import { CreateAgencyUseCase } from './create-agency.use-case';
 import { normalizeMarketplaceAgencyPackage } from './normalize-marketplace-agency-package';
@@ -37,10 +35,8 @@ type MarketplacePackageAgent = {
   presencePenalty?: number | null;
   frequencyPenalty?: number | null;
   executionSequence?: ExecutionBackendEntry[];
-  // Decision Card v2 (Phase E) — the embedded single-Decision graph is the source of truth.
-  // Packages published before Phase A may carry a LEGACY multi-node graph here; on import it is
-  // converted to the single-Decision shape via `legacyGraphToSingleDecision` (read retrocompat).
-  decisionGraph?: DecisionGraphV1 | LegacyDecisionGraph;
+  /** Ignored — System One decision graphs were removed from the runtime. */
+  decisionGraph?: unknown;
   // Decision Card v2 (Phase E) — legacy marketplace metadata from the removed Workshop Engine.
   // Never carried a graph (only name/description/revision), so nothing is materialized from it.
   // Accepted-but-ignored for backward compatibility with already-published packages.
@@ -223,12 +219,7 @@ export class ImportMarketplacePackageUseCase {
     if (new Set(agentDefs.map((agent) => agent.name.trim())).size !== agentDefs.length) throw new BadRequestException('Duplicate marketplace agent names.');
     for (const agent of agentDefs) {
       await this.resolveToolPermissions(agent.toolRefs ?? [], projectId);
-      if (agent.decisionGraph) {
-        // Read retrocompat: materialize (converting a legacy multi-node graph when needed) so a
-        // pre-Phase-A package validates instead of throwing on removed top-level node kinds.
-        this.materializeDecisionGraph(agent.decisionGraph);
-        this.resolveModelBinding(agent.modelPolicy, localModels, true);
-      }
+      this.resolveModelBinding(agent.modelPolicy, localModels);
     }
     if (pkg.type === 'agent') {
       const entry = pkg.entrypoint?.name ?? pkg.agent?.name ?? agentDefs[0]?.name;
@@ -430,8 +421,6 @@ export class ImportMarketplacePackageUseCase {
   ): Promise<string> {
     const name = agentDef.name.trim();
     if (!name) throw new BadRequestException('Pacote inválido: agente sem nome.');
-    const decisionGraph = agentDef.decisionGraph === undefined ? undefined : this.materializeDecisionGraph(agentDef.decisionGraph);
-
     const projectAgents = (await this.queryAgentsUseCase.execute()).filter((agent) => agent.scopeProjectId === projectId);
     const matched = projectAgents.find((agent) => agent.id === installedId);
     if (matched) {
@@ -445,8 +434,7 @@ export class ImportMarketplacePackageUseCase {
         presencePenalty: agentDef.presencePenalty ?? null,
         frequencyPenalty: agentDef.frequencyPenalty ?? 0,
         ...(agentDef.executionSequence ? { executionSequence: agentDef.executionSequence } : {}),
-        ...(decisionGraph ? { decisionGraph } : {}),
-        ...this.resolveModelBinding(agentDef.modelPolicy, localModels, Boolean(decisionGraph)),
+        ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
         toolCallPermissions,
       });
       return matched.id;
@@ -466,8 +454,7 @@ export class ImportMarketplacePackageUseCase {
       scopeType: AgentScopeType.PROJECT,
       scopeProjectId: projectId as never,
       ...(agentDef.executionSequence?.length ? { executionSequence: agentDef.executionSequence } : {}),
-      ...(decisionGraph ? { decisionGraph } : {}),
-      ...this.resolveModelBinding(agentDef.modelPolicy, localModels, Boolean(decisionGraph)),
+      ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
       ...(toolCallPermissions.length ? { toolCallPermissions } : {}),
     });
     return created.id;
@@ -491,37 +478,16 @@ export class ImportMarketplacePackageUseCase {
       toolId: tool?.id,
     }));
   }
-  /**
-   * Decision Card v2 (Phase E) — materialize the embedded decision graph from a marketplace
-   * package. A current package carries a valid single-Decision graph and is parsed directly. A
-   * package published before Phase A may still carry a LEGACY multi-node graph (top-level
-   * choice/noul/score/group/tool) that `DecisionGraphV1Schema` rejects; those are converted to
-   * the single-Decision shape via `legacyGraphToSingleDecision` (read-only retrocompat). No
-   * `DecisionEngineEntity` is created — the entity/route were removed in Phase D.
-   */
-  private materializeDecisionGraph(graph: DecisionGraphV1 | LegacyDecisionGraph): DecisionGraphV1 {
-    const parsed = DecisionGraphV1Schema.safeParse(graph);
-    if (parsed.success) return parsed.data;
-    // Not a valid single-Decision graph: treat as a legacy multi-node graph and convert. The
-    // helper is total and always returns a valid DecisionGraphV1 (falling back to the preset).
-    if (graph && typeof graph === 'object' && Array.isArray((graph as { nodes?: unknown }).nodes)) {
-      return legacyGraphToSingleDecision(graph as LegacyDecisionGraph);
-    }
-    // Malformed beyond a legacy graph: surface the original validation error to the caller.
-    return DecisionGraphV1Schema.parse(graph);
-  }
-
   /** Marketplace policies describe capability and preference, never a local provider or model ID. */
   private resolveModelBinding(
     policy: MarketplacePackageAgent['modelPolicy'],
     models: ModelEntity[],
-    requiresChoice = false,
   ): { modelId?: string; fallbackModelIds?: string[] } {
-    if (!policy && !requiresChoice) return {};
+    if (!policy) return {};
     const requirements = policy?.requirements ?? {};
     const compatible = models.filter(
       (model) =>
-        (!requiresChoice || model.interactionKind === 'choice') &&
+        model.interactionKind !== 'choice' &&
         (!requirements.interactionKind || model.interactionKind === requirements.interactionKind) &&
         (!requirements.supportsTools || model.supportsTools) &&
         (!requirements.supportsStreaming || model.supportsStreaming) &&
@@ -530,8 +496,7 @@ export class ImportMarketplacePackageUseCase {
     const ranked = (policy?.preferences ?? [])
       .flatMap((preference) => compatible.filter((model) => model.name.toLowerCase().includes(preference.family.toLowerCase().replace(/-/g, ' '))))
       .filter((model, index, all) => all.findIndex((candidate) => candidate.id === model.id) === index);
-    const primary = ranked[0] ?? (requiresChoice ? compatible[0] : undefined);
-    if (requiresChoice && !primary) throw new BadRequestException('Este Agent requer um modelo System 1 (choice) disponível neste projeto.');
+    const primary = ranked[0] ?? compatible[0];
     return primary
       ? {
           modelId: primary.id,

@@ -158,7 +158,6 @@ export class MemoryEngineIsolatedEvaluatorService {
             modelId: null,
             toolCallPermissions: [],
             linkedMcpIds: [],
-            actionSurface: null,
             injectSkillMarkdown: false,
             injectKnowledgeContext: false,
             injectProjectMemory: false,

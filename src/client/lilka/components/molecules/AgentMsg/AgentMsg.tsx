@@ -612,6 +612,8 @@ function ExecutionActivityDropdown({
         style={{
           // Plain, box-less trigger that reads like a caption in the text flow —
           // no background or border. Only the text color lifts slightly on hover.
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
           display: 'inline-flex',
           alignItems: 'center',
           gap: 5,
@@ -1119,6 +1121,8 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMs
         onClick={handleToolCallHeaderClick}
         onKeyDown={handleToolCallHeaderKeyDown}
         style={{
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
           display: 'inline-flex',
           alignItems: 'center',
           gap: 4,

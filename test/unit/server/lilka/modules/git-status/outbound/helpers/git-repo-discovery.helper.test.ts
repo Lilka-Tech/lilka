@@ -106,14 +106,28 @@ describe('discoverGitRepositories caching', () => {
     }
   });
 
-  test('treats .lilka as an explicit direct-child control repository', async () => {
-    const controlRepository = join(workspaceRoot, '.lilka');
+  test('treats .agents as an explicit direct-child control repository', async () => {
+    const controlRepository = join(workspaceRoot, '.agents');
     await initializeRepository(controlRepository);
 
     expect(await discoverGitRepositories(workspaceRoot)).toEqual([await realpath(controlRepository)]);
     const inspection = await inspectGitWorkspace(workspaceRoot, { fresh: true });
     expect(inspection.repositories).toEqual([]);
     expect(inspection.workspaceControlRepository).toBe(await realpath(controlRepository));
+  });
+
+  test('does not classify a repository as a plain folder when Git cannot be started', async () => {
+    await initializeRepository(workspaceRoot);
+    const originalPath = process.env.PATH;
+    try {
+      process.env.PATH = workspaceRoot;
+      await expect(inspectGitWorkspace(workspaceRoot, { fresh: true })).rejects.toThrow();
+      await expect(discoverGitRepositories(workspaceRoot, { fresh: true })).rejects.toThrow();
+    } finally {
+      process.env.PATH = originalPath;
+    }
+    expect((await inspectGitWorkspace(workspaceRoot)).repositories).toEqual([await realpath(workspaceRoot)]);
+    expect(await discoverGitRepositories(workspaceRoot)).toEqual([await realpath(workspaceRoot)]);
   });
 
   test('keeps separate cache entries per workspace root', async () => {

@@ -4,9 +4,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { type GitWorkspaceInspection, GitWorkspaceKind, inspectGitWorkspace } from '@/server/shared/helpers/git-workspace.helper';
 
 /**
- * Defines the repository boundary accepted by project-scoped workspaces.
- * The home project is the sole non-Git exception; every other project must
- * point at either a canonical Git root or a container with descendant Git roots.
+ * Defines the on-disk workspace boundary for a project.
+ * Home is special; other projects may be a Git root, a folder of Git repos, or a plain folder with no Git.
  */
 @Injectable()
 export class ProjectWorkspacePolicyService {
@@ -16,7 +15,7 @@ export class ProjectWorkspacePolicyService {
 
   async validate(localFolderPath: string | null | undefined, options?: { allowHome?: boolean; fresh?: boolean }): Promise<GitWorkspaceInspection> {
     if (!localFolderPath?.trim()) {
-      throw new BadRequestException('Selecione a pasta raiz de um repositório Git.');
+      throw new BadRequestException('Selecione a pasta do projeto.');
     }
 
     let canonicalPath: string;
@@ -43,9 +42,6 @@ export class ProjectWorkspacePolicyService {
 
     if (inspection.kind === GitWorkspaceKind.SingleRepository && inspection.repositories[0] !== canonicalPath) {
       throw new BadRequestException(`Selecione a raiz do repositório Git: ${inspection.repositories[0]}`);
-    }
-    if (inspection.kind === GitWorkspaceKind.RepositoryContainer && inspection.repositories.length === 0) {
-      throw new BadRequestException('Nenhum repositório Git encontrado. Selecione a raiz de um repositório ou uma pasta com repositórios em filhos diretos.');
     }
     return inspection;
   }

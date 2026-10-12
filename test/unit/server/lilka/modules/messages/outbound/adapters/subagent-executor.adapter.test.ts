@@ -468,7 +468,7 @@ describe('SubagentExecutorAdapter', () => {
     };
 
     const model = { id: 'm', name: 'test', provider: { name: 'openai', apiKey: 'k' } } as any;
-    const parentAgent = { id: 'parent', toolUseMode: AgentCapabilityMode.DIRECT } as any;
+    const parentAgent = { id: 'parent', toolUseMode: AgentCapabilityMode.DISCOVERY } as any;
 
     const runLeader = async (service: SubagentExecutorAdapter, coordinatorRunId: UUID, abortSignal?: AbortSignal) => {
       const events: any[] = [];

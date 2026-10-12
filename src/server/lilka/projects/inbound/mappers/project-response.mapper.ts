@@ -9,7 +9,7 @@ export function toProjectListItemResponse(entity: ProjectEntity, workspace?: Git
     (entity.localFolderPath
       ? entity.localFolderPath === homedir()
         ? GitWorkspaceKind.Home
-        : GitWorkspaceKind.SingleRepository
+        : GitWorkspaceKind.PlainFolder
       : GitWorkspaceKind.Unconfigured);
   return {
     id: entity.id,

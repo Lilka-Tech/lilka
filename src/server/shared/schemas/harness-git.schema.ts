@@ -3,8 +3,10 @@ import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schem
 
 export const HARNESS_MANIFEST_VERSION = 2 as const;
 export const HARNESS_DOCUMENT_VERSION = 1 as const;
-/** Workspace-embedded portable root (v0). Legacy harness data may still live in `.lilka` until migration. */
+/** Workspace-embedded portable Harness root (v0). */
 export const HARNESS_DIRECTORY_NAME = '.agents' as const;
+/** Ephemeral scratch directory inside a project workspace (ACP/terminal child processes). */
+export const WORKSPACE_EPHEMERAL_DIRECTORY_NAME = '.agents-tmp' as const;
 
 export const WorkspaceRepositoryRoleSchema = z.enum(['code', 'workspace-control', 'workspace-files']);
 export type WorkspaceRepositoryRole = z.infer<typeof WorkspaceRepositoryRoleSchema>;

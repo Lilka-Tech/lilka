@@ -82,68 +82,6 @@ describe('NativePluginInspectorService', () => {
     ]);
   });
 
-  it('inspects sandbox action-surface runtime config and validates sandboxEntry', async () => {
-    const root = await fixture({
-      '.codex-plugin/plugin.json': '{"name":"Sandbox Plugin"}',
-      'action-surface/custom/handler.ts': 'export async function observe() { return { summary: "ok" }; }',
-      'action-surface/custom/manifest.yaml': `id: custom
-displayName: Custom Sandbox
-description: Script handler
-runtime: sandbox
-sandboxEntry: handler.ts
-requires:
-  tools:
-    - execute_tool
-states: []
-`,
-    });
-    const result = await inspector().inspect(root);
-    expect(result.components).toEqual([
-      expect.objectContaining({
-        kind: 'action_surface',
-        config: expect.objectContaining({
-          runtime: 'sandbox',
-          sandboxEntry: 'handler.ts',
-          manifest: expect.objectContaining({ runtime: 'sandbox' }),
-        }),
-      }),
-    ]);
-    expect(result.diagnostics.some((item) => item.code === 'action-surface.missing-sandbox-entry')).toBe(false);
-  });
-
-  it('inspects declarative action-surface manifests under action-surface/', async () => {
-    const root = await fixture({
-      '.codex-plugin/plugin.json': '{"name":"Observability Plugin"}',
-      'action-surface/datadog-logs/manifest.yaml': `id: datadog-logs
-displayName: Datadog Logs
-description: Browse logs
-requires:
-  tools:
-    - execute_tool
-states:
-  - id: services
-    discover:
-      - id: list-services
-        label: List services
-        toolName: execute_tool
-        fixedArgs:
-          name: datadog_list_services
-`,
-    });
-    const result = await inspector().inspect(root);
-    expect(result.components).toEqual([
-      expect.objectContaining({
-        kind: 'action_surface',
-        name: 'Datadog Logs',
-        namespace: 'observability-plugin/action_surface/datadog-logs',
-        compatibility: 'supported',
-        config: expect.objectContaining({
-          manifest: expect.objectContaining({ id: 'datadog-logs' }),
-        }),
-      }),
-    ]);
-  });
-
   it('never returns embedded MCP environment values', async () => {
     const root = await fixture({
       '.codex-plugin/plugin.json': '{"name":"Unsafe"}',

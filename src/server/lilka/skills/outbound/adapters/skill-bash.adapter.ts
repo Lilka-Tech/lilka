@@ -11,7 +11,11 @@ export class SkillBashAdapter implements SkillExecutionContract {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execAsync(command: string, args: string[], options?: { timeout?: number; cwd?: string }): Promise<{ stdout: string; stderr: string }> {
+  async execAsync(
+    command: string,
+    args: string[],
+    options?: { timeout?: number; cwd?: string; env?: Record<string, string> },
+  ): Promise<{ stdout: string; stderr: string }> {
     this.logger.info({ command: summarizeCommandWithArgs(command, args), timeout: options?.timeout }, 'Executing skill script');
     const timeout = options?.timeout ?? 30000;
 
@@ -19,6 +23,7 @@ export class SkillBashAdapter implements SkillExecutionContract {
       timeout,
       shell: false,
       cwd: options?.cwd,
+      env: options?.env ? { ...process.env, ...options.env } : undefined,
     });
 
     if (result.exitCode !== null && result.exitCode !== 0) {

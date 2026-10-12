@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { CreateAgentSchema, UpdateAgentSchema } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { createTestApp, modules } from '../setup';
@@ -32,35 +32,22 @@ afterAll(async () => {
 });
 
 describe('AgentRouter integration', () => {
-  it('persists Action Surface timeout through create, update and API readback', async () => {
-    const created = await agentRouter.createAgent({
-      name: 'Action Surface API',
-      actionSurface: { providerTimeoutMs: 1000, maxActions: 8, enabledProviders: ['filesystem'] },
-    });
-    expect(created.actionSurface?.providerTimeoutMs).toBe(1000);
-    expect(created.actionSurface?.maxActions).toBeUndefined();
-    await agentRouter.updateAgent({ id: created.id, actionSurface: { providerTimeoutMs: 2000 } });
-    const persisted = await agentRouter.queryAgentById({ id: created.id });
-    expect(persisted.actionSurface).toEqual({ providerTimeoutMs: 2000 });
+  it('does not expose removed Action Surface fields on agent API responses', async () => {
+    const created = await agentRouter.createAgent({ name: 'Action Surface API' });
+    expect((created as { actionSurface?: unknown }).actionSurface).toBeUndefined();
+    expect((await agentRouter.queryAgentById({ id: created.id }) as { actionSurface?: unknown }).actionSurface).toBeUndefined();
   });
 
-  it('persists graph revisions through create, update, and read', async () => {
-    const initial = createSystemOneGraphPreset();
-    const created = await agentRouter.createAgent({ name: 'Graph revisions', decisionGraph: initial });
-    expect(created.decisionGraph).toEqual(initial);
-    const revised = { ...initial, revision: 1, edges: initial.edges.filter((edge) => edge.id !== 'repeat_after_tool') };
-    expect((await agentRouter.updateAgent({ id: created.id, decisionGraph: revised })).decisionGraph).toEqual(revised);
-    expect((await agentRouter.queryAgentById({ id: created.id })).decisionGraph).toEqual(revised);
+  it('does not expose removed decision graph fields on agent API responses', async () => {
+    const created = await agentRouter.createAgent({ name: 'Graph revisions' });
+    expect((created as { decisionGraph?: unknown }).decisionGraph).toBeUndefined();
+    expect((await agentRouter.queryAgentById({ id: created.id }) as { decisionGraph?: unknown }).decisionGraph).toBeUndefined();
   });
 
-  it('rejects invalid graph saves without changing the persisted revision', async () => {
-    const initial = createSystemOneGraphPreset();
-    const created = await agentRouter.createAgent({ name: 'Graph validation', decisionGraph: initial });
-    const invalid = { ...initial, entryNodeId: 'missing' };
-    expect(CreateAgentSchema.safeParse({ name: 'Invalid graph', decisionGraph: invalid }).success).toBe(false);
-    expect(UpdateAgentSchema.safeParse({ id: created.id, decisionGraph: invalid }).success).toBe(false);
-    await expect(agentRouter.updateAgent({ id: created.id, decisionGraph: invalid as any })).rejects.toThrow();
-    expect((await agentRouter.queryAgentById({ id: created.id })).decisionGraph).toEqual(initial);
+  it('strips legacy decision graph keys from create/update schemas', async () => {
+    const initial = emptyDecisionGraphFallback();
+    expect(CreateAgentSchema.safeParse({ name: 'Legacy graph', decisionGraph: initial }).success).toBe(true);
+    expect(CreateAgentSchema.parse({ name: 'Legacy graph', decisionGraph: initial })).not.toHaveProperty('decisionGraph');
   });
   it('persists default responses through create, update and query while rejecting invalid entries', async () => {
     const id = crypto.randomUUID();
@@ -108,18 +95,18 @@ describe('AgentRouter integration', () => {
   it('persists capability modes through update and query', async () => {
     const updated = await agentRouter.updateAgent({
       id: agentId,
-      toolUseMode: 'progressive' as any,
-      skillUseMode: 'progressive' as any,
+      toolUseMode: 'direct' as any,
+      skillUseMode: 'direct' as any,
       mcpUseMode: 'direct' as any,
     });
     expect(updated.toolUseMode).toBe('progressive');
     expect(updated.skillUseMode).toBe('progressive');
-    expect(updated.mcpUseMode).toBe('direct');
+    expect(updated.mcpUseMode).toBe('progressive');
 
     const found = await agentRouter.queryAgentById({ id: agentId });
     expect(found.toolUseMode).toBe('progressive');
     expect(found.skillUseMode).toBe('progressive');
-    expect(found.mcpUseMode).toBe('direct');
+    expect(found.mcpUseMode).toBe('progressive');
   });
 
   it('deletes an agent through router', async () => {

@@ -5,8 +5,6 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { JsonObjectSchema } from '@/server/shared/zod/zod.schema';
-import { McpActionSurfaceExpansionListSchema } from '../schemas/mcp-action-surface-expansion.schema';
-
 export const McpToolSchema = z.object({
   id: UuidSchema.optional(),
   mcpId: UuidSchema,
@@ -45,9 +43,6 @@ export class McpEntity {
 
   @ZodColumn({ type: 'simple-json', nullable: true }, z.array(McpToolSchema).optional())
   tools?: McpTool[];
-
-  @ZodColumn({ type: 'simple-json', nullable: true }, McpActionSurfaceExpansionListSchema)
-  actionSurfaceExpansion?: z.infer<typeof McpActionSurfaceExpansionListSchema>;
 
   @ZodColumn({ nullable: true }, z.string().nullable().optional())
   originCapabilityId?: string | null;

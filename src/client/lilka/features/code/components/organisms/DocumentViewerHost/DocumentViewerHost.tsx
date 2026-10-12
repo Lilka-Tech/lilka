@@ -16,7 +16,7 @@ const containerStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   overflow: 'hidden',
-  background: 'var(--lk-bg)',
+  background: 'transparent',
 };
 
 const centerStyle: CSSProperties = {

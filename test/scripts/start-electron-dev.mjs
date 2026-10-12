@@ -10,6 +10,8 @@ const require = createRequire(import.meta.url);
 const electronBinary = require('electron');
 const mainOutput = resolve(clientRoot, 'dist-electron/main.js');
 const preloadOutput = resolve(clientRoot, 'dist-electron/preload.js');
+const overlayPreloadOutput = resolve(clientRoot, 'dist-electron/overlay-preload.js');
+const webviewGuestPreloadOutput = resolve(clientRoot, 'dist-electron/webview-guest-preload.js');
 let electronProcess;
 let rebuildTimer;
 let building = false;
@@ -41,6 +43,24 @@ async function buildElectron() {
     'electron',
     `--outfile=${preloadOutput}`,
     resolve(clientRoot, 'electron/preload.ts'),
+  ]);
+  await run('bun', [
+    'build',
+    '--target=node',
+    '--format=cjs',
+    '--external',
+    'electron',
+    `--outfile=${overlayPreloadOutput}`,
+    resolve(clientRoot, 'electron/overlay-preload.ts'),
+  ]);
+  await run('bun', [
+    'build',
+    '--target=node',
+    '--format=cjs',
+    '--external',
+    'electron',
+    `--outfile=${webviewGuestPreloadOutput}`,
+    resolve(clientRoot, 'electron/webview-guest-preload.ts'),
   ]);
 }
 

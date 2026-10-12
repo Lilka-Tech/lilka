@@ -26,7 +26,7 @@ import { HookConfigurationService } from './inbound/hook-configuration.service';
 import { HookConfigurationRouter } from './inbound/routers/hook-configuration.router';
 import { RegisteredSkillScriptCatalog } from './outbound/actions/registered-skill-script.catalog';
 import { HookReactionSnapshotMigrationSeed } from './outbound/migration/hook-reaction-snapshot-migration.seed';
-import { LegacyHookStateMigrationSeed } from './outbound/migration/legacy-hook-state-migration.seed';
+import { ProjectHookDefaultsService } from './domain/services/project-hook-defaults.service';
 import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-reaction.repository';
 
 @Module({
@@ -60,7 +60,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
       useFactory: (db: DataSource, scripts: SkillScriptService, sync: SkillFileSyncService) => new RegisteredSkillScriptCatalog(db, scripts, sync),
       inject: [DataSource, SkillScriptService, SkillFileSyncService],
     },
-    LegacyHookStateMigrationSeed,
+    ProjectHookDefaultsService,
     {
       provide: HookReactionDispatcher,
       useFactory: (repository: TypeOrmReactionRepository, publisher: ReactionPublisher, executor: ReactionExecutor) =>
@@ -74,7 +74,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     HookReactionWorker,
     ReactionActionHandlerRegistry,
     RegisteredSkillScriptCatalog,
-    LegacyHookStateMigrationSeed,
+    ProjectHookDefaultsService,
   ],
 })
 export class HooksModule {}

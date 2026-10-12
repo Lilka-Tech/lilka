@@ -162,7 +162,6 @@ export class BuildProjectSnapshotUseCase {
     const modelIds = unique(
       agents.flatMap((agent) => [
         ...(agent.model?.id ? [agent.model.id] : []),
-        ...(agent.generationModelId ? [agent.generationModelId] : []),
         ...(agent.executionSequence ?? []).flatMap((entry) => (entry.type === 'model' ? [entry.id] : [])),
       ]),
     );
@@ -261,7 +260,7 @@ export class BuildProjectSnapshotUseCase {
             : {}),
           contextStrategy: agent.contextStrategy,
           modelRef: agent.model?.id ? (modelRefs.get(agent.model.id) ?? null) : null,
-          generationModelRef: agent.generationModelId ? (modelRefs.get(agent.generationModelId) ?? null) : null,
+          generationModelRef: null,
           temperature: agent.temperature ?? null,
           topP: agent.topP ?? null,
           presencePenalty: agent.presencePenalty ?? null,
@@ -277,11 +276,9 @@ export class BuildProjectSnapshotUseCase {
                     },
               )
             : undefined,
-          decisionGraph: agent.decisionGraph ?? null,
-          actionSurface: agent.actionSurface ?? null,
-          // NOTE(Phase E — Decision Card v2): the Workshop Engine was removed in Phase D; snapshots
-          // now carry only the embedded `decisionGraph`. The portable `decisionEngine` metadata is no
-          // longer emitted. The snapshot schema still accepts the optional field for backward compat.
+          decisionGraph: null,
+          actionSurface: null,
+          // System One / decision graph fields are retained in the snapshot schema for backward compat only.
           // Definitions stay local; built-ins are rebound by their stable product name.
           toolPermissionRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.toolId && toolRefs.has(permission.toolId) ? [toolRefs.get(permission.toolId) as string] : [],

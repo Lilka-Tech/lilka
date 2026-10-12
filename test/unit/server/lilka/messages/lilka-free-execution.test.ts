@@ -60,6 +60,19 @@ describe('Lilka Free execution', () => {
   it('returns actionable setup guidance when the pool is empty', async () => {
     await expect(build([facade]).service.resolve(agent())).rejects.toThrow('Configurar Lilka Free');
   });
+  it('defaults unconfigured agents to Lilka Free when the pool is available', async () => {
+    const groq = model('groq', 'llama', 'groq', 'key');
+    const { service } = build([facade, groq]);
+    const source = { id: 'blank', type: 'internal', resolvedExecutionSequence: [] } as any;
+    const result = await service.resolve(source);
+    expect(result.lilkaFreeRouting).toBe(true);
+    expect(result.resolvedExecutionSequence?.map((entry: any) => entry.id)).toEqual(['groq']);
+  });
+  it('leaves unconfigured agents unchanged when the free pool is empty', async () => {
+    const { service } = build([facade]);
+    const source = { id: 'blank', type: 'internal', resolvedExecutionSequence: [] } as any;
+    expect(await service.resolve(source)).toBe(source);
+  });
   it('refreshes the pool for each execution after credentials or availability change', async () => {
     const available: any[] = [model('groq', 'llama', 'groq', 'key')];
     const { service } = build(available);

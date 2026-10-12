@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { RunShellCommandUseCase } from '@/server/lilka/terminal/domain/use-cases/run-shell-command.use-case';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { filterTextWithRtk } from '@/server/shared/helpers/rtk-pipe.helper';
 
 @Injectable()
 export class ShellToolsProvider {
@@ -35,6 +36,23 @@ export class ShellToolsProvider {
             signal: result.signal ?? null,
             timedOut: result.timedOut,
           };
+        },
+      },
+      rtk_filter_text: {
+        name: 'rtk_filter_text',
+        description:
+          'Filter verbose terminal or log text through the local RTK pipe before it reaches the model. Used by project Hooks after run_shell; not a substitute for run_shell itself.',
+        group: 'system',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            text: { type: 'string', description: 'Raw combined stdout/stderr text to compress.' },
+          },
+          required: ['text'],
+        },
+        execute: async (args: { text: string }, abortSignal?: AbortSignal) => {
+          const filtered = await filterTextWithRtk(args.text, abortSignal);
+          return { output: filtered };
         },
       },
     };

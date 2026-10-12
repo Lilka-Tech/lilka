@@ -51,7 +51,7 @@ async function upload(filename: string, body: string, project = projectId) {
 test('actual HTTP enforces type/size/scope and cleans failed writes without modifying a valid file', async () => {
   const valid = await upload('notes.txt', 'HTTP_VALID_7391');
   expect(valid.status).toBe(201);
-  const uploadDir = join(directory, '.lilka', 'knowledge', 'uploads', labId);
+  const uploadDir = join(directory, '.agents', 'knowledge', 'uploads', labId);
   const files = await readdir(uploadDir);
   expect(files).toHaveLength(1);
   for (const [filename, body] of [
@@ -77,8 +77,8 @@ test('actual HTTP enforces type/size/scope and cleans failed writes without modi
   await valid.text();
 });
 test('actual HTTP rejects a symlink outside the configured project without writing outside', async () => {
-  await rm(join(directory, '.lilka'), { recursive: true, force: true });
-  await symlink(outside, join(directory, '.lilka'));
+  await rm(join(directory, '.agents'), { recursive: true, force: true });
+  await symlink(outside, join(directory, '.agents'));
   const result = await upload('outside.txt', 'must not be written');
   expect(result.status).toBe(403);
   await result.text();

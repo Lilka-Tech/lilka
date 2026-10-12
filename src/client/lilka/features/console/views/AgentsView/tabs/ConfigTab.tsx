@@ -10,7 +10,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { resolveAgentCognitiveKind } from '@/client/lilka/utils/agent-cognitive-kind';
+import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
@@ -68,12 +68,7 @@ const contextStrategyOptions = [
  */
 export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
-  const modelsQuery = trpc.modelRouter.queryModels.useQuery();
-  const cognitiveKind = resolveAgentCognitiveKind(
-    agent,
-    (modelsQuery.data ?? []).map((model) => ({ id: String(model.id), interactionKind: model.interactionKind as 'choice' | 'generative' | null | undefined })),
-  );
-  const showGenerationParameters = cognitiveKind === 'system1';
+  const showGenerationParameters = !isAcpAgent(agent);
   const knowledgeLabsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery(
     { projectId: agent.scopeProjectId as never },
     { enabled: Boolean(agent.scopeProjectId) },

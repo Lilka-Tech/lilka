@@ -541,7 +541,7 @@ export class ProjectHarnessService {
   /**
    * Link (and optionally clone) a dedicated external harness repository for a
    * project. Passing `repositoryPath: null` clears the link and reverts to the
-   * embedded `.lilka` model. Uniqueness (1:1) is enforced by the project update
+   * embedded `.agents` layout. Uniqueness (1:1) is enforced by the project update
    * policy.
    */
   async setHarnessRepository(input: { projectId: string; repositoryPath: string | null; cloneUrl?: string }) {
@@ -595,9 +595,9 @@ export class ProjectHarnessService {
    *
    * - Dedicated external repositories: initialise a repository at the harness
    *   root when the folder is not already a Git repository.
-   * - Embedded `.lilka` in a composite multi-repo workspace: initialise an
-   *   independent control repository inside `.lilka`.
-   * - Embedded `.lilka` in a single-repo workspace: no action; the harness is
+   * - Embedded `.agents` in a composite multi-repo workspace: initialise an
+   *   independent control repository inside `.agents`.
+   * - Embedded `.agents` in a single-repo workspace: no action; the harness is
    *   versioned by the enclosing project repository.
    */
   private async ensureGitOwnership(harnessRoot: string, mode: HarnessRepositoryMode): Promise<void> {

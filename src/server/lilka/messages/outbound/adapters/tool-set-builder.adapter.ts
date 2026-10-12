@@ -1,29 +1,21 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
-import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
-import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/discovery-tool-set.builder';
-import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { getAgencyRuntimeCapability, isAgencyRuntimeCapabilityExposed } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
-import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
-import { isStreamInterceptedToolName } from '@/server/shared/types/message-generation.type';
-import type { UUID } from '@/server/shared/types/uuid';
+import type { DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
-import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 import { validateAgentHarnessCapabilities } from './agent-harness-capabilities';
 
@@ -79,8 +71,6 @@ const MEMORY_CURATION_WRITE_TOOL_NAMES = [
   'publish_reassessment_decision',
   'read_reassessment_record',
 ] as const;
-const GUIDE_ACCESS_TOOL_NAMES = ['list_guides', 'search_guides', 'read_guide'] as const;
-
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   private tool!: typeof import('ai')['tool'];
@@ -91,15 +81,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     private readonly logger: PinoLogger,
     private readonly domainService: ToolSetBuilderService,
     private readonly discoveryBuilder: DiscoveryToolSetBuilder,
-    private readonly toolRegistry: ToolRegistryAdapter,
-    private readonly workspaceDispatcher: WorkspaceToolDispatcher,
-    private readonly discoveryService: ToolDiscoveryService,
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
-    @Optional() private readonly streamIdlePauseTracker?: StreamIdlePauseTracker,
     @Optional() private readonly curationPolicy?: CurationTaskToolPolicyService,
-    @Optional() private readonly hookSink?: ScopedLifecycleSink,
   ) {}
 
   async buildToolSet(initialPermissions: ToolCallPermissionEntity[], initialOptions?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -127,9 +112,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }
     ({ tool: this.tool, jsonSchema: this.jsonSchema } = await loadAiRuntime());
     this.logger.debug(`input=permissions.length=${permissions.length}`);
-    const toolUseMode = options?.toolUseMode ?? AgentCapabilityMode.DIRECT;
-    const skillUseMode = options?.skillUseMode ?? AgentCapabilityMode.DIRECT;
-    const mcpUseMode = options?.mcpUseMode ?? AgentCapabilityMode.DIRECT;
+    const toolUseMode = resolveAgentCapabilityMode(options?.toolUseMode);
+    const skillUseMode = resolveAgentCapabilityMode(options?.skillUseMode);
+    const mcpUseMode = resolveAgentCapabilityMode(options?.mcpUseMode);
     const toolExecutionMode = options?.toolExecutionMode ?? ToolExecutionMode.SYNC;
     const permittedCustomRefs = new Set<string>();
     const customDefinitions = new Map<string, ToolDefinition>();
@@ -140,7 +125,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const definition = await this.customToolRuntime?.definition(entity, options?.projectId, permittedCustomRefs, (resolution) =>
         options?.onCustomToolResolution?.({
           ...resolution,
-          delivery: toolUseMode === AgentCapabilityMode.DISCOVERY ? 'discovery' : 'direct',
+          delivery: 'discovery',
         }),
       );
       if (definition) {
@@ -156,26 +141,13 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       modes: { tool: toolUseMode, skill: skillUseMode, mcp: mcpUseMode },
       hasAuthorizedCapabilities: permittedNames.length > 0 || permittedMcpNames.length > 0 || skillNames.length > 0,
     });
-    const directSkillNames = skillUseMode === AgentCapabilityMode.DIRECT ? skillNames.filter((name) => name !== 'search_skills') : [];
-    // Guide discovery tools are project-scoped, but they are still ordinary tools:
-    // only offer them when the agent has actually been granted them AND a project is
-    // active. Auto-injecting them for every project (regardless of the agent's
-    // permissions) padded the tool catalog with capabilities the agent never received
-    // — harmful for System 1 choice models and inconsistent with the permission model.
-    const grantedGuideTools =
-      options?.projectId && toolUseMode === AgentCapabilityMode.DIRECT ? GUIDE_ACCESS_TOOL_NAMES.filter((name) => permittedNames.includes(name)) : [];
-    const directNames = [...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []), ...directSkillNames, ...grantedGuideTools];
-    const progressiveNames = [
-      ...(toolUseMode === AgentCapabilityMode.DISCOVERY ? permittedNames : []),
-      ...(skillUseMode === AgentCapabilityMode.DISCOVERY ? skillNames : []),
-    ];
+    const progressiveNames = [...permittedNames, ...skillNames];
 
     const tools: DomainToolSet = {};
-    Object.assign(tools, await this.buildDirectTools(directNames, permissions, options, toolExecutionMode, customDefinitions));
 
     // Synthetic per-advisor tools (`ask_advisor_<slug>`) are declaration-only and intercepted in
-    // the generation stream. Expose them only in DIRECT tool mode (parity with subagent tools).
-    if (toolUseMode === AgentCapabilityMode.DIRECT && options?.advisorBindings) {
+    // the generation stream.
+    if (options?.advisorBindings) {
       Object.assign(tools, this.buildAdvisorTools(options.advisorBindings));
     }
 
@@ -380,11 +352,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       }
     }
 
-    if (mcpUseMode === AgentCapabilityMode.DIRECT && permittedMcpNames.length > 0) {
-      Object.assign(tools, await this.buildDirectMcpTools(permittedMcpNames, options?.abortSignal));
-    }
-
-    const includeDiscoveryMcp = mcpUseMode === AgentCapabilityMode.DISCOVERY && permittedMcpNames.length > 0;
+    const includeDiscoveryMcp = permittedMcpNames.length > 0;
     if (progressiveNames.length > 0 || includeDiscoveryMcp) {
       const customTools = new Map([...customDefinitions.values()].map((definition) => [definition.name, definition]));
       Object.assign(
@@ -410,7 +378,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       // Discovery wrappers receive only the already-intersected builtin names;
       // MCP, skills, custom tools and background process wrappers stay absent.
       for (const name of Object.keys(tools))
-        if (!curationAllowed.has(name) && !(toolUseMode === AgentCapabilityMode.DISCOVERY && ['search_tools', 'execute_tool'].includes(name)))
+        if (!curationAllowed.has(name) && !['search_tools', 'execute_tool'].includes(name))
           delete tools[name];
       for (const [name, definition] of Object.entries(tools)) {
         const execute = definition.execute;
@@ -465,236 +433,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     return tools;
   }
 
-  private async buildDirectTools(
-    names: string[],
-    permissions: ToolCallPermissionEntity[],
-    options?: ToolSetBuildOptions,
-    toolExecutionMode: ToolExecutionMode = ToolExecutionMode.SYNC,
-    customDefinitions: Map<string, ToolDefinition> = new Map(),
-  ): Promise<DomainToolSet> {
-    const tools: DomainToolSet = {};
-    const abortSignal = options?.abortSignal;
-    const workspaceCwd = options?.workspaceCwd;
-    const skillRefs = options?.skillRefs ?? [];
-    const permittedNames = Array.from(new Set(names));
-    for (const name of permittedNames) {
-      const customEntity = permissions.find((permission) => permission.tool?.name === name && permission.tool.kind === 'custom')?.tool ?? null;
-      const definition = customEntity
-        ? (customDefinitions.get(customEntity.id) ?? null)
-        : (this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name));
-      if (!definition) continue;
-      const isSubagentTool = isStreamInterceptedToolName(definition.name);
-      const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);
-      const definitionExecute = definition.execute;
-      const rawExecute: ((input: unknown, signal?: AbortSignal) => Promise<unknown>) | undefined = isSubagentTool
-        ? undefined // Subagent tools are intercepted in processStream for streaming events
-        : definition.name === 'list_skills' && Array.isArray(options?.attachedSkills)
-          ? async () => this.formatAttachedSkills(options.attachedSkills ?? [])
-          : isWorkspaceTool
-            ? async (input: unknown, signal?: AbortSignal) => {
-                const args = this.toToolInput(input);
-                if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
-                  return {
-                    error: `Permission denied for skill "${String(args.ref ?? '')}"`,
-                  };
-                }
-
-                if ((definition.name === 'run_shell' || definition.name.startsWith('git_')) && workspaceCwd && !args.cwd) {
-                  args.cwd = workspaceCwd;
-                }
-                this.applyProjectOutputFilters(definition.name, args, options);
-                if (definition.name === 'run_validation' && workspaceCwd && !args.cwd) {
-                  args.workspaceCwd = workspaceCwd;
-                }
-                if (definition.name === 'schedule_sleep') {
-                  if (options?.conversationId && !args.conversationId) args.conversationId = options.conversationId;
-                  if (options?.agentId && !args.agentId) args.agentId = options.agentId;
-                }
-                if ((definition.name.includes('trigger') || definition.name.includes('sleep')) && options?.projectId && !args.projectId)
-                  args.projectId = options.projectId;
-                if (definition.name === 'create_task' && options?.taskContext?.taskId && !args.spawnedByTaskId) {
-                  args.spawnedByTaskId = options.taskContext.taskId;
-                }
-                if (definition.name === 'create_task' && options?.projectId && !args.projectId) {
-                  args.projectId = options.projectId;
-                }
-                if (definition.name === 'create_task' && options?.conversationId && !args.conversationId) {
-                  args.conversationId = options.conversationId;
-                }
-
-                return this.executeTool(definition.name, args, options, signal ?? abortSignal, (patchedArgs) =>
-                  this.workspaceDispatcher.execute(definition.name, patchedArgs, signal ?? abortSignal, {
-                    projectId: options?.projectId,
-                    agentId: options?.agentId,
-                  }),
-                );
-              }
-            : definitionExecute
-              ? async (input: unknown, signal?: AbortSignal) => {
-                  const args = this.toToolInput(input);
-                  if ((GUIDE_ACCESS_TOOL_NAMES as readonly string[]).includes(definition.name)) {
-                    args.__activeProjectId = options?.projectId;
-                    args.__activeAgentId = options?.agentId;
-                    args.__generationRunId = options?.generationRunId;
-                  }
-                  if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
-                    return {
-                      error: `Permission denied for skill "${String(args.ref ?? '')}"`,
-                    };
-                  }
-
-                  if ((definition.name === 'run_shell' || definition.name.startsWith('git_')) && workspaceCwd && !args.cwd) {
-                    args.cwd = workspaceCwd;
-                  }
-                  this.applyProjectOutputFilters(definition.name, args, options);
-                  if (definition.name === 'run_validation' && workspaceCwd && !args.cwd) {
-                    args.workspaceCwd = workspaceCwd;
-                  }
-                  if (definition.name === 'schedule_sleep') {
-                    if (options?.conversationId && !args.conversationId) args.conversationId = options.conversationId;
-                    if (options?.agentId && !args.agentId) args.agentId = options.agentId;
-                  }
-                  if ((definition.name.includes('trigger') || definition.name.includes('sleep')) && options?.projectId && !args.projectId)
-                    args.projectId = options.projectId;
-                  if (definition.name === 'create_task' && options?.taskContext?.taskId && !args.spawnedByTaskId) {
-                    args.spawnedByTaskId = options.taskContext.taskId;
-                  }
-                  if (definition.name === 'create_task' && options?.projectId && !args.projectId) {
-                    args.projectId = options.projectId;
-                  }
-                  if (definition.name === 'create_task' && options?.conversationId && !args.conversationId) {
-                    args.conversationId = options.conversationId;
-                  }
-                  try {
-                    return await this.executeTool(definition.name, args, options, signal ?? abortSignal, (patchedArgs) =>
-                      definitionExecute(patchedArgs, signal ?? abortSignal),
-                    );
-                  } catch (error) {
-                    return this.toToolFailure(definition.name, error);
-                  }
-                }
-              : undefined;
-
-      const execute = rawExecute
-        ? toolExecutionMode === ToolExecutionMode.ASYNC
-          ? this.wrapWithBlocking(definition.name, rawExecute, abortSignal)
-          : async (input: unknown) => {
-              const args = this.toToolInput(input);
-              delete args.blocking;
-              return rawExecute(args, abortSignal);
-            }
-        : undefined;
-
-      const inputSchema =
-        toolExecutionMode === ToolExecutionMode.ASYNC
-          ? this.jsonSchema(this.withBlockingParam(definition.parametersSchema) as never)
-          : this.jsonSchema(definition.parametersSchema as never);
-
-      tools[definition.name] = this.tool({
-        description: definition.description,
-        inputSchema,
-        ...(execute ? { execute } : {}),
-        ...(definition.toModelOutput ? { toModelOutput: definition.toModelOutput } : {}),
-      } as never) as unknown as DomainToolSet[string];
-    }
-    return tools;
-  }
-
-  private formatAttachedSkills(skills: AttachedSkillMetadata[]): Array<Record<string, unknown>> {
-    return skills.map((skill) => ({
-      id: skill.id,
-      name: skill.name,
-      description: skill.description,
-      groupId: null,
-      groupName: null,
-    }));
-  }
-
-  private async executeTool<T>(
-    name: string,
-    args: Record<string, unknown>,
-    options: ToolSetBuildOptions | undefined,
-    signal: AbortSignal | undefined,
-    execute: (args: Record<string, unknown>) => Promise<T>,
-  ): Promise<T> {
-    const operationId = randomUUID();
-    const runId = options?.generationRunId ?? operationId;
-    const event = {
-      boundary: 'tool' as const,
-      operationId,
-      runId,
-      planRevision: 0,
-      projectId: options?.projectId,
-      agentId: options?.agentId,
-      toolName: name,
-      signal,
-    };
-    const before = await this.hookSink?.execute({ ...event, phase: 'before' }, { toolInput: args });
-    const patchedArgs = (before?.toolInput ?? args) as Record<string, unknown>;
-    const perform = () => execute(patchedArgs);
-    try {
-      const result = await this.performToolExecution(options?.generationRunId, perform);
-      return await this.applyToolOutput(event, result);
-    } catch (error) {
-      const recovered = await this.recoverToolError(event, signal, error);
-      if (recovered.recovered) return recovered.value as T;
-      throw error;
-    }
-  }
-
-  private performToolExecution<T>(runId: string | undefined, perform: () => Promise<T>): Promise<T> {
-    return runId && this.streamIdlePauseTracker ? this.streamIdlePauseTracker.runPaused(runId as UUID, 'tool-execute', perform) : perform();
-  }
-
-  private async applyToolOutput<T>(
-    event: {
-      boundary: 'tool';
-      operationId: string;
-      runId: string;
-      planRevision: number;
-      projectId?: string;
-      agentId?: string;
-      toolName: string;
-      signal?: AbortSignal;
-    },
-    result: T,
-  ): Promise<T> {
-    const structuredOutput = result !== null && typeof result === 'object' && !Array.isArray(result);
-    const output = structuredOutput ? (result as Record<string, unknown>) : { value: result };
-    const after = await this.hookSink?.execute({ ...event, phase: 'after' }, { toolOutput: output });
-    const patchedOutput = (after?.toolOutput ?? output) as Record<string, unknown>;
-    return (structuredOutput ? patchedOutput : patchedOutput.value) as T;
-  }
-
-  private async recoverToolError(
-    event: {
-      boundary: 'tool';
-      operationId: string;
-      runId: string;
-      planRevision: number;
-      projectId?: string;
-      agentId?: string;
-      toolName: string;
-      signal?: AbortSignal;
-    },
-    signal: AbortSignal | undefined,
-    error: unknown,
-  ): Promise<{ recovered: boolean; value?: unknown }> {
-    // Cancellations always propagate; only genuine failures are eligible for recovery.
-    const cancelled = signal?.aborted === true;
-    const message = error instanceof Error ? error.message : String(error);
-    // Seed both `error` and a null `output` so a recovery patch (replace /output) applies cleanly.
-    const initialOutput: Record<string, unknown> = { error: message, output: null };
-    const result = await this.hookSink?.execute({ ...event, phase: cancelled ? 'cancel' : 'error' }, { toolError: message, toolOutput: initialOutput });
-    if (cancelled || !result) return { recovered: false };
-    const patched = result.toolOutput as Record<string, unknown> | undefined;
-    // Recover only when the Hook produced a non-null substitute output.
-    if (patched && patched.output !== null && patched.output !== undefined) {
-      return { recovered: true, value: patched.output };
-    }
-    return { recovered: false };
-  }
-
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {
     delete args.__activeMemoryPrincipal;
     if ((CONVERSATION_MEMORY_TOOL_NAMES as readonly string[]).includes(name)) {
@@ -717,104 +455,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       args.__activeTaskId = options?.taskContext?.taskId ?? null;
     if (name === 'rename_current_conversation') args.__activeConversationId = options?.conversationId ?? null;
     return args;
-  }
-
-  private requiresSkillRef(name: string): boolean {
-    return name === 'read_skill' || name === 'execute_skill_script';
-  }
-
-  private isSkillRefPermitted(ref: unknown, permittedSkillRefs: string[]): boolean {
-    if (typeof ref !== 'string') return false;
-    const normalizedRef = ref.trim().toLowerCase();
-    return permittedSkillRefs.some((item) => {
-      const normalizedItem = item.trim().toLowerCase();
-      return normalizedRef === normalizedItem || normalizedRef.endsWith(`:${normalizedItem}`);
-    });
-  }
-
-  private async buildDirectMcpTools(permittedMcpNames: string[], abortSignal?: AbortSignal): Promise<DomainToolSet> {
-    const tools: DomainToolSet = {};
-    const mcpTools = await this.discoveryService.findMcp('', true, permittedMcpNames);
-    for (const mcpTool of mcpTools) {
-      // MCP permits an object schema without properties. OpenAI-compatible
-      // providers may require the explicit empty map even for no-argument tools.
-      const parameters = mcpTool.parameters ?? { type: 'object' };
-      const inputSchema = parameters.properties === undefined ? { ...parameters, properties: {} } : parameters;
-      tools[mcpTool.name] = this.tool({
-        description: mcpTool.description,
-        inputSchema: this.jsonSchema(inputSchema as never),
-        execute: async (input: unknown) => this.discoveryService.executeMcp(mcpTool.name, this.toToolInput(input), permittedMcpNames, abortSignal),
-      } as never) as unknown as DomainToolSet[string];
-      tools[mcpTool.name].actionProviderId = 'mcp';
-    }
-    return tools;
-  }
-
-  private toToolInput(input: unknown): Record<string, unknown> {
-    return input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
-  }
-
-  private toToolFailure(name: string, error: unknown): Record<string, unknown> {
-    const message = error instanceof Error && error.message.trim() ? error.message : String(error);
-    const normalized = message.toLowerCase();
-    const code =
-      normalized.includes('permission') || normalized.includes('denied')
-        ? 'TOOL_PERMISSION_DENIED'
-        : normalized.includes('not found')
-          ? 'TOOL_NOT_FOUND'
-          : 'TOOL_EXECUTION_ERROR';
-    const cause =
-      code === 'TOOL_PERMISSION_DENIED'
-        ? 'The agent does not have permission or configuration required for this tool action.'
-        : code === 'TOOL_NOT_FOUND'
-          ? 'The tool input references a resource that is not present in the current workspace or runtime.'
-          : 'The tool failed while processing the request.';
-    return {
-      success: false,
-      error: message,
-      code,
-      cause,
-      nextStep: `Review the input and configuration for ${name}, then retry with corrected arguments.`,
-      details: { tool: name },
-    };
-  }
-
-  private wrapWithBlocking(
-    toolName: string,
-    executeFn: (input: unknown, abortSignal?: AbortSignal) => Promise<unknown>,
-    parentAbortSignal?: AbortSignal,
-  ): (input: unknown) => Promise<unknown> {
-    return async (input: unknown) => {
-      const args = this.toToolInput(input);
-      const explicitBlocking = args.blocking;
-      delete args.blocking;
-
-      const shouldBlock = explicitBlocking !== undefined ? explicitBlocking === true : true;
-
-      if (shouldBlock) {
-        return executeFn(args, parentAbortSignal);
-      }
-
-      const { processId } = this.backgroundProcessRegistry.register(toolName, (childAbortSignal) => {
-        return executeFn(args, childAbortSignal);
-      });
-
-      return { processId, status: 'running', tool: toolName };
-    };
-  }
-
-  private withBlockingParam(schema: Record<string, unknown>): Record<string, unknown> {
-    const properties = (schema.properties ?? {}) as Record<string, unknown>;
-    return {
-      ...schema,
-      properties: {
-        ...properties,
-        blocking: {
-          type: 'boolean',
-          description: 'If false, run in background and return a processId. Default: true (wait for result).',
-        },
-      },
-    };
   }
 
   private injectBackgroundProcessTools(tools: DomainToolSet, abortSignal?: AbortSignal): DomainToolSet {

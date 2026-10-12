@@ -50,14 +50,14 @@ export class ProjectHarnessCreationDetectorService {
     try {
       const rootStats = await lstat(harnessPath).catch((error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? null : Promise.reject(error)));
       if (!rootStats) return { ...base, status: 'absent' };
-      if (rootStats.isSymbolicLink()) return { ...base, status: 'invalid', diagnostics: ['A raiz .lilka não pode ser um link simbólico.'] };
-      if (!rootStats.isDirectory()) return { ...base, status: 'invalid', diagnostics: ['.lilka existe, mas não é um diretório.'] };
+      if (rootStats.isSymbolicLink()) return { ...base, status: 'invalid', diagnostics: ['A raiz do Harness não pode ser um link simbólico.'] };
+      if (!rootStats.isDirectory()) return { ...base, status: 'invalid', diagnostics: ['A pasta do Harness existe, mas não é um diretório.'] };
 
       const manifestSource = await this.readDocument(join(harnessPath, 'manifest.yaml')).catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return null;
         throw error;
       });
-      if (!manifestSource) return { ...base, status: 'absent', diagnostics: ['A pasta .lilka existe, mas não contém manifest.yaml.'] };
+      if (!manifestSource) return { ...base, status: 'absent', diagnostics: ['A pasta do Harness existe, mas não contém manifest.yaml.'] };
 
       const rawManifest = this.parseYaml(manifestSource, 'manifest.yaml') as { schemaVersion?: unknown };
       const manifestVersion = typeof rawManifest.schemaVersion === 'number' ? rawManifest.schemaVersion : null;

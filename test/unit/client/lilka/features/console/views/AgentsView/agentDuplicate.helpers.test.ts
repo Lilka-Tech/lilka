@@ -3,7 +3,7 @@ import { buildAgentDuplicateInput } from '@/client/lilka/features/console/views/
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 
 describe('buildAgentDuplicateInput', () => {
-  it('copies capability modes and reasoning effort from the source agent', () => {
+  it('normalizes capability modes to progressive and copies reasoning effort from the source agent', () => {
     const input = buildAgentDuplicateInput({
       id: 'agent-1',
       name: 'Planner',
@@ -13,7 +13,6 @@ describe('buildAgentDuplicateInput', () => {
       skillUseMode: AgentCapabilityMode.DISCOVERY,
       mcpUseMode: AgentCapabilityMode.DIRECT,
       reasoningEffort: 0.4,
-      actionSurface: { enabledProviders: ['filesystem'], maxActions: 8, maxSteps: 5, providerTimeoutMs: 1000 },
       capabilityBindings: [
         {
           id: 'binding-1',
@@ -40,9 +39,8 @@ describe('buildAgentDuplicateInput', () => {
     expect(input.name).toBe('Planner (copy)');
     expect(input.toolUseMode).toBe(AgentCapabilityMode.DISCOVERY);
     expect(input.skillUseMode).toBe(AgentCapabilityMode.DISCOVERY);
-    expect(input.mcpUseMode).toBe(AgentCapabilityMode.DIRECT);
+    expect(input.mcpUseMode).toBe(AgentCapabilityMode.DISCOVERY);
     expect(input.reasoningEffort).toBe(0.4);
-    expect(input.actionSurface).toEqual({ enabledProviders: ['filesystem'], maxActions: 8, maxSteps: 5, providerTimeoutMs: 1000 });
     expect(input.toolCallPermissions).toEqual([{ kind: 'tool', toolId: 'tool-1' }]);
     expect(input.modelId).toBe('model-1');
   });

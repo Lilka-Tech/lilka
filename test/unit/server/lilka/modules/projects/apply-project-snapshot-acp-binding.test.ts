@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 
@@ -79,12 +79,12 @@ it('binds only an explicitly selected local ACP and preserves it on reapply', as
   expect(f.agents.size).toBe(1);
   expect(f.agents.get('owned-agent').executionSequence[0].id).toBe(localId);
 });
-it('carries the embedded graph when a legacy snapshot supplies only a graph', async () => {
+it('ignores legacy embedded decision graphs when applying a portable snapshot', async () => {
   const f = fixture();
-  f.snapshot.harness.agents[0].decisionGraph = createSystemOneGraphPreset();
+  f.snapshot.harness.agents[0].decisionGraph = emptyDecisionGraphFallback();
   await f.useCase.execute(projectId, f.snapshot, { acpBindings: { [ref]: localId } });
   await f.useCase.execute(projectId, f.snapshot);
-  expect(f.agents.get('owned-agent').decisionGraph).toEqual(createSystemOneGraphPreset());
+  expect(f.agents.get('owned-agent').decisionGraph).toBeUndefined();
 });
 it('rejects a deleted or unknown destination binding without writes, including legacy snapshots', async () => {
   const f = fixture();

@@ -75,22 +75,28 @@ describe('ProjectWorkspacePolicyService', () => {
     expect(await service.validateAndNormalize(workspace)).toBe(await realpath(workspace));
   });
 
-  it('rejects missing and non-Git folders', async () => {
+  it('accepts a plain folder without Git', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'lilka-project-plain-'));
     temporaryDirectories.push(directory);
 
     await expect(service.validateAndNormalize(null)).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.validateAndNormalize(join(directory, 'missing'))).rejects.toThrow('não existe ou não pode ser acessada');
-    await expect(service.validateAndNormalize(directory)).rejects.toThrow('Nenhum repositório Git encontrado');
+
+    const inspection = await service.validate(directory);
+    expect(inspection.kind).toBe(GitWorkspaceKind.PlainFolder);
+    expect(inspection.repositories).toEqual([]);
+    expect(await service.validateAndNormalize(directory)).toBe(await realpath(directory));
   });
 
-  it('rejects a workspace whose only repository is below a direct child', async () => {
+  it('accepts a workspace folder even when Git exists only in nested children', async () => {
     const workspace = await mkdtemp(join(tmpdir(), 'lilka-project-deep-'));
     temporaryDirectories.push(workspace);
     const repository = join(workspace, 'apps', 'web');
     await mkdir(repository, { recursive: true });
     await execFileAsync('git', ['init'], { cwd: repository });
 
-    await expect(service.validate(workspace)).rejects.toThrow('filhos diretos');
+    const inspection = await service.validate(workspace);
+    expect(inspection.kind).toBe(GitWorkspaceKind.PlainFolder);
+    expect(inspection.repositories).toEqual([]);
   });
 });

@@ -60,14 +60,14 @@ export function registerSideChatPanelActivator(handler: ((parentConversationId: 
 /** Consumer: creates a new side chat for the given parent, returning its id. */
 export async function requestNewSideChat(parentConversationId: string): Promise<string | null> {
   panelActivator?.(parentConversationId);
-  if (!createRequestHandler) return null;
-  return createRequestHandler(parentConversationId);
+  if (!(await waitForSideChatHandlers(parentConversationId))) return null;
+  return createRequestHandler?.(parentConversationId) ?? null;
 }
 
-async function ensureSideChatTabOpen(parentConversationId: string, childId: string): Promise<void> {
+export async function openSideChat(parentConversationId: string, childId: string): Promise<void> {
   panelActivator?.(parentConversationId);
-  if (!openTabHandler) return;
-  await openTabHandler(parentConversationId, childId);
+  if (!(await waitForSideChatHandlers(parentConversationId))) return;
+  await openTabHandler?.(parentConversationId, childId);
 }
 
 function subscribe(listener: () => void): () => void {
@@ -131,6 +131,15 @@ export function ackPendingSideChatComment(conversationId: string, commentId: str
   else pendingCommentsByConversation.set(conversationId, next);
 }
 
+async function waitForSideChatHandlers(parentConversationId: string): Promise<boolean> {
+  // The right panel may need to mount after the thread sidebar reveals it.
+  for (let frame = 0; frame < 60; frame++) {
+    if (state.parentConversationId === parentConversationId && createRequestHandler && openTabHandler) return true;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+  return false;
+}
+
 async function waitForSideChatPane(): Promise<void> {
   await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
@@ -151,7 +160,7 @@ export async function dispatchReviewComment(
   let targetConversationId: string | undefined;
 
   if (target.kind === 'side') {
-    if (parentConversationId) await ensureSideChatTabOpen(parentConversationId, target.conversationId);
+    if (parentConversationId) await openSideChat(parentConversationId, target.conversationId);
     targetConversationId = target.conversationId;
     await waitForSideChatPane();
   } else if (target.kind === 'side-new') {

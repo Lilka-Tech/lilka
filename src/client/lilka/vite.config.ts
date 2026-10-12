@@ -92,6 +92,16 @@ const config = defineConfig(({ mode }) => {
                 },
               },
             },
+            {
+              input: path.resolve(__dirname, 'electron/webview-guest-preload.ts'),
+              vite: {
+                build: {
+                  sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true',
+                  minify: true,
+                  rollupOptions: { external: ['electron'] },
+                },
+              },
+            },
           ],
         }),
     ].filter(Boolean),

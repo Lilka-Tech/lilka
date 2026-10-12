@@ -24,8 +24,9 @@ export class AgentAdapter implements AgentContract {
   }
 
   private async resolveExecutionAgent(agent: AgentEntity): Promise<AgentEntity & { model: ModelEntity | null }> {
-    if (!agent.model && !this.usesExternalAcp(agent)) throw new Error(`Agent ${agent.id} has no model configured`);
-    return (await this.freeExecution.resolve(await this.acpBindings.resolveAgent(agent))) as AgentEntity & { model: ModelEntity | null };
+    const resolved = (await this.freeExecution.resolve(await this.acpBindings.resolveAgent(agent))) as AgentEntity & { model: ModelEntity | null };
+    if (!resolved.model && !this.usesExternalAcp(resolved)) throw new Error(`Agent ${agent.id} has no model configured`);
+    return resolved;
   }
 
   async queryAgentById(id: string): Promise<AgentEntity & { model: ModelEntity | null }> {

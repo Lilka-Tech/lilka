@@ -55,7 +55,6 @@
     "ci:impact": "bun scripts/ci/impact.mjs",
     "ci:local": "bun scripts/ci/local.mjs",
     "ci:full": "bun scripts/ci/local.mjs --full",
-    "test:cognitive-runtime:smoke": "bun run test:bounded -- bun test/e2e/lilka/cognitive-runtime/smoke.ts",
     "test:e2e:strategies": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.strategies.config.ts"
   },
   "dependencies": {
@@ -120,6 +119,7 @@
     "ioredis": "^6.0.0",
     "jose": "^6.0.11",
     "jszip": "^3.10.1",
+    "lowlight": "^3.3.0",
     "lucide-react": "^1.8.0",
     "mathjs": "^15.2.0",
     "monaco-editor": "^0.55.1",

@@ -1,0 +1,38 @@
+.syntax :global(.hljs-keyword),
+.syntax :global(.hljs-selector-tag),
+.syntax :global(.hljs-meta),
+.syntax :global(.hljs-doctag) {
+  color: var(--lk-accent);
+}
+
+.syntax :global(.hljs-string),
+.syntax :global(.hljs-regexp),
+.syntax :global(.hljs-template-tag),
+.syntax :global(.hljs-addition) {
+  color: var(--lk-ok);
+}
+
+.syntax :global(.hljs-number),
+.syntax :global(.hljs-literal),
+.syntax :global(.hljs-attr),
+.syntax :global(.hljs-attribute),
+.syntax :global(.hljs-variable),
+.syntax :global(.hljs-symbol) {
+  color: var(--lk-run);
+}
+
+.syntax :global(.hljs-title),
+.syntax :global(.hljs-built_in),
+.syntax :global(.hljs-type),
+.syntax :global(.hljs-tag),
+.syntax :global(.hljs-name),
+.syntax :global(.hljs-selector-class),
+.syntax :global(.hljs-selector-id) {
+  color: var(--lk-info);
+}
+
+.syntax :global(.hljs-comment),
+.syntax :global(.hljs-quote) {
+  color: var(--lk-fg-3);
+  font-style: italic;
+}

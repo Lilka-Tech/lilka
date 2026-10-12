@@ -28,11 +28,22 @@
        Variables consumed bare: var(--lk-bg), var(--lk-fg), ...
        ----------------------------------------------------------------- */
 
-    /* Neutrals */
-    --lk-bg: oklch(0.99 0.002 240);
-    --lk-bg-2: oklch(0.985 0.002 240);
-    --lk-bg-3: oklch(0.97 0.003 240);
-    --lk-panel: #ffffff;
+    /* Frosted glass surfaces (Apple-style vibrancy over user backgrounds) */
+    --lk-glass-blur: 20px;
+    --lk-glass-saturate: 180%;
+    --lk-glass-fill: 52%;
+
+    /* Solid bases — scrollbars, canvas fallbacks, reduced-transparency mode */
+    --lk-bg-solid: oklch(0.99 0.002 240);
+    --lk-bg-2-solid: oklch(0.985 0.002 240);
+    --lk-bg-3-solid: oklch(0.97 0.003 240);
+    --lk-panel-solid: #ffffff;
+
+    /* Neutrals (translucent; pair with backdrop-filter on painted surfaces) */
+    --lk-bg: color-mix(in oklab, var(--lk-bg-solid) var(--lk-glass-fill), transparent);
+    --lk-bg-2: color-mix(in oklab, var(--lk-bg-2-solid) 56%, transparent);
+    --lk-bg-3: color-mix(in oklab, var(--lk-bg-3-solid) 60%, transparent);
+    --lk-panel: color-mix(in oklab, var(--lk-panel-solid) 54%, transparent);
     --lk-border: oklch(0.95 0.002 240);
     --lk-border-strong: oklch(0.90 0.004 240);
     --lk-divider: oklch(0.96 0.002 240);
@@ -97,24 +108,24 @@
        shadcn compat — HSL triplets repointed onto slate/monochrome.
        hue = 240, extremely low saturation.
        ----------------------------------------------------------------- */
-    --background: 240 4% 99%;
+    --background: 240 4% 99% / 0.72;
     --foreground: 240 8% 22%;
 
-    --card: 0 0% 100%;
+    --card: 0 0% 100% / 0.7;
     --card-foreground: 240 8% 22%;
-    --popover: 0 0% 100%;
+    --popover: 0 0% 100% / 0.7;
     --popover-foreground: 240 8% 22%;
 
     --primary: 240 8% 18%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 4% 97%;
+    --secondary: 240 4% 97% / 0.74;
     --secondary-foreground: 240 8% 22%;
 
-    --muted: 240 4% 97%;
+    --muted: 240 4% 97% / 0.74;
     --muted-foreground: 240 6% 50%;
 
-    --accent: 240 4% 97%;
+    --accent: 240 4% 97% / 0.74;
     --accent-foreground: 240 8% 22%;
 
     --destructive: 15 80% 50%;
@@ -129,11 +140,16 @@
 
   .dark {
     /* Dark variant aligned with Lilka Default seed tokens */
+    --lk-glass-fill: 54%;
+    --lk-bg-solid: #121214;
+    --lk-bg-2-solid: #18181b;
+    --lk-bg-3-solid: #222226;
+    --lk-panel-solid: #18181b;
+    --lk-bg: color-mix(in oklab, var(--lk-bg-solid) var(--lk-glass-fill), transparent);
+    --lk-bg-2: color-mix(in oklab, var(--lk-bg-2-solid) 58%, transparent);
+    --lk-bg-3: color-mix(in oklab, var(--lk-bg-3-solid) 62%, transparent);
+    --lk-panel: color-mix(in oklab, var(--lk-panel-solid) 56%, transparent);
     --lk-chat-user-bg: color-mix(in oklab, var(--lk-fg) 14%, var(--lk-bg));
-    --lk-bg: #121214;
-    --lk-bg-2: #18181b;
-    --lk-bg-3: #222226;
-    --lk-panel: #18181b;
     --lk-border: #333338;
     --lk-border-strong: #4a4a50;
     --lk-divider: #2a2a2e;
@@ -163,19 +179,19 @@
     --lk-sh-pop: 0 12px 32px oklch(0.04 0.002 240 / 0.6), 0 2px 6px oklch(0.04 0.002 240 / 0.35);
 
     /* shadcn dark */
-    --background: 240 4% 7%;
+    --background: 240 4% 7% / 0.76;
     --foreground: 240 5% 96%;
-    --card: 240 4% 10%;
+    --card: 240 4% 10% / 0.74;
     --card-foreground: 240 5% 96%;
-    --popover: 240 4% 10%;
+    --popover: 240 4% 10% / 0.74;
     --popover-foreground: 240 5% 96%;
     --primary: 211 100% 48%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 4% 13%;
+    --secondary: 240 4% 13% / 0.78;
     --secondary-foreground: 240 5% 96%;
-    --muted: 240 4% 13%;
+    --muted: 240 4% 13% / 0.78;
     --muted-foreground: 240 4% 68%;
-    --accent: 240 4% 13%;
+    --accent: 240 4% 13% / 0.78;
     --accent-foreground: 240 5% 96%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
@@ -192,7 +208,7 @@
 body {
     margin: 0;
     padding: 0;
-    background-color: var(--lk-bg);
+    background-color: var(--lk-bg-solid);
     color: var(--lk-fg);
     font-family: var(--lk-ff);
     font-size: 13px;
@@ -216,10 +232,97 @@ body {
   ::-webkit-scrollbar-thumb {
     background: var(--lk-border-strong);
     border-radius: 10px;
-    border: 2px solid var(--lk-bg);
+    border: 2px solid var(--lk-bg-solid);
   }
   ::-webkit-scrollbar-thumb:hover {
     background: var(--lk-fg-4);
+  }
+}
+
+/* Translucent frosted surfaces over appearance backgrounds */
+.lk-glass-surface {
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .lk-btn:not(.lk-ghost),
+  .lk-input,
+  .lk-textarea,
+  .lk-form-panel,
+  .lk-input-stack,
+  .lk-workspace-sidebar,
+  .lk-projects-sidebar,
+  .lk-chat-sidebar-footer,
+  .lk-electron-titlebar,
+  .lk-work-side-panel,
+  .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner,
+  .lk-work-sidebar-topbar__band,
+  .lk-worktree-bar-band,
+  .lk-terminal-view,
+  .lk-work-side-panel .lk-code-editor-tabs,
+  [data-background-canvas-content] :is(aside, nav, header, footer, button, input, textarea, select, [role="dialog"], [role="menu"]) {
+    -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+    backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  }
+
+  [data-background-canvas-content] .lk-chat-composer :is(textarea, input) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+
+  [data-background-canvas-content] :is(div, section, article, main, li)[style*="background"]:not([style*="background: transparent"]):not([style*="background:transparent"]):not([style*="background: none"]):not([style*="background:none"]) {
+    -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+    backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --lk-glass-blur: 0px;
+    --lk-bg: var(--lk-bg-solid);
+    --lk-bg-2: var(--lk-bg-2-solid);
+    --lk-bg-3: var(--lk-bg-3-solid);
+    --lk-panel: var(--lk-panel-solid);
+    --background: 240 4% 99%;
+    --card: 0 0% 100%;
+    --popover: 0 0% 100%;
+    --secondary: 240 4% 97%;
+    --muted: 240 4% 97%;
+    --accent: 240 4% 97%;
+  }
+
+  .dark {
+    --lk-bg: var(--lk-bg-solid);
+    --lk-bg-2: var(--lk-bg-2-solid);
+    --lk-bg-3: var(--lk-bg-3-solid);
+    --lk-panel: var(--lk-panel-solid);
+    --background: 240 4% 7%;
+    --card: 240 4% 10%;
+    --popover: 240 4% 10%;
+    --secondary: 240 4% 13%;
+    --muted: 240 4% 13%;
+    --accent: 240 4% 13%;
+  }
+
+  .lk-glass-surface,
+  .lk-btn:not(.lk-ghost),
+  .lk-input,
+  .lk-textarea,
+  .lk-form-panel,
+  .lk-input-stack,
+  .lk-workspace-sidebar,
+  .lk-projects-sidebar,
+  .lk-chat-sidebar-footer,
+  .lk-electron-titlebar,
+  .lk-work-side-panel,
+  .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner,
+  .lk-work-sidebar-topbar__band,
+  [data-background-canvas-content] :is(aside, nav, header, footer, button, input, textarea, select, [role="dialog"], [role="menu"], div, section, article, main, li)[style*="background"] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
@@ -618,7 +721,7 @@ body {
   display: flex;
   height: 100vh;
   width: 100vw;
-  background-color: var(--lk-bg);
+  background-color: transparent;
 }
 
 .lk-projects-overview {
@@ -680,19 +783,43 @@ body[data-electron="true"] .lk-electron-titlebar {
   pointer-events: none;
   -webkit-app-region: drag;
   box-sizing: border-box;
-  border-bottom: 1px solid var(--lk-border);
+  border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
+  background: var(--lk-bg);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
 }
 
 /*
- * In the project Work surface the columns paint the top band themselves (their
- * dividers reach y=0), so the titlebar must not draw its own background/border
- * over them — it stays a purely transparent drag + islands layer. The Harness
- * keeps the standard titlebar chrome.
+ * Work surface: column dividers reach y=0. The titlebar stays a transparent drag
+ * layer so the right panel's worktree/view toolbar (`.lk-worktree-bar-band`) remains
+ * visible and clickable in the top band.
  */
 body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"] .lk-electron-titlebar {
-  border-bottom: 0;
+  border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
+  /* The panel toolbar shares this band below the fixed titlebar. Its own glass
+     surface supplies the background; an opaque/blurred overlay hides its tabs. */
   background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
+
+/* One glass surface per column, so the fixed chrome never blurs the toolbar text beneath it. */
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"] .lk-electron-titlebar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--lk-left-sidebar-w, 288px);
+  right: var(--lk-right-sidebar-w, 360px);
+  background: var(--lk-bg-2);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  pointer-events: none;
+  z-index: -1;
+}
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"][data-work-left-sidebar-hidden="true"] .lk-electron-titlebar::before { left: 0; }
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"][data-work-right-panel="false"] .lk-electron-titlebar::before { right: 0; }
+body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"][data-work-right-panel-expanded="true"] .lk-electron-titlebar::before { display: none; }
 
 body[data-electron="true"] .lk-electron-titlebar__nav--primary {
   position: absolute;
@@ -878,25 +1005,6 @@ body[data-electron="true"] .lk-electron-titlebar__icon-wrap {
   justify-content: center;
 }
 
-/* Branch/workspace selector hosted in the titlebar actions (next to Home). The
- * underlying WorkspaceChangesBar renders as a block bar; neutralize its border,
- * background and padding so it reads as inline titlebar controls. */
-body[data-electron="true"] .lk-titlebar-branch-selector {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  max-width: min(320px, 28vw);
-  -webkit-app-region: no-drag;
-}
-
-body[data-electron="true"] .lk-titlebar-branch-selector > [role="group"] {
-  border: 0 !important;
-  background: transparent !important;
-  padding: 0 !important;
-  min-height: 0 !important;
-  gap: 2px;
-}
-
 /*
  * Zed-style docked sidebar toggles that live in the fixed titlebar. They appear
  * only when the corresponding workspace panel is collapsed, tucked against the
@@ -955,7 +1063,10 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
   height: var(--lk-titlebar-h, 40px);
   padding: 0 8px;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--lk-border);
+  border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
+  background: var(--lk-bg-2);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   -webkit-app-region: no-drag;
 }
 
@@ -1124,11 +1235,170 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
   min-height: var(--lk-titlebar-h, 40px);
   display: flex;
   align-items: center;
+  position: relative;
+  z-index: 131;
   /* Reserve room on the right for the fixed panel-collapse toggle (right: 12px,
      28px wide) so the folder/toggle-group buttons don't slip under it. */
   padding-right: 48px;
-  border-bottom: 1px solid var(--lk-border);
+  padding-left: 8px;
+  border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
+  background: var(--lk-bg-2);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
   -webkit-app-region: no-drag;
+}
+
+.lk-work-aux-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+  height: 28px;
+  -webkit-app-region: no-drag;
+}
+
+.lk-work-aux-nav__expand {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+
+.lk-work-aux-nav__expand:hover {
+  color: var(--lk-fg);
+  background: color-mix(in oklab, var(--lk-bg-3) 70%, transparent);
+}
+
+.lk-work-aux-nav__expand:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--lk-accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.lk-work-aux-segment {
+  display: flex;
+  align-items: center;
+  min-width: 28px;
+  max-width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition:
+    max-width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    flex 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease;
+}
+
+.lk-work-aux-segment[data-expandable='true'][data-active='true'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  border-color: color-mix(in oklab, var(--lk-border-strong) 78%, transparent);
+}
+
+.lk-work-aux-segment[data-expandable='false'][data-active='true'] {
+  border-color: color-mix(in oklab, var(--lk-border-strong) 78%, transparent);
+}
+
+.lk-work-aux-segment__trigger {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+
+.lk-work-aux-segment[data-active='true'] .lk-work-aux-segment__trigger {
+  color: var(--lk-accent);
+}
+
+.lk-work-aux-segment__trigger:hover {
+  color: var(--lk-fg);
+}
+
+.lk-work-aux-segment__trigger:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--lk-accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.lk-work-aux-segment__tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  transition:
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.lk-work-aux-segment[data-active='true'] .lk-work-aux-segment__tabs {
+  width: auto;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lk-code-editor-tabs--docked {
+  width: 100%;
+  align-self: stretch;
+}
+
+.lk-code-editor-tabs--docked .lk-code-editor-tabs,
+.lk-work-aux-segment__tabs .lk-code-editor-tabs--docked {
+  border-bottom: 0;
+}
+
+.lk-work-aux-segment__tabs .lk-code-editor-tabs--docked {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.lk-work-side-panel .lk-code-editor-area {
+  background: transparent;
+}
+
+.lk-work-side-panel .lk-code-editor-area .monaco-editor,
+.lk-work-side-panel .lk-code-editor-area .monaco-editor .margin,
+.lk-work-side-panel .lk-code-editor-area .monaco-editor-background {
+  background-color: transparent !important;
+}
+
+/* Work browser favorites popover: opaque panel (webview content must not show through). */
+.lk-work-browser-favorites-dropdown {
+  background: var(--lk-panel-solid) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk-work-aux-segment,
+  .lk-work-aux-segment__tabs {
+    transition: none;
+  }
 }
 
 .lk-worktree-bar-band > [role="group"] {
@@ -1707,11 +1977,111 @@ body[data-electron="true"] [contenteditable="true"] {
 /* Work keeps the reading column usable when secondary panels are open. */
 .lk-work-layout { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "workspace side"; }
 .lk-work-layout__workspace { grid-area: workspace; min-width: 0; min-height: 0; }
+
+body[data-work-right-panel-expanded="true"] .lk-work-layout {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+body[data-work-right-panel-expanded="true"] .lk-work-layout__workspace {
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body[data-work-right-panel-expanded="true"] .lk-work-layout > .lk-sidebar-slide[data-side='right'],
+body[data-work-right-panel-expanded="true"] .lk-work-layout > .lk-work-side-panel {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+body[data-work-right-panel-expanded="true"] .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner,
+body[data-work-right-panel-expanded="true"] .lk-sidebar-slide[data-fluid-width='true'] .lk-sidebar-slide__inner {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+/*
+ * Full-width side panel: the panel top band replaces the split-layout titlebar
+ * chrome. Hide fixed titlebar islands that would stack on traffic lights / center
+ * nav, and inset the panel toolbar so it clears macOS controls and dock toggles.
+ */
+body[data-electron="true"][data-work-right-panel-expanded="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__actions,
+body[data-electron="true"][data-work-right-panel-expanded="true"] .lk-work-archived-pin {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body[data-electron="true"][data-work-right-panel-expanded="true"] .lk-titlebar-dock-toggle--left,
+body[data-electron="true"][data-work-right-panel-expanded="true"] .lk-titlebar-dock-toggle--right {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body[data-electron="true"][data-work-right-panel-expanded="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__nav--primary {
+  left: max(calc(var(--lk-titlebar-traffic-inset, 78px) + 8px), 88px);
+}
+
+body[data-electron="true"][data-work-right-panel-expanded="true"][data-project-workspace="true"][data-work-right-panel="true"]
+  .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__actions {
+  right: 44px;
+}
+
+body[data-work-right-panel-expanded="true"] .lk-worktree-bar-band {
+  z-index: auto;
+  padding-left: max(280px, calc(var(--lk-titlebar-traffic-inset, 78px) + 200px));
+  padding-right: 16px;
+}
+
 .lk-work-layout > .lk-work-side-panel,
 .lk-work-layout > .lk-sidebar-slide[data-side='right'] {
   grid-area: side;
   min-height: 0;
   align-self: stretch;
+}
+
+.lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner {
+  background: transparent;
+}
+
+.lk-work-side-panel {
+  background: var(--lk-bg-2);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+}
+
+.lk-work-side-panel .lk-code-editor-area {
+  background: transparent;
+}
+
+.lk-work-side-panel .lk-code-editor-tabs {
+  background: var(--lk-bg-2);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+}
+
+.lk-work-side-panel .lk-work-side-panel-surface {
+  background: transparent;
+}
+
+[data-work-main],
+[data-work-surface='chat'],
+[data-work-surface='chat'] main {
+  background: transparent;
+}
+
+/* Frost only the message composer, leaving the conversation background clear. */
+.lk-chat-composer {
+  background: var(--lk-bg-2);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+}
+
+.lk-chat-composer textarea {
+  background: transparent !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 .lk-sidebar-slide[data-fluid-width='true'][data-open='true'] {
@@ -1751,7 +2121,31 @@ body[data-electron="true"] [contenteditable="true"] {
   .lk-work-layout > .lk-sidebar-slide[data-side='right'] .lk-work-side-panel > [role="separator"] { display: none; }
 }
 
+.lk-thread-children-toggle {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 22px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+}
+.lk-thread-children-toggle:hover { color: var(--lk-fg); }
+.lk-thread-children-toggle:focus-visible { outline: 2px solid var(--lk-accent); border-radius: 4px; }
+.lk-thread-children { margin: 0 4px 6px 8px; border-left: 1px solid var(--lk-border); padding-left: 4px; }
+.lk-thread-children button:hover { background: var(--lk-bg-3) !important; }
 /* Selection covers both conversation and menu; execution is independent of selection. */
+/* Rows share the sidebar glass instead of blurring the background separately. */
+.lk-chat-sidebar-list .lk-conversation-row button {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 .lk-conversation-row { position: relative; border: 0; border-radius: 7px; transition: background-color 160ms ease; }
 .lk-conversation-row:hover,
 .lk-conversation-row:has(.lk-conversation-row__menu[data-open="true"]) { background: var(--lk-bg-3); }
@@ -1759,8 +2153,7 @@ body[data-electron="true"] [contenteditable="true"] {
 .lk-conversation-row__menu-anchor {
   position: absolute;
   right: 2px;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 4px;
   z-index: 1;
   opacity: 0;
   pointer-events: none;
@@ -1775,16 +2168,35 @@ body[data-electron="true"] [contenteditable="true"] {
   display: flex;
   align-items: center;
 }
+.lk-conversation-row__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: pointer;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.lk-conversation-row__more:hover,
+.lk-conversation-row__more[aria-expanded="true"] {
+  background: color-mix(in oklab, var(--lk-fg) 8%, transparent);
+  color: var(--lk-fg);
+}
+.lk-conversation-row__more:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: -2px; }
 .lk-conv-item__title {
   overflow: hidden;
   white-space: nowrap;
-  text-overflow: clip;
-}
-.lk-conversation-row:hover .lk-conv-item__title,
-.lk-conversation-row:focus-within .lk-conv-item__title,
-.lk-conversation-row:has(.lk-conversation-row__menu[data-open="true"]) .lk-conv-item__title {
-  padding-right: 30px;
   text-overflow: ellipsis;
+}
+.lk-conversation-row:has(.lk-conversation-row__menu-anchor) .lk-conv-item__title { padding-right: 28px; }
+@media (hover: none) {
+  .lk-conversation-row__menu-anchor { opacity: 1; pointer-events: auto; }
 }
 .lk-conversation-status { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--lk-accent); }
 .lk-conversation-status__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -1795,17 +2207,17 @@ body[data-electron="true"] [contenteditable="true"] {
 @media (prefers-reduced-motion: reduce) { .lk-conversation-row { transition: none; } .lk-conversation-status[data-generating="true"] .lk-conversation-status__dot { animation: none; } }
 
 /* One stable creation control: keyboard focus and touch reveal both actions. */
-.lk-new-chat-control { display: flex; height: 44px; width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--lk-border); border-radius: 8px; background: var(--lk-accent); color: var(--lk-on-accent, #fff); box-sizing: border-box; }
-.lk-new-chat-control__button { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; cursor: pointer; }
+.lk-new-chat-control { display: flex; height: 34px; width: max-content; min-width: 0; overflow: hidden; border: 1px solid var(--lk-border); border-radius: 8px; background: var(--lk-accent); color: var(--lk-on-accent, #fff); box-sizing: border-box; }
+.lk-new-chat-control__button { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 34px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; cursor: pointer; }
 .lk-new-chat-control__button:hover { background: color-mix(in oklab, currentColor 12%, transparent); }
 .lk-new-chat-control__button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 .lk-new-chat-control__current { flex: 1; }
 .lk-new-chat-control__worktree { flex: 0 0 auto; width: 0; opacity: 0; overflow: hidden; pointer-events: none; transition: width 180ms ease-out, opacity 180ms ease-out; }
-.lk-new-chat-control__worktree > button { width: 44px; border-right: 1px solid color-mix(in oklab, currentColor 35%, transparent); }
+.lk-new-chat-control__worktree > button { width: 34px; border-right: 1px solid color-mix(in oklab, currentColor 35%, transparent); }
 .lk-new-chat-control:hover .lk-new-chat-control__worktree,
 .lk-new-chat-control:focus-within .lk-new-chat-control__worktree,
-.lk-new-chat-control[data-picker-open="true"] .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; }
-@media (hover: none) { .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; } }
+.lk-new-chat-control[data-picker-open="true"] .lk-new-chat-control__worktree { width: 34px; opacity: 1; pointer-events: auto; }
+@media (hover: none) { .lk-new-chat-control__worktree { width: 34px; opacity: 1; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .lk-new-chat-control__worktree { transition: none; } }
 
 /* ---- Left sidebar rail mode ---------------------------------------------- */
@@ -1908,6 +2320,21 @@ body[data-electron="true"] [contenteditable="true"] {
   scrollbar-width: thin;
 }
 
+[data-work-surface='terminal'],
+.lk-terminal-view {
+  background: var(--lk-bg);
+}
+
+[data-work-surface='terminal'] .xterm,
+[data-work-surface='terminal'] .xterm-viewport,
+[data-work-surface='terminal'] .xterm-screen,
+.lk-terminal-view .xterm,
+.lk-terminal-view .xterm-viewport,
+.lk-terminal-view .xterm-screen,
+.lk-terminal-view canvas {
+  background-color: transparent !important;
+}
+
 .lk-agent-response-copy {
   opacity: 0;
   transition: opacity 120ms ease;
@@ -1929,4 +2356,18 @@ body[data-electron="true"] [contenteditable="true"] {
   .lk-personal-settings { flex-direction: column !important; }
   .lk-personal-settings > [data-context-nav] { flex-direction: row !important; width: 100% !important; min-width: 0 !important; overflow-x: auto; overflow-y: hidden; padding: 6px 8px !important; border-right: 0 !important; border-bottom: 1px solid var(--lk-border); }
   .lk-personal-settings > [data-context-nav] button { flex: 0 0 66px; width: 66px !important; }
+}
+
+/* Keep a single, centered chevron in the compact diff footer. */
+.lk-diff-controls select.lk-select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: block;
+  background-image: var(--lk-select-chevron) !important;
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  padding-inline-end: 32px;
+}
+.lk-diff-controls select.lk-select::picker-icon {
+  display: none;
 }

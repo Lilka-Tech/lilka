@@ -9,15 +9,14 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { ActionSurfaceConfigSchema, normalizePersistedActionSurface } from '@/server/shared/types/action-surface';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import type { AgentEntity } from '../entities/agent.entity';
-import { assertGenerationModelSelectable } from '../generation-model.policy';
+import { normalizeAgentCapabilityModes } from '../services/agent-capability-mode.policy';
 import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
+import { AgentLilkaFreeDefaultService } from '../services/agent-lilka-free-default.service';
 import { AgentRepository } from '../repositories/agent.repository';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
@@ -45,13 +44,11 @@ export class CreateAgentUseCase {
     @Inject(ProjectLinkContract)
     private readonly projectLink?: ProjectLinkContract,
     @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
+    @Optional() private readonly lilkaFreeDefaults?: AgentLilkaFreeDefaultService,
     @Optional() @InjectDataSource() private readonly database?: DataSource,
   ) {}
 
   async execute(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
-    await assertGenerationModelSelectable(data.generationModelId as UUID | null | undefined, this.database);
-    if (data.actionSurface !== undefined && data.actionSurface !== null) ActionSurfaceConfigSchema.parse(data.actionSurface);
-    if (data.decisionGraph !== undefined && data.decisionGraph !== null) DecisionGraphV1Schema.parse(data.decisionGraph);
     return this.database ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(data, options)) : this.executeCoordinated(data, options);
   }
 
@@ -83,16 +80,22 @@ export class CreateAgentUseCase {
       );
       mutationData = { ...data, name: data.name.trim() };
     }
-    const normalizedData = this.normalizeExecutionData({
-      ...mutationData,
-      description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
-      ...(mutationData.actionSurface !== undefined ? { actionSurface: normalizePersistedActionSurface(mutationData.actionSurface as never) } : {}),
-    });
+    let normalizedData = normalizeAgentCapabilityModes(
+      this.normalizeExecutionData({
+        ...mutationData,
+        description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
+      }),
+    );
+    const lilkaFreeSequence = await this.lilkaFreeDefaults?.defaultExecutionSequenceIfEligible(normalizedData);
+    if (lilkaFreeSequence?.length) {
+      normalizedData = this.normalizeExecutionData({
+        ...normalizedData,
+        executionSequence: lilkaFreeSequence,
+      });
+    }
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
-    const graphData = await this.initialDecisionGraph(data, modelId);
     const agent = await this.agentRepository.createAgent({
       ...agentData,
-      ...graphData,
       ...(modelId ? { model: { id: modelId } } : agentData.type === AgentType.ACP ? { model: null } : {}),
       ...(acpProviderId ? { acpProvider: { id: acpProviderId } } : {}),
       ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
@@ -121,12 +124,6 @@ export class CreateAgentUseCase {
 
     this.logger.info(`Agent ${agent.id} created`);
     return data.knowledgeLabIds !== undefined && this.knowledgeBindings ? this.agentRepository.findAgentById(agent.id as UUID) : agent;
-  }
-
-  private async initialDecisionGraph(data: AgentMutationData, modelId: string | null | undefined): Promise<Pick<AgentMutationData, 'decisionGraph'>> {
-    if (data.decisionGraph !== undefined) return { decisionGraph: data.decisionGraph };
-    if (!modelId || !this.database) return {};
-    return {};
   }
 
   /**

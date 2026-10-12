@@ -607,6 +607,8 @@ export interface WorkspaceChangesBarProps {
   trailingToolbar?: ReactNode;
   /** Hide the repository/branch selectors (they live in the titlebar now). */
   hideSelectors?: boolean;
+  /** Strip bar chrome when embedded in `.lk-worktree-bar-band`. */
+  flushTitleBand?: boolean;
 }
 
 export function WorkspaceChangesBar({
@@ -622,6 +624,7 @@ export function WorkspaceChangesBar({
   onDeleteWorktree,
   trailingToolbar,
   hideSelectors = false,
+  flushTitleBand = false,
 }: WorkspaceChangesBarProps) {
   if (!activeRepository) return null;
 
@@ -673,7 +676,11 @@ export function WorkspaceChangesBar({
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: role="group" labels this cluster of controls; no native element fits.
-    <div style={barStyle} role="group" aria-label={uiText('projects.worktree.repository.and.workspace.2f9e32')}>
+    <div
+      style={flushTitleBand ? { ...barStyle, borderTop: 0, background: 'transparent', padding: 0, minHeight: 0 } : barStyle}
+      role="group"
+      aria-label={uiText('projects.worktree.repository.and.workspace.2f9e32')}
+    >
       {!hideSelectors && showRepoSegment ? (
         <>
           <InlinePopover

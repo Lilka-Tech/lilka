@@ -25,7 +25,7 @@ it('returns no Git repository after the configured repository disappears, withou
     await invalidateGitRepositoryDiscoveryCache(root);
     const result = await router.queryProjectById({ id: project.id });
     expect(result.gitRepositories).toEqual([]);
-    expect(result.workspaceKind).toBe('unconfigured');
+    expect(result.workspaceKind).toBe('plain_folder');
     expect(result.localFolderPath).toBe(root);
     expect(result.conversationIds).toEqual(['kept-conversation']);
     await exec('git', ['init', '-q', root]);

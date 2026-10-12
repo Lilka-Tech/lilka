@@ -187,7 +187,7 @@
   "src/client/lilka/features/memories/components/HistoryPanel.tsx|text|· Chronicles:",
   "src/client/lilka/features/projects/harness/HarnessContentShell.tsx|aria-label|Breadcrumb",
   "src/client/lilka/features/projects/harness/HarnessContentShell.tsx|text|Harness",
-  "src/client/lilka/features/projects/harness/sections/HarnessGeneralContent.tsx|text|.lilka/",
+  "src/client/lilka/features/projects/harness/sections/HarnessGeneralContent.tsx|text|.agents/",
   "src/client/lilka/features/projects/harness/sections/HarnessGeneralContent.tsx|text|.runtime",
   "src/client/lilka/features/projects/harness/sections/HarnessGeneralContent.tsx|text|Harness Git-native",
   "src/client/lilka/features/projects/views/ReviewPanelViewToggle.tsx|aria-label|Terminal",

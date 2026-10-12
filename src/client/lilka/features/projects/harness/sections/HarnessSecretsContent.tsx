@@ -1,65 +1,246 @@
+import { type FormEvent, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { useSubscription } from '@/client/lilka/features/billing/useSubscription';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { t as uiText } from '@/client/lilka/i18n';
-import { apiTrpc } from '@/client/lilka/service';
+import { apiTrpc, trpc } from '@/client/lilka/service';
 
-/**
- * Resource listing of the project's secrets. Listing is always available so the
- * user can see which secrets exist for the project; creating/revealing/sharing
- * them is the paid capability (`project_secrets`), surfaced as a management hint.
- */
+type SecretMeta = { id: string; name: string };
+
+const stackStyle: CSSProperties = {
+  display: 'grid',
+  gap: 14,
+  width: '100%',
+  minWidth: 0,
+};
+
+const fieldStyle: CSSProperties = {
+  display: 'grid',
+  gap: 6,
+  minWidth: 0,
+};
+
+const fieldLabelStyle: CSSProperties = {
+  fontSize: 12,
+  fontWeight: 600,
+  color: 'var(--lk-fg-2)',
+  lineHeight: '20px',
+};
+
+const inputStyle: CSSProperties = {
+  width: '100%',
+  minWidth: 0,
+  minHeight: 36,
+  boxSizing: 'border-box',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 'var(--lk-r-sm)',
+  background: 'var(--lk-bg-2)',
+  color: 'var(--lk-fg)',
+  padding: '0 10px',
+  fontSize: 12.5,
+};
+
+const formGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr) auto',
+  gap: 10,
+  alignItems: 'end',
+  width: '100%',
+};
+
+const fullWidthStatusStyle: CSSProperties = { width: '100%', boxSizing: 'border-box' };
+
+const rowStyle: CSSProperties = {
+  display: 'flex',
+  gap: 10,
+  alignItems: 'center',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 8,
+  padding: '10px 12px',
+  background: 'var(--lk-bg-2)',
+};
+
+const sectionStyle: CSSProperties = { display: 'grid', gap: 10, width: '100%', minWidth: 0 };
+
+/** Project-scoped secrets: create and use in this harness; team secrets need Lilka Cloud sync. */
 export function HarnessSecretsContent() {
   const { capabilities, isPaid } = useSubscription();
-  const canManage = isPaid || capabilities.includes('project_secrets');
+  const canShare = isPaid || capabilities.includes('cloud_sharing');
+  const { isAuthenticated, isMockAuth } = useAuth();
+  const cloudVaultReady = isAuthenticated && !isMockAuth;
+  const localProjectId = useOptionalActiveProject()?.projectId ?? null;
   const remoteProjectId = useOptionalActiveProject()?.remoteId ?? null;
-  const projectSecrets = apiTrpc.projectSecretRouter.listUserProjectSecrets.useQuery(
+  const utils = trpc.useUtils();
+
+  const projectSecrets = trpc.localSecretRouter.listUserProjectSecrets.useQuery(
+    { projectId: localProjectId ?? '' },
+    { enabled: Boolean(localProjectId) },
+  );
+  const teamProjectSecrets = apiTrpc.projectSecretRouter.listProjectSecrets.useQuery(
     { projectId: remoteProjectId ?? '' },
-    { enabled: Boolean(remoteProjectId) },
+    { enabled: cloudVaultReady && Boolean(remoteProjectId) },
   );
 
-  const secrets = projectSecrets.data ?? [];
+  const createProject = trpc.localSecretRouter.createUserProjectSecret.useMutation({
+    onSuccess: () => void utils.localSecretRouter.listUserProjectSecrets.invalidate(),
+  });
+  const revokeProject = trpc.localSecretRouter.revokeUserProjectSecret.useMutation({
+    onSuccess: () => void utils.localSecretRouter.listUserProjectSecrets.invalidate(),
+  });
+  const revealProject = trpc.localSecretRouter.revealUserProjectSecret.useMutation();
+
+  const [revealed, setRevealed] = useState<Record<string, string>>({});
+  const [name, setName] = useState('');
+  const [value, setValue] = useState('');
+  const subscriptionPath = `/projects/${localProjectId}/harness/settings/subscription`;
+
+  const toggleReveal = async (secretId: string) => {
+    if (!localProjectId) return;
+    if (revealed[secretId]) {
+      setRevealed((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== secretId)));
+      return;
+    }
+    const result = await revealProject.mutateAsync({ projectId: localProjectId, secretId });
+    setRevealed((current) => ({ ...current, [secretId]: result.value }));
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!localProjectId || !value) return;
+    const trimmedName = name.trim();
+    if (!trimmedName) return;
+    void createProject.mutateAsync({ projectId: localProjectId, name: trimmedName, value }).then(() => {
+      setName('');
+      setValue('');
+    });
+  };
+
+  const loading =
+    (Boolean(localProjectId) && projectSecrets.isLoading) || (cloudVaultReady && Boolean(remoteProjectId) && teamProjectSecrets.isLoading);
+  const queryError = projectSecrets.error ?? teamProjectSecrets.error;
+
+  if (!localProjectId) {
+    return (
+      <InlineStatus compact tone="info" style={fullWidthStatusStyle}>
+        {uiText('secrets.local.project.scope.needs.active.project.c9e2a1')}
+      </InlineStatus>
+    );
+  }
 
   return (
-    <div style={{ display: 'grid', gap: 12, padding: 4 }}>
-      <p style={{ margin: 0, fontSize: 12.5, color: 'var(--lk-fg-2)', lineHeight: 1.5 }}>{uiText('secrets.harness.resource.description.7c1a90')}</p>
+    <div style={stackStyle}>
+      <p style={{ margin: 0, maxWidth: '65ch', fontSize: 12.5, color: 'var(--lk-fg-2)', lineHeight: 1.5 }}>
+        {uiText('secrets.harness.resource.description.7c1a90')}
+      </p>
 
-      {!remoteProjectId ? (
-        <InlineStatus compact>{uiText('secrets.harness.link.project.first.5d2b41')}</InlineStatus>
-      ) : projectSecrets.isLoading ? (
-        <InlineStatus compact>{uiText('secrets.harness.loading.b8e330')}</InlineStatus>
-      ) : projectSecrets.error ? (
-        <InlineStatus compact tone="error">
-          {projectSecrets.error.message}
+      {loading ? (
+        <InlineStatus compact style={fullWidthStatusStyle}>
+          {uiText('secrets.harness.loading.b8e330')}
         </InlineStatus>
-      ) : secrets.length === 0 ? (
-        <InlineStatus compact>{uiText('secrets.harness.empty.a4f712')}</InlineStatus>
+      ) : queryError ? (
+        <InlineStatus compact tone="error" style={fullWidthStatusStyle}>
+          {queryError.message}
+        </InlineStatus>
       ) : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
-          {secrets.map((secret: { id: string; name: string }) => (
-            <li
-              key={secret.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                border: '1px solid var(--lk-border)',
-                borderRadius: 8,
-                padding: '10px 12px',
-                background: 'var(--lk-bg-2)',
-              }}
-            >
+        <>
+          <section style={sectionStyle}>
+            <strong style={fieldLabelStyle}>{uiText('secrets.harness.scope.project.secrets.b2e8f1')}</strong>
+            <form style={formGridStyle} onSubmit={submit}>
+              <label style={fieldStyle}>
+                <span style={fieldLabelStyle}>{uiText('secrets.name')}</span>
+                <input
+                  aria-label={uiText('secrets.projectPersonal.name')}
+                  value={name}
+                  placeholder={uiText('secrets.name.placeholder')}
+                  onChange={(event) => setName(event.target.value)}
+                  style={inputStyle}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+              <label style={fieldStyle}>
+                <span style={fieldLabelStyle}>{uiText('secrets.value')}</span>
+                <input
+                  aria-label={uiText('secrets.projectPersonal.value')}
+                  type="password"
+                  value={value}
+                  onChange={(event) => setValue(event.target.value)}
+                  style={inputStyle}
+                />
+              </label>
+              <button type="submit" className="lk-btn" style={{ minHeight: 36 }} disabled={createProject.isPending || !name.trim() || !value}>
+                {uiText('secrets.create')}
+              </button>
+            </form>
+            {createProject.error ? (
+              <InlineStatus tone="error" style={fullWidthStatusStyle}>
+                {createProject.error.message}
+              </InlineStatus>
+            ) : null}
+            {projectSecrets.data?.length === 0 ? (
+              <InlineStatus compact style={fullWidthStatusStyle}>
+                {uiText('secrets.harness.empty.scope.a1d6e9')}
+              </InlineStatus>
+            ) : (
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8, width: '100%' }}>
+                {(projectSecrets.data ?? []).map((secret) => (
+                  <li key={secret.id} style={rowStyle}>
+                    <code style={{ minWidth: 160, fontFamily: 'var(--lk-ff-mono, monospace)', fontSize: 13 }}>{secret.name}</code>
+                    <code style={{ flex: 1, color: 'var(--lk-fg-3)', fontSize: 12 }}>{revealed[secret.id] ?? uiText('secrets.masked')}</code>
+                    <button type="button" className="lk-btn-ghost" onClick={() => void toggleReveal(secret.id)}>
+                      {revealed[secret.id] ? uiText('secrets.hide') : uiText('secrets.reveal')}
+                    </button>
+                    <button type="button" className="lk-btn-ghost" disabled={revokeProject.isPending} onClick={() => revokeProject.mutate({ projectId: localProjectId, secretId: secret.id })}>
+                      {uiText('secrets.revoke')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {cloudVaultReady && remoteProjectId ? (
+            <SecretScopeSection title={uiText('secrets.harness.scope.project.team.d9f1b2')} secrets={teamProjectSecrets.data ?? []} />
+          ) : (
+            <InlineStatus compact tone="info" style={fullWidthStatusStyle}>
+              {uiText('secrets.harness.team.scope.needs.cloud.link.e5c8b3')}
+            </InlineStatus>
+          )}
+        </>
+      )}
+
+      {!canShare ? (
+        <p style={{ margin: 0, width: '100%', fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
+          {uiText('secrets.harness.sharing.needs.cloud.plan.f2b8d4')}{' '}
+          <Link to={subscriptionPath} style={{ color: 'var(--lk-accent)', textDecoration: 'underline' }}>
+            {uiText('secrets.harness.open.subscription.c3a9f7')}
+          </Link>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SecretScopeSection({ title, secrets }: { title: string; secrets: SecretMeta[] }) {
+  return (
+    <section style={sectionStyle}>
+      <h3 style={{ margin: 0, ...fieldLabelStyle }}>{title}</h3>
+      {secrets.length === 0 ? (
+        <InlineStatus compact style={fullWidthStatusStyle}>
+          {uiText('secrets.harness.empty.scope.a1d6e9')}
+        </InlineStatus>
+      ) : (
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8, width: '100%' }}>
+          {secrets.map((secret) => (
+            <li key={secret.id} style={rowStyle}>
               <span style={{ fontFamily: 'var(--lk-ff-mono, monospace)', fontSize: 13, color: 'var(--lk-fg)' }}>{secret.name}</span>
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>••••••••</span>
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)' }}>{uiText('secrets.masked')}</span>
             </li>
           ))}
         </ul>
       )}
-
-      {!canManage ? (
-        <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>{uiText('secrets.harness.management.is.paid.3f9c07')}</p>
-      ) : null}
-    </div>
+    </section>
   );
 }

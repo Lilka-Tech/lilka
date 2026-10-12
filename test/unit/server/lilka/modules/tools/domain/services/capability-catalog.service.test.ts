@@ -32,9 +32,9 @@ function makeService(overrides: Partial<AgentEntity> = {}) {
   const agent = {
     id: AGENT_ID,
     type: AgentType.INTERNAL,
-    toolUseMode: AgentCapabilityMode.DIRECT,
-    skillUseMode: AgentCapabilityMode.DIRECT,
-    mcpUseMode: AgentCapabilityMode.DIRECT,
+    toolUseMode: AgentCapabilityMode.DISCOVERY,
+    skillUseMode: AgentCapabilityMode.DISCOVERY,
+    mcpUseMode: AgentCapabilityMode.DISCOVERY,
     toolExecutionMode: ToolExecutionMode.SYNC,
     scopeProjectId: null,
     toolCallPermissions: [{ kind: ToolCallPermissionKind.TOOL, toolId: TOOL_ID, tool }],
@@ -63,9 +63,9 @@ describe('CapabilityCatalogService', () => {
     const agent = {
       id: AGENT_ID,
       type: AgentType.INTERNAL,
-      toolUseMode: AgentCapabilityMode.DIRECT,
-      skillUseMode: AgentCapabilityMode.DIRECT,
-      mcpUseMode: AgentCapabilityMode.DIRECT,
+      toolUseMode: AgentCapabilityMode.DISCOVERY,
+      skillUseMode: AgentCapabilityMode.DISCOVERY,
+      mcpUseMode: AgentCapabilityMode.DISCOVERY,
       toolExecutionMode: ToolExecutionMode.SYNC,
       scopeProjectId: PROJECT,
       // Already granted an advisor permission targeting "advisor-a".
@@ -105,9 +105,9 @@ describe('CapabilityCatalogService', () => {
     const agent = {
       id: AGENT_ID,
       type: AgentType.INTERNAL,
-      toolUseMode: AgentCapabilityMode.DIRECT,
-      skillUseMode: AgentCapabilityMode.DIRECT,
-      mcpUseMode: AgentCapabilityMode.DIRECT,
+      toolUseMode: AgentCapabilityMode.DISCOVERY,
+      skillUseMode: AgentCapabilityMode.DISCOVERY,
+      mcpUseMode: AgentCapabilityMode.DISCOVERY,
       toolExecutionMode: ToolExecutionMode.SYNC,
       scopeProjectId: null,
       toolCallPermissions: [],
@@ -129,9 +129,15 @@ describe('CapabilityCatalogService', () => {
     expect(result.filter((item) => item.origin === 'advisor')).toEqual([]);
   });
 
-  it('matches direct and async effective runtime tools without making automatic tools selectable', async () => {
+  it('marks selected registry tools as proxy-authorized and keeps async helpers mode-gated', async () => {
     const direct = await makeService().query({ agentId: AGENT_ID });
-    expect(direct.find((item) => item.name === 'read_file')).toMatchObject({ selectable: true, selected: true, effective: true });
+    expect(direct.find((item) => item.name === 'read_file')).toMatchObject({
+      selectable: true,
+      selected: true,
+      effective: false,
+      reasonCode: 'PROXY_AUTHORIZED',
+    });
+    expect(direct.find((item) => item.name === 'search_tools')).toMatchObject({ automatic: true, effective: true });
     expect(direct.find((item) => item.name === 'check_process')).toMatchObject({ selectable: false, automatic: true, effective: false });
 
     const asyncCatalog = await makeService({ toolExecutionMode: ToolExecutionMode.ASYNC }).query({ agentId: AGENT_ID });
@@ -209,7 +215,7 @@ describe('CapabilityCatalogService', () => {
       maxDepth: 3,
       subagentRole: 'team-leader',
     });
-    expect(discovery.find((item) => item.name === 'spawn_subagent_team')).toMatchObject({ selected: true, effective: false });
+    expect(discovery.find((item) => item.name === 'spawn_subagent_team')).toMatchObject({ selected: true, effective: true });
     expect(discovery.find((item) => item.name === 'search_tools')?.effective).toBe(true);
   });
 
@@ -333,17 +339,18 @@ describe('ACP catalog transport uses hybrid execution', () => {
       const item = catalog.find((item) => item.name === name)!;
       const native = name === 'file_read' || name === 'file_write' ? 'fs' : name === 'run_shell' ? 'terminal' : 'ignored';
       const transport = native === 'ignored' ? 'mcp' : native;
-      expect(item).toMatchObject({ protocolEffect: transport, effective: transport !== 'ignored' });
+      expect(item).toMatchObject({ protocolEffect: transport, effective: false, reasonCode: 'PROXY_AUTHORIZED' });
     }
     expect(catalog.find((item) => item.permission?.id === 'custom-id')).toMatchObject({
       protocolEffect: 'mcp',
-      effective: true,
+      effective: false,
+      reasonCode: 'PROXY_AUTHORIZED',
     });
   });
 });
 
 describe('custom tool eligibility across all persisted states', () => {
-  it('keeps only ready selectable and effective, including already-associated tools', async () => {
+  it('keeps only ready selectable and proxy-authorized, including already-associated tools', async () => {
     const statuses = [
       'ready',
       'review-required',
@@ -376,7 +383,8 @@ describe('custom tool eligibility across all persisted states', () => {
       expect(catalog.find((item) => item.permission?.id === status)).toMatchObject({
         selected: true,
         selectable: status === 'ready',
-        effective: status === 'ready',
+        effective: false,
+        reasonCode: status === 'ready' ? 'PROXY_AUTHORIZED' : expect.any(String),
         revision: { status },
       });
     }
@@ -417,16 +425,6 @@ it('explains missing approval instead of trusting a legacy ready flag', async ()
   });
 });
 
-it('adds Action Surface metadata only to System 1 catalog entries', async () => {
-  const systemOne = await makeService({ model: { id: 'choice-model', interactionKind: 'choice' } as never }).query({ agentId: AGENT_ID });
-  expect(systemOne.find((item) => item.name === 'read_file')?.actionSurface).toBeDefined();
-  for (const type of [AgentType.INTERNAL, AgentType.ACP]) {
-    const systemTwo = await makeService({ type, model: { id: 'generation-model', interactionKind: 'generative' } as never }).query({ agentId: AGENT_ID });
-    expect(systemTwo.every((item) => !item.actionSurface)).toBe(true);
-    expect(systemTwo.find((item) => item.name === 'read_file')).toMatchObject({ selectable: true, selected: true, effective: true });
-  }
-});
-
 it('reports ACP automatic discovery proxies and async helpers using their runtime modes', async () => {
   const catalog = await makeService({ type: AgentType.ACP, toolUseMode: AgentCapabilityMode.DISCOVERY, toolExecutionMode: ToolExecutionMode.ASYNC }).query({
     agentId: AGENT_ID,
@@ -436,13 +434,3 @@ it('reports ACP automatic discovery proxies and async helpers using their runtim
   expect(catalog.find((item) => item.name === 'check_process')).toMatchObject({ selectable: false, automatic: true, effective: true, protocolEffect: 'mcp' });
 });
 
-it('does not apply Action Surface metadata when a model queue contains an ACP fallback', async () => {
-  const result = await makeService({
-    model: { interactionKind: 'choice' } as never,
-    executionSequence: [
-      { type: 'model', id: 'choice' },
-      { type: 'acp', id: 'external' },
-    ] as never,
-  }).query({ agentId: AGENT_ID });
-  expect(result.every((tool) => tool.actionSurface === undefined)).toBe(true);
-});

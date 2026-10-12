@@ -17,12 +17,12 @@ An optional agent tool is available: Produce a bounded draft only when this task
 ```json lilka-agent-config
 {
   "backendRequirements": [
-    "model:d78139ae-381d-4748-9b7c-d62013ae436e",
+    "model:bc91ad2e-2e59-4f04-b68e-b149f49cc5c3",
     "model:3a8662d5-ae09-483c-b6bb-d4b7b7fd60a2",
     "model:de567ef5-695e-4953-9208-5c9653903955"
   ],
   "modelRequirements": [
-    "model:d78139ae-381d-4748-9b7c-d62013ae436e"
+    "model:bc91ad2e-2e59-4f04-b68e-b149f49cc5c3"
   ],
   "generationModelRef": null,
   "modelDependencies": [
@@ -33,10 +33,10 @@ An optional agent tool is available: Produce a bounded draft only when this task
       "providerName": "opencode"
     },
     {
-      "ref": "model:d78139ae-381d-4748-9b7c-d62013ae436e",
-      "name": "laya-typed-decisions",
+      "ref": "model:bc91ad2e-2e59-4f04-b68e-b149f49cc5c3",
+      "name": "01-ai/yi-large",
       "remoteId": null,
-      "providerName": "laya-local"
+      "providerName": "nvidia-nim"
     },
     {
       "ref": "model:de567ef5-695e-4953-9208-5c9653903955",
@@ -158,9 +158,9 @@ An optional agent tool is available: Produce a bounded draft only when this task
       }
     }
   ],
-  "skillUseMode": "direct",
-  "mcpUseMode": "direct",
-  "toolUseMode": "direct",
+  "skillUseMode": "progressive",
+  "mcpUseMode": "progressive",
+  "toolUseMode": "progressive",
   "toolExecutionMode": "sync",
   "injectSkillMarkdown": true,
   "injectKnowledgeContext": true,
@@ -172,8 +172,8 @@ An optional agent tool is available: Produce a bounded draft only when this task
   "executionSequence": [
     {
       "type": "model",
-      "id": "d78139ae-381d-4748-9b7c-d62013ae436e",
-      "ref": "model:d78139ae-381d-4748-9b7c-d62013ae436e"
+      "id": "bc91ad2e-2e59-4f04-b68e-b149f49cc5c3",
+      "ref": "model:bc91ad2e-2e59-4f04-b68e-b149f49cc5c3"
     },
     {
       "type": "model",
@@ -186,101 +186,7 @@ An optional agent tool is available: Produce a bounded draft only when this task
       "ref": "model:de567ef5-695e-4953-9208-5c9653903955"
     }
   ],
-  "decisionGraph": {
-    "version": 1,
-    "revision": 20,
-    "entryNodeId": "decision",
-    "maxSteps": 4096,
-    "maxProviderCalls": 4096,
-    "nodes": [
-      {
-        "id": "decision",
-        "kind": "decision",
-        "prompt": "Choose the next step that best serves the user request.",
-        "enabled": true,
-        "order": 0,
-        "questions": [
-          {
-            "id": "next_action",
-            "kind": "choice",
-            "prompt": "Choose the next action that best serves the user request: run an authorized tool, deliver a prior result or ready-made answer, or stop.",
-            "options": [
-              {
-                "id": "blocked",
-                "description": "Stop because no authorized action can make progress"
-              }
-            ],
-            "sources": [
-              "authorized_tools",
-              "default_responses",
-              "prior_results",
-              "prior_result_items"
-            ]
-          }
-        ],
-        "assembly": {
-          "toolPlans": [
-            {
-              "id": "act",
-              "toolRef": {
-                "kind": "fromQuestion",
-                "questionId": "next_action"
-              },
-              "arguments": {}
-            }
-          ]
-        }
-      },
-      {
-        "id": "deliver_result",
-        "kind": "terminal",
-        "result": "completed",
-        "selectedCandidate": "prior_result",
-        "reason": "Entregar o resultado da Tool executada."
-      },
-      {
-        "id": "blocked",
-        "kind": "terminal",
-        "result": "blocked",
-        "reason": "Não foi possível atender ao pedido com as capacidades disponíveis."
-      }
-    ],
-    "edges": [
-      {
-        "id": "act_success",
-        "from": "decision",
-        "port": "plan:act:success",
-        "to": "decision",
-        "priority": 0,
-        "enabled": true
-      },
-      {
-        "id": "act_error",
-        "from": "decision",
-        "port": "plan:act:error",
-        "to": "decision",
-        "priority": 1,
-        "enabled": true
-      },
-      {
-        "id": "decision_error",
-        "from": "decision",
-        "port": "error",
-        "to": "blocked",
-        "priority": 2,
-        "enabled": true
-      },
-      {
-        "id": "decision_abstain",
-        "from": "decision",
-        "port": "abstain",
-        "to": "blocked",
-        "priority": 3,
-        "enabled": true
-      }
-    ],
-    "defaultResponses": []
-  },
+  "decisionGraph": null,
   "actionSurface": null,
   "generation": {
     "temperature": null,

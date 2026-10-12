@@ -1,6 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
+import { SecretRuntimeResolverService } from '@/server/lilka/secrets/domain/services/secret-runtime-resolver.service';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
@@ -25,6 +27,8 @@ export class SkillScriptService {
     private readonly fileRepo: SkillFileRepository,
     private readonly fileSyncService: SkillFileSyncService,
     private readonly executor: SkillExecutionContract,
+    @Optional() private readonly secretResolver?: SecretRuntimeResolverService,
+    @Optional() private readonly getUserSettings?: GetOrCreateDefaultUserSettingsUseCase,
     @Optional() @InjectDataSource() private readonly db?: DataSource,
   ) {}
 
@@ -61,13 +65,24 @@ export class SkillScriptService {
 
     const argValues = script.arguments.filter((arg) => args[arg.name] !== undefined).map((arg) => args[arg.name]);
 
+    const runtimeEnv = await this.buildRuntimeEnv(skill.projectId ?? undefined);
     const { stdout, stderr } = await this.executor.execAsync(scriptPath, argValues, {
       timeout: 30000,
       cwd: process.cwd(),
+      env: runtimeEnv,
     });
 
     this.logger.debug(`completed`);
     return { stdout, stderr };
+  }
+
+  private async buildRuntimeEnv(projectId?: string): Promise<Record<string, string> | undefined> {
+    if (!this.secretResolver || !this.getUserSettings) return undefined;
+    const settings = await this.getUserSettings.execute();
+    const userId = settings.activeAccountId ?? settings.id;
+    const baseEnv = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+    const { env } = await this.secretResolver.resolveEnv(baseEnv, { userId, projectId });
+    return env;
   }
 
   static parseManifestScripts(manifestContent: string): ManifestScript[] {

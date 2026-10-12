@@ -9,10 +9,8 @@ import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { SkillEditorPanel } from '@/client/lilka/features/console/views/SkillsView/SkillEditorPanel';
-import { DelegatedGenerationCapability } from '@/client/lilka/features/workshop/editors/agents/DelegatedGenerationCapability';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { isSystemOneAgent } from '@/client/lilka/utils/agent-cognitive-kind';
 import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
@@ -44,7 +42,6 @@ export type ToolItem = {
   owner: CapabilityCatalogResponse[number]['owner'];
   scopes: CapabilityCatalogResponse[number]['scopes'];
   protocolEffect?: CapabilityCatalogResponse[number]['protocolEffect'];
-  actionSurface?: CapabilityCatalogResponse[number]['actionSurface'];
   revision?: CapabilityCatalogResponse[number]['revision'];
   groupId?: string | null;
   group?: { id: string; name: string; slug: string; icon: string | null } | null;
@@ -294,7 +291,6 @@ const skillsTabCss = `
 
 export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const acpAgent = isAcpAgent(agent);
-  const systemOneAgent = isSystemOneAgent(agent);
   const utils = trpc.useUtils();
   const [showInvalid, setShowInvalid] = useState(false);
   const [creatingSkill, setCreatingSkill] = useState(false);
@@ -566,7 +562,6 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
       <CollapsibleCard defaultExpanded={false} title={uiText('console.tools.1edaef')} right={<Chip className="lk-mono">{selectedCatalogToolCount}</Chip>}>
         <div style={cardContentStyle}>
-          <DelegatedGenerationCapability agent={agent} />
           <CatalogSearch
             label={uiText('console.search.tools.24757a')}
             value={toolSearch}
@@ -589,8 +584,6 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           ) : null}
           {toolSections.map((section) => (
             <ToolSection
-              actionSurfaceEnabled={systemOneAgent}
-              delegatedGeneration={systemOneAgent && Boolean(agent.generationModelId)}
               key={section.id}
               section={section}
               selected={selectedToolSectionIds}
@@ -787,7 +780,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                 </div>
                 {missingSecrets.length ? (
                   <InlineStatus compact tone="warning">
-                    {uiText('components.pending.secrets.in.console.1c1377')} {missingSecrets.join(', ')}
+                    {uiText('components.pending.secrets.in.harness.8d4e2c')} {missingSecrets.join(', ')}
                   </InlineStatus>
                 ) : null}
                 {components.map((component) => {
@@ -859,11 +852,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               {uiText('console.are.automatically.added.to.the.agent.s.tool.set.2b5c82')}
             </InlineStatus>
           ) : null}
-          {systemOneAgent ? (
-            <InlineStatus compact>{uiText('console.capabilities.system1.delivery')}</InlineStatus>
-          ) : acpAgent ? (
-            <InlineStatus compact>{uiText('console.capabilities.acp.delivery')}</InlineStatus>
-          ) : null}
+          {acpAgent ? <InlineStatus compact>{uiText('console.capabilities.acp.delivery')}</InlineStatus> : null}
         </div>
       </CollapsibleCard>
     </div>
@@ -999,8 +988,6 @@ function SkillSection({
 }
 
 export function ToolSection({
-  actionSurfaceEnabled,
-  delegatedGeneration,
   section,
   selected,
   disabled,
@@ -1009,8 +996,6 @@ export function ToolSection({
   onGroupPermissionToggle,
   onToggle,
 }: {
-  actionSurfaceEnabled: boolean;
-  delegatedGeneration: boolean;
   section: Section<ToolItem>;
   selected: Set<string>;
   disabled: boolean;
@@ -1048,7 +1033,7 @@ export function ToolSection({
       {!collapsed ? (
         <div className="lk-agent-tool-grid">
           {section.items.map((tool) => {
-            const tooltipLabel = buildToolTooltip(tool, delegatedGeneration, actionSurfaceEnabled);
+            const tooltipLabel = buildToolTooltip(tool);
             return (
               <div
                 key={tool.key}
@@ -1083,15 +1068,6 @@ export function ToolSection({
                   >
                     {tool.name}
                   </div>
-                  {actionSurfaceEnabled && tool.actionSurface ? (
-                    <Chip style={{ maxWidth: '100%', whiteSpace: 'normal', height: 'auto', lineHeight: 1.4 }}>
-                      {tool.actionSurface.mode === 'choice+generate' && delegatedGeneration
-                        ? uiText('console.capabilities.choice.delegated')
-                        : tool.actionSurface.mode === 'contextual'
-                          ? uiText('console.capabilities.choice.contextual')
-                          : tool.actionSurface.mode}
-                    </Chip>
-                  ) : null}
                 </div>
                 <button type="button" className="lk-agent-tool-info" aria-label={tooltipLabel}>
                   <Icon name="Info" size="sm" />
@@ -1205,7 +1181,7 @@ function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: 
   if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: uiText('console.no.group.576edc'), items: ungrouped });
   return sections;
 }
-export function buildToolTooltip(tool: ToolItem, delegatedGeneration = false, actionSurfaceEnabled = false): string {
+export function buildToolTooltip(tool: ToolItem): string {
   const meta = [
     tool.origin,
     tool.ref ?? null,
@@ -1218,11 +1194,7 @@ export function buildToolTooltip(tool: ToolItem, delegatedGeneration = false, ac
     .filter(Boolean)
     .join(' · ');
   const footer = `${tool.reason} · owner: ${tool.owner.name ?? tool.owner.type} ${uiText('components.scope.bd99de')} ${tool.scopes.join(', ')}`;
-  const action =
-    actionSurfaceEnabled && tool.actionSurface
-      ? `Provider: ${tool.actionSurface.provider}; discovery required; ${tool.actionSurface.mode}; generated fields: ${tool.actionSurface.generatedFields.join(', ') || 'none'}; System 1: ${delegatedGeneration && tool.actionSurface.mode === 'choice+generate' ? 'delegated_after_choice' : tool.actionSurface.systemOne}. The live surface determines availability.`
-      : '';
-  return [tool.description, meta, action, footer].filter(Boolean).join(' — ');
+  return [tool.description, meta, footer].filter(Boolean).join(' — ');
 }
 
 export function groupTools(tools: ToolItem[], queryRaw: string): Array<Section<ToolItem>> {

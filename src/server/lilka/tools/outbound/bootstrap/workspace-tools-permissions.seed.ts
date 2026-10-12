@@ -14,7 +14,16 @@ import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
 const OPERATIONAL_CURATOR = 'Operational Memory Curator';
 const MEMORY_CURATORS = new Set([OPERATIONAL_CURATOR, 'Chronicle Curator']);
-const DEFAULT_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Turbo', 'Improvement Manager', 'Lilka', 'General Assistant', ...MEMORY_CURATORS]);
+const DEFAULT_AGENT_NAMES = new Set([
+  'lilkagent',
+  'Assistente Geral',
+  'Orch',
+  'Turbo',
+  'Improvement Manager',
+  'Lilka',
+  'General Assistant',
+  ...MEMORY_CURATORS,
+]);
 const MEMORY_WRITE_TOOLS = new Set([
   'publish_memory_candidates',
   'write_operational_memory',

@@ -13,6 +13,8 @@ import { DefaultAppearanceThemeData } from './outbound/seed/default-appearance-t
 import { SolarizedAppearanceThemeData } from './outbound/seed/lilka-dark-appearance-theme.data';
 import { LilkaLightAppearanceThemeData } from './outbound/seed/lilka-light-appearance-theme.data';
 import { LilkaMediumLightAppearanceThemeData } from './outbound/seed/lilka-medium-light-appearance-theme.data';
+import { ClaudeCodeDarkAppearanceThemeData } from './outbound/seed/claude-code-dark-appearance-theme.data';
+import { ClaudeCodeLightAppearanceThemeData } from './outbound/seed/claude-code-light-appearance-theme.data';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AppearanceThemeEntity])],
@@ -28,6 +30,8 @@ import { LilkaMediumLightAppearanceThemeData } from './outbound/seed/lilka-mediu
     SolarizedAppearanceThemeData,
     LilkaLightAppearanceThemeData,
     LilkaMediumLightAppearanceThemeData,
+    ClaudeCodeDarkAppearanceThemeData,
+    ClaudeCodeLightAppearanceThemeData,
     AppearanceThemeSeed,
   ],
 })

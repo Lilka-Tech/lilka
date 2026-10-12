@@ -11,14 +11,14 @@ export type HarnessGitStatus = {
   /**
    * How the harness is versioned in Git:
    * - `dedicated`: the harness root is its own repository (dedicated external repo,
-   *   or an embedded `.lilka` initialised as an independent control repository).
+   *   or an embedded `.agents` initialised as an independent control repository).
    * - `project`: the harness is versioned inside the enclosing project repository.
    */
   repositoryMode: 'project' | 'dedicated' | 'none';
   /**
    * The resolved harness *location* model, independent of Git ownership:
    * - `dedicated`: `project.harnessRepositoryPath` is set (external repo).
-   * - `project`: embedded `<localFolderPath>/.lilka`.
+   * - `project`: embedded `<localFolderPath>/.agents`.
    * `null` when the harness is not configured.
    */
   harnessMode: HarnessRepositoryMode | null;
@@ -36,7 +36,7 @@ export class HarnessGitStatusService {
   /**
    * Inspect the Git status of a harness root.
    *
-   * @param harnessRoot Absolute harness root (the `.lilka` folder or the dedicated repository).
+   * @param harnessRoot Absolute harness root (the `.agents` folder or the dedicated repository).
    * @param mode Whether the harness is embedded in the project workspace (`project`)
    *   or lives in a dedicated external repository (`dedicated`).
    */
@@ -51,7 +51,7 @@ export class HarnessGitStatusService {
     }
 
     // The harness root owns its own Git history when it is a dedicated repository
-    // or when the embedded `.lilka` folder was initialised as an independent repo
+    // or when the embedded `.agents` folder was initialised as an independent repo
     // (composite multi-repo workspaces). Otherwise it is versioned inside the
     // enclosing project repository and we scope `git status` to the harness folder.
     const ownsGit = await access(join(root, '.git'))

@@ -69,7 +69,7 @@ const modalBodyStyle: CSSProperties = {
   flex: '1 1 auto',
   minHeight: 0,
   overflowY: 'auto',
-  padding: 16,
+  padding: '18px 20px 20px',
 };
 
 const getFocusableElements = (container: HTMLElement) =>

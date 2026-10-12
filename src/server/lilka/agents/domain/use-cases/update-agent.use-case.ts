@@ -9,13 +9,11 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { ActionSurfaceConfigSchema, normalizePersistedActionSurface } from '@/server/shared/types/action-surface';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AgentEntity } from '../entities/agent.entity';
-import { assertGenerationModelSelectable } from '../generation-model.policy';
+import { normalizeAgentCapabilityModes } from '../services/agent-capability-mode.policy';
 import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -47,9 +45,6 @@ export class UpdateAgentUseCase {
   ) {}
 
   async execute(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
-    await assertGenerationModelSelectable(data.generationModelId as UUID | null | undefined, this.database);
-    if (data.actionSurface !== undefined && data.actionSurface !== null) ActionSurfaceConfigSchema.parse(data.actionSurface);
-    if (data.decisionGraph !== undefined && data.decisionGraph !== null) DecisionGraphV1Schema.parse(data.decisionGraph);
     return this.database
       ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(id, data, options))
       : this.executeCoordinated(id, data, options);
@@ -58,7 +53,7 @@ export class UpdateAgentUseCase {
   private async executeCoordinated(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence', 'decisionGraph'].some(
+    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence'].some(
       (key) => data[key as keyof AgentMutationData] !== undefined,
     );
     const identity = changesIdentity ? await this.agentRepository.findAgentById(id) : null;
@@ -100,10 +95,11 @@ export class UpdateAgentUseCase {
       );
       mutationData = { ...data, name: data.name.trim() };
     }
-    const normalizedData = this.normalizeExecutionData({
-      ...mutationData,
-      ...(mutationData.actionSurface !== undefined ? { actionSurface: normalizePersistedActionSurface(mutationData.actionSurface as never) } : {}),
-    });
+    const normalizedData = normalizeAgentCapabilityModes(
+      this.normalizeExecutionData({
+        ...mutationData,
+      }),
+    );
     // Backend selection must not turn a system-owned agent into an ordinary one.
     if (identity?.type === AgentType.SYSTEM && !options.nativeIdentityMigration) normalizedData.type = AgentType.SYSTEM;
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;

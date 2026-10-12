@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -48,5 +51,61 @@ describe('SkillScriptService', () => {
     );
 
     await expect(service.executeScript('skill-1', 'scripts/allowed.sh', {})).rejects.toThrow('Script "scripts/allowed.sh" not found');
+  });
+
+  let skillRoot = '';
+
+  afterEach(() => {
+    if (skillRoot) rmSync(skillRoot, { recursive: true, force: true });
+    skillRoot = '';
+  });
+
+  it('passes runtime env with resolved project secrets to the script executor', async () => {
+    skillRoot = join(tmpdir(), `lilka-skill-${crypto.randomUUID()}`);
+    const skillDir = join(skillRoot, 'skills', 'my-skill');
+    mkdirSync(join(skillDir, 'scripts'), { recursive: true });
+    const scriptPath = join(skillDir, 'scripts', 'run.sh');
+    writeFileSync(scriptPath, '#!/bin/sh\necho ok\n', 'utf8');
+    chmodSync(scriptPath, 0o755);
+
+    const previousDataDir = process.env.LILKA_DATA_DIR;
+    process.env.LILKA_DATA_DIR = skillRoot;
+
+    let capturedEnv: Record<string, string> | undefined;
+    const service = new SkillScriptService(
+      createPinoLoggerMock() as any,
+      { findById: async () => ({ id: 'skill-1', name: 'my-skill', projectId: 'project-1' }) } as any,
+      {
+        findBySkillId: async () => [
+          {
+            path: 'manifest.json',
+            content: '{"scripts":[{"name":"run","description":"","entrypoint":"scripts/run.sh","arguments":[]}]}',
+          },
+        ],
+      } as any,
+      { syncToFilesystem: async () => {} } as any,
+      {
+        execAsync: async (_command: string, _args: string[], options?: { env?: Record<string, string> }) => {
+          capturedEnv = options?.env;
+          return { stdout: 'ok', stderr: '' };
+        },
+      } as any,
+      {
+        resolveEnv: async (env: Record<string, string>) => ({
+          env: { ...env, OPENAI_API_KEY: 'resolved-from-vault' },
+          unresolved: [],
+        }),
+      } as any,
+      { execute: async () => ({ id: 'user-1', activeAccountId: 'user-1' }) } as any,
+    );
+
+    try {
+      await service.executeScript('skill-1', 'run', {});
+    } finally {
+      if (previousDataDir === undefined) delete process.env.LILKA_DATA_DIR;
+      else process.env.LILKA_DATA_DIR = previousDataDir;
+    }
+
+    expect(capturedEnv?.OPENAI_API_KEY).toBe('resolved-from-vault');
   });
 });

@@ -23,6 +23,8 @@ import {
   selectionLineNumber,
   selectionText,
 } from './diffSelectionModel';
+import type { DiffSyntaxToken } from './diffSyntaxHighlight';
+import syntaxStyles from './diffSyntaxHighlight.module.css';
 
 // ─── Props ─────────────────────────────────────────────────────────────────────
 
@@ -263,6 +265,7 @@ function DiffLineRow({
   pinnedComments,
   onDrag,
   onPinnedClick,
+  tokens,
 }: {
   line: DiffLine;
   lineIndex: number;
@@ -270,6 +273,7 @@ function DiffLineRow({
   pinnedComments: PinnedDiffComment[];
   onDrag: (edge: 'start' | 'end') => void;
   onPinnedClick: (commentId: string) => void;
+  tokens: DiffSyntaxToken[];
 }) {
   const lineNum = line.type === '-' ? line.oldLineNumber : line.newLineNumber;
   const rowStyle = line.type === '+' ? lineAddedStyle : line.type === '-' ? lineRemovedStyle : lineContextStyle;
@@ -281,8 +285,19 @@ function DiffLineRow({
     .filter((entry): entry is { pinned: PinnedDiffComment; role: 'inside' | 'end' } => entry.role !== null);
   const pinnedHighlight = !isSelected && pinnedOnLine.length > 0;
 
+  const renderContent = (from = 0, to = line.content.length) => {
+    if (tokens.length === 0) return line.content.slice(from, to);
+    return tokens
+      .filter((token) => token.end > from && token.start < to)
+      .map((token) => (
+        <span key={token.start} className={token.className || undefined}>
+          {token.text.slice(Math.max(0, from - token.start), Math.min(token.text.length, to - token.start))}
+        </span>
+      ));
+  };
+
   const renderPinnedSegments = () => {
-    if (isSelected || pinnedOnLine.length === 0) return line.content;
+    if (isSelected || pinnedOnLine.length === 0) return renderContent();
     const pinned = pinnedOnLine[0]?.pinned;
     const { start: pinStart, end: pinEnd } = pinned.selection;
     const segmentStart = lineIndex === pinStart.line ? pinStart.offset : 0;
@@ -290,12 +305,12 @@ function DiffLineRow({
     const endingPinned = pinnedOnLine.find((entry) => entry.role === 'end');
     return (
       <>
-        {line.content.slice(0, segmentStart)}
-        <span style={pinnedExcerptStyle}>{line.content.slice(segmentStart, segmentEnd)}</span>
+        {renderContent(0, segmentStart)}
+        <span style={pinnedExcerptStyle}>{renderContent(segmentStart, segmentEnd)}</span>
         {endingPinned ? (
           <PinnedCommentMarker id={endingPinned.pinned.id} comment={endingPinned.pinned.comment} onClick={() => onPinnedClick(endingPinned.pinned.id)} />
         ) : null}
-        {line.content.slice(segmentEnd)}
+        {renderContent(segmentEnd)}
       </>
     );
   };
@@ -322,14 +337,14 @@ function DiffLineRow({
         <span style={{ color: line.type === '+' ? 'var(--lk-ok)' : line.type === '-' ? 'var(--lk-err)' : 'inherit' }}>
           {line.type !== ' ' ? line.type : '\u00A0'}
         </span>
-        <span data-selection-line={lineIndex} style={{ marginLeft: 4, position: 'relative' }}>
+        <span data-selection-line={lineIndex} className={syntaxStyles.syntax} style={{ marginLeft: 4, position: 'relative' }}>
           {isSelected ? (
             <>
-              {line.content.slice(0, start)}
+              {renderContent(0, start)}
               {lineIndex === selection.start.line ? <SelectionStick edge="start" onDrag={() => onDrag('start')} /> : null}
-              <span style={selectedExcerptStyle}>{line.content.slice(start, end)}</span>
+              <span style={selectedExcerptStyle}>{renderContent(start, end)}</span>
               {lineIndex === selection.end.line ? <SelectionStick edge="end" onDrag={() => onDrag('end')} anchor="end" /> : null}
-              {line.content.slice(end)}
+              {renderContent(end)}
             </>
           ) : (
             renderPinnedSegments()
@@ -352,6 +367,21 @@ function HunkDiff({
   onSendLineComment?: ChangesPanelProps['onSendLineComment'];
 }) {
   const selectionId = useId();
+  const [syntax, setSyntax] = useState<{ lines: DiffLine[]; filePath: string; tokens: DiffSyntaxToken[][] } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    // Keep the grammar bundle off the initial app load; plain text remains usable while loading.
+    import('./diffSyntaxHighlight.js')
+      .then(({ highlightDiffLines }) => {
+        if (!cancelled) setSyntax({ lines, filePath, tokens: highlightDiffLines(lines, filePath) });
+      })
+      .catch(() => {
+        /* Unsupported or unavailable highlighting must never hide a diff. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lines, filePath]);
   const [selection, setSelection] = useState<DiffSelection | null>(null);
   const [draggingEdge, setDraggingEdge] = useState<'start' | 'end' | null>(null);
   const [openCommentId, setOpenCommentId] = useState<string | null>(null);
@@ -668,6 +698,7 @@ function HunkDiff({
           pinnedComments={pinnedComments}
           onDrag={setDraggingEdge}
           onPinnedClick={handlePinnedClick}
+          tokens={syntax?.lines === lines && syntax.filePath === filePath ? (syntax.tokens[lineIndex] ?? []) : []}
         />
       ))}
       {showAddButton && addButtonPosition ? (
@@ -865,11 +896,8 @@ function FileChangeCard({
   onSendLineComment?: ChangesPanelProps['onSendLineComment'];
   onOpenFile?: ChangesPanelProps['onOpenFile'];
 }) {
-  // Rendering every diff line for a large multi-repository workspace can create
-  // thousands of DOM nodes and makes opening/closing the sidebar noticeably
-  // block the main thread. Keep the lightweight file list mounted and render a
-  // diff only after the user asks to inspect that file.
-  const [collapsed, setCollapsed] = useState(true);
+  // Open files by default; line pagination still bounds the initial DOM for large diffs.
+  const [collapsed, setCollapsed] = useState(false);
   const [visibleLineLimit, setVisibleLineLimit] = useState(INITIAL_DIFF_LINE_LIMIT);
   const totalLineCount = useMemo(() => entry.hunks.reduce((total, hunk) => total + hunk.lines.length, 0), [entry.hunks]);
   const visibleHunks = useMemo(() => limitDiffHunks(entry.hunks, visibleLineLimit), [entry.hunks, visibleLineLimit]);
@@ -1000,7 +1028,7 @@ export function ChangesPanel({
   }
 
   if (error) {
-    const isGitError = error.message?.includes('git') || error.message?.includes('Not a git repository');
+    const isGitError = /not a git repository|não (?:é|possui) um repositório git/i.test(error.message ?? '');
     return (
       <div style={panelRootStyle}>
         {showHeader && (
