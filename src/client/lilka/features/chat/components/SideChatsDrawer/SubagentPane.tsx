@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle/Toggle';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu/ActionMenu';
 import { ackPendingSideChatComment, drainPendingSideChatComments } from '@/client/lilka/features/chat/sideChatTargets';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
@@ -366,8 +367,9 @@ function SubagentTopBar({
 
       <div style={{ flex: 1 }} />
       {editableContext ? (
-        <label
+        <div
           data-testid="subagent-context-toggle"
+          data-shared={shared ? 'true' : 'false'}
           title={locked ? uiText('sideChats.contextLocked') : uiText('sideChats.sendMainContext')}
           style={{
             display: 'inline-flex',
@@ -375,7 +377,6 @@ function SubagentTopBar({
             gap: 6,
             color: locked ? 'var(--lk-fg-4)' : 'var(--lk-fg-2)',
             fontSize: 11.5,
-            cursor: locked || pending ? 'default' : 'pointer',
           }}
         >
           <Icon
@@ -384,14 +385,15 @@ function SubagentTopBar({
             style={{ width: 13, height: 13, flexShrink: 0, color: shared && !locked ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
           />
           <span>{uiText('sideChats.sendMainContext')}</span>
-          <input
-            type="checkbox"
-            checked={shared}
-            disabled={locked || pending}
-            onChange={(event) => onToggleContext(event.target.checked)}
-            aria-label={uiText('sideChats.sendMainContext')}
-          />
-        </label>
+          <span style={{ display: 'inline-flex', alignItems: 'center', margin: '-10px -8px', flexShrink: 0 }}>
+            <Toggle
+              on={shared}
+              disabled={locked || pending}
+              ariaLabel={uiText('sideChats.sendMainContext')}
+              onChange={(next) => onToggleContext(next)}
+            />
+          </span>
+        </div>
       ) : (
         <span
           data-testid="subagent-history-access"
