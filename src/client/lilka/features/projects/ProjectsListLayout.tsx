@@ -46,7 +46,7 @@ const itemStyle: CSSProperties = {
   // Solid base so the card is always visible (the frosted glass over an empty
   // appearance background was rendering as "no background"); the blur keeps a
   // subtle frost when a decorative background is active behind it.
-  background: 'var(--lk-bg-2-solid, var(--lk-bg-2))',
+  background: 'var(--lk-bg-2-solid, #18181b)',
   WebkitBackdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
   backdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
   width: '100%',
@@ -69,9 +69,9 @@ const itemStyle: CSSProperties = {
 
 const itemHoverStyle: CSSProperties = {
   ...itemStyle,
-  background: 'var(--lk-bg-3-solid, var(--lk-bg-3))',
+  background: 'var(--lk-bg-3-solid, #222226)',
   // A subtle, theme-aware border instead of the stark white accent.
-  borderColor: 'var(--lk-border-strong)',
+  borderColor: 'var(--lk-border-strong, #4a4a50)',
   transform: 'translateY(-1px)',
   boxShadow: 'var(--lk-sh-2, 0 6px 18px rgba(0,0,0,0.22))',
 };
@@ -158,7 +158,7 @@ const contentAreaStyle: CSSProperties = {
   // Opaque base so the glass surfaces above always have a real backdrop to blur
   // over — otherwise, with the appearance background set to "none", the frosted
   // panels blur emptiness and read as washed-out/no-background.
-  background: 'var(--lk-bg-solid, var(--lk-bg))',
+  background: 'var(--lk-bg-solid, #121214)',
 };
 
 function SidebarItem({
