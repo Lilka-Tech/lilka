@@ -42,13 +42,18 @@ const gridStyle: CSSProperties = {
   padding: 0,
 };
 
+// Translucent glass so the decorative background (aurora) shows through the card,
+// blurred and darkened. Hardcoded rgba (not a theme token) so the frosted look is
+// deterministic regardless of the active theme's token resolution.
+const CARD_GLASS_BG = 'rgba(22, 22, 27, 0.62)';
+const CARD_GLASS_BG_HOVER = 'rgba(34, 34, 40, 0.72)';
+const CARD_BORDER = 'rgba(255, 255, 255, 0.08)';
+const CARD_BORDER_HOVER = 'rgba(255, 255, 255, 0.16)';
+
 const itemStyle: CSSProperties = {
-  // Solid base so the card is always visible (the frosted glass over an empty
-  // appearance background was rendering as "no background"); the blur keeps a
-  // subtle frost when a decorative background is active behind it.
-  background: 'var(--lk-bg-2-solid, #18181b)',
-  WebkitBackdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
-  backdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
+  background: CARD_GLASS_BG,
+  WebkitBackdropFilter: 'blur(18px) saturate(1.2)',
+  backdropFilter: 'blur(18px) saturate(1.2)',
   width: '100%',
   minHeight: 136,
   display: 'flex',
@@ -57,7 +62,7 @@ const itemStyle: CSSProperties = {
   justifyContent: 'space-between',
   gap: 14,
   padding: 14,
-  border: '1px solid var(--lk-border)',
+  border: `1px solid ${CARD_BORDER}`,
   borderRadius: 10,
   color: 'var(--lk-fg)',
   cursor: 'pointer',
@@ -70,9 +75,10 @@ const itemStyle: CSSProperties = {
 
 const itemHoverStyle: CSSProperties = {
   ...itemStyle,
-  background: 'var(--lk-bg-3-solid, #222226)',
-  // A subtle, theme-aware border instead of the stark white accent.
-  borderColor: 'var(--lk-border-strong, #4a4a50)',
+  background: CARD_GLASS_BG_HOVER,
+  // A faint light border on hover — never the stark opaque white that was leaking
+  // from the theme accent/focus ring.
+  borderColor: CARD_BORDER_HOVER,
   transform: 'translateY(-1px)',
   boxShadow: 'var(--lk-sh-2, 0 6px 18px rgba(0,0,0,0.22))',
 };
@@ -209,11 +215,12 @@ function ProjectCard({
   onPrefetch: () => void;
 }) {
   const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
+  const [focusRing, setFocusRing] = useState(false);
   const baseStyle = hovered ? itemHoverStyle : itemStyle;
-  // A keyboard-focus ring that is NOT the stark white browser default: a subtle
-  // accent-tinted border, applied only on focus-visible.
-  const style = focused && !hovered ? { ...baseStyle, borderColor: 'var(--lk-accent-soft, #4a4a50)' } : baseStyle;
+  // Keyboard focus shows a fixed, low-opacity ring via box-shadow (never a theme
+  // accent border, which was leaking as a stark white outline). Mouse clicks do
+  // not match :focus-visible, so clicking never leaves a ring.
+  const style = focusRing ? { ...baseStyle, boxShadow: '0 0 0 2px rgba(120, 170, 255, 0.5)' } : baseStyle;
   return (
     <li style={{ position: 'relative' }}>
       <button
@@ -227,9 +234,9 @@ function ProjectCard({
         onMouseLeave={() => setHovered(false)}
         onFocus={(event) => {
           onPrefetch();
-          if (event.currentTarget.matches(':focus-visible')) setFocused(true);
+          if (event.currentTarget.matches(':focus-visible')) setFocusRing(true);
         }}
-        onBlur={() => setFocused(false)}
+        onBlur={() => setFocusRing(false)}
       >
         <span style={{ minWidth: 0, width: '100%', paddingRight: 26 }}>
           <span
