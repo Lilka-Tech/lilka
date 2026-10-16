@@ -22,8 +22,8 @@ describe('ProjectsListLayout', () => {
   it('opens projects directly from a card grid without a detail panel or open action', () => {
     const code = source();
     expect(code).toContain("gridTemplateColumns: 'repeat(4, 1fr)'");
-    expect(code).toContain('onClick={() => openProject(project.id)}');
-    expect(code).toContain("navigate(projectWorkspacePath(projectId, 'work'))");
+    expect(code).toContain('onOpen={() => openProject(project.id)}');
+    expect(code).toContain("navigate(projectWorkspacePath(projectId, 'work')");
     expect(code).not.toContain('ProjectDetailContent');
     expect(code).not.toContain('Open project');
   });

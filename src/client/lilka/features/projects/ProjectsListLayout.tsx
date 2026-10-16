@@ -44,14 +44,11 @@ const gridStyle: CSSProperties = {
 
 // Translucent glass so the decorative background (aurora) shows through the card,
 // blurred and darkened. Hardcoded rgba (not a theme token) so the frosted look is
-// deterministic regardless of the active theme's token resolution.
-const CARD_GLASS_BG = 'rgba(22, 22, 27, 0.62)';
-const CARD_GLASS_BG_HOVER = 'rgba(34, 34, 40, 0.72)';
-const CARD_BORDER = 'rgba(255, 255, 255, 0.08)';
-const CARD_BORDER_HOVER = 'rgba(255, 255, 255, 0.16)';
-
+// deterministic regardless of the active theme's token resolution. Border, hover,
+// and focus are handled by the `.lk-project-card` CSS rules (so a stuck JS hover
+// state can never leave a border behind).
 const itemStyle: CSSProperties = {
-  background: CARD_GLASS_BG,
+  background: 'rgba(22, 22, 27, 0.62)',
   WebkitBackdropFilter: 'blur(18px) saturate(1.2)',
   backdropFilter: 'blur(18px) saturate(1.2)',
   width: '100%',
@@ -62,25 +59,12 @@ const itemStyle: CSSProperties = {
   justifyContent: 'space-between',
   gap: 14,
   padding: 14,
-  border: `1px solid ${CARD_BORDER}`,
   borderRadius: 10,
   color: 'var(--lk-fg)',
   cursor: 'pointer',
-  outline: 'none',
   fontFamily: 'var(--lk-ff)',
   textAlign: 'left',
   boxShadow: 'var(--lk-sh-1, 0 1px 2px rgba(0,0,0,0.12))',
-  transition: 'border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out, box-shadow 150ms ease-out',
-};
-
-const itemHoverStyle: CSSProperties = {
-  ...itemStyle,
-  background: CARD_GLASS_BG_HOVER,
-  // A faint light border on hover — never the stark opaque white that was leaking
-  // from the theme accent/focus ring.
-  borderColor: CARD_BORDER_HOVER,
-  transform: 'translateY(-1px)',
-  boxShadow: 'var(--lk-sh-2, 0 6px 18px rgba(0,0,0,0.22))',
 };
 
 const layoutStyle: CSSProperties = {
@@ -214,29 +198,15 @@ function ProjectCard({
   onOpenHarness: () => void;
   onPrefetch: () => void;
 }) {
-  const [hovered, setHovered] = useState(false);
-  const [focusRing, setFocusRing] = useState(false);
-  const baseStyle = hovered ? itemHoverStyle : itemStyle;
-  // Keyboard focus shows a fixed, low-opacity ring via box-shadow (never a theme
-  // accent border, which was leaking as a stark white outline). Mouse clicks do
-  // not match :focus-visible, so clicking never leaves a ring.
-  const style = focusRing ? { ...baseStyle, boxShadow: '0 0 0 2px rgba(120, 170, 255, 0.5)' } : baseStyle;
   return (
     <li style={{ position: 'relative' }}>
       <button
         type="button"
-        style={style}
+        className="lk-project-card"
+        style={itemStyle}
         onClick={onOpen}
-        onMouseEnter={() => {
-          setHovered(true);
-          onPrefetch();
-        }}
-        onMouseLeave={() => setHovered(false)}
-        onFocus={(event) => {
-          onPrefetch();
-          if (event.currentTarget.matches(':focus-visible')) setFocusRing(true);
-        }}
-        onBlur={() => setFocusRing(false)}
+        onMouseEnter={onPrefetch}
+        onFocus={onPrefetch}
       >
         <span style={{ minWidth: 0, width: '100%', paddingRight: 26 }}>
           <span
