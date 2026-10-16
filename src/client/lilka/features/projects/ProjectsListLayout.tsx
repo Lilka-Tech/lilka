@@ -43,7 +43,12 @@ const gridStyle: CSSProperties = {
 };
 
 const itemStyle: CSSProperties = {
-  ...glassSurfaceStyle('--lk-bg-2'),
+  // Solid base so the card is always visible (the frosted glass over an empty
+  // appearance background was rendering as "no background"); the blur keeps a
+  // subtle frost when a decorative background is active behind it.
+  background: 'var(--lk-bg-2-solid, var(--lk-bg-2))',
+  WebkitBackdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
+  backdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
   width: '100%',
   minHeight: 136,
   display: 'flex',
@@ -64,8 +69,9 @@ const itemStyle: CSSProperties = {
 
 const itemHoverStyle: CSSProperties = {
   ...itemStyle,
-  ...glassSurfaceStyle('--lk-bg-3'),
-  borderColor: 'var(--lk-accent)',
+  background: 'var(--lk-bg-3-solid, var(--lk-bg-3))',
+  // A subtle, theme-aware border instead of the stark white accent.
+  borderColor: 'var(--lk-border-strong)',
   transform: 'translateY(-1px)',
   boxShadow: 'var(--lk-sh-2, 0 6px 18px rgba(0,0,0,0.22))',
 };
