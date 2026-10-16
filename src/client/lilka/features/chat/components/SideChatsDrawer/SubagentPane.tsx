@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu/ActionMenu';
 import { ackPendingSideChatComment, drainPendingSideChatComments } from '@/client/lilka/features/chat/sideChatTargets';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -24,6 +25,12 @@ export interface SubagentPaneProps {
   /** When true (user-created side chat), show the "send main chat context" toggle.
    * Agent-created subagents pass false and only see the read-only indicator. */
   editableContext?: boolean;
+  /** Other subagents/side chats of the same parent, for the top-bar switcher dropdown. */
+  siblings?: Array<{ id: string; title: string; generating: boolean; unread: boolean }>;
+  activeId?: string | null;
+  onSelectSibling?: (id: string) => void;
+  onCreateSibling?: () => void;
+  creatingSibling?: boolean;
   onError?: (message: string) => void;
   onInfo?: (message: string) => void;
 }
@@ -39,7 +46,21 @@ export interface SubagentPaneProps {
  * read-only in a small header strip so the user can tell whether this subagent
  * shares the parent's history or runs isolated.
  */
-export function SubagentPane({ conversation, agentId, workspaceCwd, active, onBack, editableContext = false, onError, onInfo }: SubagentPaneProps) {
+export function SubagentPane({
+  conversation,
+  agentId,
+  workspaceCwd,
+  active,
+  onBack,
+  editableContext = false,
+  siblings,
+  activeId,
+  onSelectSibling,
+  onCreateSibling,
+  creatingSibling,
+  onError,
+  onInfo,
+}: SubagentPaneProps) {
   const [draftValue, setDraftValue] = useState('');
   const updateConversation = trpc.conversationRouter.updateConversation.useMutation();
   const utils = trpc.useUtils();
@@ -161,6 +182,11 @@ export function SubagentPane({ conversation, agentId, workspaceCwd, active, onBa
         pending={setHistoryAccess.isPending}
         onBack={onBack}
         onToggleContext={(next) => setHistoryAccess.mutate({ conversationId: conversation.id, parentHistoryAccess: next })}
+        siblings={siblings}
+        activeId={activeId ?? conversation.id}
+        onSelectSibling={onSelectSibling}
+        onCreateSibling={onCreateSibling}
+        creatingSibling={creatingSibling}
       />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
         <MessagesList
@@ -206,10 +232,12 @@ export function SubagentPane({ conversation, agentId, workspaceCwd, active, onBa
   );
 }
 
-/** Top bar for a side chat: a back-to-list action plus a "send main chat context"
- * selector. The selector is interactive only for user-created side chats
- * (`editableContext`) and is locked once the chat has its first message. Agent
- * subagents pass `editableContext=false` and only see the read-only indicator. */
+/** Top bar for a side chat: a back-to-list action, a dropdown to switch between
+ * the parent's other subagents/side chats (with a per-item "generating" dot and a
+ * "new side chat" action), plus a "send main chat context" selector. The selector
+ * is interactive only for user-created side chats (`editableContext`) and is locked
+ * once the chat has its first message. Agent subagents pass `editableContext=false`
+ * and only see the read-only indicator. */
 function SubagentTopBar({
   shared,
   editableContext,
@@ -217,6 +245,11 @@ function SubagentTopBar({
   pending,
   onBack,
   onToggleContext,
+  siblings,
+  activeId,
+  onSelectSibling,
+  onCreateSibling,
+  creatingSibling,
 }: {
   shared: boolean;
   editableContext: boolean;
@@ -224,8 +257,39 @@ function SubagentTopBar({
   pending: boolean;
   onBack?: () => void;
   onToggleContext: (next: boolean) => void;
+  siblings?: Array<{ id: string; title: string; generating: boolean; unread: boolean }>;
+  activeId?: string | null;
+  onSelectSibling?: (id: string) => void;
+  onCreateSibling?: () => void;
+  creatingSibling?: boolean;
 }) {
   const label = shared ? uiText('subagents.historyAccess.on') : uiText('subagents.historyAccess.off');
+  const NEW_SIDE_CHAT = '__new_side_chat__';
+  const otherSiblings = (siblings ?? []).filter((sibling) => sibling.id !== activeId);
+  const menuItems: ActionMenuItem<string>[] = [
+    ...otherSiblings.map((sibling) => ({
+      action: sibling.id,
+      label: sibling.title,
+      icon: sibling.generating ? (
+        <span role="img" aria-label={uiText('subagents.generating')} data-testid="subagent-generating-dot" style={generatingDotStyle} />
+      ) : (
+        <Icon name="Chat" size="sm" style={{ width: 13, height: 13, color: 'var(--lk-fg-4)' }} />
+      ),
+    })),
+    ...(onCreateSibling
+      ? [
+          {
+            action: NEW_SIDE_CHAT,
+            label: uiText('work.newSideChat'),
+            icon: <Icon name="Plus" size="sm" style={{ width: 13, height: 13 }} />,
+            separatorBefore: otherSiblings.length > 0,
+            disabled: Boolean(creatingSibling),
+          } as ActionMenuItem<string>,
+        ]
+      : []),
+  ];
+  const showSwitcher = menuItems.length > 0 && (onSelectSibling || onCreateSibling);
+
   return (
     <div
       data-testid="subagent-topbar"
@@ -264,6 +328,42 @@ function SubagentTopBar({
           <span>{uiText('sideChats.backToList')}</span>
         </button>
       ) : null}
+
+      {showSwitcher ? (
+        <ActionMenu<string>
+          ariaLabel={uiText('sideChats.switch')}
+          minWidth={220}
+          items={menuItems}
+          onAction={(action) => {
+            if (action === NEW_SIDE_CHAT) onCreateSibling?.();
+            else onSelectSibling?.(action);
+          }}
+          trigger={(open, toggle) => (
+            <button
+              type="button"
+              aria-label={uiText('sideChats.switch')}
+              title={uiText('sideChats.switch')}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onClick={toggle}
+              style={{
+                display: 'grid',
+                placeItems: 'center',
+                width: 24,
+                height: 24,
+                border: 0,
+                borderRadius: 6,
+                background: 'transparent',
+                color: 'var(--lk-fg-2)',
+                cursor: 'pointer',
+              }}
+            >
+              <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+            </button>
+          )}
+        />
+      ) : null}
+
       <div style={{ flex: 1 }} />
       {editableContext ? (
         <label
@@ -302,6 +402,14 @@ function SubagentTopBar({
     </div>
   );
 }
+
+const generatingDotStyle: CSSProperties = {
+  width: 8,
+  height: 8,
+  borderRadius: '50%',
+  background: 'var(--lk-accent)',
+  flexShrink: 0,
+};
 
 export function SubagentPaneLoading() {
   return (

@@ -1,5 +1,4 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { SubagentPane, SubagentPaneLoading } from '@/client/lilka/features/chat/components/SideChatsDrawer/SubagentPane';
 import { useSideChats } from '@/client/lilka/features/chat/hooks/useSideChats';
 import { useSubagentActivity } from '@/client/lilka/features/chat/hooks/useSubagentActivity';
@@ -10,15 +9,13 @@ import {
   registerSideChatOpenTabHandler,
 } from '@/client/lilka/features/chat/sideChatTargets';
 import { useConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
-import { editorTabAddButtonStyleFor } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { SubagentState } from '@/client/lilka/types';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { UUID } from '@/server/shared/types/uuid';
 import { SubagentActivityView } from './SubagentActivityView';
-import { SubagentTab, type SubagentTabAction, type SubagentTabViewMode } from './SubagentTab';
-import { useWorkPanelTabBarDock, WorkPanelTabBarPortal } from './WorkPanelTabBarPortal';
+import type { SubagentTabViewMode } from './SubagentTab';
 
 const panelStyle: CSSProperties = {
   flex: 1,
@@ -54,11 +51,11 @@ export interface SubagentsPanelProps {
  * ephemeral "subagent dialogue" panel: both are unified here.
  */
 export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceCwd, visible, onBack, onError, onInfo }: SubagentsPanelProps) {
-  const { children, openTabIds, activeTabId, createSideChat, openTab, closeTab, isCreating, isLoading, error } = useSideChats(parentConversationId);
+  const { children, openTabIds, activeTabId, createSideChat, openTab, isCreating, isLoading, error } = useSideChats(parentConversationId);
   const childById = new Map<string, (typeof children)[number]>(children.map((child) => [String(child.id), child]));
   const liveSubagents = useConversationSubagents(parentConversationId);
   const activity = useSubagentActivity(openTabIds, visible ? activeTabId : null, visible);
-  const [viewModes, setViewModes] = useState<Record<string, SubagentTabViewMode>>({});
+  const [viewModes] = useState<Record<string, SubagentTabViewMode>>({});
   const hasTabs = openTabIds.length > 0;
 
   // Open a tab for every persisted child so the list reflects ALL subagents of
@@ -121,47 +118,8 @@ export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceC
     };
   }, [parentConversationId, createSideChat, openTab, visible]);
 
-  const handleTabAction = (id: string, action: SubagentTabAction) => {
-    if (action === 'close') {
-      closeTab(id);
-      return;
-    }
-    setViewModes((current) => ({ ...current, [id]: action === 'show-activity' ? 'activity' : 'conversation' }));
-    openTab(id);
-  };
-
-  const { docked: tabsDocked } = useWorkPanelTabBarDock('subagents', visible);
-
   return (
     <div style={{ ...panelStyle, display: visible ? 'flex' : 'none' }} data-work-surface="subagents" aria-hidden={!visible}>
-      <WorkPanelTabBarPortal dockView="subagents" dockActive={visible} ariaLabel={uiText('subagents.title')}>
-        {openTabIds.map((tabId) => (
-          <SubagentTab
-            key={tabId}
-            id={tabId}
-            title={childById.get(tabId)?.title ?? uiText('subagents.title')}
-            selected={tabId === activeTabId}
-            docked={tabsDocked}
-            tabIndex={visible ? 0 : -1}
-            generating={activity.generatingIds.has(tabId)}
-            unread={activity.unreadIds.has(tabId)}
-            viewMode={viewModes[tabId] ?? 'conversation'}
-            onSelect={openTab}
-            onAction={handleTabAction}
-          />
-        ))}
-        <button
-          type="button"
-          onClick={handleCreate}
-          disabled={isCreating}
-          aria-label={uiText('subagents.new.aria')}
-          title={uiText('subagents.new')}
-          style={editorTabAddButtonStyleFor(tabsDocked)}
-        >
-          <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
-        </button>
-      </WorkPanelTabBarPortal>
-
       {error ? (
         <div role="alert" className="px-3 py-2 text-sm text-err">
           {error.message}
@@ -184,6 +142,16 @@ export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceC
               agentId={parentAgentId}
               workspaceCwd={workspaceCwd}
               onBack={onBack}
+              siblings={openTabIds.map((id) => ({
+                id,
+                title: childById.get(id)?.title ?? uiText('subagents.title'),
+                generating: activity.generatingIds.has(id),
+                unread: activity.unreadIds.has(id),
+              }))}
+              activeId={activeTabId}
+              onSelectSibling={openTab}
+              onCreateSibling={handleCreate}
+              creatingSibling={isCreating}
               onError={onError}
               onInfo={onInfo}
             />
@@ -231,6 +199,13 @@ function SubagentStartingShell({ failed, starting, onCreate }: { failed: boolean
   );
 }
 
+export interface SubagentSibling {
+  id: string;
+  title: string;
+  generating: boolean;
+  unread: boolean;
+}
+
 interface SubagentTabContentProps {
   conversationId: string;
   active: boolean;
@@ -239,13 +214,34 @@ interface SubagentTabContentProps {
   agentId?: string | null;
   workspaceCwd?: string | null;
   onBack?: () => void;
+  /** Other subagents/side chats of the same parent, for the top-bar switcher. */
+  siblings?: SubagentSibling[];
+  activeId?: string | null;
+  onSelectSibling?: (id: string) => void;
+  onCreateSibling?: () => void;
+  creatingSibling?: boolean;
   onError?: (message: string) => void;
   onInfo?: (message: string) => void;
 }
 
 /** Resolves the child conversation aggregate and renders either its conversable
  * pane or (when toggled) the live subagent activity view. */
-function SubagentTabContent({ conversationId, active, viewMode, liveSubagent, agentId, workspaceCwd, onBack, onError, onInfo }: SubagentTabContentProps) {
+function SubagentTabContent({
+  conversationId,
+  active,
+  viewMode,
+  liveSubagent,
+  agentId,
+  workspaceCwd,
+  onBack,
+  siblings,
+  activeId,
+  onSelectSibling,
+  onCreateSibling,
+  creatingSibling,
+  onError,
+  onInfo,
+}: SubagentTabContentProps) {
   const query = trpc.conversationRouter.queryConversationById.useQuery({ id: conversationId as UUID });
   const conversation = query.data as unknown as ConversationResponse | undefined;
 
@@ -282,6 +278,11 @@ function SubagentTabContent({ conversationId, active, viewMode, liveSubagent, ag
       active={active}
       onBack={onBack}
       editableContext={editableContext}
+      siblings={siblings}
+      activeId={activeId}
+      onSelectSibling={onSelectSibling}
+      onCreateSibling={onCreateSibling}
+      creatingSibling={creatingSibling}
       onError={onError}
       onInfo={onInfo}
     />

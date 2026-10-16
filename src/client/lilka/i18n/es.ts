@@ -4726,6 +4726,7 @@ export const es: Record<string, Message> = {
   'sideChats.send.to.side': 'Enviar al chat lateral: {value0}',
   'sideChats.send.to.new': 'Enviar a un nuevo chat lateral',
   'sideChats.backToList': 'Volver a los chats',
+  'sideChats.switch': 'Cambiar de chat lateral',
   'sideChats.sendMainContext': 'Enviar contexto del chat principal',
   'sideChats.contextLocked': 'El contexto se fija tras el primer mensaje',
   'subagentDialogue.title': 'Subagentes',

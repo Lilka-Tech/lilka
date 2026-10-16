@@ -750,6 +750,7 @@ export const en: Record<string, Message> = {
   'sideChats.send.to.side': 'Send to side chat: {value0}',
   'sideChats.send.to.new': 'Send to a new side chat',
   'sideChats.backToList': 'Back to chats',
+  'sideChats.switch': 'Switch side chat',
   'sideChats.sendMainContext': 'Send main chat context',
   'sideChats.contextLocked': 'Context is fixed after the first message',
   'subagentDialogue.title': 'Subagents',
