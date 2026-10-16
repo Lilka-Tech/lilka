@@ -328,44 +328,6 @@ function SubagentTopBar({
         </button>
       ) : null}
 
-      {showSwitcher ? (
-        <ActionMenu<string>
-          ariaLabel={uiText('sideChats.switch')}
-          minWidth={220}
-          items={menuItems}
-          onAction={(action) => {
-            if (action === NEW_SIDE_CHAT) onCreateSibling?.();
-            else onSelectSibling?.(action);
-          }}
-          trigger={(open, toggle) => (
-            <button
-              type="button"
-              aria-label={uiText('sideChats.switch')}
-              title={uiText('sideChats.switch')}
-              aria-haspopup="menu"
-              aria-expanded={open}
-              onClick={toggle}
-              style={{
-                display: 'grid',
-                placeItems: 'center',
-                width: 26,
-                height: 26,
-                flexShrink: 0,
-                padding: 0,
-                border: '1px solid var(--lk-border)',
-                borderRadius: 6,
-                background: 'var(--lk-bg-2)',
-                color: 'var(--lk-fg-2)',
-                cursor: 'pointer',
-              }}
-            >
-              <Icon name="Chev" size="sm" style={{ width: 14, height: 14 }} />
-            </button>
-          )}
-        />
-      ) : null}
-
-      <div style={{ flex: 1 }} />
       {editableContext ? (
         <div
           data-testid="subagent-context-toggle"
@@ -405,6 +367,45 @@ function SubagentTopBar({
           <span>{label}</span>
         </span>
       )}
+
+      <div style={{ flex: 1 }} />
+
+      {showSwitcher ? (
+        <ActionMenu<string>
+          ariaLabel={uiText('sideChats.switch')}
+          minWidth={220}
+          items={menuItems}
+          onAction={(action) => {
+            if (action === NEW_SIDE_CHAT) onCreateSibling?.();
+            else onSelectSibling?.(action);
+          }}
+          trigger={(open, toggle) => (
+            <button
+              type="button"
+              aria-label={uiText('sideChats.switch')}
+              title={uiText('sideChats.switch')}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onClick={toggle}
+              style={{
+                display: 'grid',
+                placeItems: 'center',
+                width: 26,
+                height: 26,
+                flexShrink: 0,
+                padding: 0,
+                border: '1px solid var(--lk-border)',
+                borderRadius: 6,
+                background: 'var(--lk-bg-2)',
+                color: 'var(--lk-fg-2)',
+                cursor: 'pointer',
+              }}
+            >
+              <Icon name="Chev" size="sm" style={{ width: 14, height: 14 }} />
+            </button>
+          )}
+        />
+      ) : null}
     </div>
   );
 }
