@@ -61,6 +61,7 @@ const itemStyle: CSSProperties = {
   borderRadius: 10,
   color: 'var(--lk-fg)',
   cursor: 'pointer',
+  outline: 'none',
   fontFamily: 'var(--lk-ff)',
   textAlign: 'left',
   boxShadow: 'var(--lk-sh-1, 0 1px 2px rgba(0,0,0,0.12))',
@@ -155,10 +156,9 @@ const contentAreaStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   overflow: 'auto',
-  // Opaque base so the glass surfaces above always have a real backdrop to blur
-  // over — otherwise, with the appearance background set to "none", the frosted
-  // panels blur emptiness and read as washed-out/no-background.
-  background: 'var(--lk-bg-solid, #121214)',
+  // Transparent so the WorkspaceShell's decorative background shows through
+  // behind the (solid) project cards, instead of a flat opaque fill.
+  background: 'transparent',
 };
 
 function SidebarItem({
@@ -209,18 +209,27 @@ function ProjectCard({
   onPrefetch: () => void;
 }) {
   const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const baseStyle = hovered ? itemHoverStyle : itemStyle;
+  // A keyboard-focus ring that is NOT the stark white browser default: a subtle
+  // accent-tinted border, applied only on focus-visible.
+  const style = focused && !hovered ? { ...baseStyle, borderColor: 'var(--lk-accent-soft, #4a4a50)' } : baseStyle;
   return (
     <li style={{ position: 'relative' }}>
       <button
         type="button"
-        style={hovered ? itemHoverStyle : itemStyle}
+        style={style}
         onClick={onOpen}
         onMouseEnter={() => {
           setHovered(true);
           onPrefetch();
         }}
         onMouseLeave={() => setHovered(false)}
-        onFocus={onPrefetch}
+        onFocus={(event) => {
+          onPrefetch();
+          if (event.currentTarget.matches(':focus-visible')) setFocused(true);
+        }}
+        onBlur={() => setFocused(false)}
       >
         <span style={{ minWidth: 0, width: '100%', paddingRight: 26 }}>
           <span
