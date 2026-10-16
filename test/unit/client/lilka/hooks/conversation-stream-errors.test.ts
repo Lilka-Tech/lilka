@@ -45,6 +45,11 @@ describe('Structured generation errors', () => {
     expect(text).toContain('internal error');
     expect(text).not.toContain('No configured provider');
   });
+  it('surfaces a hook-configuration failure instead of blaming providers', () => {
+    const text = formatStructuredInterruptionMessage('hook_configuration_error', 'HOOK_AGENT_NOT_FOUND');
+    expect(text).not.toContain('No configured provider');
+    expect(text.toLowerCase()).toContain('hook');
+  });
 });
 
 describe('Auto-resumable interruption codes', () => {
@@ -54,6 +59,7 @@ describe('Auto-resumable interruption codes', () => {
   it.each([
     'internal_error',
     'fallback_exhausted',
+    'hook_configuration_error',
     'stream_idle_timeout',
     'provider_connection_lost',
   ])('does not auto-resume the persistent/ambiguous code %s', (code) => {

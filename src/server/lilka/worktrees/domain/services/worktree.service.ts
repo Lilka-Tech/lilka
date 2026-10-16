@@ -114,11 +114,15 @@ export class WorktreeService {
     const { project, root, repositories } = await this.projectRepositories(projectId, true);
     if (!repositories.length) return { repositories: [], selection: null, workspacePath: root };
     const assignments = await this.assignments(projectId);
-    const effectiveSelection = project.workspaceSelection ?? (await this.defaultSelection(projectId));
+    const repositoryWorktrees = new Map(
+      await Promise.all(repositories.map(async (repositoryPath) => [repositoryPath, await this.listRepositoryWorktrees(repositoryPath)] as const)),
+    );
+    const effectiveSelection = await this.reconcileSelection(root, repositories, project.workspaceSelection, repositoryWorktrees);
     return {
       repositories: await Promise.all(
         repositories.map(async (repositoryPath) => {
-          const [worktrees, branches] = await Promise.all([this.listRepositoryWorktrees(repositoryPath), this.listRepositoryBranches(repositoryPath)]);
+          const worktrees = repositoryWorktrees.get(repositoryPath) ?? [];
+          const branches = await this.listRepositoryBranches(repositoryPath);
           return {
             repositoryPath,
             repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)),
@@ -147,7 +151,7 @@ export class WorktreeService {
           };
         }),
       ),
-      selection: project.workspaceSelection ?? null,
+      selection: effectiveSelection,
       workspacePath: await this.resolveExecutionPath('task', `project-${projectId}`, effectiveSelection),
     };
   }
@@ -168,11 +172,35 @@ export class WorktreeService {
   }
 
   async currentSelection(projectId: string): Promise<WorkspaceSelection> {
-    const project = await this.projects.findOneBy({ id: projectId });
-    if (!project) throw new NotFoundException('Projeto não encontrado.');
-    const selection = project.workspaceSelection ?? (await this.defaultSelection(projectId));
+    const { project, root, repositories } = await this.projectRepositories(projectId);
+    const selection = await this.reconcileSelection(root, repositories, project.workspaceSelection);
     await this.validateSelection(projectId, selection);
     return selection;
+  }
+
+  /** Recover stale selection pointers without changing persisted history or deleting checkouts. */
+  private async reconcileSelection(
+    root: string,
+    repositories: string[],
+    stored?: WorkspaceSelection | null,
+    knownWorktrees?: Map<string, Awaited<ReturnType<WorktreeService['listRepositoryWorktrees']>>>,
+  ): Promise<WorkspaceSelection> {
+    return {
+      version: 1,
+      members: await Promise.all(
+        repositories.map(async (repositoryPath) => {
+          const available = knownWorktrees?.get(repositoryPath) ?? (await this.listRepositoryWorktrees(repositoryPath));
+          const candidates = stored?.members.filter((member) => canonicalPath(member.repositoryPath) === repositoryPath) ?? [];
+          const saved = candidates.find((member) => available.some((worktree) => worktree.worktreePath === canonicalPath(member.worktreePath)));
+          const live =
+            (saved && available.find((worktree) => worktree.worktreePath === canonicalPath(saved.worktreePath))) ??
+            available.find((worktree) => worktree.isMain) ??
+            available[0];
+          if (!live) throw new BadRequestException(`Nenhum checkout Git disponível para ${repositoryPath}.`);
+          return { ...saved, ...live, repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)) };
+        }),
+      ),
+    };
   }
 
   async resolveRequest(input: {
@@ -512,8 +540,12 @@ export class WorktreeService {
       memberRoots.push(source);
       try {
         const existing = await lstat(target);
-        if (existing.isSymbolicLink() && (await realpath(target)) === source) continue;
         if (existing.isSymbolicLink()) {
+          const linkedSource = await realpath(target).catch((error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') return null;
+            throw error;
+          });
+          if (linkedSource === source) continue;
           await unlink(target);
           await symlink(source, target, 'dir');
           continue;
@@ -616,11 +648,12 @@ export class WorktreeService {
       return (await this.runGit(cwd, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`])).trim();
     };
     const [base, head] = await Promise.all([resolveRef(comparison.baseBranch), resolveRef(comparison.headBranch)]);
-    const mergeBase = (await this.runGit(cwd, ['merge-base', base, head])).trim();
-    const status = await this.runGit(cwd, ['diff', '--name-status', '-z', mergeBase, head, '--']);
+    // Compare the selected snapshots, including changes exclusive to either branch.
+    // A merge-base comparison would silently omit changes made only on the base.
+    const status = await this.runGit(cwd, ['diff', '--name-status', '-z', base, head, '--']);
     const groups = this.parseGitNameStatusZ(status);
     const diffs = await mapGitDiffs(groups, (group) =>
-      this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', mergeBase, head, '--', ...group.paths], { maxBuffer: GIT_FILE_DIFF_MAX_BUFFER }),
+      this.runGit(cwd, ['diff', '--no-ext-diff', '--unified=3', base, head, '--', ...group.paths], { maxBuffer: GIT_FILE_DIFF_MAX_BUFFER }),
     );
     return diffs.flatMap((diff) => this.diffParser.parse(diff).map((entry) => this.decorate(entry, member)));
   }
@@ -829,22 +862,8 @@ export class WorktreeService {
       if (allowWithoutGit) return { project, root, repositories: [] as string[] };
       throw new BadRequestException('O projeto Default não possui repositórios Git próprios.');
     }
-    if (allowWithoutGit) {
-      const inspection = await inspectGitWorkspace(root);
-      return { project, root: inspection.root, repositories: inspection.repositories };
-    }
-    const persistedRepositories = [
-      ...new Set(
-        (project.workspaceSelection?.members ?? [])
-          .map((member) => canonicalPath(member.repositoryPath))
-          .filter((repositoryPath) => isInside(root, repositoryPath)),
-      ),
-    ];
-    if (persistedRepositories.length > 0) {
-      return { project, root, repositories: persistedRepositories };
-    }
     const inspection = await inspectGitWorkspace(root);
-    if (!inspection.repositories.length) throw new BadRequestException('O projeto não possui repositórios Git.');
+    if (!allowWithoutGit && !inspection.repositories.length) throw new BadRequestException('O projeto não possui repositórios Git.');
     return { project, root: inspection.root, repositories: inspection.repositories };
   }
 
@@ -893,7 +912,7 @@ export class WorktreeService {
         /* Ignore malformed optional origin metadata. */
       }
     }
-    return result.stdout
+    const listed = result.stdout
       .trim()
       .split(/\n\n+/)
       .filter(Boolean)
@@ -918,6 +937,18 @@ export class WorktreeService {
           isMain: index === 0,
         };
       });
+    const accessible = await Promise.all(
+      listed.map(async (worktree) => {
+        try {
+          await realpath(worktree.worktreePath);
+          return worktree;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+          throw error;
+        }
+      }),
+    );
+    return accessible.filter((worktree): worktree is NonNullable<typeof worktree> => worktree !== null);
   }
 
   private async listRepositoryBranches(repositoryPath: string): Promise<string[]> {

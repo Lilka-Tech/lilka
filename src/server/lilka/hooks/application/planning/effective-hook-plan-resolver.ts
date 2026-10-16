@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ActionFailurePolicy, HookActionConfig, HookCondition, HookEventName } from '@/server/shared/hooks';
+import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
 
 type OwnerType = 'user' | 'project' | 'agent';
 type Metadata = Record<string, unknown>;
@@ -23,6 +24,7 @@ export interface HookPlanDefinition {
   enabled: boolean;
   order: number;
   condition: HookCondition | null;
+  decisionPrelude?: HookDecisionPrelude | null;
   revision: number;
   actions: HookPlanAction[];
 }

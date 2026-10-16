@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 
+import { ProjectSystemOneSettingsSchema } from '@/server/shared/hooks/project-system-one-settings.schema';
 import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 import { HarnessRepositoryPolicyService } from '../services/harness-repository-policy.service';
@@ -18,6 +19,7 @@ export type UpdateProjectInput = {
   localFolderPath?: string | null;
   harnessRepositoryPath?: string | null;
   recordingsTtlDays?: number | null;
+  systemOneSettings?: ProjectEntity['systemOneSettings'];
 };
 
 @Injectable()
@@ -72,6 +74,9 @@ export class UpdateProjectUseCase {
       }
       if (fields.recordingsTtlDays !== undefined) {
         updateData.recordingsTtlDays = fields.recordingsTtlDays;
+      }
+      if (fields.systemOneSettings !== undefined) {
+        updateData.systemOneSettings = ProjectSystemOneSettingsSchema.parse(fields.systemOneSettings);
       }
       const harnessTransition =
         fields.localFolderPath !== undefined || fields.harnessRepositoryPath !== undefined

@@ -20,16 +20,25 @@ const tasks = [
 ];
 const kanban = { tasks: [], agencyName: 'Agency One' };
 const filters: unknown[] = [];
+const liveOptions: Array<{ subscribeToVisibleTasks?: boolean }> = [];
+const queryOptions: Array<{ refetchInterval?: number | false }> = [];
 const utils = { taskRouter: { queryTasks: { invalidate: async () => undefined } } };
 mock.module('@/client/lilka/features/projects/contexts/ActiveProjectContext', () => ({ useActiveProject: () => ({ scope }) }));
-mock.module('@/client/lilka/hooks/useAgencyKanban', () => ({ useAgencyKanban: () => kanban, isTaskArchived: () => false }));
+mock.module('@/client/lilka/hooks/useAgencyKanban', () => ({
+  useAgencyKanban: (_id: string, options: { subscribeToVisibleTasks?: boolean }) => {
+    liveOptions.push(options);
+    return kanban;
+  },
+  isTaskArchived: () => false,
+}));
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => utils,
     taskRouter: {
       queryTasks: {
-        useQuery: (filter: unknown) => {
+        useQuery: (filter: unknown, options: { refetchInterval?: number | false }) => {
           filters.push(filter);
+          queryOptions.push(options);
           return { data: tasks, isLoading: false, error: null };
         },
       },
@@ -44,8 +53,8 @@ mock.module('@/client/lilka/features/task-workflow/components/AgencyTaskCreateFo
   ),
 }));
 mock.module('@/client/lilka/features/projects/components/AgencyTaskHistoryModal/AgencyTaskHistoryModal.js', () => ({
-  AgencyTaskHistoryModal: ({ taskId, projectId, onClose }: { taskId: string; projectId: string; onClose: () => void }) => (
-    <div role="dialog">
+  AgencyTaskHistoryModal: ({ taskId, projectId, onClose, inline }: { taskId: string; projectId: string; onClose: () => void; inline?: boolean }) => (
+    <div role="dialog" data-inline={String(inline)}>
       {taskId} {projectId}
       <button type="button" onClick={onClose}>
         Close task
@@ -62,7 +71,13 @@ const { AgencyTasksPanel } = await import('@/client/lilka/features/projects/view
 let root: Root;
 let container: HTMLDivElement;
 function Location() {
-  return <output>{useLocation().search}</output>;
+  const location = useLocation();
+  return (
+    <output>
+      {location.pathname}
+      {location.search}
+    </output>
+  );
 }
 beforeEach(() => {
   const browser = new Window();
@@ -122,13 +137,19 @@ async function search(value: string) {
 describe('AgencyTasksPanel', () => {
   it('lists only project tasks using a server-side project and agency filter', async () => {
     await render();
+    expect(liveOptions.every((options) => options.subscribeToVisibleTasks === false)).toBe(true);
+    expect(queryOptions[0].refetchInterval).toBe(10_000);
     expect(filters[0]).toEqual({ projectId: 'project-one', agencyId: 'agency-one' });
     expect(container.textContent).toContain('Task for this project');
     expect(container.textContent).not.toContain('Foreign project task');
+    const footer = container.querySelector('[data-work-surface="agency"]')?.lastElementChild;
+    expect(footer?.querySelector('input[type="search"]')).not.toBeNull();
+    expect(footer?.querySelector('button')).toBeNull();
+    expect(container.querySelector('button[aria-label="New task for Agency One"]')?.textContent).toBe('');
   });
   it('creates from the panel, opens the created task, and preserves the active thread', async () => {
     await render();
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="New task"]')?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="New task for Agency One"]')?.click());
     expect(container.textContent).toContain('Create for project-one');
     await click('Create for project-one');
     await act(async () => {
@@ -176,16 +197,59 @@ describe('AgencyTasksPanel', () => {
     expect(visibleGroup('agency-two')).toBe(true);
     await search('unknown');
     expect(container.querySelector('[role="status"]')?.textContent).toContain('No tasks or agencies found');
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="New task"]')?.click());
+    await search('');
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="New task for Agency One"]')?.click());
     expect(container.querySelector('input')?.value).toBe('');
     expect(container.textContent).toContain('Create for project-one');
+    expect(container.querySelector('output')?.textContent).toContain('conversation=parent-thread');
+  });
+  it('opens the operational workflow using the agency eye icon', async () => {
+    await render();
+    expect(container.querySelector('button[aria-label="View agency Agency Two"]')?.textContent).toBe('');
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="View agency Agency Two"]')?.click());
+    expect(container.querySelector('output')?.textContent).toBe('/projects/project-one/work?view=agencies&agency=agency-two');
+  });
+  it('closes the agency visualization when the eye icon is toggled while viewing that agency', async () => {
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/projects/project-one/work?view=agencies&agency=agency-two&task=task-two']}>
+          <AgencyTasksPanel />
+          <Location />
+        </MemoryRouter>,
+      ),
+    );
+    const eye = container.querySelector<HTMLButtonElement>('button[aria-label="View agency Agency Two"]');
+    expect(eye?.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => eye?.click());
+    // Returns to the normal work surface, dropping the agency view and its selection.
+    const output = container.querySelector('output')?.textContent ?? '';
+    expect(output.startsWith('/projects/project-one/work')).toBe(true);
+    expect(output).not.toContain('view=agencies');
+    expect(output).not.toContain('agency=agency-two');
+    expect(output).not.toContain('task=task-two');
+  });
+  it('opens existing task details when its row is selected', async () => {
+    await render();
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-task-id="task-two"]')?.click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(container.querySelector('[role="dialog"]')?.textContent).toContain('task-two project-one');
+    expect(container.querySelector('[role="dialog"]')?.getAttribute('data-inline')).toBe('true');
     expect(container.querySelector('output')?.textContent).toContain('conversation=parent-thread');
   });
   it('explains how to enable tasks when no agency is linked', async () => {
     scope.linkedAgencies = [];
     await render();
-    expect(container.querySelector<HTMLButtonElement>('button[aria-label="New task"]')?.disabled).toBe(true);
+    expect(container.querySelector('button[aria-label="New task"]')).toBeNull();
     expect(container.textContent).toContain('Link an agency');
     expect(container.querySelector('[data-work-surface="agency"]')).not.toBeNull();
+  });
+  it('keeps an empty agency minimal without the empty-task message', async () => {
+    scope.linkedAgencies = [{ id: 'empty-agency', name: 'Empty Agency' }];
+    await render();
+    expect(container.textContent).not.toContain('No tasks in this project');
+    expect(container.querySelector('button[aria-label="New task for Empty Agency"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="View agency Empty Agency"]')).not.toBeNull();
   });
 });

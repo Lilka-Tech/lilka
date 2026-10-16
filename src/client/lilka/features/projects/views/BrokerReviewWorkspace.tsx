@@ -1,7 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
 import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
-import { useConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
@@ -15,12 +14,12 @@ import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/l
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import { useWorkBrowserAgentActivity } from './browser/useWorkBrowserAgentActivity';
 import { WorkBrowserPanel } from './browser/WorkBrowserPanel';
 import type { ReviewAuxiliaryView } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { resolveReviewFilePath } from './reviewWorkspacePaths';
-import { SideChatsPanel } from './SideChatsPanel';
-import { SubagentDialoguePanel } from './SubagentDialoguePanel';
+import { SubagentsPanel } from './SubagentsPanel';
 
 export interface BrokerReviewWorkspaceProps {
   active: boolean;
@@ -96,10 +95,12 @@ function BrokerReviewWorkspaceContent({
 }: BrokerReviewWorkspaceProps) {
   const { openFile, openTerminal, setActiveTab, closeAllTerminals, openScratchDocument } = useEditor();
   const { projectId: editorProjectId, projectRoot, projectRootStatus, workspaceBoundaryRoot } = useProject();
-  const subagents = useConversationSubagents(parentConversationId ?? null);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [explorerResetKey, setExplorerResetKey] = useState(0);
   const terminalCounter = useRef(0);
+
+  const showBrowserOnAgentActivity = useCallback(() => onAuxiliaryViewChange('browser'), [onAuxiliaryViewChange]);
+  useWorkBrowserAgentActivity(active ? projectId : undefined, showBrowserOnAgentActivity);
 
   trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(
     { path: projectRoot, recursive: false, projectRoot: workspaceBoundaryRoot },
@@ -117,7 +118,7 @@ function BrokerReviewWorkspaceContent({
 
   useEffect(() => {
     registerSideChatPanelActivator((parentId) => {
-      if (parentConversationId === parentId) onAuxiliaryViewChange('sidechats');
+      if (parentConversationId === parentId) onAuxiliaryViewChange('subagents');
     });
     return () => registerSideChatPanelActivator(null);
   }, [onAuxiliaryViewChange, parentConversationId]);
@@ -252,8 +253,7 @@ function BrokerReviewWorkspaceContent({
           flex: 1,
           minHeight: 0,
           minWidth: 0,
-          display:
-            auxiliaryView === 'terminal' || auxiliaryView === 'sidechats' || auxiliaryView === 'subagents' || auxiliaryView === 'browser' ? 'none' : 'flex',
+          display: auxiliaryView === 'terminal' || auxiliaryView === 'subagents' || auxiliaryView === 'browser' ? 'none' : 'flex',
         }}
       >
         <CodeEditorArea
@@ -275,19 +275,16 @@ function BrokerReviewWorkspaceContent({
         <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} workspaceActive={active} onRequestCreateTerminal={handleNewTerminal} />
       </div>
       {parentConversationId ? (
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'sidechats' ? 'flex' : 'none' }}>
-          <SideChatsPanel
-              key={parentConversationId}
+        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'subagents' ? 'flex' : 'none' }}>
+          <SubagentsPanel
+            key={parentConversationId}
             parentConversationId={parentConversationId}
             parentAgentId={parentAgentId}
             workspaceCwd={rootPath}
-            visible={active && auxiliaryView === 'sidechats'}
+            visible={active && auxiliaryView === 'subagents'}
           />
         </div>
       ) : null}
-      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'subagents' ? 'flex' : 'none' }}>
-        <SubagentDialoguePanel subagents={subagents} visible={active && auxiliaryView === 'subagents'} />
-      </div>
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'browser' ? 'flex' : 'none' }}>
         <WorkBrowserPanel projectId={projectId} visible={active && auxiliaryView === 'browser'} />
       </div>

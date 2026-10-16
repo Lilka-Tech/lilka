@@ -182,7 +182,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
     // current project — the user may be on another tab (e.g. harness) and expect
     // clicking the project name to take them back to the broker view.
     writeLastActiveProjectId(projectId);
-    navigate(projectWorkspacePath(projectId, 'work'));
+    navigate(projectWorkspacePath(projectId, 'work'), { state: { newProjectConversation: crypto.randomUUID() } });
     setOpen(false);
   };
 
@@ -206,7 +206,7 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
         aria-label={currentProjectName ? uiText('projects.current.project.d848fc', { value0: currentProjectName }) : uiText('components.select.project.3d8174')}
       >
         <span style={nameSpanStyle}>{currentProjectName || uiText('components.projects.2ae76d')}</span>
-        <Icon name={open ? 'Chev' : 'ChevR'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
+        <Icon name="Chev" size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
       </button>
 
       {open && menuPos

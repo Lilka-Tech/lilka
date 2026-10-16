@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { ActionFailurePolicySchema, HookActionConfigSchema, HookConditionSchema, HookEventNameSchema, HookOwnerSchema } from '@/server/shared/hooks';
+import {
+  ActionFailurePolicySchema,
+  HookActionConfigSchema,
+  HookConditionSchema,
+  HookDecisionPreludeSchema,
+  HookEventNameSchema,
+  HookOwnerSchema,
+} from '@/server/shared/hooks';
 
 export const HookActionDraftSchema = z
   .object({
@@ -15,6 +22,7 @@ export const HookDefinitionDraftSchema = z
     enabled: z.boolean(),
     order: z.number().int(),
     condition: HookConditionSchema.nullable(),
+    decisionPrelude: HookDecisionPreludeSchema.nullable().optional(),
     actions: z.array(HookActionDraftSchema).length(1),
   })
   .strict();
@@ -66,6 +74,7 @@ export const HookDefinitionResponseSchema = z.object({
   enabled: z.boolean(),
   order: z.number(),
   condition: HookConditionSchema.nullable(),
+  decisionPrelude: HookDecisionPreludeSchema.nullable().optional(),
   revision: z.number(),
   actions: z.array(HookActionResponseSchema),
 });

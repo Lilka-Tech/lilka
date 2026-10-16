@@ -6,6 +6,7 @@ import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execut
 import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
 import { MemoriesModule } from '../memories/memories.module';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
+import { SecretsModule } from '../secrets/secrets.module';
 import { SkillFileSyncService } from '../skills/domain/services/skill-file-sync.service';
 import { SkillScriptService } from '../skills/domain/services/skill-script.service';
 import { SkillsModule } from '../skills/skills.module';
@@ -25,7 +26,9 @@ import { HookReactionDispatchEntity } from './domain/entities/hook-reaction-disp
 import { HookConfigurationService } from './inbound/hook-configuration.service';
 import { HookConfigurationRouter } from './inbound/routers/hook-configuration.router';
 import { RegisteredSkillScriptCatalog } from './outbound/actions/registered-skill-script.catalog';
+import { HookDefinitionDecisionPreludeSeed } from './outbound/migration/hook-definition-decision-prelude.seed';
 import { HookReactionSnapshotMigrationSeed } from './outbound/migration/hook-reaction-snapshot-migration.seed';
+import { HookDecisionEvaluationService } from './domain/services/hook-decision-evaluation.service';
 import { ProjectHookDefaultsService } from './domain/services/project-hook-defaults.service';
 import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-reaction.repository';
 
@@ -33,6 +36,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
   imports: [
     SkillsModule,
     MemoriesModule,
+    SecretsModule,
     TypeOrmModule.forFeature([
       HookDefinitionEntity,
       HookReactionDispatchEntity,
@@ -46,6 +50,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
   ],
   providers: [
     HookReactionSnapshotMigrationSeed,
+    HookDefinitionDecisionPreludeSeed,
     TypeOrmReactionRepository,
     ReactionActionHandlerRegistry,
     TypeOrmReactionExecutor,
@@ -61,6 +66,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
       inject: [DataSource, SkillScriptService, SkillFileSyncService],
     },
     ProjectHookDefaultsService,
+    HookDecisionEvaluationService,
     {
       provide: HookReactionDispatcher,
       useFactory: (repository: TypeOrmReactionRepository, publisher: ReactionPublisher, executor: ReactionExecutor) =>
@@ -75,6 +81,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     ReactionActionHandlerRegistry,
     RegisteredSkillScriptCatalog,
     ProjectHookDefaultsService,
+    HookDecisionEvaluationService,
   ],
 })
 export class HooksModule {}

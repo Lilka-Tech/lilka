@@ -172,4 +172,27 @@ describe('EffectiveHookPlanResolver', () => {
     expect(Object.isFrozen(plan.definitions)).toBe(true);
     expect(Object.isFrozen(plan.definitions[0])).toBe(true);
   });
+  it('evaluates System One decision metadata paths combined with static gates', () => {
+    const plan = resolver.resolve({
+      event: 'user_message_before',
+      owners: ids,
+      metadata: {
+        trigger: { kind: 'conversation' },
+        decision: { run_gate: { probability: 0.85 } },
+      },
+      definitions: [
+        definition('agent', {
+          event: 'user_message_before',
+          condition: {
+            op: 'all',
+            conditions: [
+              { op: 'eq', path: 'trigger.kind', value: 'conversation' },
+              { op: 'gte', path: 'decision.run_gate.probability', value: 0.7 },
+            ],
+          },
+        }),
+      ],
+    });
+    expect(plan.definitions[0]?.actions).toBeDefined();
+  });
 });

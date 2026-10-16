@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { ActionFailurePolicySchema, HookActionConfigSchema, type HookEventName } from '@/server/shared/hooks';
+import { ActionFailurePolicySchema, HookActionConfigSchema, HookConditionSchema, type HookEventName } from '@/server/shared/hooks';
+import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
+import { parseHookCondition } from './hook-condition-helpers';
 import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookDraft } from './HookActionEditor';
 import { eventsByFamily, findEvent, HOOK_EVENTS } from './hook-moments';
 import './scoped-hooks.css';
@@ -18,6 +20,7 @@ interface SavedDefinition {
   resolution: HookDraft['resolution'];
   enabled: boolean;
   condition: unknown;
+  decisionPrelude?: HookDecisionPrelude | null;
   actions: Array<{
     id: string;
     enabled: boolean;
@@ -604,8 +607,8 @@ export function toMutationDraft(owner: HookOwner, draft: HookDraft) {
     resolution: draft.resolution,
     enabled: draft.enabled,
     order: 0,
-    // Run conditions were removed from the UI: a Hook simply runs when enabled.
-    condition: null,
+    condition: draft.condition.trim() ? HookConditionSchema.parse(parseHookCondition(draft.condition)) : null,
+    decisionPrelude: draft.decisionPrelude ?? null,
     actions: draft.actions.map((action) => ({
       config: HookActionConfigSchema.parse(actionConfig(action)),
       failurePolicy: ActionFailurePolicySchema.parse(failurePolicy(action)),
@@ -617,7 +620,8 @@ function fromSavedDefinition(saved: SavedDefinition): HookDraft {
     event: saved.event,
     resolution: saved.resolution,
     enabled: saved.enabled,
-    condition: saved.condition ? JSON.stringify(saved.condition) : '',
+    condition: saved.condition ? JSON.stringify(saved.condition, null, 2) : '',
+    decisionPrelude: saved.decisionPrelude ?? null,
     actions: saved.actions.map(fromSavedAction),
   };
 }

@@ -34,6 +34,26 @@ describe('discoverGitRepositories caching', () => {
     expect(repos).toHaveLength(1);
   });
 
+  test('discovers child repositories inside an initialized wrapper without commits', async () => {
+    await initializeRepository(workspaceRoot);
+    const child = join(workspaceRoot, 'api');
+    await initializeRepository(child);
+    const inspection = await inspectGitWorkspace(workspaceRoot, { fresh: true });
+    expect(inspection.kind).toBe('repository_container');
+    expect(inspection.repositories).toEqual([await realpath(child)]);
+  });
+
+  test('keeps a committed root as the boundary for nested repositories', async () => {
+    await initializeRepository(workspaceRoot);
+    await execFileAsync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@lilka.local', 'commit', '--allow-empty', '-m', 'initial'], {
+      cwd: workspaceRoot,
+    });
+    await initializeRepository(join(workspaceRoot, 'api'));
+    const inspection = await inspectGitWorkspace(workspaceRoot, { fresh: true });
+    expect(inspection.kind).toBe('single_repository');
+    expect(inspection.repositories).toEqual([await realpath(workspaceRoot)]);
+  });
+
   test('does not treat an arbitrary .git entry as a valid repository', async () => {
     await mkdir(join(workspaceRoot, 'broken', '.git'), { recursive: true });
 

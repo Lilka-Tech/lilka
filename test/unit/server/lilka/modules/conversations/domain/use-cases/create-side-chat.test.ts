@@ -187,4 +187,49 @@ describe('CreateSideChatUseCase', () => {
     // Snapshot cloned from the root's context, not the intermediate side chat.
     expect(findContextHistoryByConversationId).toHaveBeenCalledWith(rootId);
   });
+
+  it('defaults parentHistoryAccess to true and injects the parent transcript', async () => {
+    let created: Record<string, unknown> | null = null;
+    const findContextHistoryByConversationId = mock(async () => [{ role: 'user', input: 'Investigate the failure', content: null }]);
+    const conversationRepository = {
+      findConversationById: mock(async (id: string) => (id === parentId ? buildParent() : { id: childId, messages: [] })),
+      findSideChildren: mock(async () => []),
+      createConversation: mock(async (data: Record<string, unknown>) => {
+        created = data;
+        return { id: childId, ...data };
+      }),
+    };
+    const messagesRepository = { findContextHistoryByConversationId };
+
+    const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, buildScope() as never);
+    await useCase.execute({ parentConversationId: parentId });
+
+    expect(created?.parentHistoryAccess).toBe(true);
+    expect(findContextHistoryByConversationId).toHaveBeenCalledWith(parentId);
+    expect(created?.sessionContext).toContain('User: Investigate the failure');
+  });
+
+  it('when parentHistoryAccess is false, injects only minimal framing and skips the transcript read', async () => {
+    let created: Record<string, unknown> | null = null;
+    const findContextHistoryByConversationId = mock(async () => [{ role: 'user', input: 'Investigate the failure', content: null }]);
+    const conversationRepository = {
+      findConversationById: mock(async (id: string) => (id === parentId ? buildParent() : { id: childId, messages: [] })),
+      findSideChildren: mock(async () => []),
+      createConversation: mock(async (data: Record<string, unknown>) => {
+        created = data;
+        return { id: childId, ...data };
+      }),
+    };
+    const messagesRepository = { findContextHistoryByConversationId };
+
+    const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, buildScope() as never);
+    await useCase.execute({ parentConversationId: parentId, parentHistoryAccess: false });
+
+    expect(created?.parentHistoryAccess).toBe(false);
+    // No history read when access is denied.
+    expect(findContextHistoryByConversationId).not.toHaveBeenCalled();
+    // Minimal framing present; transcript absent.
+    expect(created?.sessionContext).toContain('do NOT have access');
+    expect(created?.sessionContext).not.toContain('User: Investigate the failure');
+  });
 });

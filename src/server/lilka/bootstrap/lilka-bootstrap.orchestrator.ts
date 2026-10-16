@@ -1,9 +1,16 @@
 import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { SystemAgenciesSeed } from '../agencies/outbound/seed/system-agencies.seed';
 import { ContextCompressorAgentSeed } from '../agents/outbound/seed/context-compressor-agent.seed';
+import { ConversationTitlerAgentSeed } from '../agents/outbound/seed/conversation-titler-agent.seed';
+import { ImprovementManagerAgentSeed } from '../agents/outbound/seed/improvement-manager-agent.seed';
+import { MemoryManagerAgentSeed } from '../agents/outbound/seed/memory-manager-agent.seed';
+import { HookDefinitionDecisionPreludeSeed } from '../hooks/outbound/migration/hook-definition-decision-prelude.seed';
 import { LocalBootstrapState } from '../database/local-bootstrap-state.service';
 import { HistoryTriggerService } from '../memories/domain/services/history-trigger.service';
 import { AssignOrphansToDefaultProjectSeed } from '../projects/outbound/seed/assign-orphans-to-default-project.seed';
+import { ProjectSystemOneSettingsSeed } from '../projects/outbound/seed/project-system-one-settings.seed';
+import { SyncProjectAgencyLinksSeed } from '../projects/outbound/seed/sync-project-agency-links.seed';
 import { SkillsRegistry } from '../skills/outbound/adapters/skill.registry';
 import { CoreSkillsSeed } from '../skills/outbound/seed/core-skills.seed';
 import { ToolBootstrapService } from '../tools/outbound/bootstrap/tool-bootstrap.service';
@@ -25,6 +32,9 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    await this.moduleRef.get(ProjectSystemOneSettingsSeed, { strict: false }).runBootstrap();
+    await this.moduleRef.get(HookDefinitionDecisionPreludeSeed, { strict: false }).runBootstrap();
+    await this.moduleRef.get(SyncProjectAgencyLinksSeed, { strict: false }).runBootstrap();
     await this.orphanSeed.runBootstrap();
   }
 
@@ -36,6 +46,10 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
         await this.runtimeRegistration.syncRuntime();
         this.bootstrapState?.markComplete();
         await this.moduleRef.get(ContextCompressorAgentSeed, { strict: false }).runBootstrap();
+        await this.moduleRef.get(ConversationTitlerAgentSeed, { strict: false }).runBootstrap();
+        await this.moduleRef.get(MemoryManagerAgentSeed, { strict: false }).runBootstrap();
+        await this.moduleRef.get(ImprovementManagerAgentSeed, { strict: false }).runBootstrap();
+        await this.moduleRef.get(SystemAgenciesSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(CoreSkillsSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(SkillsRegistry, { strict: false }).runBootstrap();
         await this.moduleRef.get(ToolBootstrapService, { strict: false }).runBootstrap();

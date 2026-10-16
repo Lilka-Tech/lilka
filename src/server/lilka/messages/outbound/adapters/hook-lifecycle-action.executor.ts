@@ -14,6 +14,8 @@ import { HookReactionDispatcher } from '@/server/lilka/hooks/application/reactio
 import type { ActionExecutionResult, RuntimeAction } from '@/server/lilka/hooks/application/runtime';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
+import { ChronicleEntity } from '@/server/lilka/memories/domain/entities/chronicle.entity';
+import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/history-setting.entity';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { HistoryCurationService } from '@/server/lilka/memories/domain/services/history-curation.service';
 import { renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -43,6 +45,9 @@ import { encodeCompressionHookResult, encodeCompressionHookSelection } from '../
 import { HookContentStore } from '../../domain/services/hook-content-store';
 import { type EmittableLifecycleEvent, resolveEventName } from '../../domain/services/stable-agent-lifecycle';
 import { GenerateConversationStreamUseCase } from '../../domain/use-cases/generate-conversation-stream.use-case';
+
+const NO_PROJECT_ID = '00000000-0000-0000-0000-000000000000';
+const PROJECT_CHRONICLE_LIMIT = 5;
 
 @Injectable()
 export class HookLifecycleActionExecutor {
@@ -150,12 +155,37 @@ export class HookLifecycleActionExecutor {
       });
       return { value, section: 'knowledge' };
     }
+    if (sourceId === 'project-chronicles') return { value: await this.loadProjectChronicles(scope.project), section: 'memory' };
     if (sourceId === 'file')
       return {
         value: await this.files.readText(query, scope.project),
         section: 'files',
       };
     throw new Error('HOOK_RETRIEVAL_SOURCE_UNAVAILABLE');
+  }
+
+  /**
+   * Renders the most recent project Chronicle days (latest revision per day) as a markdown timeline.
+   * Yields an empty string (no effect) when there is no project or Chronicles are disabled for it.
+   */
+  private async loadProjectChronicles(projectId: string): Promise<string> {
+    if (!projectId || projectId === NO_PROJECT_ID) return '';
+    const setting = await this.dataSource.getRepository(HistorySettingEntity).findOne({
+      where: { scopeType: 'project', scopeId: projectId },
+      select: { id: true, chroniclesEnabled: true },
+    });
+    if (!setting?.chroniclesEnabled) return '';
+    // Several revisions can exist per day; over-fetch, then keep the newest revision of each day.
+    const rows = await this.dataSource.getRepository(ChronicleEntity).find({
+      where: { scopeType: MemoryStoreScopeType.PROJECT, scopeId: projectId },
+      order: { localDate: 'DESC', revision: 'DESC' },
+      take: PROJECT_CHRONICLE_LIMIT * 5,
+    });
+    const latestPerDay = new Map<string, ChronicleEntity>();
+    for (const row of rows) if (!latestPerDay.has(row.localDate)) latestPerDay.set(row.localDate, row);
+    const entries = [...latestPerDay.values()].slice(0, PROJECT_CHRONICLE_LIMIT).filter((row) => row.summary?.trim());
+    if (!entries.length) return '';
+    return ['## Project chronicles (recent timeline)', '', ...entries.map((row) => `### ${row.localDate}\n${row.summary.trim()}`)].join('\n\n');
   }
 
   private async executeCommand(

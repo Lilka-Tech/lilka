@@ -47,6 +47,12 @@ export function useAppearanceThemes() {
       syncActiveThemeCache(theme as unknown as { id: string; name: string; isActive?: boolean });
       setPendingThemeId(null);
       setMessage(uiText('console.theme.selected.f51330', { value0: (theme as unknown as { name: string }).name }));
+      // Reconcile the shared cache with the persisted server state. `setData`
+      // alone leaves an optimistic value that can diverge from the database and
+      // only "reverts" on the next app launch; re-fetching surfaces the true
+      // persisted selection immediately so a failed/partial write cannot linger.
+      void utils.appearanceThemeRouter.queryActiveAppearanceTheme.invalidate();
+      void utils.appearanceThemeRouter.queryAppearanceThemes.invalidate();
     },
     onError: () => {
       setPendingThemeId(null);

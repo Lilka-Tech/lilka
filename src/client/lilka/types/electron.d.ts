@@ -89,6 +89,9 @@ export interface ElectronAPI {
   unregisterWorkBrowserTab?: (payload: { projectId: string; tabId: string }) => Promise<{ ok: boolean }>;
   onWorkBrowserAgentOpenTab?: (listener: (payload: { projectId: string; url: string; activate?: boolean }) => void) => () => void;
   onWorkBrowserAgentFocusTab?: (listener: (payload: { projectId: string; tabId: string }) => void) => () => void;
+  onWorkBrowserAgentActivity?: (
+    listener: (payload: { projectId: string; command: string; tabId?: string }) => void,
+  ) => () => void;
   captureWebview?: (webContentsId: number) => Promise<string>;
   getAutoUpdateState?: () => Promise<AutoUpdateState>;
   onAutoUpdateState?: (listener: (state: AutoUpdateState) => void) => () => void;

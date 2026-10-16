@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import { selectChatAgent } from '../chat/chat-agent-select';
 import { createScript, mutate, openScope, query, serverUrl } from './hook-ui-fixture';
 
 async function scriptedChat(page: Page, real = false) {
@@ -110,8 +111,8 @@ async function scriptedChat(page: Page, real = false) {
       expect(response.ok).toBe(true);
     }
     await page.goto(`/projects/${project.id}/chat?agent=${agent.id}`);
-    await page.getByRole('combobox', { name: /^Agent:/ }).selectOption(agent.id);
-    const message = page.getByRole('textbox', { name: 'Message', exact: true });
+    await selectChatAgent(page, agent.id);
+    const message = page.locator('textarea[aria-label="Message"]');
     await expect(message).toBeEnabled();
     await message.fill('Perform the controlled hook readback');
     await message.press('Enter');

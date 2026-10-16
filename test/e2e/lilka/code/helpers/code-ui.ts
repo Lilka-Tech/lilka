@@ -57,9 +57,8 @@ export async function pickCoworkAgent(page: Page, agentName: string): Promise<vo
   await page.reload();
   await waitForCodeExplorer(page);
   await ensureCodeChatOpen(page);
-  await codeChatPanel(page)
-    .getByRole('combobox', { name: /^Agent:/ })
-    .selectOption({ label: agentName });
+  const agentSelect = codeChatPanel(page).locator('select.lk-select').first();
+  await agentSelect.selectOption({ label: agentName });
   await expect(codeChatPanel(page).locator('textarea')).toBeEnabled({ timeout: 10_000 });
 }
 

@@ -1168,6 +1168,7 @@ export class ApplyProjectSnapshotUseCase {
       'retrieval:vector',
       'retrieval:file',
       'retrieval:agents-md',
+      'retrieval:project-chronicles',
       'transform:compression',
       'transform:rtk',
     ]);

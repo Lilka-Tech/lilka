@@ -47,6 +47,8 @@ export class AcpWorkspaceBridge {
   private readonly availableCount: number;
   private readonly initialToolNames?: string[];
   private executionContext: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null } = {};
+  /** Hook state accumulated across tool executions in this bridge session. */
+  private readonly hookState: { toolErrorCount: number } = { toolErrorCount: 0 };
 
   constructor(
     private readonly permittedToolNames: string[],
@@ -63,6 +65,7 @@ export class AcpWorkspaceBridge {
     private readonly activeAgentId?: string,
     private readonly generationRunId?: string,
     private readonly hookSink?: ScopedLifecycleSink,
+    private readonly onToolError?: () => void,
     surfaceOptions: {
       workspaceRoot?: string;
       objective?: string;
@@ -248,7 +251,19 @@ export class AcpWorkspaceBridge {
       const result = await this.executeWithHooks(event, args);
       return result;
     } catch (error) {
-      await this.hookSink?.execute({ ...event, phase: 'error' }, {});
+      this.hookState.toolErrorCount += 1;
+      this.onToolError?.();
+      await this.hookSink?.execute(
+        {
+          ...event,
+          phase: 'error',
+          conversationId: (args.__activeConversationId as string | undefined) ?? this.executionContext.conversationId,
+          trigger: 'conversation',
+          toolStatus: 'error',
+          toolErrorCount: this.hookState.toolErrorCount,
+        },
+        { ...this.hookState },
+      );
       throw error;
     } finally {
       this.onToolExecuteEnd?.();

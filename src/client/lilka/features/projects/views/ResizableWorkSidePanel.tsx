@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { CHANGES_PANEL_MAX_VIEWPORT_RATIO, CHANGES_PANEL_MIN_WIDTH, clampChangesPanelWidth } from './workPanelSizing';
 import { WorkPanelTabsHostProvider } from './workPanelTabsHostContext';
-import { WorkRightPanelExpandProvider, useWorkRightPanelExpand } from './workRightPanelExpandContext';
+import { useWorkRightPanelExpand, WorkRightPanelExpandProvider } from './workRightPanelExpandContext';
 
 export function ResizableWorkSidePanel({ children, resizeAriaLabel, storageKey }: { children: ReactNode; resizeAriaLabel: string; storageKey: string }) {
   return (
@@ -15,15 +15,7 @@ export function ResizableWorkSidePanel({ children, resizeAriaLabel, storageKey }
   );
 }
 
-function ResizableWorkSidePanelBody({
-  children,
-  resizeAriaLabel,
-  storageKey,
-}: {
-  children: ReactNode;
-  resizeAriaLabel: string;
-  storageKey: string;
-}) {
+function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: { children: ReactNode; resizeAriaLabel: string; storageKey: string }) {
   const expand = useWorkRightPanelExpand();
   const expanded = expand?.expanded ?? false;
   const [preferredWidth, setWidth] = useState(() => readPanelWidth(storageKey));
@@ -45,12 +37,8 @@ function ResizableWorkSidePanelBody({
       document.body.style.setProperty('--lk-right-sidebar-w', `${clampedWidth}px`);
     };
     publish();
-    const layout = panelRef.current?.closest<HTMLElement>('.lk-work-layout');
-    const observer = layout ? new ResizeObserver(publish) : null;
-    if (layout && observer) observer.observe(layout);
     window.addEventListener('resize', publish);
     return () => {
-      observer?.disconnect();
       window.removeEventListener('resize', publish);
       document.body.style.removeProperty('--lk-right-sidebar-w');
     };
@@ -58,11 +46,22 @@ function ResizableWorkSidePanelBody({
 
   useEffect(() => {
     if (!resizing || expanded) return;
+    let frame = 0;
+    let pendingWidth = dragStart.current?.width ?? CHANGES_PANEL_MIN_WIDTH;
+    const publishWidth = () => {
+      frame = 0;
+      if (panelRef.current) panelRef.current.style.width = `${pendingWidth}px`;
+      document.body.style.setProperty('--lk-right-sidebar-w', `${pendingWidth}px`);
+    };
     const handleMove = (event: PointerEvent) => {
       if (!dragStart.current) return;
-      setWidth(clampChangesPanelWidth(dragStart.current.width + dragStart.current.x - event.clientX, window.innerWidth));
+      pendingWidth = clampChangesPanelWidth(dragStart.current.width + dragStart.current.x - event.clientX, window.innerWidth);
+      if (!frame) frame = requestAnimationFrame(publishWidth);
     };
     const handleUp = () => {
+      if (frame) cancelAnimationFrame(frame);
+      publishWidth();
+      setWidth(pendingWidth);
       dragStart.current = null;
       setResizing(false);
       document.body.style.cursor = '';
@@ -70,9 +69,12 @@ function ResizableWorkSidePanelBody({
     };
     document.addEventListener('pointermove', handleMove);
     document.addEventListener('pointerup', handleUp, { once: true });
+    document.addEventListener('pointercancel', handleUp, { once: true });
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       document.removeEventListener('pointermove', handleMove);
       document.removeEventListener('pointerup', handleUp);
+      document.removeEventListener('pointercancel', handleUp);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     };

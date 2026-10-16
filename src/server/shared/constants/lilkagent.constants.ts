@@ -4,4 +4,4 @@ export const LILKAGENT_NAME = 'lilkagent';
 export const LILKAGENT_LEGACY_AGENT_NAMES = ['Assistente Geral', 'Lilka', 'General Assistant'] as const;
 
 export const LILKAGENT_DESCRIPTION =
-  'Primary workspace operator for Lilka in this project. Inspects and changes agents, agencies, steps, tools, skills, models, projects, memories, MCPs, and permissions with source-of-truth checks.';
+  'Primary project assistant: executes work with tools, manages the Lilka workspace when needed, and learns from feedback. Hooks handle memory extraction, titles, compression, and post-session improvement review.';

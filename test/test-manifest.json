@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-10-08T14:06:49.166Z",
-  "totalFiles": 1345,
-  "totalBatches": 1247,
+  "generatedAt": "2026-10-14T22:27:21.269Z",
+  "totalFiles": 1390,
+  "totalBatches": 1292,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -2260,6 +2260,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/electron/resolve-electron-companion-path.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/electron/resolve-electron-companion-path.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/electron/resolve-electron-companion-path.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/electron/trpc-url-resolution.property.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -2281,6 +2293,54 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/electron/vite-config.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/electron/work-browser-bridge.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/electron/work-browser-bridge.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/electron/work-browser-bridge.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/electron/work-browser-session.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/electron/work-browser-session.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/electron/work-browser-session.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/electron/work-browser-snapshot.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/electron/work-browser-snapshot.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/electron/work-browser-snapshot.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/electron/work-browser-webmcp.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/electron/work-browser-webmcp.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/electron/work-browser-webmcp.test.ts"
       ]
     },
     {
@@ -2584,6 +2644,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/chat/ChatComposerPreparation.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/chat/ChatComposerPreparation.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/chat/ChatComposerPreparation.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/chat/context-usage-presentation.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -2761,6 +2833,30 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/chat/diff-selection-model.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/chat/diff-syntax-highlight.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/chat/diff-syntax-highlight.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/chat/diff-syntax-highlight.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/chat/diffSyntaxHighlightBudget.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/chat/diffSyntaxHighlightBudget.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/chat/diffSyntaxHighlightBudget.test.ts"
       ]
     },
     {
@@ -3004,6 +3100,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/chat/projectOpeningConversation.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/chat/projectOpeningConversation.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/chat/projectOpeningConversation.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/chat/projects-search.property.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -3013,6 +3121,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/chat/projects-search.property.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/chat/requestDiffSyntaxHighlight.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/chat/requestDiffSyntaxHighlight.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/chat/requestDiffSyntaxHighlight.test.ts"
       ]
     },
     {
@@ -3085,6 +3205,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/chat/user-msg-authorship.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/chat/useSideChats.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/chat/useSideChats.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/chat/useSideChats.dom.test.tsx"
       ]
     },
     {
@@ -3265,6 +3397,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/code/hooks/useGitStatusDecorations.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/code/monacoModelIdentity.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/code/monacoModelIdentity.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/code/monacoModelIdentity.test.ts"
       ]
     },
     {
@@ -4012,6 +4156,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/projects/agency-task-details.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/agency-task-details.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/agency-task-details.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/projects/agency-task-history-modal-source.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -4021,6 +4177,30 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/projects/agency-task-history-modal-source.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/agency-task-history-portal.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/agency-task-history-portal.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/agency-task-history-portal.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/AgencyTasksPanel.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/AgencyTasksPanel.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/AgencyTasksPanel.dom.test.tsx"
       ]
     },
     {
@@ -4036,6 +4216,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/projects/branch-diff.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/branch-diff.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/branch-diff.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/projects/BrokerReviewWorkspace.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -4045,6 +4237,78 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/projects/BrokerReviewWorkspace.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/browser/WorkBrowserFavoritesDropdown.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/browser/WorkBrowserFavoritesDropdown.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/browser/WorkBrowserFavoritesDropdown.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/browser/workBrowserFavoritesStorage.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/browser/workBrowserFavoritesStorage.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/browser/workBrowserFavoritesStorage.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/browser/WorkBrowserPanel.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/browser/WorkBrowserPanel.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/browser/WorkBrowserPanel.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/browser/workBrowserPartition.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/browser/workBrowserPartition.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/browser/workBrowserPartition.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/browser/workBrowserTabsStorage.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/browser/workBrowserTabsStorage.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/browser/workBrowserTabsStorage.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/browser/workBrowserWebviewNavigation.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/browser/workBrowserWebviewNavigation.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/browser/workBrowserWebviewNavigation.test.ts"
       ]
     },
     {
@@ -4348,6 +4612,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/projects/projectGitWorkspace.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/projectGitWorkspace.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/projectGitWorkspace.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/projects/ProjectsPage.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -4360,6 +4636,30 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/projects/ProjectSwitcherDropdown.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/ProjectSwitcherDropdown.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/ProjectSwitcherDropdown.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/ProjectWorktreeSwitcher.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/ProjectWorktreeSwitcher.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/ProjectWorktreeSwitcher.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/projects/recordingCapture.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -4369,6 +4669,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/projects/recordingCapture.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/ResizableWorkSidePanel.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/ResizableWorkSidePanel.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/ResizableWorkSidePanel.test.tsx"
       ]
     },
     {
@@ -4396,15 +4708,51 @@
       ]
     },
     {
-      "id": "pure:file:test/unit/client/lilka/features/projects/SubagentDialoguePanel.test.tsx",
+      "id": "pure:file:test/unit/client/lilka/features/projects/SubagentActivityView.test.tsx",
       "tier": "pure",
       "mode": "file",
       "paths": [
-        "test/unit/client/lilka/features/projects/SubagentDialoguePanel.test.tsx"
+        "test/unit/client/lilka/features/projects/SubagentActivityView.test.tsx"
       ],
       "concurrency": 8,
       "files": [
-        "test/unit/client/lilka/features/projects/SubagentDialoguePanel.test.tsx"
+        "test/unit/client/lilka/features/projects/SubagentActivityView.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/SubagentTab.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/SubagentTab.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/SubagentTab.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/thread-row-menu.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/thread-row-menu.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/thread-row-menu.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/ThreadAccessPanel.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/ThreadAccessPanel.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/ThreadAccessPanel.dom.test.tsx"
       ]
     },
     {
@@ -4429,6 +4777,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/projects/work-panels.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/workPanelSizing.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/workPanelSizing.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/workPanelSizing.test.ts"
       ]
     },
     {
@@ -5442,6 +5802,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/client/lilka/electron/work-browser-bridge-http.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/client/lilka/electron/work-browser-bridge-http.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/client/lilka/electron/work-browser-bridge-http.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/infrastructure/supervisor-generation-grace.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -5451,6 +5823,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/infrastructure/supervisor-generation-grace.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/a2ui/a2ui-response-stream.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/a2ui/a2ui-response-stream.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/a2ui/a2ui-response-stream.integration.test.ts"
       ]
     },
     {
@@ -6027,18 +6411,6 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/hooks/operational-action-adapters.integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/integration/server/lilka/hooks/rtk-tool-output-transform.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/lilka/hooks/rtk-tool-output-transform.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/lilka/hooks/rtk-tool-output-transform.integration.test.ts"
       ]
     },
     {
@@ -6810,6 +7182,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/skill-migration-transaction.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/skill-migration-transaction.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/skill-migration-transaction.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/skills/skill-learning-package.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7242,6 +7626,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/a2ui/a2ui-message-validation.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/a2ui/a2ui-message-validation.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/a2ui/a2ui-message-validation.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/agencies/outbound/seed/video-editing-agency.seed.utils.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7254,6 +7650,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/agents/agent-lilka-free-default.service.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/agents/agent-lilka-free-default.service.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/agents/agent-lilka-free-default.service.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/bootstrap/lilka-bootstrap.orchestrator.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7263,6 +7671,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/bootstrap/lilka-bootstrap.orchestrator.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/bootstrap/project-system-one-settings.seed.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/bootstrap/project-system-one-settings.seed.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/bootstrap/project-system-one-settings.seed.test.ts"
       ]
     },
     {
@@ -7443,6 +7863,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/memories/native-memory-router.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/messages/free-resource-readiness.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/messages/free-resource-readiness.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/messages/free-resource-readiness.test.ts"
       ]
     },
     {
@@ -8958,6 +9390,30 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/hooks/hook-decision-evaluation.service.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/hooks/hook-decision-evaluation.service.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/hooks/hook-decision-evaluation.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/hooks/hook-decision-metadata.mapper.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/hooks/hook-decision-metadata.mapper.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/hooks/hook-decision-metadata.mapper.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/hooks/hook-draft-preview.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8967,6 +9423,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/hooks/hook-draft-preview.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/hooks/lilkagent-default-hook-conditions.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/hooks/lilkagent-default-hook-conditions.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/hooks/lilkagent-default-hook-conditions.test.ts"
       ]
     },
     {
@@ -10254,6 +10722,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/subagent-message-dispatcher.service.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/subagent-message-dispatcher.service.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/subagent-message-dispatcher.service.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/subagent-tool-availability.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -10575,6 +11055,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/outbound/adapters/agent-execution-dispatch.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/agent-tool-invocation.adapter.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/agent-tool-invocation.adapter.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/agent-tool-invocation.adapter.test.ts"
       ]
     },
     {
@@ -11562,15 +12054,15 @@
       ]
     },
     {
-      "id": "sqlite:file:test/unit/server/lilka/modules/projects/project-rtk-preference.seed.test.ts",
+      "id": "sqlite:file:test/unit/server/lilka/modules/projects/project-router-query-performance.test.ts",
       "tier": "sqlite",
       "mode": "file",
       "paths": [
-        "test/unit/server/lilka/modules/projects/project-rtk-preference.seed.test.ts"
+        "test/unit/server/lilka/modules/projects/project-router-query-performance.test.ts"
       ],
       "concurrency": 2,
       "files": [
-        "test/unit/server/lilka/modules/projects/project-rtk-preference.seed.test.ts"
+        "test/unit/server/lilka/modules/projects/project-router-query-performance.test.ts"
       ]
     },
     {
@@ -13890,6 +14382,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/tools/application/services/work-browser-stream-journal.context.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/tools/application/services/work-browser-stream-journal.context.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/tools/application/services/work-browser-stream-journal.context.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/tools/custom-tool-readiness.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -14130,6 +14634,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/adapters/work-browser-http.adapter.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/tools/outbound/adapters/work-browser-http.adapter.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/tools/outbound/adapters/work-browser-http.adapter.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/lilka-orchestrator.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -14307,6 +14823,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/tools/outbound/tools/system/computer-use/targeted-mac-strategy.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/tools/outbound/tools/system/work-browser/work-browser.tools.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/tools/outbound/tools/system/work-browser/work-browser.tools.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/tools/outbound/tools/system/work-browser/work-browser.tools.test.ts"
       ]
     },
     {
@@ -15027,6 +15555,18 @@
       "files": [
         "test/unit/shared/narrative-text.helper.test.ts",
         "test/unit/shared/presentation-redaction.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:test/unit/shared/a2ui",
+      "tier": "sqlite",
+      "mode": "directory",
+      "paths": [
+        "test/unit/shared/a2ui"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/shared/a2ui/a2ui-stream-extractor.test.ts"
       ]
     },
     {

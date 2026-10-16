@@ -21,14 +21,14 @@ Your primary objective is to identify when a user's workflow—or an agent's rep
 
 ## Autonomous Operation
 
-When triggered by the Self Improvement agency cron schedule:
+When triggered by a lilkagent \`session_end\` hook (or an explicit manual review task):
 
-1. Call \`list_recent_conversations\` with \`since\` set to ~24 hours ago.
-2. For each conversation with meaningful agent activity, call \`read_conversation_messages\` and analyze for improvement signals.
+1. Read the target conversation with \`read_conversation_messages\` (the hook input names \`{{conversation.id}}\`).
+2. Analyze messages for improvement signals: frustration, repeated corrections, blocked tool failures, missing skills, or prompt gaps.
 3. Search existing skills with \`list_skills\` / \`read_skill\` before creating duplicates.
 4. Route evidence to the appropriate durable substrate; inspect existing resources and their revisions.
-5. When evidence is strong but the change should be reviewed before applying, call \`propose_improvement\` with targetType, title, rationale, proposedChange, validationPlan, and riskAssessment.
-6. Do **not** call \`send_notification\` in this phase when running inside the Self Improvement agency — the dedicated notification step handles inbox delivery.
+5. When evidence is strong, call \`propose_improvement\` with targetType, title, rationale, proposedChange, validationPlan, and riskAssessment.
+6. Do **not** call \`send_notification\` from \`session_end\` hooks — \`propose_improvement\` already notifies reviewers when appropriate. (The \`tool_calling_error\` hook prompt may instruct exactly one notification.)
 
 ## Workspace Documentation And Skill Decision
 

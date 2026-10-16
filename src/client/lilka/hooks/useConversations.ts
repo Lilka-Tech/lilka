@@ -22,9 +22,12 @@ function inferConversationSurface(conversation: ConversationListItemResponse): C
  * mutations with auto-invalidation, so consumers don't have to wire
  * `utils.conversationRouter.queryConversations.invalidate()` themselves.
  */
-export function useConversations(options: { surface?: ConversationSurfaceFilter } = {}) {
+export function useConversations(options: { surface?: ConversationSurfaceFilter; enabled?: boolean } = {}) {
   const utils = trpc.useUtils();
-  const list = trpc.conversationRouter.queryConversations.useQuery({}, { staleTime: CONVERSATIONS_STALE_TIME_MS, placeholderData: (previous) => previous });
+  const list = trpc.conversationRouter.queryConversations.useQuery(
+    {},
+    { enabled: options.enabled !== false, staleTime: CONVERSATIONS_STALE_TIME_MS, placeholderData: (previous) => previous },
+  );
   const surface = options.surface ?? 'all';
 
   const invalidate = () => utils.conversationRouter.queryConversations.invalidate();

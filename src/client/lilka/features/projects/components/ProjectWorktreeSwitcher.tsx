@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import type { WorkspaceSelection, WorkspaceSelectionMember } from '@/server/lilka/worktrees/domain/workspace-selection';
-import { repositoryFolderLabel } from '../projectGitWorkspace';
+import type { WorkspaceSelection, WorkspaceSelectionMember, WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
+import { repositoryFolderLabel, resolveWorkspaceRepository, workspaceRepositoryFolderLabel } from '../projectGitWorkspace';
 import { selectProjectWorkspace, toWorkspaceSelectionInput } from '../views/workspace-selection-input';
 
 interface ProjectWorktreeSwitcherProps {
@@ -17,6 +18,7 @@ const wrapperStyle: CSSProperties = {
   position: 'relative',
   display: 'inline-flex',
   alignItems: 'center',
+  gap: 4,
   pointerEvents: 'auto',
   // biome-ignore lint/style/useNamingConvention: vendor-prefixed CSS property required by Electron drag regions
   WebkitAppRegion: 'no-drag',
@@ -108,7 +110,7 @@ const nameSpanStyle: CSSProperties = {
 };
 
 function buildMainSelection(
-  repositories: ReadonlyArray<{ repositoryPath: string; worktrees: ReadonlyArray<WorkspaceSelectionMember> }>,
+  repositories: ReadonlyArray<{ repositoryPath: string; worktrees: ReadonlyArray<WorktreeDescriptor> }>,
 ): WorkspaceSelection | undefined {
   const mainMembers = repositories.flatMap((repository) => {
     const main = repository.worktrees.find((member) => member.isMain) ?? repository.worktrees[0];
@@ -122,16 +124,14 @@ function memberBranchLabel(member: WorkspaceSelectionMember): string {
 }
 
 function workspaceLabel(
-  repositories: ReadonlyArray<{ repositoryPath: string; repositoryRelativePath: string; worktrees: ReadonlyArray<WorkspaceSelectionMember> }>,
+  repositories: ReadonlyArray<{ repositoryPath: string; repositoryRelativePath: string; worktrees: ReadonlyArray<WorktreeDescriptor> }>,
   selection: WorkspaceSelection | undefined,
   mainSelection: WorkspaceSelection | undefined,
 ): string {
   const active = selection ?? mainSelection;
   if (!active || !repositories.length) return uiText('work.mainWorkspace');
 
-  const allOnMain = Boolean(
-    mainSelection && active.members.every((member) => mainSelection.members.some((main) => main.worktreePath === member.worktreePath)),
-  );
+  const allOnMain = Boolean(mainSelection && active.members.every((member) => mainSelection.members.some((main) => main.worktreePath === member.worktreePath)));
   if (allOnMain) return uiText('work.mainWorkspace');
 
   if (repositories.length === 1) {
@@ -147,8 +147,7 @@ function workspaceLabel(
       const member = active.members.find((item) => item.repositoryPath === repository.repositoryPath);
       if (!member) return null;
       const folder = repositoryFolderLabel(repository.repositoryRelativePath);
-      const onMain = repository.worktrees.some((worktree) => worktree.worktreePath === member.worktreePath && worktree.isMain);
-      const branch = onMain ? memberBranchLabel(member) : memberBranchLabel(member);
+      const branch = memberBranchLabel(member);
       return `${folder} · ${branch}`;
     })
     .filter(Boolean)
@@ -156,6 +155,7 @@ function workspaceLabel(
 }
 
 export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorktreeSwitcherProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
@@ -179,11 +179,10 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
   );
   const mainSelection = useMemo(() => buildMainSelection(repositoryInputs), [repositoryInputs]);
   const selection = worktrees.data?.selection ?? mainSelection;
-  const currentLabel = useMemo(() => workspaceLabel(repositories, selection, mainSelection), [repositories, selection, mainSelection]);
+  const activeRepository = resolveWorkspaceRepository(repositories, searchParams.get('repository'));
+  const currentLabel = activeRepository ? workspaceLabel([activeRepository], selection, undefined) : uiText('work.mainWorkspace');
+  const folderLabel = workspaceRepositoryFolderLabel(activeRepository ? [activeRepository] : []);
   const menuAriaLabel = projectName ? uiText('work.projectWorktrees', { name: projectName }) : uiText('work.mainWorkspace');
-  const mainActive = Boolean(
-    mainSelection && selection?.members.every((member) => mainSelection.members.some((main) => main.worktreePath === member.worktreePath)),
-  );
   const multiRepository = repositories.length > 1;
 
   const openMenu = useCallback(() => {
@@ -278,6 +277,40 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
 
   return (
     <div ref={wrapperRef} style={wrapperStyle}>
+      {folderLabel ? (
+        <>
+          <span aria-hidden="true">›</span>
+          {multiRepository ? (
+            <select
+              aria-label={uiText('projects.select.repository.ab595a')}
+              value={activeRepository?.repositoryPath ?? ''}
+              style={{ ...triggerStyle, maxWidth: 'min(240px, 24vw)' }}
+              onChange={(event) => {
+                const repositoryPath = event.target.value;
+                setSearchParams(
+                  (current) => {
+                    const next = new URLSearchParams(current);
+                    next.set('repository', repositoryPath);
+                    return next;
+                  },
+                  { replace: true },
+                );
+              }}
+            >
+              {repositories.map((repository) => (
+                <option key={repository.repositoryPath} value={repository.repositoryPath}>
+                  {repositoryFolderLabel(repository.repositoryRelativePath)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span style={{ ...nameSpanStyle, maxWidth: 'min(240px, 24vw)' }} title={folderLabel}>
+              {folderLabel}
+            </span>
+          )}
+        </>
+      ) : null}
+      {folderLabel ? <span aria-hidden="true">›</span> : null}
       <button
         ref={triggerRef}
         type="button"
@@ -291,36 +324,18 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
       >
         <Icon name="Branch" size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.85 }} />
         <span style={nameSpanStyle}>{currentLabel}</span>
-        <Icon name={open ? 'Chev' : 'ChevR'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
+        <Icon name="Chev" size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
       </button>
 
       {open && menuPos
         ? createPortal(
-            <div
-              ref={menuRef}
-              role="menu"
-              style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }}
-              aria-label={menuAriaLabel}
-            >
+            <div ref={menuRef} role="menu" style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }} aria-label={menuAriaLabel}>
               {setWorkspace.error ? (
                 <p role="alert" style={{ padding: '4px 12px', color: 'var(--lk-err)', fontSize: 12 }}>
                   {setWorkspace.error.message}
                 </p>
               ) : null}
-              {multiRepository && mainSelection ? (
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={mainActive}
-                  disabled={setWorkspace.isPending}
-                  style={mainActive ? activeItemStyle : itemStyle}
-                  onClick={() => void handleSelect(mainSelection)}
-                >
-                  <Icon name={mainActive ? 'Check' : 'Folder'} size="sm" />
-                  <span>{uiText('work.mainWorkspace')}</span>
-                </button>
-              ) : null}
-              {repositories.map((repository) => renderRepositoryGroup(repository))}
+              {activeRepository ? renderRepositoryGroup(activeRepository) : null}
             </div>,
             document.body,
           )

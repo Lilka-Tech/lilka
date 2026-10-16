@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ProjectSystemOneSettingsSchema } from '@/server/shared/hooks/project-system-one-settings.schema';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
@@ -22,6 +23,17 @@ export const UpdateProjectSchema = z.object({
   localFolderPath: z.string().nullable().optional(),
   harnessRepositoryPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
+  systemOneSettings: ProjectSystemOneSettingsSchema.optional(),
+});
+
+export const TestProjectSystemOneConnectionSchema = z.object({
+  projectId: z.uuid(),
+  settings: ProjectSystemOneSettingsSchema.optional(),
+});
+
+export const ProjectSystemOneConnectionResultSchema = z.object({
+  ok: z.boolean(),
+  message: z.string().optional(),
 });
 
 export const LinkAgencySchema = z.object({
@@ -77,6 +89,7 @@ export const ProjectListItemResponseSchema = z.object({
     .nullable()
     .optional(),
   recordingsTtlDays: z.number().int().nullable().optional(),
+  systemOneSettings: ProjectSystemOneSettingsSchema.nullable().optional(),
   /** Null for local-only projects. Remote projects retain their authoritative owner. */
   ownerId: z.string().nullable(),
   remoteId: z.string().nullable(),

@@ -84,11 +84,20 @@ export function AgencyConversationExecutionPanel({
     agencyName: kanbanAgencyName,
   } = useAgencyKanban(agencyId, {
     subscribeToVisibleTasks: true,
+    projectId,
   });
   const resolvedAgencyName = agencyName ?? kanbanAgencyName ?? uiText('components.agency.0a20ba');
 
   const activeTask = useMemo(() => {
-    return resolveLinkedTaskForConversation({ linkedTaskId, title: conversationTitle, createdAt: conversationCreatedAt }, tasks, resolvedAgencyName);
+    return resolveLinkedTaskForConversation(
+      {
+        linkedTaskId,
+        title: conversationTitle,
+        createdAt: conversationCreatedAt,
+      },
+      tasks,
+      resolvedAgencyName,
+    );
   }, [conversationCreatedAt, conversationTitle, linkedTaskId, resolvedAgencyName, tasks]);
 
   const resolvedTaskId = activeTask?.id ?? linkedTaskId ?? null;
@@ -114,10 +123,12 @@ export function AgencyConversationExecutionPanel({
     subscribe: Boolean(resolvedTaskId) && !isCloudTask,
     executionVenue: queryTask?.executionVenue,
   });
-  const hydratedTask = timelineTask ?? queryTask;
+  const hydratedTask = timelineTask?.id === resolvedTaskId ? timelineTask : queryTask;
   const taskStatus = hydratedTask ? mapTaskStatus(hydratedTask.status) : null;
 
-  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
+  const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, {
+    staleTime: 30_000,
+  });
   const agentMap = useMemo(() => {
     const map = new Map<string, { id: string; name: string }>();
     for (const agent of agentsQuery.data ?? []) {
@@ -142,8 +153,22 @@ export function AgencyConversationExecutionPanel({
     return sortStepExecutions(enrichStepRecordsWithMessages(raw, messages as Parameters<typeof enrichStepRecordsWithMessages>[1]));
   }, [hydratedTask?.stepExecutions, timelineQuery.data]);
 
+  if (taskQuery.error) {
+    return <ExecutionPlaceholder text={taskQuery.error.message} error onRetry={() => void taskQuery.refetch()} />;
+  }
+  if (resolvedTaskId && taskQuery.data === null && !taskQuery.isLoading) {
+    return <ExecutionPlaceholder text={uiText('chat.could.not.load.this.task.try.reloading.the.page.e8cbc0')} onRetry={() => void taskQuery.refetch()} />;
+  }
   if ((isLoading || isTaskLoading) && !hydratedTask?.input && !hydratedTask?.stepExecutions?.length) {
     return <ExecutionPlaceholder text={uiText('chat.loading.agency.execution.97b2b7')} />;
+  }
+
+  if (projectId && hydratedTask && hydratedTask.projectId !== projectId) {
+    return <ExecutionPlaceholder text={uiText('work.taskOutsideProject')} error />;
+  }
+
+  if (hydratedTask && hydratedTask.agencyId !== agencyId) {
+    return <ExecutionPlaceholder text={uiText('chat.could.not.load.this.task.try.reloading.the.page.e8cbc0')} error />;
   }
 
   if (!hydratedTask || !resolvedTaskId) {
@@ -165,18 +190,50 @@ export function AgencyConversationExecutionPanel({
     <section style={panelRootStyle} aria-live="polite" aria-label={uiText('chat.agency.task.execution.0bfd31')}>
       {!hideHeader && (
         <div style={panelHeaderStyle}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--lk-fg)', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
+              <div
+                style={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: 'var(--lk-fg)',
+                  lineHeight: 1.35,
+                  overflowWrap: 'anywhere',
+                }}
+              >
                 {displayTaskLabel(hydratedTask, resolvedAgencyName, conversationTitle)}
               </div>
-              <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
+              <div
+                style={{
+                  marginTop: 4,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  fontSize: 10.5,
+                  color: 'var(--lk-fg-3)',
+                }}
+              >
                 <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
                 <span>{toStartedLabel(hydratedTask.createdAt)}</span>
                 {taskStatus && <StatusChip status={taskStatus} />}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div
+              style={{
+                display: 'flex',
+                gap: 6,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+              }}
+            >
               {projectId && !hideKanbanLink && (
                 <Button variant="ghost" size="sm" leftIcon={<Icon name="Grid" size="sm" />} onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}>
                   {uiText('components.view.in.kanban.f5c5bc')}
@@ -226,16 +283,55 @@ export function AgencyConversationExecutionPanel({
       )}
 
       <div style={panelBodyStyle}>
-        {isCloudTask && (
+        {hideHeader && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+              fontSize: 11,
+              color: 'var(--lk-fg-3)',
+            }}
+          >
+            {taskStatus && <StatusChip status={taskStatus} />}
+            <span>{toStartedLabel(hydratedTask.createdAt)}</span>
+            <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
+          </div>
+        )}
+        {hideHeader && resolvedErrorMessage && (
+          <div role="alert" style={alertStyle}>
+            {resolvedErrorMessage}
+          </div>
+        )}
+        {(isCloudTask || hideHeader) && (
           <div style={{ display: 'grid', gap: 14 }}>
             <div>
-              <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>
+              <div
+                style={{
+                  fontSize: 10.5,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0,
+                  color: 'var(--lk-fg-4)',
+                  fontWeight: 600,
+                  marginBottom: 6,
+                }}
+              >
                 Input
               </div>
               <div style={codeBlockStyle}>{hydratedTask.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
             </div>
             <div>
-              <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: 0, color: 'var(--lk-fg-4)', fontWeight: 600, marginBottom: 6 }}>
+              <div
+                style={{
+                  fontSize: 10.5,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0,
+                  color: 'var(--lk-fg-4)',
+                  fontWeight: 600,
+                  marginBottom: 6,
+                }}
+              >
                 Output
               </div>
               <div style={codeBlockStyle}>{hydratedTask.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
@@ -243,6 +339,7 @@ export function AgencyConversationExecutionPanel({
           </div>
         )}
         <TaskExecutionHistory
+          initialTab={hideHeader ? 'actions' : undefined}
           records={historyRecords}
           messages={timelineMessages}
           historyError={timelineQuery.error?.message}
@@ -254,7 +351,10 @@ export function AgencyConversationExecutionPanel({
             isCloudTask ? undefined : (
               <LiveProgress
                 lines={liveProgressLines}
-                records={historyRecords.map((record) => ({ stepName: record.stepName, parentStepId: record.parentStepId }))}
+                records={historyRecords.map((record) => ({
+                  stepName: record.stepName,
+                  parentStepId: record.parentStepId,
+                }))}
                 status={hydratedTask.status}
               />
             )
@@ -300,7 +400,7 @@ const alertStyle: CSSProperties = {
   overflowWrap: 'anywhere',
 };
 
-function ExecutionPlaceholder({ text }: { text: string }) {
+function ExecutionPlaceholder({ text, error = false, onRetry }: { text: string; error?: boolean; onRetry?: () => void }) {
   return (
     <div
       style={{
@@ -324,7 +424,12 @@ function ExecutionPlaceholder({ text }: { text: string }) {
           maxWidth: 420,
         }}
       >
-        {text}
+        <p role={error ? 'alert' : 'status'}>{text}</p>
+        {onRetry && (
+          <Button variant="ghost" size="sm" onClick={onRetry}>
+            {uiText('work.retryTaskDetails')}
+          </Button>
+        )}
       </div>
     </div>
   );

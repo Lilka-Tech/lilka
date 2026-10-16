@@ -68,6 +68,11 @@ function initPreload() {
       ipcRenderer.on('work-browser-agent-focus-tab', handler);
       return () => ipcRenderer.removeListener('work-browser-agent-focus-tab', handler);
     },
+    onWorkBrowserAgentActivity: (listener: (payload: { projectId: string; command: string; tabId?: string }) => void) => {
+      const handler = (_event: IpcRendererEvent, payload: { projectId: string; command: string; tabId?: string }) => listener(payload);
+      ipcRenderer.on('work-browser-agent-activity', handler);
+      return () => ipcRenderer.removeListener('work-browser-agent-activity', handler);
+    },
     captureWebview: (webContentsId: number) => ipcRenderer.invoke('capture-webview', webContentsId),
     getAutoUpdateState: () => ipcRenderer.invoke('get-auto-update-state'),
     onAutoUpdateState: (listener: (state: AutoUpdateState) => void) => {

@@ -5,7 +5,6 @@ import {
   MEMORY_EXTRACTION_AGENCY_NAME,
   MEMORY_NOTIFICATION_STEP_DESCRIPTION,
   NOTIFICATION_STEP_NAME,
-  SELF_IMPROVEMENT_AGENCY_ID,
   SELF_IMPROVEMENT_AGENCY_NAME,
   SELF_IMPROVEMENT_NOTIFICATION_STEP_DESCRIPTION,
   SystemAgenciesSeed,
@@ -43,8 +42,7 @@ function createSystemSeed(options: { agencies?: any[]; triggers?: any[]; memoryS
     {
       execute: async () => [
         { id: 'memory-agent', name: 'Operational Memory Curator', type: AgentType.SYSTEM },
-        { id: 'investigative-memory-agent', name: 'Investigative Memory Archivist', type: AgentType.SYSTEM },
-        { id: 'improvement-agent', name: 'Improvement Manager', type: AgentType.SYSTEM },
+        { id: 'chronicle-agent', name: 'Chronicle Curator', type: AgentType.SYSTEM },
       ],
     } as never,
     { execute: createTrigger } as never,
@@ -133,7 +131,7 @@ describe('SystemAgenciesSeed project isolation', () => {
 
     expect(createAgency).toHaveBeenCalledTimes(2);
     expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ id: MEMORY_EXTRACTION_AGENCY_ID, projectId: DEFAULT_PROJECT_ID }));
-    expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ id: SELF_IMPROVEMENT_AGENCY_ID, projectId: DEFAULT_PROJECT_ID }));
+    expect(createAgency).toHaveBeenCalledWith(expect.objectContaining({ name: 'Chronicle Curation', projectId: DEFAULT_PROJECT_ID }));
   });
 
   it('removes the legacy seeded memory cron even when it is paused', async () => {

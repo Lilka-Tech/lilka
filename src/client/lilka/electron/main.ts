@@ -20,7 +20,9 @@ import {
   unregisterWorkBrowserTab,
   updateWorkBrowserTabMeta,
 } from './work-browser-tab-registry';
-import { createWorkBrowserHost, startWorkBrowserBridge } from './work-browser-bridge';
+import { createWorkBrowserHost, setWorkBrowserCommandLogger, startWorkBrowserBridge } from './work-browser-bridge';
+import { rememberWorkBrowserSession, workBrowserContentsPartition } from './work-browser-session';
+import { applyWorkBrowserWebMcpToGuest, registerWorkBrowserWebMcpCommandLine } from './work-browser-webmcp';
 
 const MAIN_PRELOAD_PATH = resolveElectronCompanionScript('preload.js');
 const OVERLAY_PRELOAD_PATH = resolveElectronCompanionScript('overlay-preload.js');
@@ -51,6 +53,8 @@ const performanceSmokeCdpPort = process.env.LILKA_PERFORMANCE_SMOKE_CDP_PORT;
 if (performanceSmokeCdpPort && /^\d{2,5}$/.test(performanceSmokeCdpPort)) {
   app.commandLine.appendSwitch('remote-debugging-port', performanceSmokeCdpPort);
 }
+
+registerWorkBrowserWebMcpCommandLine();
 
 export interface DesktopSourceInfo {
   id: string;
@@ -94,12 +98,13 @@ function normalizeBrowserPartition(partition: unknown): string {
 }
 
 function configureWebviewContents(contents: WebContents): void {
-  const workBrowserGuest = isWorkBrowserPartition(contents.session?.partition ?? '');
+  const workBrowserGuest = isWorkBrowserPartition(workBrowserContentsPartition(contents));
+  if (workBrowserGuest) applyWorkBrowserWebMcpToGuest(contents);
 
   contents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
       if (workBrowserGuest) {
-        const projectId = extractWorkBrowserProjectId(contents.session?.partition ?? '');
+        const projectId = extractWorkBrowserProjectId(workBrowserContentsPartition(contents));
         const host = contents.hostWebContents;
         if (projectId && host && !host.isDestroyed()) {
           host.send('work-browser-open-url', { projectId, url, openInNewTab: true });
@@ -177,6 +182,13 @@ function createWindow(): BrowserWindow {
     win.webContents.openDevTools({ mode: 'detach' });
   }
 
+  win.webContents.on('will-attach-webview', (_event, preferences, params) => {
+    const partition = preferences.partition ?? params.partition ?? '';
+    if (isWorkBrowserPartition(partition)) {
+      rememberWorkBrowserSession(session.fromPartition(partition), partition);
+    }
+  });
+
   win.webContents.on('did-attach-webview', (_event, webContents) => {
     configureWebviewContents(webContents);
   });
@@ -211,6 +223,7 @@ function createWindow(): BrowserWindow {
  */
 async function setupWorkBrowserBridge(): Promise<void> {
   try {
+    setWorkBrowserCommandLogger((message, details) => appendMainLog(message, details));
     const host = createWorkBrowserHost(() => BrowserWindow.getAllWindows());
     const bridge = await startWorkBrowserBridge(host);
     mkdirSync(desktopDataDirectory, { recursive: true });

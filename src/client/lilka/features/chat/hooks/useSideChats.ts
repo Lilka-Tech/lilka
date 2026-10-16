@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
 import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
@@ -27,6 +27,7 @@ export interface UseSideChatsResult {
   /** Closes a tab (does not delete the underlying conversation). */
   closeTab: (childId: string) => void;
   isCreating: boolean;
+  error: { message: string } | null;
 }
 
 /**
@@ -46,72 +47,101 @@ export function useSideChats(parentConversationId: string | null): UseSideChatsR
 
   const children = useMemo(() => (query.data ?? []) as unknown as ClientSideChatItem[], [query.data]);
 
-  const [openTabIds, setOpenTabIds] = useState<string[]>([]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [tabs, setTabs] = useState<{ parentId: string | null; ids: string[]; active: string | null; ready: boolean }>({
+    parentId: null,
+    ids: [],
+    active: null,
+    ready: false,
+  });
+  const [creationError, setCreationError] = useState<{ parentId: string; error: Error } | null>(null);
+  const parentRef = useRef(parentConversationId);
+  parentRef.current = parentConversationId;
+  const inFlight = useRef(new Map<string, Promise<string | null>>());
+  const newlyCreated = useRef(new Map<string, Set<string>>());
+  const scoped = tabs.parentId === parentConversationId;
+  const openTabIds = scoped ? tabs.ids : [];
+  const activeTabId = scoped ? tabs.active : null;
 
   const persistTabs = useCallback((parentId: string, ids: string[]) => {
     const stored = readStoredSideChatTabs();
     writeStoredSideChatTabs({ ...stored, [parentId]: ids });
   }, []);
 
-  // Restore persisted open tabs for this parent, intersected with children that
-  // still exist. Runs when the parent changes or the children list resolves.
   useEffect(() => {
     if (!parentConversationId) {
-      setOpenTabIds([]);
-      setActiveTabId(null);
+      setTabs({ parentId: null, ids: [], active: null, ready: true });
       return;
     }
-    // While the side-children query is still loading, keep the current tab set.
-    // Resetting to [] here would briefly wipe tabs and hide them from the target
-    // picker before the list resolves.
     if (query.isLoading && children.length === 0) return;
-
-    const existingIds = new Set<string>(children.map((child) => String(child.id)));
+    const existingIds = new Set(children.map((child) => String(child.id)));
+    const fresh = newlyCreated.current.get(parentConversationId);
     const stored = readStoredSideChatTabs()[parentConversationId] ?? [];
-    const restored = stored.filter((id) => existingIds.has(id));
-    setOpenTabIds((current) => {
-      // Keep in-session tabs that were just opened/created but are not yet present
-      // in the children query (create invalidates asynchronously).
-      const inFlight = current.filter((id) => !existingIds.has(id));
-      return [...new Set([...restored, ...inFlight])];
+    setTabs((current) => {
+      const sameParent = current.parentId === parentConversationId;
+      const ids = [...new Set([...stored, ...(sameParent ? current.ids : [])])].filter((id) => existingIds.has(id) || fresh?.has(id));
+      return {
+        parentId: parentConversationId,
+        ids,
+        active: sameParent && current.active && ids.includes(current.active) ? current.active : (ids[0] ?? null),
+        ready: true,
+      };
     });
-    setActiveTabId((current) => {
-      if (current && (restored.includes(current) || !existingIds.has(current))) return current;
-      return restored[0] ?? null;
-    });
+    if (fresh) for (const id of existingIds) fresh.delete(id);
   }, [parentConversationId, children, query.isLoading]);
 
   const createMutation = trpc.conversationRouter.createSideChat.useMutation();
 
-  const createSideChat = useCallback(async (): Promise<string | null> => {
-    if (!parentConversationId) return null;
-    const created = await createMutation.mutateAsync({ parentConversationId: parentConversationId as UUID });
-    const childId = created.id;
-    // Prime the per-conversation cache so the pane mounts instantly (no extra
-    // round-trip): the user should be able to start typing immediately.
-    utils.conversationRouter.queryConversationById.setData({ id: childId as UUID }, created);
-    setOpenTabIds((prev) => {
-      const next = prev.includes(childId) ? prev : [...prev, childId];
-      persistTabs(parentConversationId, next);
-      return next;
-    });
-    setActiveTabId(childId);
-    // Refresh the side-children list in the background; the tab is already open.
-    void utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: parentConversationId as UUID });
-    if (created.projectId) projectSyncOrchestrator.markDirtyAndSchedule(created.projectId);
-    return childId;
+  const createSideChat = useCallback((): Promise<string | null> => {
+    if (!parentConversationId) return Promise.resolve(null);
+    const existing = inFlight.current.get(parentConversationId);
+    if (existing) return existing;
+    const parentId = parentConversationId;
+    setCreationError(null);
+    const request = createMutation
+      .mutateAsync({ parentConversationId: parentId as UUID })
+      .then((created) => {
+        const childId = created.id;
+        utils.conversationRouter.queryConversationById.setData({ id: childId as UUID }, created);
+        utils.conversationRouter.querySideChildren.setData({ parentConversationId: parentId as UUID }, (previous) =>
+          previous?.some((child) => child.id === childId) ? previous : [...(previous ?? []), created],
+        );
+        const fresh = newlyCreated.current.get(parentId) ?? new Set<string>();
+        fresh.add(childId);
+        newlyCreated.current.set(parentId, fresh);
+        const stored = readStoredSideChatTabs()[parentId] ?? [];
+        persistTabs(parentId, [...new Set([...stored, childId])]);
+        // A slow response from A must not open A's child inside parent B.
+        if (parentRef.current === parentId)
+          setTabs((current) => ({
+            parentId,
+            ids: [...new Set([...(current.parentId === parentId ? current.ids : []), childId])],
+            active: childId,
+            ready: true,
+          }));
+        void utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: parentId as UUID });
+        if (created.projectId) projectSyncOrchestrator.markDirtyAndSchedule(created.projectId);
+        return childId;
+      })
+      .catch((cause) => {
+        const error = cause instanceof Error ? cause : new Error(String(cause));
+        if (parentRef.current === parentId) setCreationError({ parentId, error });
+        throw error;
+      })
+      .finally(() => {
+        inFlight.current.delete(parentId);
+      });
+    inFlight.current.set(parentId, request);
+    return request;
   }, [parentConversationId, createMutation, persistTabs, utils]);
 
   const openTab = useCallback(
     (childId: string) => {
       if (!parentConversationId) return;
-      setOpenTabIds((prev) => {
-        const next = prev.includes(childId) ? prev : [...prev, childId];
-        persistTabs(parentConversationId, next);
-        return next;
+      setTabs((current) => {
+        const ids = [...new Set([...(current.parentId === parentConversationId ? current.ids : []), childId])];
+        persistTabs(parentConversationId, ids);
+        return { parentId: parentConversationId, ids, active: childId, ready: true };
       });
-      setActiveTabId(childId);
     },
     [parentConversationId, persistTabs],
   );
@@ -119,11 +149,11 @@ export function useSideChats(parentConversationId: string | null): UseSideChatsR
   const closeTab = useCallback(
     (childId: string) => {
       if (!parentConversationId) return;
-      setOpenTabIds((prev) => {
-        const next = prev.filter((id) => id !== childId);
-        persistTabs(parentConversationId, next);
-        setActiveTabId((current) => (current === childId ? (next.at(-1) ?? null) : current));
-        return next;
+      setTabs((current) => {
+        if (current.parentId !== parentConversationId) return current;
+        const ids = current.ids.filter((id) => id !== childId);
+        persistTabs(parentConversationId, ids);
+        return { ...current, ids, active: current.active === childId ? (ids.at(-1) ?? null) : current.active };
       });
     },
     [parentConversationId, persistTabs],
@@ -133,10 +163,11 @@ export function useSideChats(parentConversationId: string | null): UseSideChatsR
     children,
     openTabIds,
     activeTabId,
-    isLoading: query.isLoading,
+    isLoading: query.isLoading || !scoped || !tabs.ready,
     createSideChat,
     openTab,
     closeTab,
-    isCreating: createMutation.isPending,
+    isCreating: Boolean(parentConversationId && inFlight.current.has(parentConversationId)),
+    error: creationError?.parentId === parentConversationId ? creationError.error : (query.error ?? null),
   };
 }

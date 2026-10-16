@@ -74,6 +74,34 @@ describe('DiscoveryToolSetBuilder', () => {
     expect(discoveryService.execute).toHaveBeenCalledWith('calculate', { expression: '1+1' }, ['calculate'], undefined, [], expect.anything());
   });
 
+  it('execute_tool.execute recovers sibling-flattened args when the model omits the args envelope', async () => {
+    // Some models emit { name, path } instead of { name, args: { path } }. The inner
+    // tool must still receive { path } rather than an empty object (which would fail
+    // schema validation with "must have required property path").
+    const { builder, discoveryService } = buildBuilder();
+    const tools = (await builder.build(['dir_list'], [])) as any;
+
+    await tools.execute_tool.execute({ name: 'dir_list', path: '/Users/caleul/Documents/Work/Projects/lilka' });
+
+    expect(discoveryService.execute).toHaveBeenCalledWith(
+      'dir_list',
+      { path: '/Users/caleul/Documents/Work/Projects/lilka' },
+      ['dir_list'],
+      undefined,
+      [],
+      expect.anything(),
+    );
+  });
+
+  it('execute_mcp.execute recovers sibling-flattened args when the model omits the args envelope', async () => {
+    const { builder, discoveryService } = buildBuilder();
+    const tools = (await builder.build([], ['brave'])) as any;
+
+    await tools.execute_mcp.execute({ name: 'brave.search', query: 'lilka' });
+
+    expect(discoveryService.executeMcp).toHaveBeenCalledWith('brave.search', { query: 'lilka' }, ['brave'], undefined);
+  });
+
   it('execute_tool.execute runs in the background and returns a processId when blocking is false', async () => {
     const { builder, registry } = buildBuilder();
     const tools = (await builder.build(['file_read'], [], { toolExecutionMode: ToolExecutionMode.ASYNC })) as any;

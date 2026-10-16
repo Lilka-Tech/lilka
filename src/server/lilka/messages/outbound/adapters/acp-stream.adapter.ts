@@ -13,6 +13,7 @@ import { DataSource } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { GenerationRunHookDiagnosticsService } from '@/server/lilka/messages/domain/services/generation-run-hook-diagnostics.service';
 import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
@@ -2170,6 +2171,10 @@ export class AcpStreamAdapter {
     const initialToolNames = resolveTools ? Object.keys(await resolveTools()) : undefined;
     if (initialToolNames ? initialToolNames.length === 0 : availableCount === 0) return null;
 
+    const runDiagnostics = this.moduleRef?.get(GenerationRunHookDiagnosticsService, { strict: false });
+    const onToolError =
+      generationRunId && runDiagnostics ? () => runDiagnostics.recordToolError(generationRunId) : undefined;
+
     return new AcpWorkspaceBridge(
       permittedToolNames,
       this.workspaceDispatcher,
@@ -2191,6 +2196,7 @@ export class AcpStreamAdapter {
       agent.id,
       generationRunId,
       this.moduleRef?.get(ScopedLifecycleSink, { strict: false }),
+      onToolError,
       {
         workspaceRoot,
         objective,

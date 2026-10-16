@@ -55,6 +55,14 @@ export class ConversationEntity {
   @Column({ type: 'varchar', nullable: true })
   parentConversationId?: UUID | null;
 
+  /** For a subagent (child conversation): whether it was created with access to
+   * the parent's message history. When true, the parent transcript at creation
+   * time is injected as hidden `sessionContext`; when false, only a minimal
+   * framing note is injected. Fixed at creation; never toggled afterwards.
+   * Defaults to true to preserve the legacy side-chat behavior. */
+  @Column({ type: 'boolean', default: true })
+  parentHistoryAccess!: boolean;
+
   @Column({ type: 'text', nullable: true })
   baselineSha?: string | null;
 

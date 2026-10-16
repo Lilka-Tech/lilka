@@ -92,6 +92,11 @@ export abstract class AiContract {
       >;
     };
     conversationId?: string;
+    /**
+     * The parent conversation id when THIS conversation is a persisted subagent (child). Enables the
+     * child-side `ask_parent` tool for the child's own turn so it can ask its parent conversation.
+     */
+    parentConversationId?: string | null;
     agentId?: string;
     abortSignal?: AbortSignal;
     generationRunId?: string;

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { resolveAcpToolStrategy } from '@/server/lilka/messages/outbound/adapters/resolve-acp-tool-strategy';
 import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
@@ -22,7 +22,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 const SKILL_ACCESS_NAMES = new Set(['search_skills', 'read_skill', 'execute_skill_script']);
 const DISCOVERY_PROXY_NAMES = new Set(['search_tools', 'execute_tool', 'find_mcp', 'execute_mcp']);
 const BACKGROUND_NAMES = new Set(['check_process', 'await_process']);
-const SUBAGENT_NAMES = new Set(['spawn_subagent', 'spawn_subagent_team', 'submit_result']);
+const SUBAGENT_NAMES = new Set(['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'message_subagent']);
 const SENSITIVE_KEY = /(token|secret|authorization|cookie|password|api[-_]?key|env|header)/i;
 
 @Injectable()
@@ -79,8 +79,7 @@ export class CapabilityCatalogService {
       const subagent = SUBAGENT_NAMES.has(definition.name);
       const selectable = isToolPermissionSelectable(Boolean(entity), definition);
       const selected = Boolean(entity && selectedToolIds.has(entity.id));
-      const discoveryEffective =
-        discovery && this.discoveryProxyEffective(definition.name, selectedToolIds.size, selectedSkills.length, selectedMcps.length);
+      const discoveryEffective = discovery && this.discoveryProxyEffective(definition.name, selectedToolIds.size, selectedSkills.length, selectedMcps.length);
       const effective = background
         ? agent.toolExecutionMode === ToolExecutionMode.ASYNC
         : skill
@@ -112,8 +111,26 @@ export class CapabilityCatalogService {
         automatic: !selectable,
         availability: effective ? 'available' : discovery || skill || background || subagent ? 'conditional' : selected ? 'conditional' : 'available',
         effective,
-        reasonCode: this.reasonCode({ selected, selectable, effective, instruction, discovery, skill, background, isAcp }),
-        reason: this.reason({ selected, selectable, effective, instruction, discovery, skill, background, isAcp }),
+        reasonCode: this.reasonCode({
+          selected,
+          selectable,
+          effective,
+          instruction,
+          discovery,
+          skill,
+          background,
+          isAcp,
+        }),
+        reason: this.reason({
+          selected,
+          selectable,
+          effective,
+          instruction,
+          discovery,
+          skill,
+          background,
+          isAcp,
+        }),
         permission: selectable && entity ? { kind: 'tool', id: entity.id } : undefined,
         protocolEffect: isAcp ? this.protocolEffect(definition, agent) : 'native-tool',
       });
@@ -160,18 +177,18 @@ export class CapabilityCatalogService {
           name: tool.group?.name ?? 'Ferramentas do projeto',
         },
         origin: 'project-tool',
-        owner: { type: 'project', id: tool.projectId ?? undefined, name: 'Projeto atual' },
+        owner: {
+          type: 'project',
+          id: tool.projectId ?? undefined,
+          name: 'Projeto atual',
+        },
         scopes: ['agent', 'project-workspace'],
         selectable,
         selected,
         automatic: false,
         availability: selectable ? (effective ? 'available' : 'conditional') : 'unavailable',
         effective,
-        reasonCode: selectable
-          ? selected
-            ? 'PROXY_AUTHORIZED'
-            : 'NOT_SELECTED'
-          : (readiness?.reasonCode ?? 'PROJECT_TOOL_NOT_READY'),
+        reasonCode: selectable ? (selected ? 'PROXY_AUTHORIZED' : 'NOT_SELECTED') : (readiness?.reasonCode ?? 'PROJECT_TOOL_NOT_READY'),
         reason: selectable
           ? selected
             ? `Linked in this project · v${tool.version ?? 'unversioned'} · ${tool.status}; authorized through execute_tool.`
@@ -179,7 +196,11 @@ export class CapabilityCatalogService {
           : (readiness?.reason ?? `Cannot be linked: status ${tool.status}; review the executor, runtime and revision approval.`),
         permission: { kind: 'tool', id: tool.id },
         protocolEffect: customTransport,
-        revision: { version: tool.version, digest: tool.digest, status: readiness?.status ?? tool.status },
+        revision: {
+          version: tool.version,
+          digest: tool.digest,
+          status: readiness?.status ?? tool.status,
+        },
       });
     }
 
@@ -222,9 +243,12 @@ export class CapabilityCatalogService {
    */
   private async appendAdvisorItems(result: CapabilityCatalogItem[], agent: AgentEntity, activeProjectId: string | undefined): Promise<void> {
     if (!activeProjectId) return;
-    const candidates = (await this.agents.find({ where: { scopeProjectId: activeProjectId as UUID }, relations: ['model'] })).filter(
-      (candidate) => candidate.id !== agent.id,
-    );
+    const candidates = (
+      await this.agents.find({
+        where: { scopeProjectId: activeProjectId as UUID },
+        relations: ['model'],
+      })
+    ).filter((candidate) => candidate.id !== agent.id);
     if (candidates.length === 0) return;
 
     const grantedAdvisorIds = new Set(
@@ -232,7 +256,12 @@ export class CapabilityCatalogService {
         permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId ? [permission.advisorAgentId] : [],
       ),
     );
-    const toolNames = advisorToolNamesFor(candidates.map((candidate) => ({ id: candidate.id, name: candidate.name })));
+    const toolNames = advisorToolNamesFor(
+      candidates.map((candidate) => ({
+        id: candidate.id,
+        name: candidate.name,
+      })),
+    );
 
     for (const advisor of candidates) {
       const toolName = toolNames.get(advisor.id) ?? advisorToolName({ id: advisor.id, name: advisor.name });
@@ -258,9 +287,7 @@ export class CapabilityCatalogService {
         availability: effective ? 'available' : 'conditional',
         effective,
         reasonCode: effective ? 'EFFECTIVE_IN_AGENT_CONTEXT' : selected ? 'SELECTED_MODE_INACTIVE' : 'NOT_SELECTED',
-        reason: effective
-          ? 'Included in the effective set: the agent can consult this advisor.'
-          : 'Available in the catalog, but not selected for this agent.',
+        reason: effective ? 'Included in the effective set: the agent can consult this advisor.' : 'Available in the catalog, but not selected for this agent.',
         permission: { kind: 'advisor', id: advisor.id },
         protocolEffect: 'native-tool',
       });
@@ -279,7 +306,9 @@ export class CapabilityCatalogService {
       description: definition.description.slice(0, 2000),
       parametersSchema: this.sanitizeSchema(definition.parametersSchema),
       group: { key: definition.group, name: definition.group },
-      owner: { type: state.origin === 'registry' ? definition.group : state.origin },
+      owner: {
+        type: state.origin === 'registry' ? definition.group : state.origin,
+      },
       scopes: state.scopes ?? ['agent'],
       ...state,
     };

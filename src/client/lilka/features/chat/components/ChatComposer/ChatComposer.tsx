@@ -214,6 +214,8 @@ export interface ChatComposerProps {
   onSteerQueuedMessage?: (id: string) => void | Promise<void>;
   generating?: boolean;
   disabled?: boolean;
+  /** Block submission while leaving the draft editable during preparation. */
+  sendDisabled?: boolean;
   placeholder?: string;
   fileCandidates?: PromptFileCandidate[];
   agents?: AgentPickerItem[];
@@ -273,6 +275,7 @@ export function ChatComposer({
   onSteerQueuedMessage,
   generating = false,
   disabled = false,
+  sendDisabled = false,
   placeholder = uiText('chat.ask.anything.enter.to.send.e7db68'),
   fileCandidates = [],
   agents = [],
@@ -505,7 +508,7 @@ export function ChatComposer({
 
   const handleSubmit = async (mode: 'send' | 'queue' = 'send') => {
     const trimmed = text.trim();
-    if ((!trimmed && attachments.length === 0) || disabled || isSubmitting) return;
+    if ((!trimmed && attachments.length === 0) || disabled || sendDisabled || isSubmitting) return;
     if (requiresAgentSelection && (!selectedAgentId || agents.length === 0)) return;
     const submittedText = text;
     const submittedAttachments = attachments;
@@ -598,6 +601,7 @@ export function ChatComposer({
   const requiresAgentSelection = Boolean(onAgentChange);
   const canSend =
     !disabled &&
+    !sendDisabled &&
     !isSubmitting &&
     (text.trim().length > 0 || attachments.length > 0) &&
     (!requiresAgentSelection || (agents.length > 0 && Boolean(selectedAgentId)));

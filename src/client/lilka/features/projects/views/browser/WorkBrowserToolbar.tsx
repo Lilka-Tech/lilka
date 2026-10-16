@@ -3,11 +3,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle as sharedInputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 import { WorkBrowserFavoritesDropdown } from './WorkBrowserFavoritesDropdown';
-import {
-  collectWorkBrowserBookmarkEntries,
-  readWorkBrowserFavorites,
-  type WorkBrowserFavoritesSnapshot,
-} from './workBrowserFavoritesStorage';
+import { collectWorkBrowserBookmarkEntries, readWorkBrowserFavorites, type WorkBrowserFavoritesSnapshot } from './workBrowserFavoritesStorage';
 
 const compactIconButtonStyle: CSSProperties = {
   width: 26,
@@ -52,6 +48,7 @@ export function WorkBrowserToolbar({
   favoritesOpen,
   tabUrls,
   currentPageUrl,
+  favoritesPlacement = 'up',
   onFavoritesOpenChange,
   onUrlValueChange,
   onNavigate,
@@ -62,24 +59,19 @@ export function WorkBrowserToolbar({
   favoritesOpen: boolean;
   tabUrls: string[];
   currentPageUrl: string | null;
+  favoritesPlacement?: 'up' | 'down';
   onFavoritesOpenChange: (open: boolean) => void;
   onUrlValueChange: (value: string) => void;
   onNavigate: (url: string) => 'invalid' | 'ok' | 'empty';
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const listId = useId();
-  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [urlInvalid, setUrlInvalid] = useState(false);
   const [favoritesSnapshot, setFavoritesSnapshot] = useState<WorkBrowserFavoritesSnapshot>(() => readWorkBrowserFavorites(projectId));
 
-  const selectFolder = useCallback((folderId: string | null) => {
-    setSelectedFolderId(folderId);
-  }, []);
-
   useEffect(() => {
-    if (!favoritesOpen) return;
     setFavoritesSnapshot(readWorkBrowserFavorites(projectId));
-  }, [favoritesOpen, projectId]);
+  }, [projectId]);
 
   useEffect(() => {
     if (!favoritesOpen) return;
@@ -166,6 +158,18 @@ export function WorkBrowserToolbar({
       >
         <Icon name="Folder" size="sm" />
       </button>
+      <button
+        type="button"
+        aria-label={uiText('projects.work.browser.home.label.a8c313')}
+        title={uiText('projects.work.browser.home.label.a8c313')}
+        style={compactIconButtonStyle}
+        disabled={!favoritesSnapshot.homeUrl}
+        onClick={() => {
+          if (favoritesSnapshot.homeUrl) onNavigate(favoritesSnapshot.homeUrl);
+        }}
+      >
+        <Icon name="Home" size="sm" />
+      </button>
       <div style={fieldWrapStyle}>
         <Icon
           name="Web"
@@ -227,12 +231,10 @@ export function WorkBrowserToolbar({
           open={favoritesOpen}
           currentUrl={currentPageUrl}
           currentTitle={pageTitle}
-          selectedFolderId={selectedFolderId}
-          homeUrl={favoritesSnapshot.homeUrl}
+          placement={favoritesPlacement}
           onClose={() => onFavoritesOpenChange(false)}
           onNavigate={onNavigate}
           onSnapshotChange={handleSnapshotChange}
-          onSelectFolder={selectFolder}
         />
       </div>
     </div>

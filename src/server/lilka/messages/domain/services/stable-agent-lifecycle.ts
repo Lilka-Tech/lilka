@@ -64,6 +64,9 @@ export interface StableLifecycleEvent {
   triggerId?: string;
   fallback?: boolean;
   signal?: AbortSignal;
+  userMessageCount?: number;
+  toolErrorCount?: number;
+  toolStatus?: 'success' | 'error';
 }
 type StableLifecycleInput = Omit<StableLifecycleEvent, 'phase' | 'eventName'> & { signal?: AbortSignal };
 

@@ -1,31 +1,33 @@
-import {
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { editorTabAddButtonStyleFor, editorTabStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { t as uiText } from '@/client/lilka/i18n';
+import { ResizableWorkSidePanel } from '../ResizableWorkSidePanel';
 import { useWorkPanelTabBarDock, WorkPanelTabBarPortal } from '../WorkPanelTabBarPortal';
 import { normalizeWorkBrowserUrl, resolveWorkBrowserNavigationResult } from './normalizeWorkBrowserUrl';
-import { resolveWorkBrowserTabFavicon } from './workBrowserFavicon';
+import { useWorkBrowserAgentActivity } from './useWorkBrowserAgentActivity';
 import { type ElectronWebviewElement, WorkBrowserTabWebview } from './WorkBrowserTabWebview';
 import { WorkBrowserToolbar } from './WorkBrowserToolbar';
+import { resolveWorkBrowserTabFavicon } from './workBrowserFavicon';
+import { createDefaultWorkBrowserTabs, createWorkBrowserTab, readWorkBrowserTabs, type WorkBrowserTab, writeWorkBrowserTabs } from './workBrowserTabsStorage';
 import { workSidePanelToolbarStyle } from './workSidePanelToolbarStyle';
-import {
-  createDefaultWorkBrowserTabs,
-  createWorkBrowserTab,
-  readWorkBrowserTabs,
-  type WorkBrowserTab,
-  writeWorkBrowserTabs,
-} from './workBrowserTabsStorage';
 
 const DEFAULT_START_URL = 'https://www.google.com';
+
+/** Width persistence key for the inverted-laterality Browser surface right panel (Fase 4). */
+const BROWSER_SURFACE_PANEL_WIDTH_KEY = 'lilka:work:browserSurfacePanelWidth';
+
+/**
+ * Layout mode for {@link WorkBrowserPanel}.
+ *
+ * - `stacked` (default): webview on top with the navigation/favorites toolbar
+ *   docked to the bottom. Used when the browser is a right-panel accessory of
+ *   another surface (Files/Review).
+ * - `surface`: inverted laterality (Fase 4). The webview + tabs own the centre
+ *   while the navigation/favorites controls own the right panel.
+ */
+export type WorkBrowserPanelLayout = 'stacked' | 'surface';
 
 const panelRootStyle: CSSProperties = {
   flex: 1,
@@ -34,6 +36,27 @@ const panelRootStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   background: 'var(--lk-bg)',
+};
+
+const surfaceCentreStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  background: 'var(--lk-bg)',
+};
+
+const surfaceControlsStyle: CSSProperties = {
+  flex: 1,
+  width: '100%',
+  minWidth: 0,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  background: 'transparent',
+  padding: 8,
+  gap: 8,
 };
 
 const webviewHostStyle: CSSProperties = {
@@ -55,7 +78,7 @@ function tabLabel(tab: WorkBrowserTab): string {
   }
 }
 
-export function WorkBrowserPanel({ projectId, visible }: { projectId: string; visible: boolean }) {
+export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { projectId: string; visible: boolean; layout?: WorkBrowserPanelLayout }) {
   const scopedProjectId = projectId.trim();
   const [tabsSnapshot, setTabsSnapshot] = useState<WorkBrowserTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
@@ -63,11 +86,10 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const bootedProjectRef = useRef<string | null>(null);
   const webviewsRef = useRef(new Map<string, ElectronWebviewElement | null>());
+  const [agentHighlightTabId, setAgentHighlightTabId] = useState<string | null>(null);
+  const agentHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const activeTab = useMemo(
-    () => tabsSnapshot.find((tab) => tab.id === activeTabId) ?? tabsSnapshot[0] ?? null,
-    [activeTabId, tabsSnapshot],
-  );
+  const activeTab = useMemo(() => tabsSnapshot.find((tab) => tab.id === activeTabId) ?? tabsSnapshot[0] ?? null, [activeTabId, tabsSnapshot]);
 
   const persistTabs = useCallback(
     (tabs: WorkBrowserTab[], nextActiveTabId: string | null) => {
@@ -104,6 +126,24 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
       return created;
     },
     [activeTabId, persistTabs],
+  );
+
+  useWorkBrowserAgentActivity(
+    scopedProjectId,
+    useCallback((activity) => {
+      if (!activity.tabId?.trim()) return;
+      const tabId = activity.tabId.trim();
+      setAgentHighlightTabId(tabId);
+      if (agentHighlightTimerRef.current) clearTimeout(agentHighlightTimerRef.current);
+      agentHighlightTimerRef.current = setTimeout(() => setAgentHighlightTabId(null), 3000);
+    }, []),
+  );
+
+  useEffect(
+    () => () => {
+      if (agentHighlightTimerRef.current) clearTimeout(agentHighlightTimerRef.current);
+    },
+    [],
   );
 
   const bootTabs = useCallback(() => {
@@ -180,8 +220,7 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
         const index = current.findIndex((tab) => tab.id === tabId);
         if (index === -1) return current;
         const next = current.filter((tab) => tab.id !== tabId);
-        const nextActive =
-          activeTabId === tabId ? (next[Math.max(0, index - 1)]?.id ?? next[0]?.id ?? null) : activeTabId;
+        const nextActive = activeTabId === tabId ? (next[Math.max(0, index - 1)]?.id ?? next[0]?.id ?? null) : activeTabId;
         setActiveTabId(nextActive);
         persistTabs(next, nextActive);
         const active = next.find((tab) => tab.id === nextActive);
@@ -197,7 +236,14 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
     (tabId: string, activeOverride?: boolean) => {
       const tab = tabsSnapshot.find((entry) => entry.id === tabId);
       const webview = webviewsRef.current.get(tabId);
-      const webContentsId = webview?.getWebContentsId?.();
+      let webContentsId: number | undefined;
+      try {
+        webContentsId = webview?.getWebContentsId?.();
+      } catch {
+        // A guest can still be attaching, navigating, or detached during tab changes.
+        // dom-ready will retry registration once Electron exposes its guest API.
+        return;
+      }
       if (!tab || !webContentsId || !scopedProjectId) return;
       void window.electronAPI?.registerWorkBrowserTab?.({
         projectId: scopedProjectId,
@@ -239,13 +285,12 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
     (tabId: string, webview: ElectronWebviewElement | null) => {
       if (webview) {
         webviewsRef.current.set(tabId, webview);
-        syncTabRegistry(tabId);
       } else {
         webviewsRef.current.delete(tabId);
         if (scopedProjectId) void window.electronAPI?.unregisterWorkBrowserTab?.({ projectId: scopedProjectId, tabId });
       }
     },
-    [scopedProjectId, syncTabRegistry],
+    [scopedProjectId],
   );
 
   const handleGuestDomReady = useCallback(
@@ -265,15 +310,21 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
         return next;
       });
       if (tabId === activeTabId) setUrlValue(url);
+      if (scopedProjectId) {
+        void window.electronAPI?.updateWorkBrowserTab?.({ projectId: scopedProjectId, tabId, url });
+      }
     },
-    [activeTabId, persistTabs],
+    [activeTabId, persistTabs, scopedProjectId],
   );
 
   const handleTitleChange = useCallback(
     (tabId: string, title: string) => {
       updateTab(tabId, { title });
+      if (scopedProjectId) {
+        void window.electronAPI?.updateWorkBrowserTab?.({ projectId: scopedProjectId, tabId, title });
+      }
     },
-    [updateTab],
+    [scopedProjectId, updateTab],
   );
 
   const handleFaviconChange = useCallback(
@@ -317,6 +368,24 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
   const { docked: tabsDocked } = useWorkPanelTabBarDock('browser', visible);
 
   if (!scopedProjectId) {
+    if (layout === 'surface') {
+      return (
+        <>
+          <div className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <section style={surfaceCentreStyle} data-work-surface="browser" aria-hidden={!visible}>
+              <p role="status" style={{ padding: 16, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+                {uiText('projects.work.browser.requires.project.a8c310')}
+              </p>
+            </section>
+          </div>
+          <SidebarSlide hidden={false} side="right" fluidWidth>
+            <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.changes.panel.370dd6')} storageKey={BROWSER_SURFACE_PANEL_WIDTH_KEY}>
+              <aside style={surfaceControlsStyle} aria-label={uiText('projects.work.browser.toolbar.a8c30d')} />
+            </ResizableWorkSidePanel>
+          </SidebarSlide>
+        </>
+      );
+    }
     return (
       <section style={panelRootStyle} aria-hidden={!visible}>
         <p role="status" style={{ padding: 16, fontSize: 12, color: 'var(--lk-fg-3)' }}>
@@ -326,88 +395,130 @@ export function WorkBrowserPanel({ projectId, visible }: { projectId: string; vi
     );
   }
 
+  const tabBar = (
+    <WorkPanelTabBarPortal dockView="browser" dockActive={visible} ariaLabel={uiText('projects.work.browser.tabs.a8c311')}>
+      {tabsSnapshot.map((tab) => {
+        const selected = activeTab?.id === tab.id;
+        const agentActive = agentHighlightTabId === tab.id;
+        const label = tabLabel(tab);
+        return (
+          <div
+            key={tab.id}
+            role="tab"
+            aria-selected={selected}
+            tabIndex={visible ? 0 : -1}
+            title={label}
+            onClick={() => handleSelectTab(tab.id)}
+            onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
+            className={agentActive ? 'lk-work-browser-tab-agent-active' : undefined}
+            style={editorTabStyle(selected, false, tabsDocked)}
+          >
+            <WorkBrowserTabFavicon pageUrl={tab.url} faviconUrl={tab.faviconUrl} />
+            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+            {tabsSnapshot.length > 1 ? (
+              <button
+                type="button"
+                aria-label={uiText('projects.close.030ba4', { value0: label })}
+                onClick={(event) => handleCloseTab(event, tab.id)}
+                style={{
+                  marginLeft: 2,
+                  display: 'grid',
+                  placeItems: 'center',
+                  width: 14,
+                  height: 14,
+                  border: 0,
+                  background: 'transparent',
+                  color: 'var(--lk-fg-4)',
+                  cursor: 'pointer',
+                  borderRadius: 3,
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        aria-label={uiText('projects.work.browser.new.tab.a8c312')}
+        title={uiText('projects.work.browser.new.tab.a8c312')}
+        onClick={handleNewTab}
+        style={editorTabAddButtonStyleFor(tabsDocked)}
+      >
+        <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+      </button>
+    </WorkPanelTabBarPortal>
+  );
+
+  const webviewHost = (
+    <div style={webviewHostStyle}>
+      {tabsSnapshot.map((tab) => (
+        <WorkBrowserTabWebview
+          key={tab.id}
+          projectId={scopedProjectId}
+          tabId={tab.id}
+          active={activeTab?.id === tab.id}
+          url={tab.url}
+          onUrlChange={handleUrlChange}
+          onTitleChange={handleTitleChange}
+          onFaviconChange={handleFaviconChange}
+          onWebviewReady={handleWebviewReady}
+          onGuestDomReady={handleGuestDomReady}
+        />
+      ))}
+    </div>
+  );
+
+  const toolbar = (
+    <WorkBrowserToolbar
+      projectId={scopedProjectId}
+      urlValue={urlValue}
+      pageTitle={activeTab?.title ?? ''}
+      favoritesOpen={favoritesOpen}
+      tabUrls={tabsSnapshot.map((tab) => tab.url)}
+      currentPageUrl={activeTab ? normalizeWorkBrowserUrl(activeTab.url) : null}
+      favoritesPlacement={layout === 'surface' ? 'down' : 'up'}
+      onFavoritesOpenChange={setFavoritesOpen}
+      onUrlValueChange={setUrlValue}
+      onNavigate={navigateActiveTab}
+    />
+  );
+
+  if (layout === 'surface') {
+    // Fase 4 (inverted laterality): the webview + tabs are the central
+    // protagonist; the navigation/favorites controls own the right panel.
+    return (
+      <>
+        <div className="lk-work-layout__workspace" style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <section style={surfaceCentreStyle} data-work-surface="browser" aria-hidden={!visible}>
+            {tabBar}
+            {webviewHost}
+          </section>
+        </div>
+        <SidebarSlide hidden={false} side="right" fluidWidth>
+          <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.changes.panel.370dd6')} storageKey={BROWSER_SURFACE_PANEL_WIDTH_KEY}>
+            <aside
+              className="lk-work-side-panel-surface"
+              style={surfaceControlsStyle}
+              role="toolbar"
+              aria-label={uiText('projects.work.browser.toolbar.a8c30d')}
+            >
+              {toolbar}
+            </aside>
+          </ResizableWorkSidePanel>
+        </SidebarSlide>
+      </>
+    );
+  }
+
   return (
     <section style={panelRootStyle} data-work-surface="browser" aria-hidden={!visible}>
-      <WorkPanelTabBarPortal dockView="browser" dockActive={visible} ariaLabel={uiText('projects.work.browser.tabs.a8c311')}>
-        {tabsSnapshot.map((tab) => {
-          const selected = activeTab?.id === tab.id;
-          const label = tabLabel(tab);
-          return (
-            <div
-              key={tab.id}
-              role="tab"
-              aria-selected={selected}
-              tabIndex={visible ? 0 : -1}
-              title={label}
-              onClick={() => handleSelectTab(tab.id)}
-              onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
-              style={editorTabStyle(selected, false, tabsDocked)}
-            >
-              <WorkBrowserTabFavicon pageUrl={tab.url} faviconUrl={tab.faviconUrl} />
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-              {tabsSnapshot.length > 1 ? (
-                <button
-                  type="button"
-                  aria-label={uiText('projects.close.030ba4', { value0: label })}
-                  onClick={(event) => handleCloseTab(event, tab.id)}
-                  style={{
-                    marginLeft: 2,
-                    display: 'grid',
-                    placeItems: 'center',
-                    width: 14,
-                    height: 14,
-                    border: 0,
-                    background: 'transparent',
-                    color: 'var(--lk-fg-4)',
-                    cursor: 'pointer',
-                    borderRadius: 3,
-                    flexShrink: 0,
-                  }}
-                >
-                  <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
-                </button>
-              ) : null}
-            </div>
-          );
-        })}
-        <button
-          type="button"
-          aria-label={uiText('projects.work.browser.new.tab.a8c312')}
-          title={uiText('projects.work.browser.new.tab.a8c312')}
-          onClick={handleNewTab}
-          style={editorTabAddButtonStyleFor(tabsDocked)}
-        >
-          <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
-        </button>
-      </WorkPanelTabBarPortal>
-      <div style={webviewHostStyle}>
-        {tabsSnapshot.map((tab) => (
-          <WorkBrowserTabWebview
-            key={tab.id}
-            projectId={scopedProjectId}
-            tabId={tab.id}
-            active={activeTab?.id === tab.id}
-            url={tab.url}
-            onUrlChange={handleUrlChange}
-            onTitleChange={handleTitleChange}
-            onFaviconChange={handleFaviconChange}
-            onWebviewReady={handleWebviewReady}
-            onGuestDomReady={handleGuestDomReady}
-          />
-        ))}
-      </div>
+      {tabBar}
+      {webviewHost}
       <div style={workSidePanelToolbarStyle} role="toolbar" aria-label={uiText('projects.work.browser.toolbar.a8c30d')}>
-        <WorkBrowserToolbar
-          projectId={scopedProjectId}
-          urlValue={urlValue}
-          pageTitle={activeTab?.title ?? ''}
-          favoritesOpen={favoritesOpen}
-          tabUrls={tabsSnapshot.map((tab) => tab.url)}
-          currentPageUrl={activeTab ? normalizeWorkBrowserUrl(activeTab.url) : null}
-          onFavoritesOpenChange={setFavoritesOpen}
-          onUrlValueChange={setUrlValue}
-          onNavigate={navigateActiveTab}
-        />
+        {toolbar}
       </div>
     </section>
   );

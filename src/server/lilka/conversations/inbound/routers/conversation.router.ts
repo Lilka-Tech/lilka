@@ -95,7 +95,11 @@ export class ConversationRouter {
     this.logger.info(`Creating side chat from parent ${input.parentConversationId}`);
 
     try {
-      return await this.createSideChatUseCase.execute(input);
+      return await this.createSideChatUseCase.execute({
+        parentConversationId: input.parentConversationId,
+        title: input.title,
+        parentHistoryAccess: input.parentHistoryAccess,
+      });
     } catch (error) {
       throwConversationMutationError(error);
     }

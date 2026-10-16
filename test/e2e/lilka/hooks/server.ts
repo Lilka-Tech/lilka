@@ -11,6 +11,7 @@ async function main() {
   const { baseUrl } = await createChatE2EServer({ realProvider: process.env.LILKA_HOOK_REAL_PROVIDER === '1' });
   writeFileSync(path.resolve(__dirname, '.server-url'), baseUrl);
   const vite = await createServer({
+    appType: 'spa',
     root: path.resolve(__dirname, '../../../../src/client/lilka'),
     configFile: false,
     cacheDir: runtime.cacheDir,

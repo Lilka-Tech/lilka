@@ -1,13 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
 import { WORK_BROWSER_TOOL_GROUP, type ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { type WorkBrowserToolFailure, workBrowserBridgeUnavailable, wrapWorkBrowserError } from './work-browser-tool-result';
 
 function requireProjectId(scope?: { projectId?: string | null }, args?: { __activeProjectId?: string | null }): string {
   const projectId = args?.__activeProjectId ?? scope?.projectId ?? null;
   if (!projectId || !String(projectId).trim()) {
-    throw new Error('Work Browser tools require an active project workspace');
+    throw Object.assign(new Error('Work Browser tools require an active project workspace'), { code: 'project_required' });
   }
   return String(projectId).trim();
+}
+
+async function runBrowserTool<T>(browser: WorkBrowserPort, task: () => Promise<T>): Promise<T | Record<string, unknown>> {
+  try {
+    return await task();
+  } catch (error) {
+    return wrapWorkBrowserError(error);
+  }
 }
 
 @Injectable()
@@ -16,10 +25,9 @@ export class WorkBrowserToolsProvider {
 
   build(): Record<string, ToolDefinition> {
     const browser = this.workBrowser;
-    const guard = () => {
-      if (!browser.isAvailable()) {
-        throw new Error('Work Browser bridge is unavailable. Open Lilka desktop and load the project browser panel at least once.');
-      }
+    const guard = (): WorkBrowserToolFailure | null => {
+      if (!browser.isAvailable()) return workBrowserBridgeUnavailable();
+      return null;
     };
 
     const projectProps = {
@@ -35,9 +43,10 @@ export class WorkBrowserToolsProvider {
         readOnly: true,
         parametersSchema: { type: 'object', properties: {} },
         execute: async (_args: Record<string, unknown>, _signal, scope) => {
-          guard();
+          const unavailable = guard();
+          if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, _args as { __activeProjectId?: string });
-          return browser.listTabs(projectId);
+          return runBrowserTool(browser, () => browser.listTabs(projectId));
         },
       },
       work_browser_open_tab: {
@@ -53,9 +62,26 @@ export class WorkBrowserToolsProvider {
           required: ['url'],
         },
         execute: async (args: { url: string; activate?: boolean; __activeProjectId?: string }, _signal, scope) => {
-          guard();
+          const unavailable = guard();
+          if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, args);
-          return browser.openTab(projectId, args.url, args.activate !== false);
+          return runBrowserTool(browser, () => browser.openTab(projectId, args.url, args.activate !== false));
+        },
+      },
+      work_browser_focus_tab: {
+        name: 'work_browser_focus_tab',
+        description: 'Focus an existing Work Browser tab by tabId (from work_browser_list_tabs).',
+        group: WORK_BROWSER_TOOL_GROUP,
+        parametersSchema: {
+          type: 'object',
+          properties: { tabId: { type: 'string' } },
+          required: ['tabId'],
+        },
+        execute: async (args: { tabId: string; __activeProjectId?: string }, _signal, scope) => {
+          const unavailable = guard();
+          if (unavailable) return unavailable;
+          const projectId = requireProjectId(scope, args);
+          return runBrowserTool(browser, () => browser.focusTab(projectId, args.tabId));
         },
       },
       work_browser_navigate: {
@@ -71,28 +97,43 @@ export class WorkBrowserToolsProvider {
           required: ['url'],
         },
         execute: async (args: { url: string; tabId?: string; __activeProjectId?: string }, _signal, scope) => {
-          guard();
+          const unavailable = guard();
+          if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, args);
-          return browser.navigate(projectId, args.url, args.tabId);
+          return runBrowserTool(browser, () => browser.navigate(projectId, args.url, args.tabId));
         },
       },
       work_browser_snapshot: {
         name: 'work_browser_snapshot',
         description:
-          'Read the page through a compact accessibility tree with stable ref ids (e1, e2, …). Prefer interactive=true first. Take a fresh snapshot after each action; refs invalidate after navigation.',
+          'Read the page through a compact accessibility tree with stable ref ids (e1, e2, …). Prefer interactive=true first. Pass previousTree to receive a diff. Take a fresh snapshot after each action.',
         group: WORK_BROWSER_TOOL_GROUP,
         readOnly: true,
         parametersSchema: {
           type: 'object',
           properties: {
             interactive: { type: 'boolean', description: 'When true, list mostly interactive elements only.' },
+            selector: { type: 'string', description: 'Optional CSS selector to scope the snapshot subtree.' },
+            previousTree: { type: 'string', description: 'Prior snapshot tree; when set, response includes a line diff.' },
             ...projectProps,
           },
         },
-        execute: async (args: { tabId?: string; interactive?: boolean; __activeProjectId?: string }, _signal, scope) => {
-          guard();
+        execute: async (
+          args: { tabId?: string; interactive?: boolean; selector?: string; previousTree?: string; __activeProjectId?: string },
+          _signal,
+          scope,
+        ) => {
+          const unavailable = guard();
+          if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, args);
-          return browser.snapshot(projectId, { tabId: args.tabId, interactive: args.interactive });
+          return runBrowserTool(browser, () =>
+            browser.snapshot(projectId, {
+              tabId: args.tabId,
+              interactive: args.interactive,
+              selector: args.selector,
+              previousTree: args.previousTree,
+            }),
+          );
         },
       },
       work_browser_screenshot: {
@@ -100,14 +141,22 @@ export class WorkBrowserToolsProvider {
         description: 'Capture a PNG screenshot of the Work Browser tab for visual verification.',
         group: WORK_BROWSER_TOOL_GROUP,
         readOnly: true,
-        parametersSchema: { type: 'object', properties: { ...projectProps } },
-        execute: async (args: { tabId?: string; __activeProjectId?: string }, _signal, scope) => {
-          guard();
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            annotate: { type: 'boolean', description: 'When true, stamps interactive refs before capture (best-effort).' },
+            ...projectProps,
+          },
+        },
+        execute: async (args: { tabId?: string; annotate?: boolean; __activeProjectId?: string }, _signal, scope) => {
+          const unavailable = guard();
+          if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, args);
-          return browser.screenshot(projectId, args.tabId);
+          return runBrowserTool(browser, () => browser.screenshot(projectId, { tabId: args.tabId, annotate: args.annotate }));
         },
         toModelOutput: ({ output }) => {
-          const data = output as { mimeType?: string; dataUrl?: string };
+          const data = output as { mimeType?: string; dataUrl?: string; error?: string };
+          if (data?.error) return { type: 'text', value: JSON.stringify(output) };
           if (!data?.dataUrl?.startsWith('data:image/')) return { type: 'text', value: JSON.stringify(output) };
           return { type: 'content', value: [{ type: 'image', data: data.dataUrl.split(',')[1] ?? '', mimeType: 'image/png' }] };
         },
@@ -122,9 +171,10 @@ export class WorkBrowserToolsProvider {
           required: ['ref'],
         },
         execute: async (args: { ref: string; tabId?: string; __activeProjectId?: string }, _signal, scope) => {
-          guard();
+          const unavailable = guard();
+          if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, args);
-          return browser.click(projectId, args.ref, args.tabId);
+          return runBrowserTool(browser, () => browser.click(projectId, args.ref, args.tabId));
         },
       },
       work_browser_type: {
@@ -142,9 +192,10 @@ export class WorkBrowserToolsProvider {
           required: ['ref', 'text'],
         },
         execute: async (args: { ref: string; text: string; submit?: boolean; tabId?: string; __activeProjectId?: string }, _signal, scope) => {
-          guard();
+          const unavailable = guard();
+          if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, args);
-          return browser.type(projectId, args.ref, args.text, { tabId: args.tabId, submit: args.submit });
+          return runBrowserTool(browser, () => browser.type(projectId, args.ref, args.text, { tabId: args.tabId, submit: args.submit }));
         },
       },
       work_browser_list_page_tools: {
@@ -155,34 +206,47 @@ export class WorkBrowserToolsProvider {
         readOnly: true,
         parametersSchema: { type: 'object', properties: { ...projectProps } },
         execute: async (args: { tabId?: string; __activeProjectId?: string }, _signal, scope) => {
-          guard();
+          const unavailable = guard();
+          if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, args);
-          return browser.listPageTools(projectId, args.tabId);
+          return runBrowserTool(browser, () => browser.listPageTools(projectId, args.tabId));
         },
       },
       work_browser_call_page_tool: {
         name: 'work_browser_call_page_tool',
-        description: 'Invoke a WebMCP tool registered on the active page by name with JSON arguments.',
+        description:
+          'Invoke a WebMCP tool registered on the active page by name with JSON arguments. Sensitive tools (checkout, pay, delete, …) require confirm=true.',
         group: WORK_BROWSER_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
           properties: {
             name: { type: 'string', description: 'Tool name from work_browser_list_page_tools.' },
             arguments: { type: 'object', description: 'Arguments matching the tool input schema.' },
+            confirm: { type: 'boolean', description: 'Required true for sensitive WebMCP tools after user approval.' },
             ...projectProps,
           },
           required: ['name'],
         },
         execute: async (
-          args: { name: string; arguments?: Record<string, unknown>; tabId?: string; __activeProjectId?: string },
+          args: {
+            name: string;
+            arguments?: Record<string, unknown>;
+            confirm?: boolean;
+            tabId?: string;
+            __activeProjectId?: string;
+          },
           _signal,
           scope,
         ) => {
-          guard();
+          const unavailable = guard();
+          if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, args);
-          return browser.callPageTool(projectId, args.name, args.arguments ?? {}, args.tabId);
+          return runBrowserTool(browser, () =>
+            browser.callPageTool(projectId, args.name, args.arguments ?? {}, { tabId: args.tabId, confirm: args.confirm }),
+          );
         },
       },
     };
   }
 }
+

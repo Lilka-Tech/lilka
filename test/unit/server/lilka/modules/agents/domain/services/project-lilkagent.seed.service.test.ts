@@ -5,7 +5,12 @@ import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 describe('ProjectLilkagentSeedService', () => {
   it('creates lilkagent when the project has no default agent', async () => {
     const createAgentUseCase = { execute: mock(async () => ({ id: 'agent-1' })) };
-    const service = new ProjectLilkagentSeedService({ info: mock(() => undefined) } as any, { execute: mock(async () => []) } as any, createAgentUseCase as any);
+    const service = new ProjectLilkagentSeedService(
+      { info: mock(() => undefined) } as any,
+      { execute: mock(async () => []) } as any,
+      createAgentUseCase as any,
+      { execute: mock(async () => undefined) } as any,
+    );
 
     await service.ensureForProject('project-1');
 
@@ -21,6 +26,7 @@ describe('ProjectLilkagentSeedService', () => {
       { info: mock(() => undefined) } as any,
       { execute: mock(async () => [{ id: 'existing', name: 'Assistente Geral' }]) } as any,
       createAgentUseCase as any,
+      { execute: mock(async () => undefined) } as any,
     );
 
     await service.ensureForProject('project-1');

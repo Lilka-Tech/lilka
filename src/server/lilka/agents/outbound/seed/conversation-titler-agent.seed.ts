@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
@@ -10,6 +11,8 @@ const CONVERSATION_TITLE_PROMPT = `You are the Conversation Titler for Lilka. Th
 
 export const CONVERSATION_TITLER_AGENT_NAME = 'Conversation Titler';
 
+export { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
+
 @Injectable()
 export class ConversationTitlerAgentSeed {
   constructor(
@@ -20,7 +23,8 @@ export class ConversationTitlerAgentSeed {
 
   async runBootstrap() {
     const agents = await this.queryAgents.execute();
-    const existing = agents.find((agent) => agent.name === CONVERSATION_TITLER_AGENT_NAME);
+    const existing =
+      agents.find((agent) => agent.id === CONVERSATION_TITLER_AGENT_ID) ?? agents.find((agent) => agent.name === CONVERSATION_TITLER_AGENT_NAME);
     if (existing) {
       const patch: { systemPrompt?: string; type?: AgentType } = {};
       if (!existing.systemPrompt?.trim()) patch.systemPrompt = CONVERSATION_TITLE_PROMPT;
@@ -31,6 +35,7 @@ export class ConversationTitlerAgentSeed {
     const modelId = resolveUniqueConfiguredModelId(agents);
     await this.createAgent.execute(
       {
+        id: CONVERSATION_TITLER_AGENT_ID,
         name: CONVERSATION_TITLER_AGENT_NAME,
         description: 'Creates concise conversation titles only when invoked by a visible project trigger.',
         type: AgentType.SYSTEM,

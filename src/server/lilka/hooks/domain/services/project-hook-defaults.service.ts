@@ -2,16 +2,29 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
+import {
+  CONVERSATION_TITLE_HOOK_PROMPT,
+  CONVERSATION_TITLER_AGENT_ID,
+} from '@/server/shared/constants/conversation-titler.constants';
+import {
+  IMPROVEMENT_MANAGER_AGENT_ID,
+  LILKAGENT_CONVERSATION_IMPROVEMENT_HOOK_PROMPT,
+  LILKAGENT_TOOL_FAILURE_HOOK_PROMPT,
+  LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
+} from '@/server/shared/constants/improvement-manager.constants';
 import { LILKAGENT_LEGACY_AGENT_NAMES, LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { CONTEXT_COMPRESSION_INPUT_PROMPT, CONTEXT_COMPRESSOR_AGENT_ID } from '@/server/shared/constants/context-compressor.constants';
-import type { HookEventName } from '@/server/shared/hooks';
+import type { HookCondition, HookEventName } from '@/server/shared/hooks';
 import { HookActionEntity } from '../entities/hook-action.entity';
 import { HookDefinitionEntity } from '../entities/hook-definition.entity';
+import {
+  LEGACY_LILKAGENT_HOOK_SOURCE_KINDS,
+  LILKAGENT_MEMORY_EXTRACTION_CONDITION,
+  LILKAGENT_PROJECT_IMPROVEMENT_CONDITION,
+  LILKAGENT_TOOL_FAILURE_CONDITION,
+  LILKAGENT_USER_IMPROVEMENT_CONDITION,
+} from './lilkagent-default-hook-conditions';
 import { isLilkagentDefaultDismissed } from './lilkagent-hook-default-dismissal';
-
-const CONVERSATION_TITLES_AGENCY_NAME = 'Conversation Titles';
-const CONVERSATION_TITLE_HOOK_PROMPT =
-  'Generate a concise conversation title. The conversation id is {{conversation.id}}. Read that persisted conversation, then update its title exactly once when there is a meaningful user goal.';
 
 type HookOwnerType = 'user' | 'project' | 'agent';
 
@@ -27,12 +40,13 @@ export class ProjectHookDefaultsService {
     await this.ensureForLilkagent(agentId, projectId);
   }
 
-  async ensureForLilkagent(agentId: string, projectId: string): Promise<void> {
+  async ensureForLilkagent(agentId: string, _projectId: string): Promise<void> {
     await this.ensureSchema();
     await this.dataSource.transaction(async (manager) => {
+      await this.deprecateSupersededDefaults(manager, agentId);
       const rtkToolId = await this.resolveRtkToolId(manager);
       await this.ensureDefinition(manager, {
-        sourceKind: 'lilkagent-memory-extraction-project-default',
+        sourceKind: 'lilkagent-memory-extraction-project-v2',
         sourceId: agentId,
         ownerType: 'agent',
         ownerId: agentId,
@@ -42,10 +56,10 @@ export class ProjectHookDefaultsService {
         actionKind: 'transform',
         referenceId: 'memory-extraction',
         config: { scope: 'project' },
-        condition: { op: 'eq', path: 'trigger.kind', value: 'conversation' },
+        condition: LILKAGENT_MEMORY_EXTRACTION_CONDITION,
       });
       await this.ensureDefinition(manager, {
-        sourceKind: 'lilkagent-memory-extraction-user-default',
+        sourceKind: 'lilkagent-memory-extraction-user-v2',
         sourceId: agentId,
         ownerType: 'agent',
         ownerId: agentId,
@@ -55,7 +69,7 @@ export class ProjectHookDefaultsService {
         actionKind: 'transform',
         referenceId: 'memory-extraction',
         config: { scope: 'user' },
-        condition: { op: 'eq', path: 'trigger.kind', value: 'conversation' },
+        condition: LILKAGENT_MEMORY_EXTRACTION_CONDITION,
       });
       await this.ensureDefinition(manager, {
         sourceKind: 'lilkagent-knowledge-default',
@@ -67,6 +81,19 @@ export class ProjectHookDefaultsService {
         event: 'user_message_before',
         actionKind: 'retrieval',
         referenceId: 'knowledge',
+        config: {},
+        condition: { op: 'eq', path: 'operation.kind', value: 'assembly' },
+      });
+      await this.ensureDefinition(manager, {
+        sourceKind: 'lilkagent-chronicles-retrieval-default',
+        sourceId: agentId,
+        ownerType: 'agent',
+        ownerId: agentId,
+        enabled: true,
+        order: 15,
+        event: 'user_message_before',
+        actionKind: 'retrieval',
+        referenceId: 'project-chronicles',
         config: {},
         condition: { op: 'eq', path: 'operation.kind', value: 'assembly' },
       });
@@ -100,32 +127,94 @@ export class ProjectHookDefaultsService {
           condition: { op: 'eq', path: 'tool.name', value: 'run_shell' },
         });
       }
-      const titleAgencyId = await this.resolveConversationTitleAgencyId(manager, projectId);
-      if (titleAgencyId) {
-        await this.ensureDefinition(manager, {
-          sourceKind: 'lilkagent-conversation-title-default',
-          sourceId: agentId,
-          ownerType: 'agent',
-          ownerId: agentId,
-          enabled: true,
-          order: 50,
-          event: 'session_end',
-          actionKind: 'agency',
-          referenceId: titleAgencyId,
-          config: {
-            inputTemplate: CONVERSATION_TITLE_HOOK_PROMPT,
-            awaitResult: true,
-            timeoutMs: 120_000,
-            memoryScope: 'none',
-          },
-          condition: { op: 'eq', path: 'trigger.kind', value: 'conversation' },
-        });
-      }
+      await this.ensureDefinition(manager, {
+        sourceKind: 'lilkagent-tool-failure-default',
+        sourceId: agentId,
+        ownerType: 'agent',
+        ownerId: agentId,
+        enabled: true,
+        order: 0,
+        event: 'tool_calling_error',
+        actionKind: 'agent',
+        referenceId: IMPROVEMENT_MANAGER_AGENT_ID,
+        config: {
+          inputTemplate: LILKAGENT_TOOL_FAILURE_HOOK_PROMPT,
+          engineSource: 'conversation',
+          memoryScope: 'none',
+          timeoutMs: 90_000,
+        },
+        condition: LILKAGENT_TOOL_FAILURE_CONDITION,
+      });
+      await this.ensureDefinition(manager, {
+        sourceKind: 'lilkagent-conversation-title-v2',
+        sourceId: agentId,
+        ownerType: 'agent',
+        ownerId: agentId,
+        enabled: true,
+        order: 50,
+        event: 'session_end',
+        actionKind: 'agent',
+        referenceId: CONVERSATION_TITLER_AGENT_ID,
+        config: {
+          inputTemplate: CONVERSATION_TITLE_HOOK_PROMPT,
+          engineSource: 'conversation',
+          memoryScope: 'none',
+          timeoutMs: 120_000,
+        },
+        condition: { op: 'eq', path: 'trigger.kind', value: 'conversation' },
+      });
+      await this.ensureDefinition(manager, {
+        sourceKind: 'lilkagent-conversation-improvement-v2',
+        sourceId: agentId,
+        ownerType: 'agent',
+        ownerId: agentId,
+        enabled: true,
+        order: 55,
+        event: 'session_end',
+        actionKind: 'agent',
+        referenceId: IMPROVEMENT_MANAGER_AGENT_ID,
+        config: {
+          inputTemplate: LILKAGENT_CONVERSATION_IMPROVEMENT_HOOK_PROMPT,
+          engineSource: 'conversation',
+          memoryScope: 'project',
+          timeoutMs: 180_000,
+        },
+        condition: LILKAGENT_PROJECT_IMPROVEMENT_CONDITION,
+      });
+      await this.ensureDefinition(manager, {
+        sourceKind: 'lilkagent-user-improvement-default',
+        sourceId: agentId,
+        ownerType: 'agent',
+        ownerId: agentId,
+        enabled: true,
+        order: 56,
+        event: 'session_end',
+        actionKind: 'agent',
+        referenceId: IMPROVEMENT_MANAGER_AGENT_ID,
+        config: {
+          inputTemplate: LILKAGENT_USER_IMPROVEMENT_HOOK_PROMPT,
+          engineSource: 'conversation',
+          memoryScope: 'user',
+          timeoutMs: 120_000,
+        },
+        condition: LILKAGENT_USER_IMPROVEMENT_CONDITION,
+      });
     });
   }
 
   /** @deprecated User extraction now ships on the lilkagent agent defaults. */
   async ensureUserMemory(_userId: string): Promise<void> {}
+
+  private async deprecateSupersededDefaults(manager: EntityManager, agentId: string): Promise<void> {
+    const repo = manager.getRepository(HookDefinitionEntity);
+    const scoped = await repo.find({ where: { ownerType: 'agent', ownerId: agentId } });
+    for (const legacyKind of LEGACY_LILKAGENT_HOOK_SOURCE_KINDS) {
+      for (const hook of scoped) {
+        if (hook.migrationSource?.kind !== legacyKind || hook.migrationSource.id !== agentId || !hook.enabled) continue;
+        await repo.save({ ...hook, enabled: false, revision: hook.revision + 1 });
+      }
+    }
+  }
 
   private async resolveLilkagentId(projectId: string): Promise<string | null> {
     const tables = (await this.dataSource.query("SELECT name FROM sqlite_master WHERE type='table' AND name='agent_entity'")) as Array<{ name: string }>;
@@ -152,16 +241,6 @@ export class ProjectHookDefaultsService {
       config: {},
       condition: { op: 'eq', path: 'operation.kind', value: 'compression' },
     });
-  }
-
-  private async resolveConversationTitleAgencyId(manager: EntityManager, projectId: string): Promise<string | null> {
-    const tables = (await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='agency_entity'")) as Array<{ name: string }>;
-    if (!tables.length) return null;
-    const rows = (await manager.query('SELECT id FROM agency_entity WHERE projectId = ? AND name = ? LIMIT 1', [
-      projectId,
-      CONVERSATION_TITLES_AGENCY_NAME,
-    ])) as Array<{ id: string }>;
-    return rows[0]?.id ?? null;
   }
 
   private async resolveRtkToolId(manager: EntityManager): Promise<string | null> {
@@ -197,7 +276,7 @@ export class ProjectHookDefaultsService {
       actionKind: 'transform' | 'retrieval' | 'agent' | 'tool' | 'agency';
       referenceId: string;
       config: Record<string, unknown>;
-      condition?: { op: 'eq'; path: 'operation.kind' | 'trigger.kind' | 'tool.name'; value: string };
+      condition?: HookCondition;
     },
   ): Promise<void> {
     if (await isLilkagentDefaultDismissed(manager, input.sourceKind, input.sourceId)) return;
@@ -234,13 +313,14 @@ export class ProjectHookDefaultsService {
   private buildActionConfig(actionId: string, input: { actionKind: string; referenceId: string; config: Record<string, unknown>; enabled: boolean }) {
     const common = { id: actionId, kind: input.actionKind, enabled: input.enabled, order: 0, condition: null };
     if (input.actionKind === 'agent') {
+      const engineSource = input.config.engineSource === 'conversation' ? 'conversation' : undefined;
       return {
         ...common,
         agent: { type: 'agent', id: input.referenceId },
-        inputTemplate: CONTEXT_COMPRESSION_INPUT_PROMPT,
-        engineSource: 'conversation',
-        memoryScope: 'none',
-        timeoutMs: 120_000,
+        inputTemplate: String(input.config.inputTemplate ?? CONTEXT_COMPRESSION_INPUT_PROMPT),
+        ...(engineSource ? { engineSource } : {}),
+        memoryScope: input.config.memoryScope ?? 'none',
+        timeoutMs: Number(input.config.timeoutMs ?? 120_000),
       };
     }
     if (input.actionKind === 'agency') {
@@ -267,11 +347,13 @@ export class ProjectHookDefaultsService {
         config: input.config,
       };
     }
+    const limit =
+      input.referenceId === 'agents-md' ? 10 : input.referenceId === 'project-chronicles' ? 5 : 8;
     return {
       ...common,
       source: { type: 'retrieval', id: input.referenceId },
       queryTemplate: '{{prompt}}',
-      limit: input.referenceId === 'agents-md' ? 10 : 8,
+      limit,
     };
   }
 }

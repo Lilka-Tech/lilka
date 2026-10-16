@@ -214,6 +214,7 @@ export interface TaskExecutionHistoryProps {
   onSelectTask?: (taskId: string) => void;
   historyError?: string | null;
   liveExecution?: ReactNode;
+  initialTab?: ActivityTab;
   /** When omitted, resolved from the task project via queryProjectById. */
 }
 
@@ -235,8 +236,9 @@ export function TaskExecutionHistory({
   onSelectTask,
   historyError,
   liveExecution,
+  initialTab = 'comments',
 }: TaskExecutionHistoryProps) {
-  const [activityTab, setActivityTab] = useState<ActivityTab>('comments');
+  const [activityTab, setActivityTab] = useState<ActivityTab>(initialTab);
   const { getAccessToken } = useAuth();
   const isCloudTask = isCloudExecutionTask(task);
   const [cloudComments, setCloudComments] = useState<CloudTaskCommentPayload[]>([]);

@@ -46,6 +46,7 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
 
   // Settings
   { id: 'general', label: uiText('chat.settings.cfe85a'), icon: 'Settings', category: 'settings', path: 'settings/general' },
+  { id: 'system-one', label: uiText('projects.harness.systemOne.section.label'), icon: 'Bolt', category: 'settings', path: 'settings/system-one' },
   { id: 'hooks', label: 'Hooks', icon: 'Bolt', category: 'settings', path: 'settings/hooks' },
   { id: 'subscription', label: uiText('subscription.section.label.a1f200'), icon: 'Sparkles', category: 'settings', path: 'settings/subscription' },
 ];

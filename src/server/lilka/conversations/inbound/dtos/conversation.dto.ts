@@ -165,6 +165,9 @@ export const QueryConversationsSchema = z.object({
 export const CreateSideChatSchema = z.object({
   parentConversationId: UuidSchema,
   title: z.string().trim().min(1).max(200).optional(),
+  /** Whether the subagent receives the parent's message history as hidden
+   * session context. Fixed at creation. Defaults to true (legacy behavior). */
+  parentHistoryAccess: z.boolean().optional(),
 });
 
 export const QuerySideChildrenSchema = z.object({
@@ -187,6 +190,7 @@ export const ConversationListItemResponseSchema = z.object({
   projectId: z.string().nullable().optional(),
   linkedTaskId: z.string().nullable().optional(),
   parentConversationId: z.string().nullable().optional(),
+  parentHistoryAccess: z.boolean().optional(),
   baselineSha: z.string().nullable().optional(),
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   lastMemoryExtractionAt: z.coerce.date().nullable().optional(),

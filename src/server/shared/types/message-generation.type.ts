@@ -67,6 +67,12 @@ export type ToolSetBuildOptions = {
   maxDepth?: number;
   subagentToolNames?: string[];
   subagentRole?: SubagentRole;
+  /**
+   * True when the conversation running this turn is a PERSISTED subagent (has a parentConversationId).
+   * Enables `ask_parent` for a persisted child's own turn even at depth 0 (it is otherwise depth-gated
+   * for ephemeral in-process workers). Additive: never removes availability.
+   */
+  hasParentConversation?: boolean;
   abortSignal?: AbortSignal;
   taskContext?: {
     taskId: string;
@@ -105,23 +111,63 @@ export type ToolSetBuildOptions = {
    * each bound to a single advisor agent id. The stream interception layer resolves the bound
    * advisor from this map when it sees a matching tool call.
    */
-  advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }>;
+  advisorBindings?: Record<
+    string,
+    {
+      advisorAgentId: string;
+      advisorName: string;
+      advisorPolicy?: AdvisorPolicy | null;
+    }
+  >;
 };
 
 export type FallbackContinuationHandoff = {
   partialText: string;
   partialStreamParts: StoredStreamPart[];
-  failedBackends: Array<{ name: string; type: 'acp' | 'model'; reason: string }>;
+  failedBackends: Array<{
+    name: string;
+    type: 'acp' | 'model';
+    reason: string;
+  }>;
 };
 
 export type SubagentStreamEvent =
   | { type: 'subagent-start'; subagentId: string; depth: number; role: string }
-  | { type: 'subagent-text-delta'; subagentId: string; depth: number; text: string }
-  | { type: 'subagent-tool-call'; subagentId: string; depth: number; toolName: string; args: unknown }
-  | { type: 'subagent-question'; subagentId: string; depth: number; questionId: string; question: string; context?: string }
-  | { type: 'subagent-answer'; subagentId: string; depth: number; questionId: string; answer: string }
+  | {
+      type: 'subagent-text-delta';
+      subagentId: string;
+      depth: number;
+      text: string;
+    }
+  | {
+      type: 'subagent-tool-call';
+      subagentId: string;
+      depth: number;
+      toolName: string;
+      args: unknown;
+    }
+  | {
+      type: 'subagent-question';
+      subagentId: string;
+      depth: number;
+      questionId: string;
+      question: string;
+      context?: string;
+    }
+  | {
+      type: 'subagent-answer';
+      subagentId: string;
+      depth: number;
+      questionId: string;
+      answer: string;
+    }
   | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
-  | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
+  | {
+      type: 'subagent-error';
+      subagentId: string;
+      depth: number;
+      error: string;
+    };
 
 export type AdvisorStreamEvent =
   | {
@@ -134,12 +180,39 @@ export type AdvisorStreamEvent =
       input?: string;
       sharedContext?: string;
       control?: 'consult' | 'transfer';
-      contextPolicy?: { includeMemory: boolean; includeKnowledge: boolean; includeGuides: boolean };
+      contextPolicy?: {
+        includeMemory: boolean;
+        includeKnowledge: boolean;
+        includeGuides: boolean;
+      };
     }
-  | { type: 'advisor-text-delta'; advisorSessionId: string; depth: number; text: string }
-  | { type: 'advisor-tool-call'; advisorSessionId: string; depth: number; toolName: string; args: unknown }
-  | { type: 'advisor-done'; advisorSessionId: string; depth: number; result: string; controlOwnerId?: string; control?: 'consult' | 'transfer' }
-  | { type: 'advisor-error'; advisorSessionId: string; depth: number; error: string };
+  | {
+      type: 'advisor-text-delta';
+      advisorSessionId: string;
+      depth: number;
+      text: string;
+    }
+  | {
+      type: 'advisor-tool-call';
+      advisorSessionId: string;
+      depth: number;
+      toolName: string;
+      args: unknown;
+    }
+  | {
+      type: 'advisor-done';
+      advisorSessionId: string;
+      depth: number;
+      result: string;
+      controlOwnerId?: string;
+      control?: 'consult' | 'transfer';
+    }
+  | {
+      type: 'advisor-error';
+      advisorSessionId: string;
+      depth: number;
+      error: string;
+    };
 
 export type ConversationContextCheckpoint = {
   id: string;
@@ -159,7 +232,10 @@ export type ConversationContextCheckpoint = {
 };
 
 export type ConversationStreamEvent =
-  | { type: 'generation-progress'; phase: 'preparing' | 'waiting-provider' | 'finalizing' }
+  | {
+      type: 'generation-progress';
+      phase: 'preparing' | 'waiting-provider' | 'finalizing';
+    }
   | {
       type: 'closed-observation';
       id: string;
@@ -171,7 +247,12 @@ export type ConversationStreamEvent =
       error?: string;
       evidence: string[];
     }
-  | { type: 'closed-input-request'; requestId: string; version: number; schema: Record<string, unknown> }
+  | {
+      type: 'closed-input-request';
+      requestId: string;
+      version: number;
+      schema: Record<string, unknown>;
+    }
   | { type: 'closed-execution-result'; result: unknown }
   | { type: 'conversation-created'; conversationId: string }
   | { type: 'context-compacted'; checkpoint: ConversationContextCheckpoint }
@@ -231,15 +312,55 @@ export type StoredStreamPart = {
 export type AssistantDomainStreamChunk =
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning-delta'; text: string }
-  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown; inputReplaced?: boolean; acpKind?: string | null }
-  | { type: 'tool-result'; toolCallId?: string; toolName?: string; output: unknown }
-  | { type: 'tool-error'; toolCallId?: string; toolName?: string; error: unknown }
-  | { type: 'finish'; finishReason?: string; totalUsage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
-  | { type: 'finish-step'; finishReason?: string; usage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
+  | {
+      type: 'tool-call';
+      toolCallId?: string;
+      toolName: string;
+      input: unknown;
+      inputReplaced?: boolean;
+      acpKind?: string | null;
+    }
+  | {
+      type: 'tool-result';
+      toolCallId?: string;
+      toolName?: string;
+      output: unknown;
+    }
+  | {
+      type: 'tool-error';
+      toolCallId?: string;
+      toolName?: string;
+      error: unknown;
+    }
+  | {
+      type: 'finish';
+      finishReason?: string;
+      totalUsage?: DomainLanguageModelUsage;
+      providerMetadata?: DomainProviderMetadata;
+    }
+  | {
+      type: 'finish-step';
+      finishReason?: string;
+      usage?: DomainLanguageModelUsage;
+      providerMetadata?: DomainProviderMetadata;
+    }
   | { type: 'error'; error: unknown }
   | { type: 'stream-event'; eventType: string }
-  | { type: 'context-usage'; usedTokens: number; contextWindow: number; effectiveContextWindow?: number; source: 'acp' }
-  | { type: 'acp-commands'; commands: Array<{ name: string; description: string; inputHint?: string | null }> }
+  | {
+      type: 'context-usage';
+      usedTokens: number;
+      contextWindow: number;
+      effectiveContextWindow?: number;
+      source: 'acp';
+    }
+  | {
+      type: 'acp-commands';
+      commands: Array<{
+        name: string;
+        description: string;
+        inputHint?: string | null;
+      }>;
+    }
   | {
       type: 'acp-user-prompt';
       requestId: string;
@@ -269,10 +390,20 @@ export type AssistantDomainStreamChunk =
       hadToolActivity?: boolean;
       continuationPartsCount?: number;
     }
-  | { type: 'a2ui-message'; message: Record<string, unknown>; lineIndex?: number }
+  | {
+      type: 'a2ui-message';
+      message: Record<string, unknown>;
+      lineIndex?: number;
+    }
   | { type: 'a2ui-error'; code: string; details?: string; rawLine?: string };
 
-export type GenerationInterruptionCode = 'stream_idle_timeout' | 'provider_connection_lost' | 'runtime_restart' | 'fallback_exhausted' | 'internal_error';
+export type GenerationInterruptionCode =
+  | 'stream_idle_timeout'
+  | 'provider_connection_lost'
+  | 'runtime_restart'
+  | 'fallback_exhausted'
+  | 'hook_configuration_error'
+  | 'internal_error';
 
 export type GenerationInterruptedChunk = {
   type: 'generation-interrupted';
@@ -348,6 +479,19 @@ export type DomainToolSet = Record<
 export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_parent'] as const;
 
 /**
+ * Root-addressable subagent tools: unlike {@link SUBAGENT_TOOL_NAMES} (ephemeral, in-process
+ * workers subject to depth rules), these address a PERSISTED subagent (a child conversation) by id.
+ * `message_subagent` runs a turn on the child conversation and returns its reply. It is available to
+ * the owning conversation (the parent), i.e. effective when granted — it is not depth-gated.
+ */
+export const SUBAGENT_MESSAGE_TOOL_NAMES = ['message_subagent'] as const;
+
+/** True when `name` addresses a persisted subagent (child conversation) by id. */
+export function isSubagentMessageToolName(name: string): boolean {
+  return (SUBAGENT_MESSAGE_TOOL_NAMES as readonly string[]).includes(name);
+}
+
+/**
  * Prefix of the per-advisor synthetic tools. Each advisor agent publishes exactly one tool
  * named `ask_advisor_<slug>` that consults that specific agent. Kept in sync with
  * `ADVISOR_TOOL_PREFIX` in the tools domain (`advisor-tool-name.ts`); duplicated here to keep
@@ -366,10 +510,21 @@ export function isAdvisorStyleToolName(name: string): boolean {
  * tool (prefix match).
  */
 export function isStreamInterceptedToolName(name: string): boolean {
-  return (SUBAGENT_TOOL_NAMES as readonly string[]).includes(name) || isAdvisorStyleToolName(name);
+  return (SUBAGENT_TOOL_NAMES as readonly string[]).includes(name) || isSubagentMessageToolName(name) || isAdvisorStyleToolName(name);
 }
 
-export function isSubagentToolAvailable(toolName: string, context?: { currentDepth?: number; maxDepth?: number; subagentRole?: SubagentRole }): boolean {
+export function isSubagentToolAvailable(
+  toolName: string,
+  context?: {
+    currentDepth?: number;
+    maxDepth?: number;
+    subagentRole?: SubagentRole;
+    hasParentConversation?: boolean;
+  },
+): boolean {
+  // `message_subagent` addresses a persisted child conversation; it is not depth-gated and is
+  // effective whenever granted (the owning/parent conversation can message its subagents).
+  if (isSubagentMessageToolName(toolName)) return true;
   if (!(SUBAGENT_TOOL_NAMES as readonly string[]).includes(toolName)) return true;
   if (!context) return false;
   const depth = context.currentDepth ?? 0;
@@ -377,10 +532,11 @@ export function isSubagentToolAvailable(toolName: string, context?: { currentDep
   if (toolName === 'spawn_subagent_team') return depth === 0;
   if (toolName === 'spawn_subagent') return depth > 0 && context.subagentRole !== 'worker' && depth + 1 < maxDepth;
   // `ask_parent` lets a running subagent pause and ask its parent a question.
-  // It is only meaningful once there IS a parent turn above (depth > 0). It is the
-  // mirror image of `spawn_subagent`: available to any subagent that is not at the
-  // root, including workers (each worker asks the leader that spawned it).
-  if (toolName === 'ask_parent') return depth > 0;
+  // It is meaningful once there IS a parent above: either an in-process parent turn
+  // (depth > 0, the ephemeral spawn_subagent/leader case) OR when THIS conversation is
+  // a persisted subagent (a child conversation with a parentConversationId), in which
+  // case the question is routed to the parent conversation even at depth 0.
+  if (toolName === 'ask_parent') return depth > 0 || context.hasParentConversation === true;
   return true;
 }
 export const SKILL_ACCESS_TOOL_NAMES = ['search_skills', 'read_skill', 'execute_skill_script'] as const;

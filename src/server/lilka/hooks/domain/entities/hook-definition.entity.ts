@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
-import type { HookCondition, HookEventName } from '@/server/shared/hooks';
+import type { HookCondition, HookDecisionPrelude, HookEventName } from '@/server/shared/hooks';
 import type { HookActionEntity } from './hook-action.entity';
 
 @Entity()
@@ -13,6 +13,7 @@ export class HookDefinitionEntity {
   @Column({ type: 'boolean', default: true }) enabled!: boolean;
   @Column({ type: 'integer', default: 0 }) order!: number;
   @Column({ type: 'simple-json', nullable: true }) condition!: HookCondition | null;
+  @Column({ type: 'simple-json', nullable: true }) decisionPrelude!: HookDecisionPrelude | null;
   @Column({ type: 'integer', default: 1 }) revision!: number;
   @Column({ type: 'simple-json', nullable: true }) migrationSource!: { kind: string; id: string } | null;
   @OneToMany('HookActionEntity', 'definition', { cascade: true })

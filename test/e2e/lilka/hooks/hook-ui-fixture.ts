@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type Page } from '@playwright/test';
+import { ensureMockSignedIn } from '../mock-auth-fixture';
 
 export type Identity = { projectId: string; agentId: string };
 export type Scope = 'user' | 'project' | 'agent';
@@ -37,6 +38,7 @@ export async function openScope(page: Page, scope: Scope, ids: Identity, event =
       : scope === 'project'
         ? `/projects/${ids.projectId}/harness/settings/hooks`
         : `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentId}/hooks`;
+  await ensureMockSignedIn(page);
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   const region = page.locator(`[data-hook-scope="${scope}"]`);
   await expect(region).toBeVisible({ timeout: 20_000 });

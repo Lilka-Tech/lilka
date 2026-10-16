@@ -92,5 +92,10 @@ export function formatStructuredInterruptionMessage(code?: string, message?: str
     const reason = message?.trim();
     return reason && reason !== '[object Object]' && reason !== summary ? `${summary} ${reason}` : summary;
   }
+  if (code === 'hook_configuration_error') {
+    // A lifecycle hook referenced a missing/out-of-scope resource. Surface the real cause
+    // instead of the misleading "no configured provider" message.
+    return uiText('hooks.generation.hook.configuration.error');
+  }
   return formatStreamRecoveryMessage(message || uiText('hooks.generation.error.6eef24'));
 }

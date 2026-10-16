@@ -64,6 +64,26 @@ export const SubagentTools: Record<string, ToolDefinition> = {
       required: ['result'],
     },
   },
+  message_subagent: {
+    name: 'message_subagent',
+    description:
+      'Send a message to one of YOUR persisted subagents (a child conversation you own) and get its reply. A subagent is a separate, durable conversation created from this one; address it by its id. The subagent runs a turn with your message as the prompt and returns its final response as this tool result. Scope is enforced: you can only message subagents that are direct children of THIS conversation. Use this to delegate or follow up with a long-lived subagent, as opposed to `spawn_subagent`, which runs an ephemeral in-process worker.',
+    group: 'ai',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        subagentId: {
+          type: 'string',
+          description: 'The id of the subagent (child conversation) to message. It MUST be a direct child of the current conversation.',
+        },
+        message: {
+          type: 'string',
+          description: 'The message/prompt to send to the subagent. Be specific about the task, context, and the expected form of the answer.',
+        },
+      },
+      required: ['subagentId', 'message'],
+    },
+  },
   ask_parent: {
     name: 'ask_parent',
     description:

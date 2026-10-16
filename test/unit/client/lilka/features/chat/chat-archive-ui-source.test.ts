@@ -28,6 +28,10 @@ describe('chat archive navigation', () => {
     const page = read('src/client/lilka/features/chat/ChatPage.tsx');
     expect(sidebar).toContain('bucketConversationsByAgent');
     expect(sidebar).toContain('toDate(right.updatedAt).getTime() - toDate(left.updatedAt).getTime()');
-    expect(page).toMatch(/groupByAgent=\{chatCategory === ["']by-agent["']\}/);
+    // The chat index is wired to the by-agent category. Accept either the JSX
+    // attribute form (`groupByAgent={...}`) or the shared `listProps` object
+    // form (`groupByAgent: ...`) introduced when the list body was extracted so
+    // it can also render in the right work side panel (inverted laterality).
+    expect(page).toMatch(/groupByAgent[=:]\s*\{?\s*chatCategory === ["']by-agent["']/);
   });
 });

@@ -6,17 +6,17 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import type { UUID } from '@/server/shared/types/uuid';
+import { repositoryFolderLabel, resolveWorkspaceRepository, workspaceNeedsRepositoryPicker } from '../projectGitWorkspace';
 import { AgencyTasksPanel } from './AgencyTasksPanel';
 import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
-import { repositoryFolderLabel } from '../projectGitWorkspace';
 import { toWorkspaceSelectionInput } from './workspace-selection-input';
 
 export function WorkspaceChangesView({ projectId, showChangesOption = true }: { projectId: string; showChangesOption?: boolean }) {
   const utils = trpc.useUtils();
   const { scope } = useActiveProject();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeConversationId = searchParams.get('conversation');
   const projectFolderPath = scope?.project.localFolderPath ?? '';
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId });
@@ -60,14 +60,17 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
       .filter((member): member is NonNullable<typeof member> => Boolean(member));
     return members.length === repositories.length ? { version: 1 as const, members } : null;
   }, [fallbackSelection, repositories, worktrees.data?.selection?.members]);
-  const [repositoryPath, setRepositoryPath] = useState('');
-  const gitRepositoryCount = Math.max(repositories.length, scope?.project.gitRepositories.length ?? 0);
-  const showRepositoryPicker = gitRepositoryCount > 1;
-  useEffect(() => {
-    if (!repositories.length) return;
-    setRepositoryPath((current) => (repositories.some((repository) => repository.repositoryPath === current) ? current : repositories[0]!.repositoryPath));
-  }, [repositories]);
-  const activeRepository = repositories.find((repository) => repository.repositoryPath === repositoryPath) ?? repositories[0] ?? null;
+  const showRepositoryPicker = workspaceNeedsRepositoryPicker(repositories);
+  const activeRepository = resolveWorkspaceRepository(repositories, searchParams.get('repository'));
+  const setRepositoryPath = (repositoryPath: string) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set('repository', repositoryPath);
+        return next;
+      },
+      { replace: true },
+    );
   const activeMember = activeRepository
     ? (activeRepository.worktrees.find(
         (member) =>
@@ -166,7 +169,7 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
   }, [auxiliaryView, showChangesOption]);
 
   useEffect(() => {
-    if (!activeConversationId && auxiliaryView === 'sidechats') setAuxiliaryView('files');
+    if (!activeConversationId && auxiliaryView === 'subagents') setAuxiliaryView('files');
   }, [activeConversationId, auxiliaryView]);
 
   const parentConversationQuery = trpc.conversationRouter.queryConversationById.useQuery(
@@ -356,8 +359,6 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
           view={auxiliaryView}
           onViewChange={(view) => setAuxiliaryView(view)}
           showChangesOption={showChangesOption}
-          showSideChatsOption={Boolean(activeConversationId)}
-          onSideChatsClick={() => setAuxiliaryView('sidechats')}
           onNavigateToFilesRoot={() => navigateToFilesRootRef.current?.()}
           expandToFill
         />

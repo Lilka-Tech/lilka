@@ -7,6 +7,18 @@ describe('isSubagentToolAvailable', () => {
     expect(isSubagentToolAvailable('run_shell', { currentDepth: 0 })).toBe(true);
   });
 
+  it('always allows message_subagent (persisted subagent, not depth-gated)', () => {
+    expect(isSubagentToolAvailable('message_subagent')).toBe(true);
+    expect(isSubagentToolAvailable('message_subagent', { currentDepth: 0 })).toBe(true);
+    expect(
+      isSubagentToolAvailable('message_subagent', {
+        currentDepth: 2,
+        maxDepth: 3,
+        subagentRole: 'worker',
+      }),
+    ).toBe(true);
+  });
+
   it('denies subagent tools when no context is provided', () => {
     for (const name of SUBAGENT_TOOL_NAMES) {
       expect(isSubagentToolAvailable(name)).toBe(false);
@@ -19,25 +31,87 @@ describe('isSubagentToolAvailable', () => {
   });
 
   it('exposes spawn_subagent only to non-worker subagents below the root and within depth', () => {
-    expect(isSubagentToolAvailable('spawn_subagent', { currentDepth: 1, maxDepth: 3, subagentRole: 'team-leader' })).toBe(true);
+    expect(
+      isSubagentToolAvailable('spawn_subagent', {
+        currentDepth: 1,
+        maxDepth: 3,
+        subagentRole: 'team-leader',
+      }),
+    ).toBe(true);
     // workers cannot spawn
-    expect(isSubagentToolAvailable('spawn_subagent', { currentDepth: 1, maxDepth: 3, subagentRole: 'worker' })).toBe(false);
+    expect(
+      isSubagentToolAvailable('spawn_subagent', {
+        currentDepth: 1,
+        maxDepth: 3,
+        subagentRole: 'worker',
+      }),
+    ).toBe(false);
     // not at root
-    expect(isSubagentToolAvailable('spawn_subagent', { currentDepth: 0, maxDepth: 3, subagentRole: 'team-leader' })).toBe(false);
+    expect(
+      isSubagentToolAvailable('spawn_subagent', {
+        currentDepth: 0,
+        maxDepth: 3,
+        subagentRole: 'team-leader',
+      }),
+    ).toBe(false);
     // would exceed depth
-    expect(isSubagentToolAvailable('spawn_subagent', { currentDepth: 2, maxDepth: 3, subagentRole: 'team-leader' })).toBe(false);
+    expect(
+      isSubagentToolAvailable('spawn_subagent', {
+        currentDepth: 2,
+        maxDepth: 3,
+        subagentRole: 'team-leader',
+      }),
+    ).toBe(false);
   });
 
   describe('ask_parent', () => {
     it('is available to any subagent below the root (depth > 0), including workers', () => {
-      expect(isSubagentToolAvailable('ask_parent', { currentDepth: 1, subagentRole: 'worker' })).toBe(true);
-      expect(isSubagentToolAvailable('ask_parent', { currentDepth: 1, subagentRole: 'team-leader' })).toBe(true);
-      expect(isSubagentToolAvailable('ask_parent', { currentDepth: 2, subagentRole: 'worker' })).toBe(true);
+      expect(
+        isSubagentToolAvailable('ask_parent', {
+          currentDepth: 1,
+          subagentRole: 'worker',
+        }),
+      ).toBe(true);
+      expect(
+        isSubagentToolAvailable('ask_parent', {
+          currentDepth: 1,
+          subagentRole: 'team-leader',
+        }),
+      ).toBe(true);
+      expect(
+        isSubagentToolAvailable('ask_parent', {
+          currentDepth: 2,
+          subagentRole: 'worker',
+        }),
+      ).toBe(true);
     });
 
     it('is NOT available at the root (there is no parent to ask)', () => {
-      expect(isSubagentToolAvailable('ask_parent', { currentDepth: 0, subagentRole: 'worker' })).toBe(false);
+      expect(
+        isSubagentToolAvailable('ask_parent', {
+          currentDepth: 0,
+          subagentRole: 'worker',
+        }),
+      ).toBe(false);
       expect(isSubagentToolAvailable('ask_parent', { currentDepth: 0 })).toBe(false);
+    });
+
+    it('is available at depth 0 when the conversation is a persisted subagent (has a parent conversation)', () => {
+      expect(
+        isSubagentToolAvailable('ask_parent', {
+          currentDepth: 0,
+          hasParentConversation: true,
+        }),
+      ).toBe(true);
+    });
+
+    it('stays unavailable at depth 0 for a root conversation (no parent)', () => {
+      expect(
+        isSubagentToolAvailable('ask_parent', {
+          currentDepth: 0,
+          hasParentConversation: false,
+        }),
+      ).toBe(false);
     });
 
     it('is denied without context', () => {
@@ -55,6 +129,10 @@ describe('isStreamInterceptedToolName', () => {
     expect(isStreamInterceptedToolName('spawn_subagent')).toBe(true);
     expect(isStreamInterceptedToolName('spawn_subagent_team')).toBe(true);
     expect(isStreamInterceptedToolName('submit_result')).toBe(true);
+  });
+
+  it('intercepts message_subagent (runs a turn on a persisted child conversation)', () => {
+    expect(isStreamInterceptedToolName('message_subagent')).toBe(true);
   });
 
   it('does not intercept ordinary tools', () => {

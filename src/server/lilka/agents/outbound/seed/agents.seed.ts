@@ -7,7 +7,7 @@ import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case
 import { DEFAULT_SYSTEM_PROMPT, DEFAULT_SYSTEM_PROMPT_VERSION, ORCH_SYSTEM_PROMPT, ORCH_SYSTEM_PROMPT_VERSION } from './agent-system.prompts';
 
 export const DEFAULT_AGENT_DESCRIPTION =
-  'Primary workspace operator for Lilka. Inspects and changes agents, agencies, steps, tools, skills, models, projects, memories, MCPs, and permissions with source-of-truth checks.';
+  'Primary project assistant: executes work with tools, manages the Lilka workspace when needed, and learns from feedback. Hooks handle memory extraction, titles, compression, and post-session improvement review.';
 export const ORCH_AGENT_DESCRIPTION =
   'Delegation orchestrator that decomposes complex requests, spawns focused subagents, compares their outputs, iterates on gaps, and returns a consolidated result.';
 
@@ -113,7 +113,8 @@ export class AgentSeed {
     if (systemPrompt === null || systemPrompt === undefined) return true;
     const prompt = systemPrompt?.trim() ?? '';
     if (prompt.includes(DEFAULT_SYSTEM_PROMPT_VERSION)) return false;
-    return prompt === 'You are the main assistant of Lilka.';
+    if (prompt.includes('2026-10-12.project-assistant.v3')) return true;
+    return prompt === 'You are the main assistant of Lilka.' || prompt.includes('2026-06-12.workspace-operator.v2');
   }
 
   private shouldMigrateOrchPrompt(systemPrompt?: string | null): boolean {

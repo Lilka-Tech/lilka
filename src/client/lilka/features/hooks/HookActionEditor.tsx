@@ -1,8 +1,12 @@
 import { useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { HookEventName } from '@/server/shared/hooks';
+import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
 import { AGENT_PROMPT_VARIABLES, resolveAgentPromptTemplate } from '@/server/shared/hooks/agent-prompt-template';
 import { eventAcceptsEffects, type HookEffectGuide, isInertOutcome, resolveHookEffectGuide } from './hook-effect-guide';
+import { addS1GateAnd, firstNoulQuestionId, formatHookCondition, parseHookCondition } from './hook-condition-helpers';
+import { HookDecisionPreludeEditor } from './HookDecisionPreludeEditor';
 import { actionsForEvent, HOOK_EVENTS, type HookActionChoice } from './hook-moments';
 
 export type HookActionKind = 'agent' | 'agency' | 'command' | 'script' | 'tool' | 'mcp' | 'retrieval' | 'transform';
@@ -74,6 +78,7 @@ export interface HookDraft {
   resolution: 'override' | 'compose';
   enabled: boolean;
   condition: string;
+  decisionPrelude: HookDecisionPrelude | null;
   actions: HookActionEditorItem[];
 }
 
@@ -106,6 +111,7 @@ export const emptyHookDraft = (): HookDraft => ({
   resolution: 'compose',
   enabled: true,
   condition: '',
+  decisionPrelude: null,
   actions: [createHookAction('agent')],
 });
 
@@ -212,6 +218,39 @@ export function HookActionEditor({
           ? 'Neste mesmo evento, esta regra toma o lugar da regra de substituição herdada. Agent vence Projeto; Projeto vence Usuário. Ações configuradas como “Adicionar” continuam funcionando.'
           : 'Executa esta ação além das regras existentes neste mesmo evento. A ordem entre escopos é Usuário → Projeto → Agent.'}
       </p>
+      <HookDecisionPreludeEditor
+        value={draft.decisionPrelude}
+        onChange={(decisionPrelude) => set('decisionPrelude', decisionPrelude)}
+        diagnostics={diagnostics}
+      />
+      <label>
+        {uiText('hooks.editor.condition')}
+        <textarea
+          aria-label={uiText('hooks.editor.condition')}
+          value={draft.condition}
+          placeholder={uiText('hooks.condition.placeholder')}
+          onInput={(event) => set('condition', event.currentTarget.value)}
+        />
+      </label>
+      {draft.decisionPrelude ? (
+        <div className="lk-hook-editor__condition-tools">
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            onClick={() => {
+              const questionId = firstNoulQuestionId(draft.decisionPrelude);
+              if (!questionId) return;
+              const parsed = parseHookCondition(draft.condition);
+              const next = addS1GateAnd(parsed, questionId, 'probability', 'gte', 0.7);
+              set('condition', formatHookCondition(next));
+            }}
+          >
+            {uiText('hooks.condition.addS1Gate')}
+          </Button>
+          <p className="lk-hook-editor__help">{uiText('hooks.condition.decisionPathHelp')}</p>
+        </div>
+      ) : null}
       <label>
         {uiText('hooks.editor.actionKind')}
         <select

@@ -24,6 +24,7 @@ import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
 import { PluginsModule } from '../plugins/plugins.module';
 import { ProvidersModule } from '../providers/providers.module';
+import { SecretsModule } from '../secrets/secrets.module';
 import { RecordingEntity } from '../recordings/domain/entities/recording.entity';
 import { SkillEntity } from '../skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '../skills/domain/entities/skill-file.entity';
@@ -54,6 +55,7 @@ import { ProjectWorkspaceSnapshotRepository } from './domain/repositories/projec
 import { HarnessRefResolverService } from './domain/services/harness-ref-resolver.service';
 import { HarnessRepositoryPolicyService } from './domain/services/harness-repository-policy.service';
 import { ProjectHarnessCreationDetectorService } from './domain/services/project-harness-creation-detector.service';
+import { ProjectSystemOneConnectionService } from './domain/services/project-system-one-connection.service';
 import { ProjectWorkspacePolicyService } from './domain/services/project-workspace-policy.service';
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
@@ -88,6 +90,7 @@ import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
 import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
 import { ProjectMemoryInjectionSeed } from './outbound/seed/project-memory-injection.seed';
+import { ProjectSystemOneSettingsSeed } from './outbound/seed/project-system-one-settings.seed';
 import { ProjectWorkspaceSnapshotMigrationSeed } from './outbound/seed/project-workspace-snapshot-migration.seed';
 import { ResourceNameUniquenessMigrationSeed } from './outbound/seed/resource-name-uniqueness-migration.seed';
 import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-links.seed';
@@ -135,6 +138,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     GuidesModule,
     ModelsModule,
     ProvidersModule,
+    SecretsModule,
     forwardRef(() => PluginsModule),
     SkillsModule,
     StepsModule,
@@ -178,6 +182,8 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
     AssignOrphansToDefaultProjectSeed,
     ProjectMemoryInjectionSeed,
+    ProjectSystemOneSettingsSeed,
+    ProjectSystemOneConnectionService,
     ProjectGitOriginsMigrationSeed,
     ProjectWorkspaceSnapshotMigrationSeed,
     ResourceNameUniquenessMigrationSeed,

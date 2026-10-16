@@ -49,6 +49,80 @@ export class SubagentDialogueCoordinator {
   private readonly byQuestionId = new Map<string, QueuedQuestion>();
   /** Wakes up a parent loop that is waiting on an empty queue when a new question arrives. */
   private readonly waiters = new Map<UUID, Array<() => void>>();
+  /**
+   * Keys (parent conversation ids) that currently have a parent turn draining their queue. Used so
+   * the idle-parent starter is invoked at most once per in-flight parent turn: a second question
+   * arriving while the parent is still answering piggy-backs on the live turn instead of starting
+   * another one.
+   */
+  private readonly drainingKeys = new Set<UUID>();
+  /**
+   * Starts (or resumes) a parent turn for an IDLE parent conversation so it can answer a question a
+   * persisted subagent raised while the parent has no active generation. Resolved pai↔filho by the
+   * parent conversation id. Wired by the generation runtime; absent in pure unit setups.
+   */
+  private idleParentStarter?: (parentConversationId: UUID) => void;
+
+  /**
+   * Registers the callback that starts a parent turn for an idle parent conversation. The runtime
+   * wires this to the conversation generation flow; the started turn drains this coordinator (keyed
+   * by the parent conversation id) and submits an answer.
+   */
+  setIdleParentStarter(starter: (parentConversationId: UUID) => void): void {
+    this.idleParentStarter = starter;
+  }
+
+  /**
+   * Marks a parent turn as actively draining the queue for a key (a run id or a parent conversation
+   * id). The runtime calls this when a parent turn begins consuming questions, and {@link endDrain}
+   * when it finishes, so idle-parent turns are only started once per in-flight turn.
+   */
+  beginDrain(key: UUID): void {
+    this.drainingKeys.add(key);
+  }
+
+  /** Clears the draining flag for a key (see {@link beginDrain}). */
+  endDrain(key: UUID): void {
+    this.drainingKeys.delete(key);
+  }
+
+  /** True when a parent turn is already draining the queue for the key. */
+  isDraining(key: UUID): boolean {
+    return this.drainingKeys.has(key);
+  }
+
+  /**
+   * Enqueue a question from a PERSISTED subagent addressed to its parent conversation, resolving
+   * pai↔filho by `parentConversationId`. Unlike {@link enqueueQuestion} (which keys by an active
+   * generation run), this keys the queue by the parent conversation id so an idle parent can answer:
+   * if no parent turn is currently draining that key, the registered idle-parent starter is invoked
+   * to begin a parent turn. Returns a promise that resolves when the parent answers (or the question
+   * is cancelled/aborted).
+   */
+  enqueueParentConversationQuestion(input: {
+    parentConversationId: UUID;
+    questionId?: string;
+    subagentId: string;
+    depth: number;
+    question: string;
+    context?: string;
+    abortSignal?: AbortSignal;
+  }): { questionId: string; promise: Promise<SubagentQuestionOutcome> } {
+    const enqueued = this.enqueueQuestionWithId({
+      runId: input.parentConversationId,
+      questionId: input.questionId ?? randomUUID(),
+      subagentId: input.subagentId,
+      depth: input.depth,
+      question: input.question,
+      context: input.context,
+      abortSignal: input.abortSignal,
+    });
+    // The parent is idle (no live turn draining its queue): start one so the question gets answered.
+    if (!this.isDraining(input.parentConversationId)) {
+      this.idleParentStarter?.(input.parentConversationId);
+    }
+    return enqueued;
+  }
 
   /**
    * Enqueue a question from a subagent and return a promise that resolves once

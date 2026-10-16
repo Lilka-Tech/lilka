@@ -9,6 +9,7 @@ import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { AppearanceBackgroundsModule } from '@/server/lilka/appearance-backgrounds/appearance-backgrounds.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { DatabaseModule } from '@/server/lilka/database/database.module';
@@ -69,6 +70,7 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
       ProvidersModule,
       ModelsModule,
       UserSettingsModule,
+      AppearanceBackgroundsModule,
       AgentsModule,
       ConversationsModule,
       MessagesModule,

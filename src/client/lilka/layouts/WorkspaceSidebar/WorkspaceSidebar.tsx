@@ -152,14 +152,13 @@ export function WorkspaceSidebar({
   const { mode } = useAppMode();
   const { sidebarCollapsed: sharedSidebarCollapsed, sidebarWidths, setSidebarWidth, toggleSidebarCollapsed } = useWorkspaceChrome();
   const dragStartRef = useRef<{ x: number; width: number } | null>(null);
-  const widthRef = useRef(0);
+  const sidebarRef = useRef<HTMLElement | null>(null);
   const [resizing, setResizing] = useState(false);
 
   // When `hideCollapseToggle` is set, visibility is controlled externally (e.g. titlebar).
   const sidebarCollapsed = hideHeader || hideCollapseToggle ? false : sharedSidebarCollapsed;
 
   const expandedSidebarWidth = normalizeWorkSidebarWidth(sidebarWidths[mode] ?? expandedWidth, minWidth, maxWidth);
-  widthRef.current = expandedSidebarWidth;
   const width = sidebarCollapsed ? 56 : expandedSidebarWidth;
 
   const rail = false;
@@ -172,23 +171,35 @@ export function WorkspaceSidebar({
 
   useEffect(() => {
     if (!resizing) return;
+    let frame = 0;
+    let pendingWidth = dragStartRef.current?.width ?? minWidth;
+    const publishWidth = () => {
+      frame = 0;
+      if (sidebarRef.current) sidebarRef.current.style.width = `${pendingWidth}px`;
+    };
     const onPointerMove = (event: PointerEvent) => {
       const start = dragStartRef.current;
       if (!start) return;
-      setSidebarWidth(mode, normalizeWorkSidebarWidth(start.width + event.clientX - start.x, minWidth, maxWidth));
+      pendingWidth = normalizeWorkSidebarWidth(start.width + event.clientX - start.x, minWidth, maxWidth);
+      if (!frame) frame = requestAnimationFrame(publishWidth);
     };
     const onPointerUp = () => {
+      if (frame) cancelAnimationFrame(frame);
+      publishWidth();
       dragStartRef.current = null;
       setResizing(false);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      setSidebarWidth(mode, normalizeWorkSidebarWidth(widthRef.current, minWidth, maxWidth));
+      setSidebarWidth(mode, pendingWidth);
     };
     document.addEventListener('pointermove', onPointerMove);
     document.addEventListener('pointerup', onPointerUp, { once: true });
+    document.addEventListener('pointercancel', onPointerUp, { once: true });
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       document.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerup', onPointerUp);
+      document.removeEventListener('pointercancel', onPointerUp);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     };
@@ -229,7 +240,13 @@ export function WorkspaceSidebar({
 
   return (
     <SidebarRailContext.Provider value={rail}>
-      <aside className="lk-workspace-sidebar lk-glass-surface" data-rail={rail ? 'true' : undefined} style={{ ...sidebarStyle, width }} aria-label={ariaLabel}>
+      <aside
+        ref={sidebarRef}
+        className="lk-workspace-sidebar lk-glass-surface"
+        data-rail={rail ? 'true' : undefined}
+        style={{ ...sidebarStyle, width }}
+        aria-label={ariaLabel}
+      >
         {!hideHeader && (
           <div style={sidebarCollapsed || rail ? collapsedHeaderStyle : headerStyle}>
             {!hideCollapseToggle ? (

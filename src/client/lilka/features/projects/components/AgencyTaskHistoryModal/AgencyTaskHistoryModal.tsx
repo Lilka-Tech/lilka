@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -38,8 +39,8 @@ const inlineOverlayStyle: CSSProperties = {
   zIndex: 4,
   display: 'grid',
   placeItems: 'center',
-  padding: '24px 20px',
-  background: 'color-mix(in srgb, var(--lk-bg) 18%, transparent)',
+  padding: 0,
+  background: 'var(--lk-bg-solid)',
   backdropFilter: 'blur(6px)',
 };
 
@@ -57,14 +58,14 @@ const dialogStyle: CSSProperties = {
 };
 
 const inlineDialogStyle: CSSProperties = {
-  width: 'min(1180px, 96%)',
-  height: 'min(90%, 980px)',
-  maxHeight: 'calc(100% - 48px)',
+  width: '100%',
+  height: '100%',
+  maxHeight: '100%',
   display: 'flex',
   flexDirection: 'column',
-  borderRadius: 12,
+  borderRadius: 0,
   border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
+  background: 'var(--lk-bg-solid)',
   boxShadow: 'var(--lk-sh-3)',
   overflow: 'hidden',
 };
@@ -243,5 +244,7 @@ export function AgencyTaskHistoryModal({
     return <div style={inlineOverlayStyle}>{panel}</div>;
   }
 
-  return <div style={overlayStyle}>{panel}</div>;
+  // Sidebars use backdrop-filter, which otherwise contains position:fixed.
+  // The viewport modal must escape their clipping and stacking context.
+  return createPortal(<div style={overlayStyle}>{panel}</div>, document.body);
 }

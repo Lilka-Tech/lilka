@@ -126,10 +126,20 @@ export class DiscoveryToolSetBuilder {
   }
 
   private extractToolArgs(input: {
+    name?: unknown;
     args?: Record<string, unknown>;
     arguments?: Record<string, unknown>;
     parameters?: Record<string, unknown>;
+    blocking?: unknown;
+    [key: string]: unknown;
   }): Record<string, unknown> {
-    return input.args ?? input.arguments ?? input.parameters ?? {};
+    const explicit = input.args ?? input.arguments ?? input.parameters;
+    if (explicit && typeof explicit === 'object' && !Array.isArray(explicit)) return explicit as Record<string, unknown>;
+    // Some models flatten the envelope, emitting the inner tool's arguments as
+    // siblings of `name` (e.g. { name: "dir_list", path: "..." }) instead of
+    // nesting them under `args`. Recover those sibling keys so the inner tool
+    // still receives its arguments instead of an empty object.
+    const { name: _name, args: _args, arguments: _arguments, parameters: _parameters, blocking: _blocking, ...rest } = input;
+    return rest as Record<string, unknown>;
   }
 }

@@ -16,12 +16,15 @@ export abstract class WorkBrowserPort {
 
   abstract navigate(projectId: string, url: string, tabId?: string): Promise<{ url: string }>;
 
-  abstract screenshot(projectId: string, tabId?: string): Promise<{ mimeType: string; dataUrl: string }>;
+  abstract screenshot(
+    projectId: string,
+    options?: { tabId?: string; annotate?: boolean },
+  ): Promise<{ mimeType: string; dataUrl: string; annotated?: boolean }>;
 
   abstract snapshot(
     projectId: string,
-    options?: { tabId?: string; interactive?: boolean },
-  ): Promise<{ tree: string; url: string; title: string }>;
+    options?: { tabId?: string; interactive?: boolean; selector?: string; previousTree?: string },
+  ): Promise<{ tree: string; url: string; title: string; refs?: string[]; diff?: string }>;
 
   abstract click(projectId: string, ref: string, tabId?: string): Promise<{ clicked: string }>;
 
@@ -33,6 +36,6 @@ export abstract class WorkBrowserPort {
     projectId: string,
     name: string,
     args: Record<string, unknown>,
-    tabId?: string,
+    options?: { tabId?: string; confirm?: boolean },
   ): Promise<unknown>;
 }

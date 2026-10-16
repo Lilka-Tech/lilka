@@ -1,6 +1,7 @@
 import { useContext, useMemo } from 'react';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
+import { useDebouncedValue } from '@/client/lilka/hooks/useDebounce';
 import { redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import type { StreamingPhase } from './streaming-phase';
 import { resolveStreamingStatusPhrases } from './streaming-status-phrases';
@@ -16,6 +17,12 @@ export interface StreamingIndicatorProps {
   projectId?: string | null;
 }
 
+/** The phase/tool label can flip on every tool call; wait for a short quiet period before
+    switching the visible status so rapid tool bursts do not thrash the single status line. */
+const STATUS_DEBOUNCE_MS = 650;
+/** Interactive/terminal phase shows immediately so the user is never kept waiting on input. */
+const showPhaseImmediately = (phase: StreamingPhase) => phase === 'awaiting-user';
+
 export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolName: fallbackToolName }: StreamingIndicatorProps) {
   const reducedMotion = useReducedDecorativeMotion();
   const progress = useContext(ConversationProgressContext);
@@ -28,7 +35,11 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
         : factualPhase;
   const toolName = progress?.toolName ?? fallbackToolName;
   const safeToolName = toolName ? redactPresentationText(toolName) : toolName;
-  const phrases = useMemo(() => resolveStreamingStatusPhrases(phase, undefined, safeToolName), [phase, safeToolName]);
+  // Debounce the derived inputs to the status phrase so the label settles on the latest
+  // tool/phase after a brief pause instead of updating on every single tool call.
+  const debouncedPhase = useDebouncedValue(phase, STATUS_DEBOUNCE_MS, showPhaseImmediately);
+  const debouncedToolName = useDebouncedValue(safeToolName, STATUS_DEBOUNCE_MS);
+  const phrases = useMemo(() => resolveStreamingStatusPhrases(debouncedPhase, undefined, debouncedToolName), [debouncedPhase, debouncedToolName]);
   const phrase = useActivityPhrase(phrases, progress?.runId ?? progress?.startedAt);
   // The single line is the only indicator, so it must never render empty.
   const visiblePhrase = phrase || phrases[0] || '';

@@ -1,6 +1,8 @@
 import type { DataSource } from 'typeorm';
+import type { GenerationRunHookDiagnosticsService } from '@/server/lilka/messages/domain/services/generation-run-hook-diagnostics.service';
 import { type EmittableLifecycleEvent, resolveEventName, type StableLifecycleSink } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import type { HookEventName } from '@/server/shared/hooks';
+import type { HookDecisionEvaluationService } from '../../domain/services/hook-decision-evaluation.service';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
 import { EffectiveHookPlanResolver, type HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
 import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEvent, type RuntimeAction } from './hook-runtime-coordinator';
@@ -36,6 +38,8 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     private readonly onEvent?: (event: HookRuntimeEvent, boundary: SinkLifecycleEvent) => void | Promise<void>,
     private readonly onBoundary?: (event: SinkLifecycleEvent) => void | Promise<void>,
     private readonly ensureProject?: (projectId: string) => Promise<void>,
+    private readonly runDiagnostics?: GenerationRunHookDiagnosticsService,
+    private readonly decisionEvaluation?: HookDecisionEvaluationService,
   ) {
     this.repository = new HookConfigurationRepository(dataSource);
   }
@@ -59,7 +63,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     }
     const captured = await this.captureForEvent(event, runId);
     const resolvedEvent: SinkLifecycleEvent = { ...event, eventName };
-    const plan = this.resolvePlan(eventName, resolvedEvent, initialState, captured);
+    const plan = await this.resolvePlan(eventName, resolvedEvent, initialState, captured);
     const state = plan?.definitions.length
       ? (
           await this.runtime.execute({
@@ -96,19 +100,35 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     return captured;
   }
 
-  private resolvePlan(eventName: HookEventName, event: SinkLifecycleEvent, state: Record<string, unknown>, captured: Captured) {
+  private async resolvePlan(eventName: HookEventName, event: SinkLifecycleEvent, state: Record<string, unknown>, captured: Captured) {
+    const baseMetadata = {
+      trigger: { kind: event.trigger ?? 'conversation' },
+      operation: { kind: event.operationKind ?? event.boundary },
+      tool: { name: event.toolName, status: event.toolStatus },
+      conversation: {
+        userMessageCount: event.userMessageCount ?? numberOrZero(state.userMessageCount),
+        toolErrorCount:
+          event.toolErrorCount ??
+          (event.runId ? (this.runDiagnostics?.toolErrors(event.runId) ?? 0) : numberOrZero(state.toolErrorCount)),
+      },
+      context: {
+        ...(state.context && typeof state.context === 'object' ? state.context : {}),
+        tokenCount: (state.context as { tokenCount?: number } | undefined)?.tokenCount ?? 0,
+      },
+    };
+    const decisionMetadata = this.decisionEvaluation
+      ? await this.decisionEvaluation.enrichMetadata({
+          projectId: event.projectId,
+          eventName,
+          event,
+          state,
+          definitions: captured.definitions.filter((definition) => definition.event === eventName),
+        })
+      : {};
     return this.resolver.resolve({
       event: eventName,
       owners: captured.scope,
-      metadata: {
-        trigger: { kind: event.trigger ?? 'conversation' },
-        operation: { kind: event.operationKind ?? event.boundary },
-        tool: { name: event.toolName },
-        context: {
-          ...(state.context && typeof state.context === 'object' ? state.context : {}),
-          tokenCount: (state.context as { tokenCount?: number } | undefined)?.tokenCount ?? 0,
-        },
-      },
+      metadata: { ...baseMetadata, ...decisionMetadata },
       definitions: captured.definitions,
     });
   }
@@ -119,6 +139,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     // not `run`; guard on the resolved name.
     const terminal = eventName === 'session_end' || eventName === 'subagent_stop' || eventName === 'run_cancel';
     if (!terminal) return;
+    this.runDiagnostics?.clear(runId);
     for (const key of this.captured.keys()) if (key.startsWith(`${runId}:`)) this.captured.delete(key);
   }
 
@@ -126,6 +147,10 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     const definitions = (await Promise.all((['user', 'project', 'agent'] as const).map((owner) => this.repository.listForOwner(owner, scope[owner])))).flat();
     return { definitions: structuredClone(definitions), scope };
   }
+}
+
+function numberOrZero(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
 function withProvenance(event: HookRuntimeEvent, plan: ReturnType<EffectiveHookPlanResolver['resolve']>): HookRuntimeEvent {

@@ -392,12 +392,22 @@ export function ChatSidebar(props: ChatSidebarProps) {
       maxWidth={WORK_SIDEBAR_MAX_WIDTH}
       hideHeader
     >
-      <ChatSidebarPanel {...props} />
+      <ChatConversationList {...props} />
     </WorkspaceSidebar>
   );
 }
 
-function ChatSidebarPanel({
+/**
+ * The shell-less body of the chat index: grouped conversation list, loading /
+ * empty states, the search + new-conversation footer, and an optional header.
+ *
+ * Extracted from the `WorkspaceSidebar` casing so the same list can be rendered
+ * either inside the left {@link ChatSidebar} (legacy laterality) or docked in
+ * the right work side panel (inverted laterality). It intentionally does not
+ * import or depend on `WorkspaceSidebar`; the `rail` behaviour degrades to the
+ * expanded form via `useSidebarRail()`'s default `false` outside a sidebar.
+ */
+export function ChatConversationList({
   conversations,
   generatingConversationIds = new Set(),
   unreadConversationIds = new Set(),

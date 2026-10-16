@@ -23,6 +23,23 @@ describe('work-browser bridge', () => {
     expect(listWorkBrowserTabs('p-test')).toHaveLength(1);
   });
 
+  it('requires confirm for sensitive WebMCP tools', async () => {
+    registerWorkBrowserTab({
+      projectId: 'p-wmcp',
+      tabId: 'tab-1',
+      webContentsId: 999998,
+      url: 'https://shop.example/checkout',
+      title: 'Checkout',
+      active: true,
+    });
+    const result = await executeWorkBrowserCommand(
+      { notifyRenderer: () => {} },
+      { command: 'call_page_tool', projectId: 'p-wmcp', name: 'checkout', arguments: { total: 10 } },
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe('webmcp_confirm_required');
+  });
+
   it('accepts open_tab by notifying the renderer host', async () => {
     const events: Array<{ channel: string; payload: Record<string, unknown> }> = [];
     const result = await executeWorkBrowserCommand(
@@ -37,6 +54,20 @@ describe('work-browser bridge', () => {
         channel: 'work-browser-agent-open-tab',
         payload: { projectId: 'p-test', url: 'https://lilka.ai', activate: true },
       },
+      {
+        channel: 'work-browser-agent-activity',
+        payload: { projectId: 'p-test', command: 'open_tab', tabId: undefined },
+      },
     ]);
+  });
+
+  it('does not emit agent activity when the command fails', async () => {
+    const events: Array<{ channel: string; payload: Record<string, unknown> }> = [];
+    const result = await executeWorkBrowserCommand(
+      { notifyRenderer: (channel, payload) => events.push({ channel, payload }) },
+      { command: 'navigate', projectId: 'p-missing', url: 'https://example.com' },
+    );
+    expect(result.ok).toBe(false);
+    expect(events).toEqual([]);
   });
 });

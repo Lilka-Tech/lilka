@@ -72,7 +72,7 @@ export class HookConfigurationRepository {
   replaceDefinition(
     id: string,
     expectedRevision: number,
-    patch: Partial<Pick<HookDefinitionEntity, 'enabled' | 'order' | 'condition' | 'event' | 'resolution'>>,
+    patch: Partial<Pick<HookDefinitionEntity, 'enabled' | 'order' | 'condition' | 'decisionPrelude' | 'event' | 'resolution'>>,
     actions: Array<DeepPartial<HookActionEntity>>,
   ) {
     return runSerializedTransaction(this.dataSource, async (manager) => {

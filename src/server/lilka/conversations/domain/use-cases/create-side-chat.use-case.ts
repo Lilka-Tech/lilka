@@ -30,7 +30,7 @@ export class CreateSideChatUseCase {
     private readonly targetScope: ConversationTargetScopeService,
   ) {}
 
-  async execute(input: { parentConversationId: UUID; title?: string }): Promise<ConversationEntity> {
+  async execute(input: { parentConversationId: UUID; title?: string; parentHistoryAccess?: boolean }): Promise<ConversationEntity> {
     const requested = await this.conversationRepository.findConversationById(input.parentConversationId);
 
     // Side chats fan out from a main chat only. If the requested parent is itself
@@ -59,13 +59,16 @@ export class CreateSideChatUseCase {
 
     this.logger.info(`Creating side chat from parent ${parent.id} with title "${title}"`);
 
-    // Build the hidden context injected into the side chat: a framing note that
-    // this is a complementary side chat plus a transcript of the parent's context
-    // messages at creation time. This is stored as sessionContext (injected at
-    // generation, never shown as chat history), so the child reads as a fresh
-    // conversation while the agent still understands the parent's work.
-    const parentHistory = await this.messagesRepository.findContextHistoryByConversationId(parent.id);
-    const sideChatContext = this.buildSideChatContext(parent.title, parentHistory);
+    // Build the hidden context injected into the subagent. When the subagent was
+    // created WITH access to the parent's history, inject a framing note plus a
+    // transcript of the parent's context messages at creation time. When created
+    // WITHOUT access, inject only the minimal framing note (no transcript), so
+    // the subagent still knows it complements a parent but cannot read its
+    // history. Stored as sessionContext (injected at generation, never shown as
+    // chat history), so the child reads as a fresh conversation.
+    const parentHistoryAccess = input.parentHistoryAccess ?? true;
+    const parentHistory = parentHistoryAccess ? await this.messagesRepository.findContextHistoryByConversationId(parent.id) : [];
+    const sideChatContext = this.buildSideChatContext(parent.title, parentHistory, parentHistoryAccess);
 
     // Inherit the fields that make the side chat "the same agent as the parent"
     // working in the same project/workspace. Memory/extraction state is left at
@@ -83,21 +86,33 @@ export class CreateSideChatUseCase {
       sessionContextCwd: parent.sessionContextCwd ?? null,
       acpOptions: parent.acpOptions ?? null,
       parentConversationId: parent.id,
+      parentHistoryAccess,
     });
 
-    this.logger.info(`Side chat ${child.id} created from parent ${parent.id} with injected parent context (${parentHistory.length} source messages)`);
+    this.logger.info(
+      `Side chat ${child.id} created from parent ${parent.id} (parentHistoryAccess=${parentHistoryAccess}, ${parentHistory.length} source messages)`,
+    );
 
     // Reload so the returned aggregate is consistent (empty visible history).
     return this.conversationRepository.findConversationById(child.id);
   }
 
   /** Renders the parent transcript + side-chat framing as an injectable context block. */
-  private buildSideChatContext(parentTitle: string, parentHistory: MessageEntity[]): string {
+  private buildSideChatContext(parentTitle: string, parentHistory: MessageEntity[], parentHistoryAccess: boolean): string {
+    const title = parentTitle.trim() || 'Conversa';
+    if (!parentHistoryAccess) {
+      return [
+        'You are a SUBAGENT: a separate, parallel conversation that complements a parent conversation.',
+        `The parent conversation is titled "${title}".`,
+        'You do NOT have access to the parent conversation history; work only from what the user tells you in this chat.',
+      ].join('\n');
+    }
+
     const framing = [
-      'You are in a SIDE CHAT: a separate, parallel conversation that complements a parent conversation.',
-      `The parent conversation is titled "${parentTitle.trim() || 'Conversa'}".`,
+      'You are a SUBAGENT: a separate, parallel conversation that complements a parent conversation.',
+      `The parent conversation is titled "${title}".`,
       'Use the parent transcript below only as background context for what the user has been working on.',
-      'This side chat has its own fresh history; do not assume the messages below happened in this chat.',
+      'This subagent has its own fresh history; do not assume the messages below happened in this chat.',
     ].join('\n');
 
     const transcript = this.renderTranscript(parentHistory);

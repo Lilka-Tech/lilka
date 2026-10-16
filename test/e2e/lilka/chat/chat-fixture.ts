@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { test as base, expect, type Page } from '@playwright/test';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import { ensureMockSignedIn } from '../mock-auth-fixture';
+import { selectChatAgent } from './chat-agent-select';
 
 export type MockFixture = MessageStreamChunk[];
 
@@ -28,17 +30,18 @@ async function trpcQuery<T>(pathName: string, input?: unknown): Promise<T> {
  * conversation with a resolved target (avoiding cross-test bleed flakiness).
  */
 export async function openAgentDraft(page: Page, agentName = 'Assistente Geral'): Promise<void> {
+  await ensureMockSignedIn(page);
   const projects = (await trpcQuery<Array<{ id: string }>>('projectRouter.queryProjects')) ?? [];
   const projectId = projects[0]?.id;
   if (!projectId) throw new Error('No default project available in chat e2e server');
   const agents = (await trpcQuery<Array<{ id: string; name: string }>>('agentRouter.queryAgents')) ?? [];
   const agent = agents.find((candidate) => candidate.name === agentName) ?? agents[0];
   if (!agent) throw new Error('No agents available in chat e2e server');
-  await page.goto(`/projects/${projectId}/chat?agent=${agent.id}`);
+  await page.goto(`/projects/${projectId}/work?agent=${agent.id}`);
   await page.waitForSelector('textarea[aria-label="Message"]:not([disabled])', {
     timeout: 15_000,
   });
-  await page.getByRole('combobox', { name: /^Agent:/ }).selectOption(agent.id);
+  await selectChatAgent(page, agent.id);
 }
 
 /** Assert the actual tool card, not the fake model's prose repeating its name. */

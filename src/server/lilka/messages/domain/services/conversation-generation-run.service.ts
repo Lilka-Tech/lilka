@@ -21,9 +21,11 @@ import { ClosedConversationSessionService } from './closed-conversation-session.
 import { ClosedExecutionCheckpointService } from './closed-execution-checkpoint.service';
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
 import { type GraphExecution, graphExecutionFromMetadata } from './decision-graph-execution-inspection';
+import { isHookConfigurationError } from './hook-configuration-error';
 import { isInternalPersistenceError } from './internal-persistence-error';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
 import { SubagentDialogueCoordinator } from './subagent-dialogue-coordinator.service';
+
 export type {
   ClosedConversationExecutionSession,
   StartConversationGenerationInput,
@@ -1080,6 +1082,7 @@ export class ConversationGenerationRunService {
       };
     const message = this.errorMessage(error).toLowerCase();
     if (isInternalPersistenceError(message)) return { code: 'internal_error' };
+    if (isHookConfigurationError(message)) return { code: 'hook_configuration_error' };
     if (message.includes('socket') || message.includes('connection') || message.includes('fetch failed')) return { code: 'provider_connection_lost' };
     return { code: 'fallback_exhausted' };
   }

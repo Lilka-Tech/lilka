@@ -1,4 +1,5 @@
 import type { WebContents } from 'electron';
+import { workBrowserContentsPartition } from './work-browser-session';
 import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
 
 export type RegisteredWorkBrowserTab = {
@@ -61,7 +62,7 @@ export function resolveWorkBrowserWebContents(projectId: string, tabId?: string)
   const { webContents } = require('electron') as typeof import('electron');
   const wc = webContents.fromId(chosen.webContentsId);
   if (!wc || wc.isDestroyed()) return null;
-  const partition = wc.session?.partition ?? '';
+  const partition = workBrowserContentsPartition(wc);
   if (!isWorkBrowserPartition(partition)) return null;
   const embeddedProjectId = extractWorkBrowserProjectId(partition);
   if (embeddedProjectId !== projectId) return null;

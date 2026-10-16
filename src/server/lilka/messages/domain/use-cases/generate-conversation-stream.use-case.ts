@@ -1,4 +1,3 @@
-import { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -18,12 +17,14 @@ import type { MemoryContextBundle } from '@/server/lilka/memories/domain/service
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { workBrowserStreamJournal } from '@/server/lilka/tools/application/services/work-browser-stream-journal.context';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { resolveGenerationCostModel } from '@/server/shared/helpers/generation-cost-model.helper';
@@ -57,6 +58,8 @@ import { resolveAgentExecutionEntries } from '../services/agent-execution-sequen
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
 import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
+import { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
+import { isHookConfigurationError } from '../services/hook-configuration-error';
 import {
   guideInstructionBlocks,
   type InstructionBlock,
@@ -159,6 +162,7 @@ export class GenerateConversationStreamUseCase {
       userId: input.accountUserId,
       actionPath: input.hookActionPath,
       conversationId: input.conversationId,
+      userMessageCount: await this.countUserMessages(input.conversationId),
     };
     const turn = this.stableLifecycle.executeStream(
       {
@@ -507,7 +511,10 @@ export class GenerateConversationStreamUseCase {
               if (input.warmSessionId && projectId) {
                 try {
                   const borrowed = await this.acpWarmSession.acquireProvider(input.warmSessionId, entry.id, {
-                    projectId, conversationId, agentId: agent.id, workspaceCwd: effectiveContext?.currentPath,
+                    projectId,
+                    conversationId,
+                    agentId: agent.id,
+                    workspaceCwd: effectiveContext?.currentPath,
                   });
                   warmConnection = borrowed?.connection;
                   borrowedWarmSessionId = borrowed?.warmSessionId;
@@ -631,36 +638,37 @@ export class GenerateConversationStreamUseCase {
                 );
               }
               resultStream = this.aiContract.generateStream({
-                      userProfileId: privateMemoryPrincipal,
-                      agent: { ...agent, systemPrompt, fallbackModels: [] },
-                      userSettings,
-                      parsedPrompt,
-                      history: backendContext.history,
-                      model: entry.entity,
-                      context: effectiveContext,
-                      memoryContext,
-                      knowledgeContext: linkedKnowledgeContext,
-                      conversationContext: conversationContextWithHandoff,
-                      sessionContext: sessionContext ?? undefined,
-                      guideContext,
-                      projectId: conversation.projectId ?? input.projectId,
-                      abortSignal: attemptSignal,
-                      modelCallId: journalState.call?.id,
-                      generationRunId,
-                      onProviderRequest: () => this.markJournalCallSent(journalState),
-                      conversationId,
-                      agentId: input.agentId,
-                      traceId: conversationTrace?.id,
-                      onContextReady: (contextSnapshot) =>
-                        this.captureConversationTraceContext(
-                          conversationTrace?.id,
-                          contextSnapshot,
-                          { ...input, context: effectiveContext },
-                          memoryContext,
-                          linkedKnowledgeContext,
-                          resolvedPrompt,
-                        ),
-                    });
+                userProfileId: privateMemoryPrincipal,
+                agent: { ...agent, systemPrompt, fallbackModels: [] },
+                userSettings,
+                parsedPrompt,
+                history: backendContext.history,
+                model: entry.entity,
+                context: effectiveContext,
+                memoryContext,
+                knowledgeContext: linkedKnowledgeContext,
+                conversationContext: conversationContextWithHandoff,
+                sessionContext: sessionContext ?? undefined,
+                guideContext,
+                projectId: conversation.projectId ?? input.projectId,
+                abortSignal: attemptSignal,
+                modelCallId: journalState.call?.id,
+                generationRunId,
+                onProviderRequest: () => this.markJournalCallSent(journalState),
+                conversationId,
+                parentConversationId: conversation.parentConversationId ?? null,
+                agentId: input.agentId,
+                traceId: conversationTrace?.id,
+                onContextReady: (contextSnapshot) =>
+                  this.captureConversationTraceContext(
+                    conversationTrace?.id,
+                    contextSnapshot,
+                    { ...input, context: effectiveContext },
+                    memoryContext,
+                    linkedKnowledgeContext,
+                    resolvedPrompt,
+                  ),
+              });
             }
 
             yield { type: 'generation-progress', phase: 'waiting-provider' };
@@ -673,27 +681,31 @@ export class GenerateConversationStreamUseCase {
                 this.streamIdlePauseTracker.isPaused(generationRunId) ||
                 (this.subagentDialogueCoordinator?.hasPending(generationRunId) ?? false),
             });
-            completedGeneration = yield* this.streamCollector.forward(
-              guardedStream,
-              async (chunk) => {
-                observedMetrics.capture(chunk);
-                observedStreamParts.push(chunk as StoredStreamPart);
-                await journalState.buffer?.append(chunk);
-                if (this.shouldTrackPartialStreamPart(chunk)) {
-                  partialStreamParts.push(chunk as StoredStreamPart);
-                }
-              },
-              (text) => {
+            const onStreamChunk = async (chunk: MessageStreamChunk) => {
+              observedMetrics.capture(chunk);
+              observedStreamParts.push(chunk as StoredStreamPart);
+              await journalState.buffer?.append(chunk);
+              if (this.shouldTrackPartialStreamPart(chunk)) {
+                partialStreamParts.push(chunk as StoredStreamPart);
+              }
+            };
+            completedGeneration = yield* workBrowserStreamJournal.track(
+              onStreamChunk,
+              this.streamCollector.forward(guardedStream, onStreamChunk, (text) => {
                 partialText += text;
-              },
+              }),
             );
             usedModelEntity = entry.type === 'model' ? entry.entity : null;
             break;
           } catch (error) {
             lastError = error;
             if (agent.lilkaFreeRouting && !input.abortSignal?.aborted) {
-              this.freeReadiness?.recordFailure(entry.type, entry.id,
-                entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null], error);
+              this.freeReadiness?.recordFailure(
+                entry.type,
+                entry.id,
+                entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null],
+                error,
+              );
             }
             await journalState.buffer?.flush();
             if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error, backendAttempt: index + 1 });
@@ -963,6 +975,16 @@ export class GenerateConversationStreamUseCase {
     }
   }
 
+  /**
+   * User messages in the conversation, including the prompt of the run about to
+   * start (it is persisted later, inside the stream).
+   */
+  private async countUserMessages(conversationId?: UUID): Promise<number> {
+    if (!conversationId) return 1;
+    const messages = await this.messagesRepository.findHistoryByConversationId(conversationId);
+    return messages.filter((message) => message.role === MessageRole.USER).length + 1;
+  }
+
   private errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
   }
@@ -1008,10 +1030,13 @@ export class GenerateConversationStreamUseCase {
     return { text, streamParts };
   }
 
-  private interruptionCode(error: unknown): 'stream_idle_timeout' | 'provider_connection_lost' | 'fallback_exhausted' | 'internal_error' {
+  private interruptionCode(
+    error: unknown,
+  ): 'stream_idle_timeout' | 'provider_connection_lost' | 'fallback_exhausted' | 'hook_configuration_error' | 'internal_error' {
     if (error instanceof StreamIdleTimeoutError) return 'stream_idle_timeout';
     const message = this.errorMessage(error).toLowerCase();
     if (isInternalPersistenceError(message)) return 'internal_error';
+    if (isHookConfigurationError(message)) return 'hook_configuration_error';
     if (message.includes('socket') || message.includes('connection') || message.includes('fetch failed')) return 'provider_connection_lost';
     return 'fallback_exhausted';
   }

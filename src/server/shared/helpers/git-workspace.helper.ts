@@ -76,7 +76,9 @@ async function isGitRepository(dirPath: string): Promise<boolean> {
 }
 
 async function runDiscovery(normalizedRoot: string): Promise<string[]> {
-  if (await isGitRepository(normalizedRoot)) return [normalizedRoot];
+  const rootRepository = await isGitRepository(normalizedRoot);
+  // An initialized, empty wrapper must not hide the actual child checkouts.
+  if (rootRepository && (await hasGitCommit(normalizedRoot))) return [normalizedRoot];
 
   let entries: import('node:fs').Dirent<string>[];
   try {
@@ -105,7 +107,17 @@ async function runDiscovery(normalizedRoot: string): Promise<string[]> {
       if (repos.length === MAX_REPOS) break;
     }
   }
-  return repos;
+  return repos.length ? repos : rootRepository ? [normalizedRoot] : [];
+}
+
+async function hasGitCommit(root: string): Promise<boolean> {
+  try {
+    await execFileAsync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root, encoding: 'utf8' });
+    return true;
+  } catch (error) {
+    if (!isGitCommandFailure(error)) throw error;
+    return false;
+  }
 }
 
 export async function discoverGitRepositories(workspaceRoot: string, options?: { fresh?: boolean }): Promise<string[]> {
@@ -127,7 +139,18 @@ export async function inspectGitWorkspace(workspaceRoot: string, options?: { fre
       maxBuffer: 1024 * 1024,
     });
     const repositoryRoot = await realpath(stdout.trim());
-    return { root, kind: GitWorkspaceKind.SingleRepository, repositories: [repositoryRoot] };
+    if (repositoryRoot !== root || (await hasGitCommit(root))) {
+      return { root, kind: GitWorkspaceKind.SingleRepository, repositories: [repositoryRoot] };
+    }
+    const discovered = await discoverGitRepositories(root, options);
+    const workspaceControlRepository = discovered.find((repository) => repository === path.join(root, HARNESS_DIRECTORY_NAME)) ?? null;
+    const repositories = discovered.filter((repository) => repository !== workspaceControlRepository);
+    return {
+      root,
+      kind: repositories.length === 1 && repositories[0] === root ? GitWorkspaceKind.SingleRepository : GitWorkspaceKind.RepositoryContainer,
+      repositories,
+      workspaceControlRepository,
+    };
   } catch (error) {
     if (!isGitCommandFailure(error)) throw error;
     const discovered = await discoverGitRepositories(root, options);

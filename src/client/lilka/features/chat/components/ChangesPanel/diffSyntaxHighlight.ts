@@ -37,6 +37,11 @@ function highlightLines(source: string, language: string): DiffSyntaxToken[][] {
 
 /** Tokenize each side separately so deleted comments/strings cannot color added code. */
 export function highlightDiffLines(lines: DiffLine[], filePath: string): DiffSyntaxToken[][] {
+  // Generated/minified files can trigger disproportionate grammar work. Keep
+  // their text intact and skip decorative highlighting beyond this budget.
+  if (lines.length > 4000 || lines.reduce((total, line) => total + line.content.length, 0) > 200_000 || lines.some((line) => line.content.length > 10_000)) {
+    return lines.map(() => []);
+  }
   const detected = detectEditorLanguage(filePath);
   const language = detected === 'shell' ? 'bash' : detected === 'mdx' ? 'markdown' : detected;
   if (language === 'plaintext' || !highlighter.registered(language)) return lines.map(() => []);

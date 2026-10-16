@@ -336,9 +336,11 @@ describe('Electron Main Process', () => {
       const win = await loadMainAndReady();
       const attachHandler = getDidAttachWebviewHandler(win);
 
+      const willAttach = win.webContents.on.mock.calls.find(([event]) => event === 'will-attach-webview')?.[1];
+      willAttach?.({}, { partition: 'persist:lilka-project-browser:project-123' }, {});
       const hostWebContents = { send: mock((_channel: string, _payload: unknown) => {}), isDestroyed: () => false };
       const webviewContents = {
-        session: { partition: 'persist:lilka-project-browser:project-123' },
+        session: mockBrowserSession,
         hostWebContents,
         loadURL: mock((_url: string) => {}),
         setWindowOpenHandler: mock((_handler: (details: { url: string }) => { action: string }) => {}),

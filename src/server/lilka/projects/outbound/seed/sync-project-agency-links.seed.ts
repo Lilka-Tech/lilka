@@ -1,4 +1,4 @@
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProjectAgencyLinkContract } from '@/server/lilka/agencies/domain/contracts/project-agency-link.contract';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
@@ -10,7 +10,7 @@ import { ProjectRepository } from '../../domain/repositories/project.repository'
  * project workspace (agency.projectId) but were never linked for Broker/Work.
  */
 @Injectable()
-export class SyncProjectAgencyLinksSeed implements OnModuleInit {
+export class SyncProjectAgencyLinksSeed {
   constructor(
     @InjectPinoLogger(SyncProjectAgencyLinksSeed.name)
     private readonly logger: PinoLogger,
@@ -20,7 +20,7 @@ export class SyncProjectAgencyLinksSeed implements OnModuleInit {
     private readonly projectAgencyLinkContract: ProjectAgencyLinkContract,
   ) {}
 
-  async onModuleInit(): Promise<void> {
+  async runBootstrap(): Promise<void> {
     const projects = await this.projectRepository.findAll();
     let repaired = 0;
 

@@ -560,7 +560,10 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
               />
             </div>
           )}
-          {historyTask && historyTask.agencyId === activeAgencyId && historyTask.taskId === searchParams.get('task') ? (
+          {/* When embedded in the Work shell, the right side panel (AgencyTasksPanel) owns the
+              task view. Rendering it here too would open the same task in both the center and the
+              right panel, so the center inline history is reserved for standalone usage. */}
+          {!embeddedInWorkShell && historyTask && historyTask.agencyId === activeAgencyId && historyTask.taskId === searchParams.get('task') ? (
             <Suspense fallback={null}>
               <AgencyTaskHistoryModal
                 isOpen

@@ -19,7 +19,7 @@ import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities
 import { HookActionConfigSchema, HookActionGraphSchema, type HookEventName } from '@/server/shared/hooks';
 import type { UUID } from '@/server/shared/types/uuid';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '../outbound/actions/registered-skill-script.catalog';
-import type { HookDefinitionDraft } from './dtos/hook-configuration.dto';
+import { HookDefinitionDraftSchema, type HookDefinitionDraft } from './dtos/hook-configuration.dto';
 
 @Injectable()
 export class HookConfigurationService {
@@ -35,6 +35,13 @@ export class HookConfigurationService {
   }
 
   async validate(actorId: string, draft: HookDefinitionDraft) {
+    const draftParsed = HookDefinitionDraftSchema.safeParse(draft);
+    if (!draftParsed.success) {
+      return {
+        valid: false,
+        diagnostics: draftParsed.error.issues.map((issue) => ({ path: issue.path.join('.'), code: issue.message })),
+      };
+    }
     const parsed = HookActionGraphSchema.safeParse(
       draft.actions.map((action) => ({
         action: action.config,
@@ -77,6 +84,7 @@ export class HookConfigurationService {
         enabled: draft.enabled,
         order: draft.order,
         condition: draft.condition,
+        decisionPrelude: draft.decisionPrelude ?? null,
         revision: 1,
         migrationSource: null,
       },
@@ -107,6 +115,7 @@ export class HookConfigurationService {
           enabled: draft.enabled,
           order: draft.order,
           condition: draft.condition,
+          decisionPrelude: draft.decisionPrelude ?? null,
         },
         draft.actions.map(({ config, failurePolicy }) => ({
           id: config.id,
@@ -175,6 +184,7 @@ export class HookConfigurationService {
         enabled: draft.enabled,
         order: draft.order,
         condition: draft.condition,
+        decisionPrelude: draft.decisionPrelude ?? null,
         revision: replaced?.revision ?? 0,
         actions: draft.actions.map(({ config, failurePolicy }) => ({
           id: config.id,

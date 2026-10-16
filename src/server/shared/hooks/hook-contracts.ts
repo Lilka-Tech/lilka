@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { validateAgentPromptTemplate } from './agent-prompt-template';
+import { isDecisionMetadataPath } from './hook-decision-prelude.schema';
 
 export const HookEventNameSchema = z.enum([
   'session_start',
@@ -26,17 +27,23 @@ export const HookReferenceSchema = z
   .object({ type: z.enum(['agent', 'agency', 'tool', 'mcp', 'script', 'retrieval', 'transform']), id: z.string().trim().min(1).max(512) })
   .strict();
 
-const MetadataPathSchema = z.enum([
+const StaticMetadataPathSchema = z.enum([
   'trigger.kind',
   'operation.kind',
   'run.status',
   'tool.name',
   'tool.status',
+  'conversation.userMessageCount',
+  'conversation.toolErrorCount',
   'context.tokenCount',
   'context.limitTokens',
   'context.contextWindow',
   'engine.capabilities.tools',
   'engine.capabilities.structuredResult',
+]);
+const MetadataPathSchema = z.union([
+  StaticMetadataPathSchema,
+  z.string().refine(isDecisionMetadataPath, 'HOOK_CONDITION_DECISION_PATH_INVALID'),
 ]);
 const ScalarSchema = z.union([z.string().max(2_000), z.number().finite().min(-1_000_000_000).max(1_000_000_000), z.boolean(), z.null()]);
 type ConditionInput =

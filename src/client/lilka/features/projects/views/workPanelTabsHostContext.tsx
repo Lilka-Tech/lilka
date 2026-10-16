@@ -1,20 +1,18 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
-export type ReviewAuxiliaryView = 'changes' | 'files' | 'terminal' | 'sidechats' | 'subagents' | 'browser' | 'tasks';
+export type ReviewAuxiliaryView = 'conversations' | 'changes' | 'files' | 'terminal' | 'subagents' | 'browser' | 'tasks';
 
 /** Side-panel menu views that own a tab strip in the title band (`changes` has none). */
-export type WorkPanelTabsDockView = 'files' | 'terminal' | 'browser' | 'sidechats' | 'subagents';
+export type WorkPanelTabsDockView = 'files' | 'terminal' | 'browser' | 'subagents';
 
 type WorkPanelTabsHostContextValue = {
   filesHostEl: HTMLDivElement | null;
   terminalHostEl: HTMLDivElement | null;
   browserHostEl: HTMLDivElement | null;
-  sidechatsHostEl: HTMLDivElement | null;
   subagentsHostEl: HTMLDivElement | null;
   setFilesHostEl: (node: HTMLDivElement | null) => void;
   setTerminalHostEl: (node: HTMLDivElement | null) => void;
   setBrowserHostEl: (node: HTMLDivElement | null) => void;
-  setSidechatsHostEl: (node: HTMLDivElement | null) => void;
   setSubagentsHostEl: (node: HTMLDivElement | null) => void;
 };
 
@@ -24,13 +22,11 @@ export function WorkPanelTabsHostProvider({ children }: { children: ReactNode })
   const [filesHostEl, setFilesHostEl] = useState<HTMLDivElement | null>(null);
   const [terminalHostEl, setTerminalHostEl] = useState<HTMLDivElement | null>(null);
   const [browserHostEl, setBrowserHostEl] = useState<HTMLDivElement | null>(null);
-  const [sidechatsHostEl, setSidechatsHostEl] = useState<HTMLDivElement | null>(null);
   const [subagentsHostEl, setSubagentsHostEl] = useState<HTMLDivElement | null>(null);
 
   const setFilesHost = useCallback((node: HTMLDivElement | null) => setFilesHostEl(node), []);
   const setTerminalHost = useCallback((node: HTMLDivElement | null) => setTerminalHostEl(node), []);
   const setBrowserHost = useCallback((node: HTMLDivElement | null) => setBrowserHostEl(node), []);
-  const setSidechatsHost = useCallback((node: HTMLDivElement | null) => setSidechatsHostEl(node), []);
   const setSubagentsHost = useCallback((node: HTMLDivElement | null) => setSubagentsHostEl(node), []);
 
   const value = useMemo(
@@ -38,26 +34,13 @@ export function WorkPanelTabsHostProvider({ children }: { children: ReactNode })
       filesHostEl,
       terminalHostEl,
       browserHostEl,
-      sidechatsHostEl,
       subagentsHostEl,
       setFilesHostEl: setFilesHost,
       setTerminalHostEl: setTerminalHost,
       setBrowserHostEl: setBrowserHost,
-      setSidechatsHostEl: setSidechatsHost,
       setSubagentsHostEl: setSubagentsHost,
     }),
-    [
-      browserHostEl,
-      filesHostEl,
-      setBrowserHost,
-      setFilesHost,
-      setSidechatsHost,
-      setSubagentsHost,
-      setTerminalHost,
-      sidechatsHostEl,
-      subagentsHostEl,
-      terminalHostEl,
-    ],
+    [browserHostEl, filesHostEl, setBrowserHost, setFilesHost, setSubagentsHost, setTerminalHost, subagentsHostEl, terminalHostEl],
   );
 
   return <WorkPanelTabsHostContext.Provider value={value}>{children}</WorkPanelTabsHostContext.Provider>;
@@ -76,8 +59,6 @@ export function workPanelTabsHostForView(view: WorkPanelTabsDockView, host: Work
       return host.terminalHostEl;
     case 'browser':
       return host.browserHostEl;
-    case 'sidechats':
-      return host.sidechatsHostEl;
     case 'subagents':
       return host.subagentsHostEl;
     default:
@@ -86,5 +67,5 @@ export function workPanelTabsHostForView(view: WorkPanelTabsDockView, host: Work
 }
 
 export function auxiliaryViewSupportsDockedTabs(view: ReviewAuxiliaryView): view is WorkPanelTabsDockView {
-  return view !== 'changes' && view !== 'tasks';
+  return view !== 'conversations' && view !== 'changes' && view !== 'tasks';
 }

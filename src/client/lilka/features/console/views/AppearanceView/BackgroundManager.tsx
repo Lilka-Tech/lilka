@@ -114,8 +114,11 @@ export function BackgroundManager() {
   const apply = async (item: BackgroundRecord) => {
     setError(null);
     try {
-      await activateMutation.mutateAsync({ id: item.id });
-      await refresh();
+      const active = await activateMutation.mutateAsync({ id: item.id });
+      utils.appearanceBackgroundRouter.queryActiveAppearanceBackground.setData(undefined, active);
+      utils.appearanceBackgroundRouter.queryAppearanceBackgrounds.setData(undefined, (previous) =>
+        previous?.map((background) => ({ ...background, isActive: background.id === active.id })),
+      );
       setMessage(uiText('console.background.applied.0dc781', { value0: item.name }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : uiText('console.could.not.apply.the.background.06ba7b'));
@@ -169,13 +172,7 @@ export function BackgroundManager() {
   );
 }
 
-function BackgroundPreview({
-  definition,
-  activity,
-}: {
-  definition: AppearanceBackgroundDefinition;
-  activity: AppearanceBackgroundActivity;
-}) {
+function BackgroundPreview({ definition }: { definition: AppearanceBackgroundDefinition; activity: AppearanceBackgroundActivity }) {
   return (
     <div
       style={{
@@ -189,28 +186,38 @@ function BackgroundPreview({
         flexShrink: 0,
       }}
     >
-      <BackgroundCanvas definition={definition} activity={activity} />
+      {/* Catalog thumbnails stay static: mounting every animated preset creates
+          multiple competing WebGL contexts before a background is selected. */}
+      {['dots', 'grid', 'lines', 'noise'].includes(definition.effect) ? (
+        <BackgroundCanvas definition={definition} activity="idle" />
+      ) : (
+        <div
+          data-background-preview={definition.effect}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            opacity: Math.max(0.35, definition.opacity),
+            background:
+              definition.effect === 'none'
+                ? 'transparent'
+                : `radial-gradient(ellipse at 25% 25%, ${definition.colors[0] ?? 'var(--lk-accent)'}, transparent 75%), radial-gradient(ellipse at 85% 85%, ${definition.colors[1] ?? 'var(--lk-accent-2)'}, transparent 75%)`,
+          }}
+        />
+      )}
     </div>
   );
 }
 
-export async function migrateLegacyBackgrounds(
-  backgrounds: BackgroundRecord[],
-  activate: (id: string) => Promise<unknown>,
-): Promise<boolean> {
+export async function migrateLegacyBackgrounds(backgrounds: BackgroundRecord[], activate: (id: string) => Promise<unknown>): Promise<boolean> {
   try {
     if (localStorage.getItem(BACKGROUNDS_MIGRATION_KEY) === 'true') return false;
-    const hadLegacy =
-      localStorage.getItem(BACKGROUNDS_STORAGE_KEY) !== null || localStorage.getItem(ACTIVE_BACKGROUND_STORAGE_KEY) !== null;
+    const hadLegacy = localStorage.getItem(BACKGROUNDS_STORAGE_KEY) !== null || localStorage.getItem(ACTIVE_BACKGROUND_STORAGE_KEY) !== null;
     if (!hadLegacy) {
       localStorage.setItem(BACKGROUNDS_MIGRATION_KEY, 'true');
       return false;
     }
 
-    const preferred =
-      backgrounds.find((item) => item.name === DEFAULT_ACTIVE_BACKGROUND_NAME) ??
-      backgrounds.find((item) => item.isActive) ??
-      backgrounds[0];
+    const preferred = backgrounds.find((item) => item.name === DEFAULT_ACTIVE_BACKGROUND_NAME) ?? backgrounds.find((item) => item.isActive) ?? backgrounds[0];
     if (preferred) await activate(preferred.id);
 
     localStorage.setItem(BACKGROUNDS_MIGRATION_KEY, 'true');

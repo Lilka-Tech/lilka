@@ -35,9 +35,9 @@ export class SkillMutationService {
   ): Promise<T> {
     return serializeDataSourceWrite(this.dataSource, async () => {
       const runner = this.dataSource.createQueryRunner();
-      await runner.connect();
-      await runner.startTransaction();
       try {
+        await runner.connect();
+        await runner.startTransaction();
         const resolvedId = typeof id === 'function' ? await id(runner.manager) : id;
         const previous = resolvedId
           ? ((await runner.manager.findOne(SkillEntity, { where: { id: resolvedId }, relations: ['files', 'group'] })) as SkillWithFiles | null)
@@ -175,11 +175,14 @@ export class SkillMutationService {
   async migrateConflictingName(id: string, name: string): Promise<SkillWithFiles | null> {
     return serializeDataSourceWrite(this.dataSource, async () => {
       const runner = this.dataSource.createQueryRunner();
-      await runner.connect();
-      await runner.startTransaction();
       try {
+        await runner.connect();
+        await runner.startTransaction();
         const previous = (await runner.manager.findOne(SkillEntity, { where: { id }, relations: ['files', 'group'] })) as SkillWithFiles | null;
-        if (!previous) return null;
+        if (!previous) {
+          await runner.commitTransaction();
+          return null;
+        }
         await this.assertUniqueName(runner.manager, previous.originProjectId ?? null, name, id);
         await runner.manager.update(SkillEntity, id, { name });
         const manifest = previous.files.find((file) => file.path === 'manifest.json');
@@ -192,7 +195,7 @@ export class SkillMutationService {
           }
         }
         const next = (await runner.manager.findOneOrFail(SkillEntity, { where: { id }, relations: ['files', 'group'] })) as SkillWithFiles;
-        return this.filesystem.changeSkillDirectory({ reuseIdentical: true, nextName: skillStorageKey(next), files: next.files }, async () => {
+        return await this.filesystem.changeSkillDirectory({ reuseIdentical: true, nextName: skillStorageKey(next), files: next.files }, async () => {
           await runner.commitTransaction();
           return next;
         });

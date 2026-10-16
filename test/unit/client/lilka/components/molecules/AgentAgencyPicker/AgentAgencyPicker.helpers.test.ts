@@ -97,3 +97,9 @@ describe('AgentAgencyPicker helpers', () => {
     expect(resolveChatAgentSelection([], null)).toBeNull();
   });
 });
+
+it('allows an unbound persisted chat to pick an agent after project agents load without replacing a defined target', () => {
+  expect(resolveChatAgentSelection([], null, undefined)).toBeNull();
+  expect(resolveChatAgentSelection([{ id: 'loaded-project-agent' }], null, undefined)).toBe('loaded-project-agent');
+  expect(resolveChatAgentSelection([{ id: 'loaded-project-agent' }], null, 'unavailable-existing-target')).toBe('unavailable-existing-target');
+});

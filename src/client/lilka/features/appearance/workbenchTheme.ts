@@ -78,7 +78,7 @@ function readResolvedCssColor(varName: string, fallback: string): string {
   const root = document.documentElement;
   const authored = root.style.getPropertyValue(varName).trim() || getComputedStyle(root).getPropertyValue(varName).trim();
   const direct = normalizeWorkbenchColor(authored, '');
-  if (direct) return direct;
+  if (direct && !/^oklch\(|^oklab\(|^lch\(|^lab\(/i.test(direct)) return direct;
 
   const probe = document.createElement('div');
   probe.style.display = 'none';
@@ -86,7 +86,9 @@ function readResolvedCssColor(varName: string, fallback: string): string {
   root.appendChild(probe);
   const computed = getComputedStyle(probe).backgroundColor.trim();
   root.removeChild(probe);
-  return normalizeWorkbenchColor(computed, fallback);
+  const resolved = normalizeWorkbenchColor(computed, fallback);
+  if (/^oklch\(|^oklab\(|^lch\(|^lab\(/i.test(resolved)) return fallback;
+  return resolved;
 }
 
 export function readWorkbenchThemeSnapshot(mode: WorkbenchThemeMode): WorkbenchThemeSnapshot {
@@ -145,8 +147,21 @@ export function monacoColorWithAlpha(color: string, alpha: number, fallback: str
   return `#${hexMatch[1]}${alphaHex}`;
 }
 
+/** Monaco only accepts #hex and rgb(a) in theme definitions — never oklch/lab. */
+export function monacoEditorColor(color: string, fallback: string): string {
+  const trimmed = color.trim();
+  if (/^oklch\(|^oklab\(|^lch\(|^lab\(/i.test(trimmed)) return fallback;
+  if (/^#([0-9a-f]{3,8})$/i.test(trimmed)) return trimmed;
+  if (/^rgba?\(/i.test(trimmed)) return trimmed;
+  return fallback;
+}
+
 export function monacoTokenColor(color: string, fallback: string): string {
-  const hex = expandShortHex(color.trim());
+  const trimmed = color.trim();
+  if (/^oklch\(|^oklab\(|^lch\(|^lab\(/i.test(trimmed)) {
+    return fallback.replace(/^#/, '');
+  }
+  const hex = expandShortHex(trimmed);
   const hexMatch = hex.match(/^#([0-9a-f]{6})/i);
   if (hexMatch) return hexMatch[1];
   return fallback.replace(/^#/, '');

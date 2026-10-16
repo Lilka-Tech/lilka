@@ -27,6 +27,8 @@ import {
   MutationUnlinkAgentInput,
   MutationUpdateProjectInput,
   ProjectDetailResponseSchema,
+  ProjectSystemOneConnectionResultSchema,
+  TestProjectSystemOneConnectionSchema,
   ProjectGitOriginsResponseSchema,
   ProjectListResponseSchema,
   ProjectSyncStateResponseSchema,
@@ -62,6 +64,7 @@ import { RemoveConversationFromProjectUseCase } from '../../domain/use-cases/rem
 import { SyncProjectGitOriginsUseCase } from '../../domain/use-cases/sync-project-git-origins.use-case';
 import { UnlinkAgencyFromProjectUseCase } from '../../domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from '../../domain/use-cases/unlink-agent-from-project.use-case';
+import { ProjectSystemOneConnectionService } from '../../domain/services/project-system-one-connection.service';
 import { UpdateProjectUseCase } from '../../domain/use-cases/update-project.use-case';
 import { UpdateProjectGitOriginsUseCase } from '../../domain/use-cases/update-project-git-origins.use-case';
 
@@ -92,15 +95,19 @@ export class ProjectRouter {
     private readonly syncProjectGitOriginsUseCase: SyncProjectGitOriginsUseCase,
     private readonly updateProjectGitOriginsUseCase: UpdateProjectGitOriginsUseCase,
     private readonly cloneProjectGitOriginsUseCase: CloneProjectGitOriginsUseCase,
+    private readonly projectSystemOneConnection: ProjectSystemOneConnectionService,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
 
-  private async toProjectDetail(project: ProjectEntity) {
-    const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(project.id);
-    if (queryErr) throw queryErr;
+  private async toProjectDetail(project: ProjectEntity, conversationIds?: string[]) {
+    if (conversationIds === undefined) {
+      const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(project.id);
+      if (queryErr) throw queryErr;
+      conversationIds = queryResult?.conversationIds ?? [];
+    }
     const workspace = await this.inspectWorkspace(project);
-    return toProjectDetailResponse(project, queryResult?.conversationIds ?? [], workspace);
+    return toProjectDetailResponse(project, conversationIds, workspace);
   }
 
   private async inspectWorkspace(project: ProjectEntity) {
@@ -134,7 +141,7 @@ export class ProjectRouter {
     const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(data.id);
     if (queryErr) throw queryErr;
     if (!queryResult) return null;
-    return this.toProjectDetail(queryResult.project);
+    return this.toProjectDetail(queryResult.project, queryResult.conversationIds);
   }
 
   @Mutation({ input: MutationCreateProjectInput, output: ProjectDetailResponseSchema })
@@ -312,5 +319,10 @@ export class ProjectRouter {
   async cloneProjectGitOrigins(@Input() data: { projectId: string; parentPath: string; originRefs?: string[]; setWorkspace?: boolean }) {
     this.logger.info(`Cloning git origins for project ${data.projectId}`);
     return this.cloneProjectGitOriginsUseCase.execute(data);
+  }
+
+  @Mutation({ input: TestProjectSystemOneConnectionSchema, output: ProjectSystemOneConnectionResultSchema })
+  async testProjectSystemOneConnection(@Input() data: z.infer<typeof TestProjectSystemOneConnectionSchema>) {
+    return this.projectSystemOneConnection.test(data.projectId, data.settings);
   }
 }

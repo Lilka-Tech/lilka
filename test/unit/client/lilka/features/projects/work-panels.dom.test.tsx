@@ -9,25 +9,40 @@ mock.module('react-router-dom', () => ({ useLocation: () => ({ pathname: '/proje
 mock.module('@/client/lilka/contexts/WorkspaceChromeContext', () => ({
   useWorkspaceChrome: () => ({
     codeSidebarHidden: hidden,
+    workLeftSidebarHidden: false,
+    setCodeSidebarHidden: () => {},
     setWorkConversationFocus: (value: boolean) => {
       focusCleared = !value;
     },
   }),
 }));
 mock.module('@/client/lilka/features/projects/contexts/ActiveProjectContext', () => ({ useActiveProject: () => ({ scope }) }));
-mock.module('@/client/lilka/features/chat/ChatPage', () => ({ ChatPage: () => <main>Conversa</main> }));
+mock.module('@/client/lilka/components/shells/WorkspaceShell', () => {
+  const Passthrough = ({ children }: { children: ReactNode }) => <div data-workspace-shell>{children}</div>;
+  return { WorkspaceShell: Passthrough, WorkspaceShellFrame: Passthrough, WorkspaceShellOrFrame: Passthrough };
+});
+mock.module('@/client/lilka/features/chat/ChatPage', () => ({
+  ChatPage: ({ conversationListPlacement }: any) => <main>Conversa {conversationListPlacement}</main>,
+}));
 mock.module('@/client/lilka/features/projects/views/ProjectAgenciesPage', () => ({ ProjectAgenciesPage: () => null }));
 mock.module('@/client/lilka/features/projects/hooks/useWorkCtrlTShortcut', () => ({ useWorkCtrlTShortcut: () => {} }));
 mock.module('@/client/lilka/features/projects/views/WorkspaceChangesView', () => ({ WorkspaceChangesView: () => <span>Revisão Git</span> }));
 mock.module('@/client/lilka/features/projects/views/WorkspaceFilesPanel', () => ({
-  WorkspaceFilesPanel: ({ showChangesOption }: any) => <span>Arquivos Terminais {showChangesOption ? 'Diff vazio' : ''}</span>,
+  WorkspaceFilesPanel: ({ showChangesOption, showConversationsOption }: any) => (
+    <span>
+      Arquivos Terminais {showChangesOption ? 'Diff vazio' : ''} {showConversationsOption ? 'Lista de conversas' : ''}
+    </span>
+  ),
 }));
 mock.module('@/client/lilka/features/projects/views/ResizableWorkSidePanel', () => ({
   ResizableWorkSidePanel: ({ children }: { children: ReactNode }) => <aside>{children}</aside>,
 }));
+mock.module('@/client/lilka/components/molecules/SidebarSlide', () => ({
+  SidebarSlide: ({ hidden, children }: { hidden: boolean; children: ReactNode }) => (hidden ? null : <div data-sidebar-slide>{children}</div>),
+}));
 mock.module('@/client/lilka/components/shells/ContextNav', () => ({ ContextNav: () => <nav>Conversas</nav> }));
 
-it('keeps project panels available without Git and limits only Home diff, clearing legacy focus', async () => {
+it('always shows the unified side panel with the conversations section on the chat surface, collapsing only via the right dock', async () => {
   const browser = new Window();
   class ObserverStub {
     observe() {}
@@ -53,24 +68,24 @@ it('keeps project panels available without Git and limits only Home diff, cleari
     await act(async () => root.render(<ProjectWorkPage />));
   };
   try {
+    // Chat surface, no Git: the unified panel hosts the conversations section
+    // (chat list portals into it) and the legacy left sidebar placement is gone.
     await render('project', false);
     expect(container.textContent).toContain('Arquivos Terminais');
-    expect(container.textContent).not.toContain('Diff');
+    expect(container.textContent).toContain('Lista de conversas');
+    expect(container.textContent).toContain('Conversa external');
     expect(focusCleared).toBe(true);
     expect(container.querySelector('[data-conversation-focus]')?.getAttribute('data-conversation-focus')).toBe('false');
-    expect(container.textContent).not.toContain('Foco na conversa');
-    expect(container.querySelector('.lk-work-layout__focus-bar')).toBeNull();
-    await render('home', true);
-    expect(container.textContent).toContain('Arquivos Terminais');
-    expect(container.textContent).not.toContain('Diff');
-    expect(container.textContent).not.toContain('Revisão Git');
+    // Chat surface with Git: still the conversations-first unified panel — the
+    // dedicated Changes view is not the default anymore for the chat surface.
     await render('project', true);
-    expect(container.textContent).toContain('Revisão Git');
-    await render('project', false, '');
-    expect(container.textContent).toContain('Configure the local folder');
+    expect(container.textContent).toContain('Lista de conversas');
+    expect(container.textContent).not.toContain('Revisão Git');
+    // Collapsing the right dock (codeSidebarHidden) removes the whole panel.
     hidden = true;
     await render('project', false);
     expect(container.querySelector('aside')).toBeNull();
+    hidden = false;
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();

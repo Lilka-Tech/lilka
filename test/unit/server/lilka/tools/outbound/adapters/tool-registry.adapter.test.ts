@@ -91,7 +91,7 @@ const buildRegistry = () => {
     focusTab = async () => ({ accepted: true });
     navigate = async () => ({ url: '' });
     screenshot = async () => ({ mimeType: 'image/png', dataUrl: '' });
-    snapshot = async () => ({ tree: '', url: '', title: '' });
+    snapshot = async () => ({ tree: '', url: '', title: '', refs: [] });
     click = async () => ({ clicked: '' });
     type = async () => ({ typed: '' });
     listPageTools = async () => ({});

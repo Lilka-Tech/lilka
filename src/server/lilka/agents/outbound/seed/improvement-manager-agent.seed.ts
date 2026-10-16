@@ -6,7 +6,10 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
+import { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
 import { IMPROVEMENT_MANAGER_PROMPT_VERSION, IMPROVEMENT_MANAGER_SYSTEM_PROMPT } from './improvement-manager-agent.prompt';
+
+export { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
 
 export const IMPROVEMENT_MANAGER_AGENT_NAME = 'Improvement Manager';
 export const IMPROVEMENT_MANAGER_AGENT_DESCRIPTION =
@@ -30,7 +33,8 @@ export class ImprovementManagerAgentSeed {
 
   async runBootstrap() {
     const agents = await this.queryAgentsUseCase.execute();
-    const existing = agents.find((a) => a.name === IMPROVEMENT_MANAGER_AGENT_NAME);
+    const existing =
+      agents.find((a) => a.id === IMPROVEMENT_MANAGER_AGENT_ID) ?? agents.find((a) => a.name === IMPROVEMENT_MANAGER_AGENT_NAME);
     if (existing) {
       const patch = {
         ...(existing.type !== AgentType.SYSTEM ? { type: AgentType.SYSTEM } : {}),
@@ -48,6 +52,7 @@ export class ImprovementManagerAgentSeed {
     this.logger.info('Creating Improvement Manager agent');
     await this.createAgentUseCase.execute(
       {
+        id: IMPROVEMENT_MANAGER_AGENT_ID,
         name: IMPROVEMENT_MANAGER_AGENT_NAME,
         description: this.description,
         systemPrompt: IMPROVEMENT_MANAGER_SYSTEM_PROMPT,

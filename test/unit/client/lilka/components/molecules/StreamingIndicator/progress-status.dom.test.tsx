@@ -6,6 +6,9 @@ import { act } from 'react';
 // in tests resolve deterministically instead of waiting on the DOM event loop.
 const realSetTimeout = globalThis.setTimeout;
 const flush = () => new Promise((resolve) => realSetTimeout(resolve, 0));
+// StreamingIndicator debounces phase/tool changes (~650ms) so the status line does
+// not thrash on every tool call. Wait past that window before asserting a change.
+const settleStatusDebounce = () => new Promise((resolve) => realSetTimeout(resolve, 750));
 
 function installEnv() {
   const window = new Window();
@@ -68,6 +71,7 @@ it('renders a single animated status phrase per phase without timer or silence t
         </ConversationProgressContext.Provider>,
       ),
     );
+    await act(async () => settleStatusDebounce());
     expect(container.querySelector('[role="status"]')!.textContent).toContain('search_files');
     expect(container.textContent).not.toContain('Running time');
 
@@ -78,6 +82,7 @@ it('renders a single animated status phrase per phase without timer or silence t
         </ConversationProgressContext.Provider>,
       ),
     );
+    await act(async () => settleStatusDebounce());
     expect(container.querySelector('[role="status"]')!.textContent).toContain('Building the response');
 
     await act(async () =>
@@ -87,6 +92,7 @@ it('renders a single animated status phrase per phase without timer or silence t
         </ConversationProgressContext.Provider>,
       ),
     );
+    await act(async () => settleStatusDebounce());
     // finalizing maps to generating; still a single phrase, no factual "record" label.
     expect(container.querySelector('[role="status"]')!.textContent).toContain('Building the response');
     expect(container.textContent).not.toContain('Finalizing the execution record');

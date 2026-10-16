@@ -2,6 +2,7 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateCol
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
+import type { ProjectSystemOneSettings } from '@/server/shared/hooks/project-system-one-settings.schema';
 import type { ProjectGitOrigin } from '@/server/shared/schemas/project-snapshot.schema';
 
 @Entity()
@@ -95,6 +96,9 @@ export class ProjectEntity {
   /** Injeta memory.md do projeto no contexto das conversas. */
   @Column({ default: true })
   injectMemoryContext!: boolean;
+
+  @Column({ type: 'simple-json', nullable: true })
+  systemOneSettings?: ProjectSystemOneSettings | null;
 
   /** Remotes Git atrelados ao projeto (auto-detectados ou manuais), sincronizados via snapshot. */
   @Column({ type: 'simple-json', nullable: true })

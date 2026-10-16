@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
  * the active parent conversation, and request creating a new one — without
  * lifting the side-chats state or wiring a shared context through both trees.
  *
- * The SideChatsPanel is the single publisher (it owns the side-chats state); the
+ * The SubagentsPanel is the single publisher (it owns the subagents state); the
  * popover is a read-only consumer plus a "create new" requester routed back to
  * the panel via `onCreateRequest`.
  */
@@ -33,7 +33,7 @@ function emit(): void {
   for (const listener of listeners) listener();
 }
 
-/** Publisher: called by SideChatsPanel to expose its current side chats. */
+/** Publisher: called by SubagentsPanel to expose its current subagents. */
 export function publishSideChatTargets(parentConversationId: string | null, targets: SideChatTarget[]): void {
   const sameParent = state.parentConversationId === parentConversationId;
   const sameTargets = state.targets.length === targets.length && state.targets.every((t, i) => t.id === targets[i]?.id && t.title === targets[i]?.title);
@@ -43,13 +43,19 @@ export function publishSideChatTargets(parentConversationId: string | null, targ
 }
 
 /** Publisher: registers the handler that creates a new side chat and returns its id. */
-export function registerSideChatCreateHandler(handler: ((parentConversationId: string) => Promise<string | null>) | null): void {
+export function registerSideChatCreateHandler(handler: ((parentConversationId: string) => Promise<string | null>) | null): () => void {
   createRequestHandler = handler;
+  return () => {
+    if (createRequestHandler === handler) createRequestHandler = null;
+  };
 }
 
 /** Publisher: opens (or activates) an existing side-chat tab before routing a comment. */
-export function registerSideChatOpenTabHandler(handler: ((parentConversationId: string, childId: string) => Promise<void>) | null): void {
+export function registerSideChatOpenTabHandler(handler: ((parentConversationId: string, childId: string) => Promise<void>) | null): () => void {
   openTabHandler = handler;
+  return () => {
+    if (openTabHandler === handler) openTabHandler = null;
+  };
 }
 
 /** Publisher: reveals the side-chats auxiliary panel for the given parent. */

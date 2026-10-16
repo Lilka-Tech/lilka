@@ -25,6 +25,7 @@ import { HarnessChroniclesContent } from './sections/HarnessChroniclesContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
+import { HarnessSystemOneContent } from './sections/HarnessSystemOneContent';
 import { HarnessGuidesContent } from './sections/HarnessGuidesContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
@@ -362,6 +363,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
   general: uiText('projects.project.name.local.folder.and.general.settings.a8cdec'),
   hooks: 'Lifecycle automation owned by this project.',
+  'system-one': uiText('projects.harness.systemOne.section.description'),
   subscription: uiText('subscription.section.description.a1f250'),
 };
 
@@ -406,6 +408,21 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
         flush
       >
         <HarnessBehaviorsContent />
+      </HarnessContentShell>
+    );
+  }
+
+  if (section.id === 'system-one') {
+    return (
+      <HarnessContentShell
+        section={section}
+        category={category}
+        description={description}
+        sectionOptions={sections}
+        onSectionSelect={onSectionSelect}
+        showSectionPicker={showSectionPicker}
+      >
+        <HarnessSystemOneContent />
       </HarnessContentShell>
     );
   }

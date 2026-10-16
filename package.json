@@ -26,6 +26,7 @@
     "test:e2e": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.config.ts",
     "test:e2e:acp-ui": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.acp-ui.config.ts",
     "test:desktop-runtime": "bun run test:bounded -- bun test/scripts/desktop-runtime-smoke.mjs",
+    "test:work-browser": "bun run test:bounded -- bun test/scripts/work-browser-regression.mjs",
     "test:portable-journal-scale": "LILKA_TEST_TIMEOUT_MS=900000 LILKA_TEST_MAX_RSS_MIB=512 bun run test:bounded -- bun test/scripts/portable-journal-scale-smoke.ts",
     "test:portable-electron-packaged": "LILKA_TEST_TIMEOUT_MS=300000 LILKA_TEST_MAX_RSS_MIB=3072 LILKA_TEST_MAX_PROCESSES=24 bun run test:bounded -- bun test/scripts/portable-packaged-electron-smoke.mjs",
     "test:mutation": "LILKA_TEST_MAX_RSS_MIB=4096 LILKA_TEST_TIMEOUT_MS=1800000 bun test/scripts/run-mutation-suite.mjs",

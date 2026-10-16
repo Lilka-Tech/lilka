@@ -5,9 +5,16 @@ import {
   type WorkBrowserBridgeConfig,
   workBrowserBridgeConfigPath,
 } from '@/server/lilka/tools/domain/contracts/work-browser-bridge-config';
+import { workBrowserStreamJournal } from '@/server/lilka/tools/application/services/work-browser-stream-journal.context';
 import { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
 
 type BridgeResponse = { ok: true; data: unknown } | { ok: false; error: string; code?: string };
+
+const BRIDGE_UNAVAILABLE_CODE = 'bridge_unavailable';
+
+function workBrowserBridgeError(message: string, code: string): Error {
+  return Object.assign(new Error(message), { code });
+}
 
 @Injectable()
 export class WorkBrowserHttpAdapter extends WorkBrowserPort {
@@ -39,24 +46,48 @@ export class WorkBrowserHttpAdapter extends WorkBrowserPort {
 
   private async post<T>(body: Record<string, unknown>, abortSignal?: AbortSignal): Promise<T> {
     const cfg = this.resolveConfig();
-    if (!cfg) throw new Error('Work Browser bridge is unavailable (requires Lilka desktop with an open project browser)');
+    if (!cfg) {
+      throw workBrowserBridgeError(
+        'Work Browser bridge is unavailable (requires Lilka desktop with an open project browser)',
+        BRIDGE_UNAVAILABLE_CODE,
+      );
+    }
 
-    const response = await fetch(`http://${cfg.host}:${cfg.port}/work-browser`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-lilka-work-browser-token': cfg.token,
-      },
-      body: JSON.stringify(body),
-      signal: abortSignal ?? AbortSignal.timeout(60_000),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`http://${cfg.host}:${cfg.port}/work-browser`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-lilka-work-browser-token': cfg.token,
+        },
+        body: JSON.stringify(body),
+        signal: abortSignal ?? AbortSignal.timeout(60_000),
+      });
+    } catch {
+      throw workBrowserBridgeError('Work Browser bridge is unreachable', BRIDGE_UNAVAILABLE_CODE);
+    }
 
     if (!response.ok) {
-      throw new Error(`Work Browser bridge HTTP ${response.status}`);
+      throw workBrowserBridgeError(`Work Browser bridge HTTP ${response.status}`, BRIDGE_UNAVAILABLE_CODE);
     }
 
     const parsed = (await response.json()) as BridgeResponse;
-    if (!parsed.ok) throw new Error(parsed.error || 'Work Browser command failed');
+    const command = typeof body.command === 'string' ? body.command : 'unknown';
+    const projectId = typeof body.projectId === 'string' ? body.projectId : '';
+    const tabId = typeof body.tabId === 'string' ? body.tabId : undefined;
+    if (projectId) {
+      workBrowserStreamJournal.emitBridgeCommand({
+        projectId,
+        command,
+        tabId,
+        ok: parsed.ok,
+        code: parsed.ok ? undefined : parsed.code,
+      });
+    }
+    if (!parsed.ok) {
+      throw workBrowserBridgeError(parsed.error || 'Work Browser command failed', parsed.code ?? 'execution_failed');
+    }
     return parsed.data as T;
   }
 
@@ -76,16 +107,23 @@ export class WorkBrowserHttpAdapter extends WorkBrowserPort {
     return this.post<{ url: string }>({ command: 'navigate', projectId, tabId, url });
   }
 
-  screenshot(projectId: string, tabId?: string) {
-    return this.post<{ mimeType: string; dataUrl: string }>({ command: 'screenshot', projectId, tabId });
+  screenshot(projectId: string, options?: { tabId?: string; annotate?: boolean }) {
+    return this.post<{ mimeType: string; dataUrl: string; annotated?: boolean }>({
+      command: 'screenshot',
+      projectId,
+      tabId: options?.tabId,
+      annotate: options?.annotate,
+    });
   }
 
-  snapshot(projectId: string, options?: { tabId?: string; interactive?: boolean }) {
-    return this.post<{ tree: string; url: string; title: string }>({
+  snapshot(projectId: string, options?: { tabId?: string; interactive?: boolean; selector?: string; previousTree?: string }) {
+    return this.post<{ tree: string; url: string; title: string; refs: string[]; diff?: string }>({
       command: 'snapshot',
       projectId,
       tabId: options?.tabId,
       interactive: options?.interactive,
+      selector: options?.selector,
+      previousTree: options?.previousTree,
     });
   }
 
@@ -101,7 +139,19 @@ export class WorkBrowserHttpAdapter extends WorkBrowserPort {
     return this.post({ command: 'list_page_tools', projectId, tabId });
   }
 
-  callPageTool(projectId: string, name: string, args: Record<string, unknown>, tabId?: string) {
-    return this.post({ command: 'call_page_tool', projectId, tabId, name, arguments: args });
+  callPageTool(
+    projectId: string,
+    name: string,
+    args: Record<string, unknown>,
+    options?: { tabId?: string; confirm?: boolean },
+  ) {
+    return this.post({
+      command: 'call_page_tool',
+      projectId,
+      tabId: options?.tabId,
+      name,
+      arguments: args,
+      confirm: options?.confirm,
+    });
   }
 }
