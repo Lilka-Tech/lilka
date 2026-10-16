@@ -2465,7 +2465,6 @@ body[data-work-right-panel-expanded="true"] .lk-worktree-bar-band {
 }
 .lk-project-card:hover {
   background: rgba(34, 34, 40, 0.72);
-  border-color: rgba(255, 255, 255, 0.16);
   transform: translateY(-1px);
   box-shadow: var(--lk-sh-2, 0 6px 18px rgba(0, 0, 0, 0.22));
 }
