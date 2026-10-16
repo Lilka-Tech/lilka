@@ -174,6 +174,11 @@ export const QuerySideChildrenSchema = z.object({
   parentConversationId: UuidSchema,
 });
 
+export const SetSideChatHistoryAccessSchema = z.object({
+  conversationId: UuidSchema,
+  parentHistoryAccess: z.boolean(),
+});
+
 export const DeleteConversationSchema = z.object({
   id: UuidSchema,
 });
@@ -225,6 +230,7 @@ export type QueryConversationByIdInput = z.infer<typeof QueryConversationByIdSch
 export type QueryConversationsInput = z.infer<typeof QueryConversationsSchema>;
 export type CreateSideChatInput = z.infer<typeof CreateSideChatSchema>;
 export type QuerySideChildrenInput = z.infer<typeof QuerySideChildrenSchema>;
+export type SetSideChatHistoryAccessInput = z.infer<typeof SetSideChatHistoryAccessSchema>;
 export type DeleteConversationInput = z.infer<typeof DeleteConversationSchema>;
 export type ConversationMessageInput = z.infer<typeof ConversationMessageSchema>;
 export type ConversationMessageContentPart = z.infer<typeof ConversationMessageContentPartSchema>;

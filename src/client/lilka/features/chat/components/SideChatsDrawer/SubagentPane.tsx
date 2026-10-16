@@ -19,6 +19,11 @@ export interface SubagentPaneProps {
   /** True only when this pane is the visible tab; inactive tabs keep server-side
    * generation running but pause live UI attachment. */
   active: boolean;
+  /** Back action returning to the chat list (user side chats). Hidden when absent. */
+  onBack?: () => void;
+  /** When true (user-created side chat), show the "send main chat context" toggle.
+   * Agent-created subagents pass false and only see the read-only indicator. */
+  editableContext?: boolean;
   onError?: (message: string) => void;
   onInfo?: (message: string) => void;
 }
@@ -34,7 +39,7 @@ export interface SubagentPaneProps {
  * read-only in a small header strip so the user can tell whether this subagent
  * shares the parent's history or runs isolated.
  */
-export function SubagentPane({ conversation, agentId, workspaceCwd, active, onError, onInfo }: SubagentPaneProps) {
+export function SubagentPane({ conversation, agentId, workspaceCwd, active, onBack, editableContext = false, onError, onInfo }: SubagentPaneProps) {
   const [draftValue, setDraftValue] = useState('');
   const updateConversation = trpc.conversationRouter.updateConversation.useMutation();
   const utils = trpc.useUtils();
@@ -139,10 +144,24 @@ export function SubagentPane({ conversation, agentId, workspaceCwd, active, onEr
   };
 
   const historyShared = conversation.parentHistoryAccess !== false;
+  const hasMessages = messages.length > 0;
+  const setHistoryAccess = trpc.conversationRouter.setSideChatHistoryAccess.useMutation({
+    onSuccess: (updated) => {
+      utils.conversationRouter.queryConversationById.setData({ id: conversation.id }, updated);
+    },
+    onError: (mutationError) => onError?.(mutationError.message),
+  });
 
   return (
     <div style={{ display: active ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0 }}>
-      <ParentHistoryAccessStrip shared={historyShared} />
+      <SubagentTopBar
+        shared={historyShared}
+        editableContext={editableContext}
+        locked={hasMessages}
+        pending={setHistoryAccess.isPending}
+        onBack={onBack}
+        onToggleContext={(next) => setHistoryAccess.mutate({ conversationId: conversation.id, parentHistoryAccess: next })}
+      />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
         <MessagesList
           conversation={{ ...conversation, messages } as unknown as ConversationResponse}
@@ -187,27 +206,99 @@ export function SubagentPane({ conversation, agentId, workspaceCwd, active, onEr
   );
 }
 
-/** Read-only strip surfacing the subagent's fixed `parentHistoryAccess` flag. */
-function ParentHistoryAccessStrip({ shared }: { shared: boolean }) {
+/** Top bar for a side chat: a back-to-list action plus a "send main chat context"
+ * selector. The selector is interactive only for user-created side chats
+ * (`editableContext`) and is locked once the chat has its first message. Agent
+ * subagents pass `editableContext=false` and only see the read-only indicator. */
+function SubagentTopBar({
+  shared,
+  editableContext,
+  locked,
+  pending,
+  onBack,
+  onToggleContext,
+}: {
+  shared: boolean;
+  editableContext: boolean;
+  locked: boolean;
+  pending: boolean;
+  onBack?: () => void;
+  onToggleContext: (next: boolean) => void;
+}) {
   const label = shared ? uiText('subagents.historyAccess.on') : uiText('subagents.historyAccess.off');
   return (
     <div
-      data-testid="subagent-history-access"
-      data-shared={shared ? 'true' : 'false'}
+      data-testid="subagent-topbar"
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 6,
-        padding: '4px 12px',
+        gap: 8,
+        padding: '5px 10px',
         borderBottom: '1px solid var(--lk-border)',
-        color: 'var(--lk-fg-4)',
-        fontSize: 11,
         flexShrink: 0,
+        minHeight: 34,
       }}
-      title={label}
     >
-      <Icon name={shared ? 'Link' : 'Lock'} size="sm" style={{ width: 11, height: 11, flexShrink: 0 }} />
-      <span>{label}</span>
+      {onBack ? (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={uiText('sideChats.backToList')}
+          title={uiText('sideChats.backToList')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            height: 24,
+            padding: '0 8px 0 4px',
+            border: 0,
+            borderRadius: 6,
+            background: 'transparent',
+            color: 'var(--lk-fg-2)',
+            cursor: 'pointer',
+            font: 'inherit',
+            fontSize: 12,
+          }}
+        >
+          <Icon name="ChevL" size="sm" style={{ width: 14, height: 14 }} />
+          <span>{uiText('sideChats.backToList')}</span>
+        </button>
+      ) : null}
+      <div style={{ flex: 1 }} />
+      {editableContext ? (
+        <label
+          data-testid="subagent-context-toggle"
+          title={locked ? uiText('sideChats.contextLocked') : uiText('sideChats.sendMainContext')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            color: locked ? 'var(--lk-fg-4)' : 'var(--lk-fg-2)',
+            fontSize: 11.5,
+            cursor: locked || pending ? 'default' : 'pointer',
+          }}
+        >
+          <Icon name={shared ? 'Link' : 'Lock'} size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
+          <span>{uiText('sideChats.sendMainContext')}</span>
+          <input
+            type="checkbox"
+            checked={shared}
+            disabled={locked || pending}
+            onChange={(event) => onToggleContext(event.target.checked)}
+            aria-label={uiText('sideChats.sendMainContext')}
+          />
+        </label>
+      ) : (
+        <span
+          data-testid="subagent-history-access"
+          data-shared={shared ? 'true' : 'false'}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--lk-fg-4)', fontSize: 11 }}
+          title={label}
+        >
+          <Icon name={shared ? 'Link' : 'Lock'} size="sm" style={{ width: 11, height: 11, flexShrink: 0 }} />
+          <span>{label}</span>
+        </span>
+      )}
     </div>
   );
 }

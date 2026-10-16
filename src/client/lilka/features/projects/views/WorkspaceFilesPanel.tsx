@@ -51,16 +51,29 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
     if (!showChangesOption && auxiliaryView === 'changes') setAuxiliaryView('files');
   }, [showChangesOption, auxiliaryView]);
   // Subagents require a parent conversation; leaving the subagents view when
-  // there is no active conversation avoids an orphaned, empty panel.
+  // there is no active conversation avoids an orphaned, empty panel. But a freshly
+  // requested side chat selects the parent and activates the panel in the same
+  // tick, so the `conversation` param can lag one render — suppress the bounce
+  // while an activation for a specific parent is pending.
+  const pendingSubagentsParentRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!activeConversationId && auxiliaryView === 'subagents') setAuxiliaryView('files');
+    if (activeConversationId && pendingSubagentsParentRef.current === activeConversationId) {
+      pendingSubagentsParentRef.current = null;
+    }
+    if (!activeConversationId && auxiliaryView === 'subagents' && !pendingSubagentsParentRef.current) {
+      setAuxiliaryView('files');
+    }
   }, [activeConversationId, auxiliaryView]);
   useEffect(() => {
     registerSideChatPanelActivator((parentId) => {
-      if (activeConversationId === parentId) setAuxiliaryView('subagents');
+      // Explicit request to reveal the side-chats panel for `parentId`: remember it
+      // so the bounce effect does not revert to files before the conversation param
+      // catches up, then switch to the subagents view.
+      pendingSubagentsParentRef.current = parentId;
+      setAuxiliaryView('subagents');
     });
     return () => registerSideChatPanelActivator(null);
-  }, [activeConversationId]);
+  }, []);
 
   const parentConversationQuery = trpc.conversationRouter.queryConversationById.useQuery(
     { id: (activeConversationId ?? '') as UUID },
@@ -324,6 +337,7 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
               parentAgentId={parentAgentId}
               workspaceCwd={projectRoot}
               visible={auxiliaryView === 'subagents'}
+              onBack={() => setAuxiliaryView(showConversationsOption ? 'conversations' : 'files')}
             />
           </div>
         ) : null}

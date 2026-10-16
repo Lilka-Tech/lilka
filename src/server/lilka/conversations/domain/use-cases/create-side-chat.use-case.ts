@@ -97,6 +97,34 @@ export class CreateSideChatUseCase {
     return this.conversationRepository.findConversationById(child.id);
   }
 
+  /**
+   * Toggles whether a side chat receives the parent's history as hidden context.
+   * Only allowed while the side chat has NO visible messages yet (its context is a
+   * pure snapshot with nothing built on top); re-derives `sessionContext` from the
+   * parent so the choice takes effect. Throws once the side chat has started.
+   */
+  async setParentHistoryAccess(input: { conversationId: UUID; parentHistoryAccess: boolean }): Promise<ConversationEntity> {
+    const child = await this.conversationRepository.findConversationById(input.conversationId);
+    if (!child.parentConversationId) {
+      throw new BadRequestException('Apenas chats laterais possuem contexto do chat principal.');
+    }
+    const visible = await this.messagesRepository.findHistoryByConversationId(child.id);
+    if (visible.length > 0) {
+      throw new BadRequestException('O contexto só pode ser alterado antes da primeira mensagem do chat lateral.');
+    }
+    if (child.parentHistoryAccess === input.parentHistoryAccess) return child;
+
+    const parent = await this.conversationRepository.findConversationById(child.parentConversationId);
+    const parentHistory = input.parentHistoryAccess ? await this.messagesRepository.findContextHistoryByConversationId(parent.id) : [];
+    const sessionContext = this.buildSideChatContext(parent.title, parentHistory, input.parentHistoryAccess);
+
+    this.logger.info(`Re-deriving side chat ${child.id} context (parentHistoryAccess=${input.parentHistoryAccess})`);
+    return this.conversationRepository.updateConversation(child.id, {
+      parentHistoryAccess: input.parentHistoryAccess,
+      sessionContext,
+    });
+  }
+
   /** Renders the parent transcript + side-chat framing as an injectable context block. */
   private buildSideChatContext(parentTitle: string, parentHistory: MessageEntity[], parentHistoryAccess: boolean): string {
     const title = parentTitle.trim() || 'Conversa';

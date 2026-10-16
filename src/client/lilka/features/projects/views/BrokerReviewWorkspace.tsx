@@ -282,6 +282,7 @@ function BrokerReviewWorkspaceContent({
             parentAgentId={parentAgentId}
             workspaceCwd={rootPath}
             visible={active && auxiliaryView === 'subagents'}
+            onBack={() => onAuxiliaryViewChange('files')}
           />
         </div>
       ) : null}

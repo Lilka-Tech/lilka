@@ -24,6 +24,8 @@ import {
   QueryConversationsSchema,
   type QuerySideChildrenInput,
   QuerySideChildrenSchema,
+  type SetSideChatHistoryAccessInput,
+  SetSideChatHistoryAccessSchema,
   type UpdateConversationInput,
   UpdateConversationSchema,
 } from '../dtos/conversation.dto';
@@ -98,6 +100,23 @@ export class ConversationRouter {
       return await this.createSideChatUseCase.execute({
         parentConversationId: input.parentConversationId,
         title: input.title,
+        parentHistoryAccess: input.parentHistoryAccess,
+      });
+    } catch (error) {
+      throwConversationMutationError(error);
+    }
+  }
+
+  @Mutation({
+    input: SetSideChatHistoryAccessSchema,
+    output: ConversationResponseSchema,
+  })
+  async setSideChatHistoryAccess(@Input() input: SetSideChatHistoryAccessInput) {
+    this.logger.info(`Setting side chat ${input.conversationId} history access to ${input.parentHistoryAccess}`);
+
+    try {
+      return await this.createSideChatUseCase.setParentHistoryAccess({
+        conversationId: input.conversationId,
         parentHistoryAccess: input.parentHistoryAccess,
       });
     } catch (error) {

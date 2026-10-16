@@ -37,6 +37,8 @@ export interface SubagentsPanelProps {
   /** Workspace path shared with the parent. */
   workspaceCwd?: string | null;
   visible: boolean;
+  /** Return to the chat list (the right panel's conversations section). */
+  onBack?: () => void;
   onError?: (message: string) => void;
   onInfo?: (message: string) => void;
 }
@@ -51,7 +53,7 @@ export interface SubagentsPanelProps {
  * Replaces the former split between the persisted "side chats" panel and the
  * ephemeral "subagent dialogue" panel: both are unified here.
  */
-export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceCwd, visible, onError, onInfo }: SubagentsPanelProps) {
+export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceCwd, visible, onBack, onError, onInfo }: SubagentsPanelProps) {
   const { children, openTabIds, activeTabId, createSideChat, openTab, closeTab, isCreating, isLoading, error } = useSideChats(parentConversationId);
   const childById = new Map<string, (typeof children)[number]>(children.map((child) => [String(child.id), child]));
   const liveSubagents = useConversationSubagents(parentConversationId);
@@ -181,6 +183,7 @@ export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceC
               liveSubagent={liveSubagents.get(tabId)}
               agentId={parentAgentId}
               workspaceCwd={workspaceCwd}
+              onBack={onBack}
               onError={onError}
               onInfo={onInfo}
             />
@@ -235,13 +238,14 @@ interface SubagentTabContentProps {
   liveSubagent: SubagentState | undefined;
   agentId?: string | null;
   workspaceCwd?: string | null;
+  onBack?: () => void;
   onError?: (message: string) => void;
   onInfo?: (message: string) => void;
 }
 
 /** Resolves the child conversation aggregate and renders either its conversable
  * pane or (when toggled) the live subagent activity view. */
-function SubagentTabContent({ conversationId, active, viewMode, liveSubagent, agentId, workspaceCwd, onError, onInfo }: SubagentTabContentProps) {
+function SubagentTabContent({ conversationId, active, viewMode, liveSubagent, agentId, workspaceCwd, onBack, onError, onInfo }: SubagentTabContentProps) {
   const query = trpc.conversationRouter.queryConversationById.useQuery({ id: conversationId as UUID });
   const conversation = query.data as unknown as ConversationResponse | undefined;
 
@@ -267,5 +271,19 @@ function SubagentTabContent({ conversationId, active, viewMode, liveSubagent, ag
   }
 
   const resolvedAgentId = agentId ?? (typeof conversation.targetId === 'string' ? conversation.targetId : null);
-  return <SubagentPane conversation={conversation} agentId={resolvedAgentId} workspaceCwd={workspaceCwd} active={active} onError={onError} onInfo={onInfo} />;
+  // A live subagent entry means this child is driven by the agent (spawned/messaged
+  // by it), so its context is owned by the agent and the user must not edit it.
+  const editableContext = !liveSubagent;
+  return (
+    <SubagentPane
+      conversation={conversation}
+      agentId={resolvedAgentId}
+      workspaceCwd={workspaceCwd}
+      active={active}
+      onBack={onBack}
+      editableContext={editableContext}
+      onError={onError}
+      onInfo={onInfo}
+    />
+  );
 }

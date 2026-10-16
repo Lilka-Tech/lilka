@@ -133,4 +133,31 @@ describe('side chats integration', () => {
     const childChildren = await queryConversations.querySideChildren(child.id);
     expect(childChildren.length).toBe(0);
   });
+
+  it('toggles parentHistoryAccess on an empty side chat and re-derives its hidden context', async () => {
+    const parent = await seedParentWithMessages();
+    const child = await createSideChat.execute({ parentConversationId: parent.id, parentHistoryAccess: true });
+    expect(child.parentHistoryAccess).toBe(true);
+    expect(child.sessionContext).toContain('first user message');
+
+    // Turning the main-chat context OFF drops the parent transcript and switches
+    // the framing to the "no access" variant.
+    const off = await createSideChat.setParentHistoryAccess({ conversationId: child.id, parentHistoryAccess: false });
+    expect(off.parentHistoryAccess).toBe(false);
+    expect(off.sessionContext).not.toContain('first user message');
+    expect(off.sessionContext).toContain('do NOT have access to the parent');
+
+    // Turning it back ON re-injects the parent transcript.
+    const on = await createSideChat.setParentHistoryAccess({ conversationId: child.id, parentHistoryAccess: true });
+    expect(on.parentHistoryAccess).toBe(true);
+    expect(on.sessionContext).toContain('first user message');
+  });
+
+  it('refuses to toggle the context once the side chat has its first message', async () => {
+    const parent = await seedParentWithMessages();
+    const child = await createSideChat.execute({ parentConversationId: parent.id, parentHistoryAccess: true });
+    await messages.createUserConversationMessage(child.id, [{ type: 'text', text: 'first side-chat message' }]);
+
+    await expect(createSideChat.setParentHistoryAccess({ conversationId: child.id, parentHistoryAccess: false })).rejects.toThrow();
+  });
 });
