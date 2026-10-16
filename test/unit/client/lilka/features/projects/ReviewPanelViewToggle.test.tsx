@@ -30,19 +30,11 @@ afterEach(async () => {
 });
 
 describe('work right-panel navigation', () => {
-  it('lists agency tasks next to subagents and selects the task list', async () => {
+  it('lists agency tasks in the aux nav and selects the task list', async () => {
     const selected: ReviewAuxiliaryView[] = [];
-    await act(async () => root.render(<ReviewPanelViewToggle view="files" onViewChange={(view) => selected.push(view)} showSideChatsOption />));
+    await act(async () => root.render(<ReviewPanelViewToggle view="files" onViewChange={(view) => selected.push(view)} />));
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('button')];
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Files',
-      'Changes',
-      'Terminal',
-      'Side chats',
-      'Agency tasks',
-      'Subagents',
-      'Browser',
-    ]);
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Files', 'Changes', 'Terminal', 'Agency tasks', 'Browser']);
     const tasks = buttons.find((button) => button.getAttribute('aria-label') === 'Agency tasks');
     await act(async () => tasks?.click());
     expect(selected).toEqual(['tasks']);
@@ -69,5 +61,35 @@ describe('work right-panel navigation', () => {
     expect(container.querySelector('[aria-label="Agency tasks"]')).not.toBeNull();
     expect(container.querySelector('[aria-label="Changes"]')).toBeNull();
     expect(container.querySelector('[aria-label="Side chats"]')).toBeNull();
+  });
+  it('does not expose the conversations segment unless opted in', async () => {
+    await act(async () => root.render(<ReviewPanelViewToggle view="files" onViewChange={() => {}} />));
+    expect(container.querySelector('[aria-label="Threads"]')).toBeNull();
+    const toolbar = container.querySelector('.lk-work-aux-nav');
+    expect(toolbar?.getAttribute('aria-label')).toBe('Side panel view');
+  });
+  it('prepends a conversations segment (first) that selects the conversations view', async () => {
+    const selected: ReviewAuxiliaryView[] = [];
+    await act(async () => root.render(<ReviewPanelViewToggle view="conversations" showConversationsOption onViewChange={(view) => selected.push(view)} />));
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>('button')];
+    // Conversations is the FIRST segment, before Files.
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Threads',
+      'Files',
+      'Changes',
+      'Terminal',
+      'Agency tasks',
+      'Browser',
+    ]);
+    const conversations = container.querySelector<HTMLButtonElement>('[aria-label="Threads"]');
+    expect(conversations?.getAttribute('aria-pressed')).toBe('true');
+    // Already active: clicking is a no-op (no redundant view change).
+    await act(async () => conversations?.click());
+    expect(selected).toEqual([]);
+    // From another view, the segment selects 'conversations'.
+    await act(async () => root.render(<ReviewPanelViewToggle view="files" showConversationsOption onViewChange={(view) => selected.push(view)} />));
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Threads"]')?.click());
+    expect(selected).toEqual(['conversations']);
+    expect(auxiliaryViewSupportsDockedTabs('conversations')).toBe(false);
   });
 });

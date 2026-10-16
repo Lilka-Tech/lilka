@@ -25,6 +25,7 @@ import {
 } from './diffSelectionModel';
 import type { DiffSyntaxToken } from './diffSyntaxHighlight';
 import syntaxStyles from './diffSyntaxHighlight.module.css';
+import { diffContentSignature, requestDiffSyntaxHighlight } from './requestDiffSyntaxHighlight';
 
 // ─── Props ─────────────────────────────────────────────────────────────────────
 
@@ -367,21 +368,25 @@ function HunkDiff({
   onSendLineComment?: ChangesPanelProps['onSendLineComment'];
 }) {
   const selectionId = useId();
-  const [syntax, setSyntax] = useState<{ lines: DiffLine[]; filePath: string; tokens: DiffSyntaxToken[][] } | null>(null);
+  const contentSignature = useMemo(() => diffContentSignature(lines, filePath), [lines, filePath]);
+  const [syntax, setSyntax] = useState<{ signature: string; tokens: DiffSyntaxToken[][] } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    // Keep the grammar bundle off the initial app load; plain text remains usable while loading.
-    import('./diffSyntaxHighlight.js')
-      .then(({ highlightDiffLines }) => {
-        if (!cancelled) setSyntax({ lines, filePath, tokens: highlightDiffLines(lines, filePath) });
-      })
-      .catch(() => {
-        /* Unsupported or unavailable highlighting must never hide a diff. */
+    let cancel = () => {};
+    try {
+      const request = requestDiffSyntaxHighlight(lines, filePath);
+      cancel = request.cancel;
+      void request.result.then((tokens) => {
+        if (!cancelled) setSyntax({ signature: contentSignature, tokens });
       });
+    } catch {
+      // Worker support is optional; keep the complete plain-text diff usable.
+    }
     return () => {
       cancelled = true;
+      cancel();
     };
-  }, [lines, filePath]);
+  }, [lines, filePath, contentSignature]);
   const [selection, setSelection] = useState<DiffSelection | null>(null);
   const [draggingEdge, setDraggingEdge] = useState<'start' | 'end' | null>(null);
   const [openCommentId, setOpenCommentId] = useState<string | null>(null);
@@ -698,7 +703,7 @@ function HunkDiff({
           pinnedComments={pinnedComments}
           onDrag={setDraggingEdge}
           onPinnedClick={handlePinnedClick}
-          tokens={syntax?.lines === lines && syntax.filePath === filePath ? (syntax.tokens[lineIndex] ?? []) : []}
+          tokens={syntax?.signature === contentSignature ? (syntax.tokens[lineIndex] ?? []) : []}
         />
       ))}
       {showAddButton && addButtonPosition ? (
@@ -873,6 +878,13 @@ function SelectionStick({ edge, onDrag, anchor }: { edge: 'start' | 'end'; onDra
 const INITIAL_DIFF_LINE_LIMIT = 240;
 const DIFF_LINE_PAGE_SIZE = 500;
 
+// File-level pagination. Large diffs (hundreds of changed files) must not mount
+// every file card at once — that floods the DOM with selection handlers, syntax
+// worker requests and observers, which can leave the panel blank/frozen. We
+// render an initial batch and reveal more as the user scrolls near the bottom.
+const INITIAL_FILE_LIMIT = 50;
+const FILE_PAGE_SIZE = 50;
+
 export function limitDiffHunks(hunks: FileChangeEntry['hunks'], lineLimit: number): FileChangeEntry['hunks'] {
   const visible: FileChangeEntry['hunks'] = [];
   let remaining = Math.max(0, lineLimit);
@@ -899,6 +911,22 @@ function FileChangeCard({
   // Open files by default; line pagination still bounds the initial DOM for large diffs.
   const [collapsed, setCollapsed] = useState(false);
   const [visibleLineLimit, setVisibleLineLimit] = useState(INITIAL_DIFF_LINE_LIMIT);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [visited, setVisited] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (visited || !cardRef.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisited(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '500px' },
+    );
+    observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, [visited]);
   const totalLineCount = useMemo(() => entry.hunks.reduce((total, hunk) => total + hunk.lines.length, 0), [entry.hunks]);
   const visibleHunks = useMemo(() => limitDiffHunks(entry.hunks, visibleLineLimit), [entry.hunks, visibleLineLimit]);
   const visibleLineCount = Math.min(totalLineCount, visibleLineLimit);
@@ -911,7 +939,11 @@ function FileChangeCard({
   const displayPath = entry.oldPath && entry.oldPath !== entry.path ? `${entry.oldPath} → ${entry.path}` : entry.path;
 
   return (
-    <div style={fileCardStyle} data-change-path={entry.path}>
+    <div
+      ref={cardRef}
+      style={{ ...fileCardStyle, contentVisibility: visited ? 'auto' : undefined, containIntrinsicSize: visited ? 'auto 300px' : undefined }}
+      data-change-path={entry.path}
+    >
       <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
         <button type="button" style={fileHeaderStyle} onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
           <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: 'var(--lk-fg-3)' }} />
@@ -941,7 +973,10 @@ function FileChangeCard({
         ) : null}
       </div>
 
-      {!collapsed && visibleHunks.length > 0 && (
+      {!collapsed && !visited && visibleHunks.length > 0 ? (
+        <div aria-hidden="true" data-diff-placeholder style={{ height: visibleLineCount * 20 + visibleHunks.length * 24 }} />
+      ) : null}
+      {!collapsed && visited && visibleHunks.length > 0 && (
         <div style={diffContainerStyle}>
           {visibleHunks.map((hunk, hunkIdx) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: hunks are stable per entry
@@ -997,6 +1032,57 @@ export function ChangesPanel({
     return groups;
   }, []);
   const showRepositoryGroups = showRepositoryGroupsProp ?? (repositoryGroups.length > 1 || repositoryGroups.some((group) => group.id !== '__legacy__'));
+
+  // File-level pagination: cap how many file cards mount at once, revealing more
+  // as the user scrolls near the end. Reset whenever the change set identity shifts.
+  const [visibleFileCount, setVisibleFileCount] = useState(INITIAL_FILE_LIMIT);
+  const changesFingerprint = useMemo(() => changes.map((change) => `${change.repositoryId ?? ''}:${change.changeArea ?? ''}:${change.path}`).join('|'), [changes]);
+  useEffect(() => {
+    setVisibleFileCount(INITIAL_FILE_LIMIT);
+  }, [changesFingerprint]);
+  const totalFileCount = changes.length;
+  const hasMoreFiles = visibleFileCount < totalFileCount;
+  const revealMoreFiles = useCallback(() => setVisibleFileCount((current) => Math.min(totalFileCount, current + FILE_PAGE_SIZE)), [totalFileCount]);
+
+  // Slice each repository group against a single global visible budget so the
+  // initial batch and incremental reveals respect the flat change order while
+  // preserving the per-repository grouping in the UI.
+  const limitedGroups = useMemo(() => {
+    let remaining = visibleFileCount;
+    return repositoryGroups.map((group) => {
+      const slice = remaining > 0 ? group.changes.slice(0, remaining) : [];
+      remaining -= slice.length;
+      return { ...group, changes: slice };
+    });
+  }, [repositoryGroups, visibleFileCount]);
+
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!hasMoreFiles || typeof IntersectionObserver === 'undefined') return;
+    const node = loadMoreSentinelRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((item) => item.isIntersecting)) revealMoreFiles();
+      },
+      { rootMargin: '600px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMoreFiles, revealMoreFiles]);
+
+  // Scroll-driven fallback: reveal more as the user scrolls near the bottom of the
+  // list, covering environments where IntersectionObserver is unavailable.
+  useEffect(() => {
+    if (!hasMoreFiles) return;
+    const el = containerRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 600) revealMoreFiles();
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [hasMoreFiles, revealMoreFiles, containerRef]);
 
   useEffect(() => {
     if (!focusedFilePath) return;
@@ -1095,26 +1181,35 @@ export function ChangesPanel({
         </div>
       ) : (
         <section ref={containerRef} style={scrollerStyle} aria-label={uiText('chat.changes.list.8e6ed9')}>
-          {repositoryGroups.map((group) => (
-            <div key={group.id}>
-              {showRepositoryGroups && (
-                <div style={repositoryHeaderStyle}>
-                  <Icon name="Git" size="sm" />
-                  <span title={group.label}>{group.label || '.'}</span>
-                  <span style={badgeStyle}>{group.changes.length}</span>
-                </div>
-              )}
-              {group.changes.map((entry) => (
-                <FileChangeCard
-                  key={`${entry.repositoryId ?? ''}:${entry.changeArea ?? ''}:${entry.path}`}
-                  entry={entry}
-                  parentConversationId={parentConversationId}
-                  onSendLineComment={onSendLineComment}
-                  onOpenFile={onOpenFile}
-                />
-              ))}
+          {limitedGroups.map((group) =>
+            group.changes.length === 0 ? null : (
+              <div key={group.id}>
+                {showRepositoryGroups && (
+                  <div style={repositoryHeaderStyle}>
+                    <Icon name="Git" size="sm" />
+                    <span title={group.label}>{group.label || '.'}</span>
+                    <span style={badgeStyle}>{group.changes.length}</span>
+                  </div>
+                )}
+                {group.changes.map((entry) => (
+                  <FileChangeCard
+                    key={`${entry.repositoryId ?? ''}:${entry.changeArea ?? ''}:${entry.path}`}
+                    entry={entry}
+                    parentConversationId={parentConversationId}
+                    onSendLineComment={onSendLineComment}
+                    onOpenFile={onOpenFile}
+                  />
+                ))}
+              </div>
+            ),
+          )}
+          {hasMoreFiles ? (
+            <div ref={loadMoreSentinelRef} style={filePaginationFooterStyle} aria-hidden="true">
+              <span style={filePaginationHintStyle} role="status">
+                {uiText('chat.changes.hiddenFiles', { count: totalFileCount - visibleFileCount })}
+              </span>
             </div>
-          ))}
+          ) : null}
         </section>
       )}
     </div>
@@ -1144,5 +1239,18 @@ const repositoryWarningStyle: CSSProperties = {
   borderBottom: '1px solid color-mix(in oklab, var(--lk-warning) 35%, var(--lk-border))',
   background: 'color-mix(in oklab, var(--lk-warning) 9%, var(--lk-bg-2))',
   color: 'var(--lk-fg-2)',
+  fontSize: 11,
+};
+
+const filePaginationFooterStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: 6,
+  padding: '12px 10px 20px',
+};
+
+const filePaginationHintStyle: CSSProperties = {
+  color: 'var(--lk-fg-3)',
   fontSize: 11,
 };

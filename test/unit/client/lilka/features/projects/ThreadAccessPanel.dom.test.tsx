@@ -28,7 +28,7 @@ it('loads children on disclosure and keeps each thread independently collapsed',
  expect(container.textContent).not.toContain('Child of two');
  const child = [...container.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === 'Child of one')!;
  await act(async () => child.click());
- expect(actions).toEqual(['select:one', 'sidechats', 'one:one-child']);
+ expect(actions).toEqual(['select:one', 'subagents', 'one:one-child']);
  await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());
  expect(container.textContent).not.toContain('Child');
 });
@@ -37,5 +37,5 @@ it('creates under the disclosed parent and refreshes its children', async () => 
  await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());
  const create = [...container.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('New side chat'))!;
  await act(async () => create.click());
- expect(actions).toEqual(['select:two', 'sidechats', 'create:two', 'invalidate']);
+ expect(actions).toEqual(['select:two', 'subagents', 'create:two', 'invalidate']);
 });

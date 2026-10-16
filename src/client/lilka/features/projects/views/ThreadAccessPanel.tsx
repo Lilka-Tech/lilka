@@ -40,6 +40,20 @@ export function ThreadAccessPanel({ conversationId, onSelectParent }: { conversa
       </button>
       {expanded ? (
         <div id={`thread-children-${conversationId}`} className="lk-thread-children">
+          <button
+            type="button"
+            style={buttonStyle}
+            onClick={() => {
+              onSelectParent();
+              openWorkPanel('subagents');
+              void requestNewSideChat(conversationId).then(() =>
+                utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: conversationId as UUID }),
+              );
+            }}
+          >
+            <Icon name="Plus" size="sm" />
+            <span>{t('work.newSideChat')}</span>
+          </button>
           {children.isLoading ? <p role="status">{t('ui.loading.efa64f')}</p> : null}
           {(children.data ?? []).map((child) => (
             <button
@@ -49,7 +63,7 @@ export function ThreadAccessPanel({ conversationId, onSelectParent }: { conversa
               title={child.title}
               onClick={() => {
                 onSelectParent();
-                openWorkPanel('sidechats');
+                openWorkPanel('subagents');
                 void openSideChat(conversationId, child.id);
               }}
             >
@@ -58,20 +72,6 @@ export function ThreadAccessPanel({ conversationId, onSelectParent }: { conversa
             </button>
           ))}
           {children.error ? <p role="alert">{children.error.message}</p> : null}
-          <button
-            type="button"
-            style={buttonStyle}
-            onClick={() => {
-              onSelectParent();
-              openWorkPanel('sidechats');
-              void requestNewSideChat(conversationId).then(() =>
-                utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: conversationId as UUID }),
-              );
-            }}
-          >
-            <Icon name="Plus" size="sm" />
-            <span>{t('work.newSideChat')}</span>
-          </button>
         </div>
       ) : null}
     </>

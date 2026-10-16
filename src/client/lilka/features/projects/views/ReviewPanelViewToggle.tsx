@@ -10,16 +10,14 @@ export function ReviewPanelViewToggle({
   view,
   onViewChange,
   showChangesOption = true,
-  showSideChatsOption = false,
-  onSideChatsClick,
+  showConversationsOption = false,
   onNavigateToFilesRoot,
   expandToFill = false,
 }: {
   view: ReviewAuxiliaryView;
   onViewChange: (view: ReviewAuxiliaryView) => void;
   showChangesOption?: boolean;
-  showSideChatsOption?: boolean;
-  onSideChatsClick?: () => void;
+  showConversationsOption?: boolean;
   onNavigateToFilesRoot?: () => void;
   expandToFill?: boolean;
 }) {
@@ -32,10 +30,18 @@ export function ReviewPanelViewToggle({
       onViewChange('files');
       return;
     }
-    if (view === 'terminal' || view === 'sidechats' || view === 'subagents' || view === 'browser') {
+    if (view === 'terminal' || view === 'subagents' || view === 'browser') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('changes');
+  };
+
+  const handleConversationsClick = () => {
+    if (view === 'conversations') return;
+    if (view === 'terminal' || view === 'subagents' || view === 'browser') {
+      onNavigateToFilesRoot?.();
+    }
+    onViewChange('conversations');
   };
 
   const handleFilesClick = () => {
@@ -43,7 +49,7 @@ export function ReviewPanelViewToggle({
       onNavigateToFilesRoot?.();
       return;
     }
-    if (view === 'terminal' || view === 'sidechats' || view === 'subagents' || view === 'browser') {
+    if (view === 'terminal' || view === 'subagents' || view === 'browser') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('files');
@@ -63,20 +69,16 @@ export function ReviewPanelViewToggle({
           type="button"
           className="lk-work-aux-nav__expand"
           aria-pressed={panelExpand.expanded}
-          aria-label={
-            panelExpand.expanded
-              ? uiText('projects.restore.side.panel.width.8f2c41')
-              : uiText('projects.expand.side.panel.full.7e1b90')
-          }
-          title={
-            panelExpand.expanded
-              ? uiText('projects.restore.side.panel.width.8f2c41')
-              : uiText('projects.expand.side.panel.full.7e1b90')
-          }
+          aria-label={panelExpand.expanded ? uiText('projects.restore.side.panel.width.8f2c41') : uiText('projects.expand.side.panel.full.7e1b90')}
+          title={panelExpand.expanded ? uiText('projects.restore.side.panel.width.8f2c41') : uiText('projects.expand.side.panel.full.7e1b90')}
           onClick={panelExpand.toggleExpanded}
         >
           <Icon name={panelExpand.expanded ? 'Minimize' : 'Maximize'} size="sm" />
         </button>
+      ) : null}
+
+      {showConversationsOption ? (
+        <AuxiliarySegment viewKey="conversations" activeView={view} icon="Chat" label={uiText('work.threads')} onClick={handleConversationsClick} />
       ) : null}
 
       <AuxiliarySegment
@@ -90,13 +92,7 @@ export function ReviewPanelViewToggle({
       />
 
       {showChangesOption ? (
-        <AuxiliarySegment
-          viewKey="changes"
-          activeView={view}
-          icon="Git"
-          label={uiText('chat.changes.bf529a')}
-          onClick={handleChangesClick}
-        />
+        <AuxiliarySegment viewKey="changes" activeView={view} icon="Git" label={uiText('chat.changes.bf529a')} onClick={handleChangesClick} />
       ) : null}
 
       <AuxiliarySegment
@@ -111,40 +107,7 @@ export function ReviewPanelViewToggle({
         tabsHostRef={tabsHost?.setTerminalHostEl}
       />
 
-      {showSideChatsOption ? (
-        <AuxiliarySegment
-          viewKey="sidechats"
-          activeView={view}
-          expandable
-          icon="Chat"
-          label={uiText('sideChats.title')}
-          onClick={() => {
-            onSideChatsClick?.();
-            if (view !== 'sidechats') onViewChange('sidechats');
-          }}
-          tabsHostRef={tabsHost?.setSidechatsHostEl}
-        />
-      ) : null}
-
-      <AuxiliarySegment
-        viewKey="tasks"
-        activeView={view}
-        icon="Agency"
-        label={uiText('work.agencyTasks')}
-        onClick={() => onViewChange('tasks')}
-      />
-
-      <AuxiliarySegment
-        viewKey="subagents"
-        activeView={view}
-        expandable
-        icon="Agents"
-        label={uiText('subagentDialogue.title')}
-        onClick={() => {
-          if (view !== 'subagents') onViewChange('subagents');
-        }}
-        tabsHostRef={tabsHost?.setSubagentsHostEl}
-      />
+      <AuxiliarySegment viewKey="tasks" activeView={view} icon="Agency" label={uiText('work.agencyTasks')} onClick={() => onViewChange('tasks')} />
 
       <AuxiliarySegment
         viewKey="browser"
@@ -180,12 +143,7 @@ function AuxiliarySegment({
 }) {
   const active = activeView === viewKey;
   return (
-    <div
-      className="lk-work-aux-segment"
-      data-active={active ? 'true' : 'false'}
-      data-expandable={expandable ? 'true' : 'false'}
-      data-view={viewKey}
-    >
+    <div className="lk-work-aux-segment" data-active={active ? 'true' : 'false'} data-expandable={expandable ? 'true' : 'false'} data-view={viewKey}>
       <button type="button" className="lk-work-aux-segment__trigger" aria-pressed={active} aria-label={label} title={label} onClick={onClick}>
         <Icon name={icon} size="sm" />
       </button>

@@ -79,22 +79,8 @@ export function ElectronTitlebar({
   onToggleArchived,
   workLeftSidebarRail = false,
 }: ElectronTitlebarProps) {
-  const { workLeftSidebarHidden, toggleWorkLeftSidebarHidden, codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
+  const { workLeftSidebarHidden, codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
   const inProjectWorkspace = Boolean(projectId);
-
-  // Left toggle: fixed at the left extreme of the titlebar. Only the Work surface
-  // exposes a collapsible left sidebar; the Harness has no titlebar toggle.
-  const leftDock = (() => {
-    if (!inProjectWorkspace) return null;
-    if (leftPanel === 'work') {
-      return {
-        hidden: workLeftSidebarHidden,
-        label: workLeftSidebarHidden ? uiText('work.showThreads') : uiText('work.hideThreads'),
-        onClick: toggleWorkLeftSidebarHidden,
-      };
-    }
-    return null;
-  })();
 
   // Right toggle: fixed at the right extreme, always present on the work surface
   // (the changes/files side panel). Toggles open/close.
@@ -106,10 +92,6 @@ export function ElectronTitlebar({
 
   return (
     <div className="lk-electron-titlebar" data-left-panel={leftPanel}>
-      {leftDock ? (
-        <TitlebarDockToggle side="left" label={leftDock.label} icon={leftDock.hidden ? 'PanelLeftOpen' : 'PanelLeftClose'} onClick={leftDock.onClick} />
-      ) : null}
-
       {isHarness && projectId ? (
         <div className="lk-electron-titlebar__center">
           <HarnessCategorySwitcher projectId={projectId} />
@@ -143,9 +125,7 @@ export function ElectronTitlebar({
 
       <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label={uiText('console.project.a29580')}>
         <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
-        {inProjectWorkspace && hasGitRepositories && projectId ? (
-          <ProjectWorktreeSwitcher projectId={projectId} projectName={projectTitle} />
-        ) : null}
+        {inProjectWorkspace && hasGitRepositories && projectId ? <ProjectWorktreeSwitcher projectId={projectId} projectName={projectTitle} /> : null}
       </nav>
 
       <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>

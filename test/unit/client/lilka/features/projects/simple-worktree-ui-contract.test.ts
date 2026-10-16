@@ -64,7 +64,6 @@ describe('simple worktree UI contract', () => {
     expect(reviewToggle).not.toContain('filesSlotWrapStyle');
     expect(reviewToggle).toContain("'subagents'");
     expect(reviewToggle).toContain("'browser'");
-    expect(reviewToggle).toContain('icon="Agents"');
     expect(reviewToggle).toContain('icon="Web"');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('WorkBrowserPanel');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('WorkBrowserPanel');
@@ -98,6 +97,23 @@ describe('simple worktree UI contract', () => {
     expectLabel(task, 'Separate worktree');
     expectLabel(task, 'Advanced · edit bases');
     expect(task).toContain('__new__:');
+  });
+
+  it('renders only the lightweight DAG monitor in the Work center for the agencies section', () => {
+    const work = read('src/client/lilka/features/projects/views/ProjectWorkPage.tsx');
+    // The eye navigates to view=agencies; the center must mount the self-contained
+    // DAG monitor — NOT the full ProjectAgenciesPage (whose shell + sidebar +
+    // width-sync effects break the chat layout and the shared sidebar width).
+    expect(work).toContain("activeSection === 'agencies'");
+    expect(work).toContain('<AgencyKanbanMonitorPane');
+    expect(work).not.toContain('<ProjectAgenciesPage');
+  });
+
+  it('does not paint the dot-grid pattern on the agency DAG canvas', () => {
+    const dag = read('src/client/lilka/features/console/views/AgenciesView/DagView/AgencyDagView.tsx');
+    // The faint "bolinhas" dot grid behind the workflow was removed.
+    expect(dag).not.toContain('radial-gradient(circle at 1px 1px');
+    expect(dag).not.toContain("backgroundSize: '18px 18px'");
   });
 
   it('keeps task creation agency-aware and opens it from the operational workflow', () => {

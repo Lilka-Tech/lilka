@@ -15,6 +15,17 @@ import { publishSideChatTargets, registerSideChatCreateHandler, registerSideChat
 let root: Root;
 let container: HTMLDivElement;
 
+class SyntaxWorker {
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  postMessage({ id, lines, filePath }: { id: number; lines: Parameters<typeof highlightDiffLines>[0]; filePath: string }) {
+    queueMicrotask(() => this.onmessage?.({ data: { id, tokens: highlightDiffLines(lines, filePath) } }));
+  }
+  terminate() {}
+}
+
+mock.module('@/client/lilka/features/chat/components/ChangesPanel/diffSyntaxHighlight.worker?worker', () => ({ default: SyntaxWorker }));
+
 // Resolve offsets through token spans, as a native selection does in highlighted code.
 function contentPoint(row: HTMLElement | null, offset: number): [Node, number] {
   const content = row?.querySelector('[data-selection-line]');
@@ -413,6 +424,41 @@ describe('Changes review flow', () => {
     expect(deletedFileButton?.querySelector<SVGElement>('svg')?.style.color).toBe('var(--lk-fg)');
   });
 
+  it('keeps offscreen files expanded while mounting their diff only near the viewport', async () => {
+    const originalObserver = globalThis.IntersectionObserver;
+    const observers: Array<{ callback: (entries: Array<{ isIntersecting: boolean }>) => void; disconnected: boolean }> = [];
+    globalThis.IntersectionObserver = class {
+      state: (typeof observers)[number];
+      constructor(callback: (typeof observers)[number]['callback']) {
+        this.state = { callback, disconnected: false };
+        observers.push(this.state);
+      }
+      observe() {}
+      disconnect() {
+        this.state.disconnected = true;
+      }
+    } as unknown as typeof IntersectionObserver;
+    try {
+      const changes = ['first.ts', 'second.ts'].map((path) => ({
+        path,
+        status: 'modified' as const,
+        additions: 1,
+        deletions: 0,
+        hunks: [{ oldStart: 1, oldCount: 0, newStart: 1, newCount: 1, lines: [{ type: '+' as const, content: 'const answer = 42;', newLineNumber: 1 }] }],
+      }));
+      await act(async () => root.render(<ChangesPanel changes={changes} isLoading={false} error={null} />));
+      expect(container.querySelectorAll('[aria-expanded="true"]')).toHaveLength(2);
+      expect(container.querySelectorAll('[data-diff-placeholder]')).toHaveLength(2);
+      expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(0);
+      await act(async () => observers[0].callback([{ isIntersecting: true }]));
+      expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(1);
+      expect(container.querySelectorAll('[data-diff-placeholder]')).toHaveLength(1);
+      expect(observers[0].disconnected).toBe(true);
+    } finally {
+      globalThis.IntersectionObserver = originalObserver;
+    }
+  });
+
   it('opens every file with syntax colors and lets users collapse files independently across refreshes', async () => {
     const changes = ['src/first.ts', 'src/second.ts'].map((path) => ({
       path,
@@ -467,6 +513,47 @@ describe('Changes review flow', () => {
     expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(0);
     await act(async () => toggle?.click());
     expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(740);
+  });
+
+  it('caps the number of file cards and reveals more as the user scrolls down', async () => {
+    const changes = Array.from({ length: 130 }, (_, index) => ({
+      path: `src/file-${String(index).padStart(3, '0')}.ts`,
+      status: 'modified' as const,
+      hunks: [{ oldStart: 1, oldCount: 1, newStart: 1, newCount: 1, lines: [{ type: '+' as const, content: `const n = ${index}`, newLineNumber: 1 }] }],
+    }));
+
+    await act(async () => root.render(<ChangesPanel changes={changes} isLoading={false} error={null} />));
+
+    // Only the initial batch of file cards is mounted (50), not all 130 — this is
+    // what keeps a huge diff from flooding the DOM and appearing blank/frozen.
+    expect(container.querySelectorAll('[data-change-path]')).toHaveLength(50);
+    expect(container.querySelector('[data-change-path="src/file-000.ts"]')).not.toBeNull();
+    expect(container.querySelector('[data-change-path="src/file-060.ts"]')).toBeNull();
+
+    // A hidden-count hint is shown, but there is NO load-more button — loading is
+    // driven purely by scrolling toward the bottom.
+    expect(container.textContent).toContain('80 more files not shown');
+    expect(container.querySelector('[aria-label="Show 50 more files"]')).toBeNull();
+
+    const scroller = container.querySelector<HTMLElement>('[aria-label="Changes list"]');
+    if (!scroller) throw new Error('Missing changes scroller');
+    // Simulate the reader scrolling near the bottom of the list.
+    const scrollNearBottom = () => {
+      Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 4000 });
+      Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 });
+      Object.defineProperty(scroller, 'scrollTop', { configurable: true, value: 3000, writable: true });
+      scroller.dispatchEvent(new Event('scroll'));
+    };
+
+    await act(async () => scrollNearBottom());
+    expect(container.querySelectorAll('[data-change-path]')).toHaveLength(100);
+    expect(container.querySelector('[data-change-path="src/file-060.ts"]')).not.toBeNull();
+
+    // Scrolling again reveals the remainder and removes the footer hint.
+    await act(async () => scrollNearBottom());
+    expect(container.querySelectorAll('[data-change-path]')).toHaveLength(130);
+    expect(container.textContent).not.toContain('more files not shown');
+    expect(container.querySelector('[data-change-path="src/file-129.ts"]')).not.toBeNull();
   });
 });
 

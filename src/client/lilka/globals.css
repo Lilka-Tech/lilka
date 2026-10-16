@@ -754,13 +754,13 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
 }
 
 body[data-electron="true"][data-project-workspace="true"] {
-  --lk-left-sidebar-w: 288px;
   --lk-right-sidebar-w: 360px;
   --lk-titlebar-h: 40px;
   /* hiddenInset traffic lights (~x:16 + 3 buttons); keep chrome to the right. */
   --lk-titlebar-traffic-inset: 78px;
-  /* Left dock toggle (96px) + 28px control + gap — nav must not sit under it. */
-  --lk-titlebar-nav-min-left: 132px;
+  /* The left sidebar/dock toggle was removed, so the nav only needs to clear the
+     macOS traffic lights (~78px) plus a small gap. */
+  --lk-titlebar-nav-min-left: 96px;
 }
 
 /*
@@ -817,7 +817,8 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
   position: absolute;
   top: 0;
   bottom: 0;
-  left: var(--lk-left-sidebar-w, 288px);
+  /* Fase 5: Work has no left content sidebar — the glass starts at the left edge. */
+  left: 0;
   right: var(--lk-right-sidebar-w, 360px);
   background: var(--lk-bg-2);
   -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
@@ -825,7 +826,6 @@ body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="wo
   pointer-events: none;
   z-index: -1;
 }
-body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"][data-work-left-sidebar-hidden="true"] .lk-electron-titlebar::before { left: 0; }
 body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"][data-work-right-panel="false"] .lk-electron-titlebar::before { right: 0; }
 body[data-electron="true"][data-project-workspace="true"][data-workspace-tab="work"][data-work-right-panel-expanded="true"] .lk-electron-titlebar::before { display: none; }
 
@@ -846,19 +846,11 @@ body[data-electron="true"] .lk-electron-titlebar__nav--primary {
 }
 
 /*
- * Project work surface: the project dropdown sits flush against the OUTER edge of
- * the left sidebar (just to the right of it, at the start of the central area).
- * A small gap keeps it off the divider. When the sidebar is collapsed (W = 0) it
- * docks next to the fixed left toggle.
+ * Project work surface: Fase 5 removed the left content sidebar (and its toggle),
+ * so the project dropdown docks right after the macOS traffic lights.
  */
 body[data-electron="true"][data-project-workspace="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__nav--primary {
-  left: max(calc(var(--lk-left-sidebar-w) + 8px), var(--lk-titlebar-nav-min-left, 132px));
-  transform: none;
-  justify-content: flex-start;
-}
-
-body[data-electron="true"][data-project-workspace="true"][data-work-left-sidebar-hidden="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__nav--primary {
-  left: max(128px, var(--lk-titlebar-nav-min-left, 132px));
+  left: var(--lk-titlebar-nav-min-left, 96px);
   transform: none;
   justify-content: flex-start;
 }
@@ -1120,6 +1112,69 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
   outline-offset: -2px;
 }
 
+/* Fase 6: central Work surface selector bar — visible across every surface. */
+.lk-work-surface-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--lk-titlebar-h, 40px);
+  padding: 0 8px;
+  flex-shrink: 0;
+  border-bottom: 1px solid color-mix(in oklab, var(--lk-border) 82%, transparent);
+  background: var(--lk-bg-2);
+  -webkit-backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  backdrop-filter: blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate));
+  -webkit-app-region: no-drag;
+}
+
+.lk-work-surface-selector {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Override the legacy 2-column segmented grid for the 4-surface selector. */
+.lk-work-surface-selector .lk-work-sidebar-topbar__segmented {
+  grid-template-columns: repeat(4, minmax(0, auto));
+  margin: 0;
+}
+
+.lk-work-surface-selector .lk-work-sidebar-topbar__seg {
+  flex-direction: row;
+  gap: 6px;
+  padding: 0 10px;
+  font-family: var(--lk-ff);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lk-work-surface-selector__label {
+  min-width: 0;
+}
+
+.lk-work-surface-selector__pin-badge {
+  color: var(--lk-accent);
+  opacity: 0.85;
+}
+
+.lk-work-surface-selector__pin[aria-pressed='true'],
+.lk-work-surface-selector__pin:disabled {
+  color: var(--lk-accent);
+  cursor: default;
+}
+
+.lk-work-surface-selector__pin:hover:not(:disabled) {
+  color: var(--lk-fg);
+  background: var(--lk-bg-3);
+}
+
+.lk-work-surface-selector__pin:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: -2px;
+}
+
 /*
  * Sidebar slide (Codex-style): the wrapper glides a docked sidebar in/out. The
  * component measures the child's natural pixel width and pins it on the wrapper
@@ -1187,48 +1242,17 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
 
 
 /*
- * Archived pin: a small icon in the titlebar band, docked to the RIGHT-inner edge
- * of the left sidebar (just inside the divider, next to the project dropdown). It
- * follows the sidebar width and only renders while the sidebar is open.
+ * Section-toggle host: the Work right-panel SECTION toggle is portaled into the
+ * titlebar centre. It reuses the centred `lk-electron-titlebar__center` slot and
+ * lets the ported `lk-work-aux-nav` size naturally (no forced flex-fill width).
  */
-.lk-work-archived-pin {
-  position: fixed;
-  top: calc((var(--lk-titlebar-h, 40px) - 28px) / 2);
-  left: max(calc(var(--lk-left-sidebar-w) - 36px), var(--lk-titlebar-traffic-inset, 78px));
-  z-index: 131;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--lk-fg-3);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  pointer-events: auto;
+body[data-electron="true"] .lk-work-panel-toggle-host {
   -webkit-app-region: no-drag;
 }
 
-.lk-work-archived-pin:hover {
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-}
-
-.lk-work-archived-pin[aria-pressed="true"] {
-  background: var(--lk-accent-soft);
-  color: var(--lk-accent);
-}
-
-.lk-work-archived-pin:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-.lk-work-archived-pin:focus-visible {
-  outline: 2px solid var(--lk-accent);
-  outline-offset: 1px;
+body[data-electron="true"] .lk-work-panel-toggle-host .lk-work-aux-nav {
+  width: auto;
+  flex: 0 0 auto;
 }
 
 /*
@@ -1396,10 +1420,27 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
 }
 
 /* Work browser favorites popover: opaque panel (webview content must not show through). */
+.lk-work-browser-tab-agent-active {
+  box-shadow: inset 0 -2px 0 var(--lk-accent, #6f4bf2);
+  background: color-mix(in srgb, var(--lk-accent, #6f4bf2) 12%, transparent);
+}
+
 .lk-work-browser-favorites-dropdown {
   background: var(--lk-panel-solid) !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+
+.lk-work-browser-favorites-dropdown button:not(:disabled):hover,
+.lk-work-browser-favorites-dropdown button:focus-visible {
+  background: var(--lk-accent-soft) !important;
+  color: var(--lk-accent) !important;
+  outline: none;
+}
+
+.lk-work-browser-favorites-dropdown button:disabled {
+  opacity: 0.45;
+  cursor: default !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2014,8 +2055,7 @@ body[data-work-right-panel-expanded="true"] .lk-sidebar-slide[data-fluid-width='
  * chrome. Hide fixed titlebar islands that would stack on traffic lights / center
  * nav, and inset the panel toolbar so it clears macOS controls and dock toggles.
  */
-body[data-electron="true"][data-work-right-panel-expanded="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__actions,
-body[data-electron="true"][data-work-right-panel-expanded="true"] .lk-work-archived-pin {
+body[data-electron="true"][data-work-right-panel-expanded="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__actions {
   visibility: hidden;
   pointer-events: none;
 }
@@ -2404,4 +2444,11 @@ body[data-work-right-panel-expanded="true"] .lk-worktree-bar-band {
 }
 .lk-diff-controls select.lk-select::picker-icon {
   display: none;
+}
+
+.lk-agency-task-row:hover,
+.lk-agency-task-row:focus-visible {
+  background: var(--lk-accent-soft) !important;
+  border-color: var(--lk-accent) !important;
+  outline: none;
 }

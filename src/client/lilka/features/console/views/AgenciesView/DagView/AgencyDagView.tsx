@@ -1271,8 +1271,6 @@ export function AgencyDagView({
           cursor: panning ? 'grabbing' : 'grab',
           touchAction: 'none',
           background: mode === 'monitor' ? 'transparent' : 'var(--lk-bg-2)',
-          backgroundImage: 'radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--lk-border) 70%, transparent) 1px, transparent 0)',
-          backgroundSize: '18px 18px',
         }}
       >
         <div

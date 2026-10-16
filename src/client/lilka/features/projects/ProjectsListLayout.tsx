@@ -43,7 +43,7 @@ const gridStyle: CSSProperties = {
 };
 
 const itemStyle: CSSProperties = {
-  ...glassSurfaceStyle('--lk-bg'),
+  ...glassSurfaceStyle('--lk-bg-2'),
   width: '100%',
   minHeight: 136,
   display: 'flex',
@@ -58,7 +58,16 @@ const itemStyle: CSSProperties = {
   cursor: 'pointer',
   fontFamily: 'var(--lk-ff)',
   textAlign: 'left',
-  transition: 'border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out',
+  boxShadow: 'var(--lk-sh-1, 0 1px 2px rgba(0,0,0,0.12))',
+  transition: 'border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out, box-shadow 150ms ease-out',
+};
+
+const itemHoverStyle: CSSProperties = {
+  ...itemStyle,
+  ...glassSurfaceStyle('--lk-bg-3'),
+  borderColor: 'var(--lk-accent)',
+  transform: 'translateY(-1px)',
+  boxShadow: 'var(--lk-sh-2, 0 6px 18px rgba(0,0,0,0.22))',
 };
 
 const layoutStyle: CSSProperties = {
@@ -140,13 +149,16 @@ const contentAreaStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   overflow: 'auto',
+  // Opaque base so the glass surfaces above always have a real backdrop to blur
+  // over — otherwise, with the appearance background set to "none", the frosted
+  // panels blur emptiness and read as washed-out/no-background.
+  background: 'var(--lk-bg-solid, var(--lk-bg))',
 };
 
 function SidebarItem({
   icon,
   label,
   onClick,
-  accent,
   active,
   badge,
 }: {
@@ -174,6 +186,96 @@ function SidebarItem({
       </span>
       <span className="lk-projects-sidebar-label">{label}</span>
     </button>
+  );
+}
+
+function ProjectCard({
+  name,
+  isDefaultProject,
+  onOpen,
+  onOpenHarness,
+  onPrefetch,
+}: {
+  name: string;
+  isDefaultProject: boolean;
+  onOpen: () => void;
+  onOpenHarness: () => void;
+  onPrefetch: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <li style={{ position: 'relative' }}>
+      <button
+        type="button"
+        style={hovered ? itemHoverStyle : itemStyle}
+        onClick={onOpen}
+        onMouseEnter={() => {
+          setHovered(true);
+          onPrefetch();
+        }}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={onPrefetch}
+      >
+        <span style={{ minWidth: 0, width: '100%', paddingRight: 26 }}>
+          <span
+            style={{
+              display: 'block',
+              fontSize: 14,
+              fontWeight: 650,
+              lineHeight: 1.4,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {name}
+          </span>
+          {isDefaultProject && (
+            <span
+              style={{
+                display: 'block',
+                marginTop: 2,
+                color: 'var(--lk-fg-3)',
+                fontSize: 12,
+                lineHeight: 1.4,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Default Project
+            </span>
+          )}
+        </span>
+      </button>
+      <Button
+        variant="default"
+        size="sm"
+        iconOnly
+        aria-label={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
+        title={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenHarness();
+        }}
+        onMouseEnter={onPrefetch}
+        style={{
+          ...glassSurfaceStyle('--lk-bg-2'),
+          position: 'absolute',
+          top: 10,
+          right: 10,
+          width: 26,
+          height: 26,
+          minWidth: 26,
+          minHeight: 26,
+          borderRadius: 6,
+          boxShadow: 'none',
+          color: 'var(--lk-fg-3)',
+        }}
+      >
+        <Icon name="Settings" size="sm" />
+      </Button>
+    </li>
   );
 }
 
@@ -256,7 +358,7 @@ export function ProjectsListLayout() {
       writeLastActiveProjectId(projectId);
       // Cover keyboard/touch clicks that never fire hover/focus prefetch.
       prefetchProject(projectId);
-      navigate(projectWorkspacePath(projectId, 'work'));
+      navigate(projectWorkspacePath(projectId, 'work'), { state: { newProjectConversation: crypto.randomUUID() } });
     },
     [navigate, prefetchProject],
   );
@@ -401,74 +503,14 @@ export function ProjectsListLayout() {
                     {filteredProjects.map((project) => {
                       const isDefaultProject = (project.description ?? '').startsWith('Default project');
                       return (
-                        <li key={project.id} style={{ position: 'relative' }}>
-                          <button
-                            type="button"
-                            style={itemStyle}
-                            onClick={() => openProject(project.id)}
-                            onMouseEnter={() => prefetchProject(project.id)}
-                            onFocus={() => prefetchProject(project.id)}
-                          >
-                            <span style={{ minWidth: 0, width: '100%', paddingRight: 26 }}>
-                              <span
-                                style={{
-                                  display: 'block',
-                                  fontSize: 14,
-                                  fontWeight: 650,
-                                  lineHeight: 1.4,
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {project.name || uiText('components.unnamed.54e5aa')}
-                              </span>
-                              {isDefaultProject && (
-                                <span
-                                  style={{
-                                    display: 'block',
-                                    marginTop: 2,
-                                    color: 'var(--lk-fg-3)',
-                                    fontSize: 12,
-                                    lineHeight: 1.4,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  Default Project
-                                </span>
-                              )}
-                            </span>
-                          </button>
-                          <Button
-                            variant="default"
-                            size="sm"
-                            iconOnly
-                            aria-label={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
-                            title={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openHarness(project.id);
-                            }}
-                            onMouseEnter={() => prefetchProject(project.id)}
-                            style={{
-                              ...glassSurfaceStyle('--lk-bg-2'),
-                              position: 'absolute',
-                              top: 10,
-                              right: 10,
-                              width: 26,
-                              height: 26,
-                              minWidth: 26,
-                              minHeight: 26,
-                              borderRadius: 6,
-                              boxShadow: 'none',
-                              color: 'var(--lk-fg-3)',
-                            }}
-                          >
-                            <Icon name="Settings" size="sm" />
-                          </Button>
-                        </li>
+                        <ProjectCard
+                          key={project.id}
+                          name={project.name || uiText('components.unnamed.54e5aa')}
+                          isDefaultProject={isDefaultProject}
+                          onOpen={() => openProject(project.id)}
+                          onOpenHarness={() => openHarness(project.id)}
+                          onPrefetch={() => prefetchProject(project.id)}
+                        />
                       );
                     })}
                   </ul>
