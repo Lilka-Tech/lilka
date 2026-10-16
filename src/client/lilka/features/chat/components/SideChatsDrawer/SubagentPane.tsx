@@ -310,22 +310,20 @@ function SubagentTopBar({
           aria-label={uiText('sideChats.backToList')}
           title={uiText('sideChats.backToList')}
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            height: 24,
-            padding: '0 8px 0 4px',
-            border: 0,
+            display: 'grid',
+            placeItems: 'center',
+            width: 26,
+            height: 26,
+            flexShrink: 0,
+            padding: 0,
+            border: '1px solid var(--lk-border)',
             borderRadius: 6,
-            background: 'transparent',
+            background: 'var(--lk-bg-2)',
             color: 'var(--lk-fg-2)',
             cursor: 'pointer',
-            font: 'inherit',
-            fontSize: 12,
           }}
         >
           <Icon name="ChevL" size="sm" style={{ width: 14, height: 14 }} />
-          <span>{uiText('sideChats.backToList')}</span>
         </button>
       ) : null}
 
@@ -349,16 +347,18 @@ function SubagentTopBar({
               style={{
                 display: 'grid',
                 placeItems: 'center',
-                width: 24,
-                height: 24,
-                border: 0,
+                width: 26,
+                height: 26,
+                flexShrink: 0,
+                padding: 0,
+                border: '1px solid var(--lk-border)',
                 borderRadius: 6,
-                background: 'transparent',
+                background: 'var(--lk-bg-2)',
                 color: 'var(--lk-fg-2)',
                 cursor: 'pointer',
               }}
             >
-              <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+              <Icon name="Chev" size="sm" style={{ width: 14, height: 14 }} />
             </button>
           )}
         />
@@ -378,7 +378,11 @@ function SubagentTopBar({
             cursor: locked || pending ? 'default' : 'pointer',
           }}
         >
-          <Icon name={shared ? 'Link' : 'Lock'} size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
+          <Icon
+            name="Layers"
+            size="sm"
+            style={{ width: 13, height: 13, flexShrink: 0, color: shared && !locked ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
+          />
           <span>{uiText('sideChats.sendMainContext')}</span>
           <input
             type="checkbox"
@@ -395,7 +399,7 @@ function SubagentTopBar({
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--lk-fg-4)', fontSize: 11 }}
           title={label}
         >
-          <Icon name={shared ? 'Link' : 'Lock'} size="sm" style={{ width: 11, height: 11, flexShrink: 0 }} />
+          <Icon name="Layers" size="sm" style={{ width: 11, height: 11, flexShrink: 0, color: shared ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
           <span>{label}</span>
         </span>
       )}

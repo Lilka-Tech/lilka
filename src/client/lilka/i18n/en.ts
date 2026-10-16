@@ -751,7 +751,7 @@ export const en: Record<string, Message> = {
   'sideChats.send.to.new': 'Send to a new side chat',
   'sideChats.backToList': 'Back to chats',
   'sideChats.switch': 'Switch side chat',
-  'sideChats.sendMainContext': 'Send main chat context',
+  'sideChats.sendMainContext': 'Main chat context',
   'sideChats.contextLocked': 'Context is fixed after the first message',
   'subagentDialogue.title': 'Subagents',
   'subagentDialogue.empty.description': 'Subagents appear here while the parent generation is running.',
