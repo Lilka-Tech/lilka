@@ -26,6 +26,7 @@ export class ConversationAdapter implements ConversationContract {
     targetId?: UUID | null;
     targetName?: string | null;
     projectId?: UUID | null;
+    parentConversationId?: UUID | null;
   }): Promise<ConversationEntity> {
     this.logger.info(
       `input=${JSON.stringify({ title: input.title, kind: input.kind, surface: input.surface, targetId: input.targetId, projectId: input.projectId })}`,

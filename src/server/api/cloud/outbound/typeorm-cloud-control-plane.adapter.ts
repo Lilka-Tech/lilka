@@ -88,7 +88,7 @@ export class TypeOrmCloudRunDispatcher extends CloudRunDispatcher {
     if (!deployment) throw new BadRequestException('Deployment revision is not active');
     const blocked = await this.dataSource.query(
       `SELECT 1 FROM cloud_artifact a WHERE a.digest = $3 AND (a.status <> 'approved' OR a."suspendedAt" IS NOT NULL)
-       UNION ALL SELECT 1 FROM cloud_kill_switch k WHERE k."liftedAt" IS NULL AND (k."expiresAt" IS NULL OR k."expiresAt" > now())
+       UNION ALL SELECT 1 FROM cloud_kill_switch k WHERE k."liftedAt" IS NULL AND (k."expiresAt" IS NULL OR k."expiresAt" > CURRENT_TIMESTAMP)
          AND ((k."scopeType" = 'tenant' AND k."scopeId" = $1) OR (k."scopeType" = 'deployment' AND k."scopeId" = $2)
            OR (k."scopeType" = 'artifact' AND k."scopeId" = $3)) LIMIT 1`,
       [request.tenantId, deployment.id, revision.artifactDigest],
@@ -113,7 +113,7 @@ export class TypeOrmCloudRunDispatcher extends CloudRunDispatcher {
             deploymentRevisionId: revision.id,
             artifactDigest: revision.artifactDigest,
             idempotencyKey,
-            trigger: { type: 'webhook', sourceId: request.deliveryId, correlationId: request.correlationId },
+            trigger: { type: 'webhook', sourceId: request.deliveryId, correlationId: request.correlationId, projectId: request.projectId },
             inputRef: `webhook-delivery:${request.deliveryId}:sha256:${payloadDigest}`,
             status: 'queued',
           }),

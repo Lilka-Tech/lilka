@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
@@ -32,6 +33,8 @@ import { UpdateUserSettingsUseCase } from '../../domain/use-cases/update-user-se
 
 @Router()
 export class UserSettingsRouter {
+  private accountSyncRevision = 0;
+  private accountSyncQueue: Promise<unknown> = Promise.resolve();
   constructor(
     @InjectPinoLogger(UserSettingsRouter.name)
     private readonly logger: PinoLogger,
@@ -123,19 +126,33 @@ export class UserSettingsRouter {
 
   @Mutation({ input: SyncActiveAccountSchema, output: UserSettingsResponseSchema })
   async syncActiveAccount(@Input() data: SyncActiveAccountInput) {
-    const settings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
-    const displayName = data.displayName?.trim() || null;
-    await this.updateUserSettingsUseCase.execute({
-      id: settings.id,
-      activeAccountId: data.userId,
-      // Clear the cached account name on sign-out; refresh it on sign-in.
-      activeAccountName: data.userId ? displayName : null,
-    });
-    // Reconcile the installation-local author id to the signed-in account for
-    // display resolution. Never rewrites embedded authorship on messages/tasks.
-    if (data.userId) {
-      await this.identityLinkRepository.link(settings.id, data.userId, displayName);
-    }
-    return toUserSettingsResponse({ ...settings, activeAccountId: data.userId, activeAccountName: data.userId ? displayName : null });
+    const revision = data.clientRevision;
+    const stale = () => new ConflictException('Active account synchronization is stale; refresh before changing identity');
+    // Older clients remain compatible until ordered identity sync is first used.
+    // Once enabled, an unversioned request cannot overwrite a newer account.
+    if (revision === undefined ? this.accountSyncRevision > 0 : !Number.isSafeInteger(revision) || revision <= this.accountSyncRevision) throw stale();
+    if (revision !== undefined) this.accountSyncRevision = revision;
+    const assertLatest = () => {
+      if (revision === undefined ? this.accountSyncRevision > 0 : revision !== this.accountSyncRevision) throw stale();
+    };
+    const operation = this.accountSyncQueue
+      .catch(() => undefined)
+      .then(async () => {
+        assertLatest();
+        const settings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
+        assertLatest();
+        const displayName = data.displayName?.trim() || null;
+        await this.updateUserSettingsUseCase.execute({
+          id: settings.id,
+          activeAccountId: data.userId,
+          activeAccountName: data.userId ? displayName : null,
+        });
+        assertLatest();
+        if (data.userId) await this.identityLinkRepository.link(settings.id, data.userId, displayName);
+        assertLatest();
+        return toUserSettingsResponse({ ...settings, activeAccountId: data.userId, activeAccountName: data.userId ? displayName : null });
+      });
+    this.accountSyncQueue = operation;
+    return operation;
   }
 }

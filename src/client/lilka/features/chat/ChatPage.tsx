@@ -1653,6 +1653,9 @@ export function ActiveChatPane({
     context: workspaceCwd ? { currentPath: workspaceCwd } : undefined,
     surfaceActive,
   });
+  useEffect(() => {
+    if (!isGenerating) acpWarm.synchronize();
+  }, [isGenerating, acpWarm.synchronize]);
   const persistedSubagents = useMemo(() => {
     const state = createStreamUiState();
     for (const message of messages) {

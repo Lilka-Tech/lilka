@@ -12,7 +12,7 @@ describe('UpdateTriggerUseCase', () => {
       loggerStub,
       {
         findAllByProject: async () => [],
-        findByProjectAndId: async () => ({ id: 't-1', projectId: 'p-1', name: 'Original' }),
+        findByProjectAndId: async () => ({ id: 't-1', projectId: 'p-1', name: 'Original', type: 'cron', agentId: 'agent-1', cronExpression: '* * * * *' }),
         update: async (data: unknown) => {
           writes.push(data);
           return data;
@@ -46,7 +46,7 @@ describe('UpdateTriggerUseCase', () => {
       loggerStub,
       {
         findAllByProject: async () => [],
-        findByProjectAndId: async () => ({ id: 't-1', projectId: 'p-1' }),
+        findByProjectAndId: async () => ({ id: 't-1', projectId: 'p-1', type: 'cron', agentId: 'agent-1', cronExpression: '* * * * *' }),
         update: async () => updatedTrigger,
       } as any,
       triggerRuntimeNotifier,
@@ -91,7 +91,7 @@ it('keeps storage and scheduler unchanged on a name collision in the owning proj
   const useCase = new UpdateTriggerUseCase(
     loggerStub,
     {
-      findByProjectAndId: async () => ({ id: 'current', projectId: 'p-1', name: 'Original' }),
+      findByProjectAndId: async () => ({ id: 'current', projectId: 'p-1', name: 'Original', type: 'cron', agentId: 'agent-1', cronExpression: '* * * * *' }),
       findAllByProject: async (id: string) => {
         expect(id).toBe('p-1');
         return [{ id: 'other', name: 'Taken' }];

@@ -123,6 +123,7 @@ export class GuideRouter {
     return {
       ...guide,
       managedContent: guide.sourceType === 'managed' ? guide.managedContent : null,
+      resolvedContent: guide.isProtected && available ? content : null,
       estimatedTokens: Math.ceil(content.length / 4),
       available,
       bindings: (guide.bindings ?? []).map((binding) => ({ id: binding.id, agentId: binding.agentId, alwaysLoadForAgent: binding.alwaysLoadForAgent })),

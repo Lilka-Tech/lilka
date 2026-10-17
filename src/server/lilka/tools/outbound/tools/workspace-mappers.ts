@@ -100,6 +100,11 @@ export interface WorkspaceModelSummary {
   name: string;
   provider: string;
   supportsTools: boolean;
+  supportsStreaming: boolean;
+  interactionKind: ModelEntity['interactionKind'];
+  pricePerMTokensIn: number | null;
+  pricePerMTokensOut: number | null;
+  pricePerMTokensCachedIn: number | null;
   contextWindow: number | null;
 }
 
@@ -111,6 +116,11 @@ export class WorkspaceToolsMappers {
       name: model.name,
       provider: model.provider?.name ?? 'Unknown',
       supportsTools: model.supportsTools,
+      supportsStreaming: model.supportsStreaming,
+      interactionKind: model.interactionKind,
+      pricePerMTokensIn: model.pricePerMTokensIn ?? null,
+      pricePerMTokensOut: model.pricePerMTokensOut ?? null,
+      pricePerMTokensCachedIn: model.pricePerMTokensCachedIn ?? null,
       contextWindow: model.contextWindow ?? null,
     };
   }

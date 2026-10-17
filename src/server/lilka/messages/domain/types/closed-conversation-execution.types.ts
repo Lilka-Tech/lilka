@@ -29,6 +29,8 @@ export type StartConversationGenerationInput = {
   hookActionPath?: string[];
   /** Internal Hook execution only: borrow the conversation engine, never its tools or prompt. */
   compressionSourceAgentId?: UUID;
+  hookEngineSourceAgentId?: UUID;
+  parentConversationId?: UUID;
 };
 
 export type ClosedExecutionCheckpoint = {

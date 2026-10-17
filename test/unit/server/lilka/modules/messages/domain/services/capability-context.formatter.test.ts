@@ -1,7 +1,47 @@
 import { describe, expect, it } from 'bun:test';
-import { buildDirectSkillInstructionBlocks, formatDirectSkillInstructions } from '@/server/lilka/messages/domain/services/capability-context';
+import {
+  buildDirectSkillInstructionBlocks,
+  explicitSkillDelivery,
+  formatDirectSkillInstructions,
+} from '@/server/lilka/messages/domain/services/capability-context';
 
 describe('formatDirectSkillInstructions', () => {
+  it('retains explicit skill bodies once and excludes empty attachments from suppression', () => {
+    const delivered = explicitSkillDelivery([
+      { type: 'text', text: 'Request' },
+      { type: 'file', url: 'skill://explicit/SKILL.md', mediaType: 'text/markdown', textPreview: 'EXPLICIT BODY' },
+      { type: 'file', url: 'skill://explicit/SKILL.md', mediaType: 'text/markdown', textPreview: 'EXPLICIT BODY' },
+      { type: 'file', url: 'skill://empty/SKILL.md', mediaType: 'text/markdown', textPreview: ' ' },
+      { type: 'file', url: 'file:///other.md', mediaType: 'text/markdown', textPreview: 'OTHER CONTENT' },
+    ]);
+    expect(delivered).toEqual({ skillIds: ['explicit'], content: ['EXPLICIT BODY'] });
+  });
+
+  it('keeps explicitly supplied skills out of system context without hiding other skills', () => {
+    const blocks = buildDirectSkillInstructionBlocks(
+      [
+        { id: 'explicit', name: 'Explicit', description: 'Already supplied', files: [{ path: 'SKILL.md', content: 'EXPLICIT BODY' }] },
+        { id: 'other', name: 'Other', description: 'Still attached', files: [{ path: 'SKILL.md', content: 'OTHER BODY' }] },
+      ],
+      { includeSkillMarkdown: true, suppliedSkillIds: ['explicit'] },
+    );
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].content).toContain('OTHER BODY');
+    expect(blocks[0].content).not.toContain('EXPLICIT BODY');
+  });
+
+  it('supplies a repeated skill once and does not require rereading injected instructions', () => {
+    const skill = { id: 'shared', name: 'Shared', description: 'Workflow', files: [{ path: 'SKILL.md', content: 'UNIQUE PROCEDURE' }] };
+    const blocks = buildDirectSkillInstructionBlocks([skill, skill], { includeSkillMarkdown: true });
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].content).toContain('UNIQUE PROCEDURE');
+    expect(blocks[0].content).toContain('already supplied');
+    expect(blocks[0].content).not.toContain('using read_skill');
+    const metadata = buildDirectSkillInstructionBlocks([skill]);
+    expect(metadata[0].content).toContain('using read_skill');
+    expect(metadata[0].content).not.toContain('UNIQUE PROCEDURE');
+  });
+
   it('includes complete SKILL.md files in attachment order and excludes supporting files when injection is enabled', () => {
     const result = formatDirectSkillInstructions(
       [

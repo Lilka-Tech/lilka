@@ -13,7 +13,7 @@ import { z } from "zod";
 
 const t = initTRPC.create();
 const publicProcedure = t.procedure;
-import { AcpDiscoveryResultResponseSchema, AcpProviderListResponseSchema, AcpProviderResponseSchema, AcpRegistryCatalogResponseSchema, AcpWarmSessionIdSchema, AcpWarmSessionResponseSchema, CreateAcpProviderSchema, DeleteAcpProviderSchema, DiscoverAcpOptionsSchema, EnsureAcpWarmSessionSchema, InstallFromRegistrySchema, LoginAcpProviderResponseSchema, LoginAcpProviderSchema, QueryAcpProviderByIdSchema, ReleaseAcpWarmSessionResponseSchema, SetAcpWarmSessionConfigOptionSchema, TestAcpProviderResponseSchema, TestAcpProviderSchema, UpdateAcpProviderSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
+import { AcpDiscoveryResultResponseSchema, AcpProviderListResponseSchema, AcpProviderResponseSchema, AcpRegistryCatalogResponseSchema, AcpWarmSessionIdSchema, AcpWarmSessionResponseSchema, CreateAcpProviderSchema, DeleteAcpProviderSchema, DiscoverAcpOptionsSchema, EnsureAcpWarmSessionSchema, HeartbeatAcpWarmSessionResponseSchema, InstallFromRegistrySchema, LoginAcpProviderResponseSchema, LoginAcpProviderSchema, QueryAcpProviderByIdSchema, ReleaseAcpWarmSessionResponseSchema, SetAcpWarmSessionConfigOptionSchema, TestAcpProviderResponseSchema, TestAcpProviderSchema, UpdateAcpProviderSchema } from "../../../server/lilka/acps/inbound/routers/../dtos/acp-provider.dto";
 import { AgencyListResponseSchema, AgencyResponseSchema, CopyAgencyToProjectSchema, DeleteAgencyResponseSchema, DeleteAgencySchema, ImportMarketplacePackageInputSchema, ImportMarketplacePackageOutputSchema, PublishAgencyCloudArtifactResponseSchema, PublishAgencyCloudArtifactSchema, QueryAgenciesByIdsSchema, QueryAgenciesByProjectSchema, QueryAgencyByIdSchema, UpdateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../dtos/agency.dto";
 import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/routers/../../domain/dtos/agency.dto";
 import { UuidSchema } from "@/server/shared/zod/uuid.schema";
@@ -72,6 +72,7 @@ import { ApplyCustomToolRevocationsInputSchema, BindCustomToolMcpInputSchema, Cu
 import { OfficeBinaryResponseSchema, OfficeDocumentToMarkdownSchema, OfficeMarkdownResponseSchema, OfficeMarkdownToDocumentSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/office.dto";
 import { QueryToolByIdInput, QueryToolGroupBySlugInput, ToolGroupListResponseSchema, ToolGroupResponseSchema, ToolListResponseSchema, ToolResponseSchema } from "@/server/lilka/tools/inbound/dtos/tool.dto";
 import { CapabilityCatalogResponseSchema, QueryCapabilityCatalogInput } from "@/server/lilka/tools/inbound/dtos/capability-catalog.dto";
+import { RemoteAdminRequestSchema } from "../../../server/lilka/tools/outbound/remote/remote-administration.schema";
 import { DeleteTriggerResponseSchema, MutationCreateTriggerInput, MutationDeleteTriggerInput, MutationUpdateTriggerInput, QueryTriggerByIdInput, QueryTriggersInput, QueryValidateCronInput, TriggerListResponseSchema, TriggerResponseSchema, ValidateCronResponseSchema } from "../../../server/lilka/triggers/inbound/routers/../dtos/trigger.dto";
 import { AddModelPreferenceSchema, ModelPreferenceListResponseSchema, ModelPreferenceResponseSchema, QueryModelPreferencesSchema, QueryUserSettingsSchema, RemoveModelPreferenceResponseSchema, RemoveModelPreferenceSchema, SaveRemotePreferencesSchema, SyncActiveAccountSchema, UpdateUserSettingsSchema, UserSettingsResponseSchema } from "@/server/lilka/user-settings/inbound/dtos/user-settings.dto";
 import { CleanupOrphanInputSchema, CreateManagedWorktreeInputSchema, CreateProjectWorktreeInputSchema, DeleteProjectWorktreeInputSchema, DeleteProjectWorktreeResultSchema, ImportedLineagesResponseSchema, LegacyWorkspaceCleanupStatusSchema, ListProjectWorktreesInputSchema, ManagedWorktreeCleanupResultSchema, OpenImportedLineageInputSchema, OwnerWorkspaceInputSchema, OwnerWorkspaceResponseSchema, ProjectWorktreesResponseSchema, QueryWorkspaceChangesInputSchema, SetOwnerWorkspaceInputSchema, SetProjectWorkspaceSelectionInputSchema, WorkspaceChangesResponseSchema, WorkspaceSelectionMemberSchema, WorkspaceSelectionSchema } from "../../../server/lilka/worktrees/inbound/routers/../dtos/worktree.dto";
@@ -133,7 +134,7 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     heartbeatWarmSession: publicProcedure
       .input(AcpWarmSessionIdSchema)
-      .output(ReleaseAcpWarmSessionResponseSchema)
+      .output(HeartbeatAcpWarmSessionResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     setWarmSessionConfigOption: publicProcedure
       .input(SetAcpWarmSessionConfigOptionSchema)
@@ -1703,6 +1704,18 @@ const appRouter = t.router({
       .output(RevealLocalSecretResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
+  remoteSessionRouter: t.router({
+    syncSession: publicProcedure
+      .input(z
+  .object({
+    accessToken: z.string().min(1).nullable(),
+    tenantId: z.string().min(1).nullable(),
+    clientRevision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  })
+  .strict())
+      .output(z.object({ ready: z.boolean() }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
   skillGroupRouter: t.router({
     querySkillGroups: publicProcedure
       .output(SkillGroupListResponseSchema)
@@ -2035,6 +2048,12 @@ const appRouter = t.router({
       .input(QueryCapabilityCatalogInput)
       .output(CapabilityCatalogResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  remoteAdminRouter: t.router({
+    execute: publicProcedure
+      .input(RemoteAdminRequestSchema)
+      .output(z.unknown())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   triggerRouter: t.router({
     queryTriggers: publicProcedure

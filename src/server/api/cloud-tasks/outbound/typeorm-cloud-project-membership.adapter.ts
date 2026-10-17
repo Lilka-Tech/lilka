@@ -50,5 +50,6 @@ export class TypeOrmCloudProjectMembershipAdapter extends CloudProjectMembership
 }
 
 function roleMeetsMinimum(role: string, minRole: CloudProjectMinRole): boolean {
-  return (ROLE_RANK[role] ?? 0) >= ROLE_RANK[minRole];
+  const requiredRank = minRole === 'editor' ? ROLE_RANK.manager : ROLE_RANK.non_manager;
+  return (ROLE_RANK[role] ?? 0) >= requiredRank;
 }

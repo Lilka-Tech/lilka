@@ -71,7 +71,7 @@ export class QueryAiUsageUseCase {
         COALESCE(model_call.usage, terminal_event.payload) AS usage,
         CASE WHEN EXISTS (
           SELECT 1 FROM trace_event_entity hook_event
-          WHERE hook_event.executionId = model_call.executionId
+          WHERE hook_event.traceId = model_call.executionId
             AND hook_event.type = 'hook.model-run.started'
         ) THEN 1 ELSE 0 END AS hookCall
       FROM execution_model_call_entity model_call

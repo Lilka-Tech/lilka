@@ -245,3 +245,50 @@ describe('Hook runtime coordinator', () => {
     });
   });
 });
+
+describe('cancellation and fallback recovery boundaries', () => {
+  for (const rejects of [false, true])
+    it(`cancels an action settling after abort (${rejects ? 'reject' : 'resolve'}) without retry or effects`, async () => {
+      const controller = new AbortController();
+      const events: string[] = [];
+      let calls = 0;
+      const state = { toolOutput: { raw: true } };
+      await expect(
+        runtime.execute({
+          plan: plan([action({ failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 0 } })]),
+          state,
+          signal: controller.signal,
+          onEvent: (event) => {
+            events.push(event.status);
+          },
+          executeAction: async () => {
+            calls++;
+            await Promise.resolve();
+            controller.abort('user-stop');
+            if (rejects) throw new Error('provider stopped');
+            return { effects: [{ type: 'tool.output.patch', patch: [{ op: 'replace', path: '/raw', value: false }] }] };
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'HOOK_EXECUTION_CANCELLED', message: 'user-stop' });
+      expect(calls).toBe(1);
+      expect(events).toEqual(['started', 'cancelled']);
+      expect(state.toolOutput.raw).toBe(true);
+    });
+  it('rejects a disabled fallback, while an enabled fallback bypasses its normal condition', async () => {
+    for (const enabled of [false, true]) {
+      const calls: string[] = [];
+      const run = runtime.execute({
+        plan: plan([action({ failurePolicy: { kind: 'fallback', actionId: id(2) } }), action({ id: id(2), enabled, applicable: false })]),
+        state: {},
+        executeAction: async (item) => {
+          calls.push(item.id);
+          if (item.id === id(1)) throw new Error('FAIL');
+          return {};
+        },
+      });
+      if (enabled) await run;
+      else await expect(run).rejects.toMatchObject({ code: 'HOOK_FALLBACK_DISABLED' });
+      expect(calls).toEqual(enabled ? [id(1), id(2)] : [id(1)]);
+    }
+  });
+});

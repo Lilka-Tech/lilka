@@ -2,7 +2,7 @@ import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, StrictMode } from 'react';
 
-mock.module('@/client/lilka/hooks/useAcpWarmSession', () => ({ useAcpWarmSession: () => ({ status: 'idle', discovery: null }) }));
+mock.module('@/client/lilka/hooks/useAcpWarmSession', () => ({ useAcpWarmSession: () => ({ status: 'idle', discovery: null, synchronize: () => {} }) }));
 mock.module('@/client/lilka/features/chat/components/ChatComposer', () => ({
   ChatComposer: ({ disabled, generating }: { disabled?: boolean; generating?: boolean }) => (
     <textarea aria-label="Chat composer" disabled={disabled} data-generating={generating} />

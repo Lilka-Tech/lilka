@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, Repository } from 'typeorm';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ToolEntity } from '../entities/tool.entity';
 import { ToolGroupEntity } from '../entities/tool-group.entity';
 
@@ -50,14 +51,14 @@ export class ToolRepository {
 
   async createTool(data: DeepPartial<ToolEntity>): Promise<ToolEntity> {
     this.logger.debug(`input=${JSON.stringify(data)}`);
-    const result = this.toolRepo.save(this.toolRepo.create(data));
+    const result = await runSerializedRepositoryWrite(this.toolRepo, () => this.toolRepo.save(this.toolRepo.create(data)));
     this.logger.debug('completed');
     return result;
   }
 
   async updateTool(id: string, data: DeepPartial<ToolEntity>): Promise<void> {
     this.logger.debug(`input=${JSON.stringify({ id, data })}`);
-    await this.toolRepo.update(id as string, data as Parameters<typeof this.toolRepo.update>[1]);
+    await runSerializedRepositoryWrite(this.toolRepo, () => this.toolRepo.update(id as string, data as Parameters<typeof this.toolRepo.update>[1]));
     this.logger.debug('completed');
   }
 
@@ -70,7 +71,7 @@ export class ToolRepository {
 
   async deleteTool(id: string): Promise<void> {
     this.logger.debug(`input=${id}`);
-    await this.toolRepo.delete(id as string);
+    await runSerializedRepositoryWrite(this.toolRepo, () => this.toolRepo.delete(id as string));
     this.logger.debug('completed');
   }
 
@@ -103,7 +104,7 @@ export class ToolRepository {
 
   async createGroup(data: Partial<ToolGroupEntity>): Promise<ToolGroupEntity> {
     this.logger.debug(`input=${JSON.stringify(data)}`);
-    const result = this.groupRepo.save(this.groupRepo.create(data));
+    const result = await runSerializedRepositoryWrite(this.groupRepo, () => this.groupRepo.save(this.groupRepo.create(data)));
     this.logger.debug('completed');
     return result;
   }

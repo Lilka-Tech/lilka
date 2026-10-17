@@ -8,6 +8,7 @@ import {
   readStoredApiAuthSession,
   saveApiAuthSession,
 } from '../features/account/api-auth-session';
+import { nextRemoteSessionRevision, readActiveRemoteTenant, syncDesktopRemoteSession } from '../features/account/desktop-remote-session';
 import { env } from '../lib/env';
 import { apiTrpcClient, setApiTokenGetter, trpcClient } from '../service';
 
@@ -23,6 +24,10 @@ interface AuthContextValue {
   mockLogin: (input: { email: string; name: string }) => void;
   mockSocialLogin: (provider: Exclude<MockAuthProvider, 'email'>) => void;
   getAccessToken: () => Promise<string | null>;
+  remoteSessionStatus: 'disconnected' | 'syncing' | 'ready' | 'error';
+  remoteTenantId: string | null;
+  selectRemoteTenant: (tenantId: string | null) => Promise<void>;
+  retryRemoteSession: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -75,6 +80,28 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const preferencesRevisionRef = useRef(0);
   const preferencesSyncPromiseRef = useRef<Promise<void> | null>(null);
   const preferencePrincipalRef = useRef('offline');
+  const authGenerationRef = useRef(0);
+  const remoteGenerationRef = useRef(0);
+  const [remoteSessionStatus, setRemoteSessionStatus] = useState<AuthContextValue['remoteSessionStatus']>('disconnected');
+  const [remoteTenantId, setRemoteTenantId] = useState(readActiveRemoteTenant);
+  const [remoteSyncNonce, setRemoteSyncNonce] = useState(0);
+  const retryRemoteSession = useCallback(() => setRemoteSyncNonce((value) => value + 1), []);
+  const clearRemoteSession = useCallback(async () => {
+    remoteGenerationRef.current += 1;
+    setRemoteSessionStatus('disconnected');
+    await syncDesktopRemoteSession(null, null);
+  }, []);
+  const selectRemoteTenant = useCallback(
+    async (tenantId: string | null) => {
+      await clearRemoteSession();
+      if (tenantId) localStorage.setItem('lilka:active-tenant-id', tenantId);
+      else localStorage.removeItem('lilka:active-tenant-id');
+      setRemoteTenantId(tenantId);
+      window.dispatchEvent(new window.Event('lilka:remote-tenant-changed'));
+      retryRemoteSession();
+    },
+    [clearRemoteSession, retryRemoteSession],
+  );
 
   const isAuthEnabled = Boolean(GOOGLE_CLIENT_ID);
   const isMockAuth = useMemo(() => {
@@ -84,16 +111,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [user, isAuthEnabled]);
 
   useEffect(() => {
-    if (!isAuthEnabled) {
-      const stored = readMockUser();
-      if (stored) {
-        setUser(stored);
-        setIsAuthenticated(true);
-      }
-      setIsLoading(false);
-      return;
-    }
-
+    // A valid existing API session can renew without the optional Google sign-in UI.
     const storedSession = readStoredApiAuthSession();
     sessionRef.current = storedSession;
     if (storedSession) {
@@ -107,24 +125,34 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     }
     setIsLoading(false);
-  }, [isAuthEnabled]);
-
-  const applyMockUser = useCallback((next: MockUser) => {
-    saveMockUser(next);
-    setUser(next);
-    setIsAuthenticated(true);
   }, []);
+
+  const applyMockUser = useCallback(
+    (next: MockUser) => {
+      authGenerationRef.current += 1;
+      refreshPromiseRef.current = null;
+      void clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
+      sessionRef.current = null;
+      clearApiAuthSession();
+      saveMockUser(next);
+      setUser(next);
+      setIsAuthenticated(true);
+    },
+    [clearRemoteSession],
+  );
 
   const refreshAccessToken = useCallback(async (): Promise<string | null> => {
     const currentSession = sessionRef.current ?? readStoredApiAuthSession();
     if (!currentSession) return null;
 
+    const authGeneration = authGenerationRef.current;
     if (!refreshPromiseRef.current) {
-      refreshPromiseRef.current = (async () => {
+      const pending = (async () => {
         try {
           const refreshed = await apiTrpcClient.authRouter.refreshSession.mutate({
             refreshToken: currentSession.refreshToken,
           });
+          if (authGeneration !== authGenerationRef.current) return null;
           const nextSession = buildApiAuthSession({
             accessToken: refreshed.accessToken,
             refreshToken: refreshed.refreshToken,
@@ -136,37 +164,52 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           saveApiAuthSession(nextSession);
           setUser(nextSession.user);
           setIsAuthenticated(true);
+          retryRemoteSession();
           return nextSession.accessToken;
         } catch {
+          if (authGeneration !== authGenerationRef.current) return null;
+          void clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
           clearApiAuthSession();
           sessionRef.current = null;
           setUser(null);
           setIsAuthenticated(false);
           return null;
-        } finally {
-          refreshPromiseRef.current = null;
         }
       })();
+      refreshPromiseRef.current = pending;
+      void pending
+        .finally(() => {
+          if (refreshPromiseRef.current === pending) refreshPromiseRef.current = null;
+        })
+        .catch(() => undefined);
     }
 
     return refreshPromiseRef.current;
-  }, []);
+  }, [clearRemoteSession, retryRemoteSession]);
 
-  const completeGoogleLogin = useCallback(async (credential: string) => {
-    const session = await apiTrpcClient.authRouter.signInWithGoogle.mutate({ idToken: credential });
-    const nextSession = buildApiAuthSession({
-      accessToken: session.accessToken,
-      refreshToken: session.refreshToken,
-      expiresIn: session.expiresIn,
-      refreshExpiresIn: session.refreshExpiresIn,
-      user: session.user,
-    });
-    saveMockUser(null);
-    sessionRef.current = nextSession;
-    saveApiAuthSession(nextSession);
-    setUser(nextSession.user);
-    setIsAuthenticated(true);
-  }, []);
+  const completeGoogleLogin = useCallback(
+    async (credential: string) => {
+      const authGeneration = ++authGenerationRef.current;
+      refreshPromiseRef.current = null;
+      await clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
+      const session = await apiTrpcClient.authRouter.signInWithGoogle.mutate({ idToken: credential });
+      if (authGeneration !== authGenerationRef.current) return;
+      const nextSession = buildApiAuthSession({
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+        expiresIn: session.expiresIn,
+        refreshExpiresIn: session.refreshExpiresIn,
+        user: session.user,
+      });
+      saveMockUser(null);
+      sessionRef.current = nextSession;
+      saveApiAuthSession(nextSession);
+      setUser(nextSession.user);
+      setIsAuthenticated(true);
+      retryRemoteSession();
+    },
+    [clearRemoteSession, retryRemoteSession],
+  );
 
   const mockLogin = useCallback(
     (input: { email: string; name: string }) => {
@@ -189,18 +232,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const logout = useCallback(async () => {
+    authGenerationRef.current += 1;
+    const refreshToken = sessionRef.current?.refreshToken ?? readStoredApiAuthSession()?.refreshToken;
+    sessionRef.current = null;
+    refreshPromiseRef.current = null;
+    clearApiAuthSession();
+    setUser(null);
+    setIsAuthenticated(false);
+    await clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
+    await trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: null, clientRevision: nextRemoteSessionRevision() }).catch(() => undefined);
     localStorage.removeItem('lilka:active-tenant-id');
+    setRemoteTenantId(null);
     if (isMockAuth) {
       saveMockUser(null);
       setUser(null);
       setIsAuthenticated(false);
       return;
     }
-
-    const refreshToken = sessionRef.current?.refreshToken ?? readStoredApiAuthSession()?.refreshToken;
-    clearApiAuthSession();
-    sessionRef.current = null;
-    refreshPromiseRef.current = null;
 
     if (refreshToken) {
       try {
@@ -212,7 +260,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     setUser(null);
     setIsAuthenticated(false);
-  }, [isMockAuth]);
+  }, [clearRemoteSession, isMockAuth]);
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
     if (isMockAuth) return null;
@@ -229,19 +277,92 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     setApiTokenGetter(getAccessToken);
+    return () => setApiTokenGetter(async () => null);
   }, [getAccessToken]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the nonce deliberately retries synchronization with unchanged identity.
   useEffect(() => {
     if (isLoading) return;
-    if (!isAuthenticated || isMockAuth) {
-      void trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: null });
-      return;
-    }
+    const generation = ++remoteGenerationRef.current;
+    let disposed = false;
+    const current = () => !disposed && generation === remoteGenerationRef.current;
+    setRemoteSessionStatus('syncing');
     void (async () => {
+      await syncDesktopRemoteSession(null, null);
+      if (!current()) return;
+      if (!isAuthenticated || isMockAuth) {
+        await trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: null, clientRevision: nextRemoteSessionRevision() });
+        if (current()) setRemoteSessionStatus('disconnected');
+        return;
+      }
+      const accessToken = await getAccessToken();
+      if (!current()) return;
+      if (!accessToken) {
+        setRemoteSessionStatus('error');
+        return;
+      }
       const profile = await apiTrpcClient.userRouter.getMyProfile.query();
-      await trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: profile.id, displayName: profile.displayName ?? null });
-    })().catch(() => undefined);
-  }, [isAuthenticated, isLoading, isMockAuth]);
+      if (!current()) return;
+      await trpcClient.userSettingsRouter.syncActiveAccount.mutate({
+        userId: profile.id,
+        displayName: profile.displayName ?? null,
+        clientRevision: nextRemoteSessionRevision(),
+      });
+      if (!current()) return;
+      if (!remoteTenantId) {
+        setRemoteSessionStatus('disconnected');
+        return;
+      }
+      const result = await syncDesktopRemoteSession(accessToken, remoteTenantId);
+      if (current()) setRemoteSessionStatus(result.ready ? 'ready' : 'error');
+    })().catch(() => {
+      if (current()) setRemoteSessionStatus('error');
+    });
+    return () => {
+      disposed = true;
+      remoteGenerationRef.current += 1;
+    };
+  }, [isAuthenticated, isLoading, isMockAuth, getAccessToken, remoteTenantId, remoteSyncNonce]);
+
+  useEffect(() => {
+    const checkTenant = () => {
+      const next = readActiveRemoteTenant();
+      if (next !== remoteTenantId) {
+        void clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
+        setRemoteTenantId(next);
+      }
+    };
+    const checkStorage = (event: StorageEvent) => {
+      checkTenant();
+      if (event.key === 'lilka:api-auth-session') {
+        authGenerationRef.current += 1;
+        refreshPromiseRef.current = null;
+        void clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
+        const next = readStoredApiAuthSession();
+        sessionRef.current = next;
+        setUser(next?.user ?? null);
+        setIsAuthenticated(!!next);
+        retryRemoteSession();
+      }
+    };
+    window.addEventListener('storage', checkStorage);
+    window.addEventListener('lilka:remote-tenant-changed', checkTenant);
+    const interval = window.setInterval(checkTenant, 1_000);
+    return () => {
+      window.removeEventListener('storage', checkStorage);
+      window.removeEventListener('lilka:remote-tenant-changed', checkTenant);
+      window.clearInterval(interval);
+    };
+  }, [clearRemoteSession, retryRemoteSession, remoteTenantId]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isMockAuth) return;
+    const interval = window.setInterval(() => {
+      const session = sessionRef.current;
+      if (session && isAccessTokenExpired(session)) void getAccessToken();
+    }, 30_000);
+    return () => window.clearInterval(interval);
+  }, [getAccessToken, isAuthenticated, isMockAuth]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -401,8 +522,28 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       mockLogin,
       mockSocialLogin,
       getAccessToken,
+      remoteSessionStatus,
+      remoteTenantId,
+      selectRemoteTenant,
+      retryRemoteSession,
     }),
-    [isAuthenticated, isLoading, user, isAuthEnabled, isMockAuth, login, logout, completeGoogleLogin, mockLogin, mockSocialLogin, getAccessToken],
+    [
+      isAuthenticated,
+      isLoading,
+      user,
+      isAuthEnabled,
+      isMockAuth,
+      login,
+      logout,
+      completeGoogleLogin,
+      mockLogin,
+      mockSocialLogin,
+      getAccessToken,
+      remoteSessionStatus,
+      remoteTenantId,
+      selectRemoteTenant,
+      retryRemoteSession,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

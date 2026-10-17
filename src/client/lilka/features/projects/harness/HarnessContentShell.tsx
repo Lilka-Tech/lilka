@@ -170,11 +170,11 @@ export function HarnessContentShell({
 
       {/* Content */}
       {flush ? (
-        <main style={contentFlushStyle} aria-label={uiText('projects.content.8d8208', { value0: section.label })}>
+        <section style={contentFlushStyle} aria-label={uiText('projects.content.8d8208', { value0: section.label })}>
           {children}
-        </main>
+        </section>
       ) : (
-        <main
+        <section
           style={{ ...contentStyle, padding: undefined }}
           className={styles.content}
           aria-label={uiText('projects.content.8d8208', { value0: section.label })}
@@ -182,7 +182,7 @@ export function HarnessContentShell({
           <div style={{ ...contentInnerStyle, maxWidth: undefined }} className={styles.contentInner}>
             {children}
           </div>
-        </main>
+        </section>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import type { CSSProperties } from 'react';
 import { useRef, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -81,6 +82,7 @@ const btnStyle = (primary: boolean): CSSProperties => ({
 });
 
 export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }: KnowledgeLabCreateDialogProps) {
+  const modalRef = useModalFocus(true, onClose, isPending);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const submitting = useRef(false);
@@ -90,7 +92,7 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
       style={overlayStyle}
       onClick={() => !isPending && onClose()}
       onKeyDown={(e) => e.key === 'Escape' && !isPending && onClose()}
-      role="dialog"
+      ref={modalRef} tabIndex={-1} role="dialog"
       aria-modal="true"
       aria-label="Create Knowledge Lab"
     >

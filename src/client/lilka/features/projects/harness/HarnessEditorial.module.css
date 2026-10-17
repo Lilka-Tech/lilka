@@ -372,6 +372,9 @@
 }
 
 @media (max-width: 900px) {
+  .workshopTypes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .mobileSectionSelect {
     display: block;
   }
@@ -381,8 +384,8 @@
   }
 
   .workshopExplorer {
-    width: 252px;
-    min-width: 232px;
+    width: 188px;
+    min-width: 160px;
   }
 
   .metrics {

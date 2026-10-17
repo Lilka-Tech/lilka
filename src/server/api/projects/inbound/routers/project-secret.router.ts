@@ -1,6 +1,8 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
 import { CurrentTenantContract } from '@/server/api/tenancy/domain/contracts/current-tenant.contract';
+import { TenantRepository } from '@/server/api/tenancy/domain/repositories/tenant.repository';
 import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
 import { ProjectMembershipService } from '../../domain/services/project-membership.service';
 import { ProjectSecretService } from '../../domain/services/project-secret.service';
@@ -53,6 +55,7 @@ export class ProjectSecretRouter {
     private readonly membership: ProjectMembershipService,
     private readonly currentTenant: CurrentTenantContract,
     private readonly shares: SecretShareService,
+    private readonly tenants: TenantRepository,
   ) {}
 
   @Mutation({
@@ -63,7 +66,7 @@ export class ProjectSecretRouter {
     const { userId, tenantId } = await this.currentTenant.require(ctx);
     // Write: paid capability + Manager role (SEC-10, SEC-05).
     await this.entitlements.require(tenantId, 'project_secrets');
-    await this.membership.require(userId, input.projectId, 'secrets:write');
+    await this.membership.require(userId, input.projectId, 'secrets:write', tenantId);
     const created = await this.service.create(input.projectId, userId, input.name, input.value);
     return { id: created.id };
   }
@@ -73,9 +76,9 @@ export class ProjectSecretRouter {
     output: ProjectSecretMetadataOutputSchema.array(),
   })
   async listProjectSecrets(@Ctx() ctx: MarketplaceContextData, @Input() input: ListProjectSecretsInput) {
-    const { userId } = await this.currentTenant.require(ctx);
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
     // Read: role permission only — never the paid capability, so downgrade preserves read (SEC-11, AD-011).
-    await this.membership.require(userId, input.projectId, 'secrets:read');
+    await this.membership.require(userId, input.projectId, 'secrets:read', tenantId);
     const secrets = await this.service.list(input.projectId);
     return secrets.map((secret) => ({
       id: secret.id,
@@ -93,9 +96,9 @@ export class ProjectSecretRouter {
     output: RevealProjectSecretOutputSchema,
   })
   async revealProjectSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: ProjectSecretIdInput) {
-    const { userId } = await this.currentTenant.require(ctx);
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
     // Read: role permission only — never the paid capability, so downgrade preserves read (SEC-11, AD-011).
-    await this.membership.require(userId, input.projectId, 'secrets:read');
+    await this.membership.require(userId, input.projectId, 'secrets:read', tenantId);
     return this.service.reveal(input.projectId, userId, input.secretId);
   }
 
@@ -107,7 +110,7 @@ export class ProjectSecretRouter {
     const { userId, tenantId } = await this.currentTenant.require(ctx);
     // Write: paid capability + Manager role (SEC-10, SEC-05, SEC-11 blocks write on downgrade).
     await this.entitlements.require(tenantId, 'project_secrets');
-    await this.membership.require(userId, input.projectId, 'secrets:write');
+    await this.membership.require(userId, input.projectId, 'secrets:write', tenantId);
     await this.service.revoke(input.projectId, userId, input.secretId);
     return { success: true };
   }
@@ -130,7 +133,7 @@ export class ProjectSecretRouter {
 
   @Query({ output: UserSecretMetadataOutputSchema.array() })
   async listUserSecrets(@Ctx() ctx: MarketplaceContextData) {
-    const { userId } = await this.currentTenant.require(ctx);
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
     const secrets = await this.service.listScoped({ scope: 'user', ownerId: userId });
     return secrets.map((secret) => ({
       id: secret.id,
@@ -147,7 +150,7 @@ export class ProjectSecretRouter {
     output: RevealProjectSecretOutputSchema,
   })
   async revealUserSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: UserSecretIdInput) {
-    const { userId } = await this.currentTenant.require(ctx);
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
     return this.service.revealScoped({ scope: 'user', ownerId: userId }, userId, input.secretId);
   }
 
@@ -176,7 +179,7 @@ export class ProjectSecretRouter {
   async createUserProjectSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: CreateUserProjectSecretInput) {
     const { userId, tenantId } = await this.currentTenant.require(ctx);
     await this.entitlements.require(tenantId, 'project_secrets');
-    await this.membership.require(userId, input.projectId, 'secrets:read');
+    await this.membership.require(userId, input.projectId, 'project:read', tenantId);
     const created = await this.service.createScoped({ scope: 'user_project', ownerId: userId, projectId: input.projectId }, userId, input.name, input.value);
     return { id: created.id };
   }
@@ -186,8 +189,8 @@ export class ProjectSecretRouter {
     output: UserSecretMetadataOutputSchema.array(),
   })
   async listUserProjectSecrets(@Ctx() ctx: MarketplaceContextData, @Input() input: ListUserProjectSecretsInput) {
-    const { userId } = await this.currentTenant.require(ctx);
-    await this.membership.require(userId, input.projectId, 'secrets:read');
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
+    await this.membership.require(userId, input.projectId, 'project:read', tenantId);
     const secrets = await this.service.listScoped({
       scope: 'user_project',
       ownerId: userId,
@@ -208,8 +211,8 @@ export class ProjectSecretRouter {
     output: RevealProjectSecretOutputSchema,
   })
   async revealUserProjectSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: UserProjectSecretIdInput) {
-    const { userId } = await this.currentTenant.require(ctx);
-    await this.membership.require(userId, input.projectId, 'secrets:read');
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
+    await this.membership.require(userId, input.projectId, 'project:read', tenantId);
     return this.service.revealScoped({ scope: 'user_project', ownerId: userId, projectId: input.projectId }, userId, input.secretId);
   }
 
@@ -220,7 +223,7 @@ export class ProjectSecretRouter {
   async revokeUserProjectSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: UserProjectSecretIdInput) {
     const { userId, tenantId } = await this.currentTenant.require(ctx);
     await this.entitlements.require(tenantId, 'project_secrets');
-    await this.membership.require(userId, input.projectId, 'secrets:read');
+    await this.membership.require(userId, input.projectId, 'project:read', tenantId);
     await this.service.revokeScoped({ scope: 'user_project', ownerId: userId, projectId: input.projectId }, userId, input.secretId);
     return { success: true };
   }
@@ -234,6 +237,8 @@ export class ProjectSecretRouter {
   async shareSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: ShareSecretInput) {
     const { userId, tenantId } = await this.currentTenant.require(ctx);
     await this.entitlements.require(tenantId, 'cloud_sharing');
+    if (!(await this.tenants.findMembership(tenantId, input.granteeUserId)))
+      throw new ForbiddenException('Secret recipient must belong to the selected tenant');
     const share = await this.shares.share(tenantId, userId, input.secretId, input.granteeUserId);
     return {
       id: share.id,
@@ -259,7 +264,7 @@ export class ProjectSecretRouter {
     output: SecretShareOutputSchema.array(),
   })
   async listSecretShares(@Ctx() ctx: MarketplaceContextData, @Input() input: ListSecretSharesInput) {
-    const { userId } = await this.currentTenant.require(ctx);
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
     const rows = await this.shares.listSharesFor(userId, input.secretId);
     return rows.map((row) => ({
       id: row.id,
@@ -271,9 +276,22 @@ export class ProjectSecretRouter {
 
   @Query({ output: SharedSecretOutputSchema.array() })
   async listSecretsSharedWithMe(@Ctx() ctx: MarketplaceContextData) {
-    const { userId } = await this.currentTenant.require(ctx);
-    const rows = await this.shares.listSharedWith(userId);
-    return rows.map((row) => ({ secretId: row.secretId, grantorUserId: row.grantorUserId, createdAt: row.createdAt.toISOString() }));
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
+    const rows = await this.shares.listSharedWith(userId, tenantId);
+    const result: Array<{ secretId: string; grantorUserId: string; createdAt: string; name: string; version: number; status: 'active' | 'revoked' }> = [];
+    for (const row of rows) {
+      const metadata = await this.service.loadById(row.secretId);
+      if (!metadata || metadata.status !== 'active' || metadata.scope !== 'user' || metadata.ownerId !== row.grantorUserId) continue;
+      result.push({
+        secretId: row.secretId,
+        grantorUserId: row.grantorUserId,
+        createdAt: row.createdAt.toISOString(),
+        name: metadata.name,
+        version: metadata.version,
+        status: metadata.status,
+      });
+    }
+    return result;
   }
 
   @Mutation({
@@ -281,7 +299,7 @@ export class ProjectSecretRouter {
     output: RevealProjectSecretOutputSchema,
   })
   async revealSharedSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: RevealSharedSecretInput) {
-    const { userId } = await this.currentTenant.require(ctx);
-    return this.shares.revealShared(userId, input.secretId);
+    const { userId, tenantId } = await this.currentTenant.require(ctx);
+    return this.shares.revealShared(userId, input.secretId, tenantId);
   }
 }

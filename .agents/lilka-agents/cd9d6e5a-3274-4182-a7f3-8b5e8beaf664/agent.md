@@ -121,6 +121,7 @@ No auxiliary agent is initially configured. The user may add any permitted auxil
   "toolUseMode": "progressive",
   "toolExecutionMode": "sync",
   "injectSkillMarkdown": true,
+  "generativeUiEnabled": true,
   "injectKnowledgeContext": true,
   "injectProjectMemory": true,
   "injectUserMemory": true,

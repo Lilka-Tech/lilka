@@ -1,0 +1,8 @@
+.shell { container-type: inline-size; }
+@container (max-width: 700px) {
+  .body { flex-direction: column !important; }
+  .navigation { width: 100% !important; min-width: 0 !important; flex-direction: row !important; overflow-x: auto !important; padding: 6px !important; border-right: 0 !important; border-bottom: 1px solid var(--lk-border); max-height: 112px; }
+  .navigation > div { display: flex; flex: 0 0 auto; align-items: center; }
+  .navigation [data-section-group-label] { display: none; }
+  .navigation button { width: auto !important; white-space: nowrap; }
+}

@@ -113,6 +113,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
 
   const content = (
     <>
+      {recordingsQuery.isError ? <div role="alert">{uiText('harness.implementation.ui.08')} <button type="button" onClick={() => void recordingsQuery.refetch()}>{uiText('harness.implementation.ui.01')}</button></div> : recordingsQuery.isLoading ? <div role="status">{uiText('harness.implementation.ui.09')}</div> : null}
       {setupModalOpen ? <RecordingSetupModal projectId={projectId} onClose={() => setSetupModalOpen(false)} /> : null}
 
       {embedded && (recordings.length > 0 || sessions.length > 0) ? (
@@ -222,7 +223,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
             );
           })}
         </div>
-      ) : sessions.length === 0 ? (
+      ) : !recordingsQuery.isLoading && !recordingsQuery.isError && sessions.length === 0 ? (
         <EmptyState
           icon="PlayO"
           title={uiText('projects.no.recordings.45168b')}

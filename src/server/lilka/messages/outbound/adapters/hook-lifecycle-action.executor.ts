@@ -18,8 +18,9 @@ import { ChronicleEntity } from '@/server/lilka/memories/domain/entities/chronic
 import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/history-setting.entity';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { HistoryCurationService } from '@/server/lilka/memories/domain/services/history-curation.service';
-import { renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { type MemoryDegradation, renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { MemoryEngineStoreService } from '@/server/lilka/memories/domain/services/memory-engine-store.service';
+import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -41,6 +42,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { FileContentContract } from '../../domain/contracts/file-content.contract';
 import { KnowledgeContextContract } from '../../domain/contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../../domain/contracts/memory-context.contract';
+import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
 import { encodeCompressionHookResult, encodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
 import { HookContentStore } from '../../domain/services/hook-content-store';
 import { type EmittableLifecycleEvent, resolveEventName } from '../../domain/services/stable-agent-lifecycle';
@@ -95,24 +97,27 @@ export class HookLifecycleActionExecutor {
   ): Promise<ActionExecutionResult> {
     const context = state.context as { query?: string; cwd?: string } | undefined;
     if (config.source.id === 'agents-md')
-      return this.loadAgentsInstructions(event, scope.project, context as { cwd?: string; conversationId?: string } | undefined);
+      return this.loadAgentsInstructions(event, scope.project, context as { cwd?: string; conversationId?: string; taskId?: string } | undefined);
     // Opt-out gate: the default injection hooks (project-memory / user-memory / knowledge) only
     // run when the agent's corresponding toggle is on. The hook stays configured; it just yields
     // no effect for agents that turned the injection off. `agents-md` is not gated by a toggle.
     if (await this.isRetrievalSuppressed(config.source.id, scope.agent)) return {};
     const query = config.queryTemplate.replaceAll('{{prompt}}', context?.query ?? '');
-    const { value, section } = await this.resolveRetrievalSource(config.source.id, query, scope);
-    return value
-      ? {
-          effects: [
-            {
-              type: 'context.append',
-              section,
-              contentRef: this.content.put(value),
-            },
-          ],
-        }
-      : {};
+    const { value, section, warnings } = await this.resolveRetrievalSource(config.source.id, query, scope);
+    return {
+      ...(warnings?.length ? { metadata: { memoryWarnings: warnings } } : {}),
+      ...(value
+        ? {
+            effects: [
+              {
+                type: 'context.append',
+                section,
+                contentRef: this.content.put(value),
+              },
+            ],
+          }
+        : {}),
+    };
   }
 
   /** Whether the agent's injection toggle disables this retrieval source. Unknown sources are never suppressed. */
@@ -132,7 +137,7 @@ export class HookLifecycleActionExecutor {
     sourceId: string,
     query: string,
     scope: { user: string; project: string; agent: string },
-  ): Promise<{ value: string; section: 'memory' | 'knowledge' | 'files' }> {
+  ): Promise<{ value: string; section: 'memory' | 'knowledge' | 'files'; warnings?: MemoryDegradation[] }> {
     if (sourceId === 'user-memory' || sourceId === 'project-memory') {
       const userMemory = sourceId === 'user-memory';
       const bundle = await this.memories.buildContext({
@@ -143,8 +148,11 @@ export class HookLifecycleActionExecutor {
       });
       const selected = userMemory ? bundle.userMemory : bundle.projectMemory;
       return {
-        value: selected ? renderMemoryScopeInstructions(selected) : '',
+        value: selected
+          ? `${userMemory ? 'USER memory retrieval (private; preferences that are not project facts)' : 'PROJECT memory retrieval (active project only)'}:\n${renderMemoryScopeInstructions(selected)}`
+          : '',
         section: 'memory',
+        ...(bundle.warnings?.length ? { warnings: bundle.warnings } : {}),
       };
     }
     if (sourceId === 'knowledge' || sourceId === 'vector') {
@@ -155,7 +163,7 @@ export class HookLifecycleActionExecutor {
       });
       return { value, section: 'knowledge' };
     }
-    if (sourceId === 'project-chronicles') return { value: await this.loadProjectChronicles(scope.project), section: 'memory' };
+    if (sourceId === 'project-chronicles') return { value: await this.loadProjectChronicles(scope.project, scope.user), section: 'memory' };
     if (sourceId === 'file')
       return {
         value: await this.files.readText(query, scope.project),
@@ -168,10 +176,15 @@ export class HookLifecycleActionExecutor {
    * Renders the most recent project Chronicle days (latest revision per day) as a markdown timeline.
    * Yields an empty string (no effect) when there is no project or Chronicles are disabled for it.
    */
-  private async loadProjectChronicles(projectId: string): Promise<string> {
+  private async loadProjectChronicles(projectId: string, principalId: string): Promise<string> {
     if (!projectId || projectId === NO_PROJECT_ID) return '';
+    const settings = this.moduleRef.get(UserSettingsContract, { strict: false });
+    const isCurrentPrincipal = async () => resolvePrivateMemoryPrincipal(await settings.getOrCreateDefault()) === principalId;
+    if (!(await isCurrentPrincipal())) return '';
+    const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as UUID });
+    if (!project || (project.ownerId && project.ownerId !== principalId)) return '';
     const setting = await this.dataSource.getRepository(HistorySettingEntity).findOne({
-      where: { scopeType: 'project', scopeId: projectId },
+      where: { principalId, scopeType: 'project', scopeId: projectId },
       select: { id: true, chroniclesEnabled: true },
     });
     if (!setting?.chroniclesEnabled) return '';
@@ -184,7 +197,7 @@ export class HookLifecycleActionExecutor {
     const latestPerDay = new Map<string, ChronicleEntity>();
     for (const row of rows) if (!latestPerDay.has(row.localDate)) latestPerDay.set(row.localDate, row);
     const entries = [...latestPerDay.values()].slice(0, PROJECT_CHRONICLE_LIMIT).filter((row) => row.summary?.trim());
-    if (!entries.length) return '';
+    if (!entries.length || !(await isCurrentPrincipal())) return '';
     return ['## Project chronicles (recent timeline)', '', ...entries.map((row) => `### ${row.localDate}\n${row.summary.trim()}`)].join('\n\n');
   }
 
@@ -225,12 +238,25 @@ export class HookLifecycleActionExecutor {
     const definition = tool.kind === 'custom' ? await this.customTools.definition(tool, scope.project, new Set([tool.ref ?? ''])) : this.tools.get(tool.name);
     if (!definition?.execute) throw new Error('HOOK_TOOL_UNAVAILABLE');
     const payload = JSON.parse(this.resolveHookTemplate(config.inputTemplate, event, state)) as Record<string, unknown>;
-    const result = await definition.execute(payload, event.signal, {
-      projectId: scope.project,
-      agentId: scope.agent,
-    });
+    const result =
+      tool.kind === 'custom'
+        ? await definition.execute(payload, event.signal, {
+            projectId: scope.project,
+            agentId: scope.agent,
+            conversationId: event.conversationId,
+            taskId: event.taskId,
+          })
+        : await this.discovery.execute(tool.name, payload, [tool.name], event.signal, [], {
+            executionScope: { projectId: scope.project, agentId: scope.agent, conversationId: event.conversationId, taskId: event.taskId },
+          });
+    assertHookToolResult(result);
     if (event.boundary === 'tool' && event.phase === 'after') {
-      const filtered = typeof result === 'string' ? result : result && typeof result === 'object' && 'output' in result ? String((result as { output?: unknown }).output ?? '') : '';
+      const filtered =
+        typeof result === 'string'
+          ? result
+          : result && typeof result === 'object' && 'output' in result
+            ? String((result as { output?: unknown }).output ?? '')
+            : '';
       if (filtered.trim()) {
         return {
           identity: { toolId: tool.id },
@@ -256,7 +282,13 @@ export class HookLifecycleActionExecutor {
       },
     });
     if (!mcp || !permitted || (mcp.originProjectId && mcp.originProjectId !== scope.project)) throw new Error('HOOK_MCP_NOT_AUTHORIZED');
-    await this.discovery.executeMcp(config.toolName, JSON.parse(config.inputTemplate) as Record<string, unknown>, [mcp.name], event.signal);
+    const result = await this.discovery.executeMcp(
+      config.toolName,
+      JSON.parse(this.resolveHookTemplate(config.inputTemplate, event, state)) as Record<string, unknown>,
+      [mcp.name],
+      event.signal,
+    );
+    assertHookToolResult(result);
     return {};
   }
 
@@ -335,7 +367,7 @@ export class HookLifecycleActionExecutor {
     const reference = config.agent as { id: string };
     const target = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: reference.id as UUID });
     if (!target || (target.scopeProjectId && target.scopeProjectId !== scope.project)) throw new Error('HOOK_AGENT_NOT_FOUND');
-    if (config.engineSource !== 'conversation' || event.operationKind !== 'compression') await this.assertAgentEnginesAvailable(target);
+    if (config.engineSource !== 'conversation') await this.assertAgentEnginesAvailable(target);
     const path = event.actionPath ?? [scope.agent];
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
     const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
@@ -352,7 +384,12 @@ export class HookLifecycleActionExecutor {
       lifecycleTrigger: 'child',
       parentRunId: event.runId ?? event.operationId,
       hookActionPath: [...path, reference.id],
-      ...(config.engineSource === 'conversation' && event.operationKind === 'compression' ? { compressionSourceAgentId: scope.agent as UUID } : {}),
+      ...(config.engineSource === 'conversation'
+        ? event.operationKind === 'compression'
+          ? { compressionSourceAgentId: scope.agent as UUID }
+          : { hookEngineSourceAgentId: scope.agent as UUID }
+        : {}),
+      parentConversationId: event.conversationId as UUID | undefined,
       abortSignal: cancellation.signal,
     });
     try {
@@ -558,9 +595,16 @@ export class HookLifecycleActionExecutor {
   private async loadAgentsInstructions(
     event: EmittableLifecycleEvent,
     projectId: string,
-    context?: { cwd?: string; conversationId?: string },
+    context?: { cwd?: string; conversationId?: string; taskId?: string },
   ): Promise<ActionExecutionResult> {
-    if (event.operationKind !== 'assembly' || !context?.conversationId) return {};
+    if (event.operationKind !== 'assembly') return {};
+    if (context?.taskId && !context.conversationId) {
+      const task = await this.dataSource.getRepository(TaskEntity).findOneBy({ id: context.taskId as UUID });
+      if (!task || task.projectId !== projectId) throw new Error('HOOK_TASK_PROJECT_MISMATCH');
+      const { value, fileId } = await this.readProjectAgentsInstructions(projectId);
+      return this.instructionResult(value, fileId, value ? 'task-loaded' : 'missing');
+    }
+    if (!context?.conversationId) return {};
     const conversations = this.dataSource.getRepository(ConversationEntity);
     const conversation = await conversations.findOneBy({
       id: context.conversationId as UUID,
@@ -614,7 +658,6 @@ export class HookLifecycleActionExecutor {
       ],
     };
   }
-
 }
 
 function memoryExtractionTarget(scope: unknown, projectId: string | undefined, userId: string): { type: 'user' | 'project'; id: string } {
@@ -622,4 +665,10 @@ function memoryExtractionTarget(scope: unknown, projectId: string | undefined, u
   if (scope !== 'project') throw new Error('HOOK_MEMORY_SCOPE_REQUIRED');
   if (!projectId) throw new Error('HOOK_MEMORY_PROJECT_REQUIRED');
   return { type: 'project', id: projectId };
+}
+
+function assertHookToolResult(result: unknown): void {
+  if (result && typeof result === 'object' && (('success' in result && result.success === false) || ('error' in result && typeof result.error === 'string'))) {
+    throw new Error('HOOK_TOOL_EXECUTION_FAILED');
+  }
 }

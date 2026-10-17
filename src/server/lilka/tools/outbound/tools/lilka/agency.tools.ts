@@ -13,7 +13,7 @@ import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';
 
-export const AGENCY_WORKSPACE_TOOL_NAMES = ['list_agencies', 'create_agency', 'update_agency', 'delete_agency'] as const;
+export const AGENCY_WORKSPACE_TOOL_NAMES = ['list_agencies', 'get_agency', 'create_agency', 'update_agency', 'delete_agency'] as const;
 
 @Injectable()
 export class AgencyTools {
@@ -27,20 +27,61 @@ export class AgencyTools {
     private readonly workspaceMappers: WorkspaceToolsMappers,
   ) {}
 
+  private async scopedAgency(id: string, projectId?: string) {
+    if (!projectId) throw new Error('Agency operations require an active project');
+    const agency = await this.queryAgencyByIdUseCase.execute(id as UUID);
+    if (!agency || agency.projectId !== projectId) throw new Error('Agency does not belong to the active project');
+    return agency;
+  }
+
   registerAll(): void {
     registerTools(this.toolRegistry, [
       {
         name: 'list_agencies',
         group: WORKSPACE_TOOL_GROUP,
         description:
-          'Retrieve a comprehensive list of all agencies within the workspace. ' +
+          'Retrieve agencies in the active project. ' +
           'Returns the unique ID, name, description, and execution group for each agency. ' +
           'Use this to identify existing workflows before creating new ones or modifying current structures. ' +
           'An agency represents a high-level automated workflow composed of multiple discrete steps.',
         parametersSchema: { type: 'object', properties: {} },
-        execute: async () => {
-          const agencies = await this.queryAgenciesUseCase.execute();
+        execute: async ({ __activeProjectId }: { __activeProjectId?: string }) => {
+          if (!__activeProjectId) throw new Error('Agency operations require an active project');
+          const agencies = await this.queryAgenciesUseCase.execute(__activeProjectId as UUID);
           return agencies.map((agency) => ({ ...this.workspaceMappers.mapAgencySummary(agency), expectedVersion: agencyImprovementVersion(agency) }));
+        },
+      },
+      {
+        name: 'get_agency',
+        group: WORKSPACE_TOOL_GROUP,
+        description: 'Read an agency configuration, entry step and workflow relations before editing or verifying a change.',
+        parametersSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+        execute: async ({ id, __activeProjectId }: { id: string; __activeProjectId?: string }) => {
+          const agency = await this.scopedAgency(id, __activeProjectId);
+          return {
+            id: agency.id,
+            name: agency.name,
+            description: agency.description,
+            projectId: agency.projectId,
+            entryStepId: agency.entryStepId,
+            outputPath: agency.outputPath,
+            outputFormat: agency.outputFormat,
+            parentAgencyId: agency.parentAgencyId,
+            steps: agency.steps?.map((step) => ({
+              id: step.id,
+              name: step.name,
+              description: step.description,
+              agencyId: step.agencyId,
+              agentId: step.agentId,
+              subAgencyId: step.subAgencyId,
+              parentId: step.parentId,
+              stepKind: step.stepKind,
+              allowedNextStepIds: step.allowedNextStepIds,
+              maxRetries: step.maxRetries,
+              parallelChildIds: step.parallelChildren?.map((child) => child.id),
+            })),
+            expectedVersion: agencyImprovementVersion(agency),
+          };
         },
       },
       {
@@ -65,10 +106,22 @@ export class AgencyTools {
           },
           required: ['name', 'description'],
         },
-        execute: async ({ name, description, outputPath }: { name: string; description: string; outputPath?: string }) => {
+        execute: async ({
+          name,
+          description,
+          outputPath,
+          __activeProjectId,
+        }: {
+          name: string;
+          description: string;
+          outputPath?: string;
+          __activeProjectId?: string;
+        }) => {
+          if (!__activeProjectId) throw new Error('Agency operations require an active project');
           const agency = await this.createAgencyUseCase.execute({
             name,
             description,
+            projectId: __activeProjectId as UUID,
             outputPath: outputPath || './output',
             outputFormat: OutputFormat.MD,
           });
@@ -92,11 +145,37 @@ export class AgencyTools {
             id: { type: 'string', description: 'The unique identifier (UUID) of the agency to update.' },
             name: { type: 'string', description: 'The updated display name for the agency.' },
             description: { type: 'string', description: 'The updated descriptive summary of the agency purpose.' },
+            entryStepId: { type: ['string', 'null'], description: 'Existing root step in this agency; null clears the entry.' },
+            outputPath: { type: 'string', description: 'Directory for workflow artifacts.' },
+            outputFormat: { type: 'string', enum: Object.values(OutputFormat), description: 'Artifact format.' },
           },
           required: ['id'],
         },
-        execute: async ({ id, name, description }: { id: string; name?: string; description?: string }) => {
-          const agency = await this.updateAgencyUseCase.execute(id as UUID, { name, description });
+        execute: async ({
+          id,
+          name,
+          description,
+          entryStepId,
+          outputPath,
+          outputFormat,
+          __activeProjectId,
+        }: {
+          __activeProjectId?: string;
+          id: string;
+          name?: string;
+          description?: string;
+          entryStepId?: string | null;
+          outputPath?: string;
+          outputFormat?: OutputFormat;
+        }) => {
+          await this.scopedAgency(id, __activeProjectId);
+          const agency = await this.updateAgencyUseCase.execute(id as UUID, {
+            name,
+            description,
+            entryStepId: entryStepId as UUID | null | undefined,
+            outputPath,
+            outputFormat,
+          });
           return WorkspaceToolResultHelper.build('agency', 'updated', {
             id: agency.id,
             name: agency.name,
@@ -116,8 +195,8 @@ export class AgencyTools {
           properties: { id: { type: 'string', description: 'The unique identifier of the agency to be destroyed.' } },
           required: ['id'],
         },
-        execute: async ({ id }: { id: string }) => {
-          const agency = await this.queryAgencyByIdUseCase.execute(id as UUID);
+        execute: async ({ id, __activeProjectId }: { id: string; __activeProjectId?: string }) => {
+          const agency = await this.scopedAgency(id, __activeProjectId);
           await this.deleteAgencyUseCase.execute(id as UUID);
           return WorkspaceToolResultHelper.build('agency', 'deleted', { id, name: agency?.name });
         },

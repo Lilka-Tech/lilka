@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { dirname, join } from 'node:path';
+import { Injectable, Logger } from '@nestjs/common';
 import { generateText } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { AcpStreamPort } from '../contracts/acp-stream.port';
 
@@ -33,7 +34,10 @@ export type ResourceReadiness = {
 /** Short lived, credential-sensitive observations. Handshakes alone never prove inference availability. */
 @Injectable()
 export class FreeResourceReadinessService {
-  private readonly checks = new Map<string, { fingerprint: string; report: ResourceReadiness }>();
+  private readonly checks = new Map<string, { fingerprint: string; report: ResourceReadiness; selectedAt?: number }>();
+  private readonly logger = new Logger(FreeResourceReadinessService.name);
+  private stateFile?: string;
+  private pendingSave = Promise.resolve();
   private readonly pending = new Map<string, Promise<ResourceReadiness>>();
   private static readonly TTL = 5 * 60_000;
 
@@ -42,18 +46,81 @@ export class FreeResourceReadinessService {
     private readonly ai: AiPort,
   ) {}
 
+  async onModuleInit(): Promise<void> {
+    this.stateFile = join(resolveLilkaDataDirectory(), 'free-resource-readiness.json');
+    try {
+      const saved: unknown = JSON.parse(await readFile(this.stateFile, 'utf8'));
+      if (!Array.isArray(saved)) return;
+      for (const item of saved) {
+        if (!item || typeof item !== 'object') continue;
+        const { fingerprint, report, selectedAt } = item;
+        if (typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(fingerprint) || !report) continue;
+        if (!['acp', 'model'].includes(report.kind) || typeof report.resourceId !== 'string') continue;
+        if (!['ready', 'unavailable'].includes(report.status) || !Number.isFinite(report.checkedAt)) continue;
+        if (Date.now() - report.checkedAt >= FreeResourceReadinessService.TTL && !Number.isFinite(selectedAt)) continue;
+        this.checks.set(`${report.kind}:${report.resourceId}`, { fingerprint, report, selectedAt: Number.isFinite(selectedAt) ? selectedAt : undefined });
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.logger.warn('Could not restore free resource readiness; checking resources again.');
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.pendingSave;
+  }
+
+  private fingerprint(config: unknown): string {
+    // Repository entities and connection parameters carry different metadata.
+    // Only transport configuration may invalidate an ACP observation.
+    let normalized = config;
+    if (Array.isArray(config) && config.length === 3 && config[0]?.command) {
+      const [provider, automatic, options] = config;
+      normalized = [{ command: provider.command, args: provider.args ?? [], envData: provider.envData ?? {} }, automatic, options];
+    }
+    return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+  }
+
+  private save(): void {
+    const stateFile = this.stateFile;
+    if (!stateFile) return;
+    // Serialize atomic replacements. Persist classifications and credential hashes only.
+    const snapshot = JSON.stringify([...this.checks.values()]);
+    this.pendingSave = this.pendingSave
+      .then(async () => {
+        await mkdir(dirname(stateFile), { recursive: true });
+        const temporary = `${stateFile}.${process.pid}.tmp`;
+        await writeFile(temporary, snapshot, { mode: 0o600 });
+        await rename(temporary, stateFile);
+      })
+      .catch(() => this.logger.warn('Could not save free resource readiness.'));
+  }
+
+  recordSuccess(kind: 'acp' | 'model', id: string, config: unknown): void {
+    const key = `${kind}:${id}`;
+    this.checks.set(key, {
+      fingerprint: this.fingerprint(config),
+      selectedAt: Date.now(),
+      report: { resourceId: id, kind, status: 'ready', checkedAt: Date.now(), quota: this.checks.get(key)?.report.quota ?? { status: 'unknown' } },
+    });
+    this.save();
+  }
+
   reports(): ResourceReadiness[] {
     return [...this.checks.values()].map(({ report }) => report).filter((report) => Date.now() - report.checkedAt < FreeResourceReadinessService.TTL);
   }
 
-  priority(kind: 'acp' | 'model', id: string): number {
-    const report = this.checks.get(`${kind}:${id}`)?.report;
-    return report?.status === 'ready' && Date.now() - report.checkedAt < FreeResourceReadinessService.TTL ? 0 : 1;
+  priority(kind: 'acp' | 'model', id: string, config?: unknown): number {
+    const observation = this.checks.get(`${kind}:${id}`);
+    if (config !== undefined && observation?.fingerprint !== this.fingerprint(config)) return 1;
+    const report = observation?.report;
+    if (report?.status !== 'ready') return 1;
+    if (observation?.selectedAt) return -observation.selectedAt;
+    return Date.now() - report.checkedAt < FreeResourceReadinessService.TTL ? 0 : 1;
   }
 
   available(kind: 'acp' | 'model', id: string, config?: unknown): boolean {
     const observation = this.checks.get(`${kind}:${id}`);
-    if (config !== undefined && observation?.fingerprint !== createHash('sha256').update(JSON.stringify(config)).digest('hex')) return true;
+    if (config !== undefined && observation?.fingerprint !== this.fingerprint(config)) return true;
     const cached = observation?.report;
     return !cached || Date.now() - cached.checkedAt >= FreeResourceReadinessService.TTL || cached.status === 'ready';
   }
@@ -91,7 +158,16 @@ export class FreeResourceReadinessService {
         await rm(workspaceCwd, { recursive: true, force: true });
       }
     });
-    if (report.status !== 'ready') throw new Error(`ACP indisponível (${report.reason}); autentique ou aguarde a renovação da cota.`);
+    if (report.status !== 'ready') {
+      const guidance = report.reason === 'model-unavailable'
+        ? 'O modelo gratuito não está disponível por este ACP. Escolha outro recurso ou configure um modelo compatível no provedor.'
+        : report.reason === 'authentication'
+          ? 'Autentique o provedor para continuar.'
+          : report.reason === 'quota'
+            ? 'Aguarde a renovação da cota ou escolha outro recurso.'
+            : 'Confira a conexão e a instalação do ACP.';
+      throw new Error(`ACP indisponível (${report.reason}); ${guidance}`);
+    }
   }
 
   async checkModel(model: ModelEntity): Promise<ResourceReadiness> {
@@ -165,15 +241,16 @@ export class FreeResourceReadinessService {
 
   recordFailure(kind: 'acp' | 'model', id: string, config: unknown, error: unknown): void {
     const message = String(error).toLowerCase();
-    if (!/401|402|403|404|429|auth|quota|credit|rate.limit|balance|payment method|billing|model.*unavailable/.test(message)) return;
     const reason = /429|402|quota|credit|rate.limit|balance|payment method|billing/.test(message)
       ? 'quota'
       : /401|403|auth/.test(message)
         ? 'authentication'
-        : 'model-unavailable';
+        : /404|model.*unavailable|deprecated|free.tier|free option|gratuita/.test(message)
+          ? 'model-unavailable'
+          : 'connection';
     const key = `${kind}:${id}`;
     this.checks.set(key, {
-      fingerprint: createHash('sha256').update(JSON.stringify(config)).digest('hex'),
+      fingerprint: this.fingerprint(config),
       report: {
         resourceId: id,
         kind,
@@ -183,6 +260,7 @@ export class FreeResourceReadinessService {
         quota: this.checks.get(key)?.report.quota ?? { status: 'unknown' },
       },
     });
+    this.save();
   }
 
   /** Audit one working free model per connected provider, with two requests in flight at most. */
@@ -217,7 +295,7 @@ export class FreeResourceReadinessService {
     observedQuota: ResourceReadiness['quota'] = { status: 'unknown' },
   ): Promise<ResourceReadiness> {
     const key = `${kind}:${id}`;
-    const fingerprint = createHash('sha256').update(JSON.stringify(config)).digest('hex');
+    const fingerprint = this.fingerprint(config);
     const cached = this.checks.get(key);
     if (cached?.fingerprint === fingerprint && Date.now() - cached.report.checkedAt < FreeResourceReadinessService.TTL) return cached.report;
     const pendingKey = `${key}:${fingerprint}`;
@@ -234,12 +312,21 @@ export class FreeResourceReadinessService {
           ? 'authentication'
           : /429|402|quota|credit|rate.limit|balance|payment method|billing/.test(message)
             ? 'quota'
-            : /404|model|free option|gratuita/.test(message)
+            : /404|model|free option|gratuita|free[ -]?tier.*(?:only|within|restricted)/.test(message)
               ? 'model-unavailable'
               : 'connection';
         report = { resourceId: id, kind, status: 'unavailable', checkedAt: Date.now(), quota: observedQuota, reason };
       }
-      this.checks.set(key, { fingerprint, report });
+      // A real execution or a credential change can finish while the probe is in flight.
+      // Do not let that older observation overwrite the execution's routing decision.
+      const current = this.checks.get(key);
+      if (current && current !== cached) return current.fingerprint === fingerprint ? current.report : report;
+      this.checks.set(key, {
+        fingerprint,
+        report,
+        selectedAt: report.status === 'ready' && cached?.fingerprint === fingerprint ? cached?.selectedAt : undefined,
+      });
+      this.save();
       return report;
     })().finally(() => this.pending.delete(pendingKey));
     this.pending.set(pendingKey, run);

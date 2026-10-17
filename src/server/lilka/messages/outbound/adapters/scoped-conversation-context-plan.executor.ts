@@ -12,14 +12,18 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
   ) {}
 
   async execute(input: Parameters<ConversationContextPlanExecutorContract['execute']>[0]) {
+    const identity = input.conversationId ?? input.taskId;
+    if (!identity) throw new Error('HOOK_CONTEXT_IDENTITY_REQUIRED');
     const event = {
       boundary: 'context' as const,
       phase: 'before' as const,
-      operationId: `context:${input.conversationId}`,
+      operationId: `context:${input.conversationId ? 'conversation' : 'task'}:${identity}`,
       planRevision: 0,
-      runId: input.generationRunId ?? input.conversationId,
+      runId: input.generationRunId ?? identity,
       projectId: input.projectId,
       agentId: input.agentId,
+      conversationId: input.conversationId,
+      taskId: input.taskId,
       operationKind: 'assembly',
       signal: input.signal,
     };
@@ -30,14 +34,16 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
           query: input.prompt,
           cwd: input.cwd,
           conversationId: input.conversationId,
+          taskId: input.taskId,
         },
       });
       if (input.signal?.aborted) throw new Error('HOOK_CONTEXT_CANCELLED');
-      const { instructions, turnSections } = await this.composeContext(state.context, input.signal);
+      const { instructions, turnSections, hasKnowledge } = await this.composeContext(state.context, input.signal);
       await this.sink.execute({ ...event, phase: 'after' }, { context: state.context });
       if (input.signal?.aborted) throw new Error('HOOK_CONTEXT_CANCELLED');
       return {
         revision: 0,
+        hasKnowledge,
         instructions: instructions.join('\n\n') || null,
         turnContext: turnSections.join('\n\n') || null,
         context: { sections: [...instructions, ...turnSections], tokens: 0 },
@@ -47,7 +53,10 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
       throw error;
     }
   }
-  private async composeContext(contextValue: unknown, signal?: AbortSignal): Promise<{ instructions: string[]; turnSections: string[] }> {
+  private async composeContext(
+    contextValue: unknown,
+    signal?: AbortSignal,
+  ): Promise<{ instructions: string[]; turnSections: string[]; hasKnowledge: boolean }> {
     const context = contextValue as
       | {
           sections?: Record<string, string[]>;
@@ -78,6 +87,6 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
       signal,
     );
     const turnSections = ordered.length ? composed.context.sections : [...resolve(sections.memory), ...resolve(sections.knowledge), ...resolve(sections.files)];
-    return { instructions, turnSections };
+    return { instructions, turnSections, hasKnowledge: Boolean(sections.knowledge?.length) };
   }
 }

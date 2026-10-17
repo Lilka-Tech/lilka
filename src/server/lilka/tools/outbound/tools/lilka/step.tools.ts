@@ -1,11 +1,15 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
+import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { DeleteStepUseCase } from '@/server/lilka/steps/domain/use-cases/delete-step.use-case';
 import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/query-step-by-id.use-case';
 import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps-by-agency.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { CreateStepSchema, UpdateStepSchema } from '@/server/lilka/steps/inbound/dtos/steps.dto';
+import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import type { UUID } from '@/server/shared/types/uuid';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';
@@ -20,7 +24,7 @@ const PARALLEL_TASK_SCHEMA = {
       name: { type: 'string', description: 'Branch label shown in the workflow graph.' },
       description: { type: 'string', description: 'What this branch should accomplish.' },
       agentId: { type: 'string', description: 'Agent that executes this branch.' },
-      maxRetries: { type: 'number', description: 'Maximum retries for this branch (1-10).' },
+      maxRetries: { type: 'integer', minimum: 1, maximum: 10, description: 'Maximum retries for this branch (1-10).' },
     },
     required: ['name', 'description', 'agentId'],
   },
@@ -46,10 +50,11 @@ export class StepTools {
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly deleteStepUseCase: DeleteStepUseCase,
     private readonly workspaceMappers: WorkspaceToolsMappers,
+    @Optional() private readonly queryAgencyByIdUseCase?: QueryAgencyByIdUseCase,
   ) {}
 
   registerAll(): void {
-    registerTools(this.toolRegistry, [
+    const definitions: ToolDefinition[] = [
       {
         name: 'list_steps',
         group: WORKSPACE_TOOL_GROUP,
@@ -104,7 +109,9 @@ export class StepTools {
               description: 'List of step IDs this agent is allowed to route tasks to. Empty array means sequential flow.',
             },
             maxRetries: {
-              type: 'number',
+              type: 'integer',
+              minimum: 1,
+              maximum: 10,
               description: 'Maximum allowed iterations through loop (1-10).',
             },
             description: {
@@ -294,9 +301,9 @@ export class StepTools {
             id: { type: 'string', description: 'The unique identifier (UUID) of the step to update.' },
             name: { type: 'string', description: 'Updated step label.' },
             description: { type: 'string', description: 'Updated technical summary.' },
-            agentId: { type: 'string', description: 'ID of the new agent to assign.' },
-            subAgencyId: { type: 'string', description: 'ID of the sub-agency to attach (pass null to revert to agent step).' },
-            parentId: { type: 'string', description: 'New parent for parallel branching (pass null to make it a root step).' },
+            agentId: { type: ['string', 'null'], description: 'ID of the new agent to assign.' },
+            subAgencyId: { type: ['string', 'null'], description: 'ID of the sub-agency to attach (pass null to revert to agent step).' },
+            parentId: { type: ['string', 'null'], description: 'New parent for parallel branching (pass null to make it a root step).' },
             numberOfReexecutions: {
               type: 'number',
               description: 'Number of repeated executions.',
@@ -307,7 +314,9 @@ export class StepTools {
               description: 'List of allowed target step IDs this agent can route to.',
             },
             maxRetries: {
-              type: 'number',
+              type: 'integer',
+              minimum: 1,
+              maximum: 10,
               description: 'Updated maximum iteration count.',
             },
             parallelTasks: {
@@ -339,7 +348,7 @@ export class StepTools {
           id: string;
           name?: string;
           description?: string;
-          agentId?: string;
+          agentId?: string | null;
           subAgencyId?: string | null;
           parentId?: string | null;
           numberOfReexecutions?: number;
@@ -382,6 +391,32 @@ export class StepTools {
           return WorkspaceToolResultHelper.build('step', 'deleted', { id, name: step?.name });
         },
       },
-    ]);
+    ];
+    registerTools(
+      this.toolRegistry,
+      definitions.map((definition) => ({
+        ...definition,
+        execute: async (input, abortSignal, scope) => {
+          const projectId = scope?.projectId ?? input.__activeProjectId;
+          if (projectId) {
+            const ownerStep = input.id || input.stepId ? await this.queryStepByIdUseCase.execute(input.id ?? input.stepId) : null;
+            if ((input.id || input.stepId) && !ownerStep) throw new Error('Step not found');
+            const agencyId = ownerStep?.agencyId ?? input.agencyId;
+            const agency = ownerStep?.agency ?? (await this.queryAgencyByIdUseCase?.execute(agencyId as UUID));
+            if (!agency || agency.projectId !== projectId) throw new Error('Step operation denied: agency does not belong to the active project');
+            // Parent/reference validation in the native use case handles graph membership.
+          }
+          if (definition.name === 'update_step') {
+            const { __activeProjectId, __activeAgentId, __activeConversationId, __activeTaskId, ...publicInput } = input;
+            UpdateStepSchema.parse(publicInput);
+          }
+          if (definition.name === 'create_step') {
+            const { __activeProjectId, __activeAgentId, __activeConversationId, __activeTaskId, ...publicInput } = input;
+            CreateStepSchema.parse(publicInput);
+          }
+          return definition.execute?.(input, abortSignal, scope);
+        },
+      })),
+    );
   }
 }

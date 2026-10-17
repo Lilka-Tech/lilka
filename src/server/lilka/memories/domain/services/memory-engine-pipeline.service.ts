@@ -30,7 +30,7 @@ export class MemoryEnginePipelineService {
    * Candidates are the durable queue. Request keys + atomic publication allow
    * restart after any checkpoint without replaying an accepted effect. */
   async drain(input: ResolveMemoryStoreInput, runId?: string) {
-    const { records } = await this.candidates.list(input, { state: 'pending', limit: 100, runId });
+    const records = await this.candidates.eligible(input, runId);
     let consolidated = 0,
       discarded = 0,
       pending = 0;

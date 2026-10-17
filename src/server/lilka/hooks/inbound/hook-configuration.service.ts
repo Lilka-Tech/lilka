@@ -18,8 +18,9 @@ import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { HookActionConfigSchema, HookActionGraphSchema, type HookEventName } from '@/server/shared/hooks';
 import type { UUID } from '@/server/shared/types/uuid';
+import { HookMigrationDiagnosticEntity } from '../domain/entities/hook-migration-diagnostic.entity';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '../outbound/actions/registered-skill-script.catalog';
-import { HookDefinitionDraftSchema, type HookDefinitionDraft } from './dtos/hook-configuration.dto';
+import { type HookDefinitionDraft, HookDefinitionDraftSchema } from './dtos/hook-configuration.dto';
 
 @Injectable()
 export class HookConfigurationService {
@@ -67,6 +68,10 @@ export class HookConfigurationService {
     return { valid: diagnostics.length === 0, diagnostics };
   }
 
+  async readDefinition(actorId: string, id: string) {
+    return this.owned(actorId, id);
+  }
+
   async list(actorId: string, owner: HookDefinitionDraft['owner']) {
     await this.assertOwner(actorId, owner);
     return this.repository.listForOwner(owner.type, owner.id);
@@ -106,7 +111,7 @@ export class HookConfigurationService {
     if (current.ownerType !== draft.owner.type || current.ownerId !== draft.owner.id) throw new ForbiddenException('HOOK_OWNER_IMMUTABLE');
     await this.assertReferences(draft);
     try {
-      return await this.repository.replaceDefinition(
+      const updated = await this.repository.replaceDefinition(
         id,
         expectedRevision,
         {
@@ -128,6 +133,8 @@ export class HookConfigurationService {
           revision: 1,
         })),
       );
+      await this.clearMigrationDiagnostics(current);
+      return updated;
     } catch (error) {
       if (error instanceof HookRevisionConflictError) throw new ConflictException(error.message);
       throw error;
@@ -135,9 +142,10 @@ export class HookConfigurationService {
   }
 
   async delete(actorId: string, id: string, expectedRevision: number) {
-    await this.owned(actorId, id);
+    const current = await this.owned(actorId, id);
     try {
       await this.repository.deleteDefinition(id, expectedRevision);
+      await this.clearMigrationDiagnostics(current);
     } catch (error) {
       if (error instanceof HookRevisionConflictError) throw new ConflictException(error.message);
       throw error;
@@ -237,17 +245,44 @@ export class HookConfigurationService {
 
   async diagnostics(actorId: string, owner: HookDefinitionDraft['owner']) {
     const rows = await this.list(actorId, owner);
-    return rows.flatMap((row) =>
+    const native = rows.flatMap((row) =>
       row.migrationSource
         ? [
             {
               source: `${row.migrationSource.kind}:${row.migrationSource.id}`,
               status: row.enabled ? 'enabled' : 'disabled',
-              diagnostic: null,
+              diagnostic: null as string | null,
             },
           ]
         : [],
     );
+    const definitions = new Set(rows.map((row) => row.id));
+    const diagnostics = await this.dataSource.getRepository(HookMigrationDiagnosticEntity).find({ where: { ownerId: owner.id } });
+    return [
+      ...native,
+      ...diagnostics
+        .filter(
+          (diagnostic) =>
+            (diagnostic.sourceKind === 'deterministic-hooks' && definitions.has(diagnostic.sourceId)) ||
+            (diagnostic.sourceKind === 'portable-project-hook' &&
+              rows.some((row) => row.migrationSource?.kind === 'snapshot-hook' && diagnostic.sourceId.startsWith(`${row.migrationSource.id}:`))),
+        )
+        .map((row) => ({
+          source: `hook:${row.sourceId}`,
+          status: 'review_required',
+          diagnostic: row.code,
+        })),
+    ];
+  }
+
+  private async clearMigrationDiagnostics(definition: { id: string; ownerId: string; migrationSource: { kind: string; id: string } | null }) {
+    const diagnostics = this.dataSource.getRepository(HookMigrationDiagnosticEntity);
+    await diagnostics.delete({ sourceKind: 'deterministic-hooks', sourceId: definition.id });
+    if (definition.migrationSource?.kind !== 'snapshot-hook') return;
+    const prefix = `${definition.migrationSource.id}:`;
+    const records = await diagnostics.find({ where: { sourceKind: 'portable-project-hook', ownerId: definition.ownerId } });
+    const ids = records.filter((row) => row.sourceId.startsWith(prefix)).map((row) => row.id);
+    if (ids.length) await diagnostics.delete(ids);
   }
 
   private async owned(actorId: string, id: string) {
@@ -294,7 +329,7 @@ export class HookConfigurationService {
 
   private assertActionReference(actorId: string, owner: HookDefinitionDraft['owner'], config: HookDefinitionDraft['actions'][number]['config']): Promise<void> {
     if (config.kind === 'script') return this.assertScriptReference(actorId, owner, config.script.id, config.args);
-    if (config.kind === 'agent') return this.assertAgentReference(config.agent.id);
+    if (config.kind === 'agent') return this.assertAgentReference(owner, config.agent.id);
     if (config.kind === 'agency') return this.assertAgencyReference(owner, config.agency.id);
     if (config.kind === 'tool') return this.assertToolReference(owner, config.tool.id);
     if (config.kind === 'mcp') return this.assertMcpReference(owner, config.server.id);
@@ -307,9 +342,10 @@ export class HookConfigurationService {
     if (!agency || (agency.projectId && agency.projectId !== projectId)) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
   }
 
-  private async assertAgentReference(id: string) {
+  private async assertAgentReference(owner: HookDefinitionDraft['owner'], id: string) {
+    const projectId = await this.ownerProjectId(owner);
     const agent = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: id as UUID });
-    if (!agent) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
+    if (!agent || (agent.scopeProjectId && agent.scopeProjectId !== projectId)) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
     for (const engine of agent.executionSequence ?? []) {
       const exists =
         engine.type === 'model'

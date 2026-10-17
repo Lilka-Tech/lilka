@@ -44,6 +44,7 @@ import {
   DeleteAcpProviderSchema,
   DiscoverAcpOptionsSchema,
   EnsureAcpWarmSessionSchema,
+  HeartbeatAcpWarmSessionResponseSchema,
   InstallFromRegistrySchema,
   LoginAcpProviderResponseSchema,
   LoginAcpProviderSchema,
@@ -223,10 +224,11 @@ export class AcpRouter {
 
   @Mutation({
     input: AcpWarmSessionIdSchema,
-    output: ReleaseAcpWarmSessionResponseSchema,
+    output: HeartbeatAcpWarmSessionResponseSchema,
   })
-  async heartbeatWarmSession(@Input() data: AcpWarmSessionIdInput): Promise<{ ok: boolean }> {
-    return { ok: this.acpWarmSession.heartbeat(data.warmSessionId) };
+  async heartbeatWarmSession(@Input() data: AcpWarmSessionIdInput): Promise<{ ok: boolean; snapshot: AcpWarmSessionResponse | null }> {
+    const ok = this.acpWarmSession.heartbeat(data.warmSessionId);
+    return { ok, snapshot: ok ? this.acpWarmSession.getSnapshot(data.warmSessionId) : null };
   }
 
   @Mutation({

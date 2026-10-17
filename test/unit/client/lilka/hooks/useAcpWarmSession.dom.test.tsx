@@ -33,7 +33,7 @@ function ready(warmSessionId: string) {
 
 const ensure = mock(async () => ready('session-1'));
 const release = mock(async () => ({ ok: true }));
-const heartbeat = mock(async () => ({ ok: true }));
+const heartbeat = mock(async (): Promise<{ ok: boolean; snapshot?: ReturnType<typeof ready> }> => ({ ok: true }));
 mock.module('@/client/lilka/service', () => ({
   trpcClient: {
     acpRouter: {
@@ -93,7 +93,8 @@ afterEach(async () => {
   ensure.mockReset();
   ensure.mockImplementation(async () => ready('session-1'));
   release.mockClear();
-  heartbeat.mockClear();
+  heartbeat.mockReset();
+  heartbeat.mockImplementation(async () => ({ ok: true }));
   browser.document.body.innerHTML = '';
 });
 
@@ -232,4 +233,67 @@ it('releases the deferred old session when a returning scope request fails', asy
   await act(async () => reject(new Error('offline failure')));
   expect(probe.read().status).toBe('error');
   expect(release).toHaveBeenCalledWith({ warmSessionId: 'session-1' });
+});
+
+it('unblocks options after a busy session finishes without releasing its process', async () => {
+  ensure.mockImplementationOnce(async () => ({ ...ready('session-1'), status: 'busy' }));
+  const probe = mount();
+  await probe.render();
+  expect(probe.read().status).toBe('busy');
+  heartbeat.mockImplementationOnce(async () => ({ ok: true, snapshot: ready('session-1') }));
+  await act(async () => probe.read().synchronize());
+  expect(probe.read().status).toBe('ready');
+  expect(release).not.toHaveBeenCalled();
+});
+
+it('ignores a late heartbeat from the previous conversation', async () => {
+  const probe = mount();
+  await probe.render();
+  let resolve!: (value: { ok: boolean; snapshot: ReturnType<typeof ready> }) => void;
+  heartbeat.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  await act(async () => probe.read().synchronize());
+  ensure.mockImplementationOnce(async () => ready('session-2'));
+  await probe.render({ ...scope, conversationId: 'chat-2' });
+  await act(async () => resolve({ ok: true, snapshot: { ...ready('session-1'), status: 'busy' } }));
+  expect(probe.read().warmSessionId).toBe('session-2');
+  expect(probe.read().status).toBe('ready');
+});
+
+it('ignores older heartbeat responses after a newer synchronization', async () => {
+  const probe = mount();
+  await probe.render();
+  let resolve!: (value: { ok: boolean; snapshot: ReturnType<typeof ready> }) => void;
+  heartbeat.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  await act(async () => probe.read().synchronize());
+  heartbeat.mockImplementationOnce(async () => ({ ok: true, snapshot: ready('session-1') }));
+  await act(async () => probe.read().synchronize());
+  await act(async () => resolve({ ok: true, snapshot: { ...ready('session-1'), status: 'busy' } }));
+  expect(probe.read().status).toBe('ready');
+});
+
+it('does not overwrite an option change with an earlier heartbeat snapshot', async () => {
+  const probe = mount();
+  await probe.render();
+  let resolve!: (value: { ok: boolean; snapshot: ReturnType<typeof ready> }) => void;
+  heartbeat.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  await act(async () => probe.read().synchronize());
+  const updated = { ...probe.read().discovery!, configOptions: [] };
+  await act(async () => probe.read().patchDiscovery(updated));
+  await act(async () => resolve({ ok: true, snapshot: ready('session-1') }));
+  expect(probe.read().discovery?.configOptions).toEqual([]);
 });

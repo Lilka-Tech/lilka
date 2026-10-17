@@ -39,7 +39,8 @@ describe('Billing plan tiers (Plus / Pro)', () => {
       await repository.currentPlan('tenant-none'); // triggers ensurePlans()
       const plus = await dataSource.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'plus' });
 
-      expect(plus.capabilities).toContain('cloud_runs');
+      expect(plus.capabilities).toEqual(['cloud_runs']);
+      expect(plus.capabilities).not.toContain('webhooks');
       expect(plus.capabilities).not.toContain('project_secrets');
       expect(plus.capabilities).not.toContain('cloud_sharing');
     } finally {
@@ -54,6 +55,7 @@ describe('Billing plan tiers (Plus / Pro)', () => {
       const pro = await dataSource.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'pro' });
 
       expect(pro.capabilities).toContain('cloud_runs');
+      expect(pro.capabilities).toContain('webhooks');
       expect(pro.capabilities).toContain('project_secrets');
       expect(pro.capabilities).toContain('cloud_sharing');
     } finally {
@@ -81,4 +83,30 @@ describe('Billing plan tiers (Plus / Pro)', () => {
       await dataSource.destroy();
     }
   });
+});
+
+it('projects legacy persisted Plus and Pro capabilities onto the contract without rewriting limits or deleting rows', async () => {
+  const { dataSource, repository } = await newRepository();
+  try {
+    for (const code of ['plus', 'pro']) {
+      await repository.upsertProviderSubscription({
+        tenantId: `legacy-${code}`,
+        providerSubscriptionId: `sub-legacy-${code}`,
+        planCode: code,
+        status: 'active',
+        providerCreatedAt: new Date(),
+      });
+      const rows = dataSource.getRepository(BillingPlanEntity);
+      const before = await rows.findOneByOrFail({ code });
+      const legacy = code === 'plus' ? ['cloud_runs', 'webhooks', 'project_secrets'] : ['cloud_runs'];
+      await rows.update(before.id, { capabilities: legacy });
+      const projected = await repository.currentPlan(`legacy-${code}`);
+      expect(projected.id).toBe(before.id);
+      expect(projected.limits).toEqual(before.limits);
+      expect(projected.capabilities).toEqual(code === 'plus' ? ['cloud_runs'] : ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing']);
+      expect((await rows.findOneByOrFail({ id: before.id })).capabilities).toEqual(legacy);
+    }
+  } finally {
+    await dataSource.destroy();
+  }
 });

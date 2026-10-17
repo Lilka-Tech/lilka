@@ -210,6 +210,11 @@ export const AcpWarmSessionResponseSchema = z.object({
   availableCommands: AcpAvailableCommandResponseSchema.array(),
 });
 
+export const HeartbeatAcpWarmSessionResponseSchema = z.object({
+  ok: z.boolean(),
+  snapshot: AcpWarmSessionResponseSchema.nullable().optional(),
+});
+
 export const ReleaseAcpWarmSessionResponseSchema = z.object({
   ok: z.boolean(),
 });

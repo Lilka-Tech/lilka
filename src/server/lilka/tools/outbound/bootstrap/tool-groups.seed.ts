@@ -3,6 +3,7 @@ import { CreateToolGroupUseCase } from '../../domain/use-cases/create-tool-group
 import { FindToolGroupBySlugUseCase } from '../../domain/use-cases/find-tool-group-by-slug.use-case';
 
 const GROUPS = [
+  { name: 'User Hooks', slug: 'user_hooks', description: 'Automação global do usuário; exige concessão explícita', icon: 'user' },
   {
     name: 'Filesystem',
     slug: 'filesystem',

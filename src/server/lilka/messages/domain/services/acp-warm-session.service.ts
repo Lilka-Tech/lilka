@@ -140,8 +140,10 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         if (existing.status === 'warming' && existing.warmPromise) {
           return existing.warmPromise;
         }
-        if (existing.status === 'ready' || existing.status === 'busy') {
-          return this.toSnapshot(existing);
+        if (existing.status === 'busy') return this.toSnapshot(existing);
+        if (existing.status === 'ready' && existing.connection) {
+          existing.discovery = this.acpStream.toDiscoveryResult(existing.connection);
+          if (existing.discovery.ok) return this.toSnapshot(existing);
         }
       }
       await this.release(existingId);
@@ -224,6 +226,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     // Metadata reads above are asynchronous. Another request may have acquired
     // or released this entry while they were pending.
     if (this.sessions.get(warmSessionId) !== entry || entry.status !== 'ready' || !entry.connection) throw new Error('ACP warm session is no longer available');
+    entry.discovery = this.acpStream.toDiscoveryResult(entry.connection);
+    if (!entry.discovery.ok) {
+      this.invalidate(warmSessionId, entry.discovery.error ?? 'ACP connection closed');
+      throw new Error(entry.discovery.error ?? 'ACP connection closed; create a fresh execution session');
+    }
     entry.status = 'busy';
     entry.lastHeartbeatAt = Date.now();
     return entry.connection;
@@ -252,7 +259,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         void this.release(warmSessionId);
         return;
       }
-      if (!entry.discovery.ok) throw new Error(entry.discovery.error ?? 'ACP discovery failed');
+      entry.discovery = this.acpStream.toDiscoveryResult(entry.connection);
+      if (!entry.discovery.ok) {
+        this.invalidate(warmSessionId, entry.discovery.error ?? 'ACP connection closed');
+        return;
+      }
       entry.status = 'ready';
       entry.lastHeartbeatAt = Date.now();
     }
@@ -268,6 +279,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       entry.connection = null;
       if (connection) void this.acpStream.closeConnection(connection, { closeSession: true, killProcess: true }).catch(() => {});
     } else void this.release(warmSessionId);
+  }
+
+  getSnapshot(warmSessionId: UUID): AcpWarmSessionSnapshot | null {
+    const entry = this.sessions.get(warmSessionId);
+    return entry ? this.toSnapshot(entry) : null;
   }
 
   heartbeat(warmSessionId: UUID): boolean {

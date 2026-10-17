@@ -51,13 +51,6 @@ export const AGENCY_SECTIONS: ResourceSectionDef[] = [
     icon: 'Agents',
     group: 'Design',
   },
-  {
-    id: 'variables',
-    label: uiText('workshop.variables.eea9c8'),
-    icon: 'Settings',
-    group: uiText('chat.settings.cfe85a'),
-  },
-  { id: 'rules', label: uiText('components.rules.c3aec1'), icon: 'Flag', group: uiText('chat.settings.cfe85a') },
   { id: 'executions', label: uiText('console.runs.e5187d'), icon: 'Play', group: 'Runtime' },
   { id: 'versions', label: uiText('chat.versions.0529ad'), icon: 'Clock', group: 'Runtime' },
 ];

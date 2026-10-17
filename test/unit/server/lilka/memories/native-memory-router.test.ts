@@ -101,4 +101,10 @@ describe('native memory desktop API', () => {
     };
     await expect(router.buildMemoryContext({ expectedPrincipal: accountA })).rejects.toThrow('during the context preview');
   });
+  it('returns structured warnings even when there is no rendered context', async () => {
+    const { router, contextBuilder } = fixture();
+    const warning = { scopeType: 'user', scopeId: accountA, reason: 'Store read unavailable', code: 'unavailable', recovery: 'memory-settings' };
+    contextBuilder.execute = async () => ({ warnings: [warning] });
+    expect(await router.buildMemoryContext({ expectedPrincipal: accountA })).toEqual({ context: '', warnings: [warning] });
+  });
 });

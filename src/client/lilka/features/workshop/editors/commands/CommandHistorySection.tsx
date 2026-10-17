@@ -28,7 +28,7 @@ export function CommandHistorySection({ command: _command }: CommandHistorySecti
       <EmptyState
         icon="Clock"
         title={uiText('workshop.command.history.31c9c8')}
-        description={uiText('workshop.this.command.s.execution.history.will.appear.here.77d834')}
+        description={uiText('harness.implementation.ui.25')}
         density="panel"
       />
     </div>

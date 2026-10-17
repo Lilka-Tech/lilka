@@ -1,7 +1,6 @@
 import { t as uiText } from '@/client/lilka/i18n';
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
 import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
-import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
 import { type ActionSurfaceActivity, parseActionSurfaceActivity } from './action-surface-activity';
 import { type CognitiveOperationActivity, parseCognitiveOperationActivity } from './cognitive-operation-activity';
 import { inferToolOutputStatus } from './infer-tool-output-status';
@@ -226,7 +225,7 @@ function appendA2uiError(state: StreamUiState, code: string): void {
 
 export function reduceStreamTextDelta(state: StreamUiState, text: string, rawEvent?: Record<string, unknown>): StreamUiState {
   if (!text) return state;
-  const delta = extractTextDelta(state, text);
+  const delta = text;
   if (!delta) return state;
   state.rawText += delta;
 
@@ -534,10 +533,10 @@ function appendReasoningPart(state: StreamUiState, text: string, agentName: stri
     state.currentTextPart = null;
     state.parts.push(state.currentReasoningPart);
   }
-  const delta = extractReasoningDelta(state, text);
+  const delta = text;
   if (!delta) return;
   state.isReasoning = true;
-  const merged = appendNarrativeText(state.currentReasoningPart.text, delta);
+  const merged = state.currentReasoningPart.text + delta;
   if (!merged || merged === state.currentReasoningPart.text) return;
   state.currentReasoningPart.text = merged;
   state.reasoning = state.completedReasoning + merged;
@@ -549,24 +548,6 @@ function closeReasoningPart(state: StreamUiState): void {
   state.currentReasoningPart.isActive = false;
   if (state.currentReasoningPart.text) state.completedReasoning += state.currentReasoningPart.text;
   state.currentReasoningPart = null;
-}
-
-function extractTextDelta(state: StreamUiState, text: string): string {
-  if (!text) return '';
-  const currentText = state.currentTextPart?.text ?? state.text;
-  if (currentText && text.startsWith(currentText)) return text.slice(currentText.length);
-  if (state.text && text.startsWith(state.text)) return text.slice(state.text.length);
-  return text;
-}
-
-function extractReasoningDelta(state: StreamUiState, text: string): string {
-  if (!text || !state.currentReasoningPart) return text;
-  const currentText = state.currentReasoningPart.text;
-  const fullSeenText = `${state.completedReasoning}${currentText}`;
-  if (fullSeenText && text.startsWith(fullSeenText)) return text.slice(fullSeenText.length);
-  if (currentText && text.startsWith(currentText)) return text.slice(currentText.length);
-  if (state.completedReasoning && text.startsWith(state.completedReasoning)) return text.slice(state.completedReasoning.length);
-  return text;
 }
 
 function findToolCall(state: StreamUiState, id: string | undefined, name: string, _includeCompleted: boolean): StreamUiToolCall | undefined {

@@ -668,7 +668,10 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const item of snapshot.harness.skills) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await this.skills.findOne({ where: { id: existingId } }) : null;
+      const mappedSkill = existingId ? await this.skills.findOne({ where: { id: existingId } }) : null;
+      // Export can map a native system dependency. Import must create a project
+      // copy rather than modify the shared source or move its package files.
+      const existing = mappedSkill?.originProjectId === projectId && !mappedSkill.originCapabilityId ? mappedSkill : null;
       const uniqueName = preparedSkillNames.get(item.ref) ?? item.name;
       const skill = this.skillMutations
         ? await this.skillMutations.applySnapshotRecord({
@@ -1298,7 +1301,10 @@ export class ApplyProjectSnapshotUseCase {
     for (const item of snapshot.harness.skills) {
       this.skillMutations?.validatePortablePackage(item.files);
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await this.skills.findOne({ where: { id: existingId } }) : null;
+      const mappedSkill = existingId ? await this.skills.findOne({ where: { id: existingId } }) : null;
+      // Export can map a native system dependency. Import must create a project
+      // copy rather than modify the shared source or move its package files.
+      const existing = mappedSkill?.originProjectId === projectId && !mappedSkill.originCapabilityId ? mappedSkill : null;
       const name = resolveUniqueResourceName(item.name, accepted, {
         projectName: project.name,
         excludedId: existing?.id,

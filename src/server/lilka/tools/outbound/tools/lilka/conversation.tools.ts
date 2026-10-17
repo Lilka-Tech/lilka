@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { In, IsNull, MoreThanOrEqual, Repository } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
@@ -13,6 +15,7 @@ export const CONVERSATION_WORKSPACE_TOOL_NAMES = [
   'list_recent_conversations',
   'search_conversations',
   'read_conversation_messages',
+  'send_message_to_conversation',
   'rename_current_conversation',
   'update_conversation_title',
 ] as const;
@@ -90,6 +93,7 @@ export class ConversationTools {
     private readonly conversationRepo: Repository<ConversationEntity>,
     @InjectRepository(MessageEntity)
     private readonly messageRepo: Repository<MessageEntity>,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   private activeProjectId(value?: string | null): UUID {
@@ -283,6 +287,42 @@ export class ConversationTools {
         },
       },
       {
+        name: 'send_message_to_conversation',
+        group: WORKSPACE_TOOL_GROUP,
+        description:
+          'Send a user message to another conversation in the active project and start its bound agent. Returns immediately with the generation run ID; inspect that conversation later for the reply.',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            conversationId: { type: 'string', description: 'Target conversation UUID from list_recent_conversations or search_conversations.' },
+            message: { type: 'string', description: 'Message to add to the target conversation and send to its agent.' },
+          },
+          required: ['conversationId', 'message'],
+        },
+        execute: async ({ conversationId, message, __activeProjectId }: { conversationId: string; message: string; __activeProjectId?: string | null }) => {
+          const projectId = this.activeProjectId(__activeProjectId);
+          const prompt = message.trim();
+          if (!prompt) throw new Error('Message must not be empty');
+          const conversation = await this.conversationRepo.findOne({ where: { id: conversationId as UUID, projectId } });
+          if (!conversation) throw new Error(`Conversation ${conversationId} was not found in the active project`);
+          if (!conversation.targetId) throw new Error(`Conversation ${conversationId} has no bound agent`);
+
+          if (!this.moduleRef) throw new Error('Conversation generation is unavailable');
+          const runs = this.moduleRef.get(ConversationGenerationRunService, { strict: false });
+          const run = await runs.start({
+            conversationId: conversation.id as UUID,
+            agentId: conversation.targetId,
+            userPrompt: prompt,
+            projectId: projectId as UUID,
+            lifecycleTrigger: 'manual',
+          });
+          return WorkspaceToolResultHelper.build('conversation', 'message_sent', {
+            id: conversation.id,
+            extra: { runId: run.runId, status: run.status, title: conversation.title },
+          });
+        },
+      },
+      {
         name: 'read_conversation_messages',
         group: WORKSPACE_TOOL_GROUP,
         description:
@@ -291,14 +331,17 @@ export class ConversationTools {
           type: 'object',
           properties: {
             conversationId: { type: 'string', description: 'The conversation UUID.' },
-            projectId: { type: 'string', description: 'Required active project UUID used for access validation.' },
+            projectId: {
+              type: 'string',
+              description: 'Legacy optional project hint. Access always uses the active project captured by the server; this value cannot override it.',
+            },
             limit: { type: 'number', description: 'Max messages to return (default 50, max 100).' },
             cursor: { type: 'number', description: 'Zero-based page offset.' },
             messageId: { type: 'string', description: 'Read one message inside this conversation, including continued text.' },
             contentOffset: { type: 'number', minimum: 0, description: 'Text offset returned as nextContentOffset; requires messageId.' },
             direction: { type: 'string', enum: ['latest', 'oldest'], description: 'Read newest or oldest messages first. Defaults to latest.' },
           },
-          required: ['conversationId', 'projectId'],
+          required: ['conversationId'],
         },
         execute: async ({
           conversationId,
@@ -310,7 +353,7 @@ export class ConversationTools {
           __activeProjectId,
         }: {
           conversationId: string;
-          projectId: string;
+          projectId?: string;
           limit?: number;
           cursor?: number;
           messageId?: string;

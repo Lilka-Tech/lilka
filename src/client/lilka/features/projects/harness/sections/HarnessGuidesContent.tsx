@@ -15,6 +15,7 @@ type Guide = {
   sourceType: 'workspace-file' | 'managed';
   sourcePath: string | null;
   managedContent: string | null;
+  resolvedContent?: string | null;
   loading: 'always' | 'on-match' | 'on-demand';
   audience: 'all-project-agents' | 'selected-agents';
   isActive: boolean;
@@ -348,6 +349,10 @@ function GuideEditor({
           {uiText('ui.this.protected.guide.is.synchronized.from.3ca592')} <code>{guide.sourcePath}</code>
           {uiText('ui.edit.the.workspace.file.to.change.it.6cb042')}
         </p>
+        <label style={{ display: 'grid', gap: 6 }}>{uiText('harness.implementation.ui.29')}
+          <textarea readOnly aria-label={uiText('harness.implementation.ui.30')} value={guide.resolvedContent ?? guide.managedContent ?? ''} style={{ ...field, minHeight: 280, whiteSpace: 'pre-wrap' }} />
+        </label>
+        {!guide.available ? <p role="alert">{uiText('harness.implementation.ui.31')}</p> : null}
         <p style={{ color: 'var(--lk-fg-3)' }}>
           {uiText('ui.version.671f19')} {guide.version} · {guide.contentHash.slice(0, 12)} · ~{guide.estimatedTokens} {uiText('ui.tokens.135e6a')}
         </p>

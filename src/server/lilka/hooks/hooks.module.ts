@@ -23,13 +23,13 @@ import { HookActionEntity } from './domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from './domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from './domain/entities/hook-migration-diagnostic.entity';
 import { HookReactionDispatchEntity } from './domain/entities/hook-reaction-dispatch.entity';
+import { ProjectHookDefaultsService } from './domain/services/project-hook-defaults.service';
 import { HookConfigurationService } from './inbound/hook-configuration.service';
 import { HookConfigurationRouter } from './inbound/routers/hook-configuration.router';
 import { RegisteredSkillScriptCatalog } from './outbound/actions/registered-skill-script.catalog';
+import { DeterministicHooksMigrationSeed } from './outbound/migration/deterministic-hooks-migration.seed';
 import { HookDefinitionDecisionPreludeSeed } from './outbound/migration/hook-definition-decision-prelude.seed';
 import { HookReactionSnapshotMigrationSeed } from './outbound/migration/hook-reaction-snapshot-migration.seed';
-import { HookDecisionEvaluationService } from './domain/services/hook-decision-evaluation.service';
-import { ProjectHookDefaultsService } from './domain/services/project-hook-defaults.service';
 import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-reaction.repository';
 
 @Module({
@@ -50,6 +50,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
   ],
   providers: [
     HookReactionSnapshotMigrationSeed,
+    DeterministicHooksMigrationSeed,
     HookDefinitionDecisionPreludeSeed,
     TypeOrmReactionRepository,
     ReactionActionHandlerRegistry,
@@ -66,7 +67,6 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
       inject: [DataSource, SkillScriptService, SkillFileSyncService],
     },
     ProjectHookDefaultsService,
-    HookDecisionEvaluationService,
     {
       provide: HookReactionDispatcher,
       useFactory: (repository: TypeOrmReactionRepository, publisher: ReactionPublisher, executor: ReactionExecutor) =>
@@ -75,13 +75,13 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     },
   ],
   exports: [
+    HookConfigurationService,
     TypeOrmReactionRepository,
     HookReactionDispatcher,
     HookReactionWorker,
     ReactionActionHandlerRegistry,
     RegisteredSkillScriptCatalog,
     ProjectHookDefaultsService,
-    HookDecisionEvaluationService,
   ],
 })
 export class HooksModule {}

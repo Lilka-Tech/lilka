@@ -20,7 +20,7 @@ export function normalizeAgentCapabilityModes<T extends AgentCapabilityModes>(da
   };
 }
 
-export function progressiveCapabilityModes(): Required<AgentCapabilityModes> {
+export function progressiveCapabilityModes(): Record<keyof AgentCapabilityModes, AgentCapabilityMode> {
   return {
     toolUseMode: AgentCapabilityMode.DISCOVERY,
     skillUseMode: AgentCapabilityMode.DISCOVERY,

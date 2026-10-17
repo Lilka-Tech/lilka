@@ -46,11 +46,11 @@ describe('lilkagent Hook defaults (v0)', () => {
     const rows = await new HookConfigurationRepository(db).listForOwner('agent', agentId);
     expect(rows.length).toBeGreaterThanOrEqual(6);
     expect(rows.every((row) => row.ownerType === 'agent' && row.ownerId === agentId)).toBe(true);
-    expect(rows.find((row) => row.migrationSource?.kind === 'lilkagent-memory-extraction-project-default')).toMatchObject({
+    expect(rows.find((row) => row.migrationSource?.kind === 'lilkagent-memory-extraction-project-v2')).toMatchObject({
       enabled: true,
       event: 'agent_message_after',
     });
-    expect(rows.find((row) => row.migrationSource?.kind === 'lilkagent-memory-extraction-user-default')).toBeTruthy();
+    expect(rows.find((row) => row.migrationSource?.kind === 'lilkagent-memory-extraction-user-v2')).toBeTruthy();
     const countBefore = rows.length;
     await seed.ensureForLilkagent(agentId, projectId);
     expect(await new HookConfigurationRepository(db).listForOwner('agent', agentId)).toHaveLength(countBefore);
@@ -71,8 +71,8 @@ describe('lilkagent Hook defaults (v0)', () => {
       expect(hook.actions[0]?.config).toMatchObject({
         kind: 'agent',
         agent: { type: 'agent', id: CONTEXT_COMPRESSOR_AGENT_ID },
-        engineSource: 'conversation',
       });
+      expect(hook.actions[0]?.config).not.toHaveProperty('engineSource');
     }
   });
 });

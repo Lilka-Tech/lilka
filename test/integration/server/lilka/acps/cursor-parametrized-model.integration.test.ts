@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AcpUserPromptCoordinator } from '@/server/lilka/messages/domain/services/acp-user-prompt-coordinator.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
@@ -57,8 +60,10 @@ describe('cursor-agent ACP parameterized model picker (real process)', () => {
     'exposes reasoning effort as a first-class config option and applies an independent change live',
     async () => {
       const adapter = createAdapter();
-      const connection = (await adapter.openConnection({ agent: cursorAgent() })) as AcpLiveConnection;
+      const workspaceCwd = await mkdtemp(join(tmpdir(), 'lilka-cursor-options-'));
+      let connection: AcpLiveConnection | undefined;
       try {
+        connection = (await adapter.openConnection({ agent: cursorAgent(), workspaceCwd })) as AcpLiveConnection;
         const discovery = adapter.toDiscoveryResult(connection);
         expect(discovery.ok).toBe(true);
 
@@ -96,7 +101,8 @@ describe('cursor-agent ACP parameterized model picker (real process)', () => {
         // The real agent accepted the independent effort change and the refreshed discovery reflects it.
         expect(updatedEffort?.currentValue).toBe(target!.value);
       } finally {
-        await adapter.closeConnection(connection, { closeSession: true, killProcess: true });
+        if (connection) await adapter.closeConnection(connection, { closeSession: true, killProcess: true });
+        await rm(workspaceCwd, { recursive: true, force: true });
       }
     },
     120_000,

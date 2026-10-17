@@ -1,4 +1,5 @@
-import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef } from 'react';
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
+import { type CSSProperties, useId } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
@@ -35,7 +36,7 @@ const modalStyle: CSSProperties = {
   width: 'min(560px, calc(100vw - 32px))',
   maxHeight: 'calc(100dvh - 32px)',
   minHeight: 0,
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
   boxShadow: 'var(--lk-sh-pop)',
@@ -72,40 +73,6 @@ const modalBodyStyle: CSSProperties = {
   padding: '18px 20px 20px',
 };
 
-const getFocusableElements = (container: HTMLElement) =>
-  Array.from(
-    container.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
-
-const focusFirstDialogControl = (container: HTMLElement | null) => {
-  if (!container) return;
-  // ProjectForm's name field already carries a native `autoFocus`; don't steal
-  // focus away from it back onto the header's close button (first in DOM order).
-  if (container.contains(document.activeElement)) return;
-  getFocusableElements(container)[0]?.focus();
-};
-
-const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTMLElement | null) => {
-  if (event.key !== 'Tab' || !container) return;
-  const focusableElements = getFocusableElements(container);
-  if (focusableElements.length === 0) {
-    event.preventDefault();
-    return;
-  }
-  const firstElement = focusableElements[0];
-  const lastElement = focusableElements.at(-1);
-  if (!lastElement) return;
-  if (event.shiftKey && document.activeElement === firstElement) {
-    event.preventDefault();
-    lastElement.focus();
-  } else if (!event.shiftKey && document.activeElement === lastElement) {
-    event.preventDefault();
-    firstElement.focus();
-  }
-};
-
 /**
  * NewProjectDialog — floating modal wrapping `ProjectForm`. Mirrors the
  * backdrop/focus-trap/Escape structure of `NewAgencyDialog` so all "create
@@ -113,18 +80,7 @@ const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTML
  */
 export function NewProjectDialog({ onClose, onSubmit }: NewProjectDialogProps) {
   const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const frame = requestAnimationFrame(() => focusFirstDialogControl(dialogRef.current));
-    return () => {
-      cancelAnimationFrame(frame);
-      previousFocusRef.current?.focus();
-      previousFocusRef.current = null;
-    };
-  }, []);
+  const dialogRef = useModalFocus(true, onClose);
 
   return (
     <div style={backdropStyle}>
@@ -142,14 +98,7 @@ export function NewProjectDialog({ onClose, onSubmit }: NewProjectDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            onClose();
-            return;
-          }
-          trapDialogFocus(event, dialogRef.current);
-        }}
+        tabIndex={-1}
       >
         <div style={modalHeaderStyle}>
           <Icon name="FolderOpen" size="sm" aria-hidden="true" />

@@ -32,6 +32,7 @@ function router(parts: Record<string, unknown>) {
     entitlements: grantedEntitlement(),
     membership: managerMembership(),
     shares: {},
+    tenants: { findMembership: mock(async () => ({ role: 'member' })) },
     ...parts,
   } as any;
 }
@@ -45,7 +46,7 @@ describe('ProjectSecretRouter gating and authorization', () => {
     await expect(ProjectSecretRouter.prototype.revealProjectSecret.call(self, CTX, { projectId: 'p1', secretId: 's1' })).rejects.toThrow(
       'Project permission denied',
     );
-    expect(membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read');
+    expect(membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read', 'tenant-1');
     expect(service.reveal).not.toHaveBeenCalled();
   });
 
@@ -95,7 +96,7 @@ describe('ProjectSecretRouter gating and authorization', () => {
 
     // Read authorizes on the role permission alone; the paid capability is never required (AD-011).
     expect(entitlements.require).not.toHaveBeenCalled();
-    expect(membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read');
+    expect(membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read', 'tenant-1');
     expect(service.reveal).toHaveBeenCalledWith('p1', 'user-1', 's1');
     expect(result).toEqual({ value: 'super-secret' });
   });
@@ -106,7 +107,7 @@ describe('ProjectSecretRouter gating and authorization', () => {
 
     const result = await ProjectSecretRouter.prototype.createProjectSecret.call(self, CTX, { projectId: 'p1', name: 'API_KEY', value: 'v' });
 
-    expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:write');
+    expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:write', 'tenant-1');
     expect(service.create).toHaveBeenCalledWith('p1', 'user-1', 'API_KEY', 'v');
     expect(result).toEqual({ id: 'new-secret' });
   });
@@ -124,7 +125,7 @@ describe('ProjectSecretRouter gating and authorization', () => {
     const result = await ProjectSecretRouter.prototype.listProjectSecrets.call(self, CTX, { projectId: 'p1' });
 
     expect(entitlements.require).not.toHaveBeenCalled();
-    expect(membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read');
+    expect(membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read', 'tenant-1');
     expect(result).toEqual([
       { id: 's1', projectId: 'p1', name: 'API_KEY', version: 1, status: 'active', createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() },
     ]);
@@ -139,7 +140,7 @@ describe('ProjectSecretRouter gating and authorization', () => {
     const result = await ProjectSecretRouter.prototype.revealProjectSecret.call(self, CTX, { projectId: 'p1', secretId: 's1' });
 
     expect(entitlements.require).not.toHaveBeenCalled();
-    expect(membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read');
+    expect(membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read', 'tenant-1');
     expect(service.reveal).toHaveBeenCalledWith('p1', 'user-1', 's1');
     expect(result).toEqual({ value: 'preserved-secret' });
   });
@@ -241,7 +242,7 @@ describe('ProjectSecretRouter user_project procedures', () => {
     const result = await ProjectSecretRouter.prototype.createUserProjectSecret.call(self, CTX, { projectId: 'p1', name: 'DB_URL', value: 'v' });
 
     expect(self.entitlements.require).toHaveBeenCalledWith('tenant-1', 'project_secrets');
-    expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read');
+    expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'project:read', 'tenant-1');
     expect(service.createScoped).toHaveBeenCalledWith({ scope: 'user_project', ownerId: 'user-1', projectId: 'p1' }, 'user-1', 'DB_URL', 'v');
     expect(result).toEqual({ id: 'up-1' });
   });
@@ -276,7 +277,7 @@ describe('ProjectSecretRouter user_project procedures', () => {
     const result = await ProjectSecretRouter.prototype.revealUserProjectSecret.call(self, CTX, { projectId: 'p1', secretId: 'up-1' });
 
     expect(entitlements.require).not.toHaveBeenCalled();
-    expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read');
+    expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'project:read', 'tenant-1');
     expect(service.revealScoped).toHaveBeenCalledWith({ scope: 'user_project', ownerId: 'user-1', projectId: 'p1' }, 'user-1', 'up-1');
     expect(result).toEqual({ value: 'db-secret' });
   });
@@ -318,17 +319,76 @@ describe('ProjectSecretRouter sharing procedures', () => {
 
     const result = await ProjectSecretRouter.prototype.revealSharedSecret.call(self, CTX, { secretId: 'us-1' });
 
-    expect(shares.revealShared).toHaveBeenCalledWith('user-1', 'us-1');
+    expect(shares.revealShared).toHaveBeenCalledWith('user-1', 'us-1', 'tenant-1');
     expect(result).toEqual({ value: 'shared-value' });
   });
 
   it('lists secrets shared with the caller (grantee view)', async () => {
     const shares = { listSharedWith: mock(async () => [{ secretId: 'us-1', grantorUserId: 'owner-9', createdAt: new Date(0) }]) };
-    const self = router({ shares });
+    const self = router({
+      shares,
+      service: { loadById: mock(async () => ({ scope: 'user', ownerId: 'owner-9', status: 'active', name: 'API_KEY', version: 2, vaultRef: 'hidden' })) },
+    });
 
     const result = await ProjectSecretRouter.prototype.listSecretsSharedWithMe.call(self, CTX);
 
-    expect(shares.listSharedWith).toHaveBeenCalledWith('user-1');
-    expect(result).toEqual([{ secretId: 'us-1', grantorUserId: 'owner-9', createdAt: new Date(0).toISOString() }]);
+    expect(shares.listSharedWith).toHaveBeenCalledWith('user-1', 'tenant-1');
+    expect(result).toEqual([
+      { secretId: 'us-1', grantorUserId: 'owner-9', createdAt: new Date(0).toISOString(), name: 'API_KEY', version: 2, status: 'active' },
+    ]);
   });
+});
+
+it('denies a share recipient outside the selected tenant before writing a grant', async () => {
+  const shares = {
+    share: mock(async () => {
+      throw Error('must not write');
+    }),
+  };
+  const self = router({ shares, tenants: { findMembership: mock(async () => null) } });
+  await expect(ProjectSecretRouter.prototype.shareSecret.call(self, CTX, { secretId: 's', granteeUserId: 'outsider' })).rejects.toThrow(
+    'Secret recipient must belong to the selected tenant',
+  );
+  expect(shares.share).not.toHaveBeenCalled();
+});
+
+it('lists only active matching-owner shared metadata and never vault pointers or plaintext', async () => {
+  const shares = {
+    listSharedWith: mock(async () =>
+      ['active', 'revoked', 'missing', 'wrong-owner'].map((secretId) => ({ secretId, grantorUserId: 'owner', createdAt: new Date(0) })),
+    ),
+  };
+  const service = {
+    loadById: mock(async (id: string) =>
+      id === 'missing'
+        ? null
+        : {
+            scope: 'user',
+            ownerId: id === 'wrong-owner' ? 'other' : 'owner',
+            name: 'SHARED_KEY',
+            status: id === 'revoked' ? 'revoked' : 'active',
+            version: 3,
+            vaultRef: 'must-not-leak',
+            value: 'must-not-leak',
+          },
+    ),
+  };
+  const result = await ProjectSecretRouter.prototype.listSecretsSharedWithMe.call(router({ shares, service }), CTX);
+  expect(result).toEqual([
+    { secretId: 'active', grantorUserId: 'owner', createdAt: new Date(0).toISOString(), name: 'SHARED_KEY', status: 'active', version: 3 },
+  ]);
+  expect(shares.listSharedWith).toHaveBeenCalledWith('user-1', 'tenant-1');
+});
+
+it('passes selected tenant into project authorization even when the caller owns projects in other tenants', async () => {
+  const membership = {
+    require: mock(async (_user: string, _project: string, _permission: string, tenant: string) => {
+      if (tenant === 'tenant-1') throw new ForbiddenException('Project belongs to another tenant');
+    }),
+  };
+  const service = { list: mock(async () => []) };
+  await expect(
+    ProjectSecretRouter.prototype.listProjectSecrets.call(router({ membership, service }), CTX, { projectId: 'other-tenant-project' }),
+  ).rejects.toThrow('Project belongs to another tenant');
+  expect(service.list).not.toHaveBeenCalled();
 });

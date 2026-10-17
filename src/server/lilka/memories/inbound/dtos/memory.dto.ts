@@ -14,7 +14,22 @@ export const BuildMemoryContextSchema = z.object({
   expectedPrincipal: z.string().min(1).optional(),
 });
 
-export const BuildMemoryContextResponseSchema = z.object({ context: z.string() });
+export const BuildMemoryContextResponseSchema = z.object({
+  context: z.string(),
+  warnings: z
+    .array(
+      z.object({
+        scopeType: z.enum(['user', 'project']),
+        scopeId: z.string(),
+        reason: z.string(),
+        code: z.enum(['budget-exceeded', 'account-changed', 'unavailable', 'migration-required']).optional(),
+        omitted: z.number().int().nonnegative().optional(),
+        budget: z.number().nonnegative().optional(),
+        recovery: z.enum(['memory_read', 'refresh', 'memory-settings']).optional(),
+      }),
+    )
+    .optional(),
+});
 
 export type MemoryRuntimeTargetInput = z.infer<typeof MemoryRuntimeTargetSchema>;
 export type BuildMemoryContextInput = z.infer<typeof BuildMemoryContextSchema>;

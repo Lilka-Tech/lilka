@@ -1,12 +1,9 @@
 import { useState } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { HookEventName } from '@/server/shared/hooks';
-import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
 import { AGENT_PROMPT_VARIABLES, resolveAgentPromptTemplate } from '@/server/shared/hooks/agent-prompt-template';
+import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
 import { eventAcceptsEffects, type HookEffectGuide, isInertOutcome, resolveHookEffectGuide } from './hook-effect-guide';
-import { addS1GateAnd, firstNoulQuestionId, formatHookCondition, parseHookCondition } from './hook-condition-helpers';
-import { HookDecisionPreludeEditor } from './HookDecisionPreludeEditor';
 import { actionsForEvent, HOOK_EVENTS, type HookActionChoice } from './hook-moments';
 
 export type HookActionKind = 'agent' | 'agency' | 'command' | 'script' | 'tool' | 'mcp' | 'retrieval' | 'transform';
@@ -64,10 +61,9 @@ export interface HookActionEditorItem {
   memoryScope?: 'none' | 'user' | 'project' | 'both';
   engineSource?: 'agent' | 'conversation';
   /**
-   * Failure handling is fixed to `stop`: a failing Hook action always halts the run.
-   * Retry/fallback/continue policies were removed from the surface to keep behavior predictable.
+   * The simplified editor preserves the stored runtime policy, including retry/fallback configuration.
    */
-  failurePolicy: 'stop';
+  failurePolicy: 'stop' | 'continue' | 'retry' | 'fallback';
   condition?: string;
   failurePolicyConfig?: Record<string, unknown>;
   config?: Record<string, unknown>;
@@ -78,6 +74,7 @@ export interface HookDraft {
   resolution: 'override' | 'compose';
   enabled: boolean;
   condition: string;
+  order?: number;
   decisionPrelude: HookDecisionPrelude | null;
   actions: HookActionEditorItem[];
 }
@@ -154,7 +151,7 @@ export function HookActionEditor({
   initial?: HookDraft;
   diagnostics?: Record<string, string>;
   onChange?: (draft: HookDraft) => void;
-  agents?: Array<{ id: string; name: string; engine: string; system?: 'system1' | 'system2' }>;
+  agents?: Array<{ id: string; name: string; engine: string }>;
   agencies?: Array<{ id: string; name: string }>;
   scripts?: Array<{
     id: string;
@@ -177,7 +174,7 @@ export function HookActionEditor({
   const set = <K extends keyof HookDraft>(key: K, value: HookDraft[K]) => update({ ...draft, [key]: value });
 
   const action = draft.actions[0];
-  const setAction = (patch: Partial<HookActionEditorItem>) => update({ ...draft, actions: [{ ...action, ...patch }] });
+  const setAction = (patch: Partial<HookActionEditorItem>) => update({ ...draft, actions: [{ ...action, ...patch }, ...draft.actions.slice(1)] });
   const changeChoice = (choice: HookCreationChoice) => {
     if (choice === actionCreationChoice(action)) return;
     update({ ...draft, actions: [{ ...createActionForChoice(choice), id: action.id }] });
@@ -218,11 +215,6 @@ export function HookActionEditor({
           ? 'Neste mesmo evento, esta regra toma o lugar da regra de substituição herdada. Agent vence Projeto; Projeto vence Usuário. Ações configuradas como “Adicionar” continuam funcionando.'
           : 'Executa esta ação além das regras existentes neste mesmo evento. A ordem entre escopos é Usuário → Projeto → Agent.'}
       </p>
-      <HookDecisionPreludeEditor
-        value={draft.decisionPrelude}
-        onChange={(decisionPrelude) => set('decisionPrelude', decisionPrelude)}
-        diagnostics={diagnostics}
-      />
       <label>
         {uiText('hooks.editor.condition')}
         <textarea
@@ -232,25 +224,6 @@ export function HookActionEditor({
           onInput={(event) => set('condition', event.currentTarget.value)}
         />
       </label>
-      {draft.decisionPrelude ? (
-        <div className="lk-hook-editor__condition-tools">
-          <Button
-            variant="ghost"
-            size="sm"
-            type="button"
-            onClick={() => {
-              const questionId = firstNoulQuestionId(draft.decisionPrelude);
-              if (!questionId) return;
-              const parsed = parseHookCondition(draft.condition);
-              const next = addS1GateAnd(parsed, questionId, 'probability', 'gte', 0.7);
-              set('condition', formatHookCondition(next));
-            }}
-          >
-            {uiText('hooks.condition.addS1Gate')}
-          </Button>
-          <p className="lk-hook-editor__help">{uiText('hooks.condition.decisionPathHelp')}</p>
-        </div>
-      ) : null}
       <label>
         {uiText('hooks.editor.actionKind')}
         <select
@@ -278,8 +251,24 @@ export function HookActionEditor({
         event={draft.event}
         onUpdate={setAction}
       />
+      <label>
+        {uiText('hooks.editor.failure')}
+        <select
+          value={action.failurePolicy}
+          onChange={(event) => {
+            const kind = event.target.value as HookActionEditorItem['failurePolicy'];
+            setAction({ failurePolicy: kind, failurePolicyConfig: { kind } });
+          }}
+        >
+          <option value="stop">stop</option>
+          <option value="continue">continue</option>
+          {action.failurePolicy === 'retry' || action.failurePolicy === 'fallback' ? (
+            <option value={action.failurePolicy}>{action.failurePolicy}</option>
+          ) : null}
+        </select>
+      </label>
       <p className="lk-hook-editor__help" data-hook-failure-note>
-        {uiText('hooks.failure.stop')}
+        {uiText(`hooks.failure.${action.failurePolicy}`)}
       </p>
     </section>
   );
@@ -300,7 +289,7 @@ function ActionEditorRow({
   action: HookActionEditorItem;
   index: number;
   diagnostics: Record<string, string>;
-  agents: Array<{ id: string; name: string; engine: string; system?: 'system1' | 'system2' }>;
+  agents: Array<{ id: string; name: string; engine: string }>;
   agencies: Array<{ id: string; name: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
   tools: Array<{ id: string; name: string }>;
@@ -358,7 +347,7 @@ function ActionKindFields({
   event,
   onUpdate,
 }: ActionFieldsProps & {
-  agents: Array<{ id: string; name: string; engine: string; system?: 'system1' | 'system2' }>;
+  agents: Array<{ id: string; name: string; engine: string }>;
   agencies: Array<{ id: string; name: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
   tools: Array<{ id: string; name: string }>;
@@ -464,41 +453,20 @@ function AgentActionFields({
   event,
   onUpdate,
 }: ActionFieldsProps & {
-  agents: Array<{ id: string; name: string; engine: string; system?: 'system1' | 'system2' }>;
+  agents: Array<{ id: string; name: string; engine: string }>;
   event: HookEventName;
 }) {
-  const system1 = agents.filter((agent) => agent.system !== 'system2');
-  const system2 = agents.filter((agent) => agent.system === 'system2');
   return (
     <>
       <label>
         {uiText('hooks.editor.agent')}
         <select aria-label={`${action.id} agent`} value={action.reference} onChange={(event) => onUpdate({ reference: event.target.value })}>
           <option value="">{uiText('hooks.editor.selectAgent')}</option>
-          {system2.length ? (
-            <>
-              <optgroup label={uiText('hooks.editor.system1')}>
-                {system1.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label={uiText('hooks.editor.system2')}>
-                {system2.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </option>
-                ))}
-              </optgroup>
-            </>
-          ) : (
-            agents.map((agent) => (
-              <option key={agent.id} value={agent.id}>
-                {agent.name}
-              </option>
-            ))
-          )}
+          {agents.map((agent) => (
+            <option key={agent.id} value={agent.id}>
+              {agent.name}
+            </option>
+          ))}
         </select>
       </label>
       {(event === 'context_limit_reached' || event === 'context_compression_before') && (

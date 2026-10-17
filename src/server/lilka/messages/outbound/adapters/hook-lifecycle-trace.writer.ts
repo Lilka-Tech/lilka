@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -8,6 +8,7 @@ import type { EmittableLifecycleEvent } from '../../domain/services/stable-agent
 @Injectable()
 export class HookLifecycleTraceWriter {
   private readonly pending = new Map<string, HookRuntimeEvent[]>();
+  private readonly logger = new Logger(HookLifecycleTraceWriter.name);
 
   constructor(
     private readonly db: DataSource,
@@ -69,6 +70,23 @@ export class HookLifecycleTraceWriter {
           cancellationReason: item.cancellationReason,
         },
       });
+      if (item.status === 'completed' && item.metadata?.memoryWarnings?.length) {
+        try {
+          await this.traces.appendExecutionEvent(trace.id, {
+            type: 'memory.context.degraded',
+            source: 'hook',
+            status: 'degraded',
+            idempotencyKey: `${item.hookExecutionId}:${item.actionId ?? 'plan'}:${item.attempt}:memory-degraded`,
+            payload: {
+              summary: 'Memory retrieval is incomplete; inspect warnings before relying on it.',
+              actionId: item.actionId,
+              warnings: item.metadata.memoryWarnings,
+            },
+          });
+        } catch {
+          this.logger.warn('Unable to persist memory retrieval degradation diagnostic');
+        }
+      }
     }
   }
 }

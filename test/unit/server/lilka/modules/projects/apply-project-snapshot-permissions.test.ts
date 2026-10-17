@@ -8,6 +8,70 @@ import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot
 const projectId = '00000000-0000-4000-8000-000000000001';
 
 describe('ApplyProjectSnapshotUseCase permissions', () => {
+  it('copies a mapped system Skill into the project without altering the global package on repeated imports', async () => {
+    const original = { id: 'system-skill', name: 'Native guide', description: 'Bundled', installationOrigin: 'system', originProjectId: null };
+    const skills = new Map<string, any>([[original.id, { ...original }]]);
+    const files = new Map<string, any[]>([[original.id, [{ path: 'SKILL.md', content: 'Bundled content' }]]]);
+    const mappings = new Map([['skill:native', original.id]]);
+    let sequence = 0;
+    const project: any = { id: projectId, name: 'Current project', remoteVersion: 1 };
+    const skillRepository = {
+      find: async ({ where }: any) => [...skills.values()].filter((value) => value.originProjectId === where.originProjectId),
+      findOne: async ({ where }: any) =>
+        [...skills.values()].find((value) => Object.entries(where).every(([key, expected]) => value[key] === expected)) ?? null,
+      create: (value: any) => ({ ...value, id: value.id ?? `project-skill-${++sequence}` }),
+      save: async (value: any) => {
+        skills.set(value.id, { ...value });
+        return value;
+      },
+    };
+    const useCase: any = Object.assign(Object.create(ApplyProjectSnapshotUseCase.prototype), {
+      logger: { warn: () => undefined, info: () => undefined },
+      projects: {
+        findById: async () => project,
+        findAll: async () => [project],
+        update: async (_id: string, value: any) => Object.assign(project, value),
+      },
+      skills: skillRepository,
+      skillFiles: {
+        create: (value: any) => value,
+        delete: async ({ skill }: any) => {
+          files.delete(skill.id);
+        },
+        save: async (values: any[]) => {
+          for (const value of values) files.set(value.skill.id, [...(files.get(value.skill.id) ?? []), value]);
+        },
+      },
+      refs: {
+        resolveMappedLocalId: async (_project: string, ref: string) => mappings.get(ref) ?? null,
+        registerMapping: async (value: any) => {
+          mappings.set(value.harnessRef, value.localId);
+        },
+      },
+    });
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.meta.name = project.name;
+    snapshot.harness.skills.push({
+      ref: 'skill:native',
+      name: original.name,
+      description: original.description,
+      files: [{ path: 'SKILL.md', content: 'Project content' }],
+    });
+    const prepared = await useCase.prepareSkillImports(projectId, project, snapshot);
+    expect(prepared.changes[0].previousName).toBeUndefined();
+    await useCase.execute(projectId, snapshot);
+    const importedId = mappings.get('skill:native')!;
+    expect(importedId).not.toBe(original.id);
+    expect(skills.get(importedId)).toMatchObject({ originProjectId: projectId, installationOrigin: 'local' });
+    snapshot.harness.skills[0].files[0].content = 'Updated project content';
+    await useCase.execute(projectId, snapshot);
+    expect(mappings.get('skill:native')).toBe(importedId);
+    expect(skills.size).toBe(2);
+    expect(skills.get(original.id)).toEqual(original);
+    expect(files.get(original.id)).toEqual([{ path: 'SKILL.md', content: 'Bundled content' }]);
+    expect(files.get(importedId)?.[0].content).toBe('Updated project content');
+  });
+
   it('reapplies an agent snapshot through its stable mapping without duplicating it', async () => {
     let creates = 0;
     let mappedId: string | null = null;

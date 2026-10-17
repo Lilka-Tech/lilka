@@ -26,6 +26,7 @@ function buildUseCase(
   const useCase = new FireCronTriggerUseCase(
     loggerStub,
     {
+      claimOneShot: async () => true,
       findRunnableById: async () =>
         overrides.trigger === null
           ? null

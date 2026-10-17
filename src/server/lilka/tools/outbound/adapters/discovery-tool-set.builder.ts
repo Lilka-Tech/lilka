@@ -10,7 +10,7 @@ import type { ToolDefinition } from '../../domain/types/tool.types';
 import { DiscoveryTools, EXECUTE_MCP_SCHEMA, EXECUTE_TOOL_SCHEMA, FIND_MCP_SCHEMA, SEARCH_TOOLS_SCHEMA } from '../tools/runtime';
 
 export type DiscoveryToolSetBuildOptions = {
-  executionScope?: { projectId?: string | null; agentId?: string | null };
+  executionScope?: import('@/server/lilka/tools/domain/types/tool.types').ToolExecutionScope;
   abortSignal?: AbortSignal;
   permittedSkillRefs?: string[];
   attachedSkills?: AttachedSkillMetadata[];

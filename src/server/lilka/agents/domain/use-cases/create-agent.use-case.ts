@@ -14,10 +14,10 @@ import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequ
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import type { AgentEntity } from '../entities/agent.entity';
-import { normalizeAgentCapabilityModes } from '../services/agent-capability-mode.policy';
 import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
-import { AgentLilkaFreeDefaultService } from '../services/agent-lilka-free-default.service';
 import { AgentRepository } from '../repositories/agent.repository';
+import { normalizeAgentCapabilityModes } from '../services/agent-capability-mode.policy';
+import { AgentLilkaFreeDefaultService } from '../services/agent-lilka-free-default.service';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
@@ -162,7 +162,7 @@ export class CreateAgentUseCase {
    * fields into an `executionSequence` so the unified field is always populated.
    */
   private normalizeExecutionData(data: AgentMutationData): AgentMutationData {
-    if (data.executionSequence && data.executionSequence.length > 0) {
+    if (data.executionSequence !== undefined) {
       // Derive AgentType from the sequence contents
       const hasAcp = data.executionSequence.some((e) => e.type === 'acp');
       const derivedType = hasAcp ? AgentType.ACP : AgentType.INTERNAL;

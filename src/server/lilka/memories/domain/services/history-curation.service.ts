@@ -68,6 +68,28 @@ export class HistoryCurationService implements OnModuleDestroy {
     await this.memoryRunQueue;
   }
 
+  /** Capture is personal/device-scoped. Validate the same effective extraction
+   * binding that the worker will snapshot, without guessing an agency/model. */
+  async validateCaptureActivation(expectedPrincipal: string): Promise<CurationStageBindings> {
+    if ((await this.history.principal()) !== expectedPrincipal) throw new Error('History account changed');
+    const input = {
+      backend: 'operational' as import('../memory-runtime.types').MemoryBackendKind,
+      scope: { type: MemoryStoreScopeType.USER, id: expectedPrincipal },
+    };
+    const engines = this.modules.get(MemoryEngineStoreService, { strict: false });
+    const migration = await this.modules.get(MemoryEngineMigrationService, { strict: false }).preview(input);
+    if (migration.pending) throw new Error('Memory engine migration requires resolution before capture activation');
+    const portable = await engines.readPortableImport(input);
+    if (portable?.state === 'pending-review') throw new Error('Memory engine import requires review before capture activation');
+    const effective = await engines.read(input);
+    if (!effective.binding.configuration.enabled) throw new Error('Memory engine extraction is disabled');
+    const extraction = effective.revision.document.stages.find((stage) => stage.kind === 'extraction');
+    if (!extraction?.options.agencyId) throw new Error('Memory engine extraction agency is not configured');
+    const bindings = await this.validateAgency('memory', true, extraction.options.agencyId, extraction.modelRef, input.scope);
+    if ((await this.history.principal()) !== expectedPrincipal) throw new Error('History account changed');
+    return bindings;
+  }
+
   async validateAgency(
     purpose: 'memory' | 'chronicle',
     images: boolean,

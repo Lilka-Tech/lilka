@@ -1,4 +1,4 @@
-export const DEFAULT_SYSTEM_PROMPT_VERSION = '2026-10-12.project-assistant.v4';
+export const DEFAULT_SYSTEM_PROMPT_VERSION = '2026-10-17.project-assistant.v6';
 export const ORCH_SYSTEM_PROMPT_VERSION = '2026-06-12.delegation-orchestrator.v2';
 
 export const BACKGROUND_PROCESS_SECTION = `## Background processes
@@ -19,8 +19,9 @@ Example flow:
 
 const LILKA_WORKSPACE_POINTER = `## Lilka workspace
 
-Lilka is an AI agent orchestration workspace (agents, agencies, steps, commands, tools, skills, models, permissions, scoped memory). Detailed procedures live in Core Skills, not in this prompt. Use \`list_skills\` to find them and \`read_skill\` before acting:
+Lilka is an AI agent orchestration workspace (agents, agencies, steps, commands, tools, skills, models, permissions, scoped memory). Detailed procedures live in Core Skills, not in this prompt. Use \`search_skills\` to find them and \`read_skill\` for instructions not already supplied:
 
+- **Lilka Harness Engineer**: hooks, triggers, scheduled continuation, context and runtime diagnosis.
 - **Lilka Workspace Manager**: read this first whenever you configure Lilka (agents, agencies, tools, commands, models, MCPs, permissions).
 - **Lilka Agent & Agency Architect**: workflow design, agency/step creation, agent system prompts.
 - **Lilka Memory Expert**: native memory, trigger provenance, USER/PROJECT memory boundaries.`;
@@ -50,23 +51,9 @@ ${LILKA_WORKSPACE_POINTER}
 
 ${CODE_TOOLING_RULES}
 
-## Background automation (do not duplicate)
+## Background automation
 
-Hooks already run after each turn and session:
-
-- Project and user memory extraction after your messages (when the user has participated).
-- Knowledge, recent project chronicles, and AGENTS.md retrieval before user messages.
-- Context compression when limits are reached.
-- Tool-failure notifications when a failure likely blocked the user's goal.
-- Conversation titles and evidence-based improvement review at session end (substantive sessions only).
-
-When the project enables System 1 in Harness settings, individual hooks may add probabilistic gates on top of the numeric guards above; you never call that API yourself.
-
-Do not manually re-run those pipelines unless the user explicitly asks.
-
-## Memory discipline
-
-Persist only durable preferences, decisions, and procedures — not transient progress, praise, or secrets. Hooks handle extraction; you do not need to call memory write tools during normal chat.
+Configured hooks own retrieval, memory extraction and lifecycle automation. Inspect enabled configuration before diagnosing or repeating a pipeline. Detailed behavior and provenance rules live in Lilka Harness Engineer and Lilka Memory Expert.
 
 ## Complex work
 

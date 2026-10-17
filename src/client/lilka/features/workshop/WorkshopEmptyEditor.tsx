@@ -168,7 +168,13 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
         title={uiText(isEmpty ? 'workshop.emptyResource' : 'workshop.selectResource', { resource: config.labelSingular.toLowerCase() })}
         description={
           isEmpty
-            ? uiText('workshop.createResource', { resource: config.labelSingular.toLowerCase() })
+            ? supportsImport(resourceType)
+              ? uiText('workshop.createResource', {
+                  resource: config.labelSingular.toLowerCase(),
+                })
+              : uiText('harness.implementation.createOnly', {
+                  resource: config.labelSingular.toLowerCase(),
+                })
             : uiText('workshop.choose.an.item.from.the.list.to.view.and.db2983')
         }
         density="fill"
@@ -178,14 +184,18 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
                 ...(supportsImport(resourceType)
                   ? [
                       {
-                        label: uiText('workshop.importResource', { resource: config.labelSingular.toLowerCase() }),
+                        label: uiText('workshop.importResource', {
+                          resource: config.labelSingular.toLowerCase(),
+                        }),
                         variant: 'secondary' as const,
                         onClick: () => setShowImportDialog(true),
                       },
                     ]
                   : []),
                 {
-                  label: uiText('workshop.create.65fcd4', { value0: config.labelSingular.toLowerCase() }),
+                  label: uiText('workshop.create.65fcd4', {
+                    value0: config.labelSingular.toLowerCase(),
+                  }),
                   variant: 'primary' as const,
                   onClick: handleCreate,
                 },

@@ -2,7 +2,7 @@
 
 ## 1. Propósito
 
-Subconjunto de tools registradas no catálogo **`workspace`** — inclui as **8 ferramentas de Knowledge Labs** e outras operações de workspace. Módulo Nest separado (`WorkspaceToolsModule`) que estende o registro sem acoplar domain de KL ao core de tools.
+Subconjunto de tools registradas no catálogo **`workspace`** — inclui as **9 ferramentas de Knowledge Labs** e outras operações de workspace. Módulo Nest separado (`WorkspaceToolsModule`) que estende o registro sem acoplar domain de KL ao core de tools.
 
 ## 2. Entidades principais
 
@@ -12,6 +12,7 @@ Tools de Knowledge (ver `KNOWLEDGE-LABS.md`):
 
 | Tool | Função |
 |------|--------|
+| `search_project_knowledge` | Busca no conhecimento do projeto ativo |
 | `query_knowledge_labs` | Descobre labs |
 | `search_knowledge` | Busca conteúdo |
 | `read_knowledge_source` | Lê estrutura/source |
@@ -28,7 +29,7 @@ Nenhuma procedure dedicada — expostas via catálogo de tools (`queryTools`, `q
 ## 4. Fluxos de execução
 
 1. Agente com permissão de workspace tool invoca via LLM function call.
-2. Handler valida `projectId` ativo — nunca cruza fronteira de projeto.
+2. O servidor captura projeto, agente, conversa e tarefa no `ToolExecutionScope`. O dispatcher remove identificadores internos fornecidos no payload e injeta os valores confiáveis. Tools contextuais validam o projeto ativo e recusam um projeto público conflitante; chamadas administrativas sem projeto ativo usam escopo explícito conforme o contrato de cada operação.
 3. Writes permanentes passam por notes/artifacts com governança humana.
 
 ## 5. Integrações com outros módulos
@@ -44,4 +45,10 @@ Nenhuma procedure dedicada — expostas via catálogo de tools (`queryTools`, `q
 
 - `src/server/lilka/tools/workspace-tools.module.ts`
 - `src/server/lilka/tools/outbound/tools/lilka/` — implementações workspace
-- `src/server/lilka/knowledge-labs/KNOWLEDGE-LABS.md` — contrato das 8 tools
+- `src/server/lilka/knowledge-labs/KNOWLEDGE-LABS.md` — contrato de Knowledge Labs
+
+## 7. Validação e configuração efetiva
+
+A descoberta valida o schema no dialeto anunciado (draft7 ou 2020-12). `$defs` e referências precisam permanecer resolvíveis. A regressão do catálogo usa o mesmo validador do runtime; teste de handler direto não cobre esse contrato. Campos nullable mantêm distinção entre omitir e limpar. Alterar modelo legado de agente deve atualizar sua sequência canônica; a releitura deve permitir inspecionar o backend efetivo sem revelar credenciais.
+
+A cobertura estática não inclui automaticamente MCPs, conectores ou custom tools dinâmicas. Testar cada família alterada com efeito e releitura em banco isolado, além da compilação dos schemas.

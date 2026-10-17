@@ -59,6 +59,25 @@ export class MemoryCandidateService {
     const [count] = await this.db.query(`SELECT COUNT(*) AS count FROM memory_candidates WHERE ${where}`, params);
     return { records: rows.map((row: { payload: string }) => JSON.parse(row.payload) as MemoryCandidate), total: Number(count.count) };
   }
+  /** Bounded execution page; delayed retries and other principals cannot occupy it.
+   * Failed attempts update updatedAt, rotating them behind untouched work even
+   * when the next worker tick occurs after their retry cooldown expired. */
+  async eligible(input: ResolveMemoryStoreInput, runId?: string): Promise<MemoryCandidate[]> {
+    await this.initialize();
+    const settings = await this.db.getRepository(UserSettingsEntity).findOne({ where: {} });
+    if (!settings) return [];
+    const principal = resolvePrivateMemoryPrincipal(settings);
+    if (input.scope.type === 'user' && input.scope.id !== principal) return [];
+    const rows = await this.db.query(
+      `SELECT payload FROM memory_candidates WHERE scope=? AND state='pending'
+       AND json_extract(payload,'$.principalId')=? AND json_type(payload,'$.input')='object'
+       AND (json_extract(payload,'$.result.nextRetryAt') IS NULL OR julianday(json_extract(payload,'$.result.nextRetryAt'))<=julianday(?))
+       ${runId ? "AND json_extract(payload,'$.runId')=?" : ''}
+       ORDER BY COALESCE(json_extract(payload,'$.updatedAt'),'') ASC, id LIMIT 100`,
+      [nativeMemoryScope(input), principal, new Date().toISOString(), ...(runId ? [runId] : [])],
+    );
+    return rows.map((row: { payload: string }) => JSON.parse(row.payload));
+  }
   async get(input: ResolveMemoryStoreInput, id: string): Promise<MemoryCandidate | null> {
     await this.initialize();
     const [row] = await this.db.query('SELECT payload FROM memory_candidates WHERE scope=? AND id=?', [nativeMemoryScope(input), id]);

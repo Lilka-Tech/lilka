@@ -673,6 +673,7 @@ export function eventLabel(type: string): string {
     (
       {
         'task.started': uiText('components.task.started.177f24'),
+        'memory.context.degraded': uiText('history.controls.memoryDegraded'),
         'task.completed': uiText('inbox.task.completed.99cb53'),
         'task.terminal': uiText('components.terminal.outcome.confirmed.7b8065'),
         'step.started': uiText('components.step.started.f8a2bb'),

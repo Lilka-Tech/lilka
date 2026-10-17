@@ -19,6 +19,7 @@ export interface UseAcpWarmSessionReturn {
   status: AcpWarmSessionStatus;
   discovery: AcpDiscoveryResultResponse | null;
   refresh: () => void;
+  synchronize: () => void;
   /** Replaces the current discovery in place (e.g. after a live config-option change) without re-warming. */
   patchDiscovery: (discovery: AcpDiscoveryResultResponse) => void;
 }
@@ -56,6 +57,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
   const [status, setStatus] = useState<AcpWarmSessionStatus>('idle');
   const [discovery, setDiscovery] = useState<AcpDiscoveryResultResponse | null>(null);
   const warmSessionIdRef = useRef<string | null>(null);
+  const synchronizationRef = useRef(0);
   const scopeKeyRef = useRef<string | null>(null);
   /** Identity of the current chat scope (project+conversation+agent) WITHOUT the
    * refresh token. A change here is a real scope switch (clear options); a change
@@ -78,6 +80,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
   }, []);
 
   const patchDiscovery = useCallback((next: AcpDiscoveryResultResponse) => {
+    synchronizationRef.current += 1;
     setDiscovery(next);
   }, []);
 
@@ -183,26 +186,54 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
     };
   }, [enabled, projectId, conversationId, agentId, refreshToken]);
 
+  const synchronize = useCallback(() => {
+    const sessionId = warmSessionIdRef.current;
+    if (!sessionId) return;
+    const sequence = ++synchronizationRef.current;
+    void trpcClient.acpRouter.heartbeatWarmSession
+      .mutate({ warmSessionId: sessionId })
+      .then((result) => {
+        if (warmSessionIdRef.current !== sessionId || sequence !== synchronizationRef.current) return;
+        if (!result.ok) {
+          refresh();
+          return;
+        }
+        if (result.snapshot) {
+          const snapshot = result.snapshot;
+          setStatus(!snapshot.ok ? 'error' : snapshot.status);
+          setProviderName(snapshot.providerName ?? null);
+          setDiscovery({
+            ok: snapshot.ok,
+            error: snapshot.error ?? null,
+            agentCapabilities: null,
+            configOptions: snapshot.configOptions,
+            modes: snapshot.modes,
+            availableCommands: snapshot.availableCommands,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [refresh]);
+
   useEffect(() => {
     if (!warmSessionId || (status !== 'ready' && status !== 'busy')) return;
 
-    const intervalId = window.setInterval(() => {
-      void trpcClient.acpRouter.heartbeatWarmSession
-        .mutate({ warmSessionId })
-        .then((result) => {
-          if (!result.ok && warmSessionIdRef.current === warmSessionId) refresh();
-        })
-        .catch(() => {});
-    }, HEARTBEAT_MS);
+    const intervalId = window.setInterval(
+      () => {
+        synchronize();
+      },
+      status === 'busy' ? 1_000 : HEARTBEAT_MS,
+    );
 
     return () => window.clearInterval(intervalId);
-  }, [warmSessionId, status, refresh]);
+  }, [warmSessionId, status, synchronize]);
 
   return {
     warmSessionId,
     status,
     discovery,
     refresh,
+    synchronize,
     patchDiscovery,
     providerName,
   };

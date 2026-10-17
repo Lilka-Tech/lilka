@@ -22,6 +22,8 @@ export interface AcpProcess {
   stdout: NodeJS.ReadableStream;
   stderr: NodeJS.ReadableStream;
   kill(): void;
+  /** Transfer cancellation ownership from setup to the active prompt. */
+  detachAbortSignal?(): void;
 }
 
 @Injectable()
@@ -113,6 +115,7 @@ export class AcpProcessManager {
       stdout: child.stdout,
       stderr: child.stderr,
       kill,
+      detachAbortSignal: () => abortSignal?.removeEventListener('abort', kill),
     };
   }
 

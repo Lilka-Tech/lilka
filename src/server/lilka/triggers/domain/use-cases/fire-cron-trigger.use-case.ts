@@ -50,6 +50,11 @@ export class FireCronTriggerUseCase {
 
     const trigger = await this.findRunnable(event.subscriberId);
     if (!trigger) return;
+    if (trigger.runOnce && trigger.projectId) {
+      // At-most-once attempt: a crash after the claim may lose a wake-up, but never resends a completed prompt.
+      if (!(await this.triggerRepository.claimOneShot(trigger.projectId, trigger.id))) return;
+      await this.moduleRef.get(ChangeTriggerStatusUseCase, { strict: false }).execute(trigger.projectId, trigger.id, false);
+    }
 
     if (trigger.historySettingId) {
       await this.runScheduledLifecycle(trigger, () => this.moduleRef.get(HistoryTriggerContract, { strict: false }).fire(trigger));
@@ -214,12 +219,6 @@ export class FireCronTriggerUseCase {
     }
 
     this.logger.info({ triggerId: trigger.id, conversationId, runId: result?.runId }, 'Scheduled conversation resume from cron trigger');
-
-    if (trigger.runOnce) {
-      if (!trigger.projectId) return;
-      const changeTriggerStatusUseCase = this.moduleRef.get(ChangeTriggerStatusUseCase, { strict: false });
-      await changeTriggerStatusUseCase.execute(trigger.projectId, trigger.id, false);
-    }
   }
 
   private async resolveAgentId(conversationId: string, triggerAgentId: string | null): Promise<string | null> {

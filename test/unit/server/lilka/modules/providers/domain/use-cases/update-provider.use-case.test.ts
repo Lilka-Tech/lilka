@@ -131,3 +131,29 @@ describe('UpdateProviderUseCase', () => {
     expect(clearedProviderId).toBe('p-1');
   });
 });
+
+it('preserves a masked credential while editing metadata and replaces or removes other fields', async () => {
+  const original = { id: 'p-1', name: 'custom', authFields: [{ target: 'header', name: 'Authorization', value: 'fixture-secret', prefix: 'Bearer ' }, { target: 'query', name: 'tenant', value: 'old' }] };
+  let payload: any;
+  const useCase = new UpdateProviderUseCase({ info() {} } as any, { update: async (_id: string, next: any) => { payload = next; } } as any, {} as any, { execute: async () => original } as any);
+  await useCase.execute({ id: original.id, authFields: [{ target: 'header' as any, name: 'X-Authorization', prefix: 'Token ', preserveValueFrom: { target: 'header', name: 'Authorization' } }, { target: 'query' as any, name: 'tenant', value: 'new' }] });
+  expect(payload.authFields).toEqual([{ target: 'header', name: 'X-Authorization', value: 'fixture-secret', prefix: 'Token ' }, { target: 'query', name: 'tenant', value: 'new' }]);
+  expect(JSON.stringify(payload)).not.toContain('preserveValueFrom');
+  await useCase.execute({ id: original.id, authFields: [] });
+  expect(payload.authFields).toEqual([]);
+});
+
+it('rejects an unknown masked credential reference before writing', async () => {
+  let writes = 0;
+  const useCase = new UpdateProviderUseCase({ info() {} } as any, { update: async () => { writes++; } } as any, {} as any, { execute: async () => ({ id: 'p-1', name: 'custom', authFields: [] }) } as any);
+  await expect(useCase.execute({ id: 'p-1', authFields: [{ target: 'header' as any, name: 'Authorization', preserveValueFrom: { target: 'header', name: 'gone' } }] })).rejects.toThrow('credencial preservada');
+  expect(writes).toBe(0);
+});
+
+it('accepts masked-reference patches at the native DTO boundary and never permits them during creation', async () => {
+  const { UpdateProviderSchema, CreateProviderSchema } = await import('@/server/lilka/providers/inbound/dtos/provider.dto');
+  const patch = { target: 'header', name: 'Authorization', preserveValueFrom: { target: 'header', name: 'Authorization' } };
+  expect(UpdateProviderSchema.parse({ id: 'b22d19a8-231c-4a77-9211-0899e8abc111', authFields: [patch] }).authFields?.[0]).toEqual(patch);
+  expect(UpdateProviderSchema.safeParse({ id: 'b22d19a8-231c-4a77-9211-0899e8abc111', authFields: [{ target: 'header', name: 'Authorization' }] }).success).toBe(false);
+  expect(CreateProviderSchema.safeParse({ name: 'fixture', baseUrl: 'https://example.test', authFields: [patch] }).success).toBe(false);
+});

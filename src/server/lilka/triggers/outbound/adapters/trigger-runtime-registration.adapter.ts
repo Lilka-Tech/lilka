@@ -84,6 +84,7 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
         subscriberId: trigger.id,
         cronExpression: trigger.cronExpression,
         timezone: trigger.timezone ?? undefined,
+        scheduledAt: trigger.scheduledAt ?? undefined,
       });
       return;
     }
@@ -127,6 +128,7 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
         subscriberId: trigger.id,
         cronExpression: trigger.cronExpression,
         timezone: trigger.timezone ?? undefined,
+        scheduledAt: trigger.scheduledAt ?? undefined,
       });
       return;
     }
@@ -140,7 +142,9 @@ export class TriggerRuntimeRegistrationAdapter extends TriggerRuntimeNotifierCon
       this.watchRegistry.unregister(trigger.id);
       this.cronRegistry.unregister(trigger.id);
       this.idleTimerRegistry.update(trigger.id, trigger.idleDuration);
+      return;
     }
+    this.unregisterTrigger(trigger);
   }
 
   private unregisterTrigger(trigger: TriggerEntity): void {

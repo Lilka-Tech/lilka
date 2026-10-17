@@ -44,7 +44,10 @@ function pathnameMode(pathname: string): string | undefined {
   return pathname.split('/').filter(Boolean)[0];
 }
 
-const shellStyle: CSSProperties = { flexDirection: 'column', position: 'relative' };
+const shellStyle: CSSProperties = {
+  flexDirection: 'column',
+  position: 'relative',
+};
 const routeContainerStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
@@ -69,11 +72,34 @@ const fallbackStyle: CSSProperties = {
 function RouteFallback({ title, message = uiText('components.preparing.the.requested.page.9baf31') }: { title: string; message?: string }) {
   return (
     <div style={fallbackStyle} aria-live="polite" aria-busy="true">
-      <div style={{ width: 'min(420px, 100%)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div
+        style={{
+          width: 'min(420px, 100%)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12,
+        }}
+      >
         <div style={{ color: 'var(--lk-fg)', fontSize: 13, fontWeight: 600 }}>{title}</div>
         <div>{message}</div>
-        <div style={{ height: 8, borderRadius: 999, background: 'var(--lk-border)', opacity: 0.65, width: '100%' }} />
-        <div style={{ height: 8, borderRadius: 999, background: 'var(--lk-border)', opacity: 0.65, width: '72%' }} />
+        <div
+          style={{
+            height: 8,
+            borderRadius: 999,
+            background: 'var(--lk-border)',
+            opacity: 0.65,
+            width: '100%',
+          }}
+        />
+        <div
+          style={{
+            height: 8,
+            borderRadius: 999,
+            background: 'var(--lk-border)',
+            opacity: 0.65,
+            width: '72%',
+          }}
+        />
       </div>
     </div>
   );
@@ -107,6 +133,29 @@ function LegacyConsoleRedirect() {
 
 function ModeRouteSync() {
   const location = useLocation();
+  useEffect(() => {
+    const segments = location.pathname.split('/').filter(Boolean);
+    const query = new URLSearchParams(location.search);
+    const section = query.get('section') ?? query.get('view') ?? segments.at(-1) ?? 'Projetos';
+    const titles: Record<string, string> = {
+      projects: uiText('components.projects.2ae76d'),
+      work: uiText('projects.open.work.9312b8'),
+      console: 'Console',
+      voice: uiText('components.voice.0d1c9a'),
+      marketplace: 'Marketplace',
+      logs: 'Logs',
+      agents: uiText('components.agents.9930c6'),
+      agencies: uiText('components.agencies.24a882'),
+      identity: uiText('components.identity.75d067'),
+      implementation: uiText('workshop.implementation.09af8e'),
+      commands: uiText('components.commands.0c3e00'),
+      tasks: uiText('projects.tasks.and.runs.1c0514'),
+      usage: uiText('components.usage.and.costs.5fc88f'),
+      settings: uiText('chat.settings.cfe85a'),
+      account: uiText('components.account.4d0751'),
+    };
+    document.title = `${titles[section] ?? section.replaceAll('-', ' ')} · Lilka`;
+  }, [location.pathname, location.search]);
   const { mode, setMode } = useAppMode();
 
   useEffect(() => {

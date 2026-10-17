@@ -1,9 +1,11 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { LilkaBootstrapOrchestrator } from '@/server/lilka/bootstrap/lilka-bootstrap.orchestrator';
-import { HookDefinitionDecisionPreludeSeed } from '@/server/lilka/hooks/outbound/migration/hook-definition-decision-prelude.seed';
-import { SyncProjectAgencyLinksSeed } from '@/server/lilka/projects/outbound/seed/sync-project-agency-links.seed';
 import { LocalBootstrapState } from '@/server/lilka/database/local-bootstrap-state.service';
+import { DeterministicHooksMigrationSeed } from '@/server/lilka/hooks/outbound/migration/deterministic-hooks-migration.seed';
+import { HookDefinitionDecisionPreludeSeed } from '@/server/lilka/hooks/outbound/migration/hook-definition-decision-prelude.seed';
 import { ProjectSystemOneSettingsSeed } from '@/server/lilka/projects/outbound/seed/project-system-one-settings.seed';
+import { SyncProjectAgencyLinksSeed } from '@/server/lilka/projects/outbound/seed/sync-project-agency-links.seed';
+import { CoreSkillsSeed } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
 
 describe('LilkaBootstrapOrchestrator', () => {
   it('repairs the project schema before orphan repair and listening', async () => {
@@ -13,8 +15,10 @@ describe('LilkaBootstrapOrchestrator', () => {
       {
         get: (token: unknown) => ({
           runBootstrap: mock(async () => {
+            if (token === CoreSkillsSeed) calls.push('core-skills');
             if (token === ProjectSystemOneSettingsSeed) calls.push('project-schema');
             if (token === HookDefinitionDecisionPreludeSeed) calls.push('hook-schema');
+            if (token === DeterministicHooksMigrationSeed) calls.push('deterministic-hooks');
             if (token === SyncProjectAgencyLinksSeed) calls.push('agency-links');
           }),
         }),
@@ -28,11 +32,11 @@ describe('LilkaBootstrapOrchestrator', () => {
 
     await orchestrator.onApplicationBootstrap();
 
-    expect(calls).toEqual(['project-schema', 'hook-schema', 'agency-links', 'orphans']);
+    expect(calls).toEqual(['project-schema', 'hook-schema', 'deterministic-hooks', 'agency-links', 'core-skills', 'orphans']);
     expect(state.isComplete()).toBe(false);
 
     await orchestrator.runDeferredBootstrap();
-    expect(calls).toEqual(['project-schema', 'hook-schema', 'agency-links', 'orphans', 'post-listen', 'runtime']);
+    expect(calls).toEqual(['project-schema', 'hook-schema', 'deterministic-hooks', 'agency-links', 'core-skills', 'orphans', 'post-listen', 'runtime']);
     expect(state.isComplete()).toBe(true);
   });
 

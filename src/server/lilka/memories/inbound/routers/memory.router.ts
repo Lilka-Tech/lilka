@@ -158,7 +158,7 @@ export class MemoryRouter {
     if (resolvePrivateMemoryPrincipal(await this.getUserSettings.execute()) !== principal) {
       throw new ConflictException('Active memory account changed during the context preview');
     }
-    return { context: renderMemoryContextBundle(context) };
+    return { context: renderMemoryContextBundle(context), warnings: context.warnings ?? [] };
   }
 
   private async runtimeTarget(input: MemoryRuntimeTargetInput) {

@@ -184,7 +184,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
       aria-label={uiText('projects.sections.of.01ac1a', { value0: categoryConfig.label })}
       data-harness-explorer
     >
-      <div style={listStyle} role="listbox" aria-label={uiText('projects.section.list.7b817a', { value0: categoryConfig.label })}>
+      <div style={listStyle} role="group" aria-label={uiText('projects.section.list.7b817a', { value0: categoryConfig.label })}>
         {sections.map((section) => (
           <SectionListItem
             key={section.id}
@@ -208,8 +208,8 @@ function SectionListItem({ section, isActive, count, onSelect }: { section: Harn
   return (
     <button
       type="button"
-      role="option"
-      aria-selected={isActive}
+      role="button"
+      aria-pressed={isActive}
       onClick={onSelect}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}

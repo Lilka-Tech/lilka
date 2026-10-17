@@ -18,12 +18,17 @@ export const CreateProviderSchema = z.object({
   billingMode: z.enum(ProviderBillingMode).optional(),
 });
 
+export const ProviderAuthFieldUpdateSchema = ProviderAuthFieldSchema.extend({
+  value: z.string().min(1).optional(),
+  preserveValueFrom: z.object({ target: z.enum(AuthFieldTarget), name: z.string().min(1) }).optional(),
+}).refine((field) => Boolean(field.value || field.preserveValueFrom), 'Supply a value or an existing field reference');
+
 export const UpdateProviderSchema = z.object({
   id: z.uuid(),
   name: z.string().trim().min(1).optional(),
   baseUrl: z.url().optional(),
   apiKey: z.string().optional(),
-  authFields: z.array(ProviderAuthFieldSchema).optional(),
+  authFields: z.array(ProviderAuthFieldUpdateSchema).optional(),
   billingMode: z.enum(ProviderBillingMode).optional(),
 });
 

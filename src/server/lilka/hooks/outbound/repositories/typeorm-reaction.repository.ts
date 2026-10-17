@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, LessThanOrEqual, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import type { ReactionDispatch, ReactionRepository } from '../../application/reactions';
 import { HookReactionDispatchEntity } from '../../domain/entities/hook-reaction-dispatch.entity';
 import { HookReactionSnapshotMigrationSeed } from '../migration/hook-reaction-snapshot-migration.seed';
@@ -32,7 +32,7 @@ export class TypeOrmReactionRepository implements ReactionRepository {
     return result.affected === 1 ? this.toDispatch(await this.rows.findOneByOrFail({ id })) : null;
   }
   async retry(id: string, errorCode: string) {
-    await this.rows.update({ id }, { status: 'retry', failureCode: errorCode, claimedAt: null, claimedBy: null });
+    await this.rows.update({ id, status: In(['pending', 'retry']) }, { status: 'retry', failureCode: errorCode, claimedAt: null, claimedBy: null });
   }
   async complete(id: string) {
     await this.rows.update({ id }, { status: 'completed', failureCode: null });
@@ -42,9 +42,23 @@ export class TypeOrmReactionRepository implements ReactionRepository {
   }
   async recoverRunning(staleBefore = new Date()) {
     await this.migration?.run();
-    const stale = await this.rows.findBy({ status: 'running', claimedAt: LessThanOrEqual(staleBefore) });
-    if (stale.length) await this.rows.update({ id: In(stale.map(({ id }) => id)) }, { status: 'retry', claimedAt: null, claimedBy: null });
-    const ready = await this.rows.findBy([{ status: 'pending' }, { status: 'retry' }]);
+    // Startup only: bulk reset stale claims without materializing the backlog.
+    // The periodic worker drains later pages; it never invokes this reset.
+    await this.rows
+      .createQueryBuilder()
+      .update()
+      .set({ status: 'retry', claimedAt: null, claimedBy: null })
+      .where('status = :status AND claimedAt <= :staleBefore', { status: 'running', staleBefore })
+      .execute();
+    return this.ready(100);
+  }
+  async ready(limit: number): Promise<string[]> {
+    await this.migration?.run();
+    const ready = await this.rows.find({
+      where: [{ status: 'pending' }, { status: 'retry' }],
+      order: { updatedAt: 'ASC', id: 'ASC' },
+      take: Math.min(100, Math.max(1, limit)),
+    });
     return ready.map(({ id }) => id);
   }
   private toDispatch(row: HookReactionDispatchEntity): ReactionDispatch {

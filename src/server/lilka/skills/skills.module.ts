@@ -125,6 +125,7 @@ import { SkillScopeUniquenessMigration } from './outbound/seed/skill-scope-uniqu
     },
   ],
   exports: [
+    QuerySkillByNameUseCase,
     SkillGroupService,
     QuerySkillsUseCase,
     QuerySkillByIdUseCase,

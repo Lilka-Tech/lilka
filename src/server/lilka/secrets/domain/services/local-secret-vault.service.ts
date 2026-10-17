@@ -8,6 +8,7 @@ import { LocalSecretCacheService, SafeStorageUnavailableError } from './local-se
 
 export type LocalSecretMeta = { id: string; name: string };
 
+/** Local credentials remain usable without a managed-cloud subscription or transport. */
 @Injectable()
 export class LocalSecretVaultService {
   constructor(

@@ -108,7 +108,7 @@ export class TaskEntity {
   agentVersions?: AgentVersionSnapshot[] | null;
 
   @Column('simple-json', { nullable: true })
-  context?: { currentPath?: string } | null;
+  context?: { currentPath?: string; originConversationId?: string; originAgentId?: string } | null;
 
   @Column('boolean', { default: false })
   useWorktree!: boolean;

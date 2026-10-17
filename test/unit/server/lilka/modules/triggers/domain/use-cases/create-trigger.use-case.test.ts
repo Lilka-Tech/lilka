@@ -22,12 +22,12 @@ describe('CreateTriggerUseCase', () => {
       { assertTargets: async () => {} } as any,
     );
     for (const name of ['', ' ', '\t\n'])
-      await expect(useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, cronExpression: '0 0 1 1 *', name })).rejects.toThrow(
+      await expect(useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, agentId: 'agent-1', cronExpression: '0 0 1 1 *', name })).rejects.toThrow(
         'Nome do trigger não pode ser vazio',
       );
     expect(writes).toEqual([]);
     expect(notifications).toEqual([]);
-    await useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, cronExpression: '0 0 1 1 *' });
+    await useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, agentId: 'agent-1', cronExpression: '0 0 1 1 *' });
     expect(writes[0].name).toBe('Cron trigger');
     expect(notifications).toEqual(writes);
   });
@@ -89,10 +89,10 @@ it('rejects an explicit collision and allocates a distinct omitted default befor
     { notifyCreated: (data: unknown) => notifications.push(data) } as any,
     { assertTargets: async () => {} } as any,
   );
-  await expect(useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, name: ' cron TRIGGER ', isActive: true })).rejects.toThrow('already exists');
+  await expect(useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, agentId: 'agent-1', cronExpression: '0 9 * * *', name: ' cron TRIGGER ', isActive: true })).rejects.toThrow('already exists');
   expect(writes).toEqual([]);
   expect(notifications).toEqual([]);
-  await useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, isActive: false });
+  await useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, agentId: 'agent-1', cronExpression: '0 9 * * *', isActive: false });
   expect(writes[0].name).toBe('Cron trigger 2');
   expect(notifications).toEqual(writes);
 });

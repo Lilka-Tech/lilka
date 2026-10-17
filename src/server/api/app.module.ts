@@ -4,7 +4,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { compactLogMethod } from '@/server/shared/helpers/compact-log-method.helper';
-import { localizeServerError } from '@/server/shared/i18n/server-messages';
 import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 import { AgencyCatalogModule } from './agency-catalog/agency-catalog.module';
 import { AppearanceModule } from './appearance/appearance.module';
@@ -17,7 +16,9 @@ import { MarketplaceModule } from './marketplace/marketplace.module';
 import { ProjectsModule } from './projects/projects.module';
 import { createApiDatabaseOptions, requireApiAuthSecrets } from './shared/api-database.config';
 import { ApiHealthController } from './shared/api-health.controller';
+import { ApiHttpExceptionMiddleware } from './shared/api-http-exception.middleware';
 import { PublicApiExceptionFilter } from './shared/public-api-exception.filter';
+import { formatPublicApiTrpcError } from './shared/public-trpc-error.formatter';
 import { SkillCatalogModule } from './skill-catalog/skill-catalog.module';
 import { TenancyModule } from './tenancy/tenancy.module';
 import { MarketplaceTrpcContext } from './users/inbound/middlewares/marketplace-trpc.context';
@@ -49,11 +50,9 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
   imports: [
     TRPCModule.forRoot({
       context: MarketplaceTrpcContext,
+      globalMiddlewares: [ApiHttpExceptionMiddleware],
       logger: trpcLogger,
-      errorFormatter({ shape }) {
-        const localized = localizeServerError(shape.message);
-        return { ...shape, message: localized.message, data: { ...shape.data, ...(localized.domainCode ? { domainCode: localized.domainCode } : {}) } };
-      },
+      errorFormatter: formatPublicApiTrpcError,
     }),
     LogModule,
     OrmModule,
@@ -71,6 +70,6 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
     MarketplaceModule,
   ],
   controllers: [ApiHealthController],
-  providers: [DatabaseReadinessService, MarketplaceTrpcContext, { provide: APP_FILTER, useClass: PublicApiExceptionFilter }],
+  providers: [ApiHttpExceptionMiddleware, DatabaseReadinessService, MarketplaceTrpcContext, { provide: APP_FILTER, useClass: PublicApiExceptionFilter }],
 })
 export class AppModule {}

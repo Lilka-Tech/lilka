@@ -3,7 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { IsNull, Not, type Repository } from 'typeorm';
 import type { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { TriggerEntity } from '../entities/trigger.entity';
+import { assertTriggerConfiguration } from '../services/trigger-configuration';
 
 export type TriggerCreateData = {
   projectId: string;
@@ -21,6 +23,7 @@ export type TriggerCreateData = {
   conversationId?: string;
   resumePrompt?: string;
   runOnce?: boolean;
+  scheduledAt?: string;
   idleDuration?: string;
   sourceAgencyId?: string;
 };
@@ -42,6 +45,7 @@ export type TriggerUpdateData = {
   conversationId?: string | null;
   resumePrompt?: string | null;
   runOnce?: boolean;
+  scheduledAt?: string | null;
   idleDuration?: string | null;
   sourceAgencyId?: string | null;
 };
@@ -61,6 +65,7 @@ const UPDATABLE_FIELDS = [
   'conversationId',
   'resumePrompt',
   'runOnce',
+  'scheduledAt',
   'idleDuration',
   'sourceAgencyId',
 ] as const satisfies ReadonlyArray<keyof Omit<TriggerUpdateData, 'id'>>;
@@ -129,20 +134,38 @@ export class TriggerRepository {
   }
 
   async update(data: TriggerUpdateData): Promise<TriggerEntity | null> {
-    this.logger.debug(`input=${JSON.stringify(data)}`);
-    const trigger = await this.repo.findOne({ where: { id: data.id as string, projectId: data.projectId } });
-    if (!trigger) return null;
+    return runSerializedRepositoryWrite(this.repo, async () => {
+      this.logger.debug(`input=${JSON.stringify(data)}`);
+      const trigger = await this.repo.findOne({ where: { id: data.id as string, projectId: data.projectId } });
+      if (!trigger) return null;
 
-    for (const field of UPDATABLE_FIELDS) {
-      const value = data[field];
-      if (value !== undefined) {
-        (trigger as unknown as Record<string, unknown>)[field] = value;
+      for (const field of UPDATABLE_FIELDS) {
+        const value = data[field];
+        if (value !== undefined) {
+          (trigger as unknown as Record<string, unknown>)[field] = value;
+        }
       }
-    }
 
-    const result = this.repo.save(trigger);
-    this.logger.debug('completed');
-    return result;
+      if (trigger.runOnce && trigger.oneShotClaimedAt && data.isActive === true)
+        throw new Error('A claimed one-shot cannot be reactivated; create a new schedule');
+      // Revalidate under the write queue: two individually valid patches must not create an invalid merged row.
+      if (!trigger.historySettingId && !(data.isActive === false && Object.keys(data).every((key) => ['id', 'projectId', 'isActive'].includes(key))))
+        assertTriggerConfiguration(trigger);
+      const result = this.repo.save(trigger);
+      this.logger.debug('completed');
+      return result;
+    });
+  }
+
+  /** Atomic at-most-once claim shared by concurrent callbacks and restarts. */
+  async claimOneShot(projectId: string, id: string): Promise<boolean> {
+    return runSerializedRepositoryWrite(this.repo, async () => {
+      const result = await this.repo.update(
+        { id, projectId, isActive: true, runOnce: true, oneShotClaimedAt: IsNull() },
+        { isActive: false, oneShotClaimedAt: new Date().toISOString() },
+      );
+      return result.affected === 1;
+    });
   }
 
   async remove(projectId: string, id: string): Promise<TriggerEntity | null> {

@@ -3,7 +3,7 @@ import { ConversationTools } from '@/server/lilka/tools/outbound/tools/lilka/con
 
 function createConversationTools(
   conversation: { id: string; projectId: string; title: string } | null,
-  options: { candidates?: any[]; messages?: any[]; readMessages?: any[] } = {},
+  options: { candidates?: any[]; messages?: any[]; readMessages?: any[]; moduleRef?: any } = {},
 ) {
   const registeredTools = new Map<string, any>();
   const builder: any = {
@@ -27,12 +27,36 @@ function createConversationTools(
     { register: mock((name: string, definition: any) => registeredTools.set(name, definition)) } as any,
     conversationRepo as any,
     messageRepo as any,
+    options.moduleRef,
   );
   tools.registerAll();
   return { registeredTools, conversationRepo, messageRepo };
 }
 
 describe('ConversationTools', () => {
+  it('sends a message to an agent-bound conversation in the active project', async () => {
+    const conversation = { id: 'conversation-1', projectId: 'project-1', title: 'Target', targetId: 'agent-1' };
+    const start = mock(async () => ({ runId: 'run-1', status: 'pending' }));
+    const moduleRef = { get: mock(() => ({ start })) };
+    const { registeredTools, conversationRepo } = createConversationTools(conversation, { moduleRef });
+
+    const result = await registeredTools.get('send_message_to_conversation').execute({
+      conversationId: conversation.id,
+      message: '  Please continue  ',
+      __activeProjectId: conversation.projectId,
+    });
+
+    expect(conversationRepo.findOne).toHaveBeenCalledWith({ where: { id: conversation.id, projectId: conversation.projectId } });
+    expect(start).toHaveBeenCalledWith({
+      conversationId: conversation.id,
+      agentId: conversation.targetId,
+      userPrompt: 'Please continue',
+      projectId: conversation.projectId,
+      lifecycleTrigger: 'manual',
+    });
+    expect(result).toMatchObject({ success: true, entity: 'conversation', action: 'message_sent', id: conversation.id });
+  });
+
   it('renames the active conversation without requiring its ID from the agent', async () => {
     const conversation = { id: 'conversation-1', projectId: 'project-1', title: 'Old title' };
     const { registeredTools, conversationRepo } = createConversationTools(conversation);

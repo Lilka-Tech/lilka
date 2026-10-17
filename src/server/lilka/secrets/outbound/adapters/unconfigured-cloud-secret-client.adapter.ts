@@ -4,7 +4,8 @@ import { CloudSecretClientPort, type ProjectLinkVerification, type UserSecretAcc
 /**
  * Default cloud client binding used when no live cloud transport is configured (e.g. offline or in
  * tests). It fails closed: link verification denies and downloads are rejected, so no secret is ever
- * cached without a real verification (SEC-13). Production wiring replaces this with a real client.
+ * cached without a real verification (SEC-13). SecretsModule currently uses this binding;
+ * a verified authenticated transport must be supplied before managed cloud secrets are available.
  */
 @Injectable()
 export class UnconfiguredCloudSecretClient extends CloudSecretClientPort {

@@ -31,6 +31,7 @@ import { QueryTriggerByIdUseCase } from './domain/use-cases/query-trigger-by-id.
 import { QueryTriggersUseCase } from './domain/use-cases/query-triggers.use-case';
 import { UpdateTriggerUseCase } from './domain/use-cases/update-trigger.use-case';
 import { TriggerRouter } from './inbound/routers/trigger.router';
+import { TriggerScheduledAtMigrationSeed } from './outbound/seed/trigger-scheduled-at-migration.seed';
 import { ConversationResumeAdapter } from './outbound/adapters/conversation-resume.adapter';
 import { TaskExecutionAdapter } from './outbound/adapters/task-execution.adapter';
 import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-runtime-registration.adapter';
@@ -46,6 +47,7 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
   ],
   providers: [
     TriggerRouter,
+    TriggerScheduledAtMigrationSeed,
     TriggerRepository,
     TriggerScopePolicyService,
     QueryTriggersUseCase,

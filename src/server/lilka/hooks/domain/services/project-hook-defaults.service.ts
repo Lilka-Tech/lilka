@@ -284,7 +284,17 @@ export class ProjectHookDefaultsService {
     const scoped = await manager.getRepository(HookDefinitionEntity).find({
       where: { ownerType: input.ownerType, ownerId: input.ownerId },
     });
-    if (scoped.some((hook) => hook.migrationSource?.kind === input.sourceKind && hook.migrationSource.id === input.sourceId)) return;
+    const existing = scoped.find((hook) => hook.migrationSource?.kind === input.sourceKind && hook.migrationSource.id === input.sourceId);
+    if (existing) {
+      if (input.sourceKind === 'lilkagent-conversation-title-v2' && existing.revision === 1) {
+        const actions = await manager.getRepository(HookActionEntity).find({ where: { hookDefinitionId: existing.id } });
+        for (const action of actions) if (action.revision === 1 && action.failurePolicy.kind === 'stop') {
+          await manager.getRepository(HookActionEntity).update(action.id, { failurePolicy: { kind: 'continue' }, revision: 2 });
+          await manager.getRepository(HookDefinitionEntity).update(existing.id, { revision: existing.revision + 1 });
+        }
+      }
+      return;
+    }
 
     const definition = await manager.getRepository(HookDefinitionEntity).save({
       ownerType: input.ownerType,
@@ -306,7 +316,7 @@ export class ProjectHookDefaultsService {
       condition: null,
       revision: 1,
       config: this.buildActionConfig(actionId, input),
-      failurePolicy: { kind: input.actionKind === 'agent' ? 'stop' : 'continue' },
+      failurePolicy: { kind: input.sourceKind === 'lilkagent-conversation-title-v2' || input.actionKind !== 'agent' ? 'continue' : 'stop' },
     } as never);
   }
 

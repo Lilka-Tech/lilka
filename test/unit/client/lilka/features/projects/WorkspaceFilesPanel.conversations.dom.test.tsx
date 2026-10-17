@@ -3,7 +3,11 @@ import { Window } from 'happy-dom';
 import { act, type ReactNode, useEffect } from 'react';
 
 // --- Heavy dependency stubs ----------------------------------------------
-mock.module('react-router-dom', () => ({ useSearchParams: () => [new URLSearchParams(), () => {}] }));
+let routeParams = new URLSearchParams();
+const updateRouteParams = mock((next: URLSearchParams) => {
+  routeParams = next;
+});
+mock.module('react-router-dom', () => ({ useSearchParams: () => [routeParams, updateRouteParams] }));
 mock.module('@/client/lilka/features/chat/sideChatTargets', () => ({ registerSideChatPanelActivator: () => {} }));
 mock.module('@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel', () => ({ ChangesPanel: () => <div>changes</div> }));
 mock.module('@/client/lilka/features/code/contexts/ProjectContext', () => ({
@@ -44,6 +48,8 @@ mock.module('@/client/lilka/service', () => ({
 
 let container: HTMLDivElement;
 beforeEach(() => {
+  routeParams = new URLSearchParams();
+  updateRouteParams.mockClear();
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -114,6 +120,28 @@ it('hosts the chat conversation list as the conversations section inside the "Si
 
     // Conversations is the default section → it is displayed (flex), not hidden.
     expect((host as HTMLElement).style.display).toBe('flex');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+it('closes the central agency inspection when leaving the agencies list', async () => {
+  routeParams = new URLSearchParams('view=agencies&agency=a1&task=t1&conversation=c1');
+  const { createRoot } = await import('react-dom/client');
+  const { WorkspaceFilesPanel } = await import('@/client/lilka/features/projects/views/WorkspaceFilesPanel');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<WorkspaceFilesPanel projectId="p1" localFolderPath="/p" showConversationsOption />));
+    expect(container.textContent).toContain('tasks');
+    const threads = container.querySelector<HTMLButtonElement>('button[aria-label="Threads"]');
+    expect(threads).not.toBeNull();
+    await act(async () => threads?.click());
+    expect(updateRouteParams).toHaveBeenCalledTimes(1);
+    expect(routeParams.has('view')).toBe(false);
+    expect(routeParams.has('agency')).toBe(false);
+    expect(routeParams.has('task')).toBe(false);
+    expect(routeParams.get('conversation')).toBe('c1');
+    expect(container.textContent).not.toContain('tasks');
   } finally {
     await act(async () => root.unmount());
   }

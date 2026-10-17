@@ -10,6 +10,7 @@ export const GuideResponseSchema = z.object({
   sourceType: GuideSourceTypeSchema,
   sourcePath: z.string().nullable(),
   managedContent: z.string().nullable(),
+  resolvedContent: z.string().nullable().optional(),
   loading: GuideLoadingSchema,
   matchers: GuideMatchersSchema,
   isPublic: z.boolean(),

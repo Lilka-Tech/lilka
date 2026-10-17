@@ -32,6 +32,7 @@ import {
   triggerTypeSectionLabel,
 } from '@/client/lilka/features/console/triggerPresentation';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
+import { RemoteAdministrationPanel } from '@/client/lilka/features/projects/harness/sections/RemoteAdministrationPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
@@ -371,7 +372,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       setFormError(uiText('console.the.trigger.name.cannot.be.empty.2cd840'));
       return;
     }
-    const payload = buildPayload(form);
+    const payload = buildPayload(form, !isCreating);
     if (!payload) {
       setFormError(requiredFieldMessage(form));
       return;
@@ -442,6 +443,7 @@ export function TriggersView({ initialTriggerId = null, embedded = false, header
       ) : null}
       {embedded && headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
 
+      {projectId ? <RemoteAdministrationPanel projectId={projectId} remoteProjectId={activeProject?.remoteId ?? null} /> : null}
       <div className="lk-triggers-split" style={splitStyle}>
         {/* ─── Left rail: trigger list ─── */}
         <aside className="lk-triggers-rail" style={railStyle} aria-label={uiText('components.trigger.list.84ef3e')}>
@@ -940,7 +942,7 @@ function formFromTrigger(trigger: TriggerResponse): TriggerFormState {
   };
 }
 
-function buildPayload(form: TriggerFormState) {
+function buildPayload(form: TriggerFormState, updating = false) {
   const name = form.name.trim();
   const agencyId = form.agencyId.trim();
   const base = { name: name || undefined, type: form.type, agencyId: agencyId || undefined, isActive: form.isActive };
@@ -955,7 +957,7 @@ function buildPayload(form: TriggerFormState) {
       folderPath,
       watchForAdditions: form.watchMode === 'folder-add-edit',
       watchForModifications: true,
-      filePattern: form.filePattern.trim() || undefined,
+      filePattern: form.filePattern.trim() || (updating ? null : undefined),
       cronExpression: null,
       timezone: null,
     };
@@ -973,7 +975,7 @@ function buildPayload(form: TriggerFormState) {
       watchForModifications: false,
       filePattern: null,
       cronExpression,
-      timezone: form.timezone.trim() || null,
+      timezone: form.timezone.trim() || (updating ? null : undefined),
     };
   }
 

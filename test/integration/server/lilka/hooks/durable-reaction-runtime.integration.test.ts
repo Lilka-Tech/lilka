@@ -23,6 +23,9 @@ describe('persisted Hook reaction worker', () => {
       await repository.createUnique({ id: pendingId, hookExecutionId: randomUUID(), actionId: randomUUID() });
       expect(dispatch.status).toBe('pending');
       expect((await repository.claim(id))?.status).toBe('running');
+      await repository.retry(id, 'LATE_PUBLISH_FAILURE');
+      expect((await db.getRepository(HookReactionDispatchEntity).findOneByOrFail({ id })).status).toBe('running');
+      expect(await repository.ready(1)).toEqual([pendingId]);
       await db.destroy();
 
       db = await connect();
@@ -53,4 +56,59 @@ describe('persisted Hook reaction worker', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+});
+
+it('bounds startup and later pages to 100 without resetting a live periodic claim', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'hook-reaction-bounded-'));
+  const db = await new DataSource({
+    type: 'sqlite',
+    database: join(directory, 'lilka.sqlite'),
+    synchronize: true,
+    entities: [HookReactionDispatchEntity],
+  }).initialize();
+  try {
+    const repository = new TypeOrmReactionRepository(db.getRepository(HookReactionDispatchEntity));
+    const ids: string[] = [];
+    for (let i = 0; i < 205; i++) {
+      const id = randomUUID();
+      ids.push(id);
+      await repository.createUnique({ id, hookExecutionId: randomUUID(), actionId: randomUUID() });
+    }
+    const previouslyRunning = ids[0]!;
+    await repository.claim(previouslyRunning);
+    const published: string[] = [];
+    const effects = new Set<string>();
+    const dispatcher = new HookReactionDispatcher(
+      repository,
+      {
+        publish: async (id) => {
+          published.push(id);
+        },
+      },
+      {
+        execute: async (dispatch) => {
+          expect(effects.has(dispatch.id)).toBe(false);
+          effects.add(dispatch.id);
+        },
+      },
+    );
+    expect(await dispatcher.recover()).toBe(100);
+    expect(published).toHaveLength(100);
+    const live = published[0]!;
+    await repository.claim(live);
+    const first = published.splice(0);
+    for (const id of first.filter((id) => id !== live)) await dispatcher.work(id);
+    expect(await dispatcher.maintain()).toBe(100);
+    expect(published).not.toContain(live);
+    for (const id of published.splice(0)) await dispatcher.work(id);
+    expect(await dispatcher.maintain()).toBe(5);
+    for (const id of published.splice(0)) await dispatcher.work(id);
+    expect(effects.size).toBe(204);
+    expect(await repository.ready(100)).toEqual([]);
+    expect((await db.getRepository(HookReactionDispatchEntity).findOneByOrFail({ id: live })).status).toBe('running');
+    expect((await db.getRepository(HookReactionDispatchEntity).findOneByOrFail({ id: previouslyRunning })).attempt).toBeGreaterThanOrEqual(1);
+  } finally {
+    await db.destroy();
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

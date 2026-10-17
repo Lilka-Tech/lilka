@@ -43,3 +43,54 @@ describe('explicit memory hook retrieval', () => {
     expect(instructions).not.toContain('Do not inject');
   });
 });
+
+it('preserves retrieval budget warnings when every 25KB document is omitted', async () => {
+  const { selectEngineMemories } = await import('@/server/lilka/memories/domain/services/memory-engine-record-selection');
+  const selected = selectEngineMemories(
+    { retrieval: { maxResults: 10, maxCharacters: 24000 } } as any,
+    [
+      {
+        id: 'large',
+        path: 'facts/large.md',
+        title: 'Large',
+        body: 'x'.repeat(25000),
+        deleted: false,
+        metadata: { validity: 'current', claims: [{ basis: 'observation', sourceIds: ['source'] }] },
+      },
+    ] as any,
+  );
+  const service = new MemoryContextService(
+    { readInjection: async () => true } as any,
+    { findOneBy: async () => ({ id: 'project' }) } as any,
+    { execute: async () => ({ id: 'user' }) } as any,
+    { migrate: async () => ({ conflicts: 0 }) } as any,
+    undefined,
+    { retrieve: async () => selected } as any,
+  );
+  const result = await service.build({ projectId: 'project', retrieval: true });
+  expect(result.projectMemory).toBeUndefined();
+  expect(result.warnings?.[0]).toMatchObject({ code: 'budget-exceeded', omitted: 1, budget: 24000, recovery: 'memory_read' });
+  const { renderMemoryContextBundle } = await import('@/server/lilka/memories/domain/services/memory-context.types');
+  expect(renderMemoryContextBundle(result)).toBe('');
+});
+
+it('omits project retrieval as well as private memory if the account changes during I/O', async () => {
+  let account = 'user';
+  const service = new MemoryContextService(
+    { readInjection: async () => true } as any,
+    { findOneBy: async () => ({ id: 'project' }) } as any,
+    { execute: async () => ({ id: account }) } as any,
+    { migrate: async () => ({ conflicts: 0 }) } as any,
+    undefined,
+    {
+      retrieve: async () => {
+        account = 'other';
+        return { records: [{ id: 'secret', path: 'secret.md', body: 'private evidence' }], omitted: 0, budget: 24000 };
+      },
+    } as any,
+  );
+  const result = await service.build({ userProfileId: 'user', projectId: 'project', retrieval: true });
+  expect(result.projectMemory).toBeUndefined();
+  expect(result.userMemory).toBeUndefined();
+  expect(result.warnings?.every((warning) => warning.code === 'account-changed')).toBe(true);
+});

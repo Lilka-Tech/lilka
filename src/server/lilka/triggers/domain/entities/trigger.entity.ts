@@ -38,7 +38,7 @@ export class TriggerEntity {
   watchForModifications!: boolean;
 
   @Column({ nullable: true })
-  filePattern!: string;
+  filePattern!: string | null;
 
   @Column({ nullable: true })
   cronExpression!: string | null;
@@ -51,6 +51,14 @@ export class TriggerEntity {
 
   @Column({ type: 'text', nullable: true })
   resumePrompt!: string | null;
+
+  /** Absolute one-shot instant; null retains legacy recurring cron behavior. */
+  @Column({ type: 'varchar', nullable: true })
+  scheduledAt!: string | null;
+
+  /** Claim records an attempt, not successful execution. */
+  @Column({ type: 'varchar', nullable: true })
+  oneShotClaimedAt!: string | null;
 
   @Column({ default: false })
   runOnce!: boolean;

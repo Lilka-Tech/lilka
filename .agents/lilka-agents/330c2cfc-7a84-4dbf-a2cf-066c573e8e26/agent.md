@@ -125,6 +125,7 @@ Selecione com precisão para atender o que o usuário pede, explore possibilidad
   "toolUseMode": "progressive",
   "toolExecutionMode": "sync",
   "injectSkillMarkdown": true,
+  "generativeUiEnabled": true,
   "injectKnowledgeContext": true,
   "injectProjectMemory": true,
   "injectUserMemory": true,

@@ -42,15 +42,9 @@ const gridStyle: CSSProperties = {
   padding: 0,
 };
 
-// Translucent glass so the decorative background (aurora) shows through the card,
-// blurred and darkened. Hardcoded rgba (not a theme token) so the frosted look is
-// deterministic regardless of the active theme's token resolution. Border, hover,
-// and focus are handled by the `.lk-project-card` CSS rules (so a stuck JS hover
-// state can never leave a border behind).
+// Opaque themed surfaces keep cards readable over every decorative background.
 const itemStyle: CSSProperties = {
-  background: 'rgba(22, 22, 27, 0.62)',
-  WebkitBackdropFilter: 'blur(18px) saturate(1.2)',
-  backdropFilter: 'blur(18px) saturate(1.2)',
+  background: 'var(--lk-panel-solid)',
   width: '100%',
   minHeight: 136,
   display: 'flex',
@@ -200,14 +194,7 @@ function ProjectCard({
 }) {
   return (
     <li style={{ position: 'relative' }}>
-      <button
-        type="button"
-        className="lk-project-card"
-        style={itemStyle}
-        onClick={onOpen}
-        onMouseEnter={onPrefetch}
-        onFocus={onPrefetch}
-      >
+      <button type="button" className="lk-project-card" style={itemStyle} onClick={onOpen} onMouseEnter={onPrefetch} onFocus={onPrefetch}>
         <span style={{ minWidth: 0, width: '100%', paddingRight: 26 }}>
           <span
             style={{

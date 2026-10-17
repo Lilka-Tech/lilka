@@ -120,28 +120,27 @@ it('defaults to the free plan with no capabilities when data is absent', async (
   }
 });
 
-it('derives isPaid from a non-free plan', async () => {
+it('reports the known plan without granting missing effective capabilities', async () => {
   entitlementsData = { plan: 'pro', capabilities: [] };
   const { browser, root } = await renderHook();
   try {
     expect(hook().plan).toBe('pro');
     expect(hook().isPaid).toBe(true);
-    // Paid plans unlock the gated capabilities regardless of the capability list.
-    expect(hook().canUseWebhooks).toBe(true);
-    expect(hook().canRunInCloud).toBe(true);
+    expect(hook().canUseWebhooks).toBe(false);
+    expect(hook().canRunInCloud).toBe(false);
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();
   }
 });
 
-it('derives capability flags on a free plan from the capabilities list', async () => {
+it('does not grant legacy paid capabilities to Free', async () => {
   entitlementsData = { plan: 'free', capabilities: ['webhooks'] };
   const { browser, root } = await renderHook();
   try {
     expect(hook().isPaid).toBe(false);
-    expect(hook().capabilities).toEqual(['webhooks']);
-    expect(hook().canUseWebhooks).toBe(true);
+    expect(hook().capabilities).toEqual([]);
+    expect(hook().canUseWebhooks).toBe(false);
     // cloud_runs / cloud_agencies were not granted.
     expect(hook().canRunInCloud).toBe(false);
   } finally {
@@ -150,11 +149,11 @@ it('derives capability flags on a free plan from the capabilities list', async (
   }
 });
 
-it('grants canRunInCloud when either cloud capability is present on a free plan', async () => {
+it('does not honor the obsolete cloud_agencies grant on Free', async () => {
   entitlementsData = { plan: 'free', capabilities: ['cloud_agencies'] };
   const { browser, root } = await renderHook();
   try {
-    expect(hook().canRunInCloud).toBe(true);
+    expect(hook().canRunInCloud).toBe(false);
     expect(hook().canUseWebhooks).toBe(false);
   } finally {
     await act(async () => root.unmount());
@@ -237,6 +236,42 @@ it('refresh() triggers a refetch of the entitlement query', async () => {
       hook().refresh();
     });
     expect(refetchCalls).toBe(1);
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it.each([
+  { plan: 'plus', capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'], cloud: true, pro: false },
+  { plan: 'pro', capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'], cloud: true, pro: true },
+  { plan: 'team', capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'], cloud: false, pro: false },
+  { plan: 'pro', capabilities: [], cloud: false, pro: false },
+])('uses canonical and effective capabilities for $plan', async ({ plan, capabilities, cloud, pro }) => {
+  entitlementsData = { plan, capabilities };
+  const { browser, root } = await renderHook();
+  try {
+    expect(hook().canRunInCloud).toBe(cloud);
+    expect(hook().canUseWebhooks).toBe(pro);
+    expect(hook().canManageSecrets).toBe(pro);
+    expect(hook().canShareSecrets).toBe(pro);
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+it.each(['loading', 'error', 'signed-out'])('does not reuse cached Pro grants while %s', async (state) => {
+  entitlementsData = { plan: 'pro', capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'] };
+  entitlementsIsLoading = state === 'loading';
+  entitlementsIsError = state === 'error';
+  isAuthenticated = state !== 'signed-out';
+  const { browser, root } = await renderHook();
+  try {
+    expect(hook().capabilities).toEqual([]);
+    expect(hook().canRunInCloud).toBe(false);
+    expect(hook().canUseWebhooks).toBe(false);
+    expect(hook().canManageSecrets).toBe(false);
+    expect(hook().canShareSecrets).toBe(false);
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();

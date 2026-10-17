@@ -1,4 +1,5 @@
-import { type CSSProperties, useMemo, useRef } from 'react';
+import { type CSSProperties, useMemo, useRef, useState } from 'react';
+import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import type { TaskExecutionMessageLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AgentActivityTimeline, mergeTraceDetails } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskActivityTimeline';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -98,6 +99,7 @@ export function ConversationActivity({ projectId, conversationId, messages = [],
               : uiText('conversation-debugger.no.detailed.activity.was.recorded.in.this.conversation.151b69')}
           </div>
         )}
+        {mergedEvents.some((event) => isAuxiliaryTitleFailure(event)) && <AuxiliaryTitleRecovery conversationId={conversationId} />}
         {!isLoading && mergedEvents.length > 0 && (
           <AgentActivityTimeline
             presentationKey={`${projectId}:${conversationId}:activity`}
@@ -135,3 +137,38 @@ const bodyStyle: CSSProperties = {
 };
 const stateStyle: CSSProperties = { padding: 0, color: 'var(--lk-fg-2)', fontSize: 13 };
 const errorStyle: CSSProperties = { ...stateStyle, color: 'var(--lk-err)' };
+
+export function isAuxiliaryTitleFailure(event: { type?: string; payload?: unknown }): boolean {
+  if (event.type !== 'hook.action.failed' || !event.payload || typeof event.payload !== 'object') return false;
+  const metadata = (event.payload as { metadata?: { auxiliaryKind?: string } }).metadata;
+  return metadata?.auxiliaryKind === 'conversation-title';
+}
+
+export function AuxiliaryTitleRecovery({ conversationId }: { conversationId: string }) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const utils = trpc.useUtils();
+  const update = trpc.conversationRouter.updateConversation.useMutation({
+    onSuccess: () => {
+      setEditing(false);
+      setSaved(true);
+      void utils.conversationRouter.invalidate();
+    },
+  });
+  return (
+    <div role="status" style={stateStyle}>
+      <p>{uiText(saved ? 'hooks.title.recovered' : 'hooks.title.auxiliaryFailure')}</p>
+      <button type="button" onClick={() => setEditing(true)}>
+        {uiText('hooks.title.edit')}
+      </button>
+      <RenameDialog
+        isOpen={editing}
+        initialValue=""
+        isPending={update.isPending}
+        errorMessage={update.error?.message}
+        onCancel={() => setEditing(false)}
+        onConfirm={(title) => update.mutate({ id: conversationId, title })}
+      />
+    </div>
+  );
+}

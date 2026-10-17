@@ -58,6 +58,7 @@ const CronCreateSchema = z.object({
   conversationId: z.uuid().optional(),
   resumePrompt: z.string().optional(),
   runOnce: z.boolean().default(false),
+  scheduledAt: z.iso.datetime().optional(),
   isActive: z.boolean().default(true),
 });
 
@@ -124,6 +125,7 @@ export const UpdateTriggerSchema = z
     conversationId: z.uuid().nullable().optional(),
     resumePrompt: z.string().nullable().optional(),
     runOnce: z.boolean().optional(),
+    scheduledAt: z.iso.datetime().nullable().optional(),
     idleDuration: z
       .string()
       .regex(/^\d+[mhd]$/, { message: 'Duration must match format like 30m, 2h, or 1d' })
@@ -186,6 +188,8 @@ export const TriggerResponseSchema = z.object({
   conversationId: z.string().nullable().optional(),
   resumePrompt: z.string().nullable().optional(),
   runOnce: z.boolean(),
+  scheduledAt: z.string().nullable(),
+  oneShotClaimedAt: z.string().nullable(),
   idleDuration: z.string().nullable().optional(),
   sourceAgencyId: z.string().nullable().optional(),
 });
@@ -217,6 +221,8 @@ export function toTriggerResponse(entity: TriggerEntity): TriggerResponse {
     conversationId: entity.conversationId ?? null,
     resumePrompt: entity.resumePrompt ?? null,
     runOnce: entity.runOnce,
+    scheduledAt: entity.scheduledAt ?? null,
+    oneShotClaimedAt: entity.oneShotClaimedAt ?? null,
     idleDuration: entity.idleDuration ?? null,
     sourceAgencyId: entity.sourceAgencyId ?? null,
   };

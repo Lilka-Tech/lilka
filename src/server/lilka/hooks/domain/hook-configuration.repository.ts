@@ -54,19 +54,25 @@ export class HookConfigurationRepository {
   }
 
   listForOwner(ownerType: HookDefinitionEntity['ownerType'], ownerId: string) {
-    return this.dataSource.getRepository(HookDefinitionEntity).find({
-      where: { ownerType, ownerId },
-      relations: { actions: true },
-      order: {
-        order: 'ASC',
-        id: 'ASC',
-        actions: { order: 'ASC', id: 'ASC' },
-      },
-    });
+    return this.dataSource
+      .getRepository(HookDefinitionEntity)
+      .find({
+        where: { ownerType, ownerId },
+        relations: { actions: true },
+        order: {
+          order: 'ASC',
+          id: 'ASC',
+          actions: { order: 'ASC', id: 'ASC' },
+        },
+      })
+      .then((definitions) => definitions.map(canonicalDefinition));
   }
 
   findDefinition(id: string) {
-    return this.dataSource.getRepository(HookDefinitionEntity).findOne({ where: { id }, relations: { actions: true } });
+    return this.dataSource
+      .getRepository(HookDefinitionEntity)
+      .findOne({ where: { id }, relations: { actions: true } })
+      .then((definition) => (definition ? canonicalDefinition(definition) : null));
   }
 
   replaceDefinition(
@@ -147,4 +153,19 @@ export class HookConfigurationRepository {
     );
     return result.affected === 1 ? this.dataSource.getRepository(HookReactionDispatchEntity).findOneByOrFail({ id }) : null;
   }
+}
+
+/** Entity metadata controls execution; expose that same metadata inside the editable config. */
+function canonicalDefinition(definition: HookDefinitionEntity): HookDefinitionEntity {
+  for (const action of definition.actions ?? []) {
+    action.config = {
+      ...action.config,
+      id: action.id,
+      kind: action.kind,
+      enabled: action.enabled,
+      order: action.order,
+      condition: action.condition ?? null,
+    } as typeof action.config;
+  }
+  return definition;
 }

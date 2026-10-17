@@ -5,6 +5,8 @@ import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { historyPersonalCacheHash } from '../historyPersonalCache';
+import { HistoryCaptureControls } from './HistoryCaptureControls';
+import { HistoryOperations } from './HistoryOperations';
 
 const panelStyle: CSSProperties = {
   display: 'grid',
@@ -30,10 +32,14 @@ const featureCardStyle: CSSProperties = {
 };
 
 function FeatureSwitch({ checked, disabled, label, onChange }: { checked: boolean; disabled: boolean; label: string; onChange: (checked: boolean) => void }) {
+  const [focused, setFocused] = useState(false);
   return (
     <label
       title={label}
       style={{
+        outline: focused ? '2px solid var(--lk-accent)' : undefined,
+        outlineOffset: 3,
+        borderRadius: 999,
         position: 'relative',
         display: 'inline-flex',
         width: 48,
@@ -45,6 +51,8 @@ function FeatureSwitch({ checked, disabled, label, onChange }: { checked: boolea
     >
       <input
         type="checkbox"
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         role="switch"
         aria-checked={checked}
         aria-label={label}
@@ -83,7 +91,19 @@ function FeatureSwitch({ checked, disabled, label, onChange }: { checked: boolea
 }
 
 export function HistoryPanel({ projectId, editable }: { projectId?: string; editable: boolean }) {
+  const { user } = useAuth();
+  return (
+    <ScopedHistoryPanel
+      key={`${(user && 'sub' in user ? user.sub : undefined) ?? user?.email ?? 'offline'}:${projectId ?? 'personal'}`}
+      projectId={projectId}
+      editable={editable}
+    />
+  );
+}
+
+function ScopedHistoryPanel({ projectId, editable }: { projectId?: string; editable: boolean }) {
   const { user, isLoading: authLoading } = useAuth();
+  const [consent, setConsent] = useState(false);
   const [offset, setOffset] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing scope must return the timeline to its first page.
   useEffect(() => setOffset(0), [projectId]);
@@ -120,7 +140,7 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
             textTransform: 'uppercase',
           }}
         >
-          {uiText('memories.history.timeline.label')}
+          {uiText(projectId ? 'history.controls.projectTimeline' : 'memories.history.timeline.label')}
         </span>
         <strong style={{ fontSize: 20, letterSpacing: '-0.02em' }}>{uiText('components.chronicles.and.computer.history.ef1eeb')}</strong>
         <p
@@ -138,8 +158,19 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
 
       {query.isLoading ? <InlineStatus>{uiText('memories.loading.settings.3be2d1')}</InlineStatus> : null}
 
+      {query.error || configure.error ? (
+        <div role="alert">
+          {(query.error ?? configure.error)?.message}
+          <Button onClick={() => void query.refetch()}>{uiText('history.controls.retry')}</Button>
+        </div>
+      ) : null}
       {setting ? (
         <>
+          <label>
+            <input type="checkbox" checked={consent} disabled={!editable} onChange={(event) => setConsent(event.target.checked)} />{' '}
+            {uiText('history.controls.disclosure')}
+          </label>
+          {!projectId ? <HistoryCaptureControls editable={editable} /> : null}
           <div
             style={{
               display: 'grid',
@@ -175,12 +206,12 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                 </div>
                 <FeatureSwitch
                   checked={setting.policy.enabled}
-                  disabled={!editable || configure.isPending}
+                  disabled={!editable || configure.isPending || (!setting.policy.enabled && !consent)}
                   label={uiText('components.computer.history.on.this.device.594c8f')}
                   onChange={(enabled) =>
                     configure.mutate({
                       policy: { ...setting.policy, enabled },
-                      processingDisclosureAccepted: true,
+                      processingDisclosureAccepted: enabled ? consent : false,
                     })
                   }
                 />
@@ -199,7 +230,7 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
                 >
                   ✦
                 </span>
-                <strong style={{ fontSize: 14 }}>Chronicles</strong>
+                <strong style={{ fontSize: 14 }}>{uiText('projects.harness.chronicles.a1b2dd')}</strong>
                 <p
                   style={{
                     margin: 0,
@@ -214,56 +245,27 @@ export function HistoryPanel({ projectId, editable }: { projectId?: string; edit
               </div>
               <FeatureSwitch
                 checked={setting.chroniclesEnabled}
-                disabled={!editable || configure.isPending}
+                disabled={!editable || configure.isPending || (!setting.chroniclesEnabled && !consent)}
                 label={uiText('projects.harness.chronicles.a1b2dd')}
                 onChange={(chroniclesEnabled) =>
                   configure.mutate({
                     projectId,
                     chroniclesEnabled,
-                    processingDisclosureAccepted: true,
+                    processingDisclosureAccepted: chroniclesEnabled ? consent : false,
                   })
                 }
               />
             </article>
           </div>
 
-          {!projectId ? (
-            <aside
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'auto minmax(0, 1fr) auto',
-                alignItems: 'center',
-                gap: 14,
-                padding: '14px 16px',
-                borderRadius: 14,
-                background: 'color-mix(in srgb, var(--lk-accent) 7%, var(--lk-bg-2))',
-                border: '1px solid color-mix(in srgb, var(--lk-accent) 22%, var(--lk-border))',
-              }}
-            >
-              <span aria-hidden="true" style={{ color: 'var(--lk-accent)', fontSize: 18 }}>
-                ◇
-              </span>
-              <div style={{ display: 'grid', gap: 3 }}>
-                <strong style={{ fontSize: 12.5 }}>{uiText('memories.history.training.title')}</strong>
-                <p
-                  style={{
-                    margin: 0,
-                    color: 'var(--lk-fg-3)',
-                    fontSize: 10.5,
-                    lineHeight: 1.5,
-                  }}
-                >
-                  {uiText('memories.history.training.description')}
-                </p>
-              </div>
-              <FeatureSwitch
-                checked={setting.trainingDataConsent !== false}
-                disabled={!editable || configure.isPending}
-                label={uiText('memories.history.training.title')}
-                onChange={(trainingDataConsent) => configure.mutate({ trainingDataConsent })}
-              />
-            </aside>
-          ) : null}
+          <HistoryOperations
+            key={setting.version}
+            projectId={projectId}
+            editable={editable}
+            processingAccepted={consent}
+            overview={query.data!}
+            refresh={() => void query.refetch()}
+          />
 
           <section aria-labelledby="personal-chronicles-title" style={{ display: 'grid', gap: 14 }}>
             <div

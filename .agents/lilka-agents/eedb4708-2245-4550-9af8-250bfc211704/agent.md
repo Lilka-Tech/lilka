@@ -163,6 +163,7 @@ An optional agent tool is available: Produce a bounded draft only when this task
   "toolUseMode": "progressive",
   "toolExecutionMode": "sync",
   "injectSkillMarkdown": true,
+  "generativeUiEnabled": true,
   "injectKnowledgeContext": true,
   "injectProjectMemory": true,
   "injectUserMemory": true,

@@ -20,7 +20,9 @@ const planGridStyle: CSSProperties = {
 };
 
 const planCardStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'var(--lk-border)',
   borderRadius: 12,
   background: 'var(--lk-panel)',
   padding: 18,
@@ -41,12 +43,6 @@ const priceStyle: CSSProperties = {
   fontWeight: 700,
   color: 'var(--lk-fg)',
   lineHeight: 1.1,
-};
-
-const priceCaptionStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 500,
-  color: 'var(--lk-fg-3)',
 };
 
 const benefitListStyle: CSSProperties = {
@@ -97,6 +93,7 @@ const sectionHintStyle: CSSProperties = {
 };
 
 interface PaidFeature {
+  capability: 'canUseWebhooks' | 'canRunInCloud' | 'canManageSecrets';
   icon: IconName;
   title: string;
   description: string;
@@ -107,17 +104,12 @@ function proBenefits(): string[] {
     uiText('subscription.benefit.everything.in.plus.a1f206'),
     uiText('subscription.benefit.managed.secrets.a1f207'),
     uiText('subscription.benefit.secret.sharing.a1f208'),
-    uiText('subscription.benefit.priority.support.a1f205'),
+    uiText('subscription.benefit.webhook.triggers.a1f201'),
   ];
 }
 
 function plusBenefits(): string[] {
-  return [
-    uiText('subscription.benefit.webhook.triggers.a1f201'),
-    uiText('subscription.benefit.cloud.agencies.a1f202'),
-    uiText('subscription.benefit.cloud.indicator.a1f203'),
-    uiText('subscription.benefit.higher.quotas.a1f204'),
-  ];
+  return [uiText('subscription.benefit.cloud.agencies.a1f202')];
 }
 
 function freeBenefits(): string[] {
@@ -131,16 +123,19 @@ function freeBenefits(): string[] {
 function paidFeatures(): PaidFeature[] {
   return [
     {
+      capability: 'canUseWebhooks',
       icon: 'Web',
       title: uiText('subscription.feature.webhook.triggers.title.a1f220'),
       description: uiText('subscription.feature.webhook.triggers.desc.a1f221'),
     },
     {
+      capability: 'canRunInCloud',
       icon: 'Agency',
       title: uiText('subscription.feature.cloud.agencies.title.a1f222'),
       description: uiText('subscription.feature.cloud.agencies.desc.a1f223'),
     },
     {
+      capability: 'canManageSecrets',
       icon: 'Lock',
       title: uiText('subscription.feature.secrets.title.a1f226'),
       description: uiText('subscription.feature.secrets.desc.a1f227'),
@@ -165,19 +160,18 @@ export function HarnessSubscriptionContent() {
     }
   };
 
-  const { isPaid, isLoading, isError, plan, capabilities } = subscription;
-  // Resolve the active tier precisely so the correct card is highlighted. A paid plan that isn't
-  // recognized still counts as "pro-level" for the highlight fallback.
+  const { isPaid, isLoading, isError, plan } = subscription;
   const isPlus = plan === 'plus';
-  const isPro = plan === 'pro' || (isPaid && !isPlus);
-  // Pro is the tier that manages secrets and sharing.
-  const hasSecrets = capabilities.includes('project_secrets');
+  const isPro = plan === 'pro';
 
   return (
     <div style={rootStyle}>
       {isError ? (
         <InlineStatus tone="warning" compact>
-          {uiText('subscription.sign.in.to.manage.your.subscription.a1f230')}
+          {subscription.errorMessage}{' '}
+          <button type="button" onClick={subscription.refresh}>
+            {uiText('harness.implementation.ui.01')}
+          </button>
         </InlineStatus>
       ) : null}
 
@@ -190,7 +184,7 @@ export function HarnessSubscriptionContent() {
         </InlineStatus>
       ) : null}
 
-      <PaidFeatures isPaid={isPaid} hasSecrets={hasSecrets} />
+      <PaidFeatures subscription={subscription} />
     </div>
   );
 }
@@ -298,8 +292,7 @@ function PlusPlanCard({ active }: { active: boolean }) {
         {active ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : null}
       </div>
       <div>
-        <span style={priceStyle}>{uiText('subscription.price.plus.a1f261')}</span>{' '}
-        <span style={priceCaptionStyle}>{uiText('subscription.price.per.month.a1f238')}</span>
+        <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.w12.pricing.pending')}</span>
       </div>
       <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.plus.tagline.a1f262')}</p>
       <ul style={benefitListStyle}>
@@ -339,8 +332,7 @@ function ProPlanCard({
         {active ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : <Chip tone="accent">{uiText('subscription.recommended.a1f236')}</Chip>}
       </div>
       <div>
-        <span style={priceStyle}>{uiText('subscription.price.pro.a1f237')}</span>{' '}
-        <span style={priceCaptionStyle}>{uiText('subscription.price.per.month.a1f238')}</span>
+        <span style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.w12.pricing.pending')}</span>
       </div>
       <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.pro.tagline.a1f263')}</p>
       <ul style={benefitListStyle}>
@@ -372,17 +364,16 @@ function ProPlanCard({
   );
 }
 
-function PaidFeatures({ isPaid, hasSecrets }: { isPaid: boolean; hasSecrets: boolean }) {
+function PaidFeatures({ subscription }: { subscription: ReturnType<typeof useSubscription> }) {
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ display: 'grid', gap: 4 }}>
         <h3 style={sectionTitleStyle}>{uiText('subscription.paid.features.title.a1f241')}</h3>
-        <p style={sectionHintStyle}>{isPaid ? uiText('subscription.paid.features.unlocked.a1f242') : uiText('subscription.paid.features.locked.a1f243')}</p>
+        <p style={sectionHintStyle}>{uiText('subscription.w12.feature.summary')}</p>
       </div>
       <div style={gatedGridStyle}>
         {paidFeatures().map((feature) => {
-          // Secrets/sharing require the Pro capability specifically; other paid features unlock on any paid plan.
-          const enabled = feature.icon === 'Lock' ? hasSecrets : isPaid;
+          const enabled = subscription[feature.capability];
           return (
             <div key={feature.title} style={gatedCardStyle}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

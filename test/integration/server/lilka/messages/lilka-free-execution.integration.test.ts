@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentContract } from '@/server/lilka/messages/domain/contracts/agent.contract';
@@ -10,12 +13,19 @@ import { createTestApp, modules } from '../setup';
 
 let app: any;
 let db: DataSource;
+let dataDirectory: string;
+const previousDataDirectory = process.env.LILKA_DATA_DIR;
 beforeAll(async () => {
+  dataDirectory = await mkdtemp(join(tmpdir(), 'lilka-free-integration-'));
+  process.env.LILKA_DATA_DIR = dataDirectory;
   ({ app } = await createTestApp([modules.messages, modules.providers]));
   db = app.get(DataSource);
 }, 60_000);
 afterAll(async () => {
   await app?.close();
+  if (previousDataDirectory === undefined) delete process.env.LILKA_DATA_DIR;
+  else process.env.LILKA_DATA_DIR = previousDataDirectory;
+  if (dataDirectory) await rm(dataDirectory, { recursive: true, force: true });
 });
 
 it('boots the production message module and resolves a persisted Lilka Free agent without changing its catalog configuration', async () => {

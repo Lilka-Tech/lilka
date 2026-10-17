@@ -132,8 +132,11 @@ export class CreateTaskUseCase {
 
   private async enrichCreatePayload(data: CreateTaskInput): Promise<CreateTaskInput> {
     const next: CreateTaskInput = { ...data };
+    if (data.conversationId) next.context = { ...(next.context ?? {}), originConversationId: data.conversationId };
     const parentTaskId = data.spawnedByTaskId ?? data.dependsOnTaskId;
     const parentTask = parentTaskId ? await this.taskRepository.findById(parentTaskId) : null;
+    if (!next.context?.originConversationId && parentTask?.context?.originConversationId) next.context = { ...(next.context ?? {}), originConversationId: parentTask.context.originConversationId };
+    if (!next.context?.originAgentId && parentTask?.context?.originAgentId) next.context = { ...(next.context ?? {}), originAgentId: parentTask.context.originAgentId };
     if (!next.projectId && parentTask?.projectId) next.projectId = parentTask.projectId;
     if (!next.workspaceSelection && parentTask?.workspaceSelection) next.workspaceSelection = parentTask.workspaceSelection;
     if (!next.workspaceSelection && next.projectId && !next.workspace && !next.newWorktreeBaseBranches)

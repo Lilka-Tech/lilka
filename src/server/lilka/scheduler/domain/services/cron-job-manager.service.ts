@@ -45,7 +45,7 @@ export class CronJobManagerService extends CronJobRegistryContract implements On
   }
 
   private startJob(config: CronJobConfig): void {
-    const started = this.schedule.schedule(config.subscriberId, { cronExpression: config.cronExpression, timezone: config.timezone }, () =>
+    const started = this.schedule.schedule(config.subscriberId, { cronExpression: config.cronExpression, timezone: config.timezone, scheduledAt: config.scheduledAt }, () =>
       this.onTick(config),
     );
 

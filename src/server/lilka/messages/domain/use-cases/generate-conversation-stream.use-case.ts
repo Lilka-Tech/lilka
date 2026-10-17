@@ -1,3 +1,4 @@
+import { explicitSkillDelivery } from '../services/capability-context';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -125,11 +126,14 @@ export class GenerateConversationStreamUseCase {
 
   async *execute(input: StartConversationGenerationInput): AsyncGenerator<MessageStreamChunk, string, unknown> {
     let agent = await this.agentService.queryAgentById(input.agentId);
-    if (input.compressionSourceAgentId) {
+    const inheritedEngineAgentId = input.hookEngineSourceAgentId ?? input.compressionSourceAgentId;
+    if (inheritedEngineAgentId) {
       if (input.lifecycleTrigger !== 'child' || !input.hookActionPath?.length)
-        throw new BadRequestException('Compression engine inheritance requires a delegated Hook');
-      const source = await this.agentService.queryAgentById(input.compressionSourceAgentId);
+        throw new BadRequestException('Engine inheritance requires a delegated Hook');
+      const source = await this.agentService.queryAgentById(inheritedEngineAgentId);
       assertAgentProjectScope(source, input.projectId);
+      const parent = input.parentConversationId ? await this.conversationService.queryById(input.parentConversationId) : null;
+      if (parent && (parent.projectId ?? null) !== (input.projectId ?? null)) throw new BadRequestException('Hook engine source conversation belongs to another project');
       agent = {
         ...agent,
         model: source.model,
@@ -140,7 +144,7 @@ export class GenerateConversationStreamUseCase {
         executionSequence: source.executionSequence,
         resolvedExecutionSequence: source.resolvedExecutionSequence,
         lilkaFreeRouting: source.lilkaFreeRouting,
-        acpOptions: source.lilkaFreeRouting ? null : agent.acpOptions,
+        acpOptions: source.lilkaFreeRouting ? null : { ...(source.acpOptions ?? {}), ...(parent?.acpOptions ?? {}) },
         fallbackAcpProviders: source.fallbackAcpProviders,
       };
     }
@@ -148,11 +152,24 @@ export class GenerateConversationStreamUseCase {
       ...input,
       generationRunId: input.generationRunId ?? (randomUUID() as UUID),
     };
+    // Lifecycle hooks need the persisted identity even on the first message of a new chat.
+    // Authorize before creating the conversation or executing any hook.
+    if (this.stableLifecycle) {
+      const existing = scopedInput.conversationId ? await this.conversationService.queryById(scopedInput.conversationId) : null;
+      if (existing && scopedInput.projectId !== undefined && scopedInput.projectId !== existing.projectId) {
+        throw new BadRequestException('A conversa pertence a outro projeto.');
+      }
+      assertAgentProjectScope(agent, existing ? existing.projectId : scopedInput.projectId);
+      if (!scopedInput.conversationId) {
+        scopedInput.conversationId = await this.resolveConversationId({ ...scopedInput, targetName: agent.name });
+        yield { type: 'conversation-created', conversationId: scopedInput.conversationId };
+      }
+    }
     const stream = this.executeForAgent(scopedInput, agent, []);
     if (!this.stableLifecycle) return yield* stream;
     const lifecycleProjectId =
       input.projectId ??
-      (input.conversationId ? ((await this.conversationService.queryById(input.conversationId)).projectId ?? undefined) : undefined) ??
+      (scopedInput.conversationId ? ((await this.conversationService.queryById(scopedInput.conversationId)).projectId ?? undefined) : undefined) ??
       agent.scopeProjectId ??
       undefined;
     const lifecycleScope = {
@@ -161,8 +178,8 @@ export class GenerateConversationStreamUseCase {
       projectId: lifecycleProjectId,
       userId: input.accountUserId,
       actionPath: input.hookActionPath,
-      conversationId: input.conversationId,
-      userMessageCount: await this.countUserMessages(input.conversationId),
+      conversationId: scopedInput.conversationId,
+      userMessageCount: await this.countUserMessages(scopedInput.conversationId),
     };
     const turn = this.stableLifecycle.executeStream(
       {
@@ -564,6 +581,7 @@ export class GenerateConversationStreamUseCase {
                 modelCallId: journalState.call?.id,
                 history: backendContext.history,
                 userPrompt: await resolveAcpPrompt(),
+                suppliedSkillIds: explicitSkillDelivery(parsedPrompt).skillIds,
                 images: parsedPrompt.flatMap((part) => {
                   if (part.type !== 'file' || !part.mediaType.startsWith('image/') || !part.dataUrl) return [];
                   return [{ mimeType: part.mediaType, data: part.dataUrl.slice(part.dataUrl.indexOf(',') + 1) }];
@@ -695,6 +713,13 @@ export class GenerateConversationStreamUseCase {
                 partialText += text;
               }),
             );
+            if (agent.lilkaFreeRouting) {
+              this.freeReadiness?.recordSuccess(
+                entry.type,
+                entry.id,
+                entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null],
+              );
+            }
             usedModelEntity = entry.type === 'model' ? entry.entity : null;
             break;
           } catch (error) {
@@ -1170,6 +1195,7 @@ export class GenerateConversationStreamUseCase {
     surface?: ConversationSurface;
     projectId?: UUID;
     targetName?: string | null;
+    parentConversationId?: UUID;
   }): Promise<UUID> {
     if (input.conversationId) {
       await this.conversationService.queryById(input.conversationId);
@@ -1184,6 +1210,7 @@ export class GenerateConversationStreamUseCase {
       targetId: kind === ConversationKind.AGENT ? input.agentId : undefined,
       targetName: input.targetName ?? null,
       projectId: input.projectId,
+      parentConversationId: input.parentConversationId,
     });
 
     return conversation.id;

@@ -329,7 +329,7 @@ export function LogsPage() {
                 title={uiText('logs.some.activity.could.not.be.loaded.f5c1f0')}
                 description={recovery.partial}
                 onRetry={refetchAll}
-                onOpenConfig={() => navigate('/agents')}
+                onOpenConfig={() => navigate('/console/intelligence/catalog')}
                 onShowErrors={() => setFilter('error')}
               />
             )}
@@ -347,7 +347,7 @@ export function LogsPage() {
                   <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Refresh" size="sm" />} onClick={refetchAll}>
                     {uiText('components.try.again.04fc24')}
                   </Button>
-                  <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Settings" size="sm" />} onClick={() => navigate('/agents')}>
+                  <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Settings" size="sm" />} onClick={() => navigate('/console/intelligence/catalog')}>
                     {uiText('components.open.settings.a6fc79')}
                   </Button>
                 </div>
@@ -390,7 +390,7 @@ export function LogsPage() {
                   key={event.id}
                   event={event}
                   last={index === visibleTimeline.length - 1}
-                  onOpenConfig={() => navigate(event.source === 'conversation' ? '/agents' : '/agencies')}
+                  onOpenConfig={() => navigate('/console/intelligence/catalog')}
                   onShowErrors={() => setFilter('error')}
                 />
               ))}

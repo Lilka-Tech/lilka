@@ -1,3 +1,4 @@
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import type { CSSProperties } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -29,7 +30,7 @@ const dialogStyle: CSSProperties = {
   overflow: 'hidden',
   border: '1px solid var(--lk-border)',
   borderRadius: 'var(--lk-r-lg)',
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid, var(--lk-bg))',
   color: 'var(--lk-fg)',
   boxShadow: 'var(--lk-sh-pop)',
   outline: 'none',
@@ -64,6 +65,7 @@ interface CreateProposalDialogProps {
 }
 
 export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: CreateProposalDialogProps) {
+  const modalRef = useModalFocus(isOpen, onClose);
   const idBase = useId();
   const titleId = `${idBase}-title`;
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -183,7 +185,7 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
         onClick={onClose}
         disabled={createProposal.isPending}
       />
-      <section style={dialogStyle} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <section style={dialogStyle} ref={modalRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px 12px', borderBottom: '1px solid var(--lk-divider)' }}>
           <h2 id={titleId} style={{ margin: 0, fontSize: 15, fontWeight: 700, flex: 1 }}>
             {uiText('improvements.new.improvement.proposal.9724e7')}

@@ -50,7 +50,7 @@ export interface AgencyTaskCreateFormProps {
 const shellStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   boxShadow: 'var(--lk-sh-1)',
   display: 'flex',
   flexDirection: 'column',
@@ -204,7 +204,7 @@ function AgencyTaskCreateFormContent({
   const canAutoStart = canCreate && invalidAggregators.length === 0;
   const hasDraft = Boolean(input.trim() || attachments.length > 0 || dependsOnTaskId || targetStepId || startStepId || startMode !== 'manual');
   const controlsDisabled = disabled || createTask.isPending;
-  const showLocalOverride = subscription.isPaid && cloudEnabled;
+  const showLocalOverride = subscription.canRunInCloud && cloudEnabled;
   const inputHelpId = `${formId}-input-help`;
   const errorId = `${formId}-error`;
   const dependencyHelpId = `${formId}-dependency-help`;
@@ -404,7 +404,7 @@ function AgencyTaskCreateFormContent({
             flexDirection: 'column',
             gap: 12,
             padding: 14,
-            background: 'var(--lk-panel)',
+            background: 'var(--lk-panel-solid)',
             border: '1px solid var(--lk-border)',
             borderRadius: 10,
           }}

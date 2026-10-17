@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { AgencyTools } from './lilka/agency.tools';
+import { AgencyVersionTools } from './lilka/agency-version.tools';
 import { AgentTools } from './lilka/agent.tools';
 import { AgentMigrationTools } from './lilka/agent-migration.tools';
 import { CommandTools } from './lilka/command.tools';
 import { ConversationTools } from './lilka/conversation.tools';
 import { ConversationProcessingTools } from './lilka/conversation-processing.tools';
+import { HarnessTools } from './lilka/harness.tools';
+import { HookTools } from './lilka/hook.tools';
 import { ImprovementTools } from './lilka/improvement.tools';
 import { KnowledgeLabTools } from './lilka/knowledge-lab.tools';
 import { McpTools } from './lilka/mcp.tools';
@@ -13,16 +16,19 @@ import { MemoryEngineTools } from './lilka/memory-engine.tools';
 import { ModelTools } from './lilka/model.tools';
 import { NotificationTools } from './lilka/notification.tools';
 import { ProjectTools } from './lilka/project.tools';
+import { RemoteAdministrationTools } from './lilka/remote-administration.tools';
 import { ScheduleTools } from './lilka/schedule.tools';
 import { SkillTools } from './lilka/skill.tools';
 import { StepTools } from './lilka/step.tools';
 import { TaskTools } from './lilka/task.tools';
 import { TriggerTools } from './lilka/trigger.tools';
+import { UserHookTools } from './lilka/user-hook.tools';
 import { ValidationTools } from './lilka/validation.tools';
 
 @Injectable()
 export class LilkaToolsOrchestrator {
   constructor(
+    private readonly remoteAdministrationTools: RemoteAdministrationTools,
     private readonly agencyTools: AgencyTools,
     private readonly conversationProcessingTools: ConversationProcessingTools,
     private readonly agentMigrationTools: AgentMigrationTools,
@@ -43,9 +49,14 @@ export class LilkaToolsOrchestrator {
     private readonly improvementTools: ImprovementTools,
     private readonly knowledgeLabTools: KnowledgeLabTools,
     private readonly validationTools: ValidationTools,
+    private readonly hookTools: HookTools,
+    private readonly harnessTools: HarnessTools,
+    private readonly agencyVersionTools: AgencyVersionTools,
+    private readonly userHookTools: UserHookTools,
   ) {}
 
   registerAll(): void {
+    this.remoteAdministrationTools.registerAll();
     this.agencyTools.registerAll();
     this.conversationProcessingTools.registerAll();
     this.agentMigrationTools.registerAll();
@@ -66,5 +77,9 @@ export class LilkaToolsOrchestrator {
     this.improvementTools.registerAll();
     this.knowledgeLabTools.registerAll();
     this.validationTools.registerAll();
+    this.hookTools.registerAll();
+    this.harnessTools.registerAll();
+    this.agencyVersionTools.registerAll();
+    this.userHookTools.registerAll();
   }
 }

@@ -1,6 +1,7 @@
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import type React from 'react';
 import type { CSSProperties } from 'react';
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -30,9 +31,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
-  const dialogRef = useRef<HTMLElement>(null);
+  const dialogRef = useModalFocus(isOpen, onCancel, isPending);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
-  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const idBase = useId();
   const titleId = `${idBase}-title`;
   const descriptionId = `${idBase}-description`;
@@ -77,78 +77,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     boxShadow: 'var(--lk-sh-pop)',
     outline: 'none',
   };
-
-  useEffect(() => {
-    if (!isOpen) return;
-    previouslyFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-    return () => {
-      previouslyFocusedRef.current?.focus();
-      previouslyFocusedRef.current = null;
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (!isPending) onCancel();
-        return;
-      }
-
-      if (e.key !== 'Tab') return;
-
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-
-      const focusableElements = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((element) => !element.hasAttribute('disabled') && element.getAttribute('aria-hidden') !== 'true');
-
-      if (focusableElements.length === 0) {
-        e.preventDefault();
-        dialog.focus();
-        return;
-      }
-
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
-
-      if (e.shiftKey && document.activeElement === firstElement) {
-        e.preventDefault();
-        lastElement.focus();
-        return;
-      }
-
-      if (!e.shiftKey && document.activeElement === lastElement) {
-        e.preventDefault();
-        firstElement.focus();
-      }
-    };
-
-    window.addEventListener('keydown', handler);
-
-    return () => {
-      window.removeEventListener('keydown', handler);
-    };
-  }, [isOpen, isPending, onCancel]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const frame = requestAnimationFrame(() => {
-      if (cancelButtonRef.current?.disabled) {
-        dialogRef.current?.focus();
-        return;
-      }
-
-      cancelButtonRef.current?.focus();
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen]);
 
   if (!isOpen) return null;
 

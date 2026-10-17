@@ -40,7 +40,7 @@ export class WorkspaceToolDispatcher {
     name: string,
     args: Record<string, unknown>,
     abortSignal?: AbortSignal,
-    scope?: { projectId?: string | null; agentId?: string | null },
+    scope?: import('@/server/lilka/tools/domain/types/tool.types').ToolExecutionScope,
   ): Promise<unknown> {
     this.logger.debug(`WorkspaceToolDispatcher.execute name="${name}"`);
     const tool = this.getMap().get(name);
@@ -48,19 +48,23 @@ export class WorkspaceToolDispatcher {
       throw new Error(`Workspace tool "${name}" not found or has no execute handler`);
     }
     try {
-      // Workspace tools read the active project/agent from their argument object
-      // (e.g. guide tools require `__activeProjectId`). Passing the scope only as a
-      // separate argument left those tools without a project — which surfaced as
-      // "Guide discovery requires an active project" on the System 1 path. Inject the
-      // scope into the args so every dispatch route provides the active context.
-      const scopedArgs =
-        scope && (scope.projectId != null || scope.agentId != null)
-          ? {
-              ...args,
-              ...(scope.projectId != null ? { __activeProjectId: scope.projectId } : {}),
-              ...(scope.agentId != null ? { __activeAgentId: scope.agentId } : {}),
-            }
-          : args;
+      // Discard forged internal IDs before injecting the context captured by the server.
+      const {
+        __activeProjectId: _project,
+        __activeAgentId: _agent,
+        __activeConversationId: _conversation,
+        __activeTaskId: _task,
+        __activeMemoryPrincipal: _principal,
+        ...publicArgs
+      } = args;
+      const scopedArgs = {
+        ...publicArgs,
+        ...(scope?.projectId != null ? { __activeProjectId: scope.projectId } : {}),
+        ...(scope?.agentId != null ? { __activeAgentId: scope.agentId } : {}),
+        ...(scope?.conversationId != null ? { __activeConversationId: scope.conversationId } : {}),
+        ...(scope?.taskId != null ? { __activeTaskId: scope.taskId } : {}),
+        ...(scope?.memoryPrincipal != null ? { __activeMemoryPrincipal: scope.memoryPrincipal } : {}),
+      };
       return await tool.execute(scopedArgs, abortSignal, scope);
     } catch (error) {
       const failure = this.toFailure(name, error);

@@ -238,6 +238,19 @@ describe('stream utility', () => {
 });
 
 describe('common stream event state machine', () => {
+  it('preserves repeated initial tokens and longer continuation deltas', () => {
+    const state = createStreamUiState();
+    for (const text of ['a', 'a', 'b', ' and a longer continuation']) {
+      reduceStreamEventState(state, { type: 'text-delta', text });
+    }
+    expect(state.text).toBe('aab and a longer continuation');
+    expect(state.parts[0]).toMatchObject({ type: 'text', text: state.text });
+    for (const text of ['a', 'a', 'b', 'longer continuation']) {
+      reduceStreamEventState(state, { type: 'reasoning-delta', text });
+    }
+    expect(state.reasoning).toBe('aablonger continuation');
+  });
+
   it('preserves ordered text, reasoning and tool parts', () => {
     const state = createStreamUiState();
 

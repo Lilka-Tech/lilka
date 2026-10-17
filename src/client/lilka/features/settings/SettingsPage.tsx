@@ -72,8 +72,22 @@ export function SettingsContent({
   );
 
   const containerStyle: CSSProperties = embedded
-    ? { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }
-    : { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
+    ? {
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'row',
+        overflow: 'hidden',
+      }
+    : {
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      };
 
   return (
     <div className={embedded ? 'lk-personal-settings' : undefined} style={containerStyle}>
@@ -168,7 +182,14 @@ function LocalUsernameField({ signedIn, accountName }: { signedIn: boolean; acco
         }}
         maxLength={80}
       />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+        }}
+      >
         <Button variant="default" disabled={update.isPending || !query.data} onClick={save}>
           {uiText('settings.username.save')}
         </Button>
@@ -212,7 +233,10 @@ function InterfaceLanguageField() {
         disabled={!query.data || update.isPending}
         onChange={(event) => {
           if (!query.data || !isUiLanguage(event.target.value)) return;
-          update.mutate({ id: query.data.id, interfaceLanguage: event.target.value as UiLanguage });
+          update.mutate({
+            id: query.data.id,
+            interfaceLanguage: event.target.value as UiLanguage,
+          });
         }}
       >
         <option value="en">{uiText('settings.language.en')}</option>
@@ -232,15 +256,7 @@ function profileInitials(displayName: string | null): string {
   return trimmed.slice(0, 2).toUpperCase();
 }
 
-function AccountProfileHero({
-  name,
-  email,
-  badge,
-}: {
-  name: string | null;
-  email: string | null;
-  badge: string;
-}) {
+function AccountProfileHero({ name, email, badge }: { name: string | null; email: string | null; badge: string }) {
   const label = name?.trim() || uiText('settings.lilka.profile.c3a837');
   return (
     <div
@@ -272,9 +288,28 @@ function AccountProfileHero({
         {profileInitials(name)}
       </div>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3, color: 'var(--lk-fg)' }}>{label}</div>
+        <div
+          style={{
+            fontSize: 16,
+            fontWeight: 600,
+            lineHeight: 1.3,
+            color: 'var(--lk-fg)',
+          }}
+        >
+          {label}
+        </div>
         {email ? (
-          <div style={{ marginTop: 4, fontSize: 12.5, lineHeight: 1.4, color: 'var(--lk-fg-3)', wordBreak: 'break-word' }}>{email}</div>
+          <div
+            style={{
+              marginTop: 4,
+              fontSize: 12.5,
+              lineHeight: 1.4,
+              color: 'var(--lk-fg-3)',
+              wordBreak: 'break-word',
+            }}
+          >
+            {email}
+          </div>
         ) : null}
         <div
           style={{
@@ -307,7 +342,11 @@ function AccountSettings() {
   const cloudAccount = auth.isAuthenticated && !auth.isMockAuth;
 
   const submitMock = () => {
-    const validationError = validateMockSignIn({ name: mockName, email: mockEmail, password: mockPassword });
+    const validationError = validateMockSignIn({
+      name: mockName,
+      email: mockEmail,
+      password: mockPassword,
+    });
     if (validationError) {
       setError(validationError);
       return;
@@ -365,7 +404,11 @@ function AccountSettings() {
             <AccountSignInSection
               error={error}
               onError={setError}
-              mockValues={{ name: mockName, email: mockEmail, password: mockPassword }}
+              mockValues={{
+                name: mockName,
+                email: mockEmail,
+                password: mockPassword,
+              }}
               onMockChange={(patch) => {
                 if (patch.name !== undefined) setMockName(patch.name);
                 if (patch.email !== undefined) setMockEmail(patch.email);
@@ -380,10 +423,30 @@ function AccountSettings() {
         {auth.isAuthEnabled && auth.isAuthenticated && auth.isMockAuth ? (
           <div className="lk-form-panel" style={{ display: 'grid', gap: 12, padding: '18px 20px' }}>
             <strong style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('settings.account.connect.cloud.title.a1b2c3')}</strong>
-            <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: 'var(--lk-fg-2)' }}>{uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}</p>
-            <GoogleSignInButton width="100%" onSuccess={onGoogleCredential} onError={() => setError(uiText('account.google.sign.in.was.cancelled.or.is.unavailable.e9d43f'))} />
+            <p
+              style={{
+                margin: 0,
+                fontSize: 12.5,
+                lineHeight: 1.55,
+                color: 'var(--lk-fg-2)',
+              }}
+            >
+              {uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}
+            </p>
+            <GoogleSignInButton
+              width="100%"
+              onSuccess={onGoogleCredential}
+              onError={() => setError(uiText('account.google.sign.in.was.cancelled.or.is.unavailable.e9d43f'))}
+            />
             {error ? (
-              <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--lk-danger, #c53030)' }}>
+              <p
+                role="alert"
+                style={{
+                  margin: 0,
+                  fontSize: 12,
+                  color: 'var(--lk-danger, #c53030)',
+                }}
+              >
                 {error}
               </p>
             ) : null}
@@ -406,7 +469,14 @@ function AppearanceSettings() {
       description={uiText('settings.the.selection.belongs.to.your.profile.custom.resources.remain.56297b')}
       icon="Settings"
     >
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, gap: 18 }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          minWidth: 0,
+          gap: 18,
+        }}
+      >
         <ConversationPresentationSettings />
         <ThemeManager />
         <IconThemeManager />
@@ -429,7 +499,9 @@ const NOTIFICATION_OPTIONS = [
 function NotificationSettings() {
   const utils = trpc.useUtils();
   const query = trpc.notificationRouter.getPreferences.useQuery();
-  const update = trpc.notificationRouter.updatePreferences.useMutation({ onSuccess: () => utils.notificationRouter.getPreferences.invalidate() });
+  const update = trpc.notificationRouter.updatePreferences.useMutation({
+    onSuccess: () => utils.notificationRouter.getPreferences.invalidate(),
+  });
   return (
     <PersonalContent
       title={uiText('inbox.notifications.e9c967')}
@@ -443,7 +515,14 @@ function NotificationSettings() {
           {NOTIFICATION_OPTIONS.map(([key, label]) => (
             <div
               key={key}
-              style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: 12, border: '1px solid var(--lk-border)', borderRadius: 8 }}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: 12,
+                border: '1px solid var(--lk-border)',
+                borderRadius: 8,
+              }}
             >
               <span>{label}</span>
               <Toggle on={query.data[key]} disabled={update.isPending} ariaLabel={label} onChange={(checked) => update.mutate({ [key]: checked })} />
@@ -459,7 +538,9 @@ function NotificationSettings() {
 function VoicePreferenceSettings() {
   const utils = trpc.useUtils();
   const query = trpc.userSettingsRouter.queryUserSettings.useQuery();
-  const update = trpc.userSettingsRouter.updateUserSettings.useMutation({ onSuccess: () => utils.userSettingsRouter.queryUserSettings.invalidate() });
+  const update = trpc.userSettingsRouter.updateUserSettings.useMutation({
+    onSuccess: () => utils.userSettingsRouter.queryUserSettings.invalidate(),
+  });
   if (!query.data)
     return (
       <PersonalContent
@@ -467,7 +548,14 @@ function VoicePreferenceSettings() {
         description={uiText('settings.personal.language.for.voice.prompts.and.transcriptions.03be3e')}
         icon="Mic"
       >
-        <InlineStatus>{uiText('console.loading.preferences.1c0f4e')}</InlineStatus>
+        <InlineStatus tone={query.isError ? 'error' : 'info'}>
+          {query.isError ? uiText('console.failed.to.load.preferences.28b52e') : uiText('console.loading.preferences.1c0f4e')}
+        </InlineStatus>
+        {query.isError && (
+          <button type="button" onClick={() => void query.refetch()}>
+            {uiText('harness.implementation.ui.01')}
+          </button>
+        )}
       </PersonalContent>
     );
   return (
@@ -481,8 +569,21 @@ function VoicePreferenceSettings() {
         helperText={uiText('settings.the.installed.whisper.model.is.a.device.setting.managed.091f40')}
         defaultValue={query.data.transcriptionLanguage ?? ''}
         placeholder={uiText('console.automatic.c9c992')}
-        onBlur={(event) => update.mutate({ id: query.data.id, transcriptionLanguage: event.target.value.trim() || null })}
+        disabled={update.isPending}
+        onBlur={(event) => {
+          const value = event.target.value.trim() || null;
+          if (value !== (query.data.transcriptionLanguage ?? null)) update.mutate({ id: query.data.id, transcriptionLanguage: value });
+        }}
       />
+      <div role="status" aria-live="polite">
+        {update.isPending ? (
+          uiText('harness.implementation.ui.02')
+        ) : update.isError ? (
+          <span role="alert">{update.error.message}</span>
+        ) : update.isSuccess ? (
+          uiText('harness.implementation.ui.03')
+        ) : null}
+      </div>
     </PersonalContent>
   );
 }
@@ -509,7 +610,14 @@ function PersonalHookSettings() {
   const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
   return (
     <PersonalContent title={uiText('settings.hooks.title')} description={uiText('hooks.scope.personalSettingsHelp')} icon="Bolt">
-      {settings.data?.id ? <ScopedHookConfiguration owner={{ type: 'user', id: settings.data.activeAccountId ?? settings.data.id }} /> : null}
+      {settings.data?.id ? (
+        <ScopedHookConfiguration
+          owner={{
+            type: 'user',
+            id: settings.data.activeAccountId ?? settings.data.id,
+          }}
+        />
+      ) : null}
     </PersonalContent>
   );
 }

@@ -1,0 +1,180 @@
+import { expect, it, mock } from 'bun:test';
+import { Window } from 'happy-dom';
+import { act } from 'react';
+
+const calls: Array<{ kind: string; input: any }> = [];
+let profileId = 'internal-a';
+let finishRefreshA: ((value: any) => void) | undefined;
+let refreshCalls: string[] = [];
+let captured: any;
+let installedGetter: (() => Promise<string | null>) | undefined;
+const response = (suffix: string) => ({
+  accessToken: `access-${suffix}`,
+  refreshToken: `refresh-${suffix}`,
+  expiresIn: 3600,
+  refreshExpiresIn: 7200,
+  user: { sub: `subject-${suffix}`, email: `${suffix}@test`, name: suffix, picture: null },
+});
+mock.module('@/client/lilka/lib/env', () => ({ env: { VITE_GOOGLE_CLIENT_ID: '' } }));
+mock.module('@/client/lilka/service', () => ({
+  setApiTokenGetter: (getter: any) => {
+    installedGetter = getter;
+  },
+  trpcClient: {
+    remoteSessionRouter: {
+      syncSession: {
+        mutate: async (input: any) => {
+          calls.push({ kind: 'session', input });
+          return { ready: !!input.accessToken && !!input.tenantId };
+        },
+      },
+    },
+    userSettingsRouter: {
+      syncActiveAccount: {
+        mutate: async (input: any) => {
+          calls.push({ kind: 'account', input });
+        },
+      },
+      queryUserSettings: {
+        query: async () => {
+          throw new Error('no preferences fixture');
+        },
+      },
+    },
+  },
+  apiTrpcClient: {
+    userRouter: { getMyProfile: { query: async () => ({ id: profileId, displayName: profileId }) } },
+    authRouter: {
+      refreshSession: {
+        mutate: async (input: any) => {
+          refreshCalls.push(input.refreshToken);
+          if (input.refreshToken === 'refresh-a')
+            return new Promise((resolve) => {
+              finishRefreshA = resolve;
+            });
+          return response('b');
+        },
+      },
+      signInWithGoogle: { mutate: async () => response('b') },
+      signOut: {
+        mutate: async (input: any) => {
+          calls.push({ kind: 'signOut', input });
+        },
+      },
+    },
+  },
+}));
+function stored(suffix: string, expired = false) {
+  return { ...response(suffix), accessTokenExpiresAt: Date.now() + (expired ? -1000 : 3600000), refreshTokenExpiresAt: Date.now() + 7200000 };
+}
+async function setup(expired = false) {
+  calls.length = 0;
+  profileId = 'internal-a';
+  refreshCalls = [];
+  finishRefreshA = undefined;
+  const browser = new Window({ url: 'http://localhost' });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    localStorage: browser.localStorage,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  browser.localStorage.setItem('lilka:api-auth-session', JSON.stringify(stored('a', expired)));
+  browser.localStorage.setItem('lilka:active-tenant-id', 'tenant-a');
+  const { createRoot } = await import('react-dom/client');
+  const { AuthProvider, useAuth } = await import('@/client/lilka/contexts/AuthContext');
+  function Probe() {
+    captured = useAuth();
+    return <div>{captured.remoteSessionStatus}</div>;
+  }
+  const host = browser.document.createElement('div');
+  browser.document.body.append(host);
+  const root = createRoot(host as any);
+  const flush = async () => {
+    for (let i = 0; i < 4; i++)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+  };
+  await act(async () =>
+    root.render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    ),
+  );
+  await flush();
+  const close = async () => {
+    await act(async () => root.unmount());
+    await browser.happyDOM.abort();
+  };
+  return { browser, host, flush, close };
+}
+it('restores a real API session without Google UI config, binds account before transport, and clears on tenant switch/logout', async () => {
+  const ui = await setup();
+  try {
+    expect(captured.user.sub).toBe('subject-a');
+    expect(captured.isMockAuth).toBe(false);
+    expect(captured.remoteSessionStatus).toBe('ready');
+    const bound = calls.findIndex((call) => call.kind === 'account' && call.input.userId === 'internal-a');
+    const installed = calls.findIndex((call) => call.kind === 'session' && call.input.accessToken === 'access-a');
+    expect(bound).toBeGreaterThan(-1);
+    expect(installed).toBeGreaterThan(bound);
+    const revisions = calls.filter((call) => call.kind === 'session').map((call) => call.input.clientRevision);
+    expect(revisions.every((revision, index) => index === 0 || revision > revisions[index - 1])).toBe(true);
+    calls.length = 0;
+    await act(async () => captured.selectRemoteTenant('tenant-b'));
+    await ui.flush();
+    expect(calls[0]).toMatchObject({ kind: 'session', input: { accessToken: null, tenantId: null } });
+    expect(captured.remoteTenantId).toBe('tenant-b');
+    expect(calls.some((call) => call.kind === 'session' && call.input.tenantId === 'tenant-b' && call.input.accessToken === 'access-a')).toBe(true);
+    calls.length = 0;
+    await act(async () => captured.logout());
+    await ui.flush();
+    expect(captured.user).toBeNull();
+    expect(captured.isAuthenticated).toBe(false);
+    expect(captured.remoteSessionStatus).toBe('disconnected');
+    expect(ui.browser.localStorage.getItem('lilka:api-auth-session')).toBeNull();
+    expect(calls[0]).toMatchObject({ kind: 'session', input: { accessToken: null, tenantId: null } });
+    expect(await installedGetter!()).toBeNull();
+  } finally {
+    await ui.close();
+  }
+});
+it('does not resurrect A or poison refresh B when account changes while A refresh is pending', async () => {
+  const ui = await setup(true);
+  try {
+    expect(refreshCalls).toEqual(['refresh-a']);
+    profileId = 'internal-b';
+    ui.browser.localStorage.setItem('lilka:api-auth-session', JSON.stringify(stored('b', true)));
+    await act(async () => window.dispatchEvent(new ui.browser.StorageEvent('storage', { key: 'lilka:api-auth-session' })));
+    await ui.flush();
+    expect(refreshCalls).toContain('refresh-b');
+    expect(captured.user.sub).toBe('subject-b');
+    await act(async () => finishRefreshA!(response('a')));
+    await ui.flush();
+    expect(captured.user.sub).toBe('subject-b');
+    expect(captured.remoteSessionStatus).toBe('ready');
+    expect(await captured.getAccessToken()).toBe('access-b');
+    expect(JSON.parse(ui.browser.localStorage.getItem('lilka:api-auth-session')!).user.sub).toBe('subject-b');
+  } finally {
+    await ui.close();
+  }
+});
+it('logout during refresh prevents a late response restoring the session', async () => {
+  const ui = await setup(true);
+  try {
+    await act(async () => captured.logout());
+    await ui.flush();
+    await act(async () => finishRefreshA!(response('a')));
+    await ui.flush();
+    expect(captured.user).toBeNull();
+    expect(captured.isAuthenticated).toBe(false);
+    expect(ui.browser.localStorage.getItem('lilka:api-auth-session')).toBeNull();
+    expect(calls.filter((call) => call.kind === 'session' && call.input.accessToken)).toEqual([]);
+  } finally {
+    await ui.close();
+  }
+});

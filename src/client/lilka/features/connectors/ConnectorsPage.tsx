@@ -91,16 +91,56 @@ const emptyTitleStyle: CSSProperties = {
 /* ── Default provider list (fallback when query not yet wired) ── */
 
 const DEFAULT_PROVIDERS: ProviderInfo[] = [
-  { slug: 'notion', category: uiText('components.productivity.b129ae'), authMethod: 'OAuth' },
-  { slug: 'gmail', category: uiText('components.email.0d01e2'), authMethod: 'OAuth' },
-  { slug: 'slack', category: uiText('connectors.communication.9ff61d'), authMethod: 'OAuth' },
-  { slug: 'jira', category: uiText('components.projects.2ae76d'), authMethod: 'OAuth' },
-  { slug: 'asana', category: uiText('components.projects.2ae76d'), authMethod: 'OAuth' },
-  { slug: 'teams', category: uiText('connectors.communication.9ff61d'), authMethod: 'OAuth' },
-  { slug: 'outlook', category: uiText('components.email.0d01e2'), authMethod: 'OAuth' },
-  { slug: 'github', category: uiText('components.code.c35510'), authMethod: 'OAuth' },
-  { slug: 'linear', category: uiText('components.projects.2ae76d'), authMethod: 'OAuth' },
-  { slug: 'discord', category: uiText('connectors.communication.9ff61d'), authMethod: 'OAuth' },
+  {
+    slug: 'notion',
+    category: uiText('components.productivity.b129ae'),
+    authMethod: 'OAuth',
+  },
+  {
+    slug: 'gmail',
+    category: uiText('components.email.0d01e2'),
+    authMethod: 'OAuth',
+  },
+  {
+    slug: 'slack',
+    category: uiText('connectors.communication.9ff61d'),
+    authMethod: 'OAuth',
+  },
+  {
+    slug: 'jira',
+    category: uiText('components.projects.2ae76d'),
+    authMethod: 'OAuth',
+  },
+  {
+    slug: 'asana',
+    category: uiText('components.projects.2ae76d'),
+    authMethod: 'OAuth',
+  },
+  {
+    slug: 'teams',
+    category: uiText('connectors.communication.9ff61d'),
+    authMethod: 'OAuth',
+  },
+  {
+    slug: 'outlook',
+    category: uiText('components.email.0d01e2'),
+    authMethod: 'OAuth',
+  },
+  {
+    slug: 'github',
+    category: uiText('components.code.c35510'),
+    authMethod: 'OAuth',
+  },
+  {
+    slug: 'linear',
+    category: uiText('components.projects.2ae76d'),
+    authMethod: 'OAuth',
+  },
+  {
+    slug: 'discord',
+    category: uiText('connectors.communication.9ff61d'),
+    authMethod: 'OAuth',
+  },
 ];
 
 type ProviderMeta = {
@@ -120,8 +160,8 @@ function formatAuthMethod(provider: ProviderMeta): string {
 export function ConnectorsPage() {
   const [modalOpen, setModalOpen] = useState(false);
 
-  const { data: providers } = trpc.connectorRouter.listProviders.useQuery();
-  const { data: connections, refetch } = trpc.connectorRouter.listConnections.useQuery();
+  const { data: providers, isError: providersError, isLoading: providersLoading } = trpc.connectorRouter.listProviders.useQuery();
+  const { data: connections, refetch, isError: connectionsError, isLoading: connectionsLoading } = trpc.connectorRouter.listConnections.useQuery();
   const testMutation = trpc.connectorRouter.testConnection.useMutation();
   const deleteMutation = trpc.connectorRouter.deleteConnection.useMutation();
   const createMutation = trpc.connectorRouter.createConnection.useMutation();
@@ -168,7 +208,9 @@ export function ConnectorsPage() {
       setModalOpen(false);
       const authMethod = slug === 'trello' ? 'api_key' : 'oauth';
       const capitalized = slug.charAt(0).toUpperCase() + slug.slice(1);
-      const displayName = uiText('connectors.connection.5e2ec0', { value0: capitalized });
+      const displayName = uiText('connectors.connection.5e2ec0', {
+        value0: capitalized,
+      });
       createMutation.mutate({ providerSlug: slug, displayName, authMethod }, { onSuccess: () => void refetch() });
     },
     [createMutation, refetch],
@@ -186,7 +228,16 @@ export function ConnectorsPage() {
       </header>
 
       <div style={bodyStyle}>
-        {hasConnections ? (
+        {providersError || connectionsError ? (
+          <div role="alert">
+            {uiText('harness.implementation.ui.04')}{' '}
+            <button type="button" onClick={() => void refetch()}>
+              {uiText('harness.implementation.ui.01')}
+            </button>
+          </div>
+        ) : providersLoading || connectionsLoading ? (
+          <div role="status">{uiText('harness.implementation.ui.05')}</div>
+        ) : hasConnections ? (
           connectionList.map((conn) => (
             <ConnectorCard
               key={conn.id}

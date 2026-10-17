@@ -17,6 +17,7 @@ export interface ReactionRepository {
   complete(id: string): Promise<void>;
   fail(id: string, errorCode: string): Promise<void>;
   recoverRunning(): Promise<string[]>;
+  ready?(limit: number): Promise<string[]>;
 }
 export abstract class ReactionPublisher {
   abstract publish(id: string): Promise<void>;
@@ -45,15 +46,31 @@ export class HookReactionDispatcher {
     if (!claimed) return false;
     try {
       await this.executor.execute(claimed);
-      await this.repository.complete(id);
     } catch (error) {
       await this.repository.fail(id, error instanceof Error ? error.message : 'HOOK_REACTION_FAILED');
+      return true;
     }
+    // Completion failure has an unknown external outcome: never turn it into an automatic retry.
+    await this.repository.complete(id);
     return true;
   }
   async recover() {
     const ids = await this.repository.recoverRunning();
-    for (const id of ids) await this.publisher.publish(id);
+    await this.publishReady(ids);
     return ids.length;
+  }
+  async maintain(limit = 100) {
+    const ids = (await this.repository.ready?.(limit)) ?? [];
+    await this.publishReady(ids);
+    return ids.length;
+  }
+  private async publishReady(ids: string[]) {
+    for (const id of ids) {
+      try {
+        await this.publisher.publish(id);
+      } catch {
+        await this.repository.retry(id, 'HOOK_REACTION_PUBLISH_FAILED');
+      }
+    }
   }
 }

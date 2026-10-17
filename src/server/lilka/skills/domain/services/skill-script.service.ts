@@ -1,11 +1,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
-import { SecretRuntimeResolverService } from '@/server/lilka/secrets/domain/services/secret-runtime-resolver.service';
-import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { SecretRuntimeResolverService } from '@/server/lilka/secrets/domain/services/secret-runtime-resolver.service';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { SkillExecutionContract } from '../contracts/skill-execution.contract';
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
@@ -65,7 +65,7 @@ export class SkillScriptService {
 
     const argValues = script.arguments.filter((arg) => args[arg.name] !== undefined).map((arg) => args[arg.name]);
 
-    const runtimeEnv = await this.buildRuntimeEnv(skill.projectId ?? undefined);
+    const runtimeEnv = await this.buildRuntimeEnv(skill.originProjectId ?? undefined);
     const { stdout, stderr } = await this.executor.execAsync(scriptPath, argValues, {
       timeout: 30000,
       cwd: process.cwd(),

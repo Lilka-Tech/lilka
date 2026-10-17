@@ -63,6 +63,7 @@ import { CloudControlPlaneController } from './inbound/cloud-control-plane.contr
 import { CloudOperationsController } from './inbound/cloud-operations.controller';
 import { CloudProjectFilesRouter } from './inbound/cloud-project-files.router';
 import { CloudTaskController } from './inbound/cloud-task.controller';
+import { DesktopSessionController } from './inbound/desktop-session.controller';
 import { PublicRunsController } from './inbound/public-runs.controller';
 import { RestTenantContextService } from './inbound/rest-tenant-context.service';
 import { WebhookIngressController } from './inbound/webhook-ingress.controller';
@@ -108,6 +109,7 @@ import { TypeOrmCloudProjectFileRepository } from './outbound/typeorm-cloud-proj
     ]),
   ],
   controllers: [
+    DesktopSessionController,
     WebhookIngressController,
     WebhookManagementController,
     CloudControlPlaneController,

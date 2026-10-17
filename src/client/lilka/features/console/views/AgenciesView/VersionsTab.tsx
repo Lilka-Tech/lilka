@@ -250,6 +250,7 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
                     </div>
                   </div>
                   <div style={messageStyle}>{message}</div>
+                  <small>{v.snapshotJson.name} · {v.id.slice(0, 8)}</small>
                 </div>
               </div>
             );
@@ -302,7 +303,7 @@ const diffPanelStyle: CSSProperties = {
   width: 'min(100%, 560px)',
   minWidth: 0,
   height: '100%',
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   borderLeft: '1px solid var(--lk-border)',
   display: 'flex',
   flexDirection: 'column',

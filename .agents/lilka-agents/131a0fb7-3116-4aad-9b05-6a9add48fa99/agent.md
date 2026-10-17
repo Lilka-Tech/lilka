@@ -147,6 +147,7 @@ An optional agent tool is available: Evaluate a bounded decision using only the 
   "toolUseMode": "progressive",
   "toolExecutionMode": "sync",
   "injectSkillMarkdown": true,
+  "generativeUiEnabled": true,
   "injectKnowledgeContext": true,
   "injectProjectMemory": true,
   "injectUserMemory": true,

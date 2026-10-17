@@ -166,6 +166,39 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     await expect(useCase.execute(projectId, { automaticSharing: true })).rejects.toThrow('cannot resolve Skill dependency');
   });
 
+  it('shares native system Skill packages used by the per-project lilkagent', async () => {
+    const useCase = createUseCase();
+    const agent = (await useCase.agentRepository.findAgentsByIds())[0];
+    agent.name = 'lilkagent';
+    agent.scopeProjectId = projectId;
+    agent.toolCallPermissions = [{ kind: 'skill', skillId: permittedSkillId }];
+    const nativeSkill = {
+      id: permittedSkillId,
+      name: 'Lilka Memory Expert',
+      description: 'Native memory guide',
+      installationOrigin: 'system',
+      originProjectId: null,
+      originCapabilityId: null,
+      files: [{ path: 'SKILL.md', content: '# Native memory guide' }],
+    };
+    useCase.skillRepository.findByIds = async () => [nativeSkill];
+    const snapshot = await useCase.execute(projectId, { automaticSharing: true });
+    expect(snapshot.harness.agents[0].skillRefs).toEqual([`skill:${permittedSkillId}`]);
+    expect(snapshot.harness.skills.find((skill: { ref: string }) => skill.ref === `skill:${permittedSkillId}`)).toMatchObject({
+      name: nativeSkill.name,
+      files: nativeSkill.files,
+    });
+    for (const overrides of [
+      { installationOrigin: 'local' },
+      { installationOrigin: 'downloaded' },
+      { originProjectId: 'another-project' },
+      { originCapabilityId: 'plugin-component' },
+    ]) {
+      useCase.skillRepository.findByIds = async () => [{ ...nativeSkill, ...overrides }];
+      await expect(useCase.execute(projectId, { automaticSharing: true })).rejects.toThrow('requires a project-owned Skill');
+    }
+  });
+
   it('requires an explicit project clone before publishing a private or foreign Skill dependency', async () => {
     for (const originProjectId of [null, '00000000-0000-4000-8000-000000000099']) {
       const useCase = createUseCase();

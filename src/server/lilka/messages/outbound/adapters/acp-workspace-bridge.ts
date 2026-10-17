@@ -19,6 +19,8 @@ export type AcpWorkspaceMcpConfig = {
   env: Array<{ name: string; value: string }>;
 };
 
+type AcpWorkspaceExecutionContext = { taskId?: string; conversationId?: string; memoryPrincipal?: string | null; generationRunId?: string };
+
 type WorkspaceToolSchema = {
   name: string;
   description: string;
@@ -43,10 +45,10 @@ export class AcpWorkspaceBridge {
   private readonly token = randomUUID();
   private server: Server | null = null;
   private readonly filteredTools: WorkspaceToolSchema[];
-  private readonly resolveLiveTools?: (context: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null }) => Promise<DomainToolSet>;
+  private readonly resolveLiveTools?: (context: AcpWorkspaceExecutionContext) => Promise<DomainToolSet>;
   private readonly availableCount: number;
   private readonly initialToolNames?: string[];
-  private executionContext: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null } = {};
+  private executionContext: AcpWorkspaceExecutionContext = {};
   /** Hook state accumulated across tool executions in this bridge session. */
   private readonly hookState: { toolErrorCount: number } = { toolErrorCount: 0 };
 
@@ -57,19 +59,19 @@ export class AcpWorkspaceBridge {
     private readonly capabilities: AcpClientCapabilities,
     private readonly toolAfterPlan?: ResolvedToolAfterPlan,
     private readonly onToolExecute?: (toolName: string, args: Record<string, unknown>) => void,
-    private readonly onToolExecuteStart?: () => void,
-    private readonly onToolExecuteEnd?: () => void,
+    private readonly onToolExecuteStart?: (runId?: string) => void,
+    private readonly onToolExecuteEnd?: (runId?: string) => void,
     private readonly customTools: ReadonlyMap<string, ToolDefinition> = new Map(),
     private readonly activeProjectId?: string,
     private readonly authorizeExecution?: (toolName: string, taskId?: string) => Promise<void>,
     private readonly activeAgentId?: string,
     private readonly generationRunId?: string,
     private readonly hookSink?: ScopedLifecycleSink,
-    private readonly onToolError?: () => void,
+    private readonly onToolError?: (runId?: string) => void,
     surfaceOptions: {
       workspaceRoot?: string;
       objective?: string;
-      resolveTools?: (context: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null }) => Promise<DomainToolSet>;
+      resolveTools?: (context: AcpWorkspaceExecutionContext) => Promise<DomainToolSet>;
       availableCount?: number;
       initialToolNames?: string[];
       attachedSkills?: AttachedSkillMetadata[];
@@ -106,7 +108,7 @@ export class AcpWorkspaceBridge {
     return this.toolAfterPlan?.transforms ?? [];
   }
 
-  setExecutionContext(context: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null }): void {
+  setExecutionContext(context: AcpWorkspaceExecutionContext): void {
     this.executionContext = { ...context };
   }
 
@@ -197,13 +199,13 @@ export class AcpWorkspaceBridge {
       if (tool) {
         if (!tool.execute) throw new Error(`Tool "${toolName}" cannot be executed by this bridge`);
         const toolCallId = randomUUID();
-        this.onToolExecuteStart?.();
+        this.onToolExecuteStart?.(executionContext.generationRunId ?? this.generationRunId);
         try {
           await this.authorizeExecution?.(toolName, this.executionContext.taskId);
           this.onToolExecute?.(toolName, parsed.arguments ?? {});
           result = await tool.execute(parsed.arguments ?? {}, { toolCallId, messages: [] });
         } finally {
-          this.onToolExecuteEnd?.();
+          this.onToolExecuteEnd?.(executionContext.generationRunId ?? this.generationRunId);
         }
       } else result = await this.executePermittedTool(toolName, this.scopedArguments(parsed.arguments ?? {}, executionContext));
       this.respond(response, 200, { result });
@@ -226,7 +228,7 @@ export class AcpWorkspaceBridge {
     delete args.__generationRunId;
     if (this.activeProjectId) args.__activeProjectId = this.activeProjectId;
     if (this.activeAgentId) args.__activeAgentId = this.activeAgentId;
-    if (this.generationRunId) args.__generationRunId = this.generationRunId;
+    if (context.generationRunId ?? this.generationRunId) args.__generationRunId = context.generationRunId ?? this.generationRunId;
     if (context.taskId) args.__activeTaskId = context.taskId;
     if (context.conversationId) args.__activeConversationId = context.conversationId;
     return args;
@@ -235,13 +237,14 @@ export class AcpWorkspaceBridge {
   private async executePermittedTool(toolName: string, args: Record<string, unknown>): Promise<unknown> {
     await yieldToEventLoop();
     await this.authorizeExecution?.(toolName, this.executionContext.taskId);
-    this.onToolExecuteStart?.();
+    const runId = (args.__generationRunId as string | undefined) ?? this.generationRunId;
+    this.onToolExecuteStart?.(runId);
     const operationId = randomUUID();
     const event = {
       boundary: 'tool' as const,
       phase: 'before' as const,
       operationId,
-      runId: this.generationRunId ?? operationId,
+      runId: runId ?? operationId,
       planRevision: 0,
       projectId: this.activeProjectId,
       agentId: this.activeAgentId,
@@ -252,7 +255,7 @@ export class AcpWorkspaceBridge {
       return result;
     } catch (error) {
       this.hookState.toolErrorCount += 1;
-      this.onToolError?.();
+      this.onToolError?.(runId);
       await this.hookSink?.execute(
         {
           ...event,
@@ -266,7 +269,7 @@ export class AcpWorkspaceBridge {
       );
       throw error;
     } finally {
-      this.onToolExecuteEnd?.();
+      this.onToolExecuteEnd?.(runId);
     }
   }
 
@@ -291,7 +294,7 @@ export class AcpWorkspaceBridge {
       ...((before?.toolInput as Record<string, unknown> | undefined) ?? publicArgs),
       __activeProjectId: this.activeProjectId,
       __activeAgentId: this.activeAgentId,
-      __generationRunId: this.generationRunId,
+      __generationRunId: args.__generationRunId ?? this.generationRunId,
       __activeMemoryPrincipal: args.__activeMemoryPrincipal ?? null,
       __activeTaskId: args.__activeTaskId,
       __activeConversationId: args.__activeConversationId,
@@ -327,9 +330,10 @@ export class AcpWorkspaceBridge {
   private async executeTool(name: string, args: Record<string, unknown>): Promise<unknown> {
     const definition = this.resolveToolDefinition(name);
     if (!definition) throw new Error(`Workspace tool "${name}" not found`);
-    if (definition.group === WORKSPACE_TOOL_GROUP) return this.dispatcher.execute(name, args);
+    const scope = { projectId: this.activeProjectId, agentId: this.activeAgentId };
+    if (definition.group === WORKSPACE_TOOL_GROUP) return this.dispatcher.execute(name, args, undefined, scope);
     if (definition.execute) return definition.execute(args);
-    return this.dispatcher.execute(name, args);
+    return this.dispatcher.execute(name, args, undefined, scope);
   }
 
   private isDuplicateOfNativeCapability(definition: { group: string; name: string }): boolean {

@@ -7,6 +7,7 @@ type ScheduledJob = ReturnType<typeof cron.schedule>;
 
 @Injectable()
 export class NodeCronScheduleAdapter extends CronScheduleContract {
+  private readonly oneShots = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly jobs = new Map<string, ScheduledJob>();
 
   constructor(
@@ -17,8 +18,25 @@ export class NodeCronScheduleAdapter extends CronScheduleContract {
   }
 
   schedule(subscriberId: string, config: CronScheduleConfig, onTick: () => void): boolean {
-    if (this.jobs.has(subscriberId)) {
+    if (this.jobs.has(subscriberId) || this.oneShots.has(subscriberId)) {
       this.unschedule(subscriberId);
+    }
+
+    if (config.scheduledAt) {
+      const instant = Date.parse(config.scheduledAt);
+      if (!Number.isFinite(instant)) return false;
+      // Overdue jobs run once on restart. Long delays are chunked below the JS timer limit.
+      const arm = () => {
+        const remaining = instant - Date.now();
+        if (remaining <= 0) {
+          this.oneShots.delete(subscriberId);
+          onTick();
+          return;
+        }
+        this.oneShots.set(subscriberId, setTimeout(arm, Math.min(remaining, 2_147_483_647)));
+      };
+      this.oneShots.set(subscriberId, setTimeout(arm, 0));
+      return true;
     }
 
     if (!cron.validate(config.cronExpression)) {
@@ -41,6 +59,9 @@ export class NodeCronScheduleAdapter extends CronScheduleContract {
   }
 
   unschedule(subscriberId: string): void {
+    const timer = this.oneShots.get(subscriberId);
+    if (timer) clearTimeout(timer);
+    this.oneShots.delete(subscriberId);
     const job = this.jobs.get(subscriberId);
     if (job) {
       job.stop();
@@ -50,7 +71,7 @@ export class NodeCronScheduleAdapter extends CronScheduleContract {
   }
 
   unscheduleAll(): void {
-    for (const subscriberId of Array.from(this.jobs.keys())) {
+    for (const subscriberId of new Set([...this.jobs.keys(), ...this.oneShots.keys()])) {
       this.unschedule(subscriberId);
     }
   }

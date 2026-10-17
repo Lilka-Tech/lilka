@@ -78,7 +78,7 @@ export class HistoryRouter {
       const historyEnabled = input.projectId ? personal.policy.enabled : (input.policy?.enabled ?? personal.policy.enabled);
       const chroniclesEnabled = input.chroniclesEnabled ?? current.chroniclesEnabled;
       const includesImages = historyEnabled && (!input.projectId || personal.rules.some((rule) => rule.authorized && rule.projectId === input.projectId));
-      if (activatingCapture) await this.curation.validateAgency('memory', true);
+      if (activatingCapture) await this.curation.validateCaptureActivation(current.principalId);
       if (chroniclesEnabled) await this.curation.validateAgency('chronicle', includesImages);
     }
     await this.history.configure(input, current.version, current.id);

@@ -57,10 +57,7 @@ const EFFECTS_BY_EVENT: Partial<Record<HookEventName, ReadonlySet<string>>> = {
 /** Events where an agent/agency/script can inject context (context.append/replace allowed). */
 const CONTEXT_EFFECT_EVENTS: ReadonlySet<HookEventName> = new Set([
   'user_message_before',
-  'user_message_after',
-  'context_limit_reached',
   'context_compression_before',
-  'context_compression_after',
 ]);
 
 export function eventAcceptsEffects(event: HookEventName): boolean {
@@ -72,6 +69,12 @@ export function eventAcceptsEffects(event: HookEventName): boolean {
  * editor renders in the "Resultado desta ação" block.
  */
 export function resolveHookEffectGuide(kind: HookActionKind, event: HookEventName): HookEffectGuide {
+  if ((kind === 'agent' || kind === 'agency') && (event === 'tool_calling_after' || event === 'tool_calling_error')) {
+    return { outcome: 'effect', descriptionKey: 'hooks.effect.transform.toolOutput', requirementKey: 'hooks.effect.agent.contextRequirement' };
+  }
+  if ((kind === 'agent' || kind === 'agency' || kind === 'script') && event === 'context_compression_before') {
+    return { outcome: 'effect', descriptionKey: 'hooks.effect.transform.context', requirementKey: 'hooks.effect.agent.contextRequirement' };
+  }
   if (kind === 'agent') {
     // executor.contextOutput: only context-injection events yield a context effect.
     if (CONTEXT_EFFECT_EVENTS.has(event))

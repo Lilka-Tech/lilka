@@ -132,6 +132,14 @@ export class TypeOrmCloudControlPlaneService {
     return this.runs.find({ where: { tenantId }, order: { createdAt: 'DESC' }, take: 100 });
   }
 
+  async authorizeRun(tenantId: string, userId: string, runId: string, write: boolean) {
+    const run = await this.getRun(tenantId, runId);
+    const task = await this.cloudTasksRepo.findOneBy({ tenantId, cloudRunId: runId });
+    const projectId = task?.projectId ?? (typeof run.trigger.projectId === 'string' ? run.trigger.projectId : undefined);
+    if (!projectId) throw new BadRequestException('Cloud run project binding is unavailable');
+    await this.projectAuth.assertRunProjectAccess(userId, projectId, write ? 'editor' : 'viewer', tenantId);
+  }
+
   async getRun(tenantId: string, runId: string) {
     const run = await this.runs.findOneBy({ id: runId, tenantId });
     if (!run) throw new NotFoundException('Cloud run not found');
@@ -200,7 +208,7 @@ export class TypeOrmCloudControlPlaneService {
             deploymentRevisionId: revision.id,
             artifactDigest: revision.artifactDigest,
             idempotencyKey: input.idempotencyKey,
-            trigger: input.trigger ?? { type: 'api', payload: input.payload },
+            trigger: { ...(input.trigger ?? { type: 'api', payload: input.payload }), ...(input.projectId ? { projectId: input.projectId } : {}) },
             inputRef: `inline:sha256:${digest}`,
             status: 'queued',
           }),
@@ -358,7 +366,7 @@ export class TypeOrmCloudControlPlaneService {
       digest: artifact.digest,
     });
     const killSwitch = await this.dataSource.query(
-      `SELECT id FROM cloud_kill_switch WHERE "liftedAt" IS NULL AND ("expiresAt" IS NULL OR "expiresAt" > now())
+      `SELECT id FROM cloud_kill_switch WHERE "liftedAt" IS NULL AND ("expiresAt" IS NULL OR "expiresAt" > CURRENT_TIMESTAMP)
        AND (("scopeType" = 'tenant' AND "scopeId" = $1) OR ("scopeType" = 'deployment' AND "scopeId" = $2)
          OR ("scopeType" = 'artifact' AND "scopeId" = $3)) LIMIT 1`,
       [tenantId, deploymentId, revision.artifactDigest],

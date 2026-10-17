@@ -53,3 +53,22 @@ it('refuses a paid-only model selector instead of silently using its paid defaul
 it('refuses an unverified default when an ACP exposes no model options', () => {
   expect(() => lilkaFreeAcpOptions({ configOptions: [], modes: null })).toThrow('não confirma');
 });
+
+it('prefers the OpenRouter free router in provider-prefixed ACP model catalogs', () => {
+  expect(
+    lilkaFreeAcpOptions({
+      configOptions: [
+        {
+          id: 'model',
+          name: 'Model',
+          type: 'select',
+          options: [
+            { value: 'openrouter/vendor/unavailable:free', name: 'Specific Free Model' },
+            { value: 'openrouter/openrouter/free', name: 'OpenRouter Free Router' },
+          ],
+        },
+      ],
+      modes: null,
+    }),
+  ).toEqual({ model: 'openrouter/openrouter/free' });
+});

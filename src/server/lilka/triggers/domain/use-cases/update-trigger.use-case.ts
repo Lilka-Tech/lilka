@@ -4,6 +4,7 @@ import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { TriggerRepository, type TriggerUpdateData } from '../repositories/trigger.repository';
+import { assertTriggerConfiguration, clearedTriggerFields } from '../services/trigger-configuration';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 
 @Injectable()
@@ -27,13 +28,17 @@ export class UpdateTriggerUseCase {
         const existing = (await this.triggerRepository.findAllByProject(data.projectId)).map((trigger) => ({ id: trigger.id, name: trigger.name ?? '' }));
         assertUniqueResourceName('Trigger', data.name!, existing, data.id);
       }
+      const cleanPatch = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
+      const transitioned = data.type && data.type !== current.type ? clearedTriggerFields(data.type) : {};
+      const effective = { ...current, ...cleanPatch, ...transitioned };
+      assertTriggerConfiguration(effective);
       await this.triggerScopePolicy.assertTargets(data.projectId, {
-        agencyId: data.agencyId === undefined ? (current.agencyId ?? undefined) : (data.agencyId ?? undefined),
-        agentId: data.agentId === undefined ? (current.agentId ?? undefined) : (data.agentId ?? undefined),
-        conversationId: data.conversationId === undefined ? (current.conversationId ?? undefined) : (data.conversationId ?? undefined),
-        sourceAgencyId: data.sourceAgencyId === undefined ? (current.sourceAgencyId ?? undefined) : (data.sourceAgencyId ?? undefined),
+        agencyId: effective.agencyId ?? undefined,
+        agentId: effective.agentId ?? undefined,
+        conversationId: effective.conversationId ?? undefined,
+        sourceAgencyId: effective.sourceAgencyId ?? undefined,
       });
-      const updated = await this.triggerRepository.update({ ...data, ...(data.name !== undefined ? { name: data.name!.trim() } : {}) });
+      const updated = await this.triggerRepository.update({ ...data, ...transitioned, ...(data.name !== undefined ? { name: data.name!.trim() } : {}) });
       if (!updated) return null;
       this.triggerRuntimeNotifier.notifyUpdated(updated);
       this.logger.debug(`completed`);

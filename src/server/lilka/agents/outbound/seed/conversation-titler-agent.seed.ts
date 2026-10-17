@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -23,8 +24,8 @@ export class ConversationTitlerAgentSeed {
 
   async runBootstrap() {
     const agents = await this.queryAgents.execute();
-    const existing =
-      agents.find((agent) => agent.id === CONVERSATION_TITLER_AGENT_ID) ?? agents.find((agent) => agent.name === CONVERSATION_TITLER_AGENT_NAME);
+    // Hooks address the canonical ID. A matching display name does not confer native ownership.
+    const existing = agents.find((agent) => agent.id === CONVERSATION_TITLER_AGENT_ID);
     if (existing) {
       const patch: { systemPrompt?: string; type?: AgentType } = {};
       if (!existing.systemPrompt?.trim()) patch.systemPrompt = CONVERSATION_TITLE_PROMPT;
@@ -36,7 +37,7 @@ export class ConversationTitlerAgentSeed {
     await this.createAgent.execute(
       {
         id: CONVERSATION_TITLER_AGENT_ID,
-        name: CONVERSATION_TITLER_AGENT_NAME,
+        name: resolveUniqueResourceName(CONVERSATION_TITLER_AGENT_NAME, agents),
         description: 'Creates concise conversation titles only when invoked by a visible project trigger.',
         type: AgentType.SYSTEM,
         systemPrompt: CONVERSATION_TITLE_PROMPT,

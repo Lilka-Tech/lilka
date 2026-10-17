@@ -329,3 +329,14 @@ it('shows a field diagnostic while retaining an invalid Agent prompt draft', asy
     },
   );
 });
+
+it('keeps deterministic conditions editable without a System 1 prelude surface', async () => {
+  await render(async (container) => {
+    expect(container.textContent).not.toContain('System 1');
+    expect(container.querySelector('.lk-hook-editor__decision-prelude')).toBeNull();
+    const condition = container.querySelector<HTMLTextAreaElement>('textarea[aria-label*="ondition"]');
+    expect(condition).not.toBeNull();
+    expect(JSON.parse(condition!.placeholder)).toEqual({ op: 'gte', path: 'conversation.userMessageCount', value: 1 });
+    expect(container.querySelectorAll('optgroup')).toHaveLength(0);
+  });
+});

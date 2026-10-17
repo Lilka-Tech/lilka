@@ -59,6 +59,8 @@ describe('AcpWarmSessionService', () => {
       const warm = await service.ensure({ projectId, conversationId, agentId });
       expect(warm.ok).toBe(true);
       expect(openConnection).toHaveBeenCalledTimes(1);
+      expect(service.getSnapshot(warm.warmSessionId)?.status).toBe('ready');
+      expect(service.getSnapshot('missing' as never)).toBeNull();
       await expect(service.applyConfigOption(warm.warmSessionId, { optionId: 'model', value: 'paid', kind: 'config' })).rejects.toThrow(
         'configurações automáticas',
       );
@@ -537,5 +539,45 @@ it('injects the real module context and invalidates warm approval changes', asyn
     expect(closeConnection).toHaveBeenCalledTimes(1);
   } finally {
     await module.close();
+  }
+});
+
+it('replaces an exited warm transport and never returns a dead busy session to ready', async () => {
+  const discovery: AcpDiscoveryResult = { ok: true, configOptions: [], modes: null, availableCommands: [] };
+  const connections: Array<{ dead: boolean; discovery: AcpDiscoveryResult }> = [];
+  const openConnection = mock(async () => {
+    const connection = { dead: false, discovery };
+    connections.push(connection);
+    return connection;
+  });
+  const service = new AcpWarmSessionService(
+    {
+      openConnection,
+      closeConnection: async () => {},
+      toDiscoveryResult: (connection: (typeof connections)[number]) =>
+        connection.dead ? { ...discovery, ok: false, error: 'ACP connection closed' } : discovery,
+    } as never,
+    { queryAgentById: async () => ({ id: agentId, acpProvider: { id: 'backend', command: 'acp' }, toolCallPermissions: [] }) } as never,
+    { resolve: async () => ({ skills: [] }) } as never,
+    { getOwnerSelection: async () => null } as never,
+    createPinoLoggerMock() as never,
+    { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
+  );
+  try {
+    const scope = { projectId, conversationId, agentId };
+    const first = await service.ensure(scope);
+    connections[0]!.dead = true;
+    const second = await service.ensure(scope);
+    expect(second.warmSessionId).not.toBe(first.warmSessionId);
+    expect(openConnection).toHaveBeenCalledTimes(2);
+    await service.acquire(second.warmSessionId, scope);
+    connections[1]!.dead = true;
+    expect(() => service.releaseAcquire(second.warmSessionId)).not.toThrow();
+    await expect(service.acquire(second.warmSessionId, scope)).rejects.toThrow();
+    const third = await service.ensure(scope);
+    expect(third.ok).toBe(true);
+    expect(openConnection).toHaveBeenCalledTimes(3);
+  } finally {
+    service.onModuleDestroy();
   }
 });

@@ -28,4 +28,21 @@ describe('AcpProcessManager', () => {
     const manager = new AcpProcessManager(createPinoLoggerMock() as any);
     expect(() => manager.spawn({ id: 'agent-2', acpCommand: '/nonexistent/acp-binary-xyz', acpArgs: null, acpEnv: null } as any)).toThrow(/failed to spawn/i);
   });
+
+  it('keeps a warm process alive after setup transfers cancellation ownership', async () => {
+    const controller = new AbortController();
+    const manager = new AcpProcessManager(createPinoLoggerMock() as any);
+    const acpProcess = manager.spawn({ id: 'warm', acpCommand: process.execPath } as any, controller.signal, {
+      args: JSON.stringify(['-e', 'setInterval(() => {}, 1000)']),
+    });
+    try {
+      acpProcess.detachAbortSignal?.();
+      controller.abort();
+      expect(acpProcess.child.killed).toBe(false);
+    } finally {
+      const exited = new Promise<void>((resolve) => acpProcess.child.once('exit', () => resolve()));
+      acpProcess.kill();
+      await exited;
+    }
+  });
 });

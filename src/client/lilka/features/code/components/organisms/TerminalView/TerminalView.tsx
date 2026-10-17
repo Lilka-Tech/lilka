@@ -71,6 +71,7 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
     const container = containerRef.current;
     if (!container || !sessionId) return;
 
+    let disposed = false;
     const theme = getTerminalTheme();
     const terminal = new Terminal({
       cursorBlink: true,
@@ -87,7 +88,7 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
     terminal.open(container);
 
     const fitTerminal = () => {
-      if (!activeRef.current) return;
+      if (disposed || !activeRef.current) return;
       try {
         fitAddon.fit();
       } catch {
@@ -98,7 +99,8 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
     terminalRef.current = terminal;
     fitAddonRef.current = fitAddon;
 
-    requestAnimationFrame(() => {
+    const initialFrameId = requestAnimationFrame(() => {
+      if (disposed) return;
       fitTerminal();
       if (activeRef.current) terminal.focus();
     });
@@ -107,11 +109,12 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
       { sessionId },
       {
         onData: (payload) => {
-          if (!payload || typeof payload !== 'object') return;
+          if (disposed || !payload || typeof payload !== 'object') return;
           const data = (payload as { data?: unknown }).data;
           if (typeof data === 'string') terminal.write(data);
         },
         onError: () => {
+          if (disposed) return;
           terminal.write('\r\n\x1b[90m[processo encerrado]\x1b[0m\r\n');
           onExited?.();
         },
@@ -138,18 +141,24 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
     window.addEventListener('resize', handleWindowResize);
 
     return () => {
+      disposed = true;
+      cancelAnimationFrame(initialFrameId);
       window.removeEventListener('resize', handleWindowResize);
       resizeObserver.disconnect();
       container.removeEventListener('mousedown', focusTerminal);
       dataDisposable.dispose();
       resizeDisposable.dispose();
       subscription.unsubscribe();
-      terminal.dispose();
+      // xterm 5.5 queues an uncancellable viewport startup timer in open(). Let it
+      // drain before releasing renderer services; subscriptions and our callbacks are
+      // already detached above, so a closed view cannot accept more input/output.
+      setTimeout(() => terminal.dispose(), 0);
       terminalRef.current = null;
       fitAddonRef.current = null;
     };
   }, [onExited, sessionId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Theme changes update CSS tokens read by getTerminalTheme.
   useEffect(() => {
     const terminal = terminalRef.current;
     if (!terminal) return;

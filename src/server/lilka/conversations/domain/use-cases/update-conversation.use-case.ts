@@ -55,6 +55,9 @@ export class UpdateConversationUseCase {
       const baseConversation = () => ({ ...prior, transitionLog });
 
       if (data.targetId !== undefined && data.targetId !== prior.targetId && prior.kind === ConversationKind.AGENT) {
+        // ACP option IDs/values belong to the selected agent's backend. Keeping
+        // Cursor selections when switching to OpenCode overrides its defaults.
+        data = { ...data, acpOptions: null };
         const from = prior.targetName?.trim() || 'Previous agent';
         const to = (typeof data.targetName === 'string' ? data.targetName : prior.targetName)?.trim() || 'New agent';
         if (from !== to) {

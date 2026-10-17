@@ -70,6 +70,7 @@ export class CreateConversationUseCase {
         targetName: data.targetName ?? null,
         projectId: data.projectId ?? null,
         linkedTaskId: data.linkedTaskId ?? null,
+        parentConversationId: data.parentConversationId ?? null,
         baselineSha,
         workspaceSelection,
       });

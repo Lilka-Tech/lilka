@@ -747,7 +747,7 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
       ) : (
         <div
           style={{ ...treeBodyStyle, fontSize: treeMetrics.fontSize }}
-          role="tree"
+          role="group"
           aria-label={uiText('code.file.tree.918cc2')}
           onContextMenu={openRootContextMenu}
         >

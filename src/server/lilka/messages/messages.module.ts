@@ -16,7 +16,6 @@ import { GuidesModule } from "@/server/lilka/guides/guides.module";
 import { PortableFilesystem } from "@/server/lilka/harness/portable/portable-filesystem.service";
 import { PortableRootResolver } from "@/server/lilka/harness/portable/portable-root-resolver.service";
 import { ScopedLifecycleSink } from "@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink";
-import { HookDecisionEvaluationService } from "@/server/lilka/hooks/domain/services/hook-decision-evaluation.service";
 import { ProjectHookDefaultsService } from "@/server/lilka/hooks/domain/services/project-hook-defaults.service";
 import { HooksModule } from "@/server/lilka/hooks/hooks.module";
 import { KnowledgeLabsModule } from "@/server/lilka/knowledge-labs/knowledge-labs.module";
@@ -202,7 +201,6 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 				writer: HookLifecycleTraceWriter,
 				migration: ProjectHookDefaultsService,
 				runDiagnostics: GenerationRunHookDiagnosticsService,
-				decisionEvaluation: HookDecisionEvaluationService,
 			) =>
 				new ScopedLifecycleSink(
 					db,
@@ -216,7 +214,6 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 					(boundary) => writer.flush(boundary),
 					(projectId) => migration.ensureProjectDefaults(projectId),
 					runDiagnostics,
-					decisionEvaluation,
 				),
 			inject: [
 				DataSource,
@@ -225,7 +222,6 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 				HookLifecycleTraceWriter,
 				ProjectHookDefaultsService,
 				GenerationRunHookDiagnosticsService,
-				HookDecisionEvaluationService,
 			],
 		},
 		{ provide: StableLifecycleSink, useExisting: ScopedLifecycleSink },

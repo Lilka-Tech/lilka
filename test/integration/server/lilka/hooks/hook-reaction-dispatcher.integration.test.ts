@@ -137,3 +137,55 @@ describe('durable Hook reactions', () => {
     expect(s.rows.get('d1')?.attempt).toBe(2);
   });
 });
+
+describe('bounded in-process reaction maintenance', () => {
+  it('recovers transient publication without resetting an active claim', async () => {
+    const s = setup();
+    let unavailable = true;
+    const published: string[] = [];
+    s.repository.ready = async (limit) =>
+      [...s.rows.values()]
+        .filter((r) => ['pending', 'retry'].includes(r.status))
+        .slice(0, limit)
+        .map((r) => r.id);
+    const dispatcher = new HookReactionDispatcher(
+      s.repository,
+      {
+        publish: async (id) => {
+          if (unavailable) throw new Error('down');
+          published.push(id);
+        },
+      },
+      { execute: async () => {} },
+    );
+    await dispatcher.enqueue(input);
+    expect(s.rows.get(input.id)?.status).toBe('retry');
+    unavailable = false;
+    expect(await dispatcher.maintain(1)).toBe(1);
+    expect(published).toEqual([input.id]);
+    await s.repository.claim(input.id);
+    expect(await dispatcher.maintain()).toBe(0);
+    expect(s.rows.get(input.id)?.status).toBe('running');
+  });
+  it('does not retry an external effect after completion persistence fails', async () => {
+    const s = setup();
+    let effects = 0;
+    s.repository.complete = async () => {
+      throw new Error('DB_UNAVAILABLE');
+    };
+    const dispatcher = new HookReactionDispatcher(
+      s.repository,
+      { publish: async () => {} },
+      {
+        execute: async () => {
+          effects++;
+        },
+      },
+    );
+    await dispatcher.enqueue(input);
+    await expect(dispatcher.work(input.id)).rejects.toThrow('DB_UNAVAILABLE');
+    expect(s.rows.get(input.id)?.status).toBe('running');
+    expect(await dispatcher.work(input.id)).toBe(false);
+    expect(effects).toBe(1);
+  });
+});

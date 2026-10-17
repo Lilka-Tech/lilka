@@ -1,9 +1,10 @@
 import type { DataSource } from 'typeorm';
 import type { GenerationRunHookDiagnosticsService } from '@/server/lilka/messages/domain/services/generation-run-hook-diagnostics.service';
 import { type EmittableLifecycleEvent, resolveEventName, type StableLifecycleSink } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
+import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import type { HookEventName } from '@/server/shared/hooks';
-import type { HookDecisionEvaluationService } from '../../domain/services/hook-decision-evaluation.service';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
+import type { HookDecisionEvaluationService } from '../../domain/services/hook-decision-evaluation.service';
 import { EffectiveHookPlanResolver, type HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
 import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEvent, type RuntimeAction } from './hook-runtime-coordinator';
 
@@ -39,7 +40,8 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     private readonly onBoundary?: (event: SinkLifecycleEvent) => void | Promise<void>,
     private readonly ensureProject?: (projectId: string) => Promise<void>,
     private readonly runDiagnostics?: GenerationRunHookDiagnosticsService,
-    private readonly decisionEvaluation?: HookDecisionEvaluationService,
+    // Legacy positional compatibility only; Hooks never invoke a probabilistic decision engine.
+    _legacyDecisionEvaluation?: HookDecisionEvaluationService,
   ) {
     this.repository = new HookConfigurationRepository(dataSource);
   }
@@ -107,28 +109,17 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
       tool: { name: event.toolName, status: event.toolStatus },
       conversation: {
         userMessageCount: event.userMessageCount ?? numberOrZero(state.userMessageCount),
-        toolErrorCount:
-          event.toolErrorCount ??
-          (event.runId ? (this.runDiagnostics?.toolErrors(event.runId) ?? 0) : numberOrZero(state.toolErrorCount)),
+        toolErrorCount: event.toolErrorCount ?? (event.runId ? (this.runDiagnostics?.toolErrors(event.runId) ?? 0) : numberOrZero(state.toolErrorCount)),
       },
       context: {
         ...(state.context && typeof state.context === 'object' ? state.context : {}),
         tokenCount: (state.context as { tokenCount?: number } | undefined)?.tokenCount ?? 0,
       },
     };
-    const decisionMetadata = this.decisionEvaluation
-      ? await this.decisionEvaluation.enrichMetadata({
-          projectId: event.projectId,
-          eventName,
-          event,
-          state,
-          definitions: captured.definitions.filter((definition) => definition.event === eventName),
-        })
-      : {};
     return this.resolver.resolve({
       event: eventName,
       owners: captured.scope,
-      metadata: { ...baseMetadata, ...decisionMetadata },
+      metadata: baseMetadata,
       definitions: captured.definitions,
     });
   }
@@ -160,6 +151,9 @@ function withProvenance(event: HookRuntimeEvent, plan: ReturnType<EffectiveHookP
   const policy = action.failurePolicy as { kind?: string; actionId?: string };
   return {
     ...event,
+    ...((action.config as { agent?: { id?: string } }).agent?.id === CONVERSATION_TITLER_AGENT_ID && plan.event === 'session_end'
+      ? { metadata: { ...event.metadata, auxiliaryKind: 'conversation-title' as const, recoverableAction: 'rename-conversation' as const } }
+      : {}),
     provenance: {
       sourceScope: definition.ownerType,
       resolutionReason: plan.resolution.mode,

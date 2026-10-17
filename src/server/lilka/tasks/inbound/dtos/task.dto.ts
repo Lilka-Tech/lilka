@@ -67,6 +67,8 @@ export namespace TaskDto {
   export const WorkspaceContext = z
     .object({
       currentPath: z.string().optional(),
+      originConversationId: z.string().optional(),
+      originAgentId: z.string().optional(),
       worktree: z
         .object({
           repoPath: z.string(),
@@ -106,7 +108,7 @@ export namespace TaskDto {
     startStepId: z.uuid().optional(),
     dependsOnTaskId: z.uuid().optional(),
     spawnedByTaskId: z.uuid().optional(),
-    context: WorkspaceContext.optional(),
+    context: WorkspaceContext.omit({ originConversationId: true, originAgentId: true }).optional(),
     autoStart: z.boolean().optional(),
     useWorktree: z.boolean().optional(),
     worktreeBaseBranch: z.string().nullable().optional(),

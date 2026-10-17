@@ -1,5 +1,4 @@
 import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import type { MemoryCandidate } from '../memory-candidate.types';
 import { MemoryBackendKind, MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
 import { HistoryService } from './history.service';
 import { MemoryCandidateService } from './memory-candidate.service';
@@ -12,6 +11,8 @@ export class MemoryCandidateWorker implements OnApplicationBootstrap, OnModuleDe
   private timer?: ReturnType<typeof setInterval>;
   private active?: Promise<void>;
   private stopping = false;
+  private cursorPrincipal?: string;
+  private scopeCursor = '';
   constructor(
     private readonly candidates: MemoryCandidateService,
     private readonly history: HistoryService,
@@ -37,18 +38,23 @@ export class MemoryCandidateWorker implements OnApplicationBootstrap, OnModuleDe
     if (this.stopping) return;
     await this.candidates.initialize();
     const principal = await this.history.principal();
-    const rows = await this.candidates.db.query(
-      "SELECT payload FROM memory_candidates WHERE state='pending' AND json_extract(payload,'$.principalId')=? ORDER BY id LIMIT 100",
-      [principal],
-    );
-    const scopes = new Map<string, MemoryCandidate>();
-    for (const row of rows) {
-      const value: MemoryCandidate = JSON.parse(row.payload);
-      if (value.principalId === principal) scopes.set(value.scope, value);
+    if (this.cursorPrincipal !== principal) {
+      this.cursorPrincipal = principal;
+      this.scopeCursor = '';
     }
-    for (const candidate of scopes.values()) {
+    // Page distinct stores, rather than candidates: a blocked store cannot fill
+    // the page. The cursor bounds each tick and rotates through >100 stores.
+    const load = (after: string) =>
+      this.candidates.db.query(
+        "SELECT DISTINCT scope FROM memory_candidates WHERE state='pending' AND json_extract(payload,'$.principalId')=? AND scope>? ORDER BY scope LIMIT 100",
+        [principal, after],
+      );
+    let scopes = await load(this.scopeCursor);
+    if (!scopes.length && this.scopeCursor) scopes = await load('');
+    for (const { scope } of scopes as { scope: string }[]) {
+      this.scopeCursor = scope;
       if (this.stopping || (await this.history.principal()) !== principal) return;
-      const [type, id] = candidate.scope.split(':');
+      const [type, id] = [scope.slice(0, scope.indexOf(':')), scope.slice(scope.indexOf(':') + 1)];
       if (type !== 'user' && type !== 'project') continue;
       try {
         const project = type === 'project' ? await this.history.assertProject(id, principal) : undefined;

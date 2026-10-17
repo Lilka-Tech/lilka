@@ -31,6 +31,7 @@ export const UpdateUserSettingsSchema = z.object({
 });
 
 export const SyncActiveAccountSchema = z.object({
+  clientRevision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   userId: z.uuid().nullable(),
   displayName: z.string().trim().min(1).max(200).nullable().optional(),
 });

@@ -121,6 +121,7 @@ import {
   type HookOwner,
   hookOwner,
   ScopedHookConfiguration,
+  fromSavedDefinition,
   scopeContext,
   toMutationDraft,
 } from '@/client/lilka/features/hooks';
@@ -382,14 +383,14 @@ it('maps Agent and script fields, conditions, order, IDs, and failure policy int
     config: {
       id: actionId,
       kind: 'agent',
-      enabled: true,
+      enabled: false,
       order: 4,
-      condition: null,
+      condition: { op: 'exists', path: 'tool.name' },
       agent: { type: 'agent', id: agentId },
       inputTemplate: 'Handle {{event.name}}',
       timeoutMs: 2000,
     },
-    // Failure handling is fixed to stop regardless of the drafted policy.
+    // A new action without a stored policy uses its explicit policy.
     failurePolicy: { kind: 'stop' },
   });
   expect(payload.actions[1]).toEqual({
@@ -420,7 +421,7 @@ it('maps Agent and script fields, conditions, order, IDs, and failure policy int
         ],
       },
     ).actions[0]?.failurePolicy,
-  ).toEqual({ kind: 'stop' });
+  ).toEqual({ kind: 'retry', maxAttempts: 3, delayMs: 50 });
 });
 it('waits for persistence and reloads the saved Agent Action', async () => {
   savedDefinitions = [];
@@ -591,5 +592,46 @@ it('shows a Hook query failure instead of remaining in a loading state', async (
     queryError = null;
     await act(async () => view.root.unmount());
     view.browser.happyDOM.abort();
+  }
+});
+
+it('shows Select an Agent at the action field without saving or losing the prompt', async () => {
+  savedDefinitions = [];
+  mutationInput = null;
+  mutationError = null;
+  validationDiagnostics = [];
+  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
+  try {
+    const prompt = [...view.container.querySelectorAll<HTMLTextAreaElement>('textarea')].find((element) =>
+      element.getAttribute('aria-label')?.endsWith(' prompt template'),
+    )!;
+    await act(async () => {
+      prompt.value = 'Keep this draft {{event.name}}';
+      prompt.dispatchEvent(new view.browser.Event('input', { bubbles: true }));
+    });
+    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
+    expect(mutationInput).toBeNull();
+    expect(view.container.querySelector('[data-field="actions.0.agent.id"]')?.textContent).toBe('Select an Agent');
+    expect(view.container.textContent).not.toContain('invalid_format');
+    expect(view.container.textContent).not.toContain('"code"');
+    expect(prompt.value).toBe('Keep this draft {{event.name}}');
+    expect(view.container.querySelector('[aria-label="Saved Hook owner"]')).toBeNull();
+  } finally {
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+  }
+});
+
+it('roundtrips saved disabled guarded actions and every stored failure policy without resetting definition order', () => {
+  const id = '00000000-0000-4000-8000-000000000099';
+  const owner = hookOwner('project', '00000000-0000-4000-8000-000000000020');
+  for (const failurePolicy of [{ kind: 'continue' }, { kind: 'stop' }, { kind: 'retry', maxAttempts: 3, delayMs: 50 }, { kind: 'fallback', actionId: id }]) {
+    const config = { id, kind: 'agent', enabled: false, order: 17, condition: { op: 'eq', path: 'tool.name', value: 'run_shell' }, agent: { type: 'agent', id }, inputTemplate: 'Original', timeoutMs: 3000 };
+    const saved = { id, revision: 7, event: 'tool_calling_after', resolution: 'compose', enabled: true, order: 42, condition: null, actions: [{ id, enabled: false, order: 17, config, failurePolicy }] };
+    const draft = fromSavedDefinition(saved as any);
+    draft.actions[0]!.promptTemplate = 'Changed prompt';
+    const result = toMutationDraft(owner, draft);
+    expect(result.order).toBe(42);
+    expect(result.actions[0]).toEqual({ config: { ...config, inputTemplate: 'Changed prompt' }, failurePolicy });
   }
 });

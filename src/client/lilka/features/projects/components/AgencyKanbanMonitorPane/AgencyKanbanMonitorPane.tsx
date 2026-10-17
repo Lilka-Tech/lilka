@@ -44,7 +44,7 @@ const taskFormDialogStyle: CSSProperties = {
   flexDirection: 'column',
   borderRadius: 12,
   border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
+  background: 'var(--lk-panel-solid)',
   boxShadow: 'var(--lk-sh-3)',
   overflow: 'hidden',
   animation: 'lk-agency-task-form-expand 220ms cubic-bezier(0.2, 0.8, 0.2, 1)',

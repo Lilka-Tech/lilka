@@ -5,13 +5,15 @@ export interface CapturedConversationContextPlan {
   readonly instructions: string | null;
   readonly turnContext: string | null;
   readonly context: ContextSnapshot | null;
+  readonly hasKnowledge?: boolean;
 }
 
 export abstract class ConversationContextHookContract {
   abstract capture(input: {
     projectId: string;
     agentId: string;
-    conversationId: string;
+    conversationId?: string;
+    taskId?: string;
     generationRunId?: string;
     cwd?: string;
     prompt: string;

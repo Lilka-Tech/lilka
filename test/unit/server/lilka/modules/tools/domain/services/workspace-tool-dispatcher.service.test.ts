@@ -50,6 +50,29 @@ describe('WorkspaceToolDispatcher', () => {
     expect(received?.__activeAgentId).toBe('agent-1');
   });
 
+  it('strips forged scope when the dispatcher has no trusted scope', async () => {
+    let received: Record<string, unknown> | undefined;
+    const dispatcher = new WorkspaceToolDispatcher(
+      createPinoLoggerMock() as any,
+      {
+        values: () => [
+          {
+            name: 'scope_probe',
+            group: 'workspace',
+            execute: async (args: Record<string, unknown>) => {
+              received = args;
+              return [];
+            },
+          },
+        ],
+      } as any,
+    );
+    await dispatcher.execute('scope_probe', { q: 'x', __activeProjectId: 'forged', __activeAgentId: 'forged' });
+    expect(received).toEqual({ q: 'x' });
+    await dispatcher.execute('scope_probe', { __activeProjectId: 'forged', __activeAgentId: 'forged' }, undefined, { projectId: 'trusted' });
+    expect(received).toEqual({ __activeProjectId: 'trusted' });
+  });
+
   it('leaves args untouched when no execution scope is provided', async () => {
     let received: Record<string, unknown> | undefined;
     const dispatcher = new WorkspaceToolDispatcher(

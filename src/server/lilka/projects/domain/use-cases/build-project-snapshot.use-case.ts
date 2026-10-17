@@ -221,7 +221,10 @@ export class BuildProjectSnapshotUseCase {
           if (!permission.skillId) continue;
           const skill = skillsById.get(permission.skillId);
           if (!skill) throw new BadRequestException(`Automatic .agents sharing cannot resolve Skill dependency on agent "${agent.name}"`);
-          if (skill.originProjectId !== projectId || skill.originCapabilityId)
+          // Native system packages are public application dependencies. Export their files
+          // so import creates an independent project copy, without sharing local IDs.
+          const nativeSystemSkill = skill.installationOrigin === 'system' && !skill.originProjectId && !skill.originCapabilityId;
+          if (!nativeSystemSkill && (skill.originProjectId !== projectId || skill.originCapabilityId))
             throw new BadRequestException(
               `Automatic .agents sharing requires a project-owned Skill for agent "${agent.name}"; clone the Skill into this project before sharing`,
             );

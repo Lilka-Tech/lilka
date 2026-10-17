@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -62,7 +62,7 @@ describe('SkillScriptService', () => {
 
   it('passes runtime env with resolved project secrets to the script executor', async () => {
     skillRoot = join(tmpdir(), `lilka-skill-${crypto.randomUUID()}`);
-    const skillDir = join(skillRoot, 'skills', 'my-skill');
+    const skillDir = join(skillRoot, 'skills', 'projects', 'project-1', 'my-skill');
     mkdirSync(join(skillDir, 'scripts'), { recursive: true });
     const scriptPath = join(skillDir, 'scripts', 'run.sh');
     writeFileSync(scriptPath, '#!/bin/sh\necho ok\n', 'utf8');
@@ -72,9 +72,10 @@ describe('SkillScriptService', () => {
     process.env.LILKA_DATA_DIR = skillRoot;
 
     let capturedEnv: Record<string, string> | undefined;
+    let capturedScope: { userId: string; projectId?: string } | undefined;
     const service = new SkillScriptService(
       createPinoLoggerMock() as any,
-      { findById: async () => ({ id: 'skill-1', name: 'my-skill', projectId: 'project-1' }) } as any,
+      { findById: async () => ({ id: 'skill-1', name: 'my-skill', originProjectId: 'project-1' }) } as any,
       {
         findBySkillId: async () => [
           {
@@ -91,10 +92,10 @@ describe('SkillScriptService', () => {
         },
       } as any,
       {
-        resolveEnv: async (env: Record<string, string>) => ({
-          env: { ...env, OPENAI_API_KEY: 'resolved-from-vault' },
-          unresolved: [],
-        }),
+        resolveEnv: async (env: Record<string, string>, scope: { userId: string; projectId?: string }) => {
+          capturedScope = scope;
+          return { env: { ...env, OPENAI_API_KEY: 'resolved-from-vault' }, unresolved: [] };
+        },
       } as any,
       { execute: async () => ({ id: 'user-1', activeAccountId: 'user-1' }) } as any,
     );
@@ -107,5 +108,6 @@ describe('SkillScriptService', () => {
     }
 
     expect(capturedEnv?.OPENAI_API_KEY).toBe('resolved-from-vault');
+    expect(capturedScope).toEqual({ userId: 'user-1', projectId: 'project-1' });
   });
 });

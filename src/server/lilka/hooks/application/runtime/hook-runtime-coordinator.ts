@@ -7,6 +7,7 @@ export interface RuntimeAction {
   id: string;
   revision?: number;
   applicable: boolean;
+  enabled?: boolean;
   expression: string;
   config: Record<string, unknown>;
   failurePolicy: ActionFailurePolicy | Record<string, unknown>;
@@ -21,7 +22,13 @@ export interface RuntimePlan {
 export interface ActionExecutionResult {
   effects?: HookEffect[];
   identity?: { agentId?: string; engineId?: string; toolId?: string; taskId?: string };
-  metadata?: { fileId?: string | null; cacheDecision?: string };
+  metadata?: {
+    memoryWarnings?: Array<{ scopeType: string; scopeId: string; reason: string }>;
+    fileId?: string | null;
+    cacheDecision?: string;
+    auxiliaryKind?: 'conversation-title';
+    recoverableAction?: 'rename-conversation';
+  };
 }
 
 export interface HookRuntimeEvent {
@@ -35,7 +42,13 @@ export interface HookRuntimeEvent {
   condition: { expression: string; matched: boolean } | null;
   effectTypes: string[];
   identity: { agentId?: string; engineId?: string; toolId?: string; taskId?: string };
-  metadata?: { fileId?: string | null; cacheDecision?: string };
+  metadata?: {
+    memoryWarnings?: Array<{ scopeType: string; scopeId: string; reason: string }>;
+    fileId?: string | null;
+    cacheDecision?: string;
+    auxiliaryKind?: 'conversation-title';
+    recoverableAction?: 'rename-conversation';
+  };
   errorCode: string | null;
   cancellationReason: string | null;
   provenance?: {
@@ -167,6 +180,8 @@ export class HookRuntimeCoordinator {
     consumedFallbacks: Set<string>;
   }): Promise<'retry' | 'return'> {
     const { action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit } = context;
+    if (context.error instanceof HookRuntimeError && context.error.code === 'HOOK_EXECUTION_CANCELLED') throw context.error;
+    await this.assertNotCancelled(action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
     const outcome = await this.handleFailure(context.error, action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
     if (outcome === 'return') return 'return';
     const policy = action.failurePolicy as ActionFailurePolicy;
@@ -204,7 +219,9 @@ export class HookRuntimeCoordinator {
     emit: (event: HookRuntimeEvent) => Promise<void>,
   ): Promise<void> {
     await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'started', attempt, [], null, null, {}, planRevision));
+    await this.assertNotCancelled(action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
     const result = await input.executeAction(action, { attempt, signal: input.signal, state: structuredClone(state) });
+    await this.assertNotCancelled(action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
     replaceObject(state, this.applyEffectsAtomically(input.plan.event, state, result.effects ?? []));
     await emit({
       ...this.event(
@@ -256,6 +273,9 @@ export class HookRuntimeCoordinator {
   ): Promise<void> {
     const fallback = actions.get(policy.actionId);
     if (!fallback) throw new HookRuntimeError('HOOK_FALLBACK_NOT_FOUND', actionExecutionId);
+    // A fallback bypasses its normal condition because failure is its trigger.
+    // Explicit disabling always wins, including for recovery actions.
+    if (fallback.enabled === false) throw new HookRuntimeError('HOOK_FALLBACK_DISABLED', actionExecutionId);
     consumedFallbacks.add(fallback.id);
     await this.executeWithPolicy(fallback, actions, state, input, hookExecutionId, planRevision, emit, new Set([...visited, action.id]), consumedFallbacks);
   }

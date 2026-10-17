@@ -261,3 +261,23 @@ describe('conversation lifecycle', () => {
     expect(events).toContain('worktree');
   });
 });
+
+it('clears ACP selections only when the conversation changes agents', async () => {
+  const prior = { id, kind: 'agent', targetId: 'cursor-agent', targetName: 'Cursor', acpOptions: { model: 'composer-2.5', mode: 'agent' } };
+  const updateConversation = mock(async (key: string, data: object) => ({ ...prior, id: key, ...data }));
+  const update = new UpdateConversationUseCase(
+    logger,
+    { findConversationById: async () => prior, updateConversation } as never,
+    { assertTarget: async () => {} } as never,
+    transitions,
+    queryUpdated,
+  );
+  await update.execute({ id, targetId: 'opencode-agent' as never, targetName: 'OpenCode' });
+  expect(updateConversation.mock.calls[0]?.[1]).toMatchObject({ targetId: 'opencode-agent', acpOptions: null });
+  updateConversation.mockClear();
+  await update.execute({ id, targetId: 'cursor-agent' as never, targetName: 'Cursor renamed' });
+  expect(updateConversation.mock.calls[0]?.[1]).not.toHaveProperty('acpOptions');
+  updateConversation.mockClear();
+  await update.execute({ id, acpOptions: { model: 'composer-2.5' } });
+  expect(updateConversation.mock.calls[0]?.[1]).toMatchObject({ acpOptions: { model: 'composer-2.5' } });
+});

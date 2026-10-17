@@ -24,7 +24,12 @@ const selectorStyle: CSSProperties = {
   alignItems: 'flex-end',
   background: 'var(--lk-panel)',
 };
-const fieldStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 };
+const fieldStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  minWidth: 0,
+};
 const scopeTypes = [MemoryScopeType.USER, MemoryScopeType.PROJECT] as const;
 type ScopeType = (typeof scopeTypes)[number];
 
@@ -44,7 +49,13 @@ export function useMemoryScopeSelection(initialScopeType: ScopeType = MemoryScop
   const [scopeId, setScopeIdState] = useState(fixedScopeId ?? '');
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery();
   const options = useMemo(
-    () => (scopeType === MemoryScopeType.PROJECT ? (projectsQuery.data ?? []).map((item) => ({ id: item.id, name: item.name })) : []),
+    () =>
+      scopeType === MemoryScopeType.PROJECT
+        ? (projectsQuery.data ?? []).map((item) => ({
+            id: item.id,
+            name: item.name,
+          }))
+        : [],
     [projectsQuery.data, scopeType],
   );
   const lockedScopeId = fixedScopeId ?? null;
@@ -150,7 +161,7 @@ export function MemoryScopeDetail({
       {showInjectionPreview && <MemoryInjectionPreview projectId={projectIdForPreview ?? (scopeType === MemoryScopeType.PROJECT ? scopeId : null)} />}
       <NativeMemoryPanel key={`${target.scopeType}:${target.projectId ?? 'user'}`} target={target} editable={editable} />
       <MemoryEnginePanel target={target} editable={editable} />
-      {target.scopeType === MemoryStoreScopeType.USER ? <HistoryPanel editable={editable} /> : null}
+      <HistoryPanel projectId={target.projectId ?? undefined} editable={editable} />
     </div>
   );
 }

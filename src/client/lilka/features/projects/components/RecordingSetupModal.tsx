@@ -1,3 +1,4 @@
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { type CSSProperties, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -171,6 +172,7 @@ const selectStyle: CSSProperties = {
 };
 
 export function RecordingSetupModal({ projectId: initialProjectId, onClose }: RecordingSetupModalProps) {
+  const modalRef = useModalFocus(true, onClose);
   const electron = isElectron();
   const { audioDevices, permission, requestPermission } = useMediaDevices();
   const desktopSources = useDesktopSources();
@@ -233,7 +235,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
         style={modalStyle}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
-        role="dialog"
+        ref={modalRef} tabIndex={-1} role="dialog"
         aria-modal="true"
         aria-label={uiText('projects.configure.recording.f99d3d')}
       >

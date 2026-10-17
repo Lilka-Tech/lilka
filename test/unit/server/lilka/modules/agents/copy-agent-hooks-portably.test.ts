@@ -68,7 +68,15 @@ describe('copy Agent Hooks portably', () => {
 
   it('copies only Agent-owned Hooks and reports omitted scopes', async () => {
     await createHook('agent', sourceId, [
-      action({ id: randomUUID(), kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'memory-extraction' }, config: { scope: 'project' } }),
+      action({
+        id: randomUUID(),
+        kind: 'transform',
+        enabled: true,
+        order: 0,
+        condition: null,
+        transform: { type: 'transform', id: 'memory-extraction' },
+        config: { scope: 'project' },
+      }),
     ]);
     await createHook('project', sourceProjectId, []);
     await createHook('user', randomUUID(), []);
@@ -149,11 +157,34 @@ describe('copy Agent Hooks portably', () => {
     const firstId = randomUUID();
     const secondId = randomUUID();
     await createHook('agent', sourceId, [
-      action({ id: firstId, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'memory-extraction' }, config: { scope: 'project' } }, 0, {
-        kind: 'fallback',
-        actionId: secondId,
-      }),
-      action({ id: secondId, kind: 'transform', enabled: true, order: 1, condition: null, transform: { type: 'transform', id: 'memory-extraction' }, config: { scope: 'user' } }, 1),
+      action(
+        {
+          id: firstId,
+          kind: 'transform',
+          enabled: true,
+          order: 0,
+          condition: null,
+          transform: { type: 'transform', id: 'memory-extraction' },
+          config: { scope: 'project' },
+        },
+        0,
+        {
+          kind: 'fallback',
+          actionId: secondId,
+        },
+      ),
+      action(
+        {
+          id: secondId,
+          kind: 'transform',
+          enabled: true,
+          order: 1,
+          condition: null,
+          transform: { type: 'transform', id: 'memory-extraction' },
+          config: { scope: 'user' },
+        },
+        1,
+      ),
     ]);
     await copyHooks(useCase());
     const copied = (await hooks.listForOwner('agent', targetId))[0]!.actions;
@@ -165,7 +196,15 @@ describe('copy Agent Hooks portably', () => {
   it('leaves no source Agent, Hook, or Action IDs in the copied graph', async () => {
     const actionId = randomUUID();
     const definition = await createHook('agent', sourceId, [
-      action({ id: actionId, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'memory-extraction' }, config: { scope: 'project' } }),
+      action({
+        id: actionId,
+        kind: 'transform',
+        enabled: true,
+        order: 0,
+        condition: null,
+        transform: { type: 'transform', id: 'memory-extraction' },
+        config: { scope: 'project' },
+      }),
     ]);
     await copyHooks(useCase());
     const serialized = JSON.stringify(await hooks.listForOwner('agent', targetId));
@@ -205,7 +244,7 @@ it('preserves configured default responses when copying an Agent to another proj
   expect(created.defaultResponses).toEqual(responses);
 });
 
-it('keeps portable graph questions and flags a missing destination Tool before execution (CSOL-24)', async () => {
+it('keeps legacy choice engines unavailable and excludes source-project tools when copying an Agent (CSOL-24)', async () => {
   const sourceId = randomUUID();
   const targetProjectId = randomUUID();
   const graph = emptyDecisionGraphFallback();
@@ -234,14 +273,71 @@ it('keeps portable graph questions and flags a missing destination Tool before e
     } as never,
   );
   const copied = await useCase.execute(sourceId as never, targetProjectId as never);
-  expect(created.decisionGraph).toEqual(graph);
-  expect(created.decisionGraph).not.toBe(graph);
+  // System 1 graph execution and its copy fields were removed together. A legacy
+  // source must not reintroduce that topology or gain its source project's tools.
+  expect(created).not.toHaveProperty('decisionGraph');
+  expect(created).not.toHaveProperty('actionSurface');
+  expect(copied).not.toHaveProperty('decisionGraph');
   expect(created.toolCallPermissions).toEqual([]);
-  expect(copied.decisionGraph?.nodes.map((node: any) => node.id)).toContain('decision');
+  expect(copied.copyReport?.omittedProjectPermissionCount).toBe(1);
+  expect(created.executionSequence).toEqual(source.executionSequence);
+  expect(source.decisionGraph).toBe(graph);
+  expect(graph.nodes.some((node) => node.id === 'remember')).toBe(true);
   const inspection = await new AgentRuntimeInspector().inspect({ projectId: targetProjectId, agent: copied });
-  expect(inspection.decisionGraph?.diagnostics).toContainEqual({
-    code: 'unavailable_tool_reference',
-    message: 'remember: Tool memory_write is unavailable in this Agent',
+  expect(inspection).not.toHaveProperty('decisionGraph');
+  expect(inspection.operations[0]).toMatchObject({
+    status: 'unavailable',
+    contractStatus: 'unavailable',
+    contractReason: 'system_one_engine_removed',
+    capabilityScope: { allowed: [] },
   });
-  expect(inspection.operations[0]?.status).toBe('incompatible');
+  expect(inspection.compatibilityDiagnostics).toContainEqual({
+    code: 'system_one_removed',
+    message: 'Choice/System 1 engines were removed; replace them with a generative model in the execution sequence.',
+  });
+});
+
+it('preserves supported generative configuration while omitting unbound source-project tools', async () => {
+  const sourceId = randomUUID();
+  const targetProjectId = randomUUID();
+  const portableToolId = randomUUID();
+  const sourceProjectToolId = randomUUID();
+  const model = { id: randomUUID(), name: 'Generative', supportsStreaming: true, supportsTools: true };
+  const sequence = [{ type: 'model', id: model.id }];
+  const defaultResponses = [{ id: 'need-access', label: 'Need access', text: 'Grant access first.' }];
+  const source = {
+    id: sourceId,
+    name: 'Generative Agent',
+    description: '',
+    scopeProjectId: randomUUID(),
+    executionSequence: sequence,
+    resolvedExecutionSequence: [{ type: 'model', id: model.id, entity: model }],
+    defaultResponses,
+    generativeUiEnabled: false,
+    toolCallPermissions: [
+      { kind: 'tool', toolId: portableToolId, tool: { name: 'builtin_read', projectId: null } },
+      { kind: 'tool', toolId: sourceProjectToolId, tool: { name: 'private_source_tool', projectId: randomUUID() } },
+    ],
+  } as never;
+  let created: any;
+  const useCase = new CopyAgentToProjectUseCase(
+    { info() {} } as never,
+    { findAgentById: async () => source, findByProjectId: async () => [] } as never,
+    {
+      execute: async (input: any) => {
+        created = input;
+        return { ...input, id: randomUUID(), resolvedExecutionSequence: source.resolvedExecutionSequence };
+      },
+    } as never,
+  );
+  const copied = await useCase.execute(sourceId as never, targetProjectId as never);
+  expect(created.executionSequence).toEqual(sequence);
+  expect(created.defaultResponses).toEqual(defaultResponses);
+  expect(created.generativeUiEnabled).toBe(false);
+  expect(created.scopeProjectId).toBe(targetProjectId);
+  expect(created.toolCallPermissions.map((permission: any) => permission.toolId)).toEqual([portableToolId]);
+  expect(copied.copyReport).toMatchObject({ copiedPermissionCount: 1, omittedProjectPermissionCount: 1 });
+  const inspection = await new AgentRuntimeInspector().inspect({ projectId: targetProjectId, agent: copied });
+  expect(inspection.operations[0]).toMatchObject({ status: 'compatible', contractStatus: 'not_applicable', engine: { ref: model.id } });
+  expect(inspection.compatibilityDiagnostics).toEqual([]);
 });

@@ -7,7 +7,6 @@ import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/s
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
 import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
-import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { MemoryEngineExecutionSnapshotService } from '@/server/lilka/memories/domain/services/memory-engine-execution-snapshot.service';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -31,6 +30,7 @@ import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
 import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
+import { ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
 import { KnowledgeContextContract, prepareKnowledgeContext } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
@@ -41,6 +41,7 @@ import { buildAgencyOrchestrationOperationalBlock } from '../services/agency-orc
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import { explicitSkillDelivery } from '../services/capability-context';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
 import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
@@ -114,7 +115,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
     @Optional() private readonly guideResolver?: GuideResolverService,
-    @Optional() private readonly contextHookPlanSlot?: never,
+    @Optional() private readonly contextHooks?: ConversationContextHookContract,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly removedCoordinatorSlot?: never,
     @Optional() private readonly removedContextSelectionSlot?: never,
@@ -323,6 +324,18 @@ export class GenerateTaskStepMessageUseCase {
     });
 
     const taskProjectId = (input.projectId ?? null) as UUID | null;
+    const generationRunId = userTaskMessage.id as UUID;
+    const capturedContext = taskProjectId
+      ? await this.contextHooks?.capture({
+          projectId: taskProjectId,
+          agentId: step.agentId,
+          taskId: input.taskId,
+          generationRunId,
+          cwd: input.context?.currentPath,
+          prompt: input.input,
+          signal: input.abortSignal,
+        })
+      : undefined;
     let guideContext: ResolvedGuideContext | undefined;
     if (taskProjectId && this.guideResolver) {
       const guideCapabilities = await this.capabilityResolver.resolve(step.agentId as UUID, taskProjectId);
@@ -338,10 +351,18 @@ export class GenerateTaskStepMessageUseCase {
         ].filter((value): value is string => Boolean(value)),
         tools: guideCapabilities.toolPermissions.flatMap((permission) => (permission.tool?.name ? [permission.tool.name] : [])),
       });
+      // A custom instruction hook does not replace project instructions. Only omit
+      // the guide when its complete current content was actually supplied by assembly.
+      if (capturedContext?.instructions) {
+        guideContext = {
+          ...guideContext,
+          injected: guideContext.injected.filter(
+            (guide) => guide.kind !== 'project-instructions' || !guide.content.trim() || !capturedContext.instructions?.includes(guide.content.trim()),
+          ),
+        };
+      }
     }
     const taskTrace = await this.executionTraces?.ensureTaskTrace(input.taskId);
-    const generationRunId = userTaskMessage.id as UUID;
-
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!taskTrace || !this.executionJournal) return null;
       const call = await this.executionJournal.startModelCall({
@@ -394,14 +415,16 @@ export class GenerateTaskStepMessageUseCase {
           abortSignal: input.abortSignal,
           traceId: taskTrace?.id,
         }),
-        prepareKnowledgeContext(this.knowledgeContext, {
-          agentId: step.agentId as UUID,
-          projectId: (input.projectId ?? null) as UUID | null,
-          query: input.input,
-          agent,
-          abortSignal: input.abortSignal,
-          traceId: taskTrace?.id,
-        }),
+        capturedContext?.hasKnowledge
+          ? Promise.resolve({ context: '', citations: [] })
+          : prepareKnowledgeContext(this.knowledgeContext, {
+              agentId: step.agentId as UUID,
+              projectId: (input.projectId ?? null) as UUID | null,
+              query: input.input,
+              agent,
+              abortSignal: input.abortSignal,
+              traceId: taskTrace?.id,
+            }),
       ]);
       const linkedKnowledgeContext = preparedKnowledge.context;
       const executionSequence = resolveAgentExecutionEntries(agent);
@@ -437,7 +460,8 @@ export class GenerateTaskStepMessageUseCase {
               traceId: taskTrace?.id,
               modelCallId: journalState.call?.id,
               history: [],
-              userPrompt: taskPrompt,
+              userPrompt: [taskPrompt, ...explicitSkillDelivery(parsedPrompt).content].filter(Boolean).join('\n\n'),
+              suppliedSkillIds: explicitSkillDelivery(parsedPrompt).skillIds,
               workspaceCwd: input.context?.currentPath,
               projectId: input.projectId ?? undefined,
               abortSignal: attemptSignal,
@@ -445,6 +469,8 @@ export class GenerateTaskStepMessageUseCase {
               permittedMcps: this.resolvePermittedMcps(agent),
               agencyContext: runtimeAgencyContext,
               memoryContext,
+              sessionContext: capturedContext?.instructions ?? undefined,
+              conversationContext: capturedContext?.turnContext ?? undefined,
               knowledgeContext: linkedKnowledgeContext,
               taskMissionContext,
               guideContext,
@@ -520,6 +546,8 @@ export class GenerateTaskStepMessageUseCase {
               context: input.context,
               agencyContext: runtimeAgencyContext,
               memoryContext,
+              sessionContext: capturedContext?.instructions ?? undefined,
+              conversationContext: capturedContext?.turnContext ?? undefined,
               knowledgeContext: linkedKnowledgeContext,
               taskMissionContext,
               guideContext,
@@ -846,14 +874,21 @@ export class GenerateTaskStepMessageUseCase {
     const normalizedRoleInstructions = roleInstructions?.replace(/\s+/g, ' ').trim().toLocaleLowerCase() ?? '';
     const includeRoleInstructions = Boolean(roleInstructions) && !normalizedBasePrompt.includes(normalizedRoleInstructions);
 
-    const workflowFanOut = input.completionMode === 'handoff' && (input.allowedNextStepIds?.length ?? 0) > 1;
-    const exposeNextSteps = (input.completionMode === 'handoff' || input.completionMode === 'task_terminal') && !input.parallelBranch && !workflowFanOut;
-    const nextStepLabels = (exposeNextSteps ? (input.allowedNextStepIds ?? []) : []).map((id) => {
+    const exposeNextSteps = (input.completionMode === 'handoff' || input.completionMode === 'task_terminal') && !input.parallelBranch;
+    const configuredDestinations = input.allowedNextStepIds?.length
+      ? input.allowedNextStepIds
+      : input.completionMode === 'handoff'
+        ? (input.agencyWorkflow?.members ?? [])
+            .map((member) => member.stepId)
+            .filter((id) => id !== input.finalStepId && id !== input.failStepId)
+        : [];
+    const nextStepLabels = (exposeNextSteps ? configuredDestinations : []).map((id) => {
       const member = input.agencyWorkflow?.members.find((candidate) => candidate.stepId === id);
       const stepName =
         member?.stepName ?? (id === input.finalStepId ? AGENCY_FINAL_STEP_NAME : id === input.failStepId ? AGENCY_FAIL_STEP_NAME : 'Unknown step');
+      const owner = member?.agentName ? ` — agente: ${member.agentName}` : '';
       const suffix = input.completionMode === 'task_terminal' && (id === input.finalStepId || id === input.failStepId) ? ' (terminal — requires label)' : '';
-      return `- ${id}: ${stepName}${suffix}`;
+      return `- ${id}: ${stepName}${owner}${suffix}`;
     });
 
     const operational = buildAgencyOrchestrationOperationalBlock({

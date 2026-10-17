@@ -4,6 +4,7 @@ import { assertUniqueResourceName, isResourceNameTaken } from '@/server/lilka/sh
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { type TriggerCreateData, TriggerRepository } from '../repositories/trigger.repository';
+import { assertTriggerConfiguration } from '../services/trigger-configuration';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 
 @Injectable()
@@ -20,6 +21,7 @@ export class CreateTriggerUseCase {
     this.logger.debug(`input=${JSON.stringify({ type: data.type, agencyId: data.agencyId })}`);
     try {
       if (data.name !== undefined && (data.name === null || !data.name.trim())) throw new BadRequestException('Nome do trigger não pode ser vazio');
+      assertTriggerConfiguration(data);
       await this.triggerScopePolicy.assertTargets(data.projectId, data);
       const existing = (await this.triggerRepository.findAllByProject(data.projectId)).map((trigger) => ({ id: trigger.id, name: trigger.name ?? '' }));
       const normalized = this.normalize(data);

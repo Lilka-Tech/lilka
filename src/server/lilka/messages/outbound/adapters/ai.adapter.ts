@@ -51,7 +51,7 @@ import type { MessageEntity } from '../../domain/entities/message.entity';
 import { A2uiResponseStreamService } from '../../domain/services/a2ui-response-stream.service';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
-import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context';
+import { buildDirectSkillInstructionBlocks, explicitSkillDelivery } from '../../domain/services/capability-context';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { GenerationMetrics } from '../../domain/services/generation-metrics';
@@ -288,6 +288,7 @@ export class AiAdapter implements AiContract {
           .filter((part) => part.type === 'text')
           .map((part) => (part as { text: string }).text)
           .join('\n'),
+        explicitSkillDelivery(parsedPrompt).skillIds,
       ),
       buildTools(resolvedCapabilities),
       this.resolveActiveProject(params.projectId),
@@ -922,6 +923,7 @@ export class AiAdapter implements AiContract {
     conversationContext?: string,
     sessionContext?: string,
     taskText?: string,
+    suppliedSkillIds: readonly string[] = [],
   ): Promise<{ systemPrompt: string; instructionBlocks: InstructionBlock[] }> {
     const operational = [
       agent.toolExecutionMode === ToolExecutionMode.ASYNC ? BACKGROUND_PROCESS_SECTION : '',
@@ -935,6 +937,7 @@ export class AiAdapter implements AiContract {
       ...buildDirectSkillInstructionBlocks(this.getAttachedSkills(resolvedCapabilities.skills), {
         includeSkillMarkdown: agent.injectSkillMarkdown ?? true,
         taskText: taskText ?? '',
+        suppliedSkillIds,
       }),
       ...memoryInstructionBlocks(memoryContext),
       ...(() => {

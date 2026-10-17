@@ -32,7 +32,7 @@ function createScheduleTools() {
 describe('buildOneShotCronFromDelay', () => {
   it('builds a valid cron expression for a future delay', () => {
     const result = buildOneShotCronFromDelay(60, 'UTC');
-    expect(result.cronExpression.split(' ')).toHaveLength(5);
+    expect(result.cronExpression.split(' ')).toHaveLength(6);
     expect(result.scheduledAt).toBeTruthy();
     expect(result.timezone).toBe('UTC');
   });
@@ -48,8 +48,9 @@ describe('ScheduleTools.schedule_sleep', () => {
 
     const result = await registeredTools.get('schedule_sleep')!.execute({
       delayMinutes: 15,
-      conversationId: CONVERSATION_ID,
-      agentId: AGENT_ID,
+      __activeConversationId: CONVERSATION_ID,
+      __activeAgentId: AGENT_ID,
+      __activeProjectId: 'project-1',
       resumePrompt: 'Pick up the task',
     });
 
@@ -76,7 +77,7 @@ describe('ScheduleTools.schedule_sleep', () => {
 
     const result = await registeredTools.get('schedule_sleep')!.execute({
       delayMinutes: 5,
-      agentId: AGENT_ID,
+      __activeAgentId: AGENT_ID,
     });
 
     expect(result).toMatchObject({
@@ -125,7 +126,7 @@ describe('ScheduleTools.list_pending_sleeps', () => {
     );
     tools.registerAll();
 
-    const result = await registeredTools.get('list_pending_sleeps')!.execute({ conversationId: CONVERSATION_ID });
+    const result = await registeredTools.get('list_pending_sleeps')!.execute({ conversationId: CONVERSATION_ID, __activeProjectId: 'project-1' });
 
     expect(result).toMatchObject({
       success: true,
@@ -152,9 +153,9 @@ describe('ScheduleTools.cancel_scheduled_sleep', () => {
     );
     tools.registerAll();
 
-    const result = await registeredTools.get('cancel_scheduled_sleep')!.execute({ triggerId: TRIGGER_ID });
+    const result = await registeredTools.get('cancel_scheduled_sleep')!.execute({ triggerId: TRIGGER_ID, __activeProjectId: 'project-1' });
 
-    expect(changeTriggerStatusUseCase.execute).toHaveBeenCalledWith(undefined, TRIGGER_ID, false);
+    expect(changeTriggerStatusUseCase.execute).toHaveBeenCalledWith('project-1', TRIGGER_ID, false);
     expect(result).toMatchObject({ success: true, entity: 'sleep_trigger', action: 'cancelled', id: TRIGGER_ID });
   });
 });

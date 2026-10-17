@@ -1343,6 +1343,20 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(diagnostics.map((item) => [item.sourceId, item.code])).toEqual([['custom-policy', 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED']]);
   });
 
+  it('disables imported legacy decision gates with a persisted diagnostic after the one-time migration', async () => {
+    const { target, snapshot } = await portableRoundTrip();
+    const condition = { op: 'all', conditions: [{ op: 'gte', path: 'conversation.userMessageCount', value: 2 }, { op: 'gte', path: 'decision.run.probability', value: 0.7 }] };
+    snapshot.harness.hooks![0].condition = condition;
+    await applySnapshot.execute(target.id, snapshot);
+    const definition = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ ownerType: 'project', ownerId: target.id });
+    expect(definition).toMatchObject({ enabled: false, condition });
+    expect(await dataSource.getRepository(HookMigrationDiagnosticEntity).find({ where: { ownerId: target.id } })).toContainEqual(expect.objectContaining({
+      sourceKind: 'portable-project-hook', code: 'SYSTEM_ONE_REMOVED_REVIEW_REQUIRED',
+    }));
+    await applySnapshot.execute(target.id, snapshot);
+    expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: target.id })).toBe(1);
+  });
+
   it('rolls Hook repository writes back when the final snapshot update fails', async () => {
     const source = await dataSource.getRepository(ProjectEntity).save({ name: `Rollback source ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
     await seedPortableHook(source.id);

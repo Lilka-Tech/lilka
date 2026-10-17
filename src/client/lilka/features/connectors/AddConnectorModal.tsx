@@ -1,3 +1,4 @@
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { type CSSProperties, useCallback, useEffect } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -153,6 +154,7 @@ const soonBadgeStyle: CSSProperties = {
 };
 
 export function AddConnectorModal({ open, onClose, onConnect, providers }: AddConnectorModalProps) {
+  const modalRef = useModalFocus(open, onClose);
   // Close on Escape
   useEffect(() => {
     if (!open) return;
@@ -186,6 +188,8 @@ export function AddConnectorModal({ open, onClose, onConnect, providers }: AddCo
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose();
       }}
+      ref={modalRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={uiText('connectors.add.connector.ce5a2d')}
@@ -211,9 +215,24 @@ export function AddConnectorModal({ open, onClose, onConnect, providers }: AddCo
                     <span style={cardMetaStyle}>{p.category}</span>
                   </div>
                   {available ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-end',
+                        gap: 6,
+                      }}
+                    >
                       <span style={authBadgeStyle}>{p.authMethod}</span>
-                      <button type="button" style={connectButtonStyle} disabled={disabled} onClick={() => onConnect(p.slug)}>
+                      <button
+                        type="button"
+                        aria-label={uiText('harness.implementation.connect', {
+                          name: getProviderLabel(p.slug),
+                        })}
+                        style={connectButtonStyle}
+                        disabled={disabled}
+                        onClick={() => onConnect(p.slug)}
+                      >
                         {uiText('connectors.connect.7765ef')}
                       </button>
                     </div>

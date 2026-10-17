@@ -11,6 +11,7 @@ export abstract class ConversationContract {
     targetId?: UUID | null;
     targetName?: string | null;
     projectId?: UUID | null;
+    parentConversationId?: UUID | null;
   }): Promise<ConversationEntity>;
   abstract queryById(id: UUID): Promise<ConversationEntity>;
   abstract touch(id: UUID): Promise<ConversationEntity>;

@@ -1,3 +1,4 @@
+import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import { readSkillLearningConditions } from '@/server/lilka/skills/domain/services/skill-learning-package';
 
 export type SkillInstructionSource = {
@@ -32,6 +33,8 @@ export type DirectSkillInstructionOptions = {
    */
   includeSkillMarkdown?: boolean;
   taskText?: string;
+  /** Skill bodies already delivered by the explicit user invocation. */
+  suppliedSkillIds?: readonly string[];
 };
 
 export function buildDirectSkillInstructionBlocks(
@@ -40,7 +43,14 @@ export function buildDirectSkillInstructionBlocks(
 ): DirectSkillInstructionBlock[] {
   const includeSkillMarkdown = options.includeSkillMarkdown ?? false;
   const task = (options.taskText ?? '').normalize('NFKC').toLocaleLowerCase();
-  const candidates = skills.map((skill) => ({
+  const seenSkillIds = new Set<string>(options.suppliedSkillIds ?? []);
+  const uniqueSkills = skills.filter((skill) => {
+    if (!skill.id) return true;
+    if (seenSkillIds.has(skill.id)) return false;
+    seenSkillIds.add(skill.id);
+    return true;
+  });
+  const candidates = uniqueSkills.map((skill) => ({
     skill,
     conditions: readSkillLearningConditions(skill.files ?? []),
   }));
@@ -76,7 +86,9 @@ export function buildDirectSkillInstructionBlocks(
         skill.description,
         conditions
           ? `Selected and read before execution: domain=${conditions.domain}; priority=${conditions.priority}. Follow this procedure and its validation for this task.`
-          : 'Before domain work, select the applicable skill and read its SKILL.md using read_skill. Do not claim to have followed an unread procedure.',
+          : content?.trim()
+            ? 'The SKILL.md below is already supplied. Follow it when applicable; read supporting files only when needed.'
+            : 'Before domain work, select the applicable skill and read its SKILL.md using read_skill. Do not claim to have followed an unread procedure.',
         instructionBlock,
       ]
         .filter(Boolean)
@@ -93,4 +105,15 @@ export function formatDirectSkillInstructions(skills: SkillInstructionSource[], 
   const blocks = buildDirectSkillInstructionBlocks(skills, options).map((block) => block.content);
 
   return ['Skills disponíveis neste agente:', `As seguintes skills foram dadas diretamente a este agente: ${names}.`, ...blocks].join('\n\n');
+}
+
+/** Only actual skill bodies delivered in the user prompt replace system skill blocks. */
+export function explicitSkillDelivery(parts: readonly ParsedUserPrompt[]): { skillIds: string[]; content: string[] } {
+  const bodies = new Map<string, string>();
+  for (const part of parts) {
+    if (part.type !== 'file' || !part.textPreview?.trim()) continue;
+    const match = /^skill:\/\/([^/]+)\/SKILL\.md$/.exec(part.url);
+    if (match && !bodies.has(match[1])) bodies.set(match[1], part.textPreview);
+  }
+  return { skillIds: [...bodies.keys()], content: [...bodies.values()] };
 }

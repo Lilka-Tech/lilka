@@ -12,7 +12,7 @@ export class WebhookManagementController {
   @Get()
   async list(@Headers('authorization') auth?: string, @Headers('x-lilka-tenant-id') tenantId?: string) {
     const tenant = await this.context.require(auth, tenantId, 'resources:read', 'endpoints:read');
-    return this.webhooks.list(tenant.tenantId);
+    return (await this.webhooks.list(tenant.tenantId)).map(safeEndpoint);
   }
 
   @Post()
@@ -22,7 +22,15 @@ export class WebhookManagementController {
     @Body() body: { deploymentRevisionId: string; projectId: string; provider?: 'generic' | 'datadog'; mapping?: Record<string, string> },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'endpoints:write');
-    return this.webhooks.create({ tenantId: tenant.tenantId, userId: tenant.userId, ...body });
+    const result = await this.webhooks.create({
+      deploymentRevisionId: body.deploymentRevisionId,
+      projectId: body.projectId,
+      provider: body.provider,
+      mapping: body.mapping,
+      tenantId: tenant.tenantId,
+      userId: tenant.userId,
+    });
+    return { ...result, endpoint: safeEndpoint(result.endpoint) };
   }
 
   @Patch(':id')
@@ -33,7 +41,8 @@ export class WebhookManagementController {
     @Body() body: { mapping?: Record<string, string>; callback?: { url: string; secretRef: string; allowedDomains: string[] } | null; retentionDays?: number },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'endpoints:write');
-    return this.webhooks.update(tenant.tenantId, id, body);
+    await this.webhooks.authorizeEndpoint(tenant.tenantId, tenant.userId, id, true);
+    return safeEndpoint(await this.webhooks.update(tenant.tenantId, id, body));
   }
 
   @Post(':id/rotate-secret')
@@ -44,7 +53,9 @@ export class WebhookManagementController {
     @Body() body: { overlapSeconds?: number },
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'endpoints:write');
-    return this.webhooks.rotate(tenant.tenantId, id, body.overlapSeconds ?? 0);
+    await this.webhooks.authorizeEndpoint(tenant.tenantId, tenant.userId, id, true);
+    const result = await this.webhooks.rotate(tenant.tenantId, id, body.overlapSeconds ?? 0);
+    return { ...result, endpoint: safeEndpoint(result.endpoint) };
   }
 
   @Post(':id/test')
@@ -55,18 +66,26 @@ export class WebhookManagementController {
     @Body() payload: Record<string, unknown>,
   ) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'endpoints:write');
+    await this.webhooks.authorizeEndpoint(tenant.tenantId, tenant.userId, id, false);
     return { canonicalInput: await this.webhooks.preview(tenant.tenantId, id, payload) };
   }
 
   @Get(':id/deliveries')
   async history(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) {
     const tenant = await this.context.require(auth, tenantId, 'resources:read', 'endpoints:read');
+    await this.webhooks.authorizeEndpoint(tenant.tenantId, tenant.userId, id, false);
     return this.webhooks.history(tenant.tenantId, id);
   }
 
   @Post(':id/disable')
   async disable(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'endpoints:write');
-    return this.webhooks.disable(tenant.tenantId, id);
+    await this.webhooks.authorizeEndpoint(tenant.tenantId, tenant.userId, id, true);
+    return safeEndpoint(await this.webhooks.disable(tenant.tenantId, id));
   }
+}
+
+function safeEndpoint(endpoint: import('../domain/entities/webhook-endpoint.entity').WebhookEndpointEntity) {
+  const { secretHash, previousSecretHash, ...safe } = endpoint;
+  return safe;
 }

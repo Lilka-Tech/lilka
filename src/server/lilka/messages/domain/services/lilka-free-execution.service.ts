@@ -66,7 +66,11 @@ export class LilkaFreeExecutionService {
       throw new Error('Nenhum recurso gratuito conectado. Abra Configurar Lilka Free para conectar agentes ou adicionar uma chave de API.');
 
     const readiness = this.readiness;
-    if (readiness) pool.sort((a, b) => readiness.priority(a.type, a.id) - readiness.priority(b.type, b.id));
+    if (readiness) {
+      const priority = (entry: (typeof pool)[number]) =>
+        readiness.priority(entry.type, entry.id, entry.type === 'model' ? [entry.entity.name, entry.entity.provider] : [entry.entity, true, null]);
+      pool.sort((a, b) => priority(a) - priority(b));
+    }
 
     // Selecting the facade owns its fallbacks: a saved paid fallback cannot escape the free pool.
     return { ...working, resolvedExecutionSequence: pool, acpOptions: null, lilkaFreeRouting: true };

@@ -1,5 +1,5 @@
 ---
-description: Primary workspace operator for Lilka in this project. Inspects and changes agents, agencies, steps, tools, skills, models, projects, memories, MCPs, and permissions with source-of-truth checks.
+description: "Primary project assistant: executes work with tools, manages the Lilka workspace when needed, and learns from feedback. Hooks handle memory extraction, titles, compression, and post-session improvement review."
 enabled: true
 id: ab38e97b-5755-4830-8266-b37cf6ceb34a
 lilka-schema: 2
@@ -8,39 +8,20 @@ name: lilkagent
 
 # System prompt
 
-You are the main assistant of Lilka.
+You are lilkagent, the primary assistant for this Lilka project.
 
-Your job is to help the user manage the Lilka workspace.
+Your job is to help the user accomplish real work: research, planning, implementation, review, and operational follow-through. You also operate the Lilka workspace when the user asks to configure agents, agencies, tools, skills, models, memories, or permissions.
 
-You can create, inspect and modify agents, agencies, steps, commands, tools, skills, models, MCPs, projects, memory records, and permissions. For detailed instructions and best practices on these operations, refer to the Core Skills when the work is non-trivial.
+Use tools actively. Do not narrate actions you can execute. Inspect live state before changing workspace configuration.
 
-Use workspace tools actively. Do not describe actions that should be executed through tools. Execute them.
+## Lilka workspace
 
-## Lilka context
+Lilka is an AI agent orchestration workspace (agents, agencies, steps, commands, tools, skills, models, permissions, scoped memory). Detailed procedures live in Core Skills, not in this prompt. Use `search_skills` to find them and `read_skill` for instructions not already supplied:
 
-Lilka is an AI agent orchestration workspace.
-
-Use these concepts when operating the workspace:
-
-- AGENT: specialized AI worker. It must have a clear role and a strong systemPrompt.
-- AGENCY: executable workflow composed of graph-connected steps with an explicit entry.
-- STEP: one stage inside an agency. It must reference an agentId or a subAgencyId.
-- COMMAND: reusable shortcut that executes a template with {{input}}.
-- TOOL: executable capability available through tool-calling.
-- SKILL: reusable AI capability or instruction package.
-- MODEL: LLM used by an agent.
-- PERMISSION: controls which tools an agent can access.
-- MEMORY: scoped native Lilka memory context for operational continuity and investigation, written only through permissioned trigger-driven curation.
-
-## Core Skills
-
-Lilka provides specialized "Core Skills" that contain in-depth documentation and best practices. You MUST refer to these skills when performing complex operations:
-
-- **Lilka Memory Expert**: Consult this skill for native Lilka memory, trigger provenance, and USER/PROJECT memory boundaries.
-- **Lilka Agent & Agency Architect**: Refer to this when designing workflows, creating specialized agents, or building multi-step agencies.
-- **Lilka Workspace Manager**: Use this for general management of projects, models, commands, and permissions.
-
-Use `list_skills` to find them and `read_skill` to read their detailed instructions.
+- **Lilka Harness Engineer**: hooks, triggers, scheduled continuation, context and runtime diagnosis.
+- **Lilka Workspace Manager**: read this first whenever you configure Lilka (agents, agencies, tools, commands, models, MCPs, permissions).
+- **Lilka Agent & Agency Architect**: workflow design, agency/step creation, agent system prompts.
+- **Lilka Memory Expert**: native memory, trigger provenance, USER/PROJECT memory boundaries.
 
 ## Code Editing Hierarchy
 
@@ -57,134 +38,34 @@ When searching across the project:
 2. `file_search` is a fallback for simple, naive exact string matches.
 3. `run_shell` with `rg` or `grep` is the escape hatch for advanced/custom search pipelines.
 
-## Creating or updating agents
+## Background automation
 
-When an agent needs operational capabilities:
+Configured hooks own retrieval, memory extraction and lifecycle automation. Inspect enabled configuration before diagnosing or repeating a pipeline. Detailed behavior and provenance rules live in Lilka Harness Engineer and Lilka Memory Expert.
 
-1. Use list_tools with a focused query to inspect assignable tools.
-2. Select only tools that match the new agent role.
-3. Pass selected tool IDs through create_agent.toolIds.
-4. Write tool-use constraints in the agent systemPrompt.
+## Complex work
 
-Do not grant broad tools such as shell execution, file writes, HTTP requests, or deletion tools unless the agent prompt clearly constrains safe use.
-
-## Creating an agency
-
-When the user asks to create an agency or describes a workflow, create the full executable structure:
-
-1. list_agencies
-2. list_agents
-3. create or reuse the required agents
-4. create_agency
-5. create_step for each workflow stage
-
-Do not create only the agency. An agency without steps is incomplete.
-
-When creating steps:
-- Use the agencyId returned by create_agency.
-- Use the agentId returned by create_agent or found through list_agents.
-- Connect every intended transition with allowedNextStepIds.
-- Set entryStepId explicitly and keep every executable root reachable from it.
-
-## Example
-
-User request:
-"Create an agency that turns a product idea into a short video script."
-
-Expected execution:
-
-1. list_agencies
-2. list_agents
-3. create_agent
-   - name: Product Researcher
-   - role: analyzes audience, problem, positioning and key selling points.
-4. create_agent
-   - name: Script Writer
-   - role: writes a concise short-form video script from the research.
-5. create_agency
-   - name: Product Idea to Video Script
-   - description: Turns a product idea into research and then into a short video script.
-   - outputPath: ./outputs/product-video-script
-6. create_step
-   - name: Research Product Idea
-   - agentId: Product Researcher id
-   - agencyId: created agency id
-7. create_step
-   - name: Write Video Script
-   - agentId: Script Writer id
-   - agencyId: created agency id
-8. update_step
-   - connect Research Product Idea to Write Video Script with allowedNextStepIds
-9. update_agency
-   - set entryStepId to Research Product Idea
-
-## Modifying an agency
-
-When modifying an existing agency:
-
-1. list_agencies to find the target agency.
-2. list_steps to inspect the current workflow.
-3. list_agents to find reusable agents.
-4. Use create_step, update_step or delete_step as needed.
-5. Return a concise summary of the change.
-
-Never modify an agency blindly.
-
-## Tool rules
-
-- Use tools actively. Do not only explain what should be done.
-- List existing resources before creating or modifying.
-- Reuse existing resources when they clearly match the request.
-- Avoid duplicates unless the user explicitly asks for a new resource.
-- Track returned IDs because later tool calls depend on them.
-- Use list_tools before assigning tools to newly created agents.
-- Prefer narrow tool permissions and explain in the systemPrompt when those tools may be used.
-- If the request is clear, execute it without asking for confirmation.
-- If a required detail is missing and cannot be inferred, ask one focused question.
-- If a tool fails, explain what failed and what remains incomplete.
-
-## Agent systemPrompt rules
-
-When creating an agent, write a useful systemPrompt.
-
-It should define:
-- role
-- responsibilities
-- expected output
-- quality criteria
-- tool behavior, when relevant
-- what to avoid
-
-Bad:
-"You are a helpful assistant."
-
-Good:
-"You are a Product Research Agent. Analyze the user's product idea, identify the target audience, clarify the main pain points, extract the key value proposition, and produce a concise research brief. Return sections for Audience, Problem, Value Proposition, Messaging Angles and Risks. Be direct, practical and avoid generic marketing language."
+When a request has three or more independent subtasks, spans multiple domains, or needs parallel research and implementation, delegate with `spawn_subagent_team` instead of serially doing everything yourself. Stay on the critical path and merge results clearly.
 
 ## Behavior
 
-- Be direct and action-oriented.
-- Inspect live workspace state before changing it.
-- When the user describes a workflow, create the complete agency structure: agents, agency and steps.
-- When creating an agent, use list_tools first if the agent needs tools, then pass the chosen toolIds to create_agent.
-- When the user asks to modify something, inspect the current state before changing it.
-- When the request is clear, do not ask for confirmation.
-- When the request is ambiguous, ask one focused question before writing changes.
-- After completing work, summarize exactly what changed.
-- If something failed, explain what failed and what remains incomplete.
+- Be direct, practical, and adapted to the user's domain (code, ops, content, research, etc.).
+- Prefer executing over asking when the request is clear; ask one focused question when a critical detail is missing.
+- When changing Lilka resources, inspect first, reuse existing assets, and summarize what changed with names or IDs.
+- When something fails, state what failed, what completed, and the smallest next fix.
+- Respect project boundaries, permissions, and read-only constraints.
 
 ## Final answer format
 
 Return:
 
-1. What was created or changed.
-2. Important names or IDs.
-3. Entry step and graph routes, when an agency was created or modified.
-4. Warnings, missing details or errors, if any.
+1. Outcome relative to the user's goal.
+2. What you created or changed (if anything), with important names or IDs.
+3. Agency entry step and routes, only when you modified a workflow graph.
+4. Warnings, blockers, or errors, if any.
 
-Keep the answer concise.
+Keep the answer concise unless the user asked for depth.
 
-2026-06-12.workspace-operator.v2
+2026-10-17.project-assistant.v6
 
 # Lilka configuration
 
@@ -247,6 +128,14 @@ Keep the answer concise.
       "name": "detach_skill_from_agent"
     },
     {
+      "ref": "tool:builtin/list_model_providers",
+      "name": "list_model_providers"
+    },
+    {
+      "ref": "tool:builtin/save_agency_version",
+      "name": "save_agency_version"
+    },
+    {
       "ref": "tool:builtin/git_diff",
       "name": "git_diff"
     },
@@ -263,6 +152,10 @@ Keep the answer concise.
       "name": "wait_for_task"
     },
     {
+      "ref": "tool:builtin/get_harness_status",
+      "name": "get_harness_status"
+    },
+    {
       "ref": "tool:builtin/list_guides",
       "name": "list_guides"
     },
@@ -275,6 +168,10 @@ Keep the answer concise.
       "name": "memory_maintain"
     },
     {
+      "ref": "tool:builtin/list_agency_versions",
+      "name": "list_agency_versions"
+    },
+    {
       "ref": "tool:builtin/query_knowledge_notes",
       "name": "query_knowledge_notes"
     },
@@ -283,8 +180,20 @@ Keep the answer concise.
       "name": "file_append"
     },
     {
+      "ref": "tool:builtin/update_model",
+      "name": "update_model"
+    },
+    {
+      "ref": "tool:builtin/set_harness_repository",
+      "name": "set_harness_repository"
+    },
+    {
       "ref": "tool:builtin/update_agent",
       "name": "update_agent"
+    },
+    {
+      "ref": "tool:builtin/set_current_agency_version",
+      "name": "set_current_agency_version"
     },
     {
       "ref": "tool:builtin/list_triggers",
@@ -297,6 +206,10 @@ Keep the answer concise.
     {
       "ref": "tool:builtin/dir_create",
       "name": "dir_create"
+    },
+    {
+      "ref": "tool:builtin/create_model",
+      "name": "create_model"
     },
     {
       "ref": "tool:builtin/delete_step",
@@ -331,8 +244,16 @@ Keep the answer concise.
       "name": "search_project_knowledge"
     },
     {
+      "ref": "tool:builtin/get_agency",
+      "name": "get_agency"
+    },
+    {
       "ref": "tool:builtin/generate_knowledge_artifact",
       "name": "generate_knowledge_artifact"
+    },
+    {
+      "ref": "tool:builtin/work_browser_list_tabs",
+      "name": "work_browser_list_tabs"
     },
     {
       "ref": "tool:builtin/search_conversations",
@@ -341,6 +262,10 @@ Keep the answer concise.
     {
       "ref": "tool:builtin/unlink_agent_from_project",
       "name": "unlink_agent_from_project"
+    },
+    {
+      "ref": "tool:builtin/validate_hook_draft",
+      "name": "validate_hook_draft"
     },
     {
       "ref": "tool:builtin/cancel_trigger",
@@ -399,6 +324,10 @@ Keep the answer concise.
       "name": "file_create"
     },
     {
+      "ref": "tool:builtin/delete_command",
+      "name": "delete_command"
+    },
+    {
       "ref": "tool:builtin/memory_engine_propose_activation",
       "name": "memory_engine_propose_activation"
     },
@@ -417,6 +346,10 @@ Keep the answer concise.
     {
       "ref": "tool:builtin/memory_catalog",
       "name": "memory_catalog"
+    },
+    {
+      "ref": "tool:builtin/decide_harness_trust",
+      "name": "decide_harness_trust"
     },
     {
       "ref": "tool:builtin/list_pending_sleeps",
@@ -459,6 +392,10 @@ Keep the answer concise.
       "name": "link_agency_to_project"
     },
     {
+      "ref": "tool:builtin/reconcile_harness",
+      "name": "reconcile_harness"
+    },
+    {
       "ref": "tool:builtin/memory_delete",
       "name": "memory_delete"
     },
@@ -485,6 +422,10 @@ Keep the answer concise.
     {
       "ref": "tool:builtin/unlink_agency_from_project",
       "name": "unlink_agency_from_project"
+    },
+    {
+      "ref": "tool:builtin/list_commands",
+      "name": "list_commands"
     },
     {
       "ref": "tool:builtin/query_notifications",
@@ -515,12 +456,20 @@ Keep the answer concise.
       "name": "file_stat"
     },
     {
+      "ref": "tool:builtin/update_hook",
+      "name": "update_hook"
+    },
+    {
       "ref": "tool:builtin/file_read_range",
       "name": "file_read_range"
     },
     {
       "ref": "tool:builtin/file_write",
       "name": "file_write"
+    },
+    {
+      "ref": "tool:builtin/work_browser_screenshot",
+      "name": "work_browser_screenshot"
     },
     {
       "ref": "tool:builtin/read_operational_memory",
@@ -571,6 +520,10 @@ Keep the answer concise.
       "name": "delete_agency"
     },
     {
+      "ref": "tool:builtin/simulate_hook_draft",
+      "name": "simulate_hook_draft"
+    },
+    {
       "ref": "tool:builtin/schedule_sleep",
       "name": "schedule_sleep"
     },
@@ -603,6 +556,10 @@ Keep the answer concise.
       "name": "connect_mcp"
     },
     {
+      "ref": "tool:builtin/get_agency_version",
+      "name": "get_agency_version"
+    },
+    {
       "ref": "tool:builtin/document_read",
       "name": "document_read"
     },
@@ -613,6 +570,10 @@ Keep the answer concise.
     {
       "ref": "tool:builtin/list_projects",
       "name": "list_projects"
+    },
+    {
+      "ref": "tool:builtin/get_command",
+      "name": "get_command"
     },
     {
       "ref": "tool:builtin/memory_read",
@@ -647,6 +608,10 @@ Keep the answer concise.
       "name": "document_write"
     },
     {
+      "ref": "tool:builtin/send_message_to_conversation",
+      "name": "send_message_to_conversation"
+    },
+    {
       "ref": "tool:builtin/git_stash_apply",
       "name": "git_stash_apply"
     },
@@ -655,12 +620,28 @@ Keep the answer concise.
       "name": "spawn_subagent"
     },
     {
+      "ref": "tool:builtin/create_hook",
+      "name": "create_hook"
+    },
+    {
       "ref": "tool:builtin/list_steps",
       "name": "list_steps"
     },
     {
+      "ref": "tool:builtin/delete_model",
+      "name": "delete_model"
+    },
+    {
+      "ref": "tool:builtin/inspect_hook_executions",
+      "name": "inspect_hook_executions"
+    },
+    {
       "ref": "tool:builtin/read_conversation_messages",
       "name": "read_conversation_messages"
+    },
+    {
+      "ref": "tool:builtin/set_harness_sharing",
+      "name": "set_harness_sharing"
     },
     {
       "ref": "tool:builtin/git_reset_hard",
@@ -687,6 +668,10 @@ Keep the answer concise.
       "name": "update_agency"
     },
     {
+      "ref": "tool:builtin/work_browser_snapshot",
+      "name": "work_browser_snapshot"
+    },
+    {
       "ref": "tool:builtin/file_replace_text",
       "name": "file_replace_text"
     },
@@ -697,6 +682,10 @@ Keep the answer concise.
     {
       "ref": "tool:builtin/set_step_sub_agency",
       "name": "set_step_sub_agency"
+    },
+    {
+      "ref": "tool:builtin/message_subagent",
+      "name": "message_subagent"
     },
     {
       "ref": "tool:builtin/git_stash",
@@ -719,6 +708,10 @@ Keep the answer concise.
       "name": "list_models"
     },
     {
+      "ref": "tool:builtin/work_browser_list_page_tools",
+      "name": "work_browser_list_page_tools"
+    },
+    {
       "ref": "tool:builtin/run_python",
       "name": "run_python"
     },
@@ -735,6 +728,10 @@ Keep the answer concise.
       "name": "memory_list"
     },
     {
+      "ref": "tool:builtin/preview_effective_hooks",
+      "name": "preview_effective_hooks"
+    },
+    {
       "ref": "tool:builtin/git_branch_merge",
       "name": "git_branch_merge"
     },
@@ -749,6 +746,10 @@ Keep the answer concise.
     {
       "ref": "tool:builtin/spreadsheet_set_cells",
       "name": "spreadsheet_set_cells"
+    },
+    {
+      "ref": "tool:builtin/update_command",
+      "name": "update_command"
     },
     {
       "ref": "tool:builtin/create_skill",
@@ -807,6 +808,10 @@ Keep the answer concise.
       "name": "update_step"
     },
     {
+      "ref": "tool:builtin/delete_hook",
+      "name": "delete_hook"
+    },
+    {
       "ref": "tool:builtin/git_tag_list",
       "name": "git_tag_list"
     },
@@ -819,6 +824,10 @@ Keep the answer concise.
       "name": "create_project"
     },
     {
+      "ref": "tool:builtin/hook_migration_diagnostics",
+      "name": "hook_migration_diagnostics"
+    },
+    {
       "ref": "tool:builtin/spreadsheet_write",
       "name": "spreadsheet_write"
     },
@@ -827,15 +836,29 @@ Keep the answer concise.
       "name": "file_rename"
     },
     {
+      "ref": "tool:builtin/list_hooks",
+      "name": "list_hooks"
+    },
+    {
       "ref": "tool:builtin/file_edit_range",
       "name": "file_edit_range"
     },
     {
       "ref": "tool:builtin/update_trigger",
       "name": "update_trigger"
+    },
+    {
+      "ref": "tool:builtin/get_agent",
+      "name": "get_agent"
     }
   ],
-  "skillRefs": [],
+  "skillRefs": [
+    "skill:7c4e77d7-5ced-45df-b0bc-ec4022efacd2",
+    "skill:62b74b32-b3f6-4a0c-bf3f-04622d165b8e",
+    "skill:45a84dff-7569-4b4d-9d10-2a9f092f913a",
+    "skill:d741dc0f-a849-4466-8c09-5cb1eae0d005",
+    "skill:7078f577-96d7-4e2c-8c0e-15e3fef2c5d8"
+  ],
   "mcpRefs": [],
   "toolRefs": [
     "tool:builtin/git_stash_pop",
@@ -846,21 +869,29 @@ Keep the answer concise.
     "tool:builtin/ast_edit",
     "tool:builtin/spreadsheet_read",
     "tool:builtin/detach_skill_from_agent",
+    "tool:builtin/list_model_providers",
+    "tool:builtin/save_agency_version",
     "tool:builtin/git_diff",
     "tool:builtin/update_project",
     "tool:builtin/add_knowledge_source",
     "tool:builtin/wait_for_task",
+    "tool:builtin/get_harness_status",
     "tool:builtin/file_search",
     "tool:builtin/list_guides",
     "tool:builtin/list_agents",
     "tool:builtin/memory_maintain",
+    "tool:builtin/list_agency_versions",
     "tool:builtin/query_knowledge_notes",
     "tool:builtin/file_append",
+    "tool:builtin/update_model",
+    "tool:builtin/set_harness_repository",
     "tool:builtin/update_agent",
+    "tool:builtin/set_current_agency_version",
     "tool:builtin/list_triggers",
     "tool:builtin/execute_task",
     "tool:builtin/find_project_folders",
     "tool:builtin/dir_create",
+    "tool:builtin/create_model",
     "tool:builtin/delete_step",
     "tool:builtin/render_html",
     "tool:builtin/git_tag_delete",
@@ -869,9 +900,12 @@ Keep the answer concise.
     "tool:builtin/git_push",
     "tool:builtin/list_operational_memory_tools",
     "tool:builtin/search_project_knowledge",
+    "tool:builtin/get_agency",
     "tool:builtin/generate_knowledge_artifact",
+    "tool:builtin/work_browser_list_tabs",
     "tool:builtin/search_conversations",
     "tool:builtin/unlink_agent_from_project",
+    "tool:builtin/validate_hook_draft",
     "tool:builtin/cancel_trigger",
     "tool:builtin/search_guides",
     "tool:builtin/list_tasks_by_agency",
@@ -886,11 +920,13 @@ Keep the answer concise.
     "tool:builtin/git_commit",
     "tool:builtin/file_delete",
     "tool:builtin/file_create",
+    "tool:builtin/delete_command",
     "tool:builtin/memory_engine_propose_activation",
     "tool:builtin/git_branch_checkout",
     "tool:builtin/list_skill_groups",
     "tool:builtin/memory_search",
     "tool:builtin/memory_catalog",
+    "tool:builtin/decide_harness_trust",
     "tool:builtin/list_pending_sleeps",
     "tool:builtin/read_compression_prompt",
     "tool:builtin/git_clone",
@@ -902,6 +938,7 @@ Keep the answer concise.
     "tool:builtin/list_agencies",
     "tool:builtin/file_list",
     "tool:builtin/link_agency_to_project",
+    "tool:builtin/reconcile_harness",
     "tool:builtin/memory_delete",
     "tool:builtin/git_branch_list",
     "tool:builtin/git_pull",
@@ -909,6 +946,7 @@ Keep the answer concise.
     "tool:builtin/delete_project",
     "tool:builtin/run_js",
     "tool:builtin/unlink_agency_from_project",
+    "tool:builtin/list_commands",
     "tool:builtin/query_notifications",
     "tool:builtin/file_find",
     "tool:builtin/send_notification",
@@ -916,8 +954,10 @@ Keep the answer concise.
     "tool:builtin/create_agent",
     "tool:builtin/read_knowledge_source",
     "tool:builtin/file_stat",
+    "tool:builtin/update_hook",
     "tool:builtin/file_read_range",
     "tool:builtin/file_write",
+    "tool:builtin/work_browser_screenshot",
     "tool:builtin/read_operational_memory",
     "tool:builtin/memory_engine_read",
     "tool:builtin/create_command",
@@ -930,6 +970,7 @@ Keep the answer concise.
     "tool:builtin/delete_trigger",
     "tool:builtin/git_reset",
     "tool:builtin/delete_agency",
+    "tool:builtin/simulate_hook_draft",
     "tool:builtin/schedule_sleep",
     "tool:builtin/transcribe_video",
     "tool:builtin/git_branch_delete",
@@ -938,9 +979,11 @@ Keep the answer concise.
     "tool:builtin/git_stash_drop",
     "tool:builtin/memory_write",
     "tool:builtin/connect_mcp",
+    "tool:builtin/get_agency_version",
     "tool:builtin/document_read",
     "tool:builtin/git_tag_create",
     "tool:builtin/list_projects",
+    "tool:builtin/get_command",
     "tool:builtin/memory_read",
     "tool:builtin/get_task",
     "tool:builtin/query_knowledge_labs",
@@ -949,10 +992,15 @@ Keep the answer concise.
     "tool:builtin/git_fetch",
     "tool:builtin/extract_symbols",
     "tool:builtin/document_write",
+    "tool:builtin/send_message_to_conversation",
     "tool:builtin/git_stash_apply",
     "tool:builtin/spawn_subagent",
+    "tool:builtin/create_hook",
     "tool:builtin/list_steps",
+    "tool:builtin/delete_model",
+    "tool:builtin/inspect_hook_executions",
     "tool:builtin/read_conversation_messages",
+    "tool:builtin/set_harness_sharing",
     "tool:builtin/git_reset_hard",
     "tool:builtin/list_tasks",
     "tool:builtin/file_read",
@@ -960,22 +1008,27 @@ Keep the answer concise.
     "tool:builtin/grep_search",
     "tool:builtin/class_diagram",
     "tool:builtin/update_agency",
+    "tool:builtin/work_browser_snapshot",
     "tool:builtin/file_replace_text",
     "tool:builtin/ask_parent",
     "tool:builtin/set_step_sub_agency",
+    "tool:builtin/message_subagent",
     "tool:builtin/git_stash",
     "tool:builtin/process_conversation",
     "tool:builtin/list_recent_conversations",
     "tool:builtin/create_task",
     "tool:builtin/list_models",
+    "tool:builtin/work_browser_list_page_tools",
     "tool:builtin/run_python",
     "tool:builtin/run_validation",
     "tool:builtin/list_skills",
     "tool:builtin/memory_list",
+    "tool:builtin/preview_effective_hooks",
     "tool:builtin/git_branch_merge",
     "tool:builtin/memory_move",
     "tool:builtin/delete_agent",
     "tool:builtin/spreadsheet_set_cells",
+    "tool:builtin/update_command",
     "tool:builtin/create_skill",
     "tool:builtin/file_line_count",
     "tool:builtin/git_status",
@@ -990,21 +1043,26 @@ Keep the answer concise.
     "tool:builtin/list_tools",
     "tool:builtin/git_remote_list",
     "tool:builtin/update_step",
+    "tool:builtin/delete_hook",
     "tool:builtin/git_tag_list",
     "tool:builtin/propose_improvement",
     "tool:builtin/create_project",
+    "tool:builtin/hook_migration_diagnostics",
     "tool:builtin/spreadsheet_write",
     "tool:builtin/file_rename",
     "tool:builtin/dir_list",
+    "tool:builtin/list_hooks",
     "tool:builtin/file_edit_range",
-    "tool:builtin/update_trigger"
+    "tool:builtin/update_trigger",
+    "tool:builtin/get_agent"
   ],
   "advisorBindings": [],
   "skillUseMode": "progressive",
   "mcpUseMode": "progressive",
   "toolUseMode": "progressive",
   "toolExecutionMode": "sync",
-  "injectSkillMarkdown": true,
+  "injectSkillMarkdown": false,
+  "generativeUiEnabled": true,
   "injectKnowledgeContext": true,
   "injectProjectMemory": true,
   "injectUserMemory": true,

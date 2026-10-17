@@ -1,6 +1,7 @@
 export type CronScheduleConfig = {
   cronExpression: string;
   timezone?: string;
+  scheduledAt?: string;
 };
 
 export abstract class CronScheduleContract {

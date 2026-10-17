@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import { ZodError } from 'zod';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ActionFailurePolicySchema, HookActionConfigSchema, HookConditionSchema, type HookEventName } from '@/server/shared/hooks';
 import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
-import { parseHookCondition } from './hook-condition-helpers';
 import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookDraft } from './HookActionEditor';
+import { parseHookCondition } from './hook-condition-helpers';
 import { eventsByFamily, findEvent, HOOK_EVENTS } from './hook-moments';
 import './scoped-hooks.css';
 
@@ -19,6 +20,7 @@ interface SavedDefinition {
   event: HookEventName;
   resolution: HookDraft['resolution'];
   enabled: boolean;
+  order?: number;
   condition: unknown;
   decisionPrelude?: HookDecisionPrelude | null;
   actions: Array<{
@@ -62,8 +64,6 @@ function useHookActionOptions(owner: HookOwner) {
           id: agent.id,
           name: agent.displayName ?? agent.name,
           engine: agent.executionSequence?.map((step) => String(step.name)).join(' → ') || String(agent.model?.name ?? '—'),
-          // System 2 = multi-engine / decision loop; System 1 = single engine.
-          system: ((agent.executionSequence?.length ?? 0) > 1 ? 'system2' : 'system1') as 'system1' | 'system2',
         })),
     [agents, projectId],
   );
@@ -285,7 +285,7 @@ type HookEventLaneProps = {
   label: string;
   help: string;
   definitions: SavedDefinition[];
-  agents: Array<{ id: string; name: string; engine: string; system?: 'system1' | 'system2' }>;
+  agents: Array<{ id: string; name: string; engine: string }>;
   agencies: Array<{ id: string; name: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
   tools: Array<{ id: string; name: string }>;
@@ -373,7 +373,15 @@ function HookRuleEditor({
         if (!saved) onCreated?.();
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      if (caught instanceof HookDraftValidationError) {
+        setDiagnostics(caught.diagnostics);
+        setError(uiText('hooks.scope.validationFailed'));
+      } else if (caught instanceof ZodError) {
+        setDiagnostics(Object.fromEntries(caught.issues.map((issue) => [issue.path.join('.'), issue.message])));
+        setError(uiText('hooks.scope.validationFailed'));
+      } else {
+        setError(caught instanceof Error ? caught.message : String(caught));
+      }
     } finally {
       setSaving(false);
     }
@@ -527,10 +535,9 @@ function actionConfig(action: HookActionEditorItem) {
 function actionBaseConfig(action: HookActionEditorItem) {
   return {
     id: action.id,
-    // Actions no longer carry their own enabled/condition toggles; the Hook-level enabled governs.
-    enabled: true,
+    enabled: action.enabled,
     order: action.order,
-    condition: null,
+    condition: action.condition?.trim() ? HookConditionSchema.parse(parseHookCondition(action.condition)) : null,
     kind: action.kind,
   };
 }
@@ -596,30 +603,67 @@ function commandActionConfig(action: HookActionEditorItem, previous: Record<stri
     outputLimit: previous.outputLimit ?? 10_000,
   };
 }
-function failurePolicy(_action: HookActionEditorItem) {
-  // Failure handling is fixed to `stop`: a failing Hook action always halts the run.
-  return { kind: 'stop' };
+function failurePolicy(action: HookActionEditorItem) {
+  return action.failurePolicyConfig?.kind ? action.failurePolicyConfig : { kind: action.failurePolicy };
 }
+class HookDraftValidationError extends Error {
+  constructor(readonly diagnostics: Record<string, string>) {
+    super(uiText('hooks.scope.validationFailed'));
+  }
+}
+
+function validatedAction(action: HookActionEditorItem, index: number) {
+  if (action.kind === 'agent' && !action.reference.trim()) {
+    throw new HookDraftValidationError({ [`actions.${index}.agent.id`]: uiText('hooks.editor.selectAgent') });
+  }
+  try {
+    return {
+      config: HookActionConfigSchema.parse(actionConfig(action)),
+      failurePolicy: ActionFailurePolicySchema.parse(failurePolicy(action)),
+    };
+  } catch (caught) {
+    if (caught instanceof ZodError) {
+      throw new HookDraftValidationError(
+        Object.fromEntries(
+          caught.issues.map((issue) => {
+            const field = issue.path.join('.');
+            const message =
+              issue.code === 'invalid_format' && issue.format === 'uuid'
+                ? `Select a valid ${action.kind === 'mcp' ? 'MCP server' : action.kind}.`
+                : `${field || action.kind}: ${issue.message}`;
+            return [`actions.${index}.${field}`, message];
+          }),
+        ),
+      );
+    }
+    if (caught instanceof SyntaxError || (caught instanceof Error && caught.message === 'HOOK_SCRIPT_INVALID_ARGUMENTS')) {
+      throw new HookDraftValidationError({
+        [`actions.${index}.input`]:
+          action.kind === 'transform' ? 'Enter valid JSON configuration.' : 'Enter arguments as a JSON array of strings, for example ["--help"].',
+      });
+    }
+    throw caught;
+  }
+}
+
 export function toMutationDraft(owner: HookOwner, draft: HookDraft) {
   return {
     owner,
     event: draft.event,
     resolution: draft.resolution,
     enabled: draft.enabled,
-    order: 0,
+    order: draft.order ?? 0,
     condition: draft.condition.trim() ? HookConditionSchema.parse(parseHookCondition(draft.condition)) : null,
     decisionPrelude: draft.decisionPrelude ?? null,
-    actions: draft.actions.map((action) => ({
-      config: HookActionConfigSchema.parse(actionConfig(action)),
-      failurePolicy: ActionFailurePolicySchema.parse(failurePolicy(action)),
-    })),
+    actions: draft.actions.map(validatedAction),
   };
 }
-function fromSavedDefinition(saved: SavedDefinition): HookDraft {
+export function fromSavedDefinition(saved: SavedDefinition): HookDraft {
   return {
     event: saved.event,
     resolution: saved.resolution,
     enabled: saved.enabled,
+    order: saved.order ?? 0,
     condition: saved.condition ? JSON.stringify(saved.condition, null, 2) : '',
     decisionPrelude: saved.decisionPrelude ?? null,
     actions: saved.actions.map(fromSavedAction),
@@ -648,7 +692,7 @@ function fromSavedAction(action: SavedDefinition['actions'][number]): HookAction
         ? (config.memoryScope as HookActionEditorItem['memoryScope'])
         : undefined,
     condition: config.condition ? JSON.stringify(config.condition) : '',
-    failurePolicy: 'stop',
+    failurePolicy: (action.failurePolicy.kind ?? 'stop') as HookActionEditorItem['failurePolicy'],
     failurePolicyConfig: action.failurePolicy,
     config,
   };

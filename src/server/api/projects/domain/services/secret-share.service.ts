@@ -69,9 +69,9 @@ export class SecretShareService {
   }
 
   /** Lists secrets shared with the given member (grantee view). */
-  async listSharedWith(granteeUserId: string): Promise<SharedSecretView[]> {
+  async listSharedWith(granteeUserId: string, tenantId?: string): Promise<SharedSecretView[]> {
     const rows = await this.shares.find({
-      where: { granteeUserId },
+      where: { granteeUserId, ...(tenantId ? { tenantId } : {}) },
       order: { createdAt: 'ASC' },
     });
     return rows.map((row) => ({
@@ -82,8 +82,8 @@ export class SecretShareService {
   }
 
   /** Reveals a shared secret for an authorized grantee; denies if no active grant exists. */
-  async revealShared(granteeUserId: string, secretId: string): Promise<{ value: string }> {
-    const grant = await this.shares.findOneBy({ secretId, granteeUserId });
+  async revealShared(granteeUserId: string, secretId: string, tenantId?: string): Promise<{ value: string }> {
+    const grant = await this.shares.findOneBy({ secretId, granteeUserId, ...(tenantId ? { tenantId } : {}) });
     if (!grant) throw new ForbiddenException('Secret is not shared with you');
     return this.secrets.revealById(secretId, granteeUserId);
   }

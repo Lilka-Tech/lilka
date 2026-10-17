@@ -111,6 +111,7 @@ export type AcpGenerateStreamParams = {
   projectId?: string;
   abortSignal?: AbortSignal;
   skills?: SkillWithFiles[];
+  suppliedSkillIds?: readonly string[];
   permissions?: ToolCallPermissionEntity[];
   permittedMcps?: AcpPermittedMcp[];
   agencyContext?: string;

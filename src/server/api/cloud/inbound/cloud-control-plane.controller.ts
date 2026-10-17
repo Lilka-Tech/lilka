@@ -184,12 +184,14 @@ export class CloudControlPlaneController {
   @Get('runs/:id')
   async getRun(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) {
     const tenant = await this.context.require(auth, tenantId, 'resources:read', 'runs:read');
+    await this.cloud.authorizeRun(tenant.tenantId, tenant.userId, id, false);
     return this.cloud.getRun(tenant.tenantId, id);
   }
 
   @Post('runs/:id/cancel')
   async cancel(@Headers('authorization') auth: string | undefined, @Headers('x-lilka-tenant-id') tenantId: string | undefined, @Param('id') id: string) {
     const tenant = await this.context.require(auth, tenantId, 'resources:write', 'runs:cancel');
+    await this.cloud.authorizeRun(tenant.tenantId, tenant.userId, id, true);
     return this.cloud.cancelRun(tenant.tenantId, id);
   }
 

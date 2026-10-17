@@ -22,10 +22,23 @@ export const HookDefinitionDraftSchema = z
     enabled: z.boolean(),
     order: z.number().int(),
     condition: HookConditionSchema.nullable(),
-    decisionPrelude: HookDecisionPreludeSchema.nullable().optional(),
+    decisionPrelude: z.null().optional(),
     actions: z.array(HookActionDraftSchema).length(1),
   })
-  .strict();
+  .strict()
+  .superRefine((draft, context) => {
+    const usesDecision = (condition: z.infer<typeof HookConditionSchema> | null): boolean => {
+      if (!condition) return false;
+      if (condition.op === 'all' || condition.op === 'any') return condition.conditions.some(usesDecision);
+      if (condition.op === 'not') return usesDecision(condition.condition);
+      return 'path' in condition && condition.path.startsWith('decision.');
+    };
+    if (usesDecision(draft.condition)) context.addIssue({ code: 'custom', path: ['condition'], message: 'HOOK_DECISION_CONDITIONS_UNSUPPORTED' });
+    draft.actions.forEach((action, index) => {
+      if (usesDecision(action.config.condition))
+        context.addIssue({ code: 'custom', path: ['actions', index, 'config', 'condition'], message: 'HOOK_DECISION_CONDITIONS_UNSUPPORTED' });
+    });
+  });
 export const HookMutationInputSchema = z
   .object({
     id: z.uuid().optional(),

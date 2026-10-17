@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -76,16 +76,57 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
   // visually snap back to the old value while the async `session/set_config_option` round-trips,
   // making selections feel broken. We record the user's pending choice here so the control reflects
   // it immediately, then clear it once the refreshed discovery (authoritative) catches up.
+  const [optionError, setOptionError] = useState<string | null>(null);
+  const [unsavedOptions, setUnsavedOptions] = useState<Record<string, unknown> | null>(null);
+  const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<Record<string, string | boolean>>({});
+  const scopeKey = JSON.stringify([agentId, conversationId, warmSessionId]);
+  const currentScope = useRef(scopeKey);
+  const mounted = useRef(true);
+  currentScope.current = scopeKey;
+  useEffect(() => {
+    currentScope.current = scopeKey;
+    mounted.current = true;
+    setPending({});
+    setUnsavedOptions(null);
+    setSaving(false);
+    setOptionError(null);
+    return () => {
+      mounted.current = false;
+    };
+  }, [scopeKey]);
+  const isCurrentScope = () => mounted.current && currentScope.current === scopeKey;
 
   // Persists the coherent selection PER CONVERSATION, so each chat keeps its own choices
   // independently of the agent defaults. Falls back to the agent only if no conversation is known.
-  const persist = (next: Record<string, unknown>) => {
-    if (conversationId) {
-      void trpcClient.conversationRouter.updateConversation.mutate({ id: conversationId, acpOptions: next }).catch(() => {});
-      return;
+  const persist = async (next: Record<string, unknown>) => {
+    if (isCurrentScope()) {
+      setSaving(true);
+      setUnsavedOptions(next);
     }
-    void trpcClient.agentRouter.updateAgent.mutate({ id: agentId, acpOptions: next }).catch(() => {});
+    try {
+      if (conversationId)
+        await trpcClient.conversationRouter.updateConversation.mutate({
+          id: conversationId,
+          acpOptions: next,
+        });
+      else
+        await trpcClient.agentRouter.updateAgent.mutate({
+          id: agentId,
+          acpOptions: next,
+        });
+      if (isCurrentScope()) {
+        setUnsavedOptions(null);
+        setOptionError(null);
+      }
+    } catch {
+      if (isCurrentScope()) setOptionError(warmSessionId ? uiText('harness.implementation.ui.18') : uiText('harness.implementation.ui.19'));
+    } finally {
+      if (isCurrentScope()) {
+        setSaving(false);
+        setPending({});
+      }
+    }
   };
 
   // Builds the coherent option set advertised by the (fresh) discovery, so persisted options
@@ -117,6 +158,7 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
 
   const update = (key: string, value: string | boolean, kind: 'config' | 'mode' = 'config') => {
     if (optionsDisabled) return;
+    setOptionError(null);
     const previousValue = kind === 'mode' ? modes?.currentModeId : configOptions.find((option) => option.id === key)?.currentValue;
     const previousLabel =
       kind === 'mode'
@@ -138,7 +180,7 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
 
     if (!warmSessionId) {
       // No live session to reconcile against — persist the raw choice so a future warm session adopts it.
-      persist({ ...currentOptions, [key]: value });
+      void persist({ ...currentOptions, [key]: value });
       if (kind === 'mode') appendTransition('acp-mode-change', previousLabel, nextLabel);
       else if (
         key === 'model' ||
@@ -156,7 +198,9 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
     // coherent set — so switching models correctly swaps effort/context/thinking/etc.
     void trpcClient.acpRouter.setWarmSessionConfigOption
       .mutate({ warmSessionId, optionId: key, value, kind })
-      .then((result) => {
+      .then(async (result) => {
+        if (!isCurrentScope()) return;
+        if (!result.ok) throw new Error(result.error || 'Não foi possível aplicar a opção ACP.');
         const discoveryUpdate = {
           ok: result.ok,
           error: result.error ?? null,
@@ -166,7 +210,7 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
           availableCommands: result.availableCommands,
         };
         onDiscoveryUpdate?.(discoveryUpdate);
-        persist(coherentOptionsFrom(discoveryUpdate));
+        await persist(coherentOptionsFrom(discoveryUpdate));
         if (kind === 'mode') appendTransition('acp-mode-change', previousLabel, nextLabel);
         else if (
           key === 'model' ||
@@ -180,7 +224,9 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
         // The refreshed discovery is now authoritative; drop all optimistic overrides.
         setPending({});
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (!isCurrentScope()) return;
+        setOptionError(error instanceof Error ? error.message : 'Não foi possível aplicar a opção ACP.');
         // The change was rejected (e.g. session busy) — revert the optimistic override.
         setPending((prev) => {
           const { [key]: _dropped, ...rest } = prev;
@@ -195,12 +241,23 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
   const configOptions = discovery?.ok ? (discovery.configOptions ?? []) : [];
   const modes = discovery?.ok ? discovery.modes : null;
   const showOptions = (status === 'ready' || status === 'busy') && (configOptions.length > 0 || Boolean(modes));
-  const optionsDisabled = status === 'busy';
+  const optionsDisabled = saving || Boolean(unsavedOptions) || status === 'busy' || (Object.keys(pending).length > 0 && Boolean(warmSessionId));
   // Coherent snapshot of the currently applied options, used only for the no-warm-session fallback persist.
   const currentOptions = coherentOptionsFrom({ configOptions, modes });
 
   return (
     <div style={barStyle}>
+      {saving && <span role="status">{uiText('harness.implementation.ui.17')}</span>}
+      {unsavedOptions && !saving && (
+        <button type="button" onClick={() => void persist(unsavedOptions)}>
+          {uiText('harness.implementation.ui.16')}
+        </button>
+      )}
+      {optionError && (
+        <span role="alert" style={{ color: 'var(--lk-err)' }}>
+          {optionError}
+        </span>
+      )}
       {status === 'error' && (
         <span role="status" style={{ color: 'var(--lk-err)' }}>
           {warmStatusLabel(status)}

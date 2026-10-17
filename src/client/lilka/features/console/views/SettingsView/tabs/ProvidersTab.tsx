@@ -8,10 +8,7 @@ import { INPUT_CLASS, inputStyle } from '@/client/lilka/components/molecules/inp
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
-import {
-  consoleCatalogCardDescStyle,
-  consoleCatalogCardTitleStyle,
-} from '@/client/lilka/features/console/consoleViewLayout';
+import { consoleCatalogCardDescStyle, consoleCatalogCardTitleStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { providerDisplayName as sharedProviderDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { LilkaFreeSetupDialog } from '@/client/lilka/features/console/views/AiView/LilkaFreeWizard';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -28,6 +25,7 @@ type AuthFieldDraft = {
   value: string;
   prefix: string;
   configured: boolean;
+  preserveValueFrom?: { target: AuthFieldTarget; name: string };
 };
 
 type ProviderDraft = {
@@ -71,11 +69,15 @@ const normalizeAuthFields = (fields: AuthFieldDraft[]) =>
       ...(field.prefix ? { prefix: field.prefix } : {}),
     }));
 
-const normalizeEditedAuthFields = (fields: AuthFieldDraft[]) => {
-  if (fields.some((field) => field.configured && !field.value.trim())) return undefined;
-  const authFields = normalizeAuthFields(fields);
-  return authFields.length ? authFields : undefined;
-};
+const normalizeEditedAuthFields = (fields: AuthFieldDraft[]) =>
+  fields
+    .filter((field) => field.name.trim() && (field.value.trim() || field.preserveValueFrom))
+    .map((field) => ({
+      target: field.target,
+      name: field.name.trim(),
+      ...(field.value.trim() ? { value: field.value } : { preserveValueFrom: field.preserveValueFrom }),
+      prefix: field.prefix,
+    }));
 
 const createAuthFieldDraft = (field?: Partial<AuthFieldDraft>): AuthFieldDraft => ({
   id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
@@ -137,7 +139,15 @@ const lilkaFreeFeaturedCardStyle: CSSProperties = {
 function LilkaFreeFeaturedProviderCard({ onOpenSetup }: { onOpenSetup: () => void }) {
   return (
     <article style={lilkaFreeFeaturedCardStyle} aria-label={providerDisplayName(ProviderName.LILKA_FREE)}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flex: '1 1 280px', minWidth: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 14,
+          flex: '1 1 280px',
+          minWidth: 0,
+        }}
+      >
         <span
           style={{
             flexShrink: 0,
@@ -154,21 +164,68 @@ function LilkaFreeFeaturedProviderCard({ onOpenSetup }: { onOpenSetup: () => voi
         >
           <Icon name="Model" size="md" />
         </span>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-            <h3 style={{ ...consoleCatalogCardTitleStyle, fontSize: 16, whiteSpace: 'normal' }}>{providerDisplayName(ProviderName.LILKA_FREE)}</h3>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <h3
+              style={{
+                ...consoleCatalogCardTitleStyle,
+                fontSize: 16,
+                whiteSpace: 'normal',
+              }}
+            >
+              {providerDisplayName(ProviderName.LILKA_FREE)}
+            </h3>
             <Chip tone="ok">{uiText('lilkaFree.free')}</Chip>
             <Chip tone="default">{uiText('components.system.2bd603')}</Chip>
           </div>
-          <p style={{ ...consoleCatalogCardDescStyle, margin: 0, fontSize: 12.5, lineHeight: 1.5, maxWidth: 'min(720px, 100%)' }}>
+          <p
+            style={{
+              ...consoleCatalogCardDescStyle,
+              margin: 0,
+              fontSize: 12.5,
+              lineHeight: 1.5,
+              maxWidth: 'min(720px, 100%)',
+            }}
+          >
             {uiText('lilkaFree.providerDescription')}
           </p>
-          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45, maxWidth: 'min(720px, 100%)' }}>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 11.5,
+              color: 'var(--lk-fg-3)',
+              lineHeight: 1.45,
+              maxWidth: 'min(720px, 100%)',
+            }}
+          >
             {uiText('lilkaFree.guidedIntro')}
           </p>
         </div>
       </div>
-      <div style={{ display: 'flex', flexShrink: 0, alignItems: 'center', justifyContent: 'flex-end', marginLeft: 'auto' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexShrink: 0,
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          marginLeft: 'auto',
+        }}
+      >
         <Button variant="primary" size="md" leftIcon={<Icon name="Settings" size="sm" />} onClick={onOpenSetup}>
           {uiText('lilkaFree.setup')}
         </Button>
@@ -378,6 +435,7 @@ export function ProvidersTab() {
           value: '',
           prefix: field.prefix ?? '',
           configured: field.configured,
+          preserveValueFrom: field.configured ? { target: field.target, name: field.name } : undefined,
         })) ?? [],
       billingMode: provider.billingMode,
     });
@@ -469,9 +527,7 @@ export function ProvidersTab() {
         {remove.isPending ? <InlineStatus compact>{uiText('components.removing.custom.provider.439180')}</InlineStatus> : null}
         {remove.isError ? <InlineStatus tone="error">{remove.error?.message ?? uiText('console.could.not.remove.the.provider.645f9c')}</InlineStatus> : null}
 
-        {!providers.isError && !providers.isLoading && lilkaFreeProvider ? (
-          <LilkaFreeFeaturedProviderCard onOpenSetup={() => setFreeWizardOpen(true)} />
-        ) : null}
+        {!providers.isError && !providers.isLoading && lilkaFreeProvider ? <LilkaFreeFeaturedProviderCard onOpenSetup={() => setFreeWizardOpen(true)} /> : null}
 
         {!providers.isError ? (
           <ConsoleCatalogGrid

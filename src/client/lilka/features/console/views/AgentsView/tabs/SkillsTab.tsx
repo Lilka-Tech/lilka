@@ -44,14 +44,29 @@ export type ToolItem = {
   protocolEffect?: CapabilityCatalogResponse[number]['protocolEffect'];
   revision?: CapabilityCatalogResponse[number]['revision'];
   groupId?: string | null;
-  group?: { id: string; name: string; slug: string; icon: string | null } | null;
+  group?: {
+    id: string;
+    name: string;
+    slug: string;
+    icon: string | null;
+  } | null;
   permissionKind?: 'tool' | 'skill' | 'mcp' | 'advisor';
 };
 
-type AgentToolPermission = { kind: ToolCallPermissionKind.TOOL; toolId: string };
+type AgentToolPermission = {
+  kind: ToolCallPermissionKind.TOOL;
+  toolId: string;
+};
 type AgentMcpPermission = { kind: ToolCallPermissionKind.MCP; mcpId: string };
-type AgentSkillPermission = { kind: ToolCallPermissionKind.SKILL; skillId: string };
-type AgentAdvisorPermission = { kind: ToolCallPermissionKind.ADVISOR; advisorAgentId: string; advisorPolicy?: AdvisorPolicy | null };
+type AgentSkillPermission = {
+  kind: ToolCallPermissionKind.SKILL;
+  skillId: string;
+};
+type AgentAdvisorPermission = {
+  kind: ToolCallPermissionKind.ADVISOR;
+  advisorAgentId: string;
+  advisorPolicy?: AdvisorPolicy | null;
+};
 type AnyAgentPermission = AgentToolPermission | AgentMcpPermission | AgentSkillPermission | AgentAdvisorPermission;
 
 type McpItemData = {
@@ -97,9 +112,18 @@ export function buildPermissions(
   advisorPolicies: ReadonlyMap<string, AdvisorPolicy | null> = new Map(),
 ) {
   return [
-    ...[...toolIds].map((toolId) => ({ kind: ToolCallPermissionKind.TOOL, toolId })),
-    ...[...mcpIds].map((mcpId) => ({ kind: ToolCallPermissionKind.MCP, mcpId })),
-    ...[...skillIds].map((skillId) => ({ kind: ToolCallPermissionKind.SKILL, skillId })),
+    ...[...toolIds].map((toolId) => ({
+      kind: ToolCallPermissionKind.TOOL,
+      toolId,
+    })),
+    ...[...mcpIds].map((mcpId) => ({
+      kind: ToolCallPermissionKind.MCP,
+      mcpId,
+    })),
+    ...[...skillIds].map((skillId) => ({
+      kind: ToolCallPermissionKind.SKILL,
+      skillId,
+    })),
     ...[...advisorAgentIds].map((advisorAgentId) => ({
       kind: ToolCallPermissionKind.ADVISOR,
       advisorAgentId,
@@ -324,7 +348,10 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     includeGlobal: true,
   });
   const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
-  const capabilityCatalogInput = { agentId: agent.id, ...(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : {}) };
+  const capabilityCatalogInput = {
+    agentId: agent.id,
+    ...(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : {}),
+  };
   const capabilityCatalogQuery = trpc.toolRouter.queryCapabilityCatalog.useQuery(capabilityCatalogInput);
   const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery();
   const pluginsQuery = trpc.pluginRouter.listPlugins.useQuery();
@@ -342,14 +369,18 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     onSuccess: () => {
       void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
       void utils.pluginRouter.listPlugins.invalidate();
-      void utils.pluginRouter.listAgentPluginBindings.invalidate({ agentId: agent.id });
+      void utils.pluginRouter.listAgentPluginBindings.invalidate({
+        agentId: agent.id,
+      });
     },
   });
   const unbindPlugin = trpc.pluginRouter.unbindPluginComponent.useMutation({
     onSuccess: () => {
       void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
       void utils.pluginRouter.listPlugins.invalidate();
-      void utils.pluginRouter.listAgentPluginBindings.invalidate({ agentId: agent.id });
+      void utils.pluginRouter.listAgentPluginBindings.invalidate({
+        agentId: agent.id,
+      });
     },
   });
   const updateAgent = trpc.agentRouter.updateAgent.useMutation({
@@ -387,7 +418,12 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         id: item.permission?.kind === 'tool' || item.permission?.kind === 'advisor' ? item.permission.id : item.key,
         permissionKind: item.permission?.kind,
         groupId: item.group.key,
-        group: { id: item.group.key, name: item.group.name, slug: item.group.key, icon: item.group.icon ?? null },
+        group: {
+          id: item.group.key,
+          name: item.group.name,
+          slug: item.group.key,
+          icon: item.group.icon ?? null,
+        },
       })),
     [capabilityCatalogQuery.data],
   );
@@ -453,19 +489,28 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       return;
     }
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds, advisorPolicies) },
+      {
+        id: agent.id,
+        toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds, advisorPolicies),
+      },
       { onError: resetCapabilityDrafts },
     );
   };
 
   const cloneAndBindSkill = async (skill: SkillResponse) => {
     if (!agent.scopeProjectId) return;
-    const cloned = await cloneSkill.mutateAsync({ sourceSkillId: skill.id, targetProjectId: agent.scopeProjectId });
+    const cloned = await cloneSkill.mutateAsync({
+      sourceSkillId: skill.id,
+      targetProjectId: agent.scopeProjectId,
+    });
     const next = new Set(selectedSkillIds);
     next.add(cloned.id);
     setSelectedSkillIdsDraft(next);
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds, advisorPolicies) },
+      {
+        id: agent.id,
+        toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds, advisorPolicies),
+      },
       {
         onSuccess: () => {
           void utils.skillRouter.querySkills.invalidate();
@@ -483,7 +528,10 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       else nextAdvisors.delete(toolId);
       setSelectedAdvisorIdsDraft(nextAdvisors);
       updateAgent.mutate(
-        { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, selectedSkillIds, nextAdvisors, advisorPolicies) },
+        {
+          id: agent.id,
+          toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, selectedSkillIds, nextAdvisors, advisorPolicies),
+        },
         { onError: resetCapabilityDrafts },
       );
       return;
@@ -493,7 +541,10 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     else next.delete(toolId);
     setSelectedToolIdsDraft(next);
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(next, selectedMcpIds, selectedSkillIds, selectedAdvisorIds, advisorPolicies) },
+      {
+        id: agent.id,
+        toolCallPermissions: buildPermissions(next, selectedMcpIds, selectedSkillIds, selectedAdvisorIds, advisorPolicies),
+      },
       { onError: resetCapabilityDrafts },
     );
   };
@@ -515,7 +566,10 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     setSelectedToolIdsDraft(nextTools);
     setSelectedAdvisorIdsDraft(nextAdvisors);
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(nextTools, selectedMcpIds, selectedSkillIds, nextAdvisors, advisorPolicies) },
+      {
+        id: agent.id,
+        toolCallPermissions: buildPermissions(nextTools, selectedMcpIds, selectedSkillIds, nextAdvisors, advisorPolicies),
+      },
       { onError: resetCapabilityDrafts },
     );
   };
@@ -533,7 +587,10 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       return;
     }
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, next, selectedSkillIds, selectedAdvisorIds, advisorPolicies) },
+      {
+        id: agent.id,
+        toolCallPermissions: buildPermissions(selectedToolIds, next, selectedSkillIds, selectedAdvisorIds, advisorPolicies),
+      },
       { onError: resetCapabilityDrafts },
     );
   };
@@ -604,7 +661,16 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                   : uiText('console.registered.native.tools.can.be.enabled.for.this.agent.1f0085')
               }
               density="inline"
-              actions={toolSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setToolSearch('') }] : undefined}
+              actions={
+                toolSearch.trim()
+                  ? [
+                      {
+                        label: uiText('console.clear.search.7a08af'),
+                        onClick: () => setToolSearch(''),
+                      },
+                    ]
+                  : undefined
+              }
             />
           ) : null}
         </div>
@@ -648,7 +714,16 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                   : uiText('console.configure.servers.in.console.mcp.before.attaching.them.to.c1b180')
               }
               density="inline"
-              actions={mcpSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setMcpSearch('') }] : undefined}
+              actions={
+                mcpSearch.trim()
+                  ? [
+                      {
+                        label: uiText('console.clear.search.7a08af'),
+                        onClick: () => setMcpSearch(''),
+                      },
+                    ]
+                  : undefined
+              }
             />
           ) : null}
         </div>
@@ -659,7 +734,14 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         title="Skills"
         subtitle={uiText('console.behavior.packages.linked.to.this.agent.e6a32b')}
         right={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
             <Chip className="lk-mono">{selectedSkillIds.size}</Chip>
             <Toggle
               on={showInvalid}
@@ -682,7 +764,14 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       >
         <div style={cardContentStyle}>
           {creatingSkill && agent.scopeProjectId ? (
-            <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12, background: 'var(--lk-bg-1)' }}>
+            <div
+              style={{
+                border: '1px solid var(--lk-border)',
+                borderRadius: 8,
+                padding: 12,
+                background: 'var(--lk-bg-1)',
+              }}
+            >
               <SkillEditorPanel
                 skill={null}
                 groups={skillGroupsQuery.data ?? []}
@@ -692,7 +781,9 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                 onCreated={(id) => {
                   setCreatingSkill(false);
                   setSelectedSkillIdsDraft((current) => new Set(current).add(id));
-                  void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
+                  void utils.agentRouter.queryAgentById.invalidate({
+                    id: agent.id,
+                  });
                   void utils.skillRouter.querySkills.invalidate();
                 }}
                 onDeleted={() => undefined}
@@ -740,7 +831,16 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                   : uiText('console.valid.skills.in.the.local.catalog.can.be.linked.cc49b4')
               }
               density="inline"
-              actions={skillSearch.trim() ? [{ label: uiText('console.clear.search.7a08af'), onClick: () => setSkillSearch('') }] : undefined}
+              actions={
+                skillSearch.trim()
+                  ? [
+                      {
+                        label: uiText('console.clear.search.7a08af'),
+                        onClick: () => setSkillSearch(''),
+                      },
+                    ]
+                  : undefined
+              }
             />
           ) : null}
         </div>
@@ -765,13 +865,33 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             const missingSecrets = plugin.secrets.filter((secret) => !secret.configured).map((secret) => secret.name);
             const ready = plugin.status === 'active' && plugin.trusted && missingSecrets.length === 0;
             return (
-              <section key={plugin.id} style={{ ...itemStyle, alignItems: 'stretch', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <section
+                key={plugin.id}
+                style={{
+                  ...itemStyle,
+                  alignItems: 'stretch',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
                   <strong style={{ fontSize: 13 }}>{plugin.name}</strong>
                   <Chip className="lk-mono">{plugin.format}</Chip>
                   <Chip className="lk-mono">v{plugin.version}</Chip>
                   <Chip className="lk-mono">{plugin.scope}</Chip>
-                  <span style={{ fontSize: 11, color: ready ? 'var(--lk-ok)' : 'var(--lk-fg-3)' }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      color: ready ? 'var(--lk-ok)' : 'var(--lk-fg-3)',
+                    }}
+                  >
                     {ready ? uiText('console.trusted.and.active.773469') : plugin.status}
                   </span>
                 </div>
@@ -789,19 +909,35 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                   return (
                     <div
                       key={component.id ?? component.ref}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 8, borderTop: '1px solid var(--lk-border)' }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        paddingTop: 8,
+                        borderTop: '1px solid var(--lk-border)',
+                      }}
                     >
                       <Toggle
                         on={binding?.active ?? false}
                         disabled={!selectable || isSavingCapability}
                         onChange={(checked) => {
                           if (!component.id) return;
-                          (checked ? bindPlugin : unbindPlugin).mutate({ componentId: component.id, agentId: agent.id });
+                          (checked ? bindPlugin : unbindPlugin).mutate({
+                            componentId: component.id,
+                            agentId: agent.id,
+                          });
                         }}
                         ariaLabel={`${binding?.active ? uiText('console.disable.79db9f') : uiText('console.enable.dbb3d0')} ${component.namespace}`}
                       />
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            gap: 8,
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                          }}
+                        >
                           <code>{component.namespace}</code>
                           <Chip className="lk-mono">{component.kind}</Chip>
                         </div>
@@ -905,7 +1041,12 @@ function McpItem({
   const transport = mcpTransportLabel(mcp.transport);
   const endpoint = transport === 'stdio' ? [mcp.command, ...(mcp.args ?? [])].filter(Boolean).join(' ') : (mcp.url ?? '');
   return (
-    <div style={{ ...itemStyle, borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
+    <div
+      style={{
+        ...itemStyle,
+        borderColor: selected ? 'var(--lk-accent)' : 'var(--lk-border)',
+      }}
+    >
       <Toggle
         on={selected}
         disabled={disabled}
@@ -913,7 +1054,15 @@ function McpItem({
         ariaLabel={uiText('console.toggle.mcp.cb1e9f', { value0: mcp.name })}
       />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            minWidth: 0,
+            flexWrap: 'wrap',
+          }}
+        >
           <div title={mcp.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
             {mcp.name}
           </div>
@@ -923,7 +1072,12 @@ function McpItem({
         <div
           className="lk-mono lk-agent-capability-secondary"
           title={endpoint || uiText('console.no.endpoint.configured.813a25')}
-          style={{ ...textWrapStyle, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}
+          style={{
+            ...textWrapStyle,
+            fontSize: 11,
+            color: 'var(--lk-fg-3)',
+            lineHeight: 1.4,
+          }}
         >
           {endpoint || uiText('console.no.endpoint.configured.813a25')}
         </div>
@@ -951,18 +1105,34 @@ function SkillSection({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={sectionHeaderStyle}>
         <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-        <span title={section.title} style={{ ...textWrapStyle, fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
+        <span
+          title={section.title}
+          style={{
+            ...textWrapStyle,
+            fontSize: 11,
+            fontWeight: 700,
+            color: 'var(--lk-fg-2)',
+          }}
+        >
           {section.title}
         </span>
         <Chip className="lk-mono">{section.items.length}</Chip>
       </div>
       {section.items.map((skill) => (
-        <div key={skill.id} style={{ ...itemStyle, borderColor: selected.has(skill.id) ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
+        <div
+          key={skill.id}
+          style={{
+            ...itemStyle,
+            borderColor: selected.has(skill.id) ? 'var(--lk-accent)' : 'var(--lk-border)',
+          }}
+        >
           <Toggle
             on={selected.has(skill.id)}
             disabled={disabled}
             onChange={(checked) => onToggle(skill.id, checked)}
-            ariaLabel={uiText('console.toggle.skill.23acd4', { value0: skill.name })}
+            ariaLabel={uiText('console.toggle.skill.23acd4', {
+              value0: `${skill.name} — ${`${skill.sourceType} ${skill.installationOrigin} ${uiText(skill.projectId ? 'harness.implementation.scope.project' : 'harness.implementation.scope.global')} ${skill.id.slice(0, 8)}`}`,
+            })}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div title={skill.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
@@ -971,9 +1141,18 @@ function SkillSection({
             <div
               className="lk-agent-capability-secondary"
               title={skill.description}
-              style={{ ...textWrapStyle, fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}
+              style={{
+                ...textWrapStyle,
+                fontSize: 11.5,
+                color: 'var(--lk-fg-3)',
+                lineHeight: 1.4,
+              }}
             >
               {skill.description}
+              <div>
+                {skill.sourceType} · {uiText(skill.projectId ? 'harness.implementation.scope.project' : 'harness.implementation.scope.global')} ·{' '}
+                {skill.installationOrigin} · {skill.id.slice(0, 8)}
+              </div>
             </div>
           </div>
           {projectId && !skill.projectId ? (
@@ -1012,10 +1191,28 @@ export function ToolSection({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ ...sectionHeaderStyle, paddingRight: 0 }}>
-        <button type="button" style={{ ...sectionHeaderButtonStyle, flex: 1, minWidth: 0, padding: 0 }} aria-expanded={!collapsed} onClick={onGroupToggle}>
+        <button
+          type="button"
+          style={{
+            ...sectionHeaderButtonStyle,
+            flex: 1,
+            minWidth: 0,
+            padding: 0,
+          }}
+          aria-expanded={!collapsed}
+          onClick={onGroupToggle}
+        >
           <Icon name={collapsed ? 'ChevR' : 'Chev'} size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
           <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-          <span title={section.title} style={{ ...textWrapStyle, fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
+          <span
+            title={section.title}
+            style={{
+              ...textWrapStyle,
+              fontSize: 11,
+              fontWeight: 700,
+              color: 'var(--lk-fg-2)',
+            }}
+          >
             {section.title}
           </span>
           <Chip className="lk-mono">
@@ -1055,16 +1252,33 @@ export function ToolSection({
                     on={selected.has(tool.id)}
                     disabled={disabled}
                     onChange={(checked) => onToggle(tool.id, checked)}
-                    ariaLabel={uiText('console.toggle.tool.babf29', { value0: tool.name })}
+                    ariaLabel={uiText('console.toggle.tool.babf29', {
+                      value0: tool.name,
+                    })}
                   />
                 ) : (
                   <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
                 )}
-                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+                <div
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    alignItems: 'flex-start',
+                  }}
+                >
                   <div
                     className="lk-mono"
                     title={tool.name}
-                    style={{ width: '100%', fontSize: 12, fontWeight: 600, overflowWrap: 'anywhere', lineHeight: 1.4 }}
+                    style={{
+                      width: '100%',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      overflowWrap: 'anywhere',
+                      lineHeight: 1.4,
+                    }}
                   >
                     {tool.name}
                   </div>
@@ -1084,9 +1298,21 @@ export function ToolSection({
   );
 }
 
-const TOOL_EXECUTION_MODE_OPTIONS: Array<{ value: ToolExecutionMode; label: string; help: string }> = [
-  { value: ToolExecutionMode.SYNC, label: 'Sync', help: uiText('console.synchronous.execution.tools.always.block.until.they.complete.3e2732') },
-  { value: ToolExecutionMode.ASYNC, label: 'Async', help: uiText('console.allows.background.execution.includes.check.process.and.await.process.201567') },
+const TOOL_EXECUTION_MODE_OPTIONS: Array<{
+  value: ToolExecutionMode;
+  label: string;
+  help: string;
+}> = [
+  {
+    value: ToolExecutionMode.SYNC,
+    label: 'Sync',
+    help: uiText('console.synchronous.execution.tools.always.block.until.they.complete.3e2732'),
+  },
+  {
+    value: ToolExecutionMode.ASYNC,
+    label: 'Async',
+    help: uiText('console.allows.background.execution.includes.check.process.and.await.process.201567'),
+  },
 ];
 
 function ToolExecutionModePicker({
@@ -1108,14 +1334,25 @@ function ToolExecutionModePicker({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2,
+          minWidth: 0,
+        }}
+      >
         <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('console.tool.execution.mode.d2c4f9')}</div>
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
           {uiText('console.controls.whether.tools.can.run.in.the.background.or.51e18c')}
         </div>
       </div>
       <div
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 8 }}
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
+          gap: 8,
+        }}
         role="radiogroup"
         aria-label={uiText('console.tool.execution.mode.d2c4f9')}
       >
@@ -1158,8 +1395,24 @@ function ToolExecutionModePicker({
                 opacity: disabled ? 0.65 : 1,
               }}
             >
-              <span style={{ fontSize: 12.5, fontWeight: 600, color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)' }}>{option.label}</span>
-              <span style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--lk-fg-3)' }}>{option.help}</span>
+              <span
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
+                }}
+              >
+                {option.label}
+              </span>
+              <span
+                style={{
+                  fontSize: 11,
+                  lineHeight: 1.4,
+                  color: 'var(--lk-fg-3)',
+                }}
+              >
+                {option.help}
+              </span>
             </button>
           );
         })}
@@ -1174,11 +1427,25 @@ function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: 
   const pluginSkills = filtered.filter((skill) => skill.originCapabilityId);
   const ordinarySkills = filtered.filter((skill) => !skill.originCapabilityId);
   const sections = groups
-    .map((group) => ({ id: group.id, title: group.name, items: ordinarySkills.filter((skill) => skill.groupId === group.id) }))
+    .map((group) => ({
+      id: group.id,
+      title: group.name,
+      items: ordinarySkills.filter((skill) => skill.groupId === group.id),
+    }))
     .filter((section) => section.items.length > 0);
-  if (pluginSkills.length > 0) sections.unshift({ id: 'plugins', title: uiText('components.native.plugins.d514dd'), items: pluginSkills });
+  if (pluginSkills.length > 0)
+    sections.unshift({
+      id: 'plugins',
+      title: uiText('components.native.plugins.d514dd'),
+      items: pluginSkills,
+    });
   const ungrouped = ordinarySkills.filter((skill) => !skill.groupId);
-  if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: uiText('console.no.group.576edc'), items: ungrouped });
+  if (ungrouped.length > 0)
+    sections.push({
+      id: 'ungrouped',
+      title: uiText('console.no.group.576edc'),
+      items: ungrouped,
+    });
   return sections;
 }
 export function buildToolTooltip(tool: ToolItem): string {
@@ -1209,7 +1476,11 @@ export function groupTools(tools: ToolItem[], queryRaw: string): Array<Section<T
   const groups = new Map<string, Section<ToolItem>>();
   for (const tool of filtered) {
     const id = tool.group?.id ?? tool.groupId ?? 'ungrouped';
-    const section = groups.get(id) ?? { id, title: tool.group?.name ?? uiText('console.no.group.576edc'), items: [] };
+    const section = groups.get(id) ?? {
+      id,
+      title: tool.group?.name ?? uiText('console.no.group.576edc'),
+      items: [],
+    };
     section.items.push(tool);
     groups.set(id, section);
   }

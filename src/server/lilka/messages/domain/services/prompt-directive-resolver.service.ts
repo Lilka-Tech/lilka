@@ -219,8 +219,8 @@ export class PromptDirectiveResolverService {
     }
     if (matches.length === 0) return { prompt, parts: [], skills: [] };
 
-    const invokedSkills = matches.map((match) => match.candidate);
-    const parts = matches.flatMap((match) => this.toSkillFilePart(match.candidate));
+    const invokedSkills = [...new Map(matches.map((match) => [match.candidate.id, match.candidate])).values()];
+    const parts = invokedSkills.flatMap((skill) => this.toSkillFilePart(skill));
 
     return {
       prompt: this.removeRanges(prompt, matches).trim(),

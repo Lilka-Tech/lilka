@@ -780,3 +780,179 @@ it('persists selections per conversation (updateConversation), not on the shared
     browser.happyDOM.abort();
   }
 });
+
+it('shows a rejected ACP option without persisting it or losing available controls', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  updateConversation.mockClear();
+  updateAgent.mockClear();
+  setWarmSessionConfigOption.mockImplementationOnce(
+    async () => ({ ok: false, error: 'Session busy', configOptions: [], modes: null, availableCommands: [] }) as any,
+  );
+  const props = {
+    agentId: 'agent-a',
+    conversationId: 'chat-a',
+    acpProvider: { id: 'provider', name: 'ACP', command: 'acp' },
+    warmSessionId: 'warm-1',
+    warmStatus: 'ready',
+    onRefresh: mock(),
+    discovery: {
+      ok: true,
+      configOptions: [
+        {
+          id: 'model',
+          type: 'select',
+          name: 'Model',
+          currentValue: 'old',
+          options: [
+            { value: 'old', name: 'Old' },
+            { value: 'new', name: 'New' },
+          ],
+        },
+      ],
+      modes: null,
+      availableCommands: [],
+    },
+  } as any;
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <AcpOptionsBar {...props} />
+        </MemoryRouter>,
+      ),
+    );
+    const select = container.querySelector('select')!;
+    await act(async () => {
+      select.value = 'new';
+      select.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Session busy');
+    expect(select.value).toBe('old');
+    expect(select.disabled).toBe(false);
+    expect(updateConversation).not.toHaveBeenCalled();
+    expect(updateAgent).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('ignores a previous agent config result after the conversation switches ACP backend', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  let resolveOld!: (value: any) => void;
+  setWarmSessionConfigOption.mockClear();
+  updateConversation.mockClear();
+  setWarmSessionConfigOption.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+  );
+  const onDiscoveryUpdate = mock();
+  const oldProps = {
+    agentId: 'cursor-agent',
+    conversationId: 'conversation',
+    warmSessionId: 'warm-cursor',
+    warmStatus: 'ready',
+    onRefresh: mock(),
+    onDiscoveryUpdate,
+    discovery: {
+      ok: true,
+      configOptions: [
+        {
+          id: 'model',
+          type: 'select',
+          name: 'Modelo',
+          currentValue: 'qwen',
+          options: [
+            { value: 'qwen', name: 'Qwen' },
+            { value: 'composer-2.5', name: 'Composer' },
+          ],
+        },
+      ],
+      modes: null,
+      availableCommands: [],
+    },
+  } as any;
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <AcpOptionsBar {...oldProps} />
+        </MemoryRouter>,
+      ),
+    );
+    const select = container.querySelector('select') as HTMLSelectElement;
+    await act(async () => {
+      select.value = 'composer-2.5';
+      select.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    expect(setWarmSessionConfigOption).toHaveBeenCalledTimes(1);
+    const newProps = {
+      ...oldProps,
+      agentId: 'opencode-agent',
+      warmSessionId: 'warm-opencode',
+      discovery: {
+        ...oldProps.discovery,
+        configOptions: [{ ...oldProps.discovery.configOptions[0], currentValue: 'qwen', options: [{ value: 'qwen', name: 'Qwen' }] }],
+      },
+    };
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <AcpOptionsBar {...newProps} />
+        </MemoryRouter>,
+      ),
+    );
+    await act(async () =>
+      resolveOld({ ok: true, configOptions: [{ ...oldProps.discovery.configOptions[0], currentValue: 'composer-2.5' }], modes: null, availableCommands: [] }),
+    );
+    expect(updateConversation).not.toHaveBeenCalled();
+    expect(onDiscoveryUpdate).not.toHaveBeenCalled();
+    expect((container.querySelector('select') as HTMLSelectElement).value).toBe('qwen');
+    expect((container.querySelector('select') as HTMLSelectElement).disabled).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('reports a live option saved only in session and retries persistence without repeating live apply', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { window: browser, document: browser.document, HTMLElement: browser.HTMLElement, Node: browser.Node, IS_REACT_ACT_ENVIRONMENT: true });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  setWarmSessionConfigOption.mockClear(); updateConversation.mockClear();
+  updateConversation.mockRejectedValueOnce(new Error('fixture persistence unavailable'));
+  const discovery = { ok: true, configOptions: [{ id: 'model', type: 'select', name: 'Modelo', currentValue: 'qwen', options: [{ value: 'qwen', name: 'Qwen' }, { value: 'fable', name: 'Fable' }] }], modes: null, availableCommands: [] };
+  try {
+    await act(async () => root.render(<AcpOptionsBar {...{ agentId: 'agent', conversationId: 'conversation', warmSessionId: 'warm', discovery, warmStatus: 'ready', onRefresh: mock() } as any} />));
+    await act(async () => { const select = container.querySelector('select')!; select.value = 'fable'; select.dispatchEvent(new browser.Event('change', { bubbles: true })); });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('applied to the session but not saved');
+    const retry = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Save again');
+    expect(retry).toBeDefined();
+    await act(async () => retry!.click());
+    expect(updateConversation.mock.calls.filter(([payload]) => 'acpOptions' in payload)).toHaveLength(2);
+    expect(setWarmSessionConfigOption).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.textContent).not.toContain('Save again');
+  } finally { await act(async () => root.unmount()); browser.happyDOM.abort(); }
+});

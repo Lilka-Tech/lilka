@@ -25,7 +25,6 @@ import { HarnessChroniclesContent } from './sections/HarnessChroniclesContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
-import { HarnessSystemOneContent } from './sections/HarnessSystemOneContent';
 import { HarnessGuidesContent } from './sections/HarnessGuidesContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
@@ -59,9 +58,6 @@ const harnessShellStyle: CSSProperties = {
 const HARNESS_RESPONSIVE_CSS = `
 @media (max-width: 900px) {
   [data-harness-explorer] { display: none; }
-  [data-workshop-pane] { flex-direction: column !important; }
-  [data-workshop-pane] [data-workshop-explorer] { width: 100% !important; min-width: 0 !important; max-width: none !important; max-height: 42%; border-right: 0; border-bottom: 1px solid var(--lk-border); }
-  [data-workshop-pane][data-has-selection="true"] [data-workshop-explorer] { max-height: 240px; }
   [data-resource-editor-body] { flex-direction: column !important; }
   [data-resource-editor-nav] { width: 100% !important; min-width: 0 !important; box-sizing: border-box; flex-direction: row !important; overflow-x: auto; border-right: 0 !important; border-bottom: 1px solid var(--lk-border); padding: 4px !important; }
   [data-resource-editor-nav] > div { display: flex; flex-shrink: 0; }
@@ -69,13 +65,17 @@ const HARNESS_RESPONSIVE_CSS = `
   [data-resource-editor-nav] button { width: auto !important; white-space: nowrap; }
 
 }
+@media (max-width: 720px) {
+  [data-workshop-pane] { flex-direction: column !important; }
+  [data-workshop-pane] [data-workshop-explorer] { width: 100% !important; min-width: 0 !important; max-width: none !important; max-height: 160px; border-right: 0; border-bottom: 1px solid var(--lk-border); }
+}
 `;
 
 export function HarnessLayout() {
   const { toast, showSuccess, showInfo, showError, hideToast } = useToast();
 
   return (
-    <div style={rootStyle}>
+    <main style={rootStyle} aria-label="Harness">
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static responsive CSS, no user input */}
       <style dangerouslySetInnerHTML={{ __html: HARNESS_RESPONSIVE_CSS }} />
       <Routes>
@@ -94,7 +94,7 @@ export function HarnessLayout() {
         <Route path="*" element={<HarnessRedirect to="resources/agents" />} />
       </Routes>
       <ToastRenderer toast={toast} hideToast={hideToast} />
-    </div>
+    </main>
   );
 }
 
@@ -363,7 +363,6 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
   general: uiText('projects.project.name.local.folder.and.general.settings.a8cdec'),
   hooks: 'Lifecycle automation owned by this project.',
-  'system-one': uiText('projects.harness.systemOne.section.description'),
   subscription: uiText('subscription.section.description.a1f250'),
 };
 
@@ -408,21 +407,6 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
         flush
       >
         <HarnessBehaviorsContent />
-      </HarnessContentShell>
-    );
-  }
-
-  if (section.id === 'system-one') {
-    return (
-      <HarnessContentShell
-        section={section}
-        category={category}
-        description={description}
-        sectionOptions={sections}
-        onSectionSelect={onSectionSelect}
-        showSectionPicker={showSectionPicker}
-      >
-        <HarnessSystemOneContent />
       </HarnessContentShell>
     );
   }

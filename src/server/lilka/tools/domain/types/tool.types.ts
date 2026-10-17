@@ -11,6 +11,15 @@ export type ToolDbSource = 'internal' | 'instruction';
 
 export type ToolExecuteIn = 'registry' | 'discovery' | 'subagent';
 
+/** Trusted server context; never populated from model arguments. Missing project denotes an administrative call. */
+export type ToolExecutionScope = {
+  projectId?: string | null;
+  agentId?: string | null;
+  conversationId?: string | null;
+  taskId?: string | null;
+  memoryPrincipal?: string | null;
+};
+
 export type ToolDefinition = {
   name: string;
   description: string;
@@ -21,7 +30,7 @@ export type ToolDefinition = {
   group: string;
   parametersSchema: ToolParametersSchema;
   // biome-ignore lint/suspicious/noExplicitAny: Runtime-validated via JSONSchema
-  execute?: (args: any, abortSignal?: AbortSignal, scope?: { projectId?: string | null; agentId?: string | null }) => Promise<unknown>;
+  execute?: (args: any, abortSignal?: AbortSignal, scope?: ToolExecutionScope) => Promise<unknown>;
   /** When false, ToolMetadataSyncSeed skips persisting this tool. Default: true. */
   persist?: boolean;
   /** Postgres `source` column on first create. Default: internal. */

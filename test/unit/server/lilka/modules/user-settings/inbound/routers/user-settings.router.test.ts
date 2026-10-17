@@ -29,3 +29,102 @@ describe('UserSettingsRouter', () => {
     expect(result).toEqual(toUserSettingsResponse(settings));
   });
 });
+
+it('serializes account writes, rejects stale revisions and cannot restore A after B synchronization', async () => {
+  const settings = { id: 'installation', activeAccountId: null } as any;
+  let started!: () => void;
+  let release!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const links: string[] = [];
+  const writes: string[] = [];
+  const router = new UserSettingsRouter(
+    {} as any,
+    { execute: async () => settings } as any,
+    {} as any,
+    {
+      execute: async (data: any) => {
+        if (data.activeAccountId === 'account-a') {
+          started();
+          await blocked;
+        }
+        writes.push(data.activeAccountId);
+        settings.activeAccountId = data.activeAccountId;
+        return settings;
+      },
+    } as any,
+    {} as any,
+    {} as any,
+    {} as any,
+    {
+      link: async (_: string, account: string) => {
+        links.push(account);
+      },
+    } as any,
+  );
+  const first = router.syncActiveAccount({ userId: 'account-a', clientRevision: 1 });
+  const firstOutcome = first.then(
+    () => null,
+    (error) => error,
+  );
+  await entered;
+  const second = router.syncActiveAccount({ userId: 'account-b', clientRevision: 2 });
+  release();
+  expect((await firstOutcome)?.message).toContain('stale');
+  await second;
+  expect(writes).toEqual(['account-a', 'account-b']);
+  expect(settings.activeAccountId).toBe('account-b');
+  expect(links).toEqual(['account-b']);
+  await expect(router.syncActiveAccount({ userId: 'account-a', clientRevision: 1 })).rejects.toThrow('stale');
+  await expect(router.syncActiveAccount({ userId: 'account-a' })).rejects.toThrow('stale');
+  expect(settings.activeAccountId).toBe('account-b');
+});
+
+it('preserves unversioned callers until the first ordered account synchronization and rejects superseded reads before writing', async () => {
+  const settings = { id: 'installation', activeAccountId: null } as any;
+  let hold = false,
+    release!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const writes: any[] = [];
+  const router = new UserSettingsRouter(
+    {} as any,
+    {
+      execute: async () => {
+        if (hold) await blocked;
+        return settings;
+      },
+    } as any,
+    {} as any,
+    {
+      execute: async (data: any) => {
+        writes.push(data);
+        settings.activeAccountId = data.activeAccountId;
+        return settings;
+      },
+    } as any,
+    {} as any,
+    {} as any,
+    {} as any,
+    { link: async () => {} } as any,
+  );
+  await router.syncActiveAccount({ userId: 'legacy' });
+  expect(settings.activeAccountId).toBe('legacy');
+  hold = true;
+  const obsolete = router.syncActiveAccount({ userId: 'account-a', clientRevision: 10 }).then(
+    () => null,
+    (error) => error,
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  const latest = router.syncActiveAccount({ userId: null, clientRevision: 11 });
+  release();
+  expect((await obsolete)?.message).toContain('stale');
+  await latest;
+  expect(writes.map((value) => value.activeAccountId)).toEqual(['legacy', null]);
+});

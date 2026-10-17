@@ -9,7 +9,7 @@ export function lilkaFreeAcpOptions(discovery: Pick<AcpDiscoveryResult, 'configO
     const options = model.options ?? [];
     const free =
       options.find((option) => /default[-_ ]free|free[-_ ]default/i.test(`${option.value} ${option.name}`)) ??
-      options.find((option) => option.value === 'openrouter/free') ??
+      options.find((option) => /^(?:openrouter\/)?openrouter\/free$/.test(option.value)) ??
       options.find((option) => /(^|[:/_ -])free($|[ /_-])/i.test(`${option.value} ${option.name}`));
     if (!free) throw new Error('Este ACP não expõe uma opção gratuita. Lilka Free tentará o próximo recurso.');
     result[model.id] = free.value;

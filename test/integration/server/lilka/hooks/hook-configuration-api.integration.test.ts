@@ -176,6 +176,34 @@ describe('Hook configuration API', () => {
     });
     await expect(router.createHook(actor, { draft: missing })).rejects.toThrow('HOOK_REFERENCE_UNAVAILABLE');
   });
+  it('rejects cross-project Agent actions while allowing same-project and global targets', async () => {
+    const foreignProject = await db.getRepository(ProjectEntity).save({ id: randomUUID(), name: 'Other owned', ownerId: userId });
+    const foreign = await db.getRepository(AgentEntity).save({ name: 'Foreign worker', scopeProjectId: foreignProject.id });
+    const global = await db.getRepository(AgentEntity).save({ name: 'Global system worker', scopeProjectId: null });
+    const candidate = (target: string) => ({
+      ...draft(),
+      actions: [
+        {
+          config: {
+            id: randomUUID(),
+            kind: 'agent' as const,
+            enabled: true,
+            order: 0,
+            condition: null,
+            agent: { type: 'agent' as const, id: target },
+            inputTemplate: 'x',
+            timeoutMs: 1000,
+          },
+          failurePolicy: { kind: 'continue' as const },
+        },
+      ],
+    });
+    expect(await router.validateHookDraft(actor, { draft: candidate(foreign.id) })).toMatchObject({ valid: false });
+    await expect(router.createHook(actor, { draft: candidate(foreign.id) })).rejects.toThrow('HOOK_REFERENCE_UNAVAILABLE');
+    expect(await router.validateHookDraft(actor, { draft: candidate(agentId) })).toMatchObject({ valid: true });
+    expect(await router.validateHookDraft(actor, { draft: candidate(global.id) })).toMatchObject({ valid: true });
+    expect(await router.validateHookDraft(actor, { draft: { ...candidate(agentId), owner: { type: 'user', id: userId } } })).toMatchObject({ valid: false });
+  });
   it('does not save a Hook whose referenced Agent has a missing Engine with an alternate Engine', async () => {
     const targetId = randomUUID();
     await db.getRepository(AgentEntity).save({

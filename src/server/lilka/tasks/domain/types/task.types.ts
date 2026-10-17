@@ -103,7 +103,7 @@ export type CreateTaskInput = {
   /** Runtime-owned conversation context used to inherit its workspace lineage. */
   conversationId?: string;
   attachments?: Array<{ path: string; mimeType?: string }>;
-  context?: { currentPath?: string };
+  context?: { currentPath?: string; originConversationId?: string; originAgentId?: string };
   autoStart?: boolean;
   useWorktree?: boolean;
   worktreeBaseBranch?: string | null;

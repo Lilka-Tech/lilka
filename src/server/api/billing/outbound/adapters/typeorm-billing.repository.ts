@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThanOrEqual, MoreThan, QueryFailedError, Repository } from 'typeorm';
+import { planCapabilities } from '@/shared/billing/plan-capabilities';
 import { BillingCustomerEntity } from '../../domain/entities/billing-customer.entity';
 import { BillingEventEntity } from '../../domain/entities/billing-event.entity';
 import { BillingPlanEntity } from '../../domain/entities/billing-plan.entity';
@@ -18,12 +19,12 @@ const FREE_PLAN = {
   limits: { webhookEndpoints: 0, monthlyTriggers: 0, concurrentRuns: 0, monthlyComputeMs: 0, monthlyBudgetCents: 0 },
   active: true,
 };
-// Plus tier: cloud execution only. Superseded by Pro, which also manages secrets and sharing.
+// Plus grants cloud execution. Pro adds managed secrets, sharing and webhook triggers.
 const PLUS_PLAN = {
   code: 'plus',
   version: 1,
   name: 'Plus',
-  capabilities: ['cloud_runs', 'webhooks'],
+  capabilities: planCapabilities('plus'),
   limits: { webhookEndpoints: 10, monthlyTriggers: 5_000, concurrentRuns: 3, monthlyComputeMs: 18_000_000, monthlyBudgetCents: 5_000 },
   active: true,
 };
@@ -32,7 +33,7 @@ const PRO_PLAN = {
   code: 'pro',
   version: 1,
   name: 'Pro',
-  capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'],
+  capabilities: planCapabilities('pro'),
   limits: { webhookEndpoints: 20, monthlyTriggers: 10_000, concurrentRuns: 5, monthlyComputeMs: 36_000_000, monthlyBudgetCents: 10_000 },
   active: true,
 };
@@ -68,11 +69,12 @@ export class TypeOrmBillingRepository extends BillingRepository {
       (subscription.status === 'active' ||
         subscription.status === 'trialing' ||
         (subscription.status === 'past_due' && Boolean(subscription.gracePeriodEnd && subscription.gracePeriodEnd > now)));
-    if (entitled)
-      return (
-        (await this.plans.findOne({ where: { id: subscription.planId, active: true } })) ?? (await this.plans.findOneByOrFail({ code: 'free', active: true }))
-      );
-    return this.plans.findOneByOrFail({ code: 'free', active: true });
+    const plan = entitled
+      ? ((await this.plans.findOne({ where: { id: subscription.planId, active: true } })) ?? (await this.plans.findOneByOrFail({ code: 'free', active: true })))
+      : await this.plans.findOneByOrFail({ code: 'free', active: true });
+    // Project legacy persisted plan rows onto the current product contract, preserving
+    // their IDs, limits and subscription references. No pricing migration is implied.
+    return Object.assign(plan, { capabilities: planCapabilities(plan.code) });
   }
   async upsertProviderSubscription(input: {
     tenantId: string;

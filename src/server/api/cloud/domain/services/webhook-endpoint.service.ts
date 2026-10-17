@@ -37,6 +37,12 @@ export class WebhookEndpointService {
     return this.endpoints.find({ where: { tenantId }, order: { createdAt: 'DESC' } });
   }
 
+  async authorizeEndpoint(tenantId: string, userId: string, endpointId: string, write: boolean) {
+    const endpoint = await this.requireEndpoint(tenantId, endpointId);
+    if (!endpoint.projectId) throw new BadRequestException('Webhook endpoint is missing project binding');
+    await this.projectAuth.assertRunProjectAccess(userId, endpoint.projectId, write ? 'editor' : 'viewer', tenantId);
+  }
+
   async history(tenantId: string, endpointId: string, limit = 50) {
     await this.requireEndpoint(tenantId, endpointId);
     const deliveries = await this.deliveries.find({ where: { tenantId, endpointId }, order: { createdAt: 'DESC' }, take: Math.min(Math.max(limit, 1), 100) });

@@ -13,9 +13,9 @@ import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AgentEntity } from '../entities/agent.entity';
-import { normalizeAgentCapabilityModes } from '../services/agent-capability-mode.policy';
 import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
+import { normalizeAgentCapabilityModes } from '../services/agent-capability-mode.policy';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
@@ -53,9 +53,17 @@ export class UpdateAgentUseCase {
   private async executeCoordinated(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
-    const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence'].some(
-      (key) => data[key as keyof AgentMutationData] !== undefined,
-    );
+    const changesIdentity = [
+      'name',
+      'type',
+      'scopeType',
+      'scopeProjectId',
+      'executionSequence',
+      'modelId',
+      'fallbackModelIds',
+      'acpProviderId',
+      'fallbackAcpProviderIds',
+    ].some((key) => data[key as keyof AgentMutationData] !== undefined);
     const identity = changesIdentity ? await this.agentRepository.findAgentById(id) : null;
     if (identity && !options.nativeIdentityMigration) assertAgentIdentityUpdate(identity, data);
 
@@ -96,9 +104,12 @@ export class UpdateAgentUseCase {
       mutationData = { ...data, name: data.name.trim() };
     }
     const normalizedData = normalizeAgentCapabilityModes(
-      this.normalizeExecutionData({
-        ...mutationData,
-      }),
+      this.normalizeExecutionData(
+        {
+          ...mutationData,
+        },
+        identity,
+      ),
     );
     // Backend selection must not turn a system-owned agent into an ordinary one.
     if (identity?.type === AgentType.SYSTEM && !options.nativeIdentityMigration) normalizedData.type = AgentType.SYSTEM;
@@ -165,10 +176,47 @@ export class UpdateAgentUseCase {
    * When the new `executionSequence` field is provided, derive `AgentType` from its
    * contents and also populate the legacy fields for backward compatibility.
    *
-   * When `executionSequence` is NOT provided (legacy callers), pass through as-is —
-   * the existing fields remain authoritative for legacy API consumers.
+   * Partial legacy backend patches are merged into the current canonical sequence.
+   * Unrelated patches leave backend configuration untouched.
    */
-  private normalizeExecutionData(data: AgentMutationData): AgentMutationData {
+  private normalizeExecutionData(input: AgentMutationData, current?: AgentEntity | null): AgentMutationData {
+    let data = input;
+    // Normalize partial legacy backend edits against the latest persisted sequence.
+    // An unrelated patch must never replace backends; an explicit sequence always wins.
+    const legacyCommandAcp = data.executionSequence === undefined && data.type === AgentType.ACP && Boolean(data.acpCommand);
+    const changesModel = data.modelId !== undefined || data.fallbackModelIds !== undefined;
+    const changesAcp = data.acpProviderId !== undefined || data.fallbackAcpProviderIds !== undefined;
+    if (data.executionSequence === undefined && (changesModel || changesAcp)) {
+      let sequence: ExecutionBackendEntry[] = [...(current?.executionSequence ?? [])];
+      if (!sequence.length) {
+        if (current?.acpProvider?.id) sequence.push({ type: 'acp', id: current.acpProvider.id });
+        for (const id of current?.fallbackAcpProviderIds ?? []) sequence.push({ type: 'acp', id });
+        if (current?.model?.id) sequence.push({ type: 'model', id: current.model.id });
+        for (const id of current?.fallbackModelIds ?? []) sequence.push({ type: 'model', id });
+      }
+      for (const kind of ['acp', 'model'] as const) {
+        if (!(kind === 'model' ? changesModel : changesAcp)) continue;
+        const existing = sequence.filter((entry) => entry.type === kind);
+        const requestedId = kind === 'model' ? data.modelId : data.acpProviderId;
+        const requestedFallbacks = kind === 'model' ? data.fallbackModelIds : data.fallbackAcpProviderIds;
+        const primary = requestedId === undefined ? existing[0]?.id : requestedId;
+        const fallbacks = requestedFallbacks === undefined ? existing.slice(1).map((entry) => entry.id) : (requestedFallbacks as UUID[]);
+        const replacement: ExecutionBackendEntry[] = primary
+          ? [...new Set([primary, ...fallbacks])].map((id) => existing.find((entry) => entry.id === id) ?? { type: kind, id: id as UUID })
+          : [];
+        const lastPosition = sequence.map((entry) => entry.type).lastIndexOf(kind);
+        let replacementIndex = 0;
+        sequence = sequence.flatMap((entry, index) => {
+          if (entry.type !== kind) return [entry];
+          const next = replacement[replacementIndex++];
+          const entries = next ? [next] : [];
+          if (index === lastPosition) entries.push(...replacement.slice(replacementIndex));
+          return entries;
+        });
+        if (lastPosition < 0) sequence.push(...replacement);
+      }
+      data = { ...data, executionSequence: sequence };
+    }
     if (data.executionSequence !== undefined) {
       const sequence = data.executionSequence as ExecutionBackendEntry[];
       const hasAcp = sequence.some((e) => e.type === 'acp');
@@ -189,7 +237,7 @@ export class UpdateAgentUseCase {
 
       return {
         ...data,
-        type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : derivedType,
+        type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : legacyCommandAcp ? AgentType.ACP : derivedType,
         modelId: modelEntries[0]?.id ?? null,
         fallbackModelIds: modelEntries.slice(1).map((e) => e.id),
         acpProviderId: acpEntries[0]?.id ?? null,
@@ -197,8 +245,7 @@ export class UpdateAgentUseCase {
       };
     }
 
-    // Legacy path: pass through without mutual exclusion normalization.
-    // If legacy callers provide both model and ACP fields, they coexist.
+    // Unrelated patches preserve the effective configuration.
     return data;
   }
 }

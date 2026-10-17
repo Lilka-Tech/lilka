@@ -46,3 +46,11 @@ Runtime entries:
 4. Ensure the tool appears in DB sync via `ToolMetadataSyncSeed`.
 
 Do not add `execute` to runtime catalog entries. Use `executeIn: 'discovery'` for proxies or `dbSource: 'instruction'` for prompt catalog text.
+
+## Local and managed cloud boundaries
+
+Local tools do not infer a subscription from model arguments. `create_task` creates a local pending task (`executionVenue: local`); it does not expose platform credentials or dispatch cloud runs. Local trigger tools support the native file/cron/idle/completion contracts, without a webhook type. `set_harness_sharing` changes local portable-file consent; it does not publish a repository or grant cloud secret sharing.
+
+Plus permits authenticated cloud execution. Pro includes Plus and adds managed secret administration/sharing and webhook triggers. Those entitlements are enforced by the platform API against the authenticated tenant and canonical plan capabilities, not renderer/tool flags. The desktop cloud task adapter uses the existing authenticated platform endpoint. `cloud_admin`, `webhook_admin` and `managed_secret_admin` expose strict operation enums through the synchronized server-held session and an enabled local-to-remote project binding. Tool identity comes from the trusted execution scope, not model-selected project/tenant/user/token fields. Cloud run creation uses a stable hashed requestKey; other remote mutations must not be retried blindly after uncertain delivery.
+
+Ordinary local vault entries, provider credentials, MCP process environment and local scheduling remain independent of managed-cloud subscription gates. Managed secret runtime resolution uses `CloudSecretClientPort` verification and the authenticated HTTP platform transport/directory; absent, changed or unauthorized sessions fail closed. Managed creation resolves localSecretRef in the current principal/project vault, without exposing its value to the model. Webhook credentials created or rotated remotely are stored in that vault and only credentialRef is returned. Metadata and authorized reads remain available after downgrade. Personal secret sharing uses scope=user; project and user_project scopes remain distinct. Never substitute a local `plan`/`entitled` argument for an authenticated cloud verification.

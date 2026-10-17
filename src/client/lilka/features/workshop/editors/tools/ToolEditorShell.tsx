@@ -108,9 +108,9 @@ export function ToolEditorShell({
 
   if (catalog.isLoading)
     return (
-      <main style={panelStyle}>
+      <section style={panelStyle}>
         <InlineStatus icon="Refresh">{uiText('workshop.loading.tool.00d257')}</InlineStatus>
-      </main>
+      </section>
     );
   if (catalog.isError)
     return (
@@ -242,6 +242,7 @@ export function ToolEditorShell({
         ) : section === 'traces' ? (
           <section style={sectionStyle}>
             <p style={mutedStyle}>{uiText('workshop.each.execution.records.revision.digest.executor.and.enforcement.without.1bd74b')}</p>
+            {traces.isLoading ? <p role="status">{uiText('harness.implementation.ui.11')}</p> : traces.isError ? <p role="alert">{uiText('harness.implementation.ui.10')} <button type="button" onClick={() => void traces.refetch()}>{uiText('harness.implementation.ui.01')}</button></p> : !traces.data?.length ? <p role="status">{uiText('harness.implementation.ui.12')}</p> : null}
             {(traces.data ?? []).map((trace) => (
               <article key={trace.id} style={cardStyle}>
                 <strong>{trace.status}</strong> · {trace.source === 'workshop' ? 'teste do Workshop' : trace.source} · {trace.executor} · {trace.enforcement} ·{' '}
@@ -255,6 +256,7 @@ export function ToolEditorShell({
           </section>
         ) : section === 'revisions' ? (
           <section style={sectionStyle}>
+            {revisions.isLoading ? <p role="status">{uiText('harness.implementation.ui.14')}</p> : revisions.isError ? <p role="alert">{uiText('harness.implementation.ui.13')} <button type="button" onClick={() => void revisions.refetch()}>{uiText('harness.implementation.ui.01')}</button></p> : !revisions.data?.length ? <p role="status">{uiText('harness.implementation.ui.15')}</p> : null}
             {(revisions.data ?? []).map((revision) => (
               <article key={revision.id} style={cardStyle}>
                 <strong>{revision.version}</strong> · {revision.digest}

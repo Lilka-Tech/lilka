@@ -27,6 +27,8 @@ export type AppendTaskCommentInput = {
   body: string;
   evidence?: TaskCommentEvidence[] | null;
   stepVisitId?: string | null;
+  /** Records a project-scoped agent intervention without binding it to the currently running step. */
+  externalAgent?: boolean;
 };
 
 export type ListTaskCommentsInput = {
@@ -134,6 +136,7 @@ export class TaskCommentService {
     input: AppendTaskCommentInput,
   ): Promise<{ task: TaskEntity; stepId: string | null; attempt: number | null; executionScope: TaskCommentExecutionScope | null }> {
     const task = await this.loadTask(input.taskId);
+    if (input.externalAgent) return { task, stepId: null, attempt: null, executionScope: null };
     // Unit/standalone construction can omit relation repositories. Production
     // always injects them through TaskCommentsModule and takes the validated
     // branch below.

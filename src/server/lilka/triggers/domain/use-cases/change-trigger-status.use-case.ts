@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
+import { assertTriggerConfiguration } from '../services/trigger-configuration';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
 import { QueryTriggerByIdUseCase } from './query-trigger-by-id.use-case';
 
@@ -24,6 +25,7 @@ export class ChangeTriggerStatusUseCase {
       if (isActive) {
         const current = await this.queryTriggerByIdUseCase.execute(projectId, id);
         if (!current) return;
+        assertTriggerConfiguration(current);
         await this.triggerScopePolicy.assertRunnable(current);
       }
       await this.triggerRepository.update({ projectId, id, isActive });

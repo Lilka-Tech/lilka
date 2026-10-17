@@ -8,7 +8,7 @@ describe('ChangeTriggerStatusUseCase', () => {
   it('activates a trigger and notifies runtime registration', async () => {
     let updatePayload: any;
     let notifiedUpdated = false;
-    const trigger = { id: 't-1', isActive: true };
+    const trigger = { id: 't-1', isActive: true, type: 'cron', agentId: 'agent-1', cronExpression: '* * * * *' };
 
     const triggerRuntimeNotifier: TriggerRuntimeNotifierContract = {
       notifyCreated: () => {},
@@ -77,7 +77,7 @@ describe('ChangeTriggerStatusUseCase', () => {
         },
       } as any,
       { notifyCreated: () => {}, notifyUpdated: () => {}, notifyDeleted: () => {} },
-      { execute: async () => ({ id: 't-1', projectId: 'p-1', isActive: false }) } as any,
+      { execute: async () => ({ id: 't-1', projectId: 'p-1', isActive: false, type: 'cron', agentId: 'agent-1', cronExpression: '* * * * *' }) } as any,
       { assertRunnable: async () => Promise.reject(new Error('TRIGGER_TARGET_OUT_OF_SCOPE')) } as any,
     );
 

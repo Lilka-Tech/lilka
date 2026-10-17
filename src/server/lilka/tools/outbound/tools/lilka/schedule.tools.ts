@@ -22,18 +22,19 @@ export function buildOneShotCronFromDelay(delayMinutes: number, timezone?: strin
     throw new Error(`delayMinutes cannot exceed ${MAX_DELAY_MINUTES} (one year)`);
   }
 
-  const scheduledAt = new Date(Date.now() + delayMinutes * 60_000);
+  const scheduledAt = new Date(Date.now() + Math.max(1, Math.ceil(delayMinutes * 60_000)));
   const tz = timezone?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: tz,
+    second: 'numeric',
     minute: 'numeric',
     hour: 'numeric',
     day: 'numeric',
     month: 'numeric',
-    hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(scheduledAt);
   const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? '0';
-  const cronExpression = `${get('minute')} ${get('hour')} ${get('day')} ${get('month')} *`;
+  const cronExpression = `${get('second')} ${get('minute')} ${get('hour')} ${get('day')} ${get('month')} *`;
 
   if (!cron.validate(cronExpression)) {
     throw new Error(`Could not build a valid cron expression for delayMinutes=${delayMinutes}`);
@@ -58,18 +59,21 @@ export class ScheduleTools {
         group: WORKSPACE_TOOL_GROUP,
         description:
           'Pause the current conversation and schedule it to resume at a future time. ' +
-          'Creates a one-shot cron trigger that continues this conversation with an optional resume prompt. ' +
+          'Relative delays persist an absolute instant; cron schedules accept 5 or 6 fields. One-shot delivery consumes at most one attempt; a claimed attempt is not proof of completion. ' +
           'Requires an active conversation context (conversationId is injected automatically).',
         parametersSchema: {
           type: 'object',
           properties: {
             delayMinutes: {
               type: 'number',
-              description: 'Minutes from now to resume the conversation. Mutually exclusive with cronExpression.',
+              exclusiveMinimum: 0,
+              maximum: MAX_DELAY_MINUTES,
+              description: 'Positive minutes (fractions supported; maximum 525600) from now to resume the conversation. Mutually exclusive with cronExpression.',
             },
             cronExpression: {
               type: 'string',
-              description: 'Standard 5-field cron expression for when to resume. Mutually exclusive with delayMinutes.',
+              minLength: 1,
+              description: 'Standard 5-field or 6-field (with seconds) cron expression for when to resume. Mutually exclusive with delayMinutes.',
             },
             resumePrompt: {
               type: 'string',
@@ -80,23 +84,24 @@ export class ScheduleTools {
               description: 'IANA timezone for cron scheduling (e.g. America/Sao_Paulo). Used with delayMinutes or cronExpression.',
             },
           },
+          oneOf: [{ required: ['delayMinutes'] }, { required: ['cronExpression'] }],
         },
         execute: async ({
           delayMinutes,
           cronExpression,
           resumePrompt,
           timezone,
-          conversationId,
-          agentId,
-          projectId,
+          __activeProjectId: projectId,
+          __activeConversationId: conversationId,
+          __activeAgentId: agentId,
         }: {
           delayMinutes?: number;
           cronExpression?: string;
           resumePrompt?: string;
           timezone?: string;
-          conversationId?: string;
-          agentId?: string;
-          projectId: string;
+          __activeConversationId?: string;
+          __activeAgentId?: string;
+          __activeProjectId: string;
         }) => {
           if (!conversationId) {
             return WorkspaceToolResultHelper.fail({
@@ -138,10 +143,11 @@ export class ScheduleTools {
             return WorkspaceToolResultHelper.fail({
               error: `Invalid cron expression: ${resolvedCron}`,
               code: 'SCHEDULE_SLEEP_INVALID_CRON',
-              nextStep: 'Use a valid 5-field cron expression or delayMinutes instead.',
+              nextStep: 'Use a valid 5-field or 6-field cron expression, or delayMinutes instead.',
             });
           }
 
+          if (!projectId) throw new Error('Sleep operations require an active project');
           const prompt = resumePrompt?.trim() || DEFAULT_RESUME_PROMPT;
           const trigger = await this.createTriggerUseCase.execute({
             projectId,
@@ -153,6 +159,7 @@ export class ScheduleTools {
             conversationId,
             resumePrompt: prompt,
             runOnce: true,
+            scheduledAt,
             isActive: true,
           });
 
@@ -183,7 +190,16 @@ export class ScheduleTools {
             activeOnly: { type: 'boolean', description: 'When true (default), only active triggers are returned.' },
           },
         },
-        execute: async ({ conversationId, activeOnly = true, projectId }: { conversationId?: string; activeOnly?: boolean; projectId: string }) => {
+        execute: async ({
+          conversationId,
+          activeOnly = true,
+          __activeProjectId: projectId,
+        }: {
+          conversationId?: string;
+          activeOnly?: boolean;
+          __activeProjectId: string;
+        }) => {
+          if (!projectId) throw new Error('Sleep operations require an active project');
           const triggers = await this.queryTriggersUseCase.execute(projectId);
           const sleeps = triggers.filter(
             (trigger) =>
@@ -202,6 +218,9 @@ export class ScheduleTools {
                 conversationId: trigger.conversationId,
                 agentId: trigger.agentId,
                 cronExpression: trigger.cronExpression,
+                scheduledAt: trigger.scheduledAt,
+                oneShotClaimedAt: trigger.oneShotClaimedAt ?? null,
+                deliveryPolicy: 'at-most-once attempt; claimed does not mean completed',
                 timezone: trigger.timezone,
                 resumePrompt: trigger.resumePrompt,
                 isActive: trigger.isActive,
@@ -223,7 +242,15 @@ export class ScheduleTools {
             conversationId: { type: 'string', description: 'Cancel the active sleep for this conversation when triggerId is omitted.' },
           },
         },
-        execute: async ({ triggerId, conversationId, projectId }: { triggerId?: string; conversationId?: string; projectId: string }) => {
+        execute: async ({
+          triggerId,
+          conversationId,
+          __activeProjectId: projectId,
+        }: {
+          triggerId?: string;
+          conversationId?: string;
+          __activeProjectId: string;
+        }) => {
           if (!triggerId && !conversationId) {
             return WorkspaceToolResultHelper.fail({
               error: 'Provide triggerId or conversationId',
@@ -232,8 +259,10 @@ export class ScheduleTools {
             });
           }
 
+          if (!projectId) throw new Error('Sleep operations require an active project');
           let targetId = triggerId;
           if (!targetId && conversationId) {
+            if (!projectId) throw new Error('Sleep operations require an active project');
             const triggers = await this.queryTriggersUseCase.execute(projectId);
             const match = triggers.find(
               (trigger) => trigger.type === TriggerType.CRON && trigger.runOnce && trigger.conversationId === conversationId && trigger.isActive,

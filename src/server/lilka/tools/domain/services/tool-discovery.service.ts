@@ -15,9 +15,10 @@ export type { ToolSearchResult as SearchResult } from '../types/tool.types';
 
 type AjvConstructor = new (options?: import('ajv').Options) => Ajv;
 const loadAjv = lazyModule(async () => (await import('ajv')).default as unknown as AjvConstructor);
+const loadAjv2020 = lazyModule(async () => (await import('ajv/dist/2020.js')).default as unknown as AjvConstructor);
 
 export type ToolDiscoveryExecuteContext = {
-  executionScope?: { projectId?: string | null; agentId?: string | null };
+  executionScope?: import('@/server/lilka/tools/domain/types/tool.types').ToolExecutionScope;
   attachedSkills?: AttachedSkillMetadata[];
   subagentDiscovery?: SubagentDiscoveryContext;
   customTools?: Map<string, ToolDefinition>;
@@ -26,6 +27,7 @@ export type ToolDiscoveryExecuteContext = {
 @Injectable()
 export class ToolDiscoveryService {
   private ajv?: Ajv;
+  private ajv2020?: Ajv;
   private readonly validatorCache = new Map<string, import('ajv').ValidateFunction>();
   private readonly skillAccessToolNames = ['search_skills', 'read_skill', 'execute_skill_script'];
 
@@ -155,7 +157,12 @@ export class ToolDiscoveryService {
       const validation = await this.validate(tool.parametersSchema, args);
       if (!validation.valid) {
         this.logger.debug(`completed`);
-        return { error: `Validation error: ${validation.message}` };
+        return {
+          success: false,
+          code: 'TOOL_VALIDATION_ERROR',
+          error: `Validation error: ${validation.message}`,
+          nextStep: 'Review the advertised parameter schema and correct the input before retrying.',
+        };
       }
     }
 
@@ -217,7 +224,12 @@ export class ToolDiscoveryService {
     const validation = await this.validate(tool.parametersSchema, args);
     if (!validation.valid) {
       this.logger.debug(`completed`);
-      return { error: `Validation error: ${validation.message}` };
+      return {
+        success: false,
+        code: 'TOOL_VALIDATION_ERROR',
+        error: `Validation error: ${validation.message}`,
+        nextStep: 'Review the advertised parameter schema and correct the input before retrying.',
+      };
     }
 
     const result = await this.mcpToolClient.executeTool(tool.name, args, abortSignal);
@@ -254,15 +266,24 @@ export class ToolDiscoveryService {
   }
 
   private async validate(schema: ToolParametersSchema, args: Record<string, unknown>): Promise<{ valid: boolean; message?: string }> {
-    if (!schema || !schema.properties) {
+    if (!schema) {
       return { valid: true };
     }
     const cacheKey = JSON.stringify(schema);
     let validate = this.validatorCache.get(cacheKey);
     if (!validate) {
       if (!this.ajv) this.ajv = new (await loadAjv())({ allErrors: true, strict: false, validateFormats: false });
-      const ajv = this.ajv;
-      validate = ajv.compile(schema);
+      let ajv = this.ajv;
+      if (String(schema.$schema ?? '').includes('2020-12')) {
+        if (!this.ajv2020) this.ajv2020 = new (await loadAjv2020())({ allErrors: true, strict: false, validateFormats: false });
+        ajv = this.ajv2020;
+      }
+      try {
+        validate = ajv.compile(schema);
+      } catch (error) {
+        this.logger.error({ error }, 'Invalid registered tool schema');
+        return { valid: false, message: 'Registered tool schema is invalid. Review the tool definition before retrying.' };
+      }
       this.validatorCache.set(cacheKey, validate);
     }
     const valid = validate(args);

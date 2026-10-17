@@ -15,23 +15,38 @@ const CORE_PROTOCOL = [
   '',
   'A Lilka task is a durable workflow card: input, step history, agent comments, and structured routing.',
   '',
+  '### Shared task, scoped responsibility',
+  'The agency shares responsibility for the overall task outcome. You own only the work assigned to your current step: focus on that scope, avoid repeating completed work, and provide the evidence and output the next step needs.',
+  '',
   '### send_task',
-  'After you finish the work of your current role, you must route the task forward with `send_task`.',
-  'Prose in the assistant message does not advance the workflow — only a successful `send_task` does.',
+  'For handoff and final work roles, route the task forward with `send_task` after finishing your work.',
+  'For those roles, prose does not advance the workflow — only a successful `send_task` does.',
+  'Choose a listed destination step and pass its step ID as `targetStepId`; the agent name identifies its owner but is not the routing value.',
+  'Example: call `send_task` with `{ instruction: "<result, evidence, open risks, and next action>", targetStepId: "<listed-step-id>" }`.',
   '',
   'Required fields:',
   '- instruction: concise summary of your output, evidence, decisions, risks, and what the next step must do',
   '- targetStepId: one of the allowed destination stepIds listed for this role',
   '',
   '### post_task_comment',
-  'Record durable findings, handoffs, and decisions with `post_task_comment`. Chat text and step output are not a substitute.',
+  'Use `post_task_comment` only when the note is relevant to another agency agent or the user: a decision, blocker, clarification request, verified finding, or evidence needed later. Do not post routine progress or duplicate the handoff; put the step result in `send_task.instruction`.',
+  'Comments from an external agent are task-level context. They do not restart, resume, or reroute the task.',
   '',
   '### Parallel branches',
   'When instructions say the parallel parent combines results automatically, do not call `send_task`.',
 ].join('\n');
 
 export function buildAgencyOrchestrationOperationalBlock(input: AgencyOrchestrationOperationalInput): string {
-  const sections: string[] = [CORE_PROTOCOL];
+  const sections: string[] = [
+    input.completionMode === 'parallel_branch'
+      ? [
+          '## Lilka agency orchestration',
+          'A Lilka task is a durable workflow card: input, step history, agent comments, and structured routing.',
+          'The agency shares responsibility for the overall task outcome. Own only your assigned branch, avoid repeating completed work, and return evidence the parallel parent can reconcile.',
+          'Record only durable findings relevant to another agency agent or the user with `post_task_comment`; do not post routine progress or duplicate your branch output.',
+        ].join('\n\n')
+      : CORE_PROTOCOL,
+  ];
 
   if (input.completionMode === 'task_terminal' || input.completionMode === 'subagency_terminal') {
     sections.push(
@@ -59,7 +74,7 @@ export function buildAgencyOrchestrationOperationalBlock(input: AgencyOrchestrat
     }
   }
 
-  if (input.protocolNudge) {
+  if (input.protocolNudge && input.completionMode !== 'parallel_branch') {
     sections.push(
       [
         '### Mandatory action now',

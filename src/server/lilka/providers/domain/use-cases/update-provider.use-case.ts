@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
+import type { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { ModelSyncContract } from '../contracts/model-sync.contract';
 import type { ProviderEntity } from '../entities/provider.entity';
 import { ProvidersRepository, type ProviderUpdateData } from '../repositories/providers.repository';
@@ -17,12 +18,32 @@ export class UpdateProviderUseCase {
     private readonly queryProviderByIdUseCase: QueryProviderByIdUseCase,
   ) {}
 
-  async execute(initialData: ProviderUpdateData): Promise<ProviderEntity | null> {
-    let data: ProviderUpdateData = initialData;
+  async execute(
+    initialData: Omit<ProviderUpdateData, 'authFields'> & {
+      authFields?: Array<{ target: AuthFieldTarget; name: string; value?: string; prefix?: string; preserveValueFrom?: { target: string; name: string } }>;
+    },
+  ): Promise<ProviderEntity | null> {
+    let data = initialData as ProviderUpdateData;
 
     this.logger.info(`Updating provider: ${data.id}`);
     const existingProvider = await this.queryProviderByIdUseCase.execute(data.id);
     if (!existingProvider) return null;
+
+    if (initialData.authFields !== undefined) {
+      data = {
+        ...data,
+        authFields: initialData.authFields.map((field) => {
+          const reference = field.preserveValueFrom;
+          const value =
+            field.value ??
+            (reference
+              ? existingProvider.authFields?.find((existing) => existing.target === reference.target && existing.name === reference.name)?.value
+              : undefined);
+          if (!value) throw new BadRequestException('A credencial preservada não existe mais. Reabra a configuração e tente novamente.');
+          return { target: field.target, name: field.name, value, ...(field.prefix !== undefined ? { prefix: field.prefix } : {}) };
+        }),
+      };
+    }
 
     if (data.name !== undefined) {
       const name = data.name.trim();

@@ -44,6 +44,8 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     ModelInteractionKindMigrationSeed,
   ],
   exports: [
+    CreateModelUseCase,
+    DeleteModelUseCase,
     ModelsSeed,
     ModelCapabilitySeed,
     ModelsRepository,

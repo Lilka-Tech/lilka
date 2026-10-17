@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { type CSSProperties, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -26,6 +27,7 @@ const fieldStyle: CSSProperties = {
  * Renders command CRUD directly — HarnessContentShell provides the outer card/header.
  */
 export function HarnessCommandsContent() {
+  const navigate = useNavigate();
   const { scope } = useActiveProject();
   const utils = trpc.useUtils();
   const projectId = scope?.projectId ?? '';
@@ -192,6 +194,7 @@ export function HarnessCommandsContent() {
                   </>
                 ) : (
                   <>
+                    <Button size="sm" variant="ghost" onClick={() => navigate(`/projects/${projectId}/harness/workshop/commands/${command.id}/implementation`)}>{uiText('harness.implementation.ui.24')}</Button>
                     <Button size="sm" variant="ghost" onClick={() => setEditing(command)}>
                       {uiText('chat.edit.2b5f23')}
                     </Button>

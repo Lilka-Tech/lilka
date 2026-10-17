@@ -31,6 +31,10 @@ export type MemoryScopeContext = {
  * report that memory did not load without blocking generation.
  */
 export type MemoryDegradation = {
+  code?: 'budget-exceeded' | 'account-changed' | 'unavailable' | 'migration-required';
+  omitted?: number;
+  budget?: number;
+  recovery?: 'memory_read' | 'refresh' | 'memory-settings';
   scopeType: MemoryScopeType;
   scopeId: string;
   reason: string;

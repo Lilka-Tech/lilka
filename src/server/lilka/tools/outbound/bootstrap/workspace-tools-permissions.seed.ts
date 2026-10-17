@@ -5,6 +5,8 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/application/use-cases/give-tool-call-permission.use-case';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contract';
@@ -12,6 +14,7 @@ import { isToolPermissionSelectable } from '../../domain/services/capability-per
 import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '../../domain/types/tool.types';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
+const TITLER_TOOLS = new Set(['read_conversation_messages', 'update_conversation_title']);
 const OPERATIONAL_CURATOR = 'Operational Memory Curator';
 const MEMORY_CURATORS = new Set([OPERATIONAL_CURATOR, 'Chronicle Curator']);
 const DEFAULT_AGENT_NAMES = new Set([
@@ -64,7 +67,7 @@ export class WorkspaceToolsPermissionsSeed {
 
   async seedPermissions(): Promise<void> {
     const agents = await this.queryAgentsUseCase.execute();
-    const defaultAgents = agents.filter((agent: AgentEntity) => DEFAULT_AGENT_NAMES.has(agent.name));
+    const defaultAgents = agents.filter((agent: AgentEntity) => agent.id === CONVERSATION_TITLER_AGENT_ID ? agent.type === AgentType.SYSTEM : DEFAULT_AGENT_NAMES.has(agent.name));
     if (defaultAgents.length === 0) return;
 
     const toolNames = this.toolRegistry
@@ -73,7 +76,9 @@ export class WorkspaceToolsPermissionsSeed {
       .map((tool) => tool.name);
 
     for (const defaultAgent of defaultAgents) {
-      const selectedToolNames = MEMORY_CURATORS.has(defaultAgent.name)
+      const selectedToolNames = defaultAgent.id === CONVERSATION_TITLER_AGENT_ID
+        ? toolNames.filter((name) => TITLER_TOOLS.has(name))
+        : MEMORY_CURATORS.has(defaultAgent.name)
         ? toolNames.filter(
             (name) =>
               (defaultAgent.name === 'Chronicle Curator'

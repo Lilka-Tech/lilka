@@ -40,6 +40,7 @@ export function MemoryInjectionPreview({ projectId, title = uiText('memories.pre
   );
 
   const context = contextQuery.data?.context?.trim() ?? '';
+  const warnings = contextQuery.data?.warnings ?? [];
 
   return (
     <div style={memoryCardStyle}>
@@ -57,7 +58,26 @@ export function MemoryInjectionPreview({ projectId, title = uiText('memories.pre
 
       {expanded && contextQuery.isLoading && <InlineStatus compact>{uiText('memories.building.memory.context.5eb07d')}</InlineStatus>}
       {expanded && contextQuery.isError && <InlineStatus tone="error">{uiText('memories.could.not.build.the.preview.1f2a30')}</InlineStatus>}
-      {expanded && !contextQuery.isLoading && !contextQuery.isError && !context && (
+      {expanded && !contextQuery.isLoading && !contextQuery.isError && warnings.length > 0 && (
+        <InlineStatus tone="warning" style={{ marginTop: 10 }}>
+          <strong>{uiText('memories.preview.incomplete')}</strong>
+          <ul>
+            {warnings.map((warning) => (
+              <li key={`${warning.scopeType}:${warning.scopeId}:${warning.reason}`}>{warning.reason}</li>
+            ))}
+          </ul>
+          <div>{uiText('memories.preview.recovery')}</div>
+          <Button size="sm" variant="ghost" onClick={() => void contextQuery.refetch()}>
+            {uiText('memories.preview.retry')}
+          </Button>
+        </InlineStatus>
+      )}
+      {expanded && contextQuery.isError && (
+        <Button size="sm" variant="ghost" onClick={() => void contextQuery.refetch()}>
+          {uiText('memories.preview.retry')}
+        </Button>
+      )}
+      {expanded && !contextQuery.isLoading && !contextQuery.isError && !context && !warnings.length && (
         <InlineStatus compact style={{ marginTop: 10 }}>
           {uiText('memories.no.active.memory.to.inject.into.this.context.b92411')}
         </InlineStatus>

@@ -3,6 +3,7 @@ import { LilkaToolsOrchestrator } from '@/server/lilka/tools/outbound/tools/lilk
 
 function buildOrchestrator() {
   const toolGroups = {
+    remoteAdministrationTools: { registerAll: mock(() => {}) },
     agentMigrationTools: { registerAll: mock(() => {}) },
     agencyTools: { registerAll: mock(() => {}) },
     conversationProcessingTools: { registerAll: mock(() => {}) },
@@ -23,9 +24,14 @@ function buildOrchestrator() {
     improvementTools: { registerAll: mock(() => {}) },
     knowledgeLabTools: { registerAll: mock(() => {}) },
     validationTools: { registerAll: mock(() => {}) },
+    hookTools: { registerAll: mock(() => {}) },
+    harnessTools: { registerAll: mock(() => {}) },
+    agencyVersionTools: { registerAll: mock(() => {}) },
+    userHookTools: { registerAll: mock(() => {}) },
   };
 
   const orchestrator = new LilkaToolsOrchestrator(
+    toolGroups.remoteAdministrationTools as any,
     toolGroups.agencyTools as any,
     toolGroups.conversationProcessingTools as any,
     toolGroups.agentMigrationTools as any,
@@ -46,6 +52,10 @@ function buildOrchestrator() {
     toolGroups.improvementTools as any,
     toolGroups.knowledgeLabTools as any,
     toolGroups.validationTools as any,
+    toolGroups.hookTools as any,
+    toolGroups.harnessTools as any,
+    toolGroups.agencyVersionTools as any,
+    toolGroups.userHookTools as any,
   );
 
   return { orchestrator, toolGroups };

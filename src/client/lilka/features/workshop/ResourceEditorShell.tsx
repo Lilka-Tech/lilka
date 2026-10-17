@@ -1,3 +1,4 @@
+import responsiveStyles from './ResourceEditorShell.module.css';
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
@@ -205,7 +206,7 @@ export function ResourceEditorShell({
   const groups = groupSections(sections);
 
   return (
-    <div style={shellStyle}>
+    <div className={responsiveStyles.shell} style={shellStyle}>
       {!hideBreadcrumb && (
         <nav style={breadcrumbStyle} aria-label="Breadcrumb">
           <span>Workshop</span>
@@ -237,8 +238,8 @@ export function ResourceEditorShell({
       </header>
 
       {/* Body: section nav + content */}
-      <div style={bodyStyle} data-resource-editor-body>
-        <nav data-resource-editor-nav style={sectionNavStyle} aria-label={uiText('workshop.editor.sections.1b6a2e')}>
+      <div className={responsiveStyles.body} style={bodyStyle} data-resource-editor-body>
+        <nav className={responsiveStyles.navigation} data-resource-editor-nav style={sectionNavStyle} aria-label={uiText('workshop.editor.sections.1b6a2e')}>
           {groups.map(({ group, items }) => (
             <div key={group}>
               <div data-section-group-label style={sectionGroupLabelStyle}>
@@ -251,10 +252,19 @@ export function ResourceEditorShell({
                     key={section.id}
                     type="button"
                     onClick={() => onSectionChange(section.id)}
-                    style={{ ...sectionItemStyle, ...(isActive ? sectionItemActiveStyle : {}) }}
+                    style={{
+                      ...sectionItemStyle,
+                      ...(isActive ? sectionItemActiveStyle : {}),
+                    }}
                     aria-current={isActive ? 'page' : undefined}
                   >
-                    <Icon name={section.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+                    <Icon
+                      name={section.icon as IconName}
+                      size="sm"
+                      style={{
+                        color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+                      }}
+                    />
                     {section.label}
                   </button>
                 );
@@ -263,9 +273,9 @@ export function ResourceEditorShell({
           ))}
         </nav>
 
-        <main style={contentStyle} aria-label={uiText('workshop.editor.content.179180')}>
+        <section style={contentStyle} aria-label={uiText('workshop.editor.content.179180')}>
           {children}
-        </main>
+        </section>
       </div>
     </div>
   );
@@ -273,10 +283,26 @@ export function ResourceEditorShell({
 
 function SaveStatusIndicator({ status }: { status: SaveStatus }) {
   const config = {
-    saved: { label: uiText('components.saved.d569ac'), color: 'var(--lk-fg-3)', icon: 'Check' as IconName },
-    saving: { label: uiText('common.saving'), color: 'var(--lk-accent)', icon: 'Refresh' as IconName },
-    dirty: { label: uiText('console.unsaved.changes.2dc981'), color: 'var(--lk-warning, #f59e0b)', icon: 'Pencil' as IconName },
-    error: { label: uiText('workshop.failed.to.save.c3be11'), color: 'var(--lk-error, #ef4444)', icon: 'X' as IconName },
+    saved: {
+      label: uiText('components.saved.d569ac'),
+      color: 'var(--lk-fg-3)',
+      icon: 'Check' as IconName,
+    },
+    saving: {
+      label: uiText('common.saving'),
+      color: 'var(--lk-accent)',
+      icon: 'Refresh' as IconName,
+    },
+    dirty: {
+      label: uiText('console.unsaved.changes.2dc981'),
+      color: 'var(--lk-warning, #f59e0b)',
+      icon: 'Pencil' as IconName,
+    },
+    error: {
+      label: uiText('workshop.failed.to.save.c3be11'),
+      color: 'var(--lk-error, #ef4444)',
+      icon: 'X' as IconName,
+    },
   };
 
   const { label, color, icon } = config[status];

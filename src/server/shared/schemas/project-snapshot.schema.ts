@@ -849,7 +849,7 @@ export type PortableProjectHook = z.infer<typeof PortableProjectHookSchema>;
 export interface ProjectHookImportDiagnostic {
   hookRef: string;
   actionRef: string | null;
-  code: 'HOOK_REFERENCE_UNAVAILABLE';
+  code: 'HOOK_REFERENCE_UNAVAILABLE' | 'SYSTEM_ONE_REMOVED_REVIEW_REQUIRED';
   reference: string;
 }
 
@@ -859,17 +859,35 @@ export function reconcilePortableProjectHooks(
   availableRefs: ReadonlySet<string>,
 ): { hooks: PortableProjectHook[]; diagnostics: ProjectHookImportDiagnostic[] } {
   const diagnostics: ProjectHookImportDiagnostic[] = [];
-  const reconciled = incoming.map((hook) => ({
-    ...structuredClone(hook),
-    actions: hook.actions.map((action) => {
+  const reconciled = incoming.map((hook) => {
+    const copy = structuredClone(hook);
+    const hasDecisionGate =
+      portableConditionUsesDecision(hook.condition) ||
+      hook.actions.some((action) => portableConditionUsesDecision(action.condition) || portableConditionUsesDecision(action.config.condition));
+    if (hasDecisionGate) {
+      // An imported condition must never silently depend on a removed external decision engine.
+      copy.enabled = false;
+      diagnostics.push({ hookRef: hook.ref, actionRef: null, code: 'SYSTEM_ONE_REMOVED_REVIEW_REQUIRED', reference: 'decision.*' });
+    }
+    copy.actions = hook.actions.map((action) => {
       if (!action.reference || availableRefs.has(action.reference.ref)) return structuredClone(action);
       diagnostics.push({ hookRef: hook.ref, actionRef: action.ref, code: 'HOOK_REFERENCE_UNAVAILABLE', reference: action.reference.ref });
       return { ...structuredClone(action), enabled: false };
-    }),
-  }));
+    });
+    return copy;
+  });
   const byRef = new Map(current.map((hook) => [hook.ref, structuredClone(hook)]));
   for (const hook of reconciled) byRef.set(hook.ref, hook);
   return { hooks: [...byRef.values()].sort((left, right) => left.order - right.order || left.ref.localeCompare(right.ref)), diagnostics };
+}
+
+function portableConditionUsesDecision(condition: unknown): boolean {
+  if (!condition || typeof condition !== 'object' || Array.isArray(condition)) return false;
+  const node = condition as Record<string, unknown>;
+  if (typeof node.path === 'string' && node.path.startsWith('decision.')) return true;
+  if (node.op === 'not') return portableConditionUsesDecision(node.condition);
+  if ((node.op === 'all' || node.op === 'any') && Array.isArray(node.conditions)) return node.conditions.some(portableConditionUsesDecision);
+  return false;
 }
 
 function migrateLegacyProjectHooks(harness: Record<string, unknown>, meta: unknown): Record<string, unknown> {

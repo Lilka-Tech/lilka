@@ -24,7 +24,7 @@ describe('simple worktree UI contract', () => {
     expect(work).not.toContain('id: "changes"');
     expect(work).toContain('<WorkspaceChangesView');
     expect(work).toContain('const changesVisible = !codeSidebarHidden && showChangesOption');
-    expect(work).toContain('const filesVisible = !codeSidebarHidden && !changesVisible');
+    expect(work).toContain('const rightPanelVisible = !codeSidebarHidden');
     expectLabel(reviewWorkspace, 'Workspace review');
     expect(reviewWorkspace).toContain('<ReviewPanelViewToggle');
     expectLabel(reviewToggle, 'Side panel view');
@@ -49,9 +49,9 @@ describe('simple worktree UI contract', () => {
     expect(titlebar).toContain('ProjectWorktreeSwitcher');
     expect(titlebar).toContain('projectHasGitWorkspace');
     expect(titlebar).toContain('toggleCodeSidebarHidden');
-    expect(work).toContain('{changesVisible ?');
+    expect(work).toContain('changesVisible ? (');
     expect(work).not.toContain('setCodeSidebarHidden(true)');
-    expect(work).toContain('filesVisible ?');
+    expect(work).toContain('hidden={!rightPanelVisible}');
     expect(work).toContain('<WorkspaceFilesPanel');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('<ReviewPanelViewToggle');
     expect(work).toContain('showChangesOption={showChangesOption}');

@@ -976,20 +976,11 @@ export function MarketplaceExplorer({
           </InlineStatus>
         </div>
       )}
-      {sourceWarnings.map((warning) => (
-        <div key={warning} style={{ padding: '6px 10px 0' }}>
-          <InlineStatus tone="warning" compact role="status">
-            {warning}
-          </InlineStatus>
-        </div>
-      ))}
-      {sourceWarnings.length > 0 && !hasError && (
-        <div style={{ padding: '6px 10px' }}>
-          <Button size="sm" onClick={onReload} disabled={isLoading}>
-            {uiText('console.retry.catalog.refresh.e8a149')}
-          </Button>
-        </div>
-      )}
+      {sourceWarnings.length > 0 && <details style={{ padding: '6px 10px' }}>
+        <summary role="status">{uiText('harness.implementation.catalogStatus', { count: sourceWarnings.length })}</summary>
+        {sourceWarnings.map((warning) => <InlineStatus key={warning} tone="warning" compact>{warning}</InlineStatus>)}
+        {!hasError && <Button size="sm" onClick={onReload} disabled={isLoading}>{uiText('console.retry.catalog.refresh.e8a149')}</Button>}
+      </details>}
       {isLoading && (
         <div style={{ padding: 20, textAlign: 'center' }}>
           <InlineStatus icon="Refresh" compact role="status">

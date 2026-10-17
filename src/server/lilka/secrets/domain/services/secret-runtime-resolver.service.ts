@@ -1,7 +1,8 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { LinkVerificationService } from './link-verification.service';
 import { LocalSecretVaultService } from './local-secret-vault.service';
+import { RemotePlatformSessionService } from './remote-platform-session.service';
 
 /** A reference to a named secret discovered in an env template like `${OPENAI_KEY}`. */
 const SECRET_REFERENCE = /^\$\{([^}]+)\}$/;
@@ -41,6 +42,7 @@ export class SecretRuntimeResolverService {
     private readonly links: LinkVerificationService,
     @Optional() private readonly localVault?: LocalSecretVaultService,
     @Optional() @InjectPinoLogger(SecretRuntimeResolverService.name) private readonly logger?: PinoLogger,
+    @Optional() private readonly sessions?: RemotePlatformSessionService,
   ) {}
 
   /**
@@ -48,6 +50,13 @@ export class SecretRuntimeResolverService {
    * list of names that could not be resolved. Non-reference values pass through unchanged.
    */
   async resolveEnv(env: Record<string, string>, ctx: RuntimeSecretContext): Promise<{ env: Record<string, string>; unresolved: string[] }> {
+    const principal = await this.localVault?.resolvePrincipalId?.();
+    if (principal && principal !== ctx.userId) throw new UnauthorizedException('Secret runtime principal mismatch');
+    const remote = await this.sessions?.capture().catch(() => undefined);
+    const assertCurrent = async () => {
+      if (principal && (await this.localVault?.resolvePrincipalId?.()) !== principal) throw new UnauthorizedException('Secret runtime account changed');
+      if (remote) await this.sessions?.assertCurrent(remote);
+    };
     const unresolved: string[] = [];
     const resolved: Record<string, string> = {};
     for (const [key, value] of Object.entries(env)) {
@@ -62,6 +71,7 @@ export class SecretRuntimeResolverService {
         continue;
       }
       const secretValue = await this.resolveByName(name, ctx);
+      await assertCurrent();
       if (secretValue === null) {
         unresolved.push(name);
         resolved[key] = value; // leave the reference intact; caller decides how strict to be
@@ -71,13 +81,19 @@ export class SecretRuntimeResolverService {
     }
     // Value-free observability: which env keys were injected and any unresolved names — never a value.
     this.logger?.debug({ injected: Object.keys(env).length, unresolved }, 'resolved runtime secret env');
+    await assertCurrent();
     return { env: resolved, unresolved };
   }
 
   /** Resolves a single secret by name in precedence order: project → user_project → user → shared. */
   private async resolveByName(name: string, ctx: RuntimeSecretContext): Promise<string | null> {
     if (ctx.projectId) {
-      const projectSecretId = await this.directory.findProjectSecretId(ctx.projectId, name);
+      let projectSecretId: string | null = null;
+      try {
+        projectSecretId = await this.directory.findProjectSecretId(ctx.projectId, name);
+      } catch {
+        /* Local vault remains available offline. */
+      }
       if (projectSecretId) return this.links.downloadAndCache(ctx.projectId, projectSecretId);
       const localUserProject = await this.localVault?.resolveUserProjectByName(ctx.userId, ctx.projectId, name);
       if (localUserProject) return localUserProject;

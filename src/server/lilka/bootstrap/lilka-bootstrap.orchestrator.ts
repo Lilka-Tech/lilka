@@ -5,8 +5,9 @@ import { ContextCompressorAgentSeed } from '../agents/outbound/seed/context-comp
 import { ConversationTitlerAgentSeed } from '../agents/outbound/seed/conversation-titler-agent.seed';
 import { ImprovementManagerAgentSeed } from '../agents/outbound/seed/improvement-manager-agent.seed';
 import { MemoryManagerAgentSeed } from '../agents/outbound/seed/memory-manager-agent.seed';
-import { HookDefinitionDecisionPreludeSeed } from '../hooks/outbound/migration/hook-definition-decision-prelude.seed';
 import { LocalBootstrapState } from '../database/local-bootstrap-state.service';
+import { DeterministicHooksMigrationSeed } from '../hooks/outbound/migration/deterministic-hooks-migration.seed';
+import { HookDefinitionDecisionPreludeSeed } from '../hooks/outbound/migration/hook-definition-decision-prelude.seed';
 import { HistoryTriggerService } from '../memories/domain/services/history-trigger.service';
 import { AssignOrphansToDefaultProjectSeed } from '../projects/outbound/seed/assign-orphans-to-default-project.seed';
 import { ProjectSystemOneSettingsSeed } from '../projects/outbound/seed/project-system-one-settings.seed';
@@ -34,7 +35,10 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
   async onApplicationBootstrap(): Promise<void> {
     await this.moduleRef.get(ProjectSystemOneSettingsSeed, { strict: false }).runBootstrap();
     await this.moduleRef.get(HookDefinitionDecisionPreludeSeed, { strict: false }).runBootstrap();
+    await this.moduleRef.get(DeterministicHooksMigrationSeed, { strict: false }).runBootstrap();
     await this.moduleRef.get(SyncProjectAgencyLinksSeed, { strict: false }).runBootstrap();
+    // Default projects may create their assistant before deferred migration runs.
+    await this.moduleRef.get(CoreSkillsSeed, { strict: false }).runBootstrap();
     await this.orphanSeed.runBootstrap();
   }
 
@@ -50,7 +54,6 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
         await this.moduleRef.get(MemoryManagerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(ImprovementManagerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(SystemAgenciesSeed, { strict: false }).runBootstrap();
-        await this.moduleRef.get(CoreSkillsSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(SkillsRegistry, { strict: false }).runBootstrap();
         await this.moduleRef.get(ToolBootstrapService, { strict: false }).runBootstrap();
       } catch (error) {

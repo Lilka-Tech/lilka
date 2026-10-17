@@ -1053,3 +1053,42 @@ it('persists a failed conversation message when live capability resolution rejec
   expect(messages[1]?.failedAt).toBeInstanceOf(Date);
   expect(modelCalls).toBe(0);
 });
+
+it('borrows an explicitly delegated Hook engine while retaining target identity, tools and source provenance', async () => {
+  const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
+  const target = { id: 'target', name: 'Titler', tools: ['rename'], systemPrompt: 'Title only', model: null };
+  const source = { id: 'source', acpOptions: { modeId: 'safe', modelId: 'source-model' }, scopeProjectId: 'project', model: { id: 'model' }, executionSequence: [{ type: 'model', id: 'model' }], lilkaFreeRouting: null };
+  useCase.agentService = { queryAgentById: async (id: string) => id === 'target' ? target : source };
+  useCase.conversationService = { queryById: async () => ({ projectId: 'project', acpOptions: { modelId: 'conversation-model' } }) };
+  let effective: any;
+  useCase.executeForAgent = async function* (_input: any, agent: any) { effective = agent; return 'done'; };
+  const input = { agentId: 'target', userPrompt: 'Title', projectId: 'project', lifecycleTrigger: 'child', hookActionPath: ['source', 'target'], hookEngineSourceAgentId: 'source', parentConversationId: 'conversation' };
+  expect(await useCase.execute(input).next()).toEqual({ done: true, value: 'done' });
+  expect(effective).toMatchObject({ id: 'target', tools: ['rename'], systemPrompt: 'Title only', model: source.model, executionSequence: source.executionSequence, acpOptions: { modeId: 'safe', modelId: 'conversation-model' } });
+  await expect(useCase.execute({ ...input, lifecycleTrigger: 'conversation' }).next()).rejects.toThrow('requires a delegated Hook');
+  useCase.conversationService = { queryById: async () => ({ projectId: 'other-project', acpOptions: {} }) };
+  await expect(useCase.execute(input).next()).rejects.toThrow('another project');
+});
+
+it('creates the first chat identity before lifecycle capture and emits it exactly once', async () => {
+  const { StableAgentLifecycle } = await import('@/server/lilka/messages/domain/services/stable-agent-lifecycle');
+  const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
+  const events: any[] = [];
+  const persisted: any[] = [];
+  useCase.agentService = { queryAgentById: async () => ({ id: 'agent', name: 'Lilkagent', scopeProjectId: 'project' }) };
+  useCase.conversationService = {
+    create: async (data: any) => { const row = { ...data, id: 'created-conversation' }; persisted.push(row); return row; },
+    queryById: async () => persisted[0],
+  };
+  useCase.messagesRepository = { findHistoryByConversationId: async () => [] };
+  useCase.stableLifecycle = new StableAgentLifecycle({ emit: async (event) => { events.push(event); } });
+  let executions = 0;
+  useCase.executeForAgent = async function* (input: any) { executions++; expect(input.conversationId).toBe('created-conversation'); yield { type: 'text-delta', delta: 'Answer' }; return 'message'; };
+  const chunks: any[] = [];
+  for await (const chunk of useCase.execute({ agentId: 'agent', projectId: 'project', userPrompt: 'New thread' })) chunks.push(chunk);
+  expect(chunks.filter((chunk) => chunk.type === 'conversation-created')).toEqual([{ type: 'conversation-created', conversationId: 'created-conversation' }]);
+  expect(events.map((event) => event.eventName)).toEqual(['session_start', 'agent_message_before', 'agent_message_after', 'session_end']);
+  expect(events.every((event) => event.conversationId === 'created-conversation')).toBe(true);
+  expect(executions).toBe(1);
+  expect(persisted).toHaveLength(1);
+});

@@ -79,7 +79,7 @@ export const KnowledgePageInputSchema = z.object({
 export const SearchKnowledgeSchema = z.object({
   labId: UuidSchema,
   projectId: UuidSchema,
-  query: z.string().min(1),
+  query: z.string().trim().min(1),
   limit: z.number().int().min(1).max(50).optional(),
   chunkTypes: z.array(z.enum(KnowledgeChunkType)).optional(),
 });

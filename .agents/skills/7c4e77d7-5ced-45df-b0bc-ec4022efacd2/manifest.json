@@ -1,0 +1,5 @@
+{
+  "name": "Lilka Harness Engineer",
+  "description": "Configure and diagnose Lilka harness: lifecycle hooks, triggers, scheduled continuation, context ownership, portable resources and agent coordination.",
+  "scripts": []
+}

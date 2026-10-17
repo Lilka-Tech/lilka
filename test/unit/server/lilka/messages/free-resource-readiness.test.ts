@@ -97,3 +97,64 @@ it('preserves authoritative OpenRouter free quota and stops before inference whe
     globalThis.fetch = originalFetch;
   }
 });
+
+it('records execution failures, normalizes ACP metadata and prefers the last successful backend', async () => {
+  const service = new FreeResourceReadinessService({} as never, {} as never);
+  const entity = { ...provider, name: 'Free ACP', lastTestStatus: 'ok', args: [], envData: {} };
+  service.recordFailure('acp', provider.id, [entity, true, null], new Error('process exited secret-token'));
+  expect(service.available('acp', provider.id, [provider, true, null])).toBe(false);
+  expect(service.reports()[0]?.reason).toBe('connection');
+  expect(JSON.stringify(service.reports())).not.toContain('secret-token');
+  expect(service.available('acp', provider.id, [{ ...provider, command: 'changed' }, true, null])).toBe(true);
+  service.recordSuccess('acp', provider.id, [provider, true, null]);
+  expect(service.available('acp', provider.id, [entity, true, null])).toBe(true);
+  expect(service.priority('acp', provider.id, [entity, true, null])).toBeLessThan(service.priority('model', 'unknown'));
+  expect(service.priority('acp', provider.id, [{ ...provider, command: 'changed' }, true, null])).toBe(1);
+});
+
+it('restores the selected backend and cooldown after restart without persisting credentials', async () => {
+  const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const directory = await mkdtemp(join(tmpdir(), 'lilka-free-state-'));
+  const previous = process.env.LILKA_DATA_DIR;
+  process.env.LILKA_DATA_DIR = directory;
+  try {
+    const service = new FreeResourceReadinessService({} as never, {} as never);
+    await service.onModuleInit();
+    const config = ['model', { apiKey: 'private-secret' }];
+    service.recordFailure('model', 'failed', config, new Error('429 private-secret'));
+    service.recordSuccess('model', 'selected', config);
+    await service.onModuleDestroy();
+    expect(await readFile(join(directory, 'free-resource-readiness.json'), 'utf8')).not.toContain('private-secret');
+    const restored = new FreeResourceReadinessService({} as never, {} as never);
+    await restored.onModuleInit();
+    expect(restored.available('model', 'failed', config)).toBe(false);
+    expect(restored.priority('model', 'selected', config)).toBeLessThan(0);
+    expect(restored.available('model', 'failed', ['model', { apiKey: 'new-key' }])).toBe(true);
+    await restored.onModuleDestroy();
+  } finally {
+    if (previous === undefined) delete process.env.LILKA_DATA_DIR;
+    else process.env.LILKA_DATA_DIR = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it('discards OpenCode HTTP models restricted to the OpenCode client', () => {
+  const service = new FreeResourceReadinessService({} as never, {} as never);
+  const config = ['opencode-free', { name: 'opencode' }];
+  service.recordFailure('model', 'opencode-free', config, new Error("FreeTierError: OpenCode's free tier can only be used from within OpenCode"));
+  expect(service.available('model', 'opencode-free', config)).toBe(false);
+  expect(service.reports()[0]?.reason).toBe('model-unavailable');
+});
+
+it('classifies an upstream FreeTier ACP restriction as model availability and provides compatible guidance', async () => {
+  const error = new Error("ACP session/prompt failed: OpenCode's free tier can only be used from within OpenCode.");
+  const service = new FreeResourceReadinessService({ generateStream: async function* () { throw error; } } as never, {} as never);
+  await expect(service.checkAcp(agent, provider)).rejects.toThrow('modelo gratuito não está disponível');
+  expect(service.reports()[0]?.reason).toBe('model-unavailable');
+  expect(service.available('acp', provider.id, [provider, true, null])).toBe(false);
+  const direct = new FreeResourceReadinessService({} as never, {} as never);
+  direct.recordFailure('acp', provider.id, [provider, true, null], error);
+  expect(direct.reports()[0]?.reason).toBe('model-unavailable');
+});

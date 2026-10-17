@@ -93,7 +93,8 @@ it('N02/N04/N07 persists all principal toggle combinations and keeps hook retrie
     });
     expect(switched.userMemory).toBeUndefined();
     expect(switched.warnings?.[0]?.reason).toContain('Active account changed');
-    expect(switched.projectMemory?.entries[0]?.content).toBe('PROJECT_P_SECONDARY');
+    expect(switched.projectMemory).toBeUndefined();
+    expect(switched.warnings).toEqual(expect.arrayContaining([expect.objectContaining({ scopeType: 'project', code: 'account-changed' })]));
     const next = await service.build({
       userProfileId: 'account-B',
       projectId: project.id,

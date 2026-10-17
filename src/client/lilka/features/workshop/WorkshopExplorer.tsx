@@ -502,7 +502,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
         background: undefined,
       }}
       className={harnessStyles.workshopExplorer}
-      aria-label={uiText('workshop.explorer.175ffa', { value0: typeConfig.label })}
+      aria-label={uiText('workshop.explorer.175ffa', {
+        value0: typeConfig.label,
+      })}
       data-workshop-explorer
     >
       {onResourceTypeChange ? (
@@ -534,7 +536,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           </span>
           <input
             type="text"
-            placeholder={uiText('workshop.search.cedadf', { value0: typeConfig.label.toLowerCase() })}
+            placeholder={uiText('workshop.search.cedadf', {
+              value0: typeConfig.label.toLowerCase(),
+            })}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{
@@ -543,7 +547,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
               background: undefined,
             }}
             className={harnessStyles.workshopSearch}
-            aria-label={uiText('workshop.search.8a4181', { value0: typeConfig.label.toLowerCase() })}
+            aria-label={uiText('workshop.search.8a4181', {
+              value0: typeConfig.label.toLowerCase(),
+            })}
           />
         </div>
       </div>
@@ -564,7 +570,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
             size="sm"
             iconOnly
             onClick={() => setShowImportDialog(true)}
-            aria-label={uiText('workshop.import.57eba6', { value0: typeConfig.labelSingular.toLowerCase() })}
+            aria-label={uiText('workshop.import.57eba6', {
+              value0: typeConfig.labelSingular.toLowerCase(),
+            })}
             style={{ height: 28, width: 28 }}
           >
             <Icon name="FolderImport" size="sm" />
@@ -588,7 +596,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           size="sm"
           iconOnly
           onClick={handleCreate}
-          aria-label={uiText('workshop.create.65fcd4', { value0: typeConfig.labelSingular })}
+          aria-label={uiText('workshop.create.65fcd4', {
+            value0: typeConfig.labelSingular,
+          })}
           disabled={createAgency.isPending || createCommand.isPending}
           style={{ height: 28, width: 28 }}
         >
@@ -748,7 +758,7 @@ function ToolExplorerList({
       />
     );
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label={uiText('components.tool.list.f4358c')}>
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="group" aria-label={uiText('components.tool.list.f4358c')}>
       {packs.map((pack) => (
         <ResourceListItem
           key={`pack:${pack.ref}`}
@@ -762,7 +772,15 @@ function ToolExplorerList({
         />
       ))}
       {tools.workbench.length ? (
-        <div style={{ padding: '6px 10px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--lk-fg-3)' }}>
+        <div
+          style={{
+            padding: '6px 10px 2px',
+            fontSize: 10,
+            fontWeight: 700,
+            letterSpacing: '0.04em',
+            color: 'var(--lk-fg-3)',
+          }}
+        >
           {uiText('workshop.toolCategory.workbench.a1c060')}
         </div>
       ) : null}
@@ -782,7 +800,15 @@ function ToolExplorerList({
         );
       })}
       {tools.cognitiveRuntime.length ? (
-        <div style={{ padding: '10px 10px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--lk-fg-3)' }}>
+        <div
+          style={{
+            padding: '10px 10px 2px',
+            fontSize: 10,
+            fontWeight: 700,
+            letterSpacing: '0.04em',
+            color: 'var(--lk-fg-3)',
+          }}
+        >
           {uiText('workshop.toolCategory.cognitiveRuntime.a1c061')}
         </div>
       ) : null}
@@ -864,7 +890,7 @@ function AgentExplorerList({
   }
 
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label={uiText('workshop.agent.list.a50f8c')}>
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="group" aria-label={uiText('workshop.agent.list.a50f8c')}>
       {agents.map((agent) => {
         const isProtected = isNativeAgentIdentity(agent);
         return (
@@ -943,7 +969,7 @@ function AgencyExplorerList({
   }
 
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label={uiText('workshop.agency.list.6321aa')}>
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="group" aria-label={uiText('workshop.agency.list.6321aa')}>
       {agencies.map((agency) => (
         <ResourceListItem
           key={agency.id}
@@ -1024,12 +1050,7 @@ function CommandExplorerList({
   }
 
   return (
-    <div
-      style={{ ...listStyle, padding: undefined }}
-      className={harnessStyles.workshopList}
-      role="listbox"
-      aria-label={uiText('components.command.list.45a1e7')}
-    >
+    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="group" aria-label={uiText('components.command.list.45a1e7')}>
       {commands.map((cmd) => (
         <ResourceListItem
           key={cmd.id}
@@ -1058,33 +1079,51 @@ interface ResourceListItemProps {
 
 function ResourceListItem({ id, name, description, isActive, onSelect, badges, onContextMenu }: ResourceListItemProps) {
   return (
-    <button
-      type="button"
-      role="option"
-      aria-selected={isActive}
-      onClick={() => onSelect(id)}
-      onContextMenu={onContextMenu}
-      style={{
-        ...itemStyle,
-        padding: undefined,
-        border: undefined,
-        background: undefined,
-        boxShadow: undefined,
-      }}
-      className={`${harnessStyles.workshopItem} ${isActive ? harnessStyles.workshopItemActive : ''}`}
-    >
-      <span style={itemNameStyle}>{name || uiText('components.unnamed.54e5aa')}</span>
-      {description && <span style={itemMetaStyle}>{description}</span>}
-      {badges.length > 0 && (
-        <span style={itemBadgeRowStyle}>
-          {badges.map((badge) => (
-            <span key={badge} style={badgeStyle}>
-              {badge}
-            </span>
-          ))}
-        </span>
+    <div style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>
+      <button
+        type="button"
+        role="button"
+        aria-pressed={isActive}
+        onClick={() => onSelect(id)}
+        onContextMenu={onContextMenu}
+        style={{
+          ...itemStyle,
+          padding: undefined,
+          border: undefined,
+          background: undefined,
+          boxShadow: undefined,
+        }}
+        className={`${harnessStyles.workshopItem} ${isActive ? harnessStyles.workshopItemActive : ''}`}
+      >
+        <span style={itemNameStyle}>{name || uiText('components.unnamed.54e5aa')}</span>
+        {description && <span style={itemMetaStyle}>{description}</span>}
+        {badges.length > 0 && (
+          <span style={itemBadgeRowStyle}>
+            {badges.map((badge) => (
+              <span key={badge} style={badgeStyle}>
+                {badge}
+              </span>
+            ))}
+          </span>
+        )}
+      </button>
+      {onContextMenu && (
+        <button
+          type="button"
+          aria-label={uiText('harness.implementation.actions', { name })}
+          title={uiText('harness.implementation.actions', { name })}
+          onClick={onContextMenu}
+          style={{
+            border: 0,
+            background: 'transparent',
+            color: 'var(--lk-fg-3)',
+            cursor: 'pointer',
+          }}
+        >
+          ⋯
+        </button>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -1220,7 +1259,15 @@ function DeleteConfirmDialog({
           </div>
         ) : null}
         {isTool && !checkingDependencies && !dependencyError ? (
-          <div role="group" aria-label={uiText('workshop.removal.dependencies.e1f421')} style={{ maxHeight: 240, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+          <div
+            role="group"
+            aria-label={uiText('workshop.removal.dependencies.e1f421')}
+            style={{
+              maxHeight: 240,
+              overflowY: 'auto',
+              overflowWrap: 'anywhere',
+            }}
+          >
             {dependencyRows.map((row) => (
               <div key={row.ref}>
                 <strong>{row.name}</strong>

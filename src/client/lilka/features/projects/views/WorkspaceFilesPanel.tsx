@@ -37,11 +37,24 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
   const { projectRoot, projectRootStatus, workspaceBoundaryRoot, projectId } = useProject();
   const { openFile, openTerminal, setActiveTab, openScratchDocument } = useEditor();
   const conversationIndexHost = useWorkConversationIndexHost();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeConversationId = searchParams.get('conversation');
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>(showConversationsOption ? 'conversations' : 'files');
-  useWorkAuxiliaryNavigation(setAuxiliaryView);
+  const selectAuxiliaryView = useCallback(
+    (view: ReviewAuxiliaryView) => {
+      setAuxiliaryView(view);
+      if (view !== 'tasks' && searchParams.get('view') === 'agencies') {
+        const next = new URLSearchParams(searchParams);
+        next.delete('view');
+        next.delete('agency');
+        next.delete('task');
+        setSearchParams(next, { replace: true });
+      }
+    },
+    [searchParams, setSearchParams],
+  );
+  useWorkAuxiliaryNavigation(selectAuxiliaryView);
   const showBrowserOnAgentActivity = useCallback(() => setAuxiliaryView('browser'), []);
   useWorkBrowserAgentActivity(projectId ?? undefined, showBrowserOnAgentActivity);
   useEffect(() => {
@@ -120,15 +133,20 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
     return repositories.find((repository) => repository.repositoryPath === requested) ?? repositories[0] ?? null;
   }, [repositories, searchParams]);
   const changesQuery = trpc.worktreeRouter.queryWorkspaceChanges.useQuery(
-    { projectId: projectId ?? '', selection: changesSelection ?? { version: 1, members: [] }, repositoryPath: activeChangesRepository?.repositoryPath },
-    { enabled: showChangesOption && auxiliaryView === 'changes' && Boolean(projectId) && Boolean(changesSelection?.members.length && activeChangesRepository) },
+    {
+      projectId: projectId ?? '',
+      selection: changesSelection ?? { version: 1, members: [] },
+      repositoryPath: activeChangesRepository?.repositoryPath,
+    },
+    {
+      enabled: showChangesOption && auxiliaryView === 'changes' && Boolean(projectId) && Boolean(changesSelection?.members.length && activeChangesRepository),
+    },
   );
   const visibleChanges = useMemo(
     () =>
       (changesQuery.data?.changes ?? []).filter(
         (change) =>
-          change.repositoryId === activeChangesRepository?.repositoryPath ||
-          change.repositoryRelativePath === activeChangesRepository?.repositoryRelativePath,
+          change.repositoryId === activeChangesRepository?.repositoryPath || change.repositoryRelativePath === activeChangesRepository?.repositoryRelativePath,
       ),
     [changesQuery.data?.changes, activeChangesRepository],
   );
@@ -247,7 +265,7 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
       <div className="lk-worktree-bar-band" role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
         <ReviewPanelViewToggle
           view={auxiliaryView}
-          onViewChange={setAuxiliaryView}
+          onViewChange={selectAuxiliaryView}
           showChangesOption={showChangesOption}
           showConversationsOption={showConversationsOption}
           onNavigateToFilesRoot={navigateToFilesRoot}
@@ -255,6 +273,20 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
         />
       </div>
       <div
+        role="region"
+        aria-label={uiText(
+          (
+            {
+              files: 'projects.workspace.files.705374',
+              terminal: 'work.terminal',
+              subagents: 'subagents.title',
+              browser: 'components.browser.d4fd11',
+              conversations: 'components.conversations.86d0e6',
+              tasks: 'projects.tasks.and.runs.1c0514',
+              changes: 'chat.changes.bf529a',
+            } as Record<string, string>
+          )[auxiliaryView] ?? 'harness.implementation.ui.28',
+        )}
         style={{
           flex: 1,
           minWidth: 0,
@@ -421,7 +453,7 @@ export function WorkspaceFilesPanel({
           minHeight: 0,
           background: 'transparent',
         }}
-        aria-label={uiText('projects.workspace.files.705374')}
+        aria-label={uiText('harness.implementation.ui.28')}
       >
         <WorkspaceFilesPanelContent showChangesOption={showChangesOption} showConversationsOption={showConversationsOption} />
       </aside>

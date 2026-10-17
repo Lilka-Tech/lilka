@@ -96,4 +96,7 @@ export const SharedSecretOutputSchema = z.object({
   secretId: z.string(),
   grantorUserId: z.string(),
   createdAt: z.string(),
+  name: z.string(),
+  version: z.number().int().positive(),
+  status: z.enum(['active', 'revoked']),
 });

@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { AcpWorkspaceBridge } from '@/server/lilka/messages/outbound/adapters/acp-workspace-bridge';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const bridges: AcpWorkspaceBridge[] = [];
 afterEach(async () => {
@@ -9,16 +13,18 @@ const create = async (
   schema: Record<string, unknown> = { type: 'object', properties: {} },
   effect: (args: Record<string, unknown>) => Promise<unknown> = async () => 'ok',
   authorize?: () => Promise<void>,
+  onStart?: (runId?: string) => void,
 ) => {
   const definition = { name: 'status', group: 'workspace', description: 'Service status', parametersSchema: schema };
+  const registry = { get: () => definition, values: () => [{ ...definition, execute: effect }] } as any;
   const bridge = new AcpWorkspaceBridge(
     ['status'],
-    { getSchema: () => definition, execute: async (_name: string, args: Record<string, unknown>) => effect(args) } as any,
-    { get: () => definition } as any,
+    new WorkspaceToolDispatcher(createPinoLoggerMock() as any, registry),
+    registry,
     {},
     undefined,
     undefined,
-    undefined,
+    onStart,
     undefined,
     new Map(),
     'project-1',
@@ -44,6 +50,44 @@ const create = async (
   return { bridge, config, env, call, tools };
 };
 describe('ACP workspace direct tools', () => {
+  it('rebinds tool execution and idle tracking to each generation of a warm session', async () => {
+    const started: Array<string | undefined> = [];
+    const executed: unknown[] = [];
+    const fixture = await create(
+      undefined,
+      async (args) => {
+        executed.push(args.__generationRunId);
+        return 'ok';
+      },
+      undefined,
+      (runId) => started.push(runId),
+    );
+    fixture.bridge.setExecutionContext({ generationRunId: 'first-generation' });
+    expect((await fixture.call('status', {})).status).toBe(200);
+    fixture.bridge.setExecutionContext({ generationRunId: 'second-generation' });
+    expect((await fixture.call('status', {})).status).toBe(200);
+    expect(executed).toEqual(['first-generation', 'second-generation']);
+    expect(started).toEqual(['first-generation', 'second-generation']);
+  });
+  it('discovers and executes a tool through the actual MCP stdio subprocess', async () => {
+    const fixture = await create(
+      { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+      async (args) => ({ received: args.text, project: args.__activeProjectId }),
+    );
+    const client = new Client({ name: 'acp-regression', version: '1' });
+    const transport = new StdioClientTransport({ command: fixture.config.command, args: fixture.config.args, env: fixture.env, stderr: 'pipe' });
+    try {
+      await client.connect(transport);
+      expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['status']);
+      const result = await client.callTool({ name: 'status', arguments: { text: 'first tokens preserved' } });
+      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify({ received: 'first tokens preserved', project: 'project-1' }, null, 2) }]);
+      await expect(client.callTool({ name: 'status', arguments: { text: 3 } })).rejects.toThrow('Invalid tool arguments');
+      expect((await client.listTools()).tools).toHaveLength(1);
+    } finally {
+      await client.close();
+      await transport.close();
+    }
+  });
   it('lists actual named tools and rejects unauthenticated discovery', async () => {
     const fixture = await create();
     expect((await fixture.tools()).map((tool: any) => tool.name)).toEqual(['status']);

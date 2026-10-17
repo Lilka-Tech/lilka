@@ -95,3 +95,17 @@ describe('Lilka Free execution', () => {
     expect(source.resolvedExecutionSequence[0].id).toBe('free');
   });
 });
+
+it('skips rejected resources and starts the next turn with the successful fallback', async () => {
+  const { FreeResourceReadinessService } = await import('@/server/lilka/messages/domain/services/free-resource-readiness.service');
+  const readiness = new FreeResourceReadinessService({} as never, {} as never);
+  const first = model('a-first', 'first', 'groq', 'key');
+  const selected = model('z-selected', 'selected', 'groq', 'key');
+  const service = new LilkaFreeExecutionService({ findAll: async () => [first, selected] } as never, { find: async () => [] } as never, readiness);
+  readiness.recordFailure('model', first.id, [first.name, first.provider], new Error('connection closed'));
+  readiness.recordSuccess('model', selected.id, [selected.name, selected.provider]);
+  expect((await service.resolve(agent())).resolvedExecutionSequence?.map((entry: any) => entry.id)).toEqual(['z-selected']);
+  // A credential change makes a rejected resource eligible without displacing the working fallback.
+  first.provider.apiKey = 'updated';
+  expect((await service.resolve(agent())).resolvedExecutionSequence?.map((entry: any) => entry.id)).toEqual(['z-selected', 'a-first']);
+});

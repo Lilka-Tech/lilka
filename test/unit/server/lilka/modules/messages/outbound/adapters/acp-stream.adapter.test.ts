@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { AcpUserPromptCoordinator } from '@/server/lilka/messages/domain/services/acp-user-prompt-coordinator.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
+import { AcpProcessManager } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
 import { AcpStreamAdapter, createSandboxedTerminalCommand } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -1083,6 +1084,45 @@ describe('AcpStreamAdapter', () => {
     // External MCP credentials/configuration are never delivered directly to the ACP.
   });
 
+  it('preserves explicit skill delivery while excluding its attached system copy', () => {
+    const adapter = new AcpStreamAdapter(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
+      createPinoLoggerMock() as any,
+    );
+    const skill = { id: 'explicit', name: 'Explicit', description: 'Workflow', files: [{ path: 'SKILL.md', content: 'EXPLICIT BODY' }] };
+    const blocks = (adapter as any).buildInstructionBlocks(createAgent(), [skill], '', {}, '', '', '', undefined, '', false, undefined, false, 'Request', [
+      'explicit',
+    ]);
+    const text = blocks.map((block: { content: string }) => block.content).join('\n');
+    expect(text).not.toContain('EXPLICIT BODY');
+    const withoutExplicit = (adapter as any).buildInstructionBlocks(createAgent(), [skill], '', {}, '', '', '', undefined, '', false);
+    expect(withoutExplicit.map((block: { content: string }) => block.content).join('\n')).toContain('EXPLICIT BODY');
+  });
+
+  it('does not repeat handoff guidance when the agency already supplies its protocol', () => {
+    const adapter = new AcpStreamAdapter(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
+      createPinoLoggerMock() as any,
+    );
+    const agencyContext = '## Lilka agency orchestration\nComplete only this branch. The parallel parent merges outputs; do not call `send_task`.';
+    const blocks = (adapter as any).buildInstructionBlocks(createAgent(), [], agencyContext, {}, '', '', '', undefined, '', true);
+    const text = blocks.map((block: { content: string }) => block.content).join('\n');
+    expect(text).toContain(agencyContext);
+    expect(text).not.toContain('Use the lilka-orchestration MCP tools to hand off work');
+  });
+
   it('adds the session-scoped Lilka orchestration MCP only for agency execution', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const adapter = new AcpStreamAdapter(
@@ -1727,6 +1767,79 @@ describe('AcpStreamAdapter', () => {
     expect(prompts[0]).toContain('old question');
     expect(prompts[1]).toBe('<messages>\n[{"role":"user","content":"second"}]\n</messages>');
     await adapter.closeConnection(connection);
+  });
+
+  it('preserves a completed warm session when its setup generation is later aborted', async () => {
+    const controller = new AbortController();
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk(), respondOk()]);
+    const killOnAbort = () => process.stdout.end();
+    const adapter = new AcpStreamAdapter(
+      {
+        spawn: (_agent: unknown, signal?: AbortSignal) => {
+          signal?.addEventListener('abort', killOnAbort, { once: true });
+          return { ...process, detachAbortSignal: () => signal?.removeEventListener('abort', killOnAbort) };
+        },
+      } as any,
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      createToolRegistry(),
+      { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
+      createPinoLoggerMock() as any,
+    );
+    const agent = createAgent();
+    const connection = await adapter.openConnection({ agent, abortSignal: controller.signal });
+    try {
+      await drain(adapter.generateStream({ agent, history: [], userPrompt: 'first', connection, keepAlive: true, abortSignal: controller.signal }));
+      controller.abort();
+      await drain(adapter.generateStream({ agent, history: [], userPrompt: 'second', connection, keepAlive: true }));
+      expect(received.filter((message) => message.method === 'session/prompt')).toHaveLength(2);
+      expect(process.stdout.readableEnded).toBe(false);
+    } finally {
+      await adapter.closeConnection(connection);
+    }
+  });
+
+  it('supports two turns, cancellation and a fresh continuation with a real ACP subprocess', async () => {
+    const logger = createPinoLoggerMock() as any;
+    const adapter = new AcpStreamAdapter(
+      new AcpProcessManager(logger),
+      createFileValidator(),
+      createWorkspaceDispatcher(),
+      createToolRegistry(),
+      { assertExecutableAllowed: () => undefined } as any,
+      new AcpUserPromptCoordinator(),
+      new StreamIdlePauseTracker(),
+      logger,
+    );
+    const agent = createAgent({
+      acpCommand: process.execPath,
+      acpArgs: JSON.stringify([join(process.cwd(), 'test/shared/acp-runtime-regression-agent.mjs')]),
+    });
+    const setup = new AbortController();
+    const connection = await adapter.openConnection({ agent, abortSignal: setup.signal });
+    try {
+      const first = adapter.generateStream({ agent, history: [], userPrompt: 'first', connection, keepAlive: true, abortSignal: setup.signal });
+      let firstEvent = await first.next();
+      while (!firstEvent.done && firstEvent.value.type !== 'finish') firstEvent = await first.next();
+      expect(firstEvent.value).toEqual({ type: 'finish', finishReason: 'stop' });
+      setup.abort();
+      expect((await first.next()).value.text).toBe('aab');
+      expect(adapter.toDiscoveryResult(connection).ok).toBe(true);
+      const second = await drain(adapter.generateStream({ agent, history: [], userPrompt: 'second', connection, keepAlive: true }));
+      expect(second.result.text).toBe('aab');
+      const cancellation = new AbortController();
+      const turn = adapter.generateStream({ agent, history: [], userPrompt: 'CANCEL_FIXTURE', connection, keepAlive: true, abortSignal: cancellation.signal });
+      expect((await turn.next()).value).toEqual({ type: 'text-delta', text: 'waiting' });
+      cancellation.abort();
+      await expect(turn.next()).rejects.toThrow();
+      expect(adapter.toDiscoveryResult(connection).ok).toBe(false);
+      const continuation = await drain(adapter.generateStream({ agent, history: [], userPrompt: 'resume after cancellation' }));
+      expect(continuation.result.text).toBe('aab');
+    } finally {
+      await adapter.closeConnection(connection);
+    }
   });
 
   for (const changedSource of ['knowledge', 'memory', 'project'] as const) {

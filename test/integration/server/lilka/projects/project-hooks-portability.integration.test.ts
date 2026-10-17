@@ -128,3 +128,27 @@ describe('Project Hook snapshot portability', () => {
     expect(result.hooks.map((item) => item.ref)).toEqual(['hook:first', 'hook:a', 'hook:z']);
   });
 });
+
+describe('removed decision gates at the portable import boundary', () => {
+  const decision = { op: 'gte', path: 'decision.run.probability', value: 0.7 };
+  for (const location of ['hook', 'action', 'config'] as const) {
+    it(`disables and diagnoses a legacy ${location} gate while preserving its configuration`, () => {
+      const legacy = hook();
+      if (location === 'hook') legacy.condition = { op: 'all', conditions: [legacy.condition, { op: 'not', condition: decision }] };
+      if (location === 'action') legacy.actions[0]!.condition = decision;
+      if (location === 'config') legacy.actions[0]!.config.condition = decision;
+      const result = reconcilePortableProjectHooks([], [legacy], new Set(['retrieval:project-memory']));
+      expect(result.hooks[0]).toEqual({ ...legacy, enabled: false });
+      expect(result.diagnostics).toEqual([{ hookRef: legacy.ref, actionRef: null, code: 'SYSTEM_ONE_REMOVED_REVIEW_REQUIRED', reference: 'decision.*' }]);
+      expect(reconcilePortableProjectHooks(result.hooks, [legacy], new Set(['retrieval:project-memory']))).toEqual(result);
+      expect(legacy.enabled).toBe(true);
+    });
+  }
+  it('preserves deterministic imports beside an unsupported legacy gate', () => {
+    const deterministic = hook({ ref: 'hook:deterministic' });
+    const legacy = hook({ condition: decision });
+    const result = reconcilePortableProjectHooks([], [deterministic, legacy], new Set(['retrieval:project-memory']));
+    expect(result.hooks.find((item) => item.ref === deterministic.ref)).toEqual(deterministic);
+    expect(result.diagnostics).toHaveLength(1);
+  });
+});

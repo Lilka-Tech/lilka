@@ -16,6 +16,21 @@ function createService(fileContentOverrides: Record<string, any> = {}) {
 }
 
 describe('PromptDirectiveResolverService', () => {
+  it('removes every repeated skill directive while attaching its procedure only once', async () => {
+    const skill = { id: 'shared', name: 'Shared', files: [{ path: 'SKILL.md', content: 'EXPLICIT PROCEDURE' }] };
+    const service = new PromptDirectiveResolverService(
+      createPinoLoggerMock() as any,
+      { queryCommands: async () => [] } as any,
+      { querySkills: async () => [skill] } as any,
+      {} as any,
+    );
+    const result = await service.resolve('Start //Shared then //Shared finish');
+    expect(result.prompt).toBe('Start then finish');
+    expect(result.explicitSkills).toHaveLength(1);
+    expect(result.parts).toHaveLength(1);
+    expect(result.parts[0]).toMatchObject({ url: 'skill://shared/SKILL.md', textPreview: 'EXPLICIT PROCEDURE' });
+  });
+
   it('resolves the selected project command by stable id and records safe provenance', async () => {
     const command = {
       id: '00000000-0000-0000-0000-000000000201',

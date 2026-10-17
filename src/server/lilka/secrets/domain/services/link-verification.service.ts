@@ -2,9 +2,10 @@ import { ForbiddenException, Injectable, Optional, ServiceUnavailableException }
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { CloudSecretClientPort, type ProjectLinkVerification } from '../ports/cloud-secret-client.port';
 import { LocalSecretCacheService } from './local-secret-cache.service';
+import { RemotePlatformError } from './remote-platform-session.service';
 
 /**
- * Verifies a project's link (membership + Pro plan, from the id in `.agents`) before any secret
+ * Verifies the project's server-authorized read access before any secret
  * value is downloaded or cached (SEC-12). A failed verification denies the download and leaves the
  * cache untouched (SEC-13). Runtime reads return the decrypted value without rendering or logging
  * it (SEC-08, SEC-09). Loss of access (demotion/downgrade/revoke) evicts the cached value (SEC-16).
@@ -28,30 +29,14 @@ export class LinkVerificationService {
    * denies without exposing sensitive error data (SEC-14).
    */
   async downloadAndCache(projectId: string, secretId: string): Promise<string> {
-    const verification = await this.cloud.verifyLink(projectId);
-    if (!verification.allowed || !verification.entitled) {
-      // Access lost or never granted: deny and ensure nothing lingers locally (SEC-13, SEC-16).
-      await this.cache.evict(projectId, secretId);
-      throw new ForbiddenException('Project link verification failed');
-    }
-    let value: string;
-    let version: number;
-    try {
-      ({ value, version } = await this.cloud.downloadSecret(projectId, secretId));
-    } catch {
-      // Vault unavailable during the read: use a valid local cache if present, else deny without
-      // surfacing the underlying error (SEC-14).
-      const cached = await this.cache.read(projectId, secretId);
-      if (cached !== null) {
-        this.logger?.debug({ projectId, secretId, source: 'cache-fallback' }, 'served project secret from cache while vault unavailable');
-        return cached;
-      }
-      throw new ServiceUnavailableException('Secret value is currently unavailable');
-    }
-    await this.cache.store(projectId, secretId, value, version);
-    // Value-free observability: identifiers and version only, never the plaintext (SEC-09).
-    this.logger?.debug({ projectId, secretId, version }, 'cached project secret for runtime');
-    return value;
+    return this.downloadVerified(
+      projectId,
+      secretId,
+      () => this.cloud.verifyLink(projectId),
+      () => this.cloud.downloadSecret(projectId, secretId),
+      false,
+      projectId,
+    );
   }
 
   /** Runtime read of a cached secret value; returns null on miss. Value is never logged (SEC-08/09). */
@@ -70,29 +55,18 @@ export class LinkVerificationService {
   // --- User-scoped (personal) secrets ---
 
   /**
-   * Downloads a personal secret into the local cache after verifying the user still holds Pro. On
+   * Downloads a personal secret after server read authorization (paid downgrade preserves read). On
    * lost entitlement, evicts and denies. Falls back to a valid cache entry if the vault is briefly
    * unavailable (SEC-14). Never logs the value (SEC-09).
    */
   async downloadAndCacheUserSecret(userId: string, secretId: string): Promise<string> {
-    const cacheKey = LocalSecretCacheService.userKey(userId);
-    const verification = await this.cloud.verifyUserAccess(userId);
-    if (!verification.allowed || !verification.entitled) {
-      await this.cache.evict(cacheKey, secretId);
-      throw new ForbiddenException('User secret access verification failed');
-    }
-    let value: string;
-    let version: number;
-    try {
-      ({ value, version } = await this.cloud.downloadUserSecret(userId, secretId));
-    } catch {
-      const cached = await this.cache.read(cacheKey, secretId);
-      if (cached !== null) return cached;
-      throw new ServiceUnavailableException('Secret value is currently unavailable');
-    }
-    await this.cache.store(cacheKey, secretId, value, version);
-    this.logger?.debug({ userId, secretId, version, scope: 'user' }, 'cached user secret for runtime');
-    return value;
+    return this.downloadVerified(
+      LocalSecretCacheService.userKey(userId),
+      secretId,
+      () => this.cloud.verifyUserAccess(userId),
+      () => this.cloud.downloadUserSecret(userId, secretId),
+      false,
+    );
   }
 
   /** Runtime read of a cached personal secret; value is never logged (SEC-08/09). */
@@ -113,24 +87,13 @@ export class LinkVerificationService {
    * is briefly unavailable (SEC-14). Never logs the value (SEC-09).
    */
   async downloadAndCacheSharedSecret(userId: string, secretId: string): Promise<string> {
-    const cacheKey = LocalSecretCacheService.sharedKey(userId);
-    const verification = await this.cloud.verifySharedAccess(userId, secretId);
-    if (!verification.allowed || !verification.entitled || verification.shared === false) {
-      await this.cache.evict(cacheKey, secretId);
-      throw new ForbiddenException('Shared secret access verification failed');
-    }
-    let value: string;
-    let version: number;
-    try {
-      ({ value, version } = await this.cloud.downloadSharedSecret(userId, secretId));
-    } catch {
-      const cached = await this.cache.read(cacheKey, secretId);
-      if (cached !== null) return cached;
-      throw new ServiceUnavailableException('Secret value is currently unavailable');
-    }
-    await this.cache.store(cacheKey, secretId, value, version);
-    this.logger?.debug({ userId, secretId, version, scope: 'shared' }, 'cached shared secret for runtime');
-    return value;
+    return this.downloadVerified(
+      LocalSecretCacheService.sharedKey(userId),
+      secretId,
+      () => this.cloud.verifySharedAccess(userId, secretId),
+      () => this.cloud.downloadSharedSecret(userId, secretId),
+      true,
+    );
   }
 
   /** Runtime read of a cached shared secret; value is never logged (SEC-08/09). */
@@ -146,29 +109,19 @@ export class LinkVerificationService {
   // --- User-in-project secrets (AD-022) ---
 
   /**
-   * Downloads a user-in-project secret after verifying the user is still a project member and Pro.
+   * Downloads a user-in-project secret after verifying server-authorized project read access.
    * On lost membership or entitlement, evicts and denies (SEC-30). Falls back to a valid cache entry
    * if the vault is briefly unavailable (SEC-14). Never logs the value (SEC-09, SEC-28).
    */
   async downloadAndCacheUserProjectSecret(userId: string, projectId: string, secretId: string): Promise<string> {
-    const cacheKey = LocalSecretCacheService.userProjectKey(userId, projectId);
-    const verification = await this.cloud.verifyUserProjectAccess(userId, projectId);
-    if (!verification.allowed || !verification.entitled) {
-      await this.cache.evict(cacheKey, secretId);
-      throw new ForbiddenException('User-in-project secret access verification failed');
-    }
-    let value: string;
-    let version: number;
-    try {
-      ({ value, version } = await this.cloud.downloadUserProjectSecret(userId, projectId, secretId));
-    } catch {
-      const cached = await this.cache.read(cacheKey, secretId);
-      if (cached !== null) return cached;
-      throw new ServiceUnavailableException('Secret value is currently unavailable');
-    }
-    await this.cache.store(cacheKey, secretId, value, version);
-    this.logger?.debug({ userId, projectId, secretId, version, scope: 'user_project' }, 'cached user_project secret for runtime');
-    return value;
+    return this.downloadVerified(
+      LocalSecretCacheService.userProjectKey(userId, projectId),
+      secretId,
+      () => this.cloud.verifyUserProjectAccess(userId, projectId),
+      () => this.cloud.downloadUserProjectSecret(userId, projectId, secretId),
+      false,
+      projectId,
+    );
   }
 
   /** Runtime read of a cached user-in-project secret; value is never logged (SEC-08/09). */
@@ -179,5 +132,48 @@ export class LinkVerificationService {
   /** Evicts a user's cached user-in-project secrets — e.g. on membership loss or downgrade (SEC-30). */
   evictUserProjectSecret(userId: string, projectId: string, secretId?: string): Promise<void> {
     return this.cache.evict(LocalSecretCacheService.userProjectKey(userId, projectId), secretId);
+  }
+  private async downloadVerified(
+    legacyKey: string,
+    secretId: string,
+    verify: () => Promise<{ allowed: boolean; entitled: boolean; readAllowed?: boolean; shared?: boolean }>,
+    download: () => Promise<{ value: string; version: number }>,
+    shared: boolean,
+    projectId?: string,
+  ): Promise<string> {
+    const access = await this.cloud.captureRuntimeAccess?.(projectId);
+    const cacheKey = `${access?.namespace ?? ''}${legacyKey}`;
+    const assertCurrent = async () => {
+      await access?.assertCurrent();
+    };
+    try {
+      const verification = await verify();
+      await assertCurrent();
+      if (verification.allowed !== true || (verification.readAllowed !== true && verification.entitled !== true) || (shared && verification.shared !== true)) {
+        throw new ForbiddenException('Secret access verification failed');
+      }
+      let result: { value: string; version: number };
+      try {
+        result = await download();
+      } catch (error) {
+        await assertCurrent();
+        const status = typeof error === 'object' && error !== null && 'getStatus' in error ? (error as { getStatus(): number }).getStatus() : undefined;
+        // Denials, revocation, malformed data and account changes never reuse cached plaintext.
+        const transient = error instanceof RemotePlatformError ? error.transient : status !== undefined ? status >= 500 : !access;
+        if (!transient) throw error;
+        const cached = await this.cache.read(cacheKey, secretId);
+        await assertCurrent();
+        if (cached !== null) return cached;
+        throw new ServiceUnavailableException('Secret value is currently unavailable');
+      }
+      await assertCurrent();
+      await this.cache.store(cacheKey, secretId, result.value, result.version);
+      await assertCurrent();
+      this.logger?.debug({ secretId, version: result.version }, 'cached verified managed secret');
+      return result.value;
+    } catch (error) {
+      await this.cache.evict(cacheKey, secretId);
+      throw error;
+    }
   }
 }

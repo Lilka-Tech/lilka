@@ -5,6 +5,7 @@ import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file
 import { QuerySkillByNameUseCase } from '../../domain/use-cases/query-skill-by-name.use-case';
 import { UpdateSkillUseCase } from '../../domain/use-cases/update-skill.use-case';
 import { UpdateSkillFileUseCase } from '../../domain/use-cases/update-skill-file.use-case';
+import { LILKA_HARNESS_ENGINEER_SKILL } from './harness-engineer.skill';
 
 type CoreSkillDefinition = {
   name: string;
@@ -13,6 +14,12 @@ type CoreSkillDefinition = {
 };
 
 export const CORE_SKILL_DEFINITIONS: CoreSkillDefinition[] = [
+  {
+    name: 'Lilka Harness Engineer',
+    description:
+      'Configure and diagnose Lilka harness: lifecycle hooks, triggers, scheduled continuation, context ownership, portable resources and agent coordination.',
+    content: LILKA_HARNESS_ENGINEER_SKILL,
+  },
   {
     name: 'Lilka Memory Expert',
     description: 'Native Lilka memory guide: principal injection, hook-based recovery, SQLite persistence, portable copies and scoped tools.',
@@ -311,6 +318,7 @@ export const CORE_SKILL_DEFINITIONS: CoreSkillDefinition[] = [
       'Read this skill first whenever you configure Lilka itself (create/update agents, agencies, steps, commands, tools, skills, models, MCPs, or permissions). Then continue with the specialized skill:',
       '',
       '- Creating or modifying an agency, its steps, or agent system prompts: follow the creation order, step semantics, and worked example in **Lilka Agent & Agency Architect**. In short: `list_agencies` -> `list_agents` -> create or reuse agents -> `create_agency` -> `create_step` for every stage -> `update_step` routes -> `update_agency` entry step. An agency without steps is incomplete; never modify one blindly.',
+      '- Hooks, triggers, scheduled continuation, harness portability and context assembly: **Lilka Harness Engineer**.',
       '- Native memory, trigger provenance, USER/PROJECT memory boundaries: **Lilka Memory Expert**.',
       '',
       '## Lilka Concepts',
@@ -402,7 +410,7 @@ export class CoreSkillsSeed {
   }
 
   private async upsertCoreSkill(definition: CoreSkillDefinition): Promise<void> {
-    const existing = await this.querySkillByNameUseCase.execute(definition.name);
+    const existing = await this.querySkillByNameUseCase.execute(definition.name, null);
     if (!existing) {
       this.logger.info(`Seeding skill: ${definition.name}`);
       const [, error] = await this.createSkillUseCase.execute({

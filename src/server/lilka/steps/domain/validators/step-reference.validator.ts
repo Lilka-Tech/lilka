@@ -17,7 +17,7 @@ export class StepReferenceValidator {
 
   async validateCreate(data: StepCreateData): Promise<StepCreateData> {
     const agency = await this.assertAgencyExists(data.agencyId, 'agencyId');
-    await this.assertAgentExists(data.agentId);
+    await this.assertAgentExists(data.agentId, agency);
     await this.assertSubAgencyBelongsToProject(data.subAgencyId, agency);
     await this.assertStepReference(data.parentId, data.agencyId, 'parentId');
     this.assertAggregatorRoutes({
@@ -48,8 +48,8 @@ export class StepReferenceValidator {
       throw new BadRequestException('Terminal steps cannot be modified through the generic step API');
     }
 
-    await this.assertAgentExists(data.agentId === null ? undefined : data.agentId);
-    const owningAgency = data.subAgencyId !== undefined ? await this.assertAgencyExists(existing.agencyId, 'agencyId') : undefined;
+    const owningAgency = await this.assertAgencyExists(existing.agencyId, 'agencyId');
+    await this.assertAgentExists(data.agentId === null ? undefined : data.agentId, owningAgency);
     await this.assertSubAgencyBelongsToProject(data.subAgencyId === null ? undefined : data.subAgencyId, owningAgency);
 
     const parentId = data.parentId === null ? undefined : data.parentId;
@@ -61,10 +61,10 @@ export class StepReferenceValidator {
       }
     }
     if (data.parallelAgentIds) {
-      for (const agentId of data.parallelAgentIds) await this.assertAgentExists(agentId);
+      for (const agentId of data.parallelAgentIds) await this.assertAgentExists(agentId, owningAgency);
     }
     if (data.parallelTasks) {
-      for (const task of data.parallelTasks) await this.assertAgentExists(task.agentId);
+      for (const task of data.parallelTasks) await this.assertAgentExists(task.agentId, owningAgency);
     }
     this.assertAggregatorRoutes({
       name: data.name ?? existing.name,
@@ -143,10 +143,14 @@ export class StepReferenceValidator {
     return false;
   }
 
-  private async assertAgentExists(id: string | undefined | null): Promise<void> {
+  private async assertAgentExists(id: string | undefined | null, agency?: { projectId?: string | null }): Promise<void> {
     if (!id) return;
     this.logger.info(`validating agentId=${id}`);
-    await this.agentRepository.findAgentById(id as UUID);
+    const agent = await this.agentRepository.findAgentById(id as UUID);
+    // Global native/shared agents remain selectable; project-owned agents cannot cross projects.
+    if (agent.scopeProjectId && agent.scopeProjectId !== agency?.projectId) {
+      throw new BadRequestException('Agent must belong to the same project as the owning agency or be global');
+    }
   }
 
   private async assertStepReference(id: string | undefined | null, agencyId: string, field: 'parentId' | 'allowedNextStepIds'): Promise<void> {

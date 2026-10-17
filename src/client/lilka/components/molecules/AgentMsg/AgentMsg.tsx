@@ -615,7 +615,7 @@ function ExecutionActivityDropdown({
   // Keep the fallback label neutral instead of claiming work that never ran.
   const cognitiveOnly =
     parts.some((part) => part.type === 'activity' && part.activity.kind === 'cognitive-operation') && !parts.some((part) => part.type === 'tool-call');
-  const fallbackSummary = cognitiveOnly ? uiText('components.activity.c1076f') : configuredSummary;
+  const fallbackSummary = !isStreaming || cognitiveOnly ? uiText('components.activity.c1076f') : configuredSummary;
   const phrase = ((useGeneratedSummary ? persistedSummary?.trim() : '') || fallbackSummary) ?? uiText('components.activity.c1076f');
   return (
     <div style={{ minWidth: 0 }}>

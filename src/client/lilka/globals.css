@@ -2460,11 +2460,11 @@ body[data-work-right-panel-expanded="true"] .lk-worktree-bar-band {
    white border/outline. */
 .lk-project-card {
   outline: none;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--lk-border);
   transition: border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out, box-shadow 150ms ease-out;
 }
 .lk-project-card:hover {
-  background: rgba(34, 34, 40, 0.72);
+  background: var(--lk-bg-2-solid);
   transform: translateY(-1px);
   box-shadow: var(--lk-sh-2, 0 6px 18px rgba(0, 0, 0, 0.22));
 }

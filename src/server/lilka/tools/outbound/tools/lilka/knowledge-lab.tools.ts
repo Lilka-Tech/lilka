@@ -10,6 +10,8 @@ import { CreateKnowledgeNoteUseCase } from '@/server/lilka/knowledge-labs/domain
 import { QueryKnowledgeLabByIdUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/query-knowledge-lab-by-id.use-case';
 import { QueryKnowledgeLabsUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/query-knowledge-labs.use-case';
 import { SearchKnowledgeUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/search-knowledge.use-case';
+import { SearchKnowledgeSchema } from '@/server/lilka/knowledge-labs/inbound/dtos/knowledge-labs.dto';
+import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { KnowledgeArtifactType } from '@/server/shared/enums/knowledge-labs/knowledge-artifact-type.enum';
 import { KnowledgeSourceType } from '@/server/shared/enums/knowledge-labs/knowledge-source-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -44,7 +46,7 @@ export class KnowledgeLabTools {
   ) {}
 
   registerAll(): void {
-    registerTools(this.toolRegistry, [
+    const definitions: ToolDefinition[] = [
       {
         name: 'search_project_knowledge',
         group: WORKSPACE_TOOL_GROUP,
@@ -55,9 +57,9 @@ export class KnowledgeLabTools {
           type: 'object',
           properties: {
             projectId: { type: 'string' },
-            query: { type: 'string', minLength: 1 },
+            query: { type: 'string', minLength: 1, pattern: '\\S' },
           },
-          required: ['projectId', 'query'],
+          required: ['query'],
           additionalProperties: false,
         },
         execute: async ({ projectId, query }: { projectId: UUID; query: string }) => {
@@ -107,7 +109,7 @@ export class KnowledgeLabTools {
               description: 'Active project ID. Knowledge Labs never cross project boundaries.',
             },
           },
-          required: ['projectId'],
+          required: [],
         },
         execute: async ({ projectId }: { projectId?: string }) => {
           if (!projectId) throw new Error('projectId is required');
@@ -145,10 +147,14 @@ export class KnowledgeLabTools {
             projectId: { type: 'string', description: 'Active project ID.' },
             query: {
               type: 'string',
+              minLength: 1,
+              pattern: '\\S',
               description: 'The search query — use descriptive keywords for best results.',
             },
             limit: {
-              type: 'number',
+              type: 'integer',
+              minimum: 1,
+              maximum: 50,
               description: 'Maximum number of results to return (1-50). Defaults to 10.',
             },
             chunkTypes: {
@@ -160,15 +166,16 @@ export class KnowledgeLabTools {
               description: 'Filter results by chunk type.',
             },
           },
-          required: ['labId', 'projectId', 'query'],
+          required: ['labId', 'query'],
         },
         execute: async (input: { labId: string; projectId: string; query: string; limit?: number; chunkTypes?: string[] }) => {
-          await this.accessPolicy.assertLabInProject(input.labId as UUID, input.projectId as UUID);
+          const parsed = SearchKnowledgeSchema.parse(input);
+          await this.accessPolicy.assertLabInProject(parsed.labId, parsed.projectId);
           const chunks = await this.searchKnowledgeUseCase.execute({
-            labId: input.labId as UUID,
-            query: input.query,
-            limit: input.limit,
-            chunkTypes: input.chunkTypes,
+            labId: parsed.labId,
+            query: parsed.query,
+            limit: parsed.limit,
+            chunkTypes: parsed.chunkTypes,
           });
           return WorkspaceToolResultHelper.build('knowledge_chunks', 'searched', {
             extra: {
@@ -201,7 +208,7 @@ export class KnowledgeLabTools {
             },
             projectId: { type: 'string', description: 'Active project ID.' },
           },
-          required: ['labId', 'projectId'],
+          required: ['labId'],
         },
         execute: async ({ labId, projectId }: { labId: string; projectId: string }) => {
           await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
@@ -265,7 +272,7 @@ export class KnowledgeLabTools {
               description: 'Identifier of the agent proposing this note.',
             },
           },
-          required: ['labId', 'projectId', 'title', 'content'],
+          required: ['labId', 'title', 'content'],
         },
         execute: async (input: {
           labId: string;
@@ -332,7 +339,7 @@ export class KnowledgeLabTools {
               description: 'Identifier of the agent creating this artifact.',
             },
           },
-          required: ['labId', 'projectId', 'artifactType', 'title', 'content'],
+          required: ['labId', 'artifactType', 'title', 'content'],
         },
         execute: async (input: {
           labId: string;
@@ -384,7 +391,7 @@ export class KnowledgeLabTools {
               description: 'Filter notes by status.',
             },
           },
-          required: ['labId', 'projectId'],
+          required: ['labId'],
         },
         execute: async ({ labId, projectId, status }: { labId: string; projectId: string; status?: string }) => {
           await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
@@ -419,7 +426,7 @@ export class KnowledgeLabTools {
             },
             projectId: { type: 'string', description: 'Active project ID.' },
           },
-          required: ['labId', 'projectId'],
+          required: ['labId'],
         },
         execute: async ({ labId, projectId }: { labId: string; projectId: string }) => {
           await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
@@ -479,7 +486,7 @@ export class KnowledgeLabTools {
               description: 'Connector configuration: connectorId, read toolName, arguments, and optional bounded pagination.',
             },
           },
-          required: ['labId', 'projectId', 'sourceType', 'name'],
+          required: ['labId', 'sourceType', 'name'],
         },
         execute: async (input: {
           labId: string;
@@ -508,6 +515,22 @@ export class KnowledgeLabTools {
           });
         },
       },
-    ]);
+    ];
+    registerTools(
+      this.toolRegistry,
+      definitions.map((definition) => ({
+        ...definition,
+        execute: async (input, abortSignal, scope) => {
+          const activeProjectId = scope?.projectId ?? input.__activeProjectId;
+          if (activeProjectId && input.projectId && input.projectId !== activeProjectId) {
+            throw new Error('Knowledge operation denied: projectId does not match the active project');
+          }
+          // Explicit public projectId remains supported for administrative callers without chat context.
+          const projectId = activeProjectId ?? input.projectId;
+          if (!projectId) throw new Error('Knowledge operation requires an active project or explicit administrative projectId');
+          return definition.execute?.({ ...input, projectId }, abortSignal, scope);
+        },
+      })),
+    );
   }
 }

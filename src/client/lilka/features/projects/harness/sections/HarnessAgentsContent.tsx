@@ -58,7 +58,7 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
                 variant="ghost"
                 size="sm"
                 onClick={() =>
-                  mutateProjectRelation(
+                  window.confirm(uiText('harness.implementation.unlink', { name: agent.name })) && mutateProjectRelation(
                     unlinkAgent,
                     { projectId, agentId: agent.id },
                     uiText('projects.agent.unlinked.from.project.c45761'),

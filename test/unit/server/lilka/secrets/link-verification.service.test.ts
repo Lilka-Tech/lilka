@@ -220,3 +220,20 @@ describe('LinkVerificationService', () => {
     expect(cache.store).not.toHaveBeenCalled();
   });
 });
+
+it('requires an explicit active share grant; missing or malformed verification never downloads or falls back to cached plaintext', async () => {
+  for (const verification of [
+    { allowed: true, entitled: true },
+    { allowed: true, entitled: true, shared: 'true' },
+    { allowed: 'true', entitled: true, shared: true },
+    { allowed: true, entitled: 'true', shared: true },
+  ]) {
+    const client = cloud({ verifySharedAccess: mock(async () => verification) as any });
+    const cache = cacheService();
+    const service = new LinkVerificationService(client, cache);
+    await expect(service.downloadAndCacheSharedSecret('u2', 's9')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(client.downloadSharedSecret).not.toHaveBeenCalled();
+    expect(cache.read).not.toHaveBeenCalled();
+    expect(cache.evict).toHaveBeenCalledWith('shared:u2', 's9');
+  }
+});

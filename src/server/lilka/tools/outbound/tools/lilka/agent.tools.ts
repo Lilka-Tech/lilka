@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
+import { z } from 'zod';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
@@ -9,9 +10,11 @@ import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { improvementTargetVersion } from '@/server/lilka/improvements/domain/services/improvement-target-version';
 import type { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { type ExecutionBackendEntry, ExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
@@ -32,7 +35,7 @@ type WorkspaceAssignableToolSummary = {
   parametersSchema?: Record<string, unknown> | null;
 };
 
-export const AGENT_WORKSPACE_TOOL_NAMES = ['list_agents', 'list_tools', 'create_agent', 'update_agent', 'delete_agent'] as const;
+export const AGENT_WORKSPACE_TOOL_NAMES = ['get_agent', 'list_agents', 'list_tools', 'create_agent', 'update_agent', 'delete_agent'] as const;
 
 @Injectable()
 export class AgentTools {
@@ -48,7 +51,49 @@ export class AgentTools {
   ) {}
 
   registerAll(): void {
-    registerTools(this.toolRegistry, [
+    const definitions: ToolDefinition[] = [
+      {
+        name: 'get_agent',
+        group: WORKSPACE_TOOL_GROUP,
+        description:
+          'Inspect a project agent configuration, prompts, execution sequence and permission IDs. ACP environment values are omitted because they can contain credentials.',
+        parametersSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+        execute: async (input: { id: string; __activeProjectId?: string | null }) => {
+          if (!input.__activeProjectId) throw new Error('Agent inspection requires an active project');
+          const agent = await this.queryAgentByIdUseCase.execute(input.id as UUID);
+          if (!agent || agent.scopeProjectId !== input.__activeProjectId) throw new Error('Agent does not belong to the active project');
+          return {
+            ...this.workspaceMappers.mapAgentSummary(agent),
+            systemPrompt: agent.systemPrompt,
+            defaultResponses: agent.defaultResponses,
+            executionSequence: agent.executionSequence,
+            modelId: agent.model?.id ?? null,
+            fallbackModelIds: agent.fallbackModelIds ?? [],
+            acpProviderId: agent.acpProvider?.id ?? null,
+            fallbackAcpProviderIds: agent.fallbackAcpProviderIds ?? [],
+            scopeType: agent.scopeType,
+            scopeProjectId: agent.scopeProjectId ?? null,
+            toolUseMode: agent.toolUseMode,
+            skillUseMode: agent.skillUseMode,
+            mcpUseMode: agent.mcpUseMode,
+            toolExecutionMode: agent.toolExecutionMode,
+            contextStrategy: agent.contextStrategy,
+            injectSkillMarkdown: agent.injectSkillMarkdown,
+            injectKnowledgeContext: agent.injectKnowledgeContext,
+            injectProjectMemory: agent.injectProjectMemory,
+            injectUserMemory: agent.injectUserMemory,
+            knowledgeLabIds: agent.knowledgeLabIds,
+            permissions: agent.toolCallPermissions?.map(({ kind, toolId, mcpId, skillId, advisorAgentId }) => ({
+              kind,
+              toolId,
+              mcpId,
+              skillId,
+              advisorAgentId,
+            })),
+            expectedVersion: improvementTargetVersion(agent.systemPrompt ?? ''),
+          };
+        },
+      },
       {
         name: 'list_agents',
         group: WORKSPACE_TOOL_GROUP,
@@ -58,12 +103,14 @@ export class AgentTools {
           'Agents are specialized AI personas with unique system prompts and models. ' +
           'Use this to discover existing personas that can be integrated into agency steps or used for direct interaction.',
         parametersSchema: { type: 'object', properties: {} },
-        execute: async () => {
+        execute: async (input: { __activeProjectId?: string | null }) => {
           const agents = await this.queryAgentsUseCase.execute();
-          return agents.map((agent: AgentEntity) => ({
-            ...this.workspaceMappers.mapAgentSummary(agent),
-            expectedVersion: improvementTargetVersion(agent.systemPrompt ?? ''),
-          }));
+          return agents
+            .filter((agent) => !input.__activeProjectId || agent.scopeProjectId === input.__activeProjectId)
+            .map((agent: AgentEntity) => ({
+              ...this.workspaceMappers.mapAgentSummary(agent),
+              expectedVersion: improvementTargetVersion(agent.systemPrompt ?? ''),
+            }));
         },
       },
       {
@@ -126,6 +173,10 @@ export class AgentTools {
               type: 'string',
               description: 'The core behavioral instructions. Define the persona, expertise, tools usage guidelines, and response structures.',
             },
+            executionSequence: {
+              ...z.toJSONSchema(ExecutionSequenceSchema, { target: 'draft-7', io: 'input' }),
+              description: 'Canonical ordered model/ACP backends; takes precedence over legacy model fields.',
+            },
             modelId: { type: 'string', description: 'The unique identifier (UUID) of the LLM model to use for this agent. Find it using list_models.' },
             fallbackModelIds: {
               type: 'array',
@@ -148,6 +199,7 @@ export class AgentTools {
           modelId,
           fallbackModelIds,
           toolIds,
+          executionSequence,
           __activeProjectId,
         }: {
           name: string;
@@ -156,6 +208,7 @@ export class AgentTools {
           modelId?: string;
           fallbackModelIds?: string[];
           toolIds?: string[];
+          executionSequence?: ExecutionBackendEntry[];
           __activeProjectId?: string | null;
         }) => {
           const agent = await this.createAgentUseCase.execute({
@@ -164,6 +217,7 @@ export class AgentTools {
             systemPrompt: systemPrompt || '',
             ...(modelId ? { modelId } : {}),
             ...(fallbackModelIds ? { fallbackModelIds } : {}),
+            ...(executionSequence !== undefined ? { executionSequence: ExecutionSequenceSchema.parse(executionSequence) } : {}),
             ...(toolIds ? { toolCallPermissions: this.mapToolIdsToPermissions(toolIds) } : {}),
             ...(__activeProjectId ? { scopeType: AgentScopeType.PROJECT, scopeProjectId: __activeProjectId as UUID } : {}),
           });
@@ -190,7 +244,11 @@ export class AgentTools {
             name: { type: 'string', description: 'Updated administrative name.' },
             description: { type: 'string', description: 'Updated functional summary.' },
             systemPrompt: { type: 'string', description: 'Updated behavioral instructions.' },
-            modelId: { type: 'string', description: 'Updated LLM model ID (UUID). Use list_models to find valid IDs.' },
+            executionSequence: {
+              ...z.toJSONSchema(ExecutionSequenceSchema, { target: 'draft-7', io: 'input' }),
+              description: 'Canonical ordered backends; takes precedence over legacy model fields. Empty selects automatic routing.',
+            },
+            modelId: { type: ['string', 'null'], description: 'Updated LLM model ID (UUID). Use list_models to find valid IDs.' },
             fallbackModelIds: {
               type: 'array',
               items: { type: 'string' },
@@ -206,20 +264,23 @@ export class AgentTools {
           systemPrompt,
           modelId,
           fallbackModelIds,
+          executionSequence,
         }: {
           id: string;
           name?: string;
           description?: string;
           systemPrompt?: string;
-          modelId?: string;
+          modelId?: string | null;
           fallbackModelIds?: string[];
+          executionSequence?: ExecutionBackendEntry[];
         }) => {
           const agent = await this.updateAgentUseCase.execute(id as UUID, {
             name,
             description,
             systemPrompt,
-            ...(modelId ? { modelId } : {}),
-            ...(fallbackModelIds ? { fallbackModelIds } : {}),
+            ...(modelId !== undefined ? { modelId } : {}),
+            ...(fallbackModelIds !== undefined ? { fallbackModelIds } : {}),
+            ...(executionSequence !== undefined ? { executionSequence: ExecutionSequenceSchema.parse(executionSequence) } : {}),
           });
           return WorkspaceToolResultHelper.build('agent', 'updated', {
             id: agent?.id,
@@ -246,7 +307,21 @@ export class AgentTools {
           return WorkspaceToolResultHelper.build('agent', 'deleted', { id, name: agent?.name });
         },
       },
-    ]);
+    ];
+    registerTools(
+      this.toolRegistry,
+      definitions.map((definition) => ({
+        ...definition,
+        execute: async (input, abortSignal, scope) => {
+          const projectId = scope?.projectId ?? input.__activeProjectId;
+          if (projectId && ['update_agent', 'delete_agent'].includes(definition.name)) {
+            const agent = await this.queryAgentByIdUseCase.execute(input.id as UUID);
+            if (!agent || agent.scopeProjectId !== projectId) throw new Error('Agent operation denied: agent does not belong to the active project');
+          }
+          return definition.execute?.(input, abortSignal, scope);
+        },
+      })),
+    );
   }
 
   private filterTools(tools: ToolEntity[], query?: string): ToolEntity[] {

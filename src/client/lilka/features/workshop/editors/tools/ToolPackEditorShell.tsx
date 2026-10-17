@@ -40,12 +40,12 @@ export function ToolPackEditorShell({
   });
   if (!pack)
     return (
-      <main style={panelStyle}>
+      <section style={panelStyle}>
         <InlineStatus icon="Refresh">{uiText('workshop.loading.pack.4e8ac9')}</InlineStatus>
-      </main>
+      </section>
     );
   return (
-    <main style={panelStyle}>
+    <section style={panelStyle}>
       <header style={headerStyle}>
         <div>
           <h2 style={{ margin: 0 }}>{pack.name}</h2>
@@ -100,7 +100,7 @@ export function ToolPackEditorShell({
           />
         </label>
       </section>
-    </main>
+    </section>
   );
 }
 

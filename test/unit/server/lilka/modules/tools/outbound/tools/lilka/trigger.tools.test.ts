@@ -16,6 +16,7 @@ function createTriggerTools() {
     execute: mock(async () => [
       {
         id: TRIGGER_ID,
+        projectId: PROJECT_ID,
         type: TriggerType.CRON,
         name: 'Daily run',
         agencyId: null,
@@ -75,144 +76,71 @@ function createTriggerTools() {
 }
 
 describe('TriggerTools', () => {
-  it('creates a file-watch trigger with default type', async () => {
-    const { registeredTools, createTriggerUseCase } = createTriggerTools();
-
-    const result = await registeredTools.get('create_trigger').execute({
-      folderPath: '/watch/inbox',
-      agencyId: AGENCY_ID,
-    });
-
-    expect(createTriggerUseCase.execute).toHaveBeenCalledWith({
-      type: TriggerType.FILE_WATCH,
-      folderPath: '/watch/inbox',
-      agencyId: AGENCY_ID,
-      isActive: true,
-      watchForAdditions: true,
-      watchForModifications: false,
-      filePattern: undefined,
-    });
-    expect(result).toMatchObject({ success: true, entity: 'trigger', action: 'created', id: TRIGGER_ID });
-  });
-
-  it('creates a cron trigger with agentId', async () => {
-    const { registeredTools, createTriggerUseCase } = createTriggerTools();
-
-    await registeredTools.get('create_trigger').execute({
+  const scope = { __activeProjectId: PROJECT_ID, projectId: 'foreign-project' };
+  for (const data of [
+    { type: 'file-watch', folderPath: '/watch/inbox', agencyId: AGENCY_ID, filePattern: '\\.md$' },
+    {
       type: 'cron',
       cronExpression: '0 9 * * *',
       agentId: AGENT_ID,
-      name: 'Morning check',
-      timezone: 'America/New_York',
+      timezone: 'America/Sao_Paulo',
+      runOnce: true,
+      conversationId: TRIGGER_ID,
+      resumePrompt: 'Continue',
+    },
+    { type: 'idle', idleDuration: '30m', agencyId: AGENCY_ID, runOnce: true },
+    { type: 'agency-task-complete', sourceAgencyId: TRIGGER_ID, agencyId: AGENCY_ID },
+    { type: 'recording-complete', agentId: AGENT_ID },
+    { type: 'agent-response-complete', agencyId: AGENCY_ID },
+  ]) {
+    it(`creates ${data.type} using native fields and injected scope`, async () => {
+      const { registeredTools, createTriggerUseCase } = createTriggerTools();
+      const result = await registeredTools.get('create_trigger').execute({ ...data, ...scope });
+      expect(createTriggerUseCase.execute).toHaveBeenCalledWith(expect.objectContaining({ ...data, projectId: PROJECT_ID }));
+      expect(JSON.stringify(createTriggerUseCase.execute.mock.calls)).not.toContain('foreign-project');
+      expect(result).toMatchObject({ success: true, id: TRIGGER_ID });
     });
-
-    expect(createTriggerUseCase.execute).toHaveBeenCalledWith({
-      type: TriggerType.CRON,
-      name: 'Morning check',
-      cronExpression: '0 9 * * *',
-      timezone: 'America/New_York',
-      agencyId: undefined,
-      agentId: AGENT_ID,
-      isActive: true,
-    });
-  });
-
-  it('creates a cron trigger with agencyId', async () => {
+  }
+  it('rejects unknown types, invalid cron, regex, duration and missing targets before persistence', async () => {
     const { registeredTools, createTriggerUseCase } = createTriggerTools();
-
-    await registeredTools.get('create_trigger').execute({
-      type: 'cron',
-      cronExpression: '*/15 * * * *',
-      agencyId: AGENCY_ID,
-    });
-
-    expect(createTriggerUseCase.execute).toHaveBeenCalledWith({
-      type: TriggerType.CRON,
-      name: undefined,
-      cronExpression: '*/15 * * * *',
-      timezone: undefined,
-      agencyId: AGENCY_ID,
-      agentId: undefined,
-      isActive: true,
-    });
-  });
-
-  it('rejects invalid cron expression on create', async () => {
-    const { registeredTools, createTriggerUseCase } = createTriggerTools();
-
-    await expect(
-      registeredTools.get('create_trigger').execute({
-        type: 'cron',
-        cronExpression: 'not-a-cron',
-        agentId: AGENT_ID,
-      }),
-    ).rejects.toThrow('Invalid cron expression');
-
+    for (const data of [
+      { type: 'unknown' },
+      { type: 'cron', cronExpression: 'not-a-cron', agentId: AGENT_ID },
+      { type: 'cron', cronExpression: '0 * * * *' },
+      { type: 'idle', idleDuration: 'soon', agencyId: AGENCY_ID },
+      { type: 'file-watch', folderPath: '/watch', agencyId: AGENCY_ID, filePattern: '[' },
+      { type: 'agency-task-complete', agencyId: AGENCY_ID },
+    ])
+      await expect(registeredTools.get('create_trigger').execute({ ...data, ...scope })).rejects.toThrow();
     expect(createTriggerUseCase.execute).not.toHaveBeenCalled();
   });
-
-  it('requires agentId or agencyId for cron triggers', async () => {
-    const { registeredTools, createTriggerUseCase } = createTriggerTools();
-
-    await expect(
-      registeredTools.get('create_trigger').execute({
-        type: 'cron',
-        cronExpression: '0 * * * *',
-      }),
-    ).rejects.toThrow('Cron triggers require agentId or agencyId');
-
-    expect(createTriggerUseCase.execute).not.toHaveBeenCalled();
+  it('never accepts a model projectId without runtime scope across all operations', async () => {
+    const { registeredTools } = createTriggerTools();
+    for (const name of ['list_triggers', 'create_trigger', 'update_trigger', 'delete_trigger', 'cancel_trigger']) {
+      await expect(registeredTools.get(name).execute({ projectId: PROJECT_ID, id: TRIGGER_ID })).rejects.toThrow();
+    }
   });
-
-  it('updates cron trigger fields', async () => {
+  it('updates type-specific fields and supports native nullable clearing', async () => {
     const { registeredTools, updateTriggerUseCase } = createTriggerTools();
-
-    await registeredTools.get('update_trigger').execute({
-      id: TRIGGER_ID,
-      type: 'cron',
-      cronExpression: '0 0 * * *',
-      timezone: 'UTC',
-      agentId: AGENT_ID,
-      name: 'Midnight run',
-    });
-
+    await registeredTools
+      .get('update_trigger')
+      .execute({ ...scope, id: TRIGGER_ID, idleDuration: '2h', sourceAgencyId: AGENCY_ID, conversationId: null, resumePrompt: null, runOnce: true });
     expect(updateTriggerUseCase.execute).toHaveBeenCalledWith({
+      projectId: PROJECT_ID,
       id: TRIGGER_ID,
-      type: TriggerType.CRON,
-      name: 'Midnight run',
-      folderPath: undefined,
-      agencyId: undefined,
-      agentId: AGENT_ID,
-      isActive: undefined,
-      watchForAdditions: undefined,
-      watchForModifications: undefined,
-      filePattern: undefined,
-      cronExpression: '0 0 * * *',
-      timezone: 'UTC',
+      idleDuration: '2h',
+      sourceAgencyId: AGENCY_ID,
+      conversationId: null,
+      resumePrompt: null,
+      runOnce: true,
     });
   });
-
-  it('lists triggers with agentId in summaries', async () => {
-    const { registeredTools, queryTriggersUseCase, workspaceMappers } = createTriggerTools();
-
-    const result = await registeredTools.get('list_triggers').execute({});
-
-    expect(queryTriggersUseCase.execute).toHaveBeenCalled();
-    expect(workspaceMappers.mapTriggerSummary).toHaveBeenCalled();
-    expect(result[0]).toMatchObject({
-      id: TRIGGER_ID,
-      type: TriggerType.CRON,
-      agentId: AGENT_ID,
-      cronExpression: '0 9 * * *',
-    });
-  });
-
-  it('cancels a trigger by deactivating it', async () => {
-    const { registeredTools, changeTriggerStatusUseCase } = createTriggerTools();
-
-    const result = await registeredTools.get('cancel_trigger').execute({ id: TRIGGER_ID, projectId: PROJECT_ID });
-
+  it('lists complete configuration and cancels within active project', async () => {
+    const { registeredTools, queryTriggersUseCase, changeTriggerStatusUseCase } = createTriggerTools();
+    const result = await registeredTools.get('list_triggers').execute(scope);
+    expect(queryTriggersUseCase.execute).toHaveBeenCalledWith(PROJECT_ID);
+    expect(result[0]).toMatchObject({ projectId: PROJECT_ID, agentId: AGENT_ID, resumePrompt: null, sourceAgencyId: null });
+    await registeredTools.get('cancel_trigger').execute({ ...scope, id: TRIGGER_ID });
     expect(changeTriggerStatusUseCase.execute).toHaveBeenCalledWith(PROJECT_ID, TRIGGER_ID, false);
-    expect(result).toMatchObject({ success: true, entity: 'trigger', action: 'cancelled', id: TRIGGER_ID });
   });
 });

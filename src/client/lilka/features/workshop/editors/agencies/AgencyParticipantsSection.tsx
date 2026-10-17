@@ -1,3 +1,4 @@
+import { useNavigate, useParams } from 'react-router-dom';
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -45,6 +46,8 @@ interface AgencyParticipantsSectionProps {
  * Agency Participants section. Shows agents involved in the agency workflow.
  */
 export function AgencyParticipantsSection({ agency }: AgencyParticipantsSectionProps) {
+  const navigate = useNavigate();
+  const { projectId } = useParams();
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const allAgents = agentsQuery.data ?? [];
 
@@ -72,13 +75,13 @@ export function AgencyParticipantsSection({ agency }: AgencyParticipantsSectionP
         {uiText('components.participants.da5613')} {participants.length}
       </h2>
       {participants.map((agent) => (
-        <div key={agent.id} style={cardStyle}>
+        <button key={agent.id} type="button" style={{ ...cardStyle, textAlign: 'left', cursor: 'pointer' }} onClick={() => navigate(projectId ? `/projects/${projectId}/harness/workshop/agents/${agent.id}/identity` : '/console/intelligence/catalog')} aria-label={uiText('harness.implementation.openAgent', { name: agent.name })}>
           <Icon name="Agents" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
           <div>
             <div style={nameStyle}>{agent.name}</div>
             {agent.description && <div style={descStyle}>{agent.description}</div>}
           </div>
-        </div>
+        </button>
       ))}
     </div>
   );

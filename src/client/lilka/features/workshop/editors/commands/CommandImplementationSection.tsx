@@ -98,6 +98,7 @@ export function CommandImplementationSection({ command, projectId, toast }: Comm
           </Button>
         </div>
         <div style={cardBodyStyle}>
+          <p role="note">{uiText('harness.implementation.save.command')}</p>
           <textarea
             style={textareaStyle}
             value={value}

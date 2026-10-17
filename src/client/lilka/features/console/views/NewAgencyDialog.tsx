@@ -26,7 +26,7 @@ const modalStyle: CSSProperties = {
   width: 'min(480px, calc(100vw - 32px))',
   maxHeight: 'calc(100dvh - 32px)',
   minHeight: 0,
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   border: '1px solid var(--lk-border)',
   borderRadius: 10,
   boxShadow: 'var(--lk-sh-pop)',

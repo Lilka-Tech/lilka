@@ -361,6 +361,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           executionScope: {
             projectId: options?.projectId,
             agentId: options?.agentId,
+            conversationId: options?.conversationId,
+            taskId: options?.taskContext?.taskId,
+            memoryPrincipal: options?.memoryPrincipal,
           },
           abortSignal: options?.abortSignal,
           permittedSkillRefs: options?.skillRefs ?? [],

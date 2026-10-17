@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { type CSSProperties, useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
@@ -31,6 +32,7 @@ const chronicleEntryLabels = {
 };
 
 export function HarnessChroniclesContent() {
+  const navigate = useNavigate();
   const { projectId } = useActiveProject();
   const [offset, setOffset] = useState(0);
 
@@ -86,8 +88,8 @@ export function HarnessChroniclesContent() {
             ) : null}
           </article>
         ))}
-        {!query.isLoading && !chronicles.length ? (
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('projects.no.chronicles.recorded.yet.a1b2d9')}</p>
+        {!query.isLoading && !query.isError && !chronicles.length ? (
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('projects.no.chronicles.recorded.yet.a1b2d9')} <Button size="sm" onClick={() => navigate(`/projects/${projectId}/harness/resources/memories`)}>{uiText('projects.memories.51bd01')}</Button></p>
         ) : null}
       </div>
 
@@ -110,7 +112,7 @@ export function HarnessChroniclesContent() {
         </Button>
       </div>
 
-      {query.error ? <InlineStatus tone="error">{query.error.message}</InlineStatus> : null}
+      <div>{query.error ? <InlineStatus tone="error">{query.error.message} <Button size="sm" onClick={() => void query.refetch()}>{uiText('components.try.again.04fc24')}</Button></InlineStatus> : null}</div>
     </section>
   );
 }

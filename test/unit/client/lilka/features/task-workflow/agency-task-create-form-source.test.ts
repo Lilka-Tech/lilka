@@ -5,9 +5,9 @@ const formSource = () => readFileSync('src/client/lilka/features/task-workflow/c
 const monitorSource = () => readFileSync('src/client/lilka/features/projects/components/AgencyKanbanMonitorPane/AgencyKanbanMonitorPane.tsx', 'utf8');
 
 describe('agency task creation surface', () => {
-  it('gates the local override behind paid cloud execution', () => {
+  it('gates the local override with the effective cloud capability', () => {
     const source = formSource();
-    expect(source).toContain('const showLocalOverride = subscription.isPaid && cloudEnabled');
+    expect(source).toContain('const showLocalOverride = subscription.canRunInCloud && cloudEnabled');
     expect(source).not.toContain('{cloudEnabled && (');
   });
 

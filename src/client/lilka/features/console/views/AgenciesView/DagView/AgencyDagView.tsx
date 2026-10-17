@@ -30,7 +30,13 @@ export interface AgencyDagViewProps {
       description: string;
       agentId: string | null;
       subAgencyId: string | null;
-      parallelTasks?: Array<{ id?: string; name: string; description: string; agentId: string; maxRetries: number }>;
+      parallelTasks?: Array<{
+        id?: string;
+        name: string;
+        description: string;
+        agentId: string;
+        maxRetries: number;
+      }>;
       maxRetries: number;
       curationStage?: StepResponse['curationStage'];
     },
@@ -59,7 +65,13 @@ interface FlowEdge {
   targetCount: number;
   lane: number;
 }
-type ParallelTaskDraft = { id?: string; name: string; description: string; agentId: string; maxRetries: number };
+type ParallelTaskDraft = {
+  id?: string;
+  name: string;
+  description: string;
+  agentId: string;
+  maxRetries: number;
+};
 const COMPACT_WIDTH = 224;
 const COMPACT_HEIGHT = 92;
 const MONITOR_HEADER_HEIGHT = 80;
@@ -69,7 +81,7 @@ const COLUMN_GAP = 76;
 const ROW_GAP = 32;
 const TOP = 48;
 const LEFT = 48;
-const MIN_ZOOM = 0.4;
+const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 1.4;
 
 function connectorY(node: FlowNode): number {
@@ -283,11 +295,21 @@ export function classifyAgencyFlowEdge(edge: FlowEdge): 'back' | 'skip' | 'branc
 }
 
 /** @internal Parses the move-to and line-to endpoints of a generated edge path. */
-export function parseAgencyFlowEdgePathEndpoints(path: string): { x1: number; y1: number; x2: number; y2: number } {
+export function parseAgencyFlowEdgePathEndpoints(path: string): {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+} {
   const start = path.match(/^M ([\d.]+) ([\d.]+)/);
   const end = path.match(/([\d.]+) ([\d.]+)$/);
   if (!start || !end) throw new Error(`Unable to parse edge path: ${path}`);
-  return { x1: Number(start[1]), y1: Number(start[2]), x2: Number(end[1]), y2: Number(end[2]) };
+  return {
+    x1: Number(start[1]),
+    y1: Number(start[2]),
+    x2: Number(end[1]),
+    y2: Number(end[2]),
+  };
 }
 
 function monitorNodeHeight(): number {
@@ -506,7 +528,14 @@ const inputStyle: CSSProperties = {
   fontSize: 12,
   padding: '0 9px',
 };
-const labelStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 5, color: 'var(--lk-fg-2)', fontSize: 11, fontWeight: 700 };
+const labelStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 5,
+  color: 'var(--lk-fg-2)',
+  fontSize: 11,
+  fontWeight: 700,
+};
 const segmentStyle = (active: boolean): CSSProperties => ({
   height: 30,
   border: `1px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
@@ -556,7 +585,7 @@ function StepCard({
         padding: '13px 14px',
         boxSizing: 'border-box',
         zIndex: selected ? 2 : 1,
-        background: 'var(--lk-panel)',
+        background: 'var(--lk-panel-solid)',
         border: `1px solid ${invalidAggregator ? 'var(--lk-err)' : selected ? 'var(--lk-accent)' : 'var(--lk-border-strong)'}`,
         borderRadius: 10,
         boxShadow: selected ? '0 0 0 2px color-mix(in oklab, var(--lk-accent) 16%, transparent)' : 'var(--lk-sh-1)',
@@ -565,7 +594,15 @@ function StepCard({
       <button
         type="button"
         onClick={onSelect}
-        style={{ width: '100%', padding: 0, border: 0, textAlign: 'left', background: 'transparent', cursor: 'pointer', fontFamily: 'var(--lk-ff)' }}
+        style={{
+          width: '100%',
+          padding: 0,
+          border: 0,
+          textAlign: 'left',
+          background: 'transparent',
+          cursor: 'pointer',
+          fontFamily: 'var(--lk-ff)',
+        }}
       >
         <span
           style={{
@@ -584,7 +621,9 @@ function StepCard({
               : terminal
                 ? uiText('console.completion.3f5734')
                 : isParallel
-                  ? uiText('console.parallel.execution.tasks.713bf9', { value0: parallelCount })
+                  ? uiText('console.parallel.execution.tasks.713bf9', {
+                      value0: parallelCount,
+                    })
                   : node.step.subAgencyId
                     ? uiText('console.subagency.d2f342')
                     : uiText('components.agent.354b2d')}
@@ -634,7 +673,9 @@ function StepCard({
         <button
           type="button"
           draggable
-          aria-label={uiText('console.create.an.arrow.from.cd1ec9', { value0: node.step.name })}
+          aria-label={uiText('console.create.an.arrow.from.cd1ec9', {
+            value0: node.step.name,
+          })}
           onDragStart={(event) => onConnectStart(event, node.step.id)}
           style={{
             position: 'absolute',
@@ -683,7 +724,7 @@ const modalDialogStyle: CSSProperties = {
   maxHeight: 'calc(100dvh - 32px)',
   display: 'flex',
   flexDirection: 'column',
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   border: '1px solid var(--lk-border-strong)',
   borderRadius: 12,
   boxShadow: 'var(--lk-sh-pop)',
@@ -720,7 +761,13 @@ function StepEditModal({
   const storedParallelTaskKey = JSON.stringify(
     parallelSteps
       .filter((item) => Boolean(item.agentId))
-      .map((item) => ({ id: item.id, name: item.name, description: item.description ?? '', agentId: item.agentId, maxRetries: item.maxRetries ?? 3 })),
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        description: item.description ?? '',
+        agentId: item.agentId,
+        maxRetries: item.maxRetries ?? 3,
+      })),
   );
   const storedParallelTasks = useMemo(() => JSON.parse(storedParallelTaskKey) as ParallelTaskDraft[], [storedParallelTaskKey]);
   const storedKind: 'agent' | 'subagency' | 'parallel' =
@@ -776,20 +823,43 @@ function StepEditModal({
             flexShrink: 0,
           }}
         >
-          <strong style={{ fontSize: 14, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{step.name}</strong>
+          <strong
+            style={{
+              fontSize: 14,
+              color: 'var(--lk-fg)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {step.name}
+          </strong>
           <Button variant="ghost" size="sm" iconOnly aria-label={uiText('common.close')} onClick={onClose}>
             <Icon name="X" size="sm" />
           </Button>
         </div>
         <div
           onWheel={(event) => event.stopPropagation()}
-          style={{ padding: 18, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 13, minHeight: 0 }}
+          style={{
+            padding: 18,
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 13,
+            minHeight: 0,
+          }}
         >
           <label style={labelStyle}>
             {uiText('console.step.name.6e2677')}
             <input value={name} onChange={(event) => setName(event.target.value)} />
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: 8 }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 1.2fr',
+              gap: 8,
+            }}
+          >
             <button
               type="button"
               onClick={() => {
@@ -817,7 +887,9 @@ function StepEditModal({
                 if (parallelTasks.length < 2) {
                   setParallelTasks(
                     agents.slice(0, 2).map((agent, index) => ({
-                      name: uiText('console.task.cecc6c', { value0: index + 1 }),
+                      name: uiText('console.task.cecc6c', {
+                        value0: index + 1,
+                      }),
                       description: uiText('console.describe.the.specific.responsibility.of.this.task.901add'),
                       agentId: agent.id,
                       maxRetries: maxRetries || 3,
@@ -831,9 +903,31 @@ function StepEditModal({
             </button>
           </div>
           {kind === 'parallel' ? (
-            <div style={{ padding: 10, border: '1px solid var(--lk-accent)', borderRadius: 7, background: 'var(--lk-accent-soft)' }}>
-              <strong style={{ display: 'block', color: 'var(--lk-accent)', fontSize: 11 }}>{uiText('components.tasks.running.concurrently.9993f9')}</strong>
-              <span style={{ display: 'block', marginTop: 3, color: 'var(--lk-fg-2)', fontSize: 10 }}>
+            <div
+              style={{
+                padding: 10,
+                border: '1px solid var(--lk-accent)',
+                borderRadius: 7,
+                background: 'var(--lk-accent-soft)',
+              }}
+            >
+              <strong
+                style={{
+                  display: 'block',
+                  color: 'var(--lk-accent)',
+                  fontSize: 11,
+                }}
+              >
+                {uiText('components.tasks.running.concurrently.9993f9')}
+              </strong>
+              <span
+                style={{
+                  display: 'block',
+                  marginTop: 3,
+                  color: 'var(--lk-fg-2)',
+                  fontSize: 10,
+                }}
+              >
                 {uiText('console.each.assignee.receives.the.same.initial.context.but.carries.aa6c19')}
               </span>
               <div
@@ -852,9 +946,20 @@ function StepEditModal({
                 {parallelTasks.map((task, index) => (
                   <div
                     key={task.id ?? `${index}-${task.agentId}`}
-                    style={{ padding: 8, border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-panel)' }}
+                    style={{
+                      padding: 8,
+                      border: '1px solid var(--lk-border)',
+                      borderRadius: 6,
+                      background: 'var(--lk-panel-solid)',
+                    }}
                   >
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 8 }}>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'minmax(0, 1fr) 150px',
+                        gap: 8,
+                      }}
+                    >
                       <label style={labelStyle}>
                         {uiText('components.responsibility.5991c6')}
                         <input
@@ -896,7 +1001,13 @@ function StepEditModal({
                             current.map((item, itemIndex) => (itemIndex === index ? { ...item, description: event.target.value } : item)),
                           )
                         }
-                        style={{ ...inputStyle, height: 58, padding: 8, resize: 'vertical', lineHeight: 1.35 }}
+                        style={{
+                          ...inputStyle,
+                          height: 58,
+                          padding: 8,
+                          resize: 'vertical',
+                          lineHeight: 1.35,
+                        }}
                       />
                     </label>
                     {parallelTasks.length > 2 ? (
@@ -919,7 +1030,9 @@ function StepEditModal({
                   setParallelTasks((current) => [
                     ...current,
                     {
-                      name: uiText('console.task.cecc6c', { value0: current.length + 1 }),
+                      name: uiText('console.task.cecc6c', {
+                        value0: current.length + 1,
+                      }),
                       description: uiText('console.describe.the.specific.responsibility.of.this.task.901add'),
                       agentId: agents.find((agent) => !current.some((task) => task.agentId === agent.id))?.id ?? agents[0]?.id ?? '',
                       maxRetries: maxRetries || 3,
@@ -949,7 +1062,13 @@ function StepEditModal({
             <textarea
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              style={{ ...inputStyle, height: 154, padding: 10, resize: 'vertical', lineHeight: 1.45 }}
+              style={{
+                ...inputStyle,
+                height: 154,
+                padding: 10,
+                resize: 'vertical',
+                lineHeight: 1.45,
+              }}
             />
           </label>
           <label style={labelStyle}>
@@ -967,14 +1086,26 @@ function StepEditModal({
             </select>
             <span style={{ fontSize: 11, color: 'var(--lk-fg-2)' }}>{uiText('console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1')}</span>
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: '106px minmax(0, 1fr)', gap: 10 }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '106px minmax(0, 1fr)',
+              gap: 10,
+            }}
+          >
             <label style={labelStyle}>
               Retries
               <input type="number" min={1} max={10} value={maxRetries} onChange={(event) => setMaxRetries(Number(event.target.value))} />
             </label>
             <div style={{ ...labelStyle, justifyContent: 'end' }}>
               <span>{uiText('console.next.steps.8fb164')}</span>
-              <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--lk-fg-2)' }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: 'var(--lk-fg-2)',
+                }}
+              >
                 {allowedNextCount
                   ? uiText('console.defined.by.arrows.e6d645', {
                       value0: allowedNextCount,
@@ -986,7 +1117,14 @@ function StepEditModal({
           </div>
         </div>
         <div
-          style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '12px 16px', borderTop: '1px solid var(--lk-divider)', flexShrink: 0 }}
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: '12px 16px',
+            borderTop: '1px solid var(--lk-divider)',
+            flexShrink: 0,
+          }}
         >
           <Button variant="ghost" size="sm" onClick={() => onDeleteStep(step.id)} disabled={isSaving}>
             {uiText('console.delete.step.fe1871')}
@@ -1027,7 +1165,7 @@ function MonitorStepNode({
         height: node.height,
         boxSizing: 'border-box',
         zIndex: 1,
-        background: 'var(--lk-panel)',
+        background: 'var(--lk-panel-solid)',
         border: `1px solid ${failure ? 'color-mix(in srgb, var(--lk-err) 55%, var(--lk-border))' : terminal ? 'color-mix(in srgb, var(--lk-ok) 45%, var(--lk-border))' : 'var(--lk-border-strong)'}`,
         borderRadius: 10,
         boxShadow: 'var(--lk-sh-1)',
@@ -1037,7 +1175,14 @@ function MonitorStepNode({
       }}
       aria-label={`${node.step.name}, ${count === 1 ? '1 task' : `${count} tasks`}`}
     >
-      <div style={{ height: MONITOR_HEADER_HEIGHT, padding: '13px 14px', boxSizing: 'border-box', flexShrink: 0 }}>
+      <div
+        style={{
+          height: MONITOR_HEADER_HEIGHT,
+          padding: '13px 14px',
+          boxSizing: 'border-box',
+          flexShrink: 0,
+        }}
+      >
         <span
           style={{
             display: 'block',
@@ -1056,8 +1201,25 @@ function MonitorStepNode({
                 ? uiText('console.subagency.d2f342')
                 : uiText('components.agent.354b2d')}
         </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 5 }}>
-          <strong style={{ flex: 1, minWidth: 0, color: 'var(--lk-fg)', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginTop: 5,
+          }}
+        >
+          <strong
+            style={{
+              flex: 1,
+              minWidth: 0,
+              color: 'var(--lk-fg)',
+              fontSize: 13,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             {node.step.name}
           </strong>
           <span className="lk-mono" style={{ color: 'var(--lk-fg-4)', fontSize: 10 }}>
@@ -1065,7 +1227,15 @@ function MonitorStepNode({
           </span>
         </div>
         <span
-          style={{ display: 'block', marginTop: 3, color: 'var(--lk-fg-3)', fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          style={{
+            display: 'block',
+            marginTop: 3,
+            color: 'var(--lk-fg-3)',
+            fontSize: 11,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
         >
           {node.step.description || uiText('console.no.instructions.9cdba3')}
         </span>
@@ -1121,11 +1291,23 @@ export function AgencyDagView({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panning, setPanning] = useState(false);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
-  const [dragPreview, setDragPreview] = useState<{ sourceId: string; x: number; y: number } | null>(null);
-  const [selectedEdge, setSelectedEdge] = useState<{ sourceId: string; targetId: string } | null>(null);
+  const [dragPreview, setDragPreview] = useState<{
+    sourceId: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [selectedEdge, setSelectedEdge] = useState<{
+    sourceId: string;
+    targetId: string;
+  } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const hasFramedFlow = useRef(false);
-  const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const framedViewport = useRef({ width: 0, height: 0 });
+  const panStart = useRef<{
+    x: number;
+    y: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
   const flow = useMemo(() => buildAgencyFlowLayout(steps, activeStepId, mode, columns, entryStepId), [steps, activeStepId, mode, columns, entryStepId]);
   const editingStep = useMemo(
     () => (mode === 'edit' && activeStepId ? (steps.find((step) => step.id === activeStepId) ?? null) : null),
@@ -1137,7 +1319,10 @@ export function AgencyDagView({
     if (!viewport.width || !viewport.height) return;
     const nextZoom = clampZoom(Math.min(1, (viewport.width - 96) / flow.width, (viewport.height - 96) / flow.height));
     setZoom(nextZoom);
-    setPan({ x: Math.max(48, (viewport.width - flow.width * nextZoom) / 2), y: Math.max(36, (viewport.height - flow.height * nextZoom) / 2) });
+    setPan({
+      x: Math.max(48, (viewport.width - flow.width * nextZoom) / 2),
+      y: Math.max(36, (viewport.height - flow.height * nextZoom) / 2),
+    });
   }, [flow.height, flow.width, viewport.height, viewport.width]);
   useLayoutEffect(() => {
     const element = canvasRef.current;
@@ -1149,11 +1334,23 @@ export function AgencyDagView({
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (!hasFramedFlow.current && viewport.width && viewport.height) {
-      hasFramedFlow.current = true;
+    if (!viewport.width || !viewport.height) return;
+    const previous = framedViewport.current;
+    if (previous.width !== viewport.width || previous.height !== viewport.height) {
+      framedViewport.current = {
+        width: viewport.width,
+        height: viewport.height,
+      };
       frameFlow();
     }
   }, [frameFlow, viewport.height, viewport.width]);
+  const didInitialFrame = useRef(false);
+  useEffect(() => {
+    if (!didInitialFrame.current && steps.length && viewport.width && viewport.height) {
+      didInitialFrame.current = true;
+      frameFlow();
+    }
+  }, [steps.length, viewport.width, viewport.height, frameFlow]);
   useEffect(() => {
     if (!selectedEdge) return;
     const stillExists = flow.edges.some((edge) => edge.source.step.id === selectedEdge.sourceId && edge.target.step.id === selectedEdge.targetId);
@@ -1161,13 +1358,22 @@ export function AgencyDagView({
   }, [flow.edges, selectedEdge]);
   const startPan = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest('button, input, textarea, select')) return;
-    panStart.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+    panStart.current = {
+      x: event.clientX,
+      y: event.clientY,
+      panX: pan.x,
+      panY: pan.y,
+    };
     setPanning(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const movePan = (event: ReactPointerEvent<HTMLDivElement>) => {
     const start = panStart.current;
-    if (start) setPan({ x: start.panX + event.clientX - start.x, y: start.panY + event.clientY - start.y });
+    if (start)
+      setPan({
+        x: start.panX + event.clientX - start.x,
+        y: start.panY + event.clientY - start.y,
+      });
   };
   const stopPan = () => {
     panStart.current = null;
@@ -1179,12 +1385,19 @@ export function AgencyDagView({
       setZoom((current) => clampZoom(current + (event.deltaY < 0 ? 0.08 : -0.08)));
       return;
     }
-    setPan((current) => ({ x: current.x - event.deltaX - (event.shiftKey ? event.deltaY : 0), y: current.y - (event.shiftKey ? 0 : event.deltaY) }));
+    setPan((current) => ({
+      x: current.x - event.deltaX - (event.shiftKey ? event.deltaY : 0),
+      y: current.y - (event.shiftKey ? 0 : event.deltaY),
+    }));
   };
   const previewAt = (clientX: number, clientY: number, sourceId: string) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect || (clientX === 0 && clientY === 0)) return;
-    setDragPreview({ sourceId, x: (clientX - rect.left - pan.x) / zoom, y: (clientY - rect.top - pan.y) / zoom });
+    setDragPreview({
+      sourceId,
+      x: (clientX - rect.left - pan.x) / zoom,
+      y: (clientY - rect.top - pan.y) / zoom,
+    });
   };
   const dropConnection = (event: DragEvent<HTMLElement>, targetId: string) => {
     event.preventDefault();
@@ -1197,7 +1410,17 @@ export function AgencyDagView({
     : null;
   const selectedEdgePosition = selectedFlowEdge ? edgeControlPosition(selectedFlowEdge, flow.nodes) : null;
   return (
-    <div style={{ flex: 1, height: '100%', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div
+      style={{
+        flex: 1,
+        height: '100%',
+        minWidth: 0,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}
+    >
       {mode === 'edit' ? (
         <div
           style={{
@@ -1213,11 +1436,28 @@ export function AgencyDagView({
             overflow: 'hidden',
           }}
         >
-          <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             <strong style={{ fontSize: 12, color: 'var(--lk-fg)' }}>{uiText('components.workflow.f7cf4e')}</strong>
-            <span style={{ marginLeft: 8, color: 'var(--lk-fg-3)', fontSize: 11 }}>{uiText('console.drag.a.connector.from.any.step.to.create.an.b98879')}</span>
+            <span style={{ marginLeft: 8, color: 'var(--lk-fg-3)', fontSize: 11 }}>
+              {uiText('console.drag.a.connector.from.any.step.to.create.an.b98879')} · {uiText('harness.implementation.ui.34')}
+            </span>
           </div>
-          <div style={{ flexShrink: 0, display: 'flex', gap: 4, alignItems: 'center' }}>
+          <div
+            style={{
+              flexShrink: 0,
+              display: 'flex',
+              gap: 4,
+              alignItems: 'center',
+            }}
+          >
             <Button
               variant="ghost"
               size="sm"
@@ -1230,9 +1470,18 @@ export function AgencyDagView({
             <button
               type="button"
               onClick={frameFlow}
-              style={{ border: 0, background: 'transparent', color: 'var(--lk-fg-3)', fontSize: 11, cursor: 'pointer', padding: '4px 6px' }}
+              aria-label={uiText('harness.implementation.ui.32')}
+              title={uiText('harness.implementation.ui.32')}
+              style={{
+                border: 0,
+                background: 'transparent',
+                color: 'var(--lk-fg-3)',
+                fontSize: 11,
+                cursor: 'pointer',
+                padding: '4px 6px',
+              }}
             >
-              {Math.round(zoom * 100)}%
+              {uiText('harness.implementation.fit')} · {Math.round(zoom * 100)}%
             </button>
             <Button
               variant="ghost"
@@ -1284,7 +1533,17 @@ export function AgencyDagView({
             transformOrigin: 'top left',
           }}
         >
-          <svg style={{ position: 'absolute', inset: 0, zIndex: 0, width: flow.width, height: flow.height, overflow: 'visible', pointerEvents: 'auto' }}>
+          <svg
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 0,
+              width: flow.width,
+              height: flow.height,
+              overflow: 'visible',
+              pointerEvents: 'auto',
+            }}
+          >
             <defs>
               <marker
                 id="agency-flow-arrow"
@@ -1324,15 +1583,25 @@ export function AgencyDagView({
                       strokeWidth="14"
                       role="button"
                       tabIndex={0}
-                      aria-label={uiText('console.remove.connection.from.to.1ccb79', { value0: edge.source.step.name, value1: edge.target.step.name })}
+                      aria-label={uiText('console.remove.connection.from.to.1ccb79', {
+                        value0: edge.source.step.name,
+                        value1: edge.target.step.name,
+                      })}
                       style={{ cursor: 'pointer', pointerEvents: 'stroke' }}
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={(event) => {
                         event.stopPropagation();
-                        setSelectedEdge({ sourceId: edge.source.step.id, targetId: edge.target.step.id });
+                        setSelectedEdge({
+                          sourceId: edge.source.step.id,
+                          targetId: edge.target.step.id,
+                        });
                       }}
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') setSelectedEdge({ sourceId: edge.source.step.id, targetId: edge.target.step.id });
+                        if (event.key === 'Enter' || event.key === ' ')
+                          setSelectedEdge({
+                            sourceId: edge.source.step.id,
+                            targetId: edge.target.step.id,
+                          });
                       }}
                     >
                       <title>{uiText('console.remove.connection.68a9a2')}</title>
@@ -1372,7 +1641,11 @@ export function AgencyDagView({
                   onConnectStart={(event, id) => {
                     event.dataTransfer.effectAllowed = 'link';
                     event.dataTransfer.setData('application/x-lilka-step', id);
-                    setDragPreview({ sourceId: id, x: node.x + node.width, y: connectorY(node) });
+                    setDragPreview({
+                      sourceId: id,
+                      x: node.x + node.width,
+                      y: connectorY(node),
+                    });
                   }}
                   onConnectDrag={(event, id) => previewAt(event.clientX, event.clientY, id)}
                   onConnectEnd={() => setDragPreview(null)}
@@ -1409,7 +1682,7 @@ export function AgencyDagView({
               padding: 0,
               border: '1px solid var(--lk-accent)',
               borderRadius: 99,
-              background: 'var(--lk-panel)',
+              background: 'var(--lk-panel-solid)',
               color: 'var(--lk-accent)',
               cursor: 'pointer',
               font: '600 18px/1 var(--lk-ff)',

@@ -27,7 +27,7 @@ export function AgencyExecutionsSection({ agency: _agency }: AgencyExecutionsSec
       <EmptyState
         icon="Play"
         title={uiText('workshop.agency.executions.06e774')}
-        description={uiText('workshop.this.agency.s.execution.history.will.appear.here.383d8e')}
+        description={uiText('harness.implementation.ui.26')}
         density="panel"
       />
     </div>

@@ -177,7 +177,7 @@ export function ResourceExplorer({
       <div
         style={editorial ? { ...listStyle, padding: undefined } : listStyle}
         className={editorial ? styles.explorerList : undefined}
-        role="listbox"
+        role="group"
         aria-label={uiText('components.list.90850f', { value0: title })}
       >
         {children}
@@ -273,8 +273,8 @@ export function ResourceListItem({ id, name, description, isActive, onSelect, ba
   return (
     <button
       type="button"
-      role="option"
-      aria-selected={isActive}
+      role="button"
+      aria-pressed={isActive}
       onClick={() => onSelect(id)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}

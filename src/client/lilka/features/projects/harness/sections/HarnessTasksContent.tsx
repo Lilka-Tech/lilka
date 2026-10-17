@@ -58,6 +58,7 @@ export function HarnessTasksContent() {
 
   return (
     <>
+      {tasksQuery.isError ? <div role="alert">{uiText('harness.implementation.ui.06')} <button type="button" onClick={() => void tasksQuery.refetch()}>{uiText('harness.implementation.ui.01')}</button></div> : tasksQuery.isLoading ? <div role="status">{uiText('harness.implementation.ui.07')}</div> : null}
       <div style={harnessEntityGridStyle}>
         {tasks.map((task) => {
           const agencyName = task.agencyId ? agencyNames.get(task.agencyId) : null;
@@ -97,7 +98,7 @@ export function HarnessTasksContent() {
         })}
       </div>
 
-      {tasks.length === 0 && !tasksQuery.isLoading ? (
+      {!tasksQuery.isLoading && !tasksQuery.isError && tasks.length === 0 && !tasksQuery.isLoading ? (
         <EmptyState
           icon="Check"
           title={uiText('projects.no.tasks.in.this.project.a1b2d5')}
