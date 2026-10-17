@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { Event as ElectronEvent, WebContents } from 'electron';
@@ -544,6 +544,7 @@ app.whenReady().then(async () => {
     (message, details) => appendMainLog(message, details),
     autoUpdatePreferences.read(),
     (patch) => autoUpdatePreferences.write(patch),
+    !app.isPackaged || existsSync(path.join(process.resourcesPath, 'app-update.yml')),
   );
 
   void setupWorkBrowserBridge();

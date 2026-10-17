@@ -78,3 +78,9 @@ it('recognizes a packaged desktop with automatic checks disabled and reports man
     controller.stop();
   }
 });
+
+it('keeps local directory builds without release metadata from checking a missing feed', async () => {
+  const controller = startAutoUpdates(true, undefined, undefined, undefined, undefined, false);
+  expect(controller.getState()).toEqual({ status: 'unavailable', disabledReason: 'environment' });
+  await expect(controller.checkForUpdates()).resolves.toBe(false);
+});

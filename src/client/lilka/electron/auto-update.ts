@@ -34,6 +34,7 @@ export function startAutoUpdates(
     ...patch,
     installOnlyOnExplicitRestart: true,
   }),
+  updateMetadataAvailable = true,
 ): AutoUpdateController {
   let state: AutoUpdateState = { status: 'unavailable' };
   let preferences = initialPreferences;
@@ -42,8 +43,8 @@ export function startAutoUpdates(
     onState(next);
   };
 
-  if (!isPackaged || process.env.LILKA_DISABLE_AUTO_UPDATE === '1') {
-    state = { status: 'unavailable', disabledReason: process.env.LILKA_DISABLE_AUTO_UPDATE === '1' ? 'environment' : 'development' };
+  if (!isPackaged || !updateMetadataAvailable || process.env.LILKA_DISABLE_AUTO_UPDATE === '1') {
+    state = { status: 'unavailable', disabledReason: !updateMetadataAvailable || process.env.LILKA_DISABLE_AUTO_UPDATE === '1' ? 'environment' : 'development' };
     return {
       getState: () => state,
       restartToUpdate: () => false,
