@@ -1,6 +1,12 @@
 import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
+  'account.desktop.google.continue': 'Continue with Google in your browser',
+  'account.desktop.google.waiting': 'Waiting for browser sign-in',
+  'account.desktop.google.help': 'Complete sign-in in your system browser, then return to Lilka. This request expires in five minutes.',
+  'account.desktop.google.expired': 'The sign-in request expired. Start again to create a new request.',
+  'account.desktop.google.failed': 'Could not finish Google sign-in. Check your connection and try again.',
+  'account.desktop.google.reopen': 'Reopen sign-in in browser',
   'remote.secrets.personalProject': 'My cloud secrets in this project',
   'remote.secrets.received': 'Shared with me',
   'remote.admin.session.control': 'Remote session connection',

@@ -2,7 +2,7 @@ import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 
-export const CLOUD_RUN_QUEUE_NAME = 'lilka:cloud-runs';
+export const CLOUD_RUN_QUEUE_NAME = 'lilka-cloud-runs';
 
 export type CloudRunEnqueuePayload = {
   runId: string;
@@ -26,7 +26,9 @@ export class CloudRunBullmqProducer implements OnModuleDestroy {
     if (!this.queue) {
       const redisUrl = process.env.REDIS_URL!.trim();
       this.connection = new IORedis(redisUrl, { maxRetriesPerRequest: null });
-      this.queue = new Queue(CLOUD_RUN_QUEUE_NAME, { connection: this.connection });
+      this.queue = new Queue(CLOUD_RUN_QUEUE_NAME, {
+        connection: this.connection,
+      });
     }
     return this.queue;
   }

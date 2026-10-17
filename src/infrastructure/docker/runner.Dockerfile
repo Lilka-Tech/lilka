@@ -6,8 +6,17 @@ WORKDIR /app
 COPY package.json bun.lock tsconfig.json ./
 RUN bun install --frozen-lockfile --production
 COPY src ./src
-RUN bun build --target=bun --outdir=./dist \
+RUN bun build --target=bun --define 'process.env.NODE_ENV=globalThis.process.env.NODE_ENV' --outdir=./dist \
     --external sqlite3 \
+    --external pino \
+    --external thread-stream \
+    --external pino-pretty \
+    --external bullmq \
+    --external ioredis \
+    --external app-root-path \
+    --external msgpackr \
+    --external msgpackr-extract \
+    --external bindings \
     --external @nestjs/websockets \
     --external @nestjs/microservices \
     --external @fastify/view \
@@ -21,4 +30,4 @@ COPY --from=build --chown=lilka:lilka /app/node_modules ./node_modules
 USER lilka
 ENV RUNNER_PORT=3002 NODE_ENV=PRD CLOUD_MULTI_TENANT_EXECUTION_ENABLED=false
 EXPOSE 3002
-CMD ["bun", "run", "dist/main.js"]
+CMD ["bun", "--no-install", "dist/main.js"]

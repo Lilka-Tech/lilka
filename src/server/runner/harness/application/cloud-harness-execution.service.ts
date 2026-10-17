@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { RunnerExecutionPort, type RunnerExecutionResult } from '@/server/runner/domain/runner-execution.port';
+import { assertTrustedRunnerJob } from '@/server/runner/domain/runner-trust-policy';
 import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
 import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
 import { CloudHarnessSessionRepository } from '../domain/repositories/cloud-harness-session.repository';
@@ -26,6 +27,7 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
   }
 
   async execute(job: CloudJobEnvelope, signal: AbortSignal): Promise<RunnerExecutionResult> {
+    assertTrustedRunnerJob(job);
     if (signal.aborted) throw new Error('Execution aborted');
     const startedAt = Date.now();
     const context = await this.contextLoader.load(job);
@@ -38,7 +40,10 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
       if (!snapshot) throw new Error('Cloud harness snapshot is unavailable');
 
       const bundleTools = workspaceRef
-        ? await this.contextLoader.buildTools(workspaceRef, { manifest: context.manifest, secrets: context.secrets })
+        ? await this.contextLoader.buildTools(workspaceRef, {
+            manifest: context.manifest,
+            secrets: context.secrets,
+          })
         : context.tools;
       const session = await this.sessions.bootstrap({
         runId: job.runId,
@@ -90,11 +95,20 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
       await this.sessions.updateStatus(session.id, 'completed');
       const usage = this.accumulateUsage(result.trace, startedAt);
       const bytes = new TextEncoder().encode(
-        JSON.stringify({ output: result.output, trace: result.trace, taskOutcome: result.taskOutcome, bypasses: result.bypasses }),
+        JSON.stringify({
+          output: result.output,
+          trace: result.trace,
+          taskOutcome: result.taskOutcome,
+          bypasses: result.bypasses,
+        }),
       );
       return {
         status: 'succeeded',
-        outcome: { output: result.output, taskOutcome: result.taskOutcome, bypasses: result.bypasses },
+        outcome: {
+          output: result.output,
+          taskOutcome: result.taskOutcome,
+          bypasses: result.bypasses,
+        },
         usage,
         artifacts: [{ name: 'result.json', mimeType: 'application/json', bytes }],
       };

@@ -1,9 +1,10 @@
 import { GoogleLogin } from '@react-oauth/google';
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
+import { DesktopSignInError } from './desktop-google-sign-in';
 
 const dividerStyle: CSSProperties = {
   display: 'flex',
@@ -40,8 +41,58 @@ export function GoogleSignInButton({
   onError: () => void;
   width?: number | string;
 }) {
-  const { isAuthEnabled } = useAuth();
-  if (!isAuthEnabled) return null;
+  const auth = useAuth();
+  const [desktopError, setDesktopError] = useState<string | null>(null);
+  if (!auth.isAuthEnabled) return null;
+  if (window.electronAPI?.isElectron) {
+    return (
+      <div style={{ display: 'grid', gap: 10, minWidth: 0 }}>
+        <Button
+          disabled={auth.desktopSignInPending}
+          onClick={() => {
+            setDesktopError(null);
+            void auth.startDesktopGoogleLogin().catch((error: unknown) => {
+              setDesktopError(
+                error instanceof DesktopSignInError && error.reason === 'expired'
+                  ? uiText('account.desktop.google.expired')
+                  : uiText('account.desktop.google.failed'),
+              );
+              onError();
+            });
+          }}
+        >
+          {auth.desktopSignInPending ? uiText('account.desktop.google.waiting') : uiText('account.desktop.google.continue')}
+        </Button>
+        {auth.desktopSignInPending ? (
+          <>
+            <p role="status" style={{ margin: 0, lineHeight: 1.5 }}>
+              {uiText('account.desktop.google.help')}
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {auth.desktopSignInUrl ? (
+                <Button
+                  onClick={() => {
+                    const url = auth.desktopSignInUrl;
+                    const open = window.electronAPI?.openExternal;
+                    if (url && open)
+                      void open(url)
+                        .then((result) => {
+                          if (!result.success) setDesktopError(uiText('account.desktop.google.failed'));
+                        })
+                        .catch(() => setDesktopError(uiText('account.desktop.google.failed')));
+                  }}
+                >
+                  {uiText('account.desktop.google.reopen')}
+                </Button>
+              ) : null}
+              <Button onClick={auth.cancelDesktopGoogleLogin}>{uiText('remote.secrets.cancel')}</Button>
+            </div>
+          </>
+        ) : null}
+        {desktopError ? <p role="alert">{desktopError}</p> : null}
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', justifyContent: 'stretch', width: '100%' }}>
@@ -120,8 +171,16 @@ export function MockSignInFields({
 
 /** Renders fields as separate labeled rows (login page). */
 export function MockSignInFormFields({ values, onChange }: { values: MockSignInValues; onChange: (patch: Partial<MockSignInValues>) => void }) {
-  const fieldStyle: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6 };
-  const labelStyle: CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' };
+  const fieldStyle: CSSProperties = {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 6,
+  };
+  const labelStyle: CSSProperties = {
+    fontSize: 12,
+    fontWeight: 600,
+    color: 'var(--lk-fg-2)',
+  };
 
   return (
     <>
@@ -194,7 +253,16 @@ export function AccountSignInSection({
     <div style={{ display: 'grid', gap: 12, width: '100%', minWidth: 0 }}>
       {isAuthEnabled ? (
         <>
-          <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--lk-fg-2)' }}>{uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}</p>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 12.5,
+              lineHeight: 1.5,
+              color: 'var(--lk-fg-2)',
+            }}
+          >
+            {uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}
+          </p>
           <GoogleSignInButton
             width="100%"
             onSuccess={async (credential) => {
@@ -207,7 +275,16 @@ export function AccountSignInSection({
       ) : (
         <>
           <strong style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.sign.in.local.mock.2124e4')}</strong>
-          <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('account.local.mock.authentication.configure.vite.google.client.id.for.97a907')}</p>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 11.5,
+              lineHeight: 1.5,
+              color: 'var(--lk-fg-3)',
+            }}
+          >
+            {uiText('account.local.mock.authentication.configure.vite.google.client.id.for.97a907')}
+          </p>
           <MockSignInFields values={mockValues} onChange={onMockChange} stack />
           <div>
             {footer ?? (
@@ -219,7 +296,14 @@ export function AccountSignInSection({
         </>
       )}
       {error ? (
-        <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--lk-danger, #c53030)' }}>
+        <p
+          role="alert"
+          style={{
+            margin: 0,
+            fontSize: 12,
+            color: 'var(--lk-danger, #c53030)',
+          }}
+        >
           {error}
         </p>
       ) : null}
@@ -264,7 +348,14 @@ export function LoginPageSignInForm({
         </>
       )}
       {error ? (
-        <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--lk-danger, #c53030)' }}>
+        <p
+          role="alert"
+          style={{
+            margin: 0,
+            fontSize: 12,
+            color: 'var(--lk-danger, #c53030)',
+          }}
+        >
           {error}
         </p>
       ) : null}

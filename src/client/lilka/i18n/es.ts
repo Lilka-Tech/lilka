@@ -1,6 +1,12 @@
 import type { Message } from './en';
 
 export const es: Record<string, Message> = {
+  'account.desktop.google.continue': 'Continuar con Google en el navegador',
+  'account.desktop.google.waiting': 'Esperando inicio de sesión en el navegador',
+  'account.desktop.google.help': 'Completa el inicio de sesión en el navegador del sistema y vuelve a Lilka. Esta solicitud vence en cinco minutos.',
+  'account.desktop.google.expired': 'La solicitud de inicio de sesión venció. Vuelve a empezar para crear una nueva solicitud.',
+  'account.desktop.google.failed': 'No se pudo completar el inicio de sesión con Google. Revisa la conexión e inténtalo de nuevo.',
+  'account.desktop.google.reopen': 'Reabrir inicio de sesión en el navegador',
   'remote.secrets.personalProject': 'Mis secretos en la nube en este proyecto',
   'remote.secrets.received': 'Compartidos conmigo',
   'remote.admin.session.control': 'Conexión de sesión remota',

@@ -1,3 +1,4 @@
+import { DesktopSignIn1730000002500 } from './migrations/1730000002500-DesktopSignIn';
 import { InitialApiSchema1730000000000 } from './migrations/1730000000000-InitialApiSchema';
 import { CloudAutomationSchema1730000001000 } from './migrations/1730000001000-CloudAutomationSchema';
 import { CloudExecutionSchema1730000001100 } from './migrations/1730000001100-CloudExecutionSchema';
@@ -32,4 +33,5 @@ export const API_MIGRATIONS = [
   CloudTaskMirror1730000002200,
   CloudHarnessExecutionState1730000002300,
   CloudProjectSharing1730000002400,
+  DesktopSignIn1730000002500,
 ];

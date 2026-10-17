@@ -7,15 +7,33 @@ let profileId = 'internal-a';
 let finishRefreshA: ((value: any) => void) | undefined;
 let refreshCalls: string[] = [];
 let captured: any;
+let desktopSignal: AbortSignal | undefined;
+let finishDesktop: ((value: any) => void) | undefined;
+mock.module('@/client/lilka/features/account/desktop-google-sign-in', () => ({
+  runDesktopGoogleSignIn: (signal: AbortSignal, pending: (url: string) => void) => {
+    desktopSignal = signal;
+    pending('https://api.lilka.invalid/v1/auth/desktop/login/opaque');
+    return new Promise((resolve) => {
+      finishDesktop = resolve;
+    });
+  },
+}));
 let installedGetter: (() => Promise<string | null>) | undefined;
 const response = (suffix: string) => ({
   accessToken: `access-${suffix}`,
   refreshToken: `refresh-${suffix}`,
   expiresIn: 3600,
   refreshExpiresIn: 7200,
-  user: { sub: `subject-${suffix}`, email: `${suffix}@test`, name: suffix, picture: null },
+  user: {
+    sub: `subject-${suffix}`,
+    email: `${suffix}@test`,
+    name: suffix,
+    picture: null,
+  },
 });
-mock.module('@/client/lilka/lib/env', () => ({ env: { VITE_GOOGLE_CLIENT_ID: '' } }));
+mock.module('@/client/lilka/lib/env', () => ({
+  env: { VITE_GOOGLE_CLIENT_ID: '' },
+}));
 mock.module('@/client/lilka/service', () => ({
   setApiTokenGetter: (getter: any) => {
     installedGetter = getter;
@@ -43,7 +61,11 @@ mock.module('@/client/lilka/service', () => ({
     },
   },
   apiTrpcClient: {
-    userRouter: { getMyProfile: { query: async () => ({ id: profileId, displayName: profileId }) } },
+    userRouter: {
+      getMyProfile: {
+        query: async () => ({ id: profileId, displayName: profileId }),
+      },
+    },
     authRouter: {
       refreshSession: {
         mutate: async (input: any) => {
@@ -65,7 +87,11 @@ mock.module('@/client/lilka/service', () => ({
   },
 }));
 function stored(suffix: string, expired = false) {
-  return { ...response(suffix), accessTokenExpiresAt: Date.now() + (expired ? -1000 : 3600000), refreshTokenExpiresAt: Date.now() + 7200000 };
+  return {
+    ...response(suffix),
+    accessTokenExpiresAt: Date.now() + (expired ? -1000 : 3600000),
+    refreshTokenExpiresAt: Date.now() + 7200000,
+  };
 }
 async function setup(expired = false) {
   calls.length = 0;
@@ -127,7 +153,10 @@ it('restores a real API session without Google UI config, binds account before t
     calls.length = 0;
     await act(async () => captured.selectRemoteTenant('tenant-b'));
     await ui.flush();
-    expect(calls[0]).toMatchObject({ kind: 'session', input: { accessToken: null, tenantId: null } });
+    expect(calls[0]).toMatchObject({
+      kind: 'session',
+      input: { accessToken: null, tenantId: null },
+    });
     expect(captured.remoteTenantId).toBe('tenant-b');
     expect(calls.some((call) => call.kind === 'session' && call.input.tenantId === 'tenant-b' && call.input.accessToken === 'access-a')).toBe(true);
     calls.length = 0;
@@ -137,7 +166,10 @@ it('restores a real API session without Google UI config, binds account before t
     expect(captured.isAuthenticated).toBe(false);
     expect(captured.remoteSessionStatus).toBe('disconnected');
     expect(ui.browser.localStorage.getItem('lilka:api-auth-session')).toBeNull();
-    expect(calls[0]).toMatchObject({ kind: 'session', input: { accessToken: null, tenantId: null } });
+    expect(calls[0]).toMatchObject({
+      kind: 'session',
+      input: { accessToken: null, tenantId: null },
+    });
     expect(await installedGetter!()).toBeNull();
   } finally {
     await ui.close();
@@ -149,7 +181,13 @@ it('does not resurrect A or poison refresh B when account changes while A refres
     expect(refreshCalls).toEqual(['refresh-a']);
     profileId = 'internal-b';
     ui.browser.localStorage.setItem('lilka:api-auth-session', JSON.stringify(stored('b', true)));
-    await act(async () => window.dispatchEvent(new ui.browser.StorageEvent('storage', { key: 'lilka:api-auth-session' })));
+    await act(async () =>
+      window.dispatchEvent(
+        new ui.browser.StorageEvent('storage', {
+          key: 'lilka:api-auth-session',
+        }),
+      ),
+    );
     await ui.flush();
     expect(refreshCalls).toContain('refresh-b');
     expect(captured.user.sub).toBe('subject-b');
@@ -174,6 +212,96 @@ it('logout during refresh prevents a late response restoring the session', async
     expect(captured.isAuthenticated).toBe(false);
     expect(ui.browser.localStorage.getItem('lilka:api-auth-session')).toBeNull();
     expect(calls.filter((call) => call.kind === 'session' && call.input.accessToken)).toEqual([]);
+  } finally {
+    await ui.close();
+  }
+});
+
+it('adopts a completed desktop exchange and clears pending state', async () => {
+  const ui = await setup();
+  try {
+    let operation!: Promise<void>;
+    await act(async () => {
+      operation = captured.startDesktopGoogleLogin();
+    });
+    await ui.flush();
+    expect(captured.desktopSignInPending).toBe(true);
+    expect(captured.desktopSignInUrl).toContain('/desktop/login/opaque');
+    expect(captured.user.sub).toBe('subject-a');
+    await act(async () => {
+      finishDesktop!(response('desktop'));
+      await operation;
+    });
+    expect(captured.user.sub).toBe('subject-desktop');
+    expect(captured.desktopSignInPending).toBe(false);
+    expect(captured.desktopSignInUrl).toBe(null);
+    expect(JSON.parse(ui.browser.localStorage.getItem('lilka:api-auth-session')!).accessToken).toBe('access-desktop');
+  } finally {
+    await ui.close();
+  }
+});
+it('logout aborts a pending native exchange and rejects its late session', async () => {
+  const ui = await setup();
+  try {
+    let operation!: Promise<void>;
+    await act(async () => {
+      operation = captured.startDesktopGoogleLogin();
+    });
+    await ui.flush();
+    await act(async () => {
+      await captured.logout();
+    });
+    expect(desktopSignal!.aborted).toBe(true);
+    await act(async () => {
+      finishDesktop!(response('late-desktop'));
+      await operation;
+    });
+    expect(captured.isAuthenticated).toBe(false);
+    expect(captured.user).toBe(null);
+    expect(captured.desktopSignInPending).toBe(false);
+    expect(ui.browser.localStorage.getItem('lilka:api-auth-session')).toBe(null);
+  } finally {
+    await ui.close();
+  }
+});
+it('unmount aborts native exchange and prevents a late storage write', async () => {
+  const ui = await setup();
+  let operation!: Promise<void>;
+  await act(async () => {
+    operation = captured.startDesktopGoogleLogin();
+  });
+  await ui.flush();
+  await ui.close();
+  expect(desktopSignal!.aborted).toBe(true);
+  finishDesktop!(response('unmounted'));
+  await operation;
+  expect(JSON.parse(ui.browser.localStorage.getItem('lilka:api-auth-session')!).accessToken).toBe('access-a');
+});
+
+it('external tenant change cancels native exchange before a late session can be adopted', async () => {
+  const ui = await setup();
+  try {
+    let operation!: Promise<void>;
+    await act(async () => {
+      operation = captured.startDesktopGoogleLogin();
+    });
+    await ui.flush();
+    await act(async () => {
+      ui.browser.localStorage.setItem('lilka:active-tenant-id', 'tenant-external');
+      ui.browser.dispatchEvent(
+        new ui.browser.StorageEvent('storage', {
+          key: 'lilka:active-tenant-id',
+        }),
+      );
+    });
+    expect(desktopSignal!.aborted).toBe(true);
+    await act(async () => {
+      finishDesktop!(response('late-tenant'));
+      await operation;
+    });
+    expect(captured.user.sub).toBe('subject-a');
+    expect(captured.desktopSignInPending).toBe(false);
+    expect(JSON.parse(ui.browser.localStorage.getItem('lilka:api-auth-session')!).accessToken).toBe('access-a');
   } finally {
     await ui.close();
   }

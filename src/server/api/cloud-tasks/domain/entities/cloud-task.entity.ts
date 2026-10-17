@@ -1,9 +1,14 @@
 import { Column, type ColumnOptions, CreateDateColumn, Entity, Index, JoinColumn, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { CloudRunEntity } from '@/server/api/cloud/domain/entities/cloud-execution.entity';
 
-const API_USES_POSTGRES = /^postgres(?:ql)?:\/\//.test(process.env.DATABASE_URL ?? '');
-const TIMESTAMP_COLUMN: ColumnOptions = { type: API_USES_POSTGRES ? 'timestamptz' : 'datetime' };
-const NULLABLE_TIMESTAMP_COLUMN: ColumnOptions = { ...TIMESTAMP_COLUMN, nullable: true };
+const API_USES_POSTGRES = /^postgres(?:ql)?:\/\//.test(process.env.DATABASE_URL ?? process.env.RUNNER_DATABASE_URL ?? '');
+const TIMESTAMP_COLUMN: ColumnOptions = {
+  type: API_USES_POSTGRES ? 'timestamptz' : 'datetime',
+};
+const NULLABLE_TIMESTAMP_COLUMN: ColumnOptions = {
+  ...TIMESTAMP_COLUMN,
+  nullable: true,
+};
 
 export type CloudTaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 

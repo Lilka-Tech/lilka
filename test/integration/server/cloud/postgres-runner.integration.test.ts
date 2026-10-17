@@ -29,8 +29,17 @@ suite('PostgreSQL runner coordination', () => {
     revisionB: randomUUID(),
   };
 
+  const trustKeys = ['RUNNER_TRUSTED_TENANT_IDS', 'RUNNER_TRUSTED_ARTIFACT_DIGESTS', 'CLOUD_MULTI_TENANT_EXECUTION_ENABLED'] as const;
+  const originalTrust = Object.fromEntries(trustKeys.map((key) => [key, process.env[key]]));
   beforeAll(async () => {
-    dataSource = new DataSource({ type: 'postgres', url: databaseUrl, ssl: false });
+    process.env.RUNNER_TRUSTED_TENANT_IDS = `${ids.tenant},${ids.tenantB}`;
+    process.env.RUNNER_TRUSTED_ARTIFACT_DIGESTS = `sha256:${ids.artifact}`;
+    process.env.CLOUD_MULTI_TENANT_EXECUTION_ENABLED = 'false';
+    dataSource = new DataSource({
+      type: 'postgres',
+      url: databaseUrl,
+      ssl: false,
+    });
     await dataSource.initialize();
     await dataSource.query(`INSERT INTO marketplace_user_entity (id, "auth0Id", "displayName", email) VALUES ($1,$2,'Runner Test',$3)`, [
       ids.user,
@@ -85,6 +94,11 @@ suite('PostgreSQL runner coordination', () => {
   });
 
   afterAll(async () => {
+    for (const key of trustKeys) {
+      const value = originalTrust[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
     if (!dataSource?.isInitialized) return;
     await dataSource.query(`DELETE FROM billing_usage_event WHERE "tenantId" IN ($1,$2)`, [ids.tenant, ids.tenantB]);
     await dataSource.query(`DELETE FROM billing_quota_reservation WHERE "tenantId" IN ($1,$2)`, [ids.tenant, ids.tenantB]);
@@ -120,15 +134,20 @@ suite('PostgreSQL runner coordination', () => {
     const [usage] = await dataSource.query(`SELECT metric,quantity FROM billing_usage_event WHERE "runId"=$1`, [ids.run]);
     expect(usage).toMatchObject({ metric: 'compute_ms' });
     expect(Number(usage.quantity)).toBeGreaterThan(0);
+    const [reservation] = await dataSource.query(`SELECT status, \"releasedAt\" FROM billing_quota_reservation WHERE \"idempotencyKey\"=$1`, [
+      `runner-test:${ids.run}`,
+    ]);
+    expect(reservation.status).toBe('released');
+    expect(reservation.releasedAt).toBeTruthy();
     const maintenance = new CloudOperationsService(dataSource, {} as never);
     const reconciled = await maintenance.runMaintenance();
-    expect(reconciled.releasedReservations).toBe(1);
+    expect(reconciled.releasedReservations).toBe(0);
     expect(reconciled.reconciledUsage).toBe(0);
     const audit = await dataSource.query(
       `SELECT action,details FROM cloud_audit_event WHERE "tenantId"=$1 AND action='cloud.reconciliation.corrected' ORDER BY "createdAt"`,
       [ids.tenant],
     );
-    expect(audit.some((row: { details: { kind: string } }) => row.details.kind === 'reservation_released')).toBe(true);
+    expect(audit.some((row: { details: { kind: string } }) => row.details.kind === 'reservation_released')).toBe(false);
     expect(audit.some((row: { details: { kind: string; alert?: boolean } }) => row.details.kind === 'usage_recovered')).toBe(false);
   });
 
@@ -158,8 +177,18 @@ suite('PostgreSQL runner coordination', () => {
     const runA = randomUUID();
     const runB = randomUUID();
     for (const input of [
-      { run: runA, tenant: ids.tenant, deployment: ids.deployment, revision: ids.revision },
-      { run: runB, tenant: ids.tenantB, deployment: ids.deploymentB, revision: ids.revisionB },
+      {
+        run: runA,
+        tenant: ids.tenant,
+        deployment: ids.deployment,
+        revision: ids.revision,
+      },
+      {
+        run: runB,
+        tenant: ids.tenantB,
+        deployment: ids.deploymentB,
+        revision: ids.revisionB,
+      },
     ]) {
       await dataSource.query(
         `INSERT INTO cloud_run (id,"tenantId","deploymentId","deploymentRevisionId","artifactDigest","idempotencyKey",trigger,"inputRef",status)
@@ -208,7 +237,9 @@ suite('PostgreSQL runner coordination', () => {
     ]);
     const previousGrace = process.env.CLOUD_DELETION_GRACE_DAYS;
     process.env.CLOUD_DELETION_GRACE_DAYS = '0';
-    const lifecycle = new CloudDataLifecycleService(dataSource, { delete: async () => undefined } as never);
+    const lifecycle = new CloudDataLifecycleService(dataSource, {
+      delete: async () => undefined,
+    } as never);
     const request = await lifecycle.requestDeletion(tenantId, `user:${userId}`, tenantId);
     expect(request.status).toBe('pending');
     expect(await lifecycle.processDueDeletion()).toBe(true);
@@ -233,7 +264,9 @@ suite('PostgreSQL runner coordination', () => {
 });
 
 function createRunnerRepository(dataSource: DataSource) {
-  const cloudTasks = { syncFromRunStatus: async () => undefined } as CloudTaskProjectionService;
+  const cloudTasks = {
+    syncFromRunStatus: async () => undefined,
+  } as CloudTaskProjectionService;
   const billingRepository = {
     recordUsage: async (input: {
       idempotencyKey: string;

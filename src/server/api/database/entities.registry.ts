@@ -1,3 +1,4 @@
+import { DesktopSignInEntity } from '../auth/domain/entities/desktop-sign-in.entity';
 import { CloudHarnessCheckpointEntity } from '../../runner/harness/domain/entities/cloud-harness-checkpoint.entity';
 import { CloudHarnessSessionEntity } from '../../runner/harness/domain/entities/cloud-harness-session.entity';
 import { AgencyCatalogEntryEntity } from '../agency-catalog/domain/entities/agency-catalog-entry.entity';
@@ -42,6 +43,7 @@ import { TenantMemberEntity } from '../tenancy/domain/entities/tenant-member.ent
 import { UserEntity } from '../users/domain/entities/user.entity';
 
 export const API_ENTITIES = [
+  DesktopSignInEntity,
   AgencyCatalogEntryEntity,
   MarketplaceAppearanceIconEntity,
   MarketplaceAppearanceThemeEntity,

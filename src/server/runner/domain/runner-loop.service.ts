@@ -4,6 +4,7 @@ import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
 import { RunnerArtifactPublisher } from './runner-artifact.publisher';
 import { RunnerExecutionPort } from './runner-execution.port';
 import { RunnerJobRepository } from './runner-job.repository';
+import { runnerTrustScope } from './runner-trust-policy';
 
 @Injectable()
 export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -24,7 +25,7 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
 
   onApplicationBootstrap(): void {
     if (!this.isExecutionEnabled()) {
-      this.logger.warn('REDIS_URL is not set; runner execution loop is idle');
+      this.logger.warn('Runner requires REDIS_URL and explicit trusted tenant/artifact allowlists; execution loop is idle');
       return;
     }
     this.loopPromise = this.runLoop();
@@ -63,10 +64,27 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
         this.processing = true;
         await this.jobs.transition(claimed.job.runId, claimed.attemptId, this.runnerId, 'provisioning');
         await this.jobs.transition(claimed.job.runId, claimed.attemptId, this.runnerId, 'running');
-        const heartbeat = setInterval(() => void this.jobs.heartbeat(claimed.attemptId, this.runnerId, this.leaseMs), Math.max(1_000, this.leaseMs / 3));
         const executionController = new AbortController();
+        let checkingHeartbeat = false;
+        const heartbeat = setInterval(
+          async () => {
+            if (checkingHeartbeat || executionController.signal.aborted) return;
+            checkingHeartbeat = true;
+            try {
+              if (!(await this.jobs.heartbeat(claimed.attemptId, this.runnerId, this.leaseMs))) executionController.abort('lease_lost');
+            } catch {
+              this.logger.warn('Runner heartbeat failed; aborting execution');
+              executionController.abort('heartbeat_failed');
+            } finally {
+              checkingHeartbeat = false;
+            }
+          },
+          Math.max(1_000, this.leaseMs / 3),
+        );
         const abortOnShutdown = () => executionController.abort('shutdown');
-        this.controller.signal.addEventListener('abort', abortOnShutdown, { once: true });
+        this.controller.signal.addEventListener('abort', abortOnShutdown, {
+          once: true,
+        });
         const remainingMs = Math.min(claimed.job.limits.durationMs, new Date(claimed.job.limits.deadline).getTime() - Date.now());
         const deadline = setTimeout(() => executionController.abort('deadline'), Math.max(0, remainingMs));
         let checkingCancellation = false;
@@ -76,6 +94,9 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
             checkingCancellation = true;
             try {
               if (await this.jobs.isCancellationRequested(claimed.job.runId)) executionController.abort('cancel_requested');
+            } catch {
+              this.logger.warn('Runner cancellation check failed; aborting execution');
+              executionController.abort('cancellation_check_failed');
             } finally {
               checkingCancellation = false;
             }
@@ -122,13 +143,20 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
   }
 
   private isExecutionEnabled(): boolean {
-    return Boolean(process.env.REDIS_URL?.trim());
+    const trust = runnerTrustScope();
+    return (
+      Boolean(process.env.REDIS_URL?.trim()) &&
+      trust.tenantIds.length > 0 &&
+      trust.artifactDigests.length > 0 &&
+      process.env.CLOUD_MULTI_TENANT_EXECUTION_ENABLED !== 'true'
+    );
   }
 
   private wait(): Promise<void> {
     return new Promise((resolve) => {
       const finish = () => {
         clearTimeout(timeout);
+        this.controller.signal.removeEventListener('abort', finish);
         this.wakeResolve = undefined;
         resolve();
       };

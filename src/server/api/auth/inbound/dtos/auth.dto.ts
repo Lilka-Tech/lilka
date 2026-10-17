@@ -33,3 +33,16 @@ export const AuthSessionResponseSchema = z.object({
 export const SignOutResponseSchema = z.object({
   success: z.literal(true),
 });
+
+export {
+  StartDesktopSignInSchema,
+  ExchangeDesktopSignInSchema,
+} from '../../domain/dtos/desktop-sign-in.input';
+export const StartDesktopSignInResponseSchema = z.object({
+  requestId: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+export const ExchangeDesktopSignInResponseSchema = z.union([
+  z.object({ ready: z.literal(false) }),
+  z.object({ ready: z.literal(true), session: AuthSessionResponseSchema }),
+]);

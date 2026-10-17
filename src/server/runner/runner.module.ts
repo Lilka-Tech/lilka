@@ -1,7 +1,13 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { BillingModule } from '@/server/api/billing/billing.module';
+import { BillingCustomerEntity } from '@/server/api/billing/domain/entities/billing-customer.entity';
+import { BillingPlanEntity } from '@/server/api/billing/domain/entities/billing-plan.entity';
+import { UsageEventEntity } from '@/server/api/billing/domain/entities/usage-event.entity';
+import { BillingRepository } from '@/server/api/billing/domain/repositories/billing.repository';
+import { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
+import { TypeOrmBillingRepository } from '@/server/api/billing/outbound/adapters/typeorm-billing.repository';
+import { CloudUsageLedgerContract } from '@/server/api/cloud/domain/contracts/cloud-usage-ledger.contract';
 import {
   CloudArtifactEntity,
   CloudDeploymentEntity,
@@ -18,6 +24,7 @@ import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-p
 import { createConfiguredSecretVault } from '@/server/api/cloud/domain/services/secret-vault.factory';
 import { SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
 import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
+import { CloudUsageLedgerAdapter } from '@/server/api/cloud/outbound/cloud-usage-ledger.adapter';
 import { LocalCloudArtifactStore } from '@/server/api/cloud/outbound/local-cloud-artifact.store';
 import { CloudTaskCommentEntity, CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-task.entity';
 import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
@@ -47,6 +54,9 @@ import { TypeOrmRunnerJobRepository } from './outbound/typeorm-runner-job.reposi
 import { createRunnerDatabaseOptions } from './runner-database.config';
 
 const RUNNER_ENTITIES = [
+  BillingCustomerEntity,
+  BillingPlanEntity,
+  UsageEventEntity,
   CloudArtifactEntity,
   CloudDeploymentEntity,
   CloudDeploymentRevisionEntity,
@@ -64,7 +74,7 @@ const RUNNER_ENTITIES = [
 ];
 
 @Module({
-  imports: [BillingModule, TypeOrmModule.forRoot(createRunnerDatabaseOptions()), TypeOrmModule.forFeature(RUNNER_ENTITIES)],
+  imports: [TypeOrmModule.forRoot(createRunnerDatabaseOptions()), TypeOrmModule.forFeature(RUNNER_ENTITIES)],
   controllers: [RunnerHealthController],
   providers: [
     RunnerLoopService,
@@ -90,7 +100,10 @@ const RUNNER_ENTITIES = [
       },
     },
     CloudTaskProjectionService,
+    UsageLedgerService,
+    { provide: BillingRepository, useClass: TypeOrmBillingRepository },
     CloudRunBillingService,
+    { provide: CloudUsageLedgerContract, useClass: CloudUsageLedgerAdapter },
     CloudHarnessBundleToolRegistry,
     CloudHarnessContextLoader,
     CloudHarnessMcpRegistry,
@@ -98,8 +111,14 @@ const RUNNER_ENTITIES = [
     CloudHarnessMcpToolAdapterRegistry,
     CloudHarnessProgressPublisher,
     CloudHarnessTraversalService,
-    { provide: CloudHarnessSessionRepository, useClass: TypeOrmCloudHarnessSessionRepository },
-    { provide: CloudHarnessCheckpointRepository, useClass: TypeOrmCloudHarnessCheckpointRepository },
+    {
+      provide: CloudHarnessSessionRepository,
+      useClass: TypeOrmCloudHarnessSessionRepository,
+    },
+    {
+      provide: CloudHarnessCheckpointRepository,
+      useClass: TypeOrmCloudHarnessCheckpointRepository,
+    },
     {
       provide: RunnerJobRepository,
       useClass: TypeOrmRunnerJobRepository,

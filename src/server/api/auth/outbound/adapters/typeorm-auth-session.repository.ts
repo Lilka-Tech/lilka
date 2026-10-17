@@ -34,6 +34,12 @@ export class TypeOrmAuthSessionRepository extends AuthSessionRepository {
     });
   }
 
+  async consumeActiveByTokenHash(tokenHash: string, now = new Date()): Promise<AuthSessionEntity | null> {
+    const result = await this.repo.update({ tokenHash, revokedAt: IsNull(), expiresAt: MoreThan(now) }, { revokedAt: now });
+    if (result.affected !== 1) return null;
+    return this.repo.findOne({ where: { tokenHash }, relations: { user: true } });
+  }
+
   async revokeSession(id: string, revokedAt: Date): Promise<void> {
     await this.repo.update({ id }, { revokedAt });
   }

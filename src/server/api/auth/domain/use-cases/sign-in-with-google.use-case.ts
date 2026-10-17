@@ -7,6 +7,7 @@ import { AuthSessionRepository } from '../repositories/auth-session.repository';
 import { ApiAccessTokenService } from '../services/api-access-token.service';
 import {
   GoogleIdTokenVerifierService,
+  type VerifiedGoogleIdentity,
   generateRefreshToken,
   getAccessTokenTtlSeconds,
   getRefreshTokenTtlMs,
@@ -28,6 +29,11 @@ export class SignInWithGoogleUseCase {
   async execute(idToken: string): Promise<AuthSessionResult> {
     this.logger.info('Signing in with Google ID token');
     const identity = await this.googleVerifier.verify(idToken);
+    return this.executeVerifiedIdentity(identity);
+  }
+
+  /** Internal handoff only: callers must obtain identity from Google verification. */
+  async executeVerifiedIdentity(identity: VerifiedGoogleIdentity): Promise<AuthSessionResult> {
     const user = await this.getOrCreateUser.execute(identity.externalIdentity, identity.displayName, identity.email, identity.avatarUrl);
     await this.tenants?.ensurePersonal(user.id, user.displayName);
 

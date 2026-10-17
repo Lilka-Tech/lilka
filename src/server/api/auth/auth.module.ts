@@ -1,3 +1,6 @@
+import { DesktopSignInEntity } from './domain/entities/desktop-sign-in.entity';
+import { DesktopSignInService } from './domain/services/desktop-sign-in.service';
+import { DesktopSignInController } from './inbound/controllers/desktop-sign-in.controller';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TenancyModule } from '../tenancy/tenancy.module';
@@ -13,8 +16,10 @@ import { AuthRouter } from './inbound/routers/auth.router';
 import { TypeOrmAuthSessionRepository } from './outbound/adapters/typeorm-auth-session.repository';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AuthSessionEntity]), UserAccountsModule, TenancyModule],
+  imports: [TypeOrmModule.forFeature([AuthSessionEntity, DesktopSignInEntity]), UserAccountsModule, TenancyModule],
+  controllers: [DesktopSignInController],
   providers: [
+    DesktopSignInService,
     AuthRouter,
     GoogleIdTokenVerifierService,
     ApiAccessTokenService,

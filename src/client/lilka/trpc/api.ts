@@ -15,7 +15,8 @@ const t = initTRPC.create();
 const publicProcedure = t.procedure;
 import { AgencyCatalogEntryIdInputSchema, AgencyCatalogEntryOutputSchema, BrowseAgencyCatalogInputSchema, BrowseAgencyCatalogOutputSchema, PublishAgencyInputSchema } from "../../../server/api/agency-catalog/inbound/routers/../dtos/agency-catalog.dto";
 import { AppearanceCatalogListingOutputSchema, AppearanceIconPayloadSchema, AppearanceIconResponseSchema, AppearanceThemePayloadSchema, AppearanceThemeResponseSchema, BrowseAppearanceInputSchema } from "../../../server/api/appearance/inbound/routers/../dtos/appearance.dto";
-import { AuthSessionResponseSchema, RefreshAuthSessionInputSchema, SignInWithGoogleInputSchema, SignOutInputSchema, SignOutResponseSchema } from "../../../server/api/auth/inbound/routers/../dtos/auth.dto";
+import { ExchangeDesktopSignInSchema, StartDesktopSignInSchema } from "../../../server/api/auth/inbound/routers/../../domain/dtos/desktop-sign-in.input";
+import { AuthSessionResponseSchema, ExchangeDesktopSignInResponseSchema, RefreshAuthSessionInputSchema, SignInWithGoogleInputSchema, SignOutInputSchema, SignOutResponseSchema, StartDesktopSignInResponseSchema } from "../../../server/api/auth/inbound/routers/../dtos/auth.dto";
 import { CheckoutInputSchema, EntitlementOutputSchema, PortalInputSchema, QuotaStatusOutputSchema, ReplayBillingEventInputSchema, StripeWebhookInputSchema, StripeWebhookOutputSchema, SuccessOutputSchema, UrlOutputSchema, UsageInputSchema, UsageOutputSchema } from "../../../server/api/billing/inbound/routers/../dtos/billing.dto";
 import { DeleteProjectFilesInputSchema, DeleteProjectFilesOutputSchema, PublishProjectFilesInputSchema, PublishProjectFilesOutputSchema, PullProjectFilesInputSchema, PullProjectFilesOutputSchema, PushProjectFileInputSchema, PushProjectFileOutputSchema } from "../../../server/api/cloud/inbound/dtos/cloud-project-files.dto";
 import { CloudTaskCommentListResponseSchema, CloudTaskListResponseSchema, CloudTaskLiveEventSchema, QueryCloudTaskCommentsInput, QueryCloudTasksByAgencyInput, SubscriptionAgencyCloudTasksInput } from "../../../server/api/cloud-tasks/inbound/routers/../dtos/cloud-task.dto";
@@ -67,6 +68,14 @@ const appRouter = t.router({
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   authRouter: t.router({
+    startDesktopSignIn: publicProcedure
+      .input(StartDesktopSignInSchema)
+      .output(StartDesktopSignInResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    exchangeDesktopSignIn: publicProcedure
+      .input(ExchangeDesktopSignInSchema)
+      .output(ExchangeDesktopSignInResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     signInWithGoogle: publicProcedure
       .input(SignInWithGoogleInputSchema)
       .output(AuthSessionResponseSchema)

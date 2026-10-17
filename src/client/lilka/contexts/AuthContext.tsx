@@ -8,6 +8,7 @@ import {
   readStoredApiAuthSession,
   saveApiAuthSession,
 } from '../features/account/api-auth-session';
+import { type DesktopSignInSession, runDesktopGoogleSignIn } from '../features/account/desktop-google-sign-in';
 import { nextRemoteSessionRevision, readActiveRemoteTenant, syncDesktopRemoteSession } from '../features/account/desktop-remote-session';
 import { env } from '../lib/env';
 import { apiTrpcClient, setApiTokenGetter, trpcClient } from '../service';
@@ -21,6 +22,10 @@ interface AuthContextValue {
   login: () => Promise<void>;
   logout: () => Promise<void>;
   completeGoogleLogin: (credential: string) => Promise<void>;
+  startDesktopGoogleLogin: () => Promise<void>;
+  cancelDesktopGoogleLogin: () => void;
+  desktopSignInPending: boolean;
+  desktopSignInUrl: string | null;
   mockLogin: (input: { email: string; name: string }) => void;
   mockSocialLogin: (provider: Exclude<MockAuthProvider, 'email'>) => void;
   getAccessToken: () => Promise<string | null>;
@@ -85,6 +90,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [remoteSessionStatus, setRemoteSessionStatus] = useState<AuthContextValue['remoteSessionStatus']>('disconnected');
   const [remoteTenantId, setRemoteTenantId] = useState(readActiveRemoteTenant);
   const [remoteSyncNonce, setRemoteSyncNonce] = useState(0);
+  const desktopSignInAbortRef = useRef<AbortController | null>(null);
+  const [desktopSignInPending, setDesktopSignInPending] = useState(false);
+  const [desktopSignInUrl, setDesktopSignInUrl] = useState<string | null>(null);
+  const cancelDesktopGoogleLogin = useCallback(() => {
+    const pending = desktopSignInAbortRef.current;
+    if (!pending) return;
+    pending.abort();
+    desktopSignInAbortRef.current = null;
+    authGenerationRef.current += 1;
+    refreshPromiseRef.current = null;
+    setDesktopSignInPending(false);
+    setDesktopSignInUrl(null);
+  }, []);
+  useEffect(() => () => cancelDesktopGoogleLogin(), [cancelDesktopGoogleLogin]);
   const retryRemoteSession = useCallback(() => setRemoteSyncNonce((value) => value + 1), []);
   const clearRemoteSession = useCallback(async () => {
     remoteGenerationRef.current += 1;
@@ -93,6 +112,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
   const selectRemoteTenant = useCallback(
     async (tenantId: string | null) => {
+      cancelDesktopGoogleLogin();
       await clearRemoteSession();
       if (tenantId) localStorage.setItem('lilka:active-tenant-id', tenantId);
       else localStorage.removeItem('lilka:active-tenant-id');
@@ -100,7 +120,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       window.dispatchEvent(new window.Event('lilka:remote-tenant-changed'));
       retryRemoteSession();
     },
-    [clearRemoteSession, retryRemoteSession],
+    [cancelDesktopGoogleLogin, clearRemoteSession, retryRemoteSession],
   );
 
   const isAuthEnabled = Boolean(GOOGLE_CLIENT_ID);
@@ -129,6 +149,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const applyMockUser = useCallback(
     (next: MockUser) => {
+      cancelDesktopGoogleLogin();
       authGenerationRef.current += 1;
       refreshPromiseRef.current = null;
       void clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
@@ -138,7 +159,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setUser(next);
       setIsAuthenticated(true);
     },
-    [clearRemoteSession],
+    [cancelDesktopGoogleLogin, clearRemoteSession],
   );
 
   const refreshAccessToken = useCallback(async (): Promise<string | null> => {
@@ -187,20 +208,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return refreshPromiseRef.current;
   }, [clearRemoteSession, retryRemoteSession]);
 
-  const completeGoogleLogin = useCallback(
-    async (credential: string) => {
-      const authGeneration = ++authGenerationRef.current;
-      refreshPromiseRef.current = null;
-      await clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
-      const session = await apiTrpcClient.authRouter.signInWithGoogle.mutate({ idToken: credential });
-      if (authGeneration !== authGenerationRef.current) return;
-      const nextSession = buildApiAuthSession({
-        accessToken: session.accessToken,
-        refreshToken: session.refreshToken,
-        expiresIn: session.expiresIn,
-        refreshExpiresIn: session.refreshExpiresIn,
-        user: session.user,
-      });
+  const adoptApiSession = useCallback(
+    (session: DesktopSignInSession) => {
+      const nextSession = buildApiAuthSession(session);
       saveMockUser(null);
       sessionRef.current = nextSession;
       saveApiAuthSession(nextSession);
@@ -208,13 +218,58 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setIsAuthenticated(true);
       retryRemoteSession();
     },
-    [clearRemoteSession, retryRemoteSession],
+    [retryRemoteSession],
   );
+
+  const completeGoogleLogin = useCallback(
+    async (credential: string) => {
+      cancelDesktopGoogleLogin();
+      const authGeneration = ++authGenerationRef.current;
+      refreshPromiseRef.current = null;
+      await clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
+      const session = await apiTrpcClient.authRouter.signInWithGoogle.mutate({
+        idToken: credential,
+      });
+      if (authGeneration !== authGenerationRef.current) return;
+      adoptApiSession(session);
+    },
+    [adoptApiSession, cancelDesktopGoogleLogin, clearRemoteSession],
+  );
+
+  const startDesktopGoogleLogin = useCallback(async () => {
+    cancelDesktopGoogleLogin();
+    const controller = new AbortController();
+    desktopSignInAbortRef.current = controller;
+    const authGeneration = ++authGenerationRef.current;
+    refreshPromiseRef.current = null;
+    setDesktopSignInPending(true);
+    setDesktopSignInUrl(null);
+    try {
+      await clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
+      const session = await runDesktopGoogleSignIn(controller.signal, (url) => {
+        if (!controller.signal.aborted && authGeneration === authGenerationRef.current) setDesktopSignInUrl(url);
+      });
+      if (controller.signal.aborted || authGeneration !== authGenerationRef.current) return;
+      adoptApiSession(session);
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+    } finally {
+      if (desktopSignInAbortRef.current === controller) {
+        desktopSignInAbortRef.current = null;
+        setDesktopSignInPending(false);
+        setDesktopSignInUrl(null);
+      }
+    }
+  }, [adoptApiSession, cancelDesktopGoogleLogin, clearRemoteSession]);
 
   const mockLogin = useCallback(
     (input: { email: string; name: string }) => {
       if (!isMockAuth) return;
-      applyMockUser({ email: input.email, name: input.name, provider: 'email' });
+      applyMockUser({
+        email: input.email,
+        name: input.name,
+        provider: 'email',
+      });
     },
     [applyMockUser, isMockAuth],
   );
@@ -232,6 +287,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const logout = useCallback(async () => {
+    cancelDesktopGoogleLogin();
     authGenerationRef.current += 1;
     const refreshToken = sessionRef.current?.refreshToken ?? readStoredApiAuthSession()?.refreshToken;
     sessionRef.current = null;
@@ -260,7 +316,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     setUser(null);
     setIsAuthenticated(false);
-  }, [clearRemoteSession, isMockAuth]);
+  }, [cancelDesktopGoogleLogin, clearRemoteSession, isMockAuth]);
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
     if (isMockAuth) return null;
@@ -291,7 +347,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       await syncDesktopRemoteSession(null, null);
       if (!current()) return;
       if (!isAuthenticated || isMockAuth) {
-        await trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: null, clientRevision: nextRemoteSessionRevision() });
+        await trpcClient.userSettingsRouter.syncActiveAccount.mutate({
+          userId: null,
+          clientRevision: nextRemoteSessionRevision(),
+        });
         if (current()) setRemoteSessionStatus('disconnected');
         return;
       }
@@ -328,6 +387,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const checkTenant = () => {
       const next = readActiveRemoteTenant();
       if (next !== remoteTenantId) {
+        cancelDesktopGoogleLogin();
         void clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
         setRemoteTenantId(next);
       }
@@ -335,6 +395,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const checkStorage = (event: StorageEvent) => {
       checkTenant();
       if (event.key === 'lilka:api-auth-session') {
+        cancelDesktopGoogleLogin();
         authGenerationRef.current += 1;
         refreshPromiseRef.current = null;
         void clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
@@ -353,7 +414,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       window.removeEventListener('lilka:remote-tenant-changed', checkTenant);
       window.clearInterval(interval);
     };
-  }, [clearRemoteSession, retryRemoteSession, remoteTenantId]);
+  }, [cancelDesktopGoogleLogin, clearRemoteSession, retryRemoteSession, remoteTenantId]);
 
   useEffect(() => {
     if (!isAuthenticated || isMockAuth) return;
@@ -519,6 +580,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       login,
       logout,
       completeGoogleLogin,
+      startDesktopGoogleLogin,
+      cancelDesktopGoogleLogin,
+      desktopSignInPending,
+      desktopSignInUrl,
       mockLogin,
       mockSocialLogin,
       getAccessToken,
@@ -536,6 +601,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       login,
       logout,
       completeGoogleLogin,
+      startDesktopGoogleLogin,
+      cancelDesktopGoogleLogin,
+      desktopSignInPending,
+      desktopSignInUrl,
       mockLogin,
       mockSocialLogin,
       getAccessToken,

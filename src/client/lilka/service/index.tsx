@@ -1,25 +1,32 @@
-import type { AppRouter as ApiRouter } from '@/client/lilka/trpc/api';
-import type { AppRouter } from '@/client/lilka/trpc/server';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { createQueryClient } from './query-client';
-import { createTRPCClient, httpLink, httpSubscriptionLink, splitLink } from '@trpc/client';
-import type { TRPCClient, TRPCLink } from '@trpc/client';
-import { createTRPCReact } from '@trpc/react-query';
-import type React from 'react';
-import { createContext, useState } from 'react';
-import { config } from '../config';
+import type { AppRouter as ApiRouter } from "@/client/lilka/trpc/api";
+import type { AppRouter } from "@/client/lilka/trpc/server";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "./query-client";
+import {
+	createTRPCClient,
+	httpLink,
+	httpSubscriptionLink,
+	splitLink,
+} from "@trpc/client";
+import type { TRPCClient, TRPCLink } from "@trpc/client";
+import { createTRPCReact } from "@trpc/react-query";
+import type React from "react";
+import { createContext, useState } from "react";
+import { config } from "../config";
 
 // --- Token getter for API auth (set by AuthProvider) ---
 let _getAccessToken: (() => Promise<string | null>) | null = null;
 
 const PUBLIC_API_AUTH_OPERATIONS = new Set([
-  'authRouter.signInWithGoogle',
-  'authRouter.refreshSession',
-  'authRouter.signOut',
+	"authRouter.signInWithGoogle",
+	"authRouter.refreshSession",
+	"authRouter.signOut",
+	"authRouter.startDesktopSignIn",
+	"authRouter.exchangeDesktopSignIn",
 ]);
 
 export function setApiTokenGetter(getter: () => Promise<string | null>) {
-  _getAccessToken = getter;
+	_getAccessToken = getter;
 }
 
 // --- Local tRPC (lilka server, port 3000) ---
@@ -31,73 +38,90 @@ export const trpc: ReturnType<typeof createTRPCReact<AppRouter>> = localTrpc;
 const LocalTrpcProvider = localTrpc.Provider;
 
 const createLocalLinks = (): TRPCLink<AppRouter>[] => [
-  splitLink({
-    condition: (op) => op.type === 'subscription',
-    true: httpSubscriptionLink({ url: config.trpcUrl }),
-    false: httpLink({ url: config.trpcUrl }),
-  }),
+	splitLink({
+		condition: (op) => op.type === "subscription",
+		true: httpSubscriptionLink({ url: config.trpcUrl }),
+		false: httpLink({ url: config.trpcUrl }),
+	}),
 ];
 
 export const trpcClient: TRPCClient<AppRouter> = createTRPCClient<AppRouter>({
-  links: createLocalLinks(),
+	links: createLocalLinks(),
 });
 
 // --- API tRPC (remote API server, port 3001) ---
 export const apiTrpc = createTRPCReact<ApiRouter>({ context: apiTrpcContext });
 
-async function buildApiHeaders(opPath?: string): Promise<Record<string, string>> {
-  if (opPath && PUBLIC_API_AUTH_OPERATIONS.has(opPath)) {
-    return {};
-  }
-  const token = await _getAccessToken?.();
-  let tenantId: string | null = null;
-  try { tenantId = localStorage.getItem('lilka:active-tenant-id'); } catch { /* server/test */ }
-  return { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(tenantId ? { 'x-lilka-tenant-id': tenantId } : {}) };
+async function buildApiHeaders(
+	opPath?: string,
+): Promise<Record<string, string>> {
+	if (opPath && PUBLIC_API_AUTH_OPERATIONS.has(opPath)) {
+		return {};
+	}
+	const token = await _getAccessToken?.();
+	let tenantId: string | null = null;
+	try {
+		tenantId = localStorage.getItem("lilka:active-tenant-id");
+	} catch {
+		/* server/test */
+	}
+	return {
+		...(token ? { authorization: `Bearer ${token}` } : {}),
+		...(tenantId ? { "x-lilka-tenant-id": tenantId } : {}),
+	};
 }
 
 const createApiLinks = () => [
-  splitLink({
-    condition: (op) => op.type === 'subscription',
-    true: httpSubscriptionLink({
-      url: config.apiUrl,
-      connectionParams: async () => {
-        const headers = await buildApiHeaders();
-        return {
-          ...(headers.authorization ? { authorization: headers.authorization } : {}),
-          ...(headers['x-lilka-tenant-id'] ? { 'x-lilka-tenant-id': headers['x-lilka-tenant-id'] } : {}),
-        };
-      },
-    }),
-    false: httpLink({
-      url: config.apiUrl,
-      async headers({ op }) {
-        return buildApiHeaders(op.path);
-      },
-    }),
-  }),
+	splitLink({
+		condition: (op) => op.type === "subscription",
+		true: httpSubscriptionLink({
+			url: config.apiUrl,
+			connectionParams: async () => {
+				const headers = await buildApiHeaders();
+				return {
+					...(headers.authorization
+						? { authorization: headers.authorization }
+						: {}),
+					...(headers["x-lilka-tenant-id"]
+						? { "x-lilka-tenant-id": headers["x-lilka-tenant-id"] }
+						: {}),
+				};
+			},
+		}),
+		false: httpLink({
+			url: config.apiUrl,
+			async headers({ op }) {
+				return buildApiHeaders(op.path);
+			},
+		}),
+	}),
 ];
 
 export const apiTrpcClient = createTRPCClient<ApiRouter>({
-  links: createApiLinks(),
+	links: createApiLinks(),
 });
 
 // --- Providers ---
-export const TRPCProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [queryClient] = useState(createQueryClient);
+export const TRPCProvider: React.FC<{ children: React.ReactNode }> = ({
+	children,
+}) => {
+	const [queryClient] = useState(createQueryClient);
 
-  const [reactTrpcClient] = useState(() =>
-    localTrpc.createClient({ links: createLocalLinks() }),
-  );
+	const [reactTrpcClient] = useState(() =>
+		localTrpc.createClient({ links: createLocalLinks() }),
+	);
 
-  const [reactApiTrpcClient] = useState(() =>
-    apiTrpc.createClient({ links: createApiLinks() }),
-  );
+	const [reactApiTrpcClient] = useState(() =>
+		apiTrpc.createClient({ links: createApiLinks() }),
+	);
 
-  return (
-    <LocalTrpcProvider client={reactTrpcClient} queryClient={queryClient}>
-      <apiTrpc.Provider client={reactApiTrpcClient} queryClient={queryClient}>
-        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-      </apiTrpc.Provider>
-    </LocalTrpcProvider>
-  );
+	return (
+		<LocalTrpcProvider client={reactTrpcClient} queryClient={queryClient}>
+			<apiTrpc.Provider client={reactApiTrpcClient} queryClient={queryClient}>
+				<QueryClientProvider client={queryClient}>
+					{children}
+				</QueryClientProvider>
+			</apiTrpc.Provider>
+		</LocalTrpcProvider>
+	);
 };

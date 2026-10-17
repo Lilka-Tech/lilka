@@ -3,7 +3,11 @@ import { ApiAccessTokenService } from '@/server/api/auth/domain/services/api-acc
 import { RefreshAuthSessionUseCase } from '@/server/api/auth/domain/use-cases/refresh-auth-session.use-case';
 import { SignInWithGoogleUseCase } from '@/server/api/auth/domain/use-cases/sign-in-with-google.use-case';
 
-const logger = { info: () => undefined, warn: () => undefined, debug: () => undefined } as any;
+const logger = {
+  info: () => undefined,
+  warn: () => undefined,
+  debug: () => undefined,
+} as any;
 
 describe('Auth session use-cases', () => {
   it('issues API session after Google sign-in', async () => {
@@ -26,7 +30,10 @@ describe('Auth session use-cases', () => {
         createSession: async () => ({ id: 'session-1' }),
       } as any,
       {
-        execute: async () => ({ id: 'user-1', externalIdentity: 'google-user-1' }),
+        execute: async () => ({
+          id: 'user-1',
+          externalIdentity: 'google-user-1',
+        }),
       } as any,
     );
 
@@ -45,16 +52,19 @@ describe('Auth session use-cases', () => {
     const sessions = {
       revoked: [] as string[],
       created: [] as string[],
-      findActiveByTokenHash: async () => ({
-        id: 'session-1',
-        userId: 'user-1',
-        user: {
-          externalIdentity: 'google-user-1',
-          displayName: 'User',
-          email: 'user@example.com',
-          avatarUrl: null,
-        },
-      }),
+      consumeActiveByTokenHash: async () => {
+        sessions.revoked.push('session-1');
+        return {
+          id: 'session-1',
+          userId: 'user-1',
+          user: {
+            externalIdentity: 'google-user-1',
+            displayName: 'User',
+            email: 'user@example.com',
+            avatarUrl: null,
+          },
+        };
+      },
       revokeSession: async (id: string) => {
         sessions.revoked.push(id);
       },

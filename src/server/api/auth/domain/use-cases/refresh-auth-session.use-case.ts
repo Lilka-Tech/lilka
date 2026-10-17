@@ -16,13 +16,10 @@ export class RefreshAuthSessionUseCase {
 
   async execute(refreshToken: string): Promise<AuthSessionResult> {
     this.logger.info('Refreshing auth session');
-    const session = await this.sessions.findActiveByTokenHash(hashAuthToken(refreshToken));
+    const session = await this.sessions.consumeActiveByTokenHash(hashAuthToken(refreshToken));
     if (!session?.user) {
       throw new UnauthorizedException('Invalid refresh token');
     }
-
-    const now = new Date();
-    await this.sessions.revokeSession(session.id, now);
 
     const nextRefreshToken = generateRefreshToken();
     const refreshExpiresAt = new Date(Date.now() + getRefreshTokenTtlMs());

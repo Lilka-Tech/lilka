@@ -1,10 +1,30 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { FailClosedRunnerArtifactPublisher } from '@/server/runner/domain/runner-artifact.publisher';
 import { RunnerExecutionPort } from '@/server/runner/domain/runner-execution.port';
 import { type ClaimedCloudJob, RunnerJobRepository } from '@/server/runner/domain/runner-job.repository';
 import { RunnerLoopService } from '@/server/runner/domain/runner-loop.service';
 import { assertCloudRunTransition, type CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
 
+const originalTrust = {
+  tenants: process.env.RUNNER_TRUSTED_TENANT_IDS,
+  artifacts: process.env.RUNNER_TRUSTED_ARTIFACT_DIGESTS,
+  multi: process.env.CLOUD_MULTI_TENANT_EXECUTION_ENABLED,
+};
+beforeEach(() => {
+  process.env.RUNNER_TRUSTED_TENANT_IDS = 'tenant-a';
+  process.env.RUNNER_TRUSTED_ARTIFACT_DIGESTS = 'sha256:a';
+  process.env.CLOUD_MULTI_TENANT_EXECUTION_ENABLED = 'false';
+});
+afterEach(() => {
+  for (const [key, value] of Object.entries({
+    RUNNER_TRUSTED_TENANT_IDS: originalTrust.tenants,
+    RUNNER_TRUSTED_ARTIFACT_DIGESTS: originalTrust.artifacts,
+    CLOUD_MULTI_TENANT_EXECUTION_ENABLED: originalTrust.multi,
+  })) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
 describe('cloud runner contracts', () => {
   it('allows the durable lifecycle and rejects terminal rewrites', () => {
     expect(() => assertCloudRunTransition('queued', 'claimed')).not.toThrow();
@@ -33,7 +53,13 @@ describe('cloud runner contracts', () => {
       artifactDigest: 'sha256:a',
       inputRef: 'inline:test',
       workloadSecretTokenRef: null,
-      limits: { deadline: new Date().toISOString(), durationMs: 1, memoryMiB: 1, cpuMillis: 1, allowedHosts: [] },
+      limits: {
+        deadline: new Date().toISOString(),
+        durationMs: 1,
+        memoryMiB: 1,
+        cpuMillis: 1,
+        allowedHosts: [],
+      },
       priority: 0,
       correlationId: 'correlation-a',
     };
@@ -44,7 +70,10 @@ describe('cloud runner contracts', () => {
   });
 
   it('turns a runtime deadline into a durable timed_out outcome', async () => {
-    const previous = { poll: process.env.RUNNER_POLL_MS, redis: process.env.REDIS_URL };
+    const previous = {
+      poll: process.env.RUNNER_POLL_MS,
+      redis: process.env.REDIS_URL,
+    };
     process.env.RUNNER_POLL_MS = '5';
     process.env.REDIS_URL = 'redis://127.0.0.1:6379';
     const job: ClaimedCloudJob = {
@@ -57,7 +86,13 @@ describe('cloud runner contracts', () => {
         artifactDigest: 'sha256:a',
         inputRef: 'inline:test',
         workloadSecretTokenRef: null,
-        limits: { deadline: new Date(Date.now() + 20).toISOString(), durationMs: 20, memoryMiB: 1, cpuMillis: 1, allowedHosts: [] },
+        limits: {
+          deadline: new Date(Date.now() + 20).toISOString(),
+          durationMs: 20,
+          memoryMiB: 1,
+          cpuMillis: 1,
+          allowedHosts: [],
+        },
         priority: 0,
         correlationId: 'correlation-a',
       },
@@ -86,7 +121,11 @@ describe('cloud runner contracts', () => {
     }
     class Execution extends RunnerExecutionPort {
       async execute(_job: typeof job.job, signal: AbortSignal): Promise<never> {
-        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('aborted')), {
+            once: true,
+          }),
+        );
       }
     }
     const loop = new RunnerLoopService(new Jobs(), new Execution(), new FailClosedRunnerArtifactPublisher());
@@ -99,7 +138,10 @@ describe('cloud runner contracts', () => {
   });
 
   it('polls persisted cancellation and records cancelled instead of failed', async () => {
-    const previous = { poll: process.env.RUNNER_POLL_MS, redis: process.env.REDIS_URL };
+    const previous = {
+      poll: process.env.RUNNER_POLL_MS,
+      redis: process.env.REDIS_URL,
+    };
     process.env.RUNNER_POLL_MS = '1';
     process.env.REDIS_URL = 'redis://127.0.0.1:6379';
     let claimed = false;
@@ -118,7 +160,13 @@ describe('cloud runner contracts', () => {
             artifactDigest: 'sha256:a',
             inputRef: 'inline:test',
             workloadSecretTokenRef: null,
-            limits: { deadline: new Date(Date.now() + 2_000).toISOString(), durationMs: 2_000, memoryMiB: 1, cpuMillis: 1, allowedHosts: [] },
+            limits: {
+              deadline: new Date(Date.now() + 2_000).toISOString(),
+              durationMs: 2_000,
+              memoryMiB: 1,
+              cpuMillis: 1,
+              allowedHosts: [],
+            },
             priority: 0,
             correlationId: 'correlation-a',
           },

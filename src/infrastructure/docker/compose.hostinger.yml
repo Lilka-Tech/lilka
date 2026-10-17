@@ -3,12 +3,18 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     command: ['redis-server', '--save', '', '--appendonly', 'no']
+    networks: [cloud]
 
   lilka-api:
     image: ${LILKA_API_IMAGE:-ghcr.io/caleul/lilka-api:latest}
+    user: '10001:10001'
+    networks: [default, cloud]
     restart: unless-stopped
     depends_on:
       - redis
+    volumes:
+      - ${CLOUD_DATA_ROOT:-/opt/lilka-data}/artifacts:${CLOUD_ARTIFACT_PATH:?required}
+      - ${CLOUD_DATA_ROOT:-/opt/lilka-data}/vault:${CLOUD_VAULT_PATH:?required}
     ports:
       - '127.0.0.1:3001:3001'
     environment:
@@ -30,6 +36,7 @@ services:
       CLOUD_TASK_SYNC_MS: ${CLOUD_TASK_SYNC_MS:-3000}
 
   lilka-runner:
+    networks: [default, cloud]
     image: ${LILKA_RUNNER_IMAGE:-ghcr.io/caleul/lilka-runner:latest}
     build:
       context: ../../..
@@ -37,6 +44,9 @@ services:
     restart: unless-stopped
     depends_on:
       - redis
+    volumes:
+      - ${CLOUD_DATA_ROOT:-/opt/lilka-data}/artifacts:${CLOUD_ARTIFACT_PATH:?required}
+      - ${CLOUD_DATA_ROOT:-/opt/lilka-data}/vault:${CLOUD_VAULT_PATH:?required}:ro
     read_only: true
     tmpfs:
       - /tmp:size=256m,mode=1777
@@ -47,8 +57,8 @@ services:
     pids_limit: 128
     mem_limit: 1g
     cpus: 1.0
-    ports:
-      - '127.0.0.1:3002:3002'
+    expose:
+      - '3002'
     environment:
       NODE_ENV: PRD
       RUNNER_PORT: 3002
@@ -66,6 +76,8 @@ services:
       RUNNER_TRUSTED_ARTIFACT_DIGESTS: ${RUNNER_TRUSTED_ARTIFACT_DIGESTS:-}
 
 networks:
+  cloud:
+    internal: true
   default:
     external: true
     name: ${LILKA_DOCKER_NETWORK:-cartorio_default}

@@ -6,7 +6,7 @@ import { CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-
 import { CloudProjectAuthService } from '@/server/api/cloud-tasks/domain/services/cloud-project-auth.service';
 import { CloudRevisionTargetService } from '@/server/api/cloud-tasks/domain/services/cloud-revision-target.service';
 import { CloudTaskService } from '@/server/api/cloud-tasks/domain/services/cloud-task.service';
-import { CLOUD_JOB_SCHEMA_VERSION } from '@/server/shared/cloud/cloud-job.contract';
+import { type CloudRunState, CLOUD_JOB_SCHEMA_VERSION } from '@/server/shared/cloud/cloud-job.contract';
 import { CloudRunQueuePort } from './cloud-ports';
 import { CloudMarketplaceAccessContract, CloudQuotaReservationContract } from './contracts/cloud-commerce.contract';
 import {
@@ -240,27 +240,46 @@ export class TypeOrmCloudControlPlaneService {
   }
 
   async cancelRun(tenantId: string, runId: string) {
-    const run = await this.getRun(tenantId, runId);
-    if (['succeeded', 'failed', 'cancelled', 'timed_out'].includes(run.status)) return run;
-    run.status = 'cancel_requested';
-    run.cancelRequestedAt = new Date();
-    const saved = await this.runs.save(run);
-    await this.cloudTasks.syncFromRunStatus(runId, 'cancel_requested');
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const run = await manager.findOne(CloudRunEntity, { where: { id: runId, tenantId }, lock: { mode: 'pessimistic_write' } });
+      if (!run) throw new NotFoundException('Cloud run not found');
+      if (['succeeded', 'failed', 'cancelled', 'timed_out'].includes(run.status)) return run;
+      run.cancelRequestedAt = new Date();
+      const pendingWithoutAttempt = run.status === 'cancel_requested' && !(await manager.existsBy(CloudRunAttemptEntity, { runId }));
+      if (run.status === 'queued' || pendingWithoutAttempt) {
+        run.status = 'cancelled';
+        run.terminalAt = new Date();
+        run.outcome = { code: 'CANCELLED_BEFORE_EXECUTION' };
+        // Do not lock outbox after run: claim holds outbox first. Its status guard makes stale wakeups harmless.
+        await manager.query(
+          `UPDATE billing_quota_reservation SET status='released', "releasedAt"=now() WHERE "tenantId"=$1 AND "idempotencyKey"=$2 AND resource='cloud_run' AND status='active'`,
+          [tenantId, run.idempotencyKey],
+        );
+        await manager.update(
+          CloudTaskEntity,
+          { cloudRunId: runId, tenantId },
+          { status: 'cancelled', terminalAt: run.terminalAt, output: JSON.stringify(run.outcome) },
+        );
+        await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [runId]);
+        await manager.query(
+          `INSERT INTO cloud_run_event (id, "runId", sequence, type, payload, "occurredAt") SELECT $1,$2,COALESCE(MAX(sequence),0)+1,'cancelled',$3,now() FROM cloud_run_event WHERE "runId"=$2`,
+          [randomUUID(), runId, JSON.stringify(run.outcome)],
+        );
+      } else {
+        run.status = 'cancel_requested';
+      }
+      return manager.save(run);
+    });
+    await this.cloudTasks.syncFromRunStatus(runId, saved.status as CloudRunState, saved.outcome);
     return saved;
   }
 
   async cancelTaskById(tenantId: string, userId: string, taskId: string) {
     const task = await this.requireCloudTask(tenantId, taskId);
     await this.projectAuth.assertRunProjectAccess(userId, task.projectId, 'editor', tenantId);
-    const run = await this.getRun(tenantId, task.cloudRunId);
-    if (['succeeded', 'failed', 'cancelled', 'timed_out'].includes(run.status)) {
-      return { task: this.cloudTasks.toTaskPayload(task), run };
-    }
-    run.status = 'cancel_requested';
-    run.cancelRequestedAt = new Date();
-    const savedRun = await this.runs.save(run);
-    const synced = (await this.cloudTasks.syncFromRunStatus(run.id, 'cancel_requested')) ?? task;
-    return { task: this.cloudTasks.toTaskPayload(synced), run: savedRun };
+    const run = await this.cancelRun(tenantId, task.cloudRunId);
+    const synced = await this.cloudTasksRepo.findOneBy({ id: task.id, tenantId });
+    return { task: this.cloudTasks.toTaskPayload(synced ?? task), run };
   }
 
   async retryTaskById(tenantId: string, userId: string, taskId: string) {
