@@ -47,6 +47,13 @@ describe('package.json Electron scripts', () => {
     expect(scripts['dev:electron']).toContain('start-electron-dev.mjs');
   });
 
+  it('keeps development compilation separate from the packaged entrypoint', () => {
+    const launcher = readFileSync(resolve(projectRoot, 'test/scripts/start-electron-dev.mjs'), 'utf8');
+    expect(launcher).toContain('dist-electron-dev/main.js');
+    expect(launcher).not.toContain("resolve(clientRoot, 'dist-electron/main.js')");
+    expect(pkg.main).toBe('src/client/lilka/dist-electron/main.js');
+  });
+
   it('keeps repetitive framework logs out of embedded terminals without raising the application log level', () => {
     expect(scripts['start:dev'].match(/LILKA_COMPACT_LOGS=true/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(readFileSync(resolve(projectRoot, 'test/scripts/dev-preflight.mjs'), 'utf-8')).toContain('LILKA_COMPACT_LOGS');
