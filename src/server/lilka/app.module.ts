@@ -1,5 +1,4 @@
 import { existsSync, mkdirSync } from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { ConsoleLogger, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -11,6 +10,7 @@ import { publicRpcErrorData } from '@/server/shared/helpers/public-rpc-error-dat
 import { localizeServerError } from '@/server/shared/i18n/server-messages';
 import { EnvModule } from '@/server/shared/modules/env/env.port';
 import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
+import { resolveLilkaDataDirectory } from '../shared/helpers/lilka-data-directory';
 import { GlobalModule } from '../shared/modules/global.module';
 import { AcpsModule } from './acps/acps.module';
 import { AgencyModule } from './agencies/agencies.module';
@@ -68,7 +68,7 @@ import { DesktopTrpcContext } from './user-settings/inbound/middlewares/desktop-
 import { UserSettingsModule } from './user-settings/user-settings.module';
 import { WorktreesModule } from './worktrees/worktrees.module';
 
-const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(os.homedir(), '.lilka', 'lilka.db');
+const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(resolveLilkaDataDirectory(), 'lilka.db');
 mkdirSync(path.dirname(databasePath), { recursive: true });
 
 const OrmModule = TypeOrmModule.forRootAsync({

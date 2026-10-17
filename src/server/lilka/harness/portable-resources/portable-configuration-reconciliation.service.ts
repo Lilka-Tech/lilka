@@ -1,17 +1,18 @@
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { progressiveCapabilityModes } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { resolveLilkaDataDirectory } from '../../../shared/helpers/lilka-data-directory';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import { deletePortableResource, type PortableManifest, type PortableResourceIndexEntry } from '../portable/portable-manifest.schema';
 import { PortableManifestStore } from '../portable/portable-manifest.store';
 import { type PortableResourceState, reconcilePortableResource } from '../portable/portable-reconciler';
-import { progressiveCapabilityModes } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { PortableConfigurationImport, PortableConfigurationImportService } from './portable-configuration-import.service';
 import { PortableConfigurationProjectionService } from './portable-configuration-projection.service';
 import { publishPortableSkill, removePortableSkill } from './portable-skill-publication';
@@ -59,7 +60,7 @@ export class PortableConfigurationReconciliationService {
     const key = createHash('sha256')
       .update(`${projectId}\0${resolve(root)}`)
       .digest('hex');
-    return join(resolve(process.env.LILKA_DATA_DIR?.trim() || join(homedir(), '.lilka')), 'portable', 'configuration', key);
+    return join(resolveLilkaDataDirectory(), 'portable', 'configuration', key);
   }
 
   /** Called while the portable-root OS lock is held. A shared manifest is an

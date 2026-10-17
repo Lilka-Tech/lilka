@@ -31,3 +31,18 @@ test('an explicitly supplied Electron safeStorage still encrypts and decrypts th
   expect(encrypted).not.toContain('synthetic private value');
   expect(adapter.decryptString(encrypted)).toBe('synthetic private value');
 });
+
+test('a Bun backend ignores a resolvable Electron package without loading its safeStorage', () => {
+  const adapterUrl = new URL('../../../../../src/server/lilka/secrets/outbound/adapters/electron-safe-storage.adapter.ts', import.meta.url).href;
+  const source = `
+    import { mock } from 'bun:test';
+    mock.module('electron', () => ({ safeStorage: { isEncryptionAvailable: () => true } }));
+    const { ElectronSafeStorageAdapter } = await import(${JSON.stringify(adapterUrl)});
+    if (process.versions.electron) throw new Error('Expected a plain Bun backend');
+    const adapter = new ElectronSafeStorageAdapter();
+    console.log(JSON.stringify({ available: adapter.isEncryptionAvailable() }));
+  `;
+  const result = Bun.spawnSync([process.execPath, '-e', source], { stdout: 'pipe', stderr: 'pipe' });
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout.toString().trim())).toEqual({ available: false });
+});

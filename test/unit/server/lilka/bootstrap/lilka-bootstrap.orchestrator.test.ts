@@ -6,6 +6,7 @@ import { HookDefinitionDecisionPreludeSeed } from '@/server/lilka/hooks/outbound
 import { ProjectSystemOneSettingsSeed } from '@/server/lilka/projects/outbound/seed/project-system-one-settings.seed';
 import { SyncProjectAgencyLinksSeed } from '@/server/lilka/projects/outbound/seed/sync-project-agency-links.seed';
 import { CoreSkillsSeed } from '@/server/lilka/skills/outbound/seed/core-skills.seed';
+import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
 
 describe('LilkaBootstrapOrchestrator', () => {
   it('repairs the project schema before orphan repair and listening', async () => {
@@ -38,6 +39,61 @@ describe('LilkaBootstrapOrchestrator', () => {
     await orchestrator.runDeferredBootstrap();
     expect(calls).toEqual(['project-schema', 'hook-schema', 'deterministic-hooks', 'agency-links', 'core-skills', 'orphans', 'post-listen', 'runtime']);
     expect(state.isComplete()).toBe(true);
+  });
+
+  it('stays unready until the final tool bootstrap settles', async () => {
+    const state = new LocalBootstrapState();
+    let finishTools = () => {};
+    let toolsStarted = () => {};
+    const started = new Promise<void>((resolve) => {
+      toolsStarted = resolve;
+    });
+    const toolGate = new Promise<void>((resolve) => {
+      finishTools = resolve;
+    });
+    const orchestrator = new LilkaBootstrapOrchestrator(
+      {
+        get: (token: unknown) => ({
+          runBootstrap: async () => {
+            if (token === ToolBootstrapService) {
+              toolsStarted();
+              await toolGate;
+            }
+          },
+        }),
+      } as never,
+      { runAll: async () => undefined } as never,
+      { runBootstrap: async () => undefined } as never,
+      { syncRuntime: async () => undefined } as never,
+      undefined,
+      state,
+    );
+    const pending = orchestrator.runDeferredBootstrap();
+    await started;
+    expect(state.isComplete()).toBe(false);
+    finishTools();
+    await pending;
+    expect(state.isComplete()).toBe(true);
+  });
+
+  it('keeps readiness false when the final tool bootstrap fails', async () => {
+    const state = new LocalBootstrapState();
+    const orchestrator = new LilkaBootstrapOrchestrator(
+      {
+        get: (token: unknown) => ({
+          runBootstrap: async () => {
+            if (token === ToolBootstrapService) throw new Error('tool bootstrap failed');
+          },
+        }),
+      } as never,
+      { runAll: async () => undefined } as never,
+      { runBootstrap: async () => undefined } as never,
+      { syncRuntime: async () => undefined } as never,
+      undefined,
+      state,
+    );
+    await expect(orchestrator.runDeferredBootstrap()).rejects.toThrow('tool bootstrap failed');
+    expect(state.isComplete()).toBe(false);
   });
 
   it('does not run deferred bootstrap when orphan repair fails', async () => {

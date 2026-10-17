@@ -1,8 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { lstat, readdir } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { type BeforeApplicationShutdown, Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
@@ -27,6 +26,7 @@ import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { UUID } from '@/server/shared/types/uuid';
+import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 import type { ResolvedPortableRoot } from '../../portable/portable-root.types';
 
 const INVALIDATION_DEBOUNCE_MS = 300;
@@ -461,7 +461,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   }
 
   private async projectPortableHistory(project: ProjectEntity, portable: ResolvedPortableRoot): Promise<void> {
-    const localRoot = join(resolve(process.env.LILKA_DATA_DIR?.trim() || join(homedir(), '.lilka')), 'portable', project.id);
+    const localRoot = join(resolveLilkaDataDirectory(), 'portable', project.id);
     if (this.portableHistoryImport) await this.portableHistoryImport.importProject(portable.root, localRoot, project.id);
     if (this.portableDatabaseHistory) await this.portableDatabaseHistory.projectProject(portable.root, project.id);
     else {

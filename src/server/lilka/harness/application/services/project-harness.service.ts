@@ -1,5 +1,4 @@
 import { access, lstat, mkdir } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ZodError } from 'zod';
@@ -29,6 +28,7 @@ import { cloneGitRepository } from '@/server/shared/helpers/git-origin-url.helpe
 import { GitWorkspaceKind, inspectGitWorkspace, invalidateGitRepositoryDiscoveryCache, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { type HarnessEventV1, HarnessEventV1Schema } from '@/server/shared/schemas/harness-git.schema';
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 
 @Injectable()
 export class ProjectHarnessService {
@@ -362,7 +362,7 @@ export class ProjectHarnessService {
             });
           },
         );
-        const dataRoot = resolve(process.env.LILKA_DATA_DIR?.trim() || join(homedir(), '.lilka'));
+        const dataRoot = resolveLilkaDataDirectory();
         const imported = await this.portableHistoryImport!.importProject(portable.root, join(dataRoot, 'portable', projectId), projectId);
         return {
           created: [],

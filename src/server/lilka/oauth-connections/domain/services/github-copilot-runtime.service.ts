@@ -1,10 +1,10 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import { CopilotClient, type GetAuthStatusResponse, type ModelInfo, RuntimeConnection } from '@github/copilot-sdk';
 import { Injectable } from '@nestjs/common';
+import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 import type { OAuthConnectionStatus } from '../entities/oauth-connection.entity';
 
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
@@ -20,7 +20,7 @@ export class GitHubCopilotRuntimeService {
   private pendingLogin: Promise<void> | null = null;
 
   get baseDirectory(): string {
-    return path.join(os.homedir(), '.lilka', 'copilot');
+    return path.join(resolveLilkaDataDirectory(), 'copilot');
   }
 
   resolveCliPath(): string {

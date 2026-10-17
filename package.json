@@ -8,12 +8,12 @@
   "license": "Elastic-2.0",
   "main": "src/client/lilka/dist-electron/main.js",
   "scripts": {
-    "start:dev": "mkdir -p temp && (bun test/scripts/dev-preflight.mjs && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"PORT=3001 LILKA_COMPACT_LOGS=true bun --env-file=src/infrastructure/env/.env run --watch src/server/api/main.ts\" \"bun run test/scripts/wait-for-dev-server.ts && concurrently --kill-others-on-fail 'bunx vite --config src/client/lilka/vite.config.ts' 'bun run dev:electron'\") 2>&1 | tee temp/start-dev.log",
+    "start:dev": "bun src/infrastructure/tooling/run-development.mjs start:dev",
     "dev:optimize": "bunx vite optimize --logLevel error --config src/client/lilka/vite.config.ts",
-    "dev:electron": "bun test/scripts/start-electron-dev.mjs",
+    "dev:electron": "bun src/infrastructure/tooling/run-development.mjs dev:electron",
     "dev:diagnose": "bun test/scripts/diagnose-dev-memory.mjs",
-    "start:remote-api": "mkdir -p temp && (bun run build:harness-fs && LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\") 2>&1 | tee temp/start-remote-api.log",
-    "start:prd": "bun run build:harness-fs && LILKA_COMPACT_LOGS=true bun run generate && bun run dev:optimize && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run src/server/lilka/main.ts\" \"LILKA_DEV_WAIT_FOR_API=false bun run test/scripts/wait-for-dev-server.ts && ELECTRON=true bunx vite --mode production --config src/client/lilka/vite.config.ts\"",
+    "start:remote-api": "bun src/infrastructure/tooling/run-development.mjs start:remote-api",
+    "start:prd": "bun src/infrastructure/tooling/run-development.mjs start:prd",
     "start:website": "bunx vite --config src/client/website/vite.config.ts",
     "build": "bunx vite build --config src/client/lilka/vite.config.ts && bunx vite build --config src/client/website/vite.config.ts && bun build --target=bun --outdir=./dist-runner --external sqlite3 --external sqlite-vec --external @nestjs/websockets --external @nestjs/microservices --external @fastify/view --external @nestjs/platform-express --external class-transformer --external class-validator ./src/server/runner/main.ts",
     "build:desktop-runtime": "bun run src/infrastructure/tooling/build-desktop-runtime.ts",
@@ -39,7 +39,7 @@
     "typecheck": "tsc --noEmit",
     "check:runtime-policy": "bun run src/infrastructure/tooling/check-runtime-policy.ts",
     "check": "bun run check:runtime-policy && bun run typecheck && bun run lint && knip --config src/infrastructure/repo/knip.json && depcruise src --config src/infrastructure/repo/dependency-cruiser.cjs && bun run src/infrastructure/tooling/check-repo-health.ts",
-    "db:bootstrap": "bun --env-file=src/infrastructure/env/.env run src/server/lilka/bootstrap/run-local-bootstrap.ts",
+    "db:bootstrap": "bun src/infrastructure/tooling/run-development.mjs db:bootstrap",
     "db:migrate": "bun --env-file=src/infrastructure/env/.env run src/server/api/migrate.ts",
     "generate": "node scripts/ci/prepare-trpc.mjs && bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/client/lilka/trpc && bun --env-file=src/infrastructure/env/.env x nestjs-trpc generate --entrypoint src/server/api/app.module.ts --output src/client/lilka/trpc/api.ts && bun run generate:normalize",
     "generate:ci": "node scripts/ci/prepare-trpc.mjs && bunx nestjs-trpc generate --entrypoint src/server/lilka/app.module.ts --output src/client/lilka/trpc && bunx nestjs-trpc generate --entrypoint src/server/api/app.module.ts --output src/client/lilka/trpc/api.ts && bun run generate:normalize",
@@ -57,7 +57,9 @@
     "ci:impact": "bun scripts/ci/impact.mjs",
     "ci:local": "bun scripts/ci/local.mjs",
     "ci:full": "bun scripts/ci/local.mjs --full",
-    "test:e2e:strategies": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.strategies.config.ts"
+    "test:e2e:strategies": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.strategies.config.ts",
+    "build:icons": "bun src/infrastructure/tooling/generate-app-icons.mjs",
+    "test:daily-development-isolation": "bun run test:bounded -- bun test/scripts/daily-development-isolation-smoke.mjs"
   },
   "dependencies": {
     "@a2ui/react": "^0.13.0",

@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSy
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { ISOLATED_KIRO_AGENT_NAME, isolatedAcpExecutableFingerprint } from '@/server/shared/helpers/acp-executable-identity.helper';
+import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 
 /** Credentials enter a disposable provider profile, never a report or model prompt.
  * Copy auth only: Kiro's original database also contains private conversations. */
@@ -107,7 +108,7 @@ export function prepareIsolatedAcpLaunch(command: string, args: string[], config
       );
     }
     const installRoot = dirname(resolvedCommand).endsWith('/Contents/MacOS') ? dirname(dirname(resolvedCommand)) : dirname(resolvedCommand);
-    const allowedInstallRoots = ['/Applications/', '/opt/', '/usr/', join(homedir(), '.lilka', 'acp') + '/', join(homedir(), '.local', 'lib') + '/'];
+    const allowedInstallRoots = ['/Applications/', '/opt/', '/usr/', join(resolveLilkaDataDirectory(), 'acp') + '/', join(homedir(), '.local', 'lib') + '/'];
     const installationRead = allowedInstallRoots.some((prefix) => installRoot.startsWith(prefix)) ? [installRoot] : [];
     const runtimeDirectory = dirname(runtime);
     const runtimeRead = runtimeDirectory !== homedir() && runtimeDirectory !== '/' && runtimeDirectory !== tmpdir() ? [runtimeDirectory] : [];

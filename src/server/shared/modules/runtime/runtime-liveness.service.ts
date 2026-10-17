@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { resolveLilkaDataDirectory } from '../../helpers/lilka-data-directory';
 
 export type RuntimeLivenessSnapshot = {
   activeGenerations: number;
@@ -17,7 +17,7 @@ export function resolveRuntimeHeartbeatPath(): string {
   if (process.env.LILKA_RUNTIME_HEARTBEAT_FILE?.trim()) return process.env.LILKA_RUNTIME_HEARTBEAT_FILE.trim();
   const databasePath = process.env.LILKA_DATABASE_PATH;
   if (databasePath) return join(dirname(databasePath), 'runtime-heartbeat.json');
-  return join(homedir(), '.lilka', 'runtime-heartbeat.json');
+  return join(resolveLilkaDataDirectory(), 'runtime-heartbeat.json');
 }
 
 @Injectable()

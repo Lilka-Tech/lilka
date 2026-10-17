@@ -116,11 +116,21 @@ async function main(): Promise<void> {
     outdir: path.join(outputRoot, 'server'),
     target: 'bun',
     format: 'esm',
+    // Bun otherwise freezes dependency __dirname/__filename to the build machine.
+    // Resolve every bundled module against the deployed entrypoint instead.
+    define: {
+      __dirname: '__lilkaRuntimeDirectory',
+      __filename: '__lilkaRuntimeFilename',
+      'import.meta.dir': '__lilkaRuntimeDirectory',
+      'import.meta.path': '__lilkaRuntimeFilename',
+      'import.meta.url': '__lilkaRuntimeUrl',
+    },
     // TypeORM and Nest decorators observe class/function names at runtime. Keep
     // identifiers stable in Bun; its name preservation changes decorated entity names.
     minify: { syntax: true, whitespace: true, identifiers: false },
     sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true' ? 'external' : 'none',
     external: [
+      'electron',
       'sqlite3',
       'sqlite-vec',
       '@nestjs/websockets',
@@ -137,21 +147,30 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // A second pass preserves observable class/function names, including decorated
-  // TypeORM entities, while removing long internal identifiers from the bundle.
-  // Diagnostic bundles retain Bun's original external source maps unchanged.
-  if (process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD !== 'true') {
-    for (const artifact of build.outputs) {
-      if (!artifact.path.endsWith('.js')) continue;
-      const compact = await transform(await artifact.text(), {
+  // Inject after Bun so import.meta.url remains a runtime expression. These
+  // bindings also keep createRequire and companion-process entrypoints portable.
+  const runtimeBindings = `import { fileURLToPath as __lilkaFileURLToPath } from 'node:url';
+import { dirname as __lilkaDirname } from 'node:path';
+const __lilkaRuntimeUrl = import.meta.url;
+const __lilkaRuntimeFilename = __lilkaFileURLToPath(__lilkaRuntimeUrl);
+const __lilkaRuntimeDirectory = __lilkaDirname(__lilkaRuntimeFilename);
+`;
+  for (const artifact of build.outputs) {
+    if (!artifact.path.endsWith('.js')) continue;
+    let code = runtimeBindings + (await artifact.text());
+    // Nest and TypeORM observe names at runtime. Preserve them during compaction.
+    if (process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD !== 'true') {
+      const compact = await transform(code, {
         loader: 'js',
         target: 'esnext',
         minifyIdentifiers: true,
         minifyWhitespace: true,
         keepNames: true,
       });
-      writeFileSync(artifact.path, compact.code);
+      code = compact.code;
     }
+    if (code.includes(projectRoot)) throw new Error(`Desktop bundle contains a build-machine path: ${artifact.path}`);
+    writeFileSync(artifact.path, code);
   }
 
   const bunName = process.platform === 'win32' ? 'bun.exe' : 'bun';

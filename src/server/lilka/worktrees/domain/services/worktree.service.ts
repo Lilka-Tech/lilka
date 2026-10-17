@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { lstat, mkdir, readFile, realpath, rm, symlink, unlink } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,6 +15,7 @@ import { parseGitRepositoryBranchListing, sanitizeGitBranchName } from '@/server
 import { inspectGitWorkspace, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { writeWorkspaceBundleManifest } from '@/server/shared/helpers/workspace-bundle.helper';
 import type { UUID } from '@/server/shared/types/uuid';
+import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 import type { FileChangeEntry, FileChangeStatus } from '../file-change.types';
 import type {
   CreateManagedWorktreeInput,
@@ -1013,10 +1013,10 @@ function isInside(root: string, candidate: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !rel.startsWith('/'));
 }
 function managedWorktreeRoot(): string {
-  return canonicalPath(process.env.LILKA_WORKTREE_ROOT || join(homedir(), '.lilka', 'worktrees'));
+  return canonicalPath(process.env.LILKA_WORKTREE_ROOT || join(resolveLilkaDataDirectory(), 'worktrees'));
 }
 function workspaceBundleRoot(): string {
-  return canonicalPath(process.env.LILKA_WORKSPACE_BUNDLE_ROOT || join(homedir(), '.lilka', 'workspaces'));
+  return canonicalPath(process.env.LILKA_WORKSPACE_BUNDLE_ROOT || join(resolveLilkaDataDirectory(), 'workspaces'));
 }
 function canonicalPath(path: string): string {
   try {

@@ -41,6 +41,9 @@ export class ElectronSafeStorageAdapter extends SafeStoragePort {
 }
 
 function loadElectronSafeStorage(): ElectronSafeStorage | null {
+  // The npm Electron launcher can read files in the build checkout. Bun/Node
+  // backends must never load it merely to discover that safeStorage is absent.
+  if (!process.versions.electron) return null;
   try {
     // Resolved at runtime; absent in a non-Electron server/test process.
     const electron = require('electron') as { safeStorage?: ElectronSafeStorage };

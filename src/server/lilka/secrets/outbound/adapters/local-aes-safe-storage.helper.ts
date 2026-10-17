@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
+import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 import { SafeStoragePort } from '../../domain/ports/safe-storage.port';
 
 /** Distinguishes local AES ciphertext from Electron safeStorage payloads. */
@@ -10,7 +10,7 @@ export const LOCAL_SECRET_CIPHERTEXT_PREFIX = 'lk1:';
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
 const TAG_LENGTH = 16;
-const DEFAULT_KEY_PATH = path.join(os.homedir(), '.lilka', '.local-secret-cache-key');
+const DEFAULT_KEY_PATH = path.join(resolveLilkaDataDirectory(), '.local-secret-cache-key');
 
 export function isLocalAesCiphertext(ciphertext: string): boolean {
   return ciphertext.startsWith(LOCAL_SECRET_CIPHERTEXT_PREFIX);

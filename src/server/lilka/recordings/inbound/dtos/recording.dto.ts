@@ -1,11 +1,11 @@
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { z } from 'zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 import type { RecordingEntity } from '../../domain/entities/recording.entity';
 
 export function recordingFilePath(projectId: string, filename: string): string {
-  return path.join(os.homedir(), '.lilka', 'recordings', projectId, filename);
+  return path.join(resolveLilkaDataDirectory(), 'recordings', projectId, filename);
 }
 
 export const ListRecordingsInput = z.object({ projectId: UuidSchema });

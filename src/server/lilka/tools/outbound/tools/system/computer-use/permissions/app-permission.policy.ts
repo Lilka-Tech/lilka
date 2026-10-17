@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { resolveLilkaDataDirectory } from '../../../../../../../shared/helpers/lilka-data-directory';
 
 /**
  * Per-app permission policy for Computer Use, modeled on Codex's approach:
@@ -39,7 +39,7 @@ export function isBlockedApp(appName: string): boolean {
 
 /** Default file-backed store at ~/.lilka/computer-use-allowlist.json (mode 0600). */
 export class FilePermissionStore implements PermissionStore {
-  constructor(private readonly filePath: string = join(homedir(), '.lilka', 'computer-use-allowlist.json')) {}
+  constructor(private readonly filePath: string = join(resolveLilkaDataDirectory(), 'computer-use-allowlist.json')) {}
 
   readAllowList(): string[] {
     try {

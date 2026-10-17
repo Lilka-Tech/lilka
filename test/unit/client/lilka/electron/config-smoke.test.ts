@@ -32,7 +32,14 @@ function readDesktopReleaseWorkflow(): string {
 
 describe('package.json Electron scripts', () => {
   const pkg = readPackageJson();
-  const scripts = pkg.scripts as Record<string, string>;
+  const publicScripts = pkg.scripts as Record<string, string>;
+  const scripts = { ...publicScripts, ...JSON.parse(readFileSync(resolve(projectRoot, 'src/infrastructure/tooling/development-commands.json'), 'utf8')) };
+
+  it('isolates every development entry point before launching the stack', () => {
+    for (const name of ['start:dev', 'start:remote-api', 'start:prd', 'dev:electron', 'db:bootstrap']) {
+      expect(publicScripts[name]).toContain(`run-development.mjs ${name}`);
+    }
+  });
 
   it('start:dev launches Electron after waiting for the local server', () => {
     expect(scripts['start:dev']).toContain('wait-for-dev-server');

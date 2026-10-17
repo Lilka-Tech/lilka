@@ -1,8 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { homedir } from 'node:os';
 import path from 'node:path';
+import { resolveLilkaDataDirectory } from '../../../server/shared/helpers/lilka-data-directory';
 import { resolveDesktopEnvPath } from './resolve-desktop-path';
 
 export const DESKTOP_HOST = '127.0.0.1';
@@ -153,7 +153,7 @@ function resolveDesktopHeartbeatPath(): string {
   if (process.env.LILKA_RUNTIME_HEARTBEAT_FILE?.trim()) return process.env.LILKA_RUNTIME_HEARTBEAT_FILE.trim();
   const databasePath = process.env.LILKA_DATABASE_PATH;
   if (databasePath) return path.join(path.dirname(databasePath), 'runtime-heartbeat.json');
-  return path.join(homedir(), '.lilka', 'runtime-heartbeat.json');
+  return path.join(resolveLilkaDataDirectory(), 'runtime-heartbeat.json');
 }
 
 function readDesktopGenerationHeartbeat(now = Date.now()): number {
@@ -277,6 +277,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       LILKA_DESKTOP_RUNTIME: 'true',
       LILKA_APP_VERSION: options.version,
       LILKA_DESKTOP_PARENT_PID: String(process.pid),
+      LILKA_DATA_DIR: options.userDataPath,
       LILKA_DATABASE_PATH: path.join(options.userDataPath, 'lilka.db'),
       LILKA_DESKTOP_ENDPOINT_FILE: path.join(options.userDataPath, 'runtime-endpoint.json'),
       LILKA_COMPACT_LOGS: 'true',

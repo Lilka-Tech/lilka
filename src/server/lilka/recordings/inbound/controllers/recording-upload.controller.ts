@@ -1,7 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import * as fs from 'node:fs/promises';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
 import { promisify } from 'node:util';
@@ -9,13 +8,14 @@ import { HttpException, Injectable, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { FastifyInstance } from 'fastify';
 import { TranscriptionService } from '@/server/lilka/tools/application/services/transcription.service';
+import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 import { CreateRecordingUseCase } from '../../domain/use-cases/create-recording.use-case';
 import { toRecordingResponse } from '../dtos/recording.dto';
 
 const execFileAsync = promisify(execFile);
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const safeFilenameRegex = /^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/;
-const recordingBaseDir = path.join(os.homedir(), '.lilka', 'recordings');
+const recordingBaseDir = path.join(resolveLilkaDataDirectory(), 'recordings');
 type RecordingSourcePayload = { type: string; label: string };
 type ExtractedFramePayload = { path: string; name: string; mimeType: 'image/jpeg'; size: number };
 type ExtractedAudioPayload = {

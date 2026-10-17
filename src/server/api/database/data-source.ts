@@ -1,12 +1,10 @@
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { DataSource, type DataSourceOptions } from 'typeorm';
 import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
+import { resolveLilkaDataDirectory } from '../../shared/helpers/lilka-data-directory';
 import { isApiProductionEnv } from '../shared/api-database.config';
 import { API_ENTITIES } from './entities.registry';
 import { API_MIGRATIONS } from './migrations.registry';
-
-const DEFAULT_SQLITE_PATH = path.join(os.homedir(), '.lilka', 'lilka-api.db');
 
 export function createApiDataSourceOptions(nodeEnv = process.env.NODE_ENV): DataSourceOptions {
   const isProduction = isApiProductionEnv(nodeEnv);
@@ -26,7 +24,7 @@ export function createApiDataSourceOptions(nodeEnv = process.env.NODE_ENV): Data
 
   return {
     type: 'sqlite',
-    database: process.env.DATABASE_PATH ?? DEFAULT_SQLITE_PATH,
+    database: process.env.DATABASE_PATH ?? path.join(resolveLilkaDataDirectory(), 'lilka-api.db'),
     enableWAL: true,
     busyTimeout: 5_000,
     entities: API_ENTITIES,

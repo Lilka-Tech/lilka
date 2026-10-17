@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import type { Event as ElectronEvent, WebContents } from 'electron';
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, session, shell, systemPreferences, webContents } from 'electron';
+import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 import { type AutoUpdateController, startAutoUpdates } from './auto-update';
 import { AutoUpdatePreferencesStore } from './auto-update-preferences';
@@ -14,14 +15,9 @@ import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-ru
 import { HistoryObserver } from './history-observer';
 import { ensureWorkBrowserProfileMigrated } from './migrate-work-browser-profile';
 import { resolveElectronCompanionScript } from './resolve-electron-companion-path';
-import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
-import {
-  registerWorkBrowserTab,
-  unregisterWorkBrowserTab,
-  updateWorkBrowserTabMeta,
-} from './work-browser-tab-registry';
 import { createWorkBrowserHost, setWorkBrowserCommandLogger, startWorkBrowserBridge } from './work-browser-bridge';
 import { rememberWorkBrowserSession, workBrowserContentsPartition } from './work-browser-session';
+import { registerWorkBrowserTab, unregisterWorkBrowserTab, updateWorkBrowserTabMeta } from './work-browser-tab-registry';
 import { applyWorkBrowserWebMcpToGuest, registerWorkBrowserWebMcpCommandLine } from './work-browser-webmcp';
 
 const MAIN_PRELOAD_PATH = resolveElectronCompanionScript('preload.js');
@@ -30,7 +26,8 @@ const WEBVIEW_GUEST_PRELOAD_PATH = resolveElectronCompanionScript('webview-guest
 
 const desktopDataDirectory = resolveDesktopDataDirectory();
 if (app.isPackaged) process.env.LILKA_HISTORY_BRIDGE_TOKEN ??= randomBytes(32).toString('hex');
-if (process.env.LILKA_DATA_DIR?.trim()) {
+process.env.LILKA_DATA_DIR = desktopDataDirectory;
+{
   mkdirSync(desktopDataDirectory, { recursive: true });
   app.setPath('userData', path.join(desktopDataDirectory, 'electron'));
   app.setPath('logs', path.join(desktopDataDirectory, 'logs'));
@@ -227,11 +224,9 @@ async function setupWorkBrowserBridge(): Promise<void> {
     const host = createWorkBrowserHost(() => BrowserWindow.getAllWindows());
     const bridge = await startWorkBrowserBridge(host);
     mkdirSync(desktopDataDirectory, { recursive: true });
-    writeFileSync(
-      path.join(desktopDataDirectory, 'work-browser-bridge.json'),
-      JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }),
-      { mode: 0o600 },
-    );
+    writeFileSync(path.join(desktopDataDirectory, 'work-browser-bridge.json'), JSON.stringify({ host: bridge.host, port: bridge.port, token: bridge.token }), {
+      mode: 0o600,
+    });
     app.on('before-quit', () => bridge.close());
   } catch (error) {
     console.error('[work-browser] Failed to start bridge:', error);
@@ -306,7 +301,7 @@ app.whenReady().then(async () => {
       desktopRuntime = await startDesktopRuntime({
         resourcesPath: process.resourcesPath,
         userDataPath: desktopDataDirectory,
-        reuseLegacyServer: !process.env.LILKA_DATA_DIR?.trim(),
+        reuseLegacyServer: false,
         logsPath: app.getPath('logs'),
         version,
         onUnexpectedExit: ({ code, signal, logPath }) => {

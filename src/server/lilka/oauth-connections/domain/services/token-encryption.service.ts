@@ -1,9 +1,9 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
+import { resolveLilkaDataDirectory } from '../../../../shared/helpers/lilka-data-directory';
 
-const KEY_PATH = path.join(os.homedir(), '.lilka', '.oauth-key');
+const KEY_PATH = path.join(resolveLilkaDataDirectory(), '.oauth-key');
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
 const TAG_LENGTH = 16;

@@ -12,7 +12,7 @@ Setup, ambientes, testes e convenções para contribuir no Lilka.
 |-----------|------------------|
 | [Bun](https://bun.sh) 1.4+ | Tudo |
 | macOS ou Linux | Desktop Electron |
-| PostgreSQL 14+ | `start:dev` (Cloud API local) |
+| PostgreSQL 14+ (opcional) | Testes específicos de Cloud API com PostgreSQL |
 | Google OAuth app (opcional) | Login cloud local ou remote-api |
 | Ollama local (opcional) | Embeddings Knowledge Labs |
 
@@ -83,6 +83,16 @@ start:prd
 └── vite (--mode production) + electron
 ```
 
+### Aplicativo instalado e dados de desenvolvimento
+
+O aplicativo instalado usa `~/.lilka` para banco, perfis do navegador, chaves, gravações e demais dados locais. Ele inicia seu próprio backend em uma porta livre e não reutiliza o servidor de desenvolvimento.
+
+`bun run start:dev` usa `~/.lilka-dev`, incluindo os dois bancos SQLite e o perfil Electron. `start:remote-api`, `start:prd`, `dev:electron` e `db:bootstrap` também isolam seus dados locais nessa raiz. Os nomes `remote-api` e `prd` selecionam a API remota; não selecionam os dados do aplicativo instalado. Testes que chamam a API remota ainda usam a conta remota autenticada.
+
+Para outra instância de desenvolvimento: `LILKA_DEV_DATA_DIR=/caminho/absoluto bun run start:dev`. O launcher rejeita a raiz de uso diário, seus ancestrais, descendentes e links simbólicos para ela. Todos os comandos de desenvolvimento passam pelo launcher de isolamento.
+
+O ícone original fica em `src/assets/packaging/icon-source.png`. Em macOS, `bun run build:icons` gera os assets PNG, ICNS e ICO usados no empacotamento. `bun run build:electron` gera o aplicativo. O bundle resolve caminhos a partir do runtime instalado e rejeita referências absolutas ao checkout de build. Após empacotar, `bun run test:daily-development-isolation` valida duas instâncias simultâneas, persistência separada e conexão do renderer.
+
 ### `start:dev`
 
 ```bash
@@ -91,13 +101,7 @@ bun run start:dev
 
 **Quando:** desenvolvimento diário de qualquer camada — backend desktop, cloud API, UI.
 
-**Antes da primeira vez com Cloud API:**
-
-```bash
-# Criar DB e rodar migrations
-createdb lilka  # ou equivalente
-bun run db:migrate
-```
+**Persistência:** o launcher usa `~/.lilka-dev/lilka.db` e `~/.lilka-dev/lilka-api.db` (SQLite local). Ele sobrescreve os caminhos de banco e `DATABASE_URL` herdados do shell ou `.env` para impedir acesso acidental aos bancos de uso diário. Não exige PostgreSQL para iniciar a API local.
 
 **Bootstrap SQLite** (se DB local corrompido ou primeira run):
 

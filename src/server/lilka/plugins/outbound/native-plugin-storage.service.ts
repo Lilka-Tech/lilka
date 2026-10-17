@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { loadJsZip } from '@/server/shared/helpers/jszip-runtime.helper';
+import { resolveLilkaDataDirectory } from '../../../shared/helpers/lilka-data-directory';
 
 const MAX_FILES = 5_000;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -13,7 +13,7 @@ const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 export class NativePluginStorageService {
   private readonly root = process.env.LILKA_PLUGIN_STORAGE_PATH
     ? path.resolve(process.env.LILKA_PLUGIN_STORAGE_PATH)
-    : path.join(os.homedir(), '.lilka', 'plugins');
+    : path.join(resolveLilkaDataDirectory(), 'plugins');
 
   async stage(sourcePath: string): Promise<{ root: string; cleanup: () => Promise<void> }> {
     const source = path.resolve(sourcePath);

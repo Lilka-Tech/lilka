@@ -1,10 +1,8 @@
-import * as os from 'node:os';
 import * as path from 'node:path';
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { AppEnv } from '@/server/shared/enums/system/app-env.enum';
+import { resolveLilkaDataDirectory } from '../../shared/helpers/lilka-data-directory';
 import { API_MIGRATIONS } from '../database/migrations.registry';
-
-const DEFAULT_SQLITE_PATH = path.join(os.homedir(), '.lilka', 'lilka-api.db');
 
 export function isApiProductionEnv(nodeEnv = process.env.NODE_ENV): boolean {
   return nodeEnv === AppEnv.PRD || nodeEnv === 'production';
@@ -43,7 +41,7 @@ export function createApiDatabaseOptions(nodeEnv = process.env.NODE_ENV): TypeOr
 
   return {
     type: 'sqlite',
-    database: process.env.DATABASE_PATH ?? DEFAULT_SQLITE_PATH,
+    database: process.env.DATABASE_PATH ?? path.join(resolveLilkaDataDirectory(), 'lilka-api.db'),
     enableWAL: true,
     busyTimeout: 5_000,
     autoLoadEntities: true,

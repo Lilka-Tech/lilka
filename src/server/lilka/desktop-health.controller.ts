@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
+import { LocalBootstrapState } from './database/local-bootstrap-state.service';
 
 export interface DesktopHealthResponse {
   product: 'lilka';
@@ -18,6 +19,7 @@ export class DesktopHealthController {
   constructor(
     private readonly databaseReadiness: DatabaseReadinessService,
     private readonly runtimeLiveness: RuntimeLivenessService,
+    private readonly bootstrapState: LocalBootstrapState,
   ) {}
 
   @Get()
@@ -26,7 +28,7 @@ export class DesktopHealthController {
       product: 'lilka',
       runtime: process.env.LILKA_DESKTOP_RUNTIME === 'true' ? 'desktop' : 'development',
       version: process.env.LILKA_APP_VERSION ?? 'development',
-      database: this.databaseReadiness.isInitialized() ? 'ready' : 'starting',
+      database: this.databaseReadiness.isInitialized() && this.bootstrapState.isComplete() ? 'ready' : 'starting',
       liveness: this.runtimeLiveness.snapshot(),
     };
   }

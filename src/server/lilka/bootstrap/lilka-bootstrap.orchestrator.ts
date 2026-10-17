@@ -48,7 +48,6 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
         await this.postListenBootstrap.runAll();
         await this.historyTriggers?.sync();
         await this.runtimeRegistration.syncRuntime();
-        this.bootstrapState?.markComplete();
         await this.moduleRef.get(ContextCompressorAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(ConversationTitlerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(MemoryManagerAgentSeed, { strict: false }).runBootstrap();
@@ -56,6 +55,7 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
         await this.moduleRef.get(SystemAgenciesSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(SkillsRegistry, { strict: false }).runBootstrap();
         await this.moduleRef.get(ToolBootstrapService, { strict: false }).runBootstrap();
+        this.bootstrapState?.markComplete();
       } catch (error) {
         console.error(
           JSON.stringify({

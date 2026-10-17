@@ -65,6 +65,14 @@ async function isTrpcProbeReady(port: number, probePath: string): Promise<boolea
 }
 
 export async function isServerReady(): Promise<boolean> {
+  try {
+    const response = await fetch(`http://${host}:${devServerPort()}/health`, { signal: AbortSignal.timeout(httpTimeoutMs) });
+    if (!response.ok) return false;
+    const health = (await response.json()) as { product?: string; database?: string };
+    if (health.product !== 'lilka' || health.database !== 'ready') return false;
+  } catch {
+    return false;
+  }
   return isTrpcProbeReady(devServerPort(), LILKA_TRPC_PROBE_PATH);
 }
 
