@@ -1,3 +1,4 @@
+import { Link, useInRouterContext } from 'react-router-dom';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -6,11 +7,13 @@ import { type AttachmentItem, AttachmentPicker } from '@/client/lilka/components
 import { ComposerAttachmentChip } from '@/client/lilka/components/molecules/ComposerAttachmentChip';
 import { FileAttachmentChip } from '@/client/lilka/components/molecules/FileAttachmentChip';
 import { PromptAssistPanel, type PromptFileCandidate, usePromptAssist } from '@/client/lilka/components/molecules/PromptAssist';
+import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
 import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
 import type { QueuedConversationMessage } from '@/client/lilka/hooks/useConversationStream';
+import { trpc } from '@/client/lilka/service';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 import { ContextWindowControl } from '../ContextWindowControl';
@@ -302,6 +305,11 @@ export function ChatComposer({
   nativeAudioInput = false,
   contextWindow,
 }: ChatComposerProps) {
+  const inRouter = useInRouterContext();
+  const api = trpc.useUtils();
+  const currentAgentId = useRef(selectedAgentId);
+  currentAgentId.current = selectedAgentId;
+  const [executorUnavailable, setExecutorUnavailable] = useState(false);
   const [internalText, setInternalText] = useState(value ?? '');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
   const [selectedCommand, setSelectedCommand] = useState<CommandInvocation | undefined>();
@@ -409,7 +417,7 @@ export function ChatComposer({
     setVoiceError(null);
     retryBlobRef.current = blob;
     try {
-      const response = await fetch(`/api/audio-prompts?transcribe=${nativeAudioInput ? 'false' : 'true'}`, {
+      const response = await fetch(resolveLocalApiUrl(`/api/audio-prompts?transcribe=${nativeAudioInput ? 'false' : 'true'}`), {
         method: 'POST',
         headers: { 'content-type': blob.type || 'audio/webm' },
         body: blob,
@@ -510,14 +518,34 @@ export function ChatComposer({
     const trimmed = text.trim();
     if ((!trimmed && attachments.length === 0) || disabled || sendDisabled || isSubmitting) return;
     if (requiresAgentSelection && (!selectedAgentId || agents.length === 0)) return;
+    const submittedRevision = draftRevision.current;
     const submittedText = text;
     const submittedAttachments = attachments;
     const submittedCommand = selectedCommand;
     setIsSubmitting(true);
+    // Read-only preflight preserves the visible draft and attachments before dispatch.
+    if (selectedAgentId && mode === 'send') {
+      try {
+        const diagnostic = await api.messageRouter.queryExecutorReadiness.fetch({ agentId: selectedAgentId, ...(projectId ? { projectId } : {}) });
+        if (currentAgentId.current !== selectedAgentId) { setIsSubmitting(false); return; }
+        if (diagnostic.status === 'unavailable') {
+          setExecutorUnavailable(true);
+          setIsSubmitting(false);
+          return;
+        }
+        setExecutorUnavailable(false);
+      } catch (error) {
+        setSubmissionError({ message: error instanceof Error ? error.message : uiText('qa.executor.check.failed'), text: submittedText, attachmentNames: submittedAttachments.map((item) => item.name ?? item.id) });
+        setIsSubmitting(false);
+        return;
+      }
+    }
     // Clear the visible textarea and flush the empty draft synchronously so the
     // composer frees up instantly for the next message.
-    handleTextChange('', { immediatePersist: true });
-    handleAttachmentsChange([]);
+    if (draftRevision.current === submittedRevision) {
+      handleTextChange('', { immediatePersist: true });
+      handleAttachmentsChange([]);
+    }
     const clearedRevision = draftRevision.current;
     setSubmissionError(null);
     try {
@@ -634,6 +662,10 @@ export function ChatComposer({
           position: 'relative',
         }}
       >
+        {executorUnavailable ? <div role="alert" style={{ padding: 10, color: 'var(--lk-fg)' }}>
+          <p>{uiText('qa.executor.unavailable')}</p>
+          {inRouter ? <><Link to="/projects?view=console&section=providers">{uiText('qa.executor.configure')}</Link>{' · '}<Link to="/projects?view=console&section=acp">{uiText('integrations.acp.name')}</Link></> : <><a href="/projects?view=console&section=providers">{uiText('qa.executor.configure')}</a>{' · '}<a href="/projects?view=console&section=acp">{uiText('integrations.acp.name')}</a></>}
+        </div> : null}
         {submissionError && (
           <div
             role="alert"

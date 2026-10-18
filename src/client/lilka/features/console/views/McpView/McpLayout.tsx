@@ -74,11 +74,7 @@ export function McpLayout() {
       <ContentShell
         breadcrumbs={['Console', 'MCP', isCreating ? uiText('console.new.server.6f83eb') : (selected?.name ?? '')]}
         title={isCreating ? uiText('console.new.mcp.server.66b601') : (selected?.name ?? '')}
-        description={
-          isCreating
-            ? uiText('console.configure.the.process.name.command.and.arguments.6034e3')
-            : `${selected?.transport ?? 'stdio'} · ${selected?.tools?.length ?? 0} tools`
-        }
+        description={isCreating ? uiText('mcp.transport.description') : `${selected?.transport ?? 'stdio'} · ${selected?.tools?.length ?? 0} tools`}
         icon="Web"
         headerActions={
           <ConsoleBackButton

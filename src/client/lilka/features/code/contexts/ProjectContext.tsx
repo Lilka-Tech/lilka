@@ -65,8 +65,10 @@ export function ProjectProvider({
   const [projectRootStatus, setProjectRootStatus] = useState<ProjectRootStatus>('idle');
   const [projectRootError, setProjectRootError] = useState<string | null>(null);
   const [resolvedProjectRoot, setResolvedProjectRoot] = useState('');
+  const [resolvedConfiguration, setResolvedConfiguration] = useState<string | null>(null);
 
   const configuredProjectRoot = isProjectScoped ? (overrideProjectRoot ?? '') : overrideProjectRoot !== undefined ? overrideProjectRoot : projectRootState;
+  const configurationKey = `${configuredProjectRoot.trim()}\0${workspaceBoundaryRoot?.trim() || configuredProjectRoot.trim()}`;
 
   const setProjectRoot = useCallback(
     (path: string) => {
@@ -81,6 +83,7 @@ export function ProjectProvider({
 
   useEffect(() => {
     const trimmed = configuredProjectRoot.trim();
+    setResolvedConfiguration(configurationKey);
     if (!trimmed) {
       setResolvedProjectRoot('');
       setProjectRootError(null);
@@ -118,18 +121,26 @@ export function ProjectProvider({
     return () => {
       cancelled = true;
     };
-  }, [configuredProjectRoot, workspaceBoundaryRoot]);
+  }, [configuredProjectRoot, workspaceBoundaryRoot, configurationKey]);
 
-  const projectRoot = projectRootStatus === 'ready' ? resolvedProjectRoot : '';
+  // Never pair a previous checkout with the newly selected filesystem boundary,
+  // including the render before the validation effect runs.
+  const resolutionMatches = resolvedConfiguration === configurationKey;
+  const currentRootStatus = resolutionMatches ? projectRootStatus : configuredProjectRoot.trim() ? 'loading' : 'unconfigured';
+  const currentRootError = resolutionMatches ? projectRootError : null;
+  const projectRoot = currentRootStatus === 'ready' ? resolvedProjectRoot : '';
   const projectName = useMemo(() => projectNameFromPath(projectRoot || configuredProjectRoot), [configuredProjectRoot, projectRoot]);
 
   const value = useMemo(
     (): ProjectContextValue => ({
       projectRoot,
       configuredProjectRoot,
-      workspaceBoundaryRoot: projectRoot ? (workspaceBoundaryRoot ?? projectRoot) : undefined,
-      projectRootStatus,
-      projectRootError,
+      // Keep scoped requests bounded while canonical root validation is pending or failed.
+      workspaceBoundaryRoot: isProjectScoped
+        ? workspaceBoundaryRoot?.trim() || configuredProjectRoot.trim() || undefined
+        : projectRoot ? (workspaceBoundaryRoot ?? projectRoot) : undefined,
+      projectRootStatus: currentRootStatus,
+      projectRootError: currentRootError,
       isProjectScoped,
       projectId: projectScopeId,
       setProjectRoot,
@@ -140,8 +151,8 @@ export function ProjectProvider({
       isProjectScoped,
       projectName,
       projectRoot,
-      projectRootError,
-      projectRootStatus,
+      currentRootError,
+      currentRootStatus,
       projectScopeId,
       setProjectRoot,
       workspaceBoundaryRoot,

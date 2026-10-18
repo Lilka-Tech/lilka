@@ -8,7 +8,7 @@ import { mapTaskStatus, type TaskLike, taskLabel, toShortId, toStartedLabel } fr
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { AgencyKanbanProvider } from '@/client/lilka/hooks/AgencyKanbanContext';
-import { isTaskArchived, useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
+import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t } from '@/client/lilka/i18n';
 import { WORK_NEW_AGENCY_TASK_EVENT } from '@/client/lilka/lib/events';
 import { trpc } from '@/client/lilka/service';
@@ -172,7 +172,7 @@ function AgencyTasksList({
   }, [kanban.tasks, utils, projectId, agencyId]);
   // Agency queries are shared across projects; only expose this project's tasks.
   const tasks = ((tasksQuery.data ?? []) as unknown as TaskLike[]).filter(
-    (task) => task.projectId === projectId && task.agencyId === agencyId && !isTaskArchived(task),
+    (task) => task.projectId === projectId && task.agencyId === agencyId,
   );
   const selectedTask = tasks.find((task) => task.id === selectedId);
   const agencyMatches = normalizeSearch(agencyName).includes(query);

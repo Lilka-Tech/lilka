@@ -1,17 +1,10 @@
+import { effectiveWebMcpEnabled as isWorkBrowserWebMcpEnabled } from './work-browser-webmcp-preferences';
+import { actOnWorkBrowserRef } from './work-browser-ref-action';
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { BrowserWindow, WebContents } from 'electron';
-import {
-  listWorkBrowserTabs,
-  resolveWorkBrowserWebContents,
-  type RegisteredWorkBrowserTab,
-} from './work-browser-tab-registry';
-import {
-  buildWorkBrowserSnapshot,
-  computeSnapshotDiff,
-  hideRefAnnotationOverlay,
-  showRefAnnotationOverlay,
-} from './work-browser-snapshot';
+import { listWorkBrowserTabs, resolveWorkBrowserWebContents, type RegisteredWorkBrowserTab } from './work-browser-tab-registry';
+import { buildWorkBrowserSnapshot, computeSnapshotDiff, hideRefAnnotationOverlay, showRefAnnotationOverlay } from './work-browser-snapshot';
 
 export type WorkBrowserBridgeCommand =
   | { command: 'list_tabs'; projectId: string }
@@ -44,15 +37,15 @@ export const WORK_BROWSER_BRIDGE_ERROR = {
   STALE_WEBCONTENTS: 'stale_webcontents',
   BRIDGE_UNAVAILABLE: 'bridge_unavailable',
   EXECUTION_FAILED: 'execution_failed',
+  STALE_REF: 'stale_ref',
+  TARGET_NOT_EDITABLE: 'target_not_editable',
+  TARGET_DISABLED: 'target_disabled',
   WEBMCP_CONFIRM_REQUIRED: 'webmcp_confirm_required',
 } as const;
 
-export type WorkBrowserBridgeErrorCode =
-  (typeof WORK_BROWSER_BRIDGE_ERROR)[keyof typeof WORK_BROWSER_BRIDGE_ERROR] | 'unknown_command';
+export type WorkBrowserBridgeErrorCode = (typeof WORK_BROWSER_BRIDGE_ERROR)[keyof typeof WORK_BROWSER_BRIDGE_ERROR] | 'unknown_command';
 
-export type WorkBrowserBridgeResult =
-  | { ok: true; data: unknown }
-  | { ok: false; error: string; code: WorkBrowserBridgeErrorCode };
+export type WorkBrowserBridgeResult = { ok: true; data: unknown } | { ok: false; error: string; code: WorkBrowserBridgeErrorCode };
 
 export type WorkBrowserCommandLogger = (message: string, details: Record<string, unknown>) => void;
 
@@ -104,61 +97,39 @@ function resolveTabWebContents(projectId: string, tabId?: string): WebContents |
   return wc;
 }
 
-async function clickByRef(wc: WebContents, ref: string): Promise<void> {
-  await wc.executeJavaScript(
-    `(async () => {
-      const el = document.querySelector('[data-lk-ref="${ref}"]');
-      if (!el) throw new Error('ref not found: ${ref}');
-      el.scrollIntoView({ block: 'center', inline: 'center' });
-      el.click();
-    })()`,
-    true,
-  );
-}
-
-async function typeByRef(wc: WebContents, ref: string, text: string, submit?: boolean): Promise<void> {
-  const escaped = JSON.stringify(text);
-  await wc.executeJavaScript(
-    `(async () => {
-      const el = document.querySelector('[data-lk-ref="${ref}"]');
-      if (!el) throw new Error('ref not found: ${ref}');
-      el.scrollIntoView({ block: 'center', inline: 'center' });
-      el.focus();
-      if ('value' in el) {
-        el.value = ${escaped};
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-      } else {
-        el.textContent = ${escaped};
-      }
-      if (${submit ? 'true' : 'false'} && el.form) el.form.requestSubmit();
-    })()`,
-    true,
-  );
-}
-
 async function listWebMcpTools(wc: WebContents): Promise<unknown> {
+  if (!isWorkBrowserWebMcpEnabled()) return { supported: false, reason: 'feature_disabled', enabled: false, tools: [] };
   return wc.executeJavaScript(
     `(async () => {
-      const ctx = navigator.modelContext;
-      if (!ctx) return { supported: false, tools: [] };
-      if (typeof ctx.listTools === 'function') {
-        const tools = await ctx.listTools();
-        return { supported: true, tools };
-      }
-      return { supported: true, tools: [], note: 'WebMCP present but listTools unavailable in this Chromium build' };
+      const ctx = navigator.modelContextTesting;
+      if (!navigator.modelContext) return { supported: false, reason: 'runtime_or_page_api_unavailable', enabled: true, tools: [] };
+      if (!ctx || typeof ctx.listTools !== 'function' || typeof ctx.executeTool !== 'function') return { supported: false, reason: 'listing_api_unavailable', enabled: true, tools: [] };
+      const registered = ctx.listTools();
+      if (!Array.isArray(registered) || registered.length > 1000) throw new Error('Invalid native WebMCP tool list');
+      const tools = registered.map(tool => {
+        if (typeof tool.name !== 'string' || typeof tool.description !== 'string') throw new Error('Invalid native WebMCP metadata');
+        const schema = tool.inputSchema ? JSON.parse(tool.inputSchema) : { type: 'object' };
+        if (!schema || typeof schema !== 'object' || Array.isArray(schema)) throw new Error('Invalid native WebMCP input schema');
+        return { name: tool.name, description: tool.description, inputSchema: schema };
+      });
+      return { supported: true, enabled: true, reason: tools.length ? 'tools_available' : 'no_page_tools', tools };
     })()`,
     true,
   );
 }
 
 async function callWebMcpTool(wc: WebContents, name: string, args: Record<string, unknown>): Promise<unknown> {
+  if (!isWorkBrowserWebMcpEnabled()) throw new Error('WebMCP is disabled');
   const argsJson = JSON.stringify(args ?? {});
   return wc.executeJavaScript(
     `(async () => {
-      const ctx = navigator.modelContext;
-      if (!ctx || typeof ctx.callTool !== 'function') throw new Error('WebMCP callTool is not available');
-      return await ctx.callTool(${JSON.stringify(name)}, ${argsJson});
+      const ctx = navigator.modelContextTesting;
+      if (!navigator.modelContext || !ctx || typeof ctx.executeTool !== 'function' || typeof ctx.listTools !== 'function') throw new Error('Native WebMCP execution is unavailable');
+      if (!ctx.listTools().some(tool => tool.name === ${JSON.stringify(name)})) throw new Error('WebMCP tool is no longer registered in this document');
+      const result = await ctx.executeTool(${JSON.stringify(name)}, ${JSON.stringify(argsJson)});
+      if (result === null) return { navigated: true, result: null };
+      if (typeof result !== 'string' || result.length > 262144) throw new Error('Invalid or oversized native WebMCP result');
+      return JSON.parse(result);
     })()`,
     true,
   );
@@ -166,184 +137,184 @@ async function callWebMcpTool(wc: WebContents, name: string, args: Record<string
 
 async function runWorkBrowserCommand(host: WorkBrowserHost, message: WorkBrowserBridgeCommand): Promise<WorkBrowserBridgeResult> {
   switch (message.command) {
-      case 'list_tabs': {
-        const tabs = listWorkBrowserTabs(message.projectId).map(publicTab);
-        return { ok: true, data: { tabs } };
-      }
-      case 'open_tab': {
-        host.notifyRenderer('work-browser-agent-open-tab', {
-          projectId: message.projectId,
-          url: message.url,
-          activate: message.activate !== false,
-        });
-        return { ok: true, data: { accepted: true } };
-      }
-      case 'focus_tab': {
-        host.notifyRenderer('work-browser-agent-focus-tab', {
-          projectId: message.projectId,
-          tabId: message.tabId,
-        });
-        return { ok: true, data: { accepted: true } };
-      }
-      case 'navigate': {
-        const resolved = resolveTabWebContents(message.projectId, message.tabId);
-        if (resolved === 'no_tab') {
-          return {
-            ok: false,
-            error: 'No work browser tab is registered for this project',
-            code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
-          };
-        }
-        if (resolved === 'stale_webcontents') {
-          return {
-            ok: false,
-            error: 'Work browser tab webContents is no longer available',
-            code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
-          };
-        }
-        await resolved.loadURL(message.url);
-        return { ok: true, data: { url: message.url } };
-      }
-      case 'screenshot': {
-        const resolved = resolveTabWebContents(message.projectId, message.tabId);
-        if (resolved === 'no_tab') {
-          return {
-            ok: false,
-            error: 'No work browser tab is registered for this project',
-            code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
-          };
-        }
-        if (resolved === 'stale_webcontents') {
-          return {
-            ok: false,
-            error: 'Work browser tab webContents is no longer available',
-            code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
-          };
-        }
-        const annotate = message.annotate === true;
-        if (annotate) {
-          await buildWorkBrowserSnapshot(resolved, { interactive: true, maxNodes: 200 });
-          await showRefAnnotationOverlay(resolved);
-        }
-        try {
-          const image = await resolved.capturePage();
-          return { ok: true, data: { mimeType: 'image/png', dataUrl: image.toDataURL(), annotated: annotate } };
-        } finally {
-          if (annotate) await hideRefAnnotationOverlay(resolved);
-        }
-      }
-      case 'snapshot': {
-        const resolved = resolveTabWebContents(message.projectId, message.tabId);
-        if (resolved === 'no_tab') {
-          return {
-            ok: false,
-            error: 'No work browser tab is registered for this project',
-            code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
-          };
-        }
-        if (resolved === 'stale_webcontents') {
-          return {
-            ok: false,
-            error: 'Work browser tab webContents is no longer available',
-            code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
-          };
-        }
-        const snapshot = await buildWorkBrowserSnapshot(resolved, {
-          interactive: message.interactive,
-          selector: message.selector,
-        });
-        const data: Record<string, unknown> = { ...snapshot };
-        if (message.previousTree !== undefined) {
-          data.diff = computeSnapshotDiff(message.previousTree, snapshot.tree);
-        }
-        return { ok: true, data };
-      }
-      case 'click': {
-        const resolved = resolveTabWebContents(message.projectId, message.tabId);
-        if (resolved === 'no_tab') {
-          return {
-            ok: false,
-            error: 'No work browser tab is registered for this project',
-            code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
-          };
-        }
-        if (resolved === 'stale_webcontents') {
-          return {
-            ok: false,
-            error: 'Work browser tab webContents is no longer available',
-            code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
-          };
-        }
-        await clickByRef(resolved, message.ref);
-        return { ok: true, data: { clicked: message.ref } };
-      }
-      case 'type': {
-        const resolved = resolveTabWebContents(message.projectId, message.tabId);
-        if (resolved === 'no_tab') {
-          return {
-            ok: false,
-            error: 'No work browser tab is registered for this project',
-            code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
-          };
-        }
-        if (resolved === 'stale_webcontents') {
-          return {
-            ok: false,
-            error: 'Work browser tab webContents is no longer available',
-            code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
-          };
-        }
-        await typeByRef(resolved, message.ref, message.text, message.submit);
-        return { ok: true, data: { typed: message.ref } };
-      }
-      case 'list_page_tools': {
-        const resolved = resolveTabWebContents(message.projectId, message.tabId);
-        if (resolved === 'no_tab') {
-          return {
-            ok: false,
-            error: 'No work browser tab is registered for this project',
-            code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
-          };
-        }
-        if (resolved === 'stale_webcontents') {
-          return {
-            ok: false,
-            error: 'Work browser tab webContents is no longer available',
-            code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
-          };
-        }
-        const tools = await listWebMcpTools(resolved);
-        return { ok: true, data: tools };
-      }
-      case 'call_page_tool': {
-        if (SENSITIVE_WEBMCP_PATTERN.test(message.name) && message.confirm !== true) {
-          return {
-            ok: false,
-            error: 'This WebMCP tool may mutate production state. Retry with confirm=true after user approval.',
-            code: WORK_BROWSER_BRIDGE_ERROR.WEBMCP_CONFIRM_REQUIRED,
-          };
-        }
-        const resolved = resolveTabWebContents(message.projectId, message.tabId);
-        if (resolved === 'no_tab') {
-          return {
-            ok: false,
-            error: 'No work browser tab is registered for this project',
-            code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
-          };
-        }
-        if (resolved === 'stale_webcontents') {
-          return {
-            ok: false,
-            error: 'Work browser tab webContents is no longer available',
-            code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
-          };
-        }
-        const result = await callWebMcpTool(resolved, message.name, message.arguments ?? {});
-        return { ok: true, data: result };
-      }
-      default:
-        return { ok: false, error: 'Unknown command', code: 'unknown_command' };
+    case 'list_tabs': {
+      const tabs = listWorkBrowserTabs(message.projectId).map(publicTab);
+      return { ok: true, data: { tabs } };
     }
+    case 'open_tab': {
+      host.notifyRenderer('work-browser-agent-open-tab', {
+        projectId: message.projectId,
+        url: message.url,
+        activate: message.activate !== false,
+      });
+      return { ok: true, data: { accepted: true } };
+    }
+    case 'focus_tab': {
+      host.notifyRenderer('work-browser-agent-focus-tab', {
+        projectId: message.projectId,
+        tabId: message.tabId,
+      });
+      return { ok: true, data: { accepted: true } };
+    }
+    case 'navigate': {
+      const resolved = resolveTabWebContents(message.projectId, message.tabId);
+      if (resolved === 'no_tab') {
+        return {
+          ok: false,
+          error: 'No work browser tab is registered for this project',
+          code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
+        };
+      }
+      if (resolved === 'stale_webcontents') {
+        return {
+          ok: false,
+          error: 'Work browser tab webContents is no longer available',
+          code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
+        };
+      }
+      await resolved.loadURL(message.url);
+      return { ok: true, data: { url: message.url } };
+    }
+    case 'screenshot': {
+      const resolved = resolveTabWebContents(message.projectId, message.tabId);
+      if (resolved === 'no_tab') {
+        return {
+          ok: false,
+          error: 'No work browser tab is registered for this project',
+          code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
+        };
+      }
+      if (resolved === 'stale_webcontents') {
+        return {
+          ok: false,
+          error: 'Work browser tab webContents is no longer available',
+          code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
+        };
+      }
+      const annotate = message.annotate === true;
+      if (annotate) {
+        await buildWorkBrowserSnapshot(resolved, { interactive: true, maxNodes: 200 });
+        await showRefAnnotationOverlay(resolved);
+      }
+      try {
+        const image = await resolved.capturePage();
+        return { ok: true, data: { mimeType: 'image/png', dataUrl: image.toDataURL(), annotated: annotate } };
+      } finally {
+        if (annotate) await hideRefAnnotationOverlay(resolved);
+      }
+    }
+    case 'snapshot': {
+      const resolved = resolveTabWebContents(message.projectId, message.tabId);
+      if (resolved === 'no_tab') {
+        return {
+          ok: false,
+          error: 'No work browser tab is registered for this project',
+          code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
+        };
+      }
+      if (resolved === 'stale_webcontents') {
+        return {
+          ok: false,
+          error: 'Work browser tab webContents is no longer available',
+          code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
+        };
+      }
+      const snapshot = await buildWorkBrowserSnapshot(resolved, {
+        interactive: message.interactive,
+        selector: message.selector,
+      });
+      const data: Record<string, unknown> = { ...snapshot };
+      if (message.previousTree !== undefined) {
+        data.diff = computeSnapshotDiff(message.previousTree, snapshot.tree);
+      }
+      return { ok: true, data };
+    }
+    case 'click': {
+      const resolved = resolveTabWebContents(message.projectId, message.tabId);
+      if (resolved === 'no_tab') {
+        return {
+          ok: false,
+          error: 'No work browser tab is registered for this project',
+          code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
+        };
+      }
+      if (resolved === 'stale_webcontents') {
+        return {
+          ok: false,
+          error: 'Work browser tab webContents is no longer available',
+          code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
+        };
+      }
+      await actOnWorkBrowserRef(resolved, message.ref);
+      return { ok: true, data: { clicked: message.ref } };
+    }
+    case 'type': {
+      const resolved = resolveTabWebContents(message.projectId, message.tabId);
+      if (resolved === 'no_tab') {
+        return {
+          ok: false,
+          error: 'No work browser tab is registered for this project',
+          code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
+        };
+      }
+      if (resolved === 'stale_webcontents') {
+        return {
+          ok: false,
+          error: 'Work browser tab webContents is no longer available',
+          code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
+        };
+      }
+      await actOnWorkBrowserRef(resolved, message.ref, message.text, message.submit);
+      return { ok: true, data: { typed: message.ref } };
+    }
+    case 'list_page_tools': {
+      const resolved = resolveTabWebContents(message.projectId, message.tabId);
+      if (resolved === 'no_tab') {
+        return {
+          ok: false,
+          error: 'No work browser tab is registered for this project',
+          code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
+        };
+      }
+      if (resolved === 'stale_webcontents') {
+        return {
+          ok: false,
+          error: 'Work browser tab webContents is no longer available',
+          code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
+        };
+      }
+      const tools = await listWebMcpTools(resolved);
+      return { ok: true, data: tools };
+    }
+    case 'call_page_tool': {
+      if (SENSITIVE_WEBMCP_PATTERN.test(message.name) && message.confirm !== true) {
+        return {
+          ok: false,
+          error: 'This WebMCP tool may mutate production state. Retry with confirm=true after user approval.',
+          code: WORK_BROWSER_BRIDGE_ERROR.WEBMCP_CONFIRM_REQUIRED,
+        };
+      }
+      const resolved = resolveTabWebContents(message.projectId, message.tabId);
+      if (resolved === 'no_tab') {
+        return {
+          ok: false,
+          error: 'No work browser tab is registered for this project',
+          code: WORK_BROWSER_BRIDGE_ERROR.NO_TAB,
+        };
+      }
+      if (resolved === 'stale_webcontents') {
+        return {
+          ok: false,
+          error: 'Work browser tab webContents is no longer available',
+          code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
+        };
+      }
+      const result = await callWebMcpTool(resolved, message.name, message.arguments ?? {});
+      return { ok: true, data: result };
+    }
+    default:
+      return { ok: false, error: 'Unknown command', code: 'unknown_command' };
+  }
 }
 
 export async function executeWorkBrowserCommand(host: WorkBrowserHost, message: WorkBrowserBridgeCommand): Promise<WorkBrowserBridgeResult> {
@@ -354,7 +325,10 @@ export async function executeWorkBrowserCommand(host: WorkBrowserHost, message: 
     return result;
   } catch (error) {
     const messageText = error instanceof Error ? error.message : String(error);
-    return { ok: false, error: messageText, code: WORK_BROWSER_BRIDGE_ERROR.EXECUTION_FAILED };
+    const recoverable = (
+      [WORK_BROWSER_BRIDGE_ERROR.STALE_REF, WORK_BROWSER_BRIDGE_ERROR.TARGET_NOT_EDITABLE, WORK_BROWSER_BRIDGE_ERROR.TARGET_DISABLED] as const
+    ).find((code) => messageText.includes(`${code}:`) || messageText === code);
+    return { ok: false, error: messageText, code: recoverable ?? WORK_BROWSER_BRIDGE_ERROR.EXECUTION_FAILED };
   } finally {
     const ms = Date.now() - started;
     const details = { projectId: message.projectId, command: message.command, ms };

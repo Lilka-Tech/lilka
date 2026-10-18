@@ -1,3 +1,4 @@
+import { AcpDelegationReceiptsPanel } from './AcpDelegationReceiptsPanel';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -38,6 +39,7 @@ export type ToolItem = {
   effective: boolean;
   availability: CapabilityCatalogResponse[number]['availability'];
   reason: string;
+  reasonCode?: string;
   origin: CapabilityCatalogResponse[number]['origin'];
   owner: CapabilityCatalogResponse[number]['owner'];
   scopes: CapabilityCatalogResponse[number]['scopes'];
@@ -414,6 +416,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     () =>
       ((capabilityCatalogQuery.data ?? []) as CapabilityCatalogResponse).map((item) => ({
         ...item,
+        reason: item.reasonCode === 'ACP_NATIVE_DELEGATION_UNSUPPORTED' ? uiText('qa.acp.delegation.unsupported') : item.reason,
         // Tool/advisor items carry their own permission id; others fall back to the catalog key.
         id: item.permission?.kind === 'tool' || item.permission?.kind === 'advisor' ? item.permission.id : item.key,
         permissionKind: item.permission?.kind,
@@ -521,6 +524,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   };
 
   const toggleTool = (toolId: string, checked: boolean) => {
+    if (checked && catalogTools.find((tool) => tool.id === toolId)?.selectable === false) return;
     // Advisor items are governed by a separate advisor-kind permission keyed by advisorAgentId.
     if (advisorCatalogIds.has(toolId)) {
       const nextAdvisors = new Set(selectedAdvisorIds);
@@ -616,6 +620,8 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           {updateAgent.error?.message ?? uiText('console.check.the.local.service.and.try.again.d142f5')}
         </InlineStatus>
       ) : null}
+
+      {acpAgent && agent.scopeProjectId ? <AcpDelegationReceiptsPanel key={`${agent.scopeProjectId}:${agent.id}`} projectId={agent.scopeProjectId} callerId={agent.id} /> : null}
 
       <CollapsibleCard defaultExpanded={false} title={uiText('console.tools.1edaef')} right={<Chip className="lk-mono">{selectedCatalogToolCount}</Chip>}>
         <div style={cardContentStyle}>
@@ -1282,6 +1288,7 @@ export function ToolSection({
                   >
                     {tool.name}
                   </div>
+                  {tool.reasonCode?.startsWith('ACP_') ? <span style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>{tool.reason}</span> : null}
                 </div>
                 <button type="button" className="lk-agent-tool-info" aria-label={tooltipLabel}>
                   <Icon name="Info" size="sm" />

@@ -13,7 +13,6 @@ import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/proje
 import { harnessHasLeftSidebar, projectWorkspaceContextFromPath } from '@/client/lilka/features/projects/workspacePathContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
-import { isWorkSidebarRail } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 
@@ -26,12 +25,6 @@ interface ElectronTitlebarProps {
   projectId?: string | null;
   hasGitRepositories?: boolean;
   leftPanel?: LeftPanelKind;
-  /** Whether the current work view is the archived list (for the archived pin). */
-  workArchived?: boolean;
-  /** Toggle the archived work view. */
-  onToggleArchived?: () => void;
-  /** Left work sidebar is in minified rail mode — archived pin is unavailable. */
-  workLeftSidebarRail?: boolean;
 }
 
 function projectIdFromPath(pathname: string): string | null {
@@ -70,16 +63,8 @@ function TitlebarDockToggle({
   );
 }
 
-export function ElectronTitlebar({
-  projectTitle,
-  projectId,
-  hasGitRepositories = false,
-  leftPanel = 'none',
-  workArchived = false,
-  onToggleArchived,
-  workLeftSidebarRail = false,
-}: ElectronTitlebarProps) {
-  const { workLeftSidebarHidden, codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
+export function ElectronTitlebar({ projectTitle, projectId, hasGitRepositories = false, leftPanel = 'none' }: ElectronTitlebarProps) {
+  const { codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
   const inProjectWorkspace = Boolean(projectId);
 
   // Right toggle: fixed at the right extreme, always present on the work surface
@@ -96,31 +81,6 @@ export function ElectronTitlebar({
         <div className="lk-electron-titlebar__center">
           <HarnessCategorySwitcher projectId={projectId} />
         </div>
-      ) : null}
-
-      {/* Archived pin: small icon docked left, just inside the open sidebar. */}
-      {leftPanel === 'work' && !workLeftSidebarHidden && onToggleArchived ? (
-        <Tooltip
-          label={
-            workLeftSidebarRail
-              ? uiText('components.expand.sidebar.9d8b65')
-              : workArchived
-                ? uiText('components.conversations.86d0e6')
-                : uiText('components.archived.40f199')
-          }
-        >
-          <button
-            type="button"
-            className="lk-work-archived-pin"
-            aria-label={uiText('components.archived.40f199')}
-            aria-pressed={workArchived}
-            disabled={workLeftSidebarRail}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={workLeftSidebarRail ? undefined : onToggleArchived}
-          >
-            <Icon name="Archive" size="sm" style={{ width: 15, height: 15 }} />
-          </button>
-        </Tooltip>
       ) : null}
 
       <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label={uiText('console.project.a29580')}>
@@ -167,8 +127,7 @@ export function ElectronTitlebar({
 }
 
 export function ElectronTitlebarContainer() {
-  const { mode, setMode } = useAppMode();
-  const { sidebarWidths, workLeftSidebarHidden } = useWorkspaceChrome();
+  const { setMode } = useAppMode();
   const location = useLocation();
   const navigate = useNavigate();
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
@@ -195,34 +154,6 @@ export function ElectronTitlebarContainer() {
     [location.pathname, navigate, setMode],
   );
 
-  // Archived work view state + toggle for the titlebar pin (work surface only).
-  const workArchived = useMemo(() => {
-    if (leftPanel !== 'work') return false;
-    const { workView } = projectWorkspaceContextFromPath(location.pathname, location.search);
-    return workView === 'archived';
-  }, [leftPanel, location.pathname, location.search]);
-
-  const workLeftSidebarRail = useMemo(() => {
-    if (workLeftSidebarHidden) return false;
-    const width = sidebarWidths[mode] ?? 288;
-    return isWorkSidebarRail(width);
-  }, [mode, sidebarWidths, workLeftSidebarHidden]);
-
-  const onToggleArchived = useCallback(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('view') === 'archived') {
-      params.delete('view');
-      params.delete('archive');
-    } else {
-      params.set('view', 'archived');
-      params.delete('conversation');
-      params.delete('agency');
-      params.delete('task');
-    }
-    const query = params.toString();
-    navigate(`${location.pathname}${query ? `?${query}` : ''}`);
-  }, [location.pathname, location.search, navigate]);
-
   useEffect(() => {
     const handler = (event: globalThis.KeyboardEvent): void => {
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
@@ -245,9 +176,6 @@ export function ElectronTitlebarContainer() {
       projectId={activeProjectId}
       hasGitRepositories={projectHasGitWorkspace(projectQuery.data)}
       leftPanel={leftPanel}
-      workArchived={workArchived}
-      onToggleArchived={onToggleArchived}
-      workLeftSidebarRail={workLeftSidebarRail}
     />
   );
 }

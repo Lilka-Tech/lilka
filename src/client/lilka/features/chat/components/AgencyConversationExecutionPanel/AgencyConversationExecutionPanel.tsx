@@ -1,3 +1,4 @@
+import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
 import { type CSSProperties, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -184,7 +185,7 @@ export function AgencyConversationExecutionPanel({
   }
 
   const canCancel = taskStatus === 'running' || taskStatus === 'queued';
-  const canRetry = taskStatus === 'error' || taskStatus === 'skipped';
+  const canRetry = taskStatus === 'error' || taskStatus === 'skipped' || taskStatus === 'cancelled';
 
   return (
     <section style={panelRootStyle} aria-live="polite" aria-label={uiText('chat.agency.task.execution.0bfd31')}>
@@ -283,6 +284,7 @@ export function AgencyConversationExecutionPanel({
       )}
 
       <div style={panelBodyStyle}>
+        {projectId && <details><summary>{uiText('hooks.inspection.title')}</summary><HookExecutionInspection projectId={projectId} taskId={hydratedTask.id} /></details>}
         {hideHeader && (
           <div
             style={{
@@ -298,6 +300,11 @@ export function AgencyConversationExecutionPanel({
             <span>{toStartedLabel(hydratedTask.createdAt)}</span>
             <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(hydratedTask.id)}</span>
           </div>
+        )}
+        {hideHeader && canCancel && (
+          <Button variant="ghost" size="sm" disabled={isActionPending} onClick={() => cancelTask(hydratedTask.id)}>
+            <Icon name="X" size="sm" /> {uiText('components.cancel.c111e0')}
+          </Button>
         )}
         {hideHeader && resolvedErrorMessage && (
           <div role="alert" style={alertStyle}>

@@ -6,6 +6,7 @@ import { OAuthConnectionsRepository } from '../repositories/oauth-connections.re
 
 @Injectable()
 export class OAuthTokenRefreshService {
+  private readonly pending = new Map<string, Promise<string>>();
   constructor(
     @InjectPinoLogger(OAuthTokenRefreshService.name)
     private readonly logger: PinoLogger,
@@ -19,17 +20,44 @@ export class OAuthTokenRefreshService {
     if (!connection.accessToken || !connection.refreshToken) throw new Error(`OAuth credentials are missing for ${connection.providerName}.`);
     if (!this.isExpired(connection)) return connection.accessToken;
 
-    this.logger.info(`Token expired for ${connection.providerName}, refreshing...`);
+    const key = `${connection.id}:${connection.updatedAt.getTime()}`;
+    const existing = this.pending.get(key);
+    if (existing) return existing;
+    const pending = this.refreshCandidate(connection);
+    this.pending.set(key, pending);
     try {
-      const tokens = await this.refreshTokens(connection);
-      const expiresAt = tokens.expiresIn ? new Date(Date.now() + tokens.expiresIn * 1000) : undefined;
-      await this.repo.updateTokens(connection.id, tokens.accessToken, tokens.refreshToken, expiresAt, tokens.idToken);
-      return tokens.accessToken;
-    } catch (err) {
-      this.logger.error(`Refresh failed for ${connection.providerName}: ${err}`);
-      await this.repo.updateStatus(connection.id, 'requires_reauth');
-      throw new Error(`OAuth token refresh failed. Please reconnect your ${connection.providerName} account.`);
+      return await pending;
+    } finally {
+      if (this.pending.get(key) === pending) this.pending.delete(key);
     }
+  }
+
+  private async refreshCandidate(connection: OAuthConnectionEntity): Promise<string> {
+    this.logger.info(`Refreshing OAuth connection for ${connection.providerName}`);
+    let tokens: Awaited<ReturnType<OAuthTokenRefreshService['refreshTokens']>>;
+    try {
+      tokens = await this.refreshTokens(connection);
+    } catch (error) {
+      // Transient failures do not establish revoked credentials. Never log remote bodies.
+      if (error instanceof OAuthRefreshRejected) await this.repo.updateStatusIfUnchanged(connection.id, connection.updatedAt, 'requires_reauth');
+      throw new Error('OAuth token refresh failed. Retry or reconnect the account.');
+    }
+    const expiresAt = tokens.expiresIn ? new Date(Date.now() + tokens.expiresIn * 1000) : connection.tokenExpiresAt;
+    await this.repo.promote(
+      {
+        providerName: connection.providerName,
+        credentialSource: connection.credentialSource,
+        userEmail: connection.userEmail,
+        userName: connection.userName,
+        accountId: connection.accountId,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        idToken: tokens.idToken ?? connection.idToken,
+        tokenExpiresAt: expiresAt,
+      },
+      { id: connection.id, updatedAt: connection.updatedAt },
+    );
+    return tokens.accessToken;
   }
 
   private isExpired(connection: OAuthConnectionEntity): boolean {
@@ -52,13 +80,27 @@ export class OAuthTokenRefreshService {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!response.ok) {
-      throw new Error(`Refresh failed (${response.status})`);
+      if (response.status === 401 || response.status === 403 || response.status === 400) {
+        const error = (await response.json().catch(() => null)) as { error?: string } | null;
+        if (response.status !== 400 || error?.error === 'invalid_grant') throw new OAuthRefreshRejected();
+      }
+      throw new Error('OAuth refresh temporarily unavailable');
     }
 
     const data = (await response.json()) as Record<string, unknown>;
+    if (
+      typeof data.access_token !== 'string' ||
+      !data.access_token ||
+      (data.refresh_token !== undefined && (typeof data.refresh_token !== 'string' || !data.refresh_token))
+    )
+      throw new Error('Invalid OAuth refresh response');
+    if (data.expires_in !== undefined && (typeof data.expires_in !== 'number' || !Number.isFinite(data.expires_in) || data.expires_in <= 0))
+      throw new Error('Invalid token expiry');
+    if (data.id_token !== undefined && typeof data.id_token !== 'string') throw new Error('Invalid identity token');
     return {
       accessToken: data.access_token as string,
       refreshToken: (data.refresh_token as string) || connection.refreshToken,
@@ -67,3 +109,5 @@ export class OAuthTokenRefreshService {
     };
   }
 }
+
+class OAuthRefreshRejected extends Error {}

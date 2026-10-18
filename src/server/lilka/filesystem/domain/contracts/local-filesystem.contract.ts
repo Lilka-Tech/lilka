@@ -6,7 +6,7 @@ export abstract class LocalFilesystemContract {
   abstract readFile(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity>;
   abstract readFileBinary(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity>;
   abstract getFileStat(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity>;
-  abstract writeFile(filePath: string, content: string, projectRoot?: string): Promise<FilesystemEntryEntity>;
+  abstract writeFile(filePath: string, content: string, projectRoot?: string, createOnly?: boolean): Promise<FilesystemEntryEntity>;
   abstract writeRawFile(filePath: string, content: Buffer, projectRoot?: string): Promise<FilesystemEntryEntity>;
   abstract deleteFile(filePath: string, projectRoot?: string): Promise<FilesystemEntryEntity>;
   abstract deleteDirectory(dirPath: string, projectRoot?: string): Promise<FilesystemEntryEntity>;

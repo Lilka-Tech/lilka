@@ -292,3 +292,25 @@ describe('cancellation and fallback recovery boundaries', () => {
     }
   });
 });
+
+it('does not repeat a successful side effect when completed lifecycle persistence fails', async () => {
+  let executions = 0;
+  await expect(runtime.execute({
+    plan: plan([action({ failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 0 } })]),
+    state: {},
+    executeAction: async () => { executions++; return {}; },
+    onEvent: event => { if (event.status === 'completed') throw new Error('SQLITE_BUSY'); },
+  })).rejects.toMatchObject({ code: 'HOOK_EVENT_PERSISTENCE_FAILED' });
+  expect(executions).toBe(1);
+});
+
+it('does not start an action when its start event cannot be persisted, even with continue policy', async () => {
+  let executions = 0;
+  await expect(runtime.execute({
+    plan: plan([action({ failurePolicy: { kind: 'continue' } }), action({ id: id(2) })]),
+    state: {},
+    executeAction: async () => { executions++; return {}; },
+    onEvent: () => { throw new Error('SYNTHETIC_WRITER_UNAVAILABLE'); },
+  })).rejects.toMatchObject({ code: 'HOOK_EVENT_PERSISTENCE_FAILED' });
+  expect(executions).toBe(0);
+});

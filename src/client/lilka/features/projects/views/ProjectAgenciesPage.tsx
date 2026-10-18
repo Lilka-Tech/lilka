@@ -50,11 +50,10 @@ const AgencyTaskHistoryModal = lazy(() =>
 
 // --- Context Nav categories ---
 
-type AgencyContext = 'agencies' | 'archived';
+type AgencyContext = 'agencies';
 
 const AGENCY_CONTEXTS: ContextNavItem[] = [{ id: 'agencies', label: uiText('components.agencies.24a882'), icon: 'Agency' }];
 
-const ARCHIVED_CONTEXTS: ContextNavItem[] = [{ id: 'archived', label: uiText('components.archived.5b73be'), icon: 'Archive' }];
 const AGENCIES_LIST_MIN_WIDTH = SIDEBAR_RAIL_MIN_WIDTH;
 const TASK_FORM_MIN_WIDTH = 360;
 
@@ -139,12 +138,11 @@ const EMPTY_AGENCIES: never[] = [];
 
 export interface ProjectAgenciesPageProps {
   hideContextNav?: boolean;
-  archived?: boolean;
   sidebarHeader?: ReactNode;
   embeddedInWorkShell?: boolean;
 }
 
-export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarHeader, embeddedInWorkShell = false }: ProjectAgenciesPageProps) {
+export function ProjectAgenciesPage({ hideContextNav = false, sidebarHeader, embeddedInWorkShell = false }: ProjectAgenciesPageProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { projectId, scope, isProjectLoading, isEntitiesLoading } = useActiveProject();
@@ -177,7 +175,6 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   const agenciesRail = isWorkSidebarRail(agenciesListWidth);
   const managementRef = useRef<HTMLElement | null>(null);
   const agenciesResizeStartRef = useRef<{ x: number; width: number } | null>(null);
-  const isArchived = archived ?? activeContext === 'archived';
 
   const resizeContainerWidth = useCallback(() => managementRef.current?.getBoundingClientRect().width ?? window.innerWidth, []);
 
@@ -345,7 +342,6 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
       {!hideContextNav && (
         <ContextNav
           items={contextsWithCounts}
-          footerItems={ARCHIVED_CONTEXTS}
           activeId={activeContext}
           onSelect={(id) => setActiveContext(id as AgencyContext)}
           ariaLabel={uiText('projects.agency.context.e4ffbc')}
@@ -540,14 +536,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
                 </div>
               }
             >
-              <AgencyKanbanMonitorPane
-                key={activeAgencyId}
-                agencyId={activeAgencyId}
-                projectId={projectId}
-                archived={isArchived}
-                showTaskForm={!isArchived}
-                onSelectTask={handleSelectTask}
-              />
+              <AgencyKanbanMonitorPane key={activeAgencyId} agencyId={activeAgencyId} projectId={projectId} onSelectTask={handleSelectTask} />
             </Suspense>
           ) : (
             <div style={emptyStyle}>
@@ -568,7 +557,6 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
               <AgencyTaskHistoryModal
                 isOpen
                 inline
-                archivedView={isArchived}
                 agencyId={historyTask.agencyId}
                 agencyName={historyTask.agencyName}
                 taskId={historyTask.taskId}

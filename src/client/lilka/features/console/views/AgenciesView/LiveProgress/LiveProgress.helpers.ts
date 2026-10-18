@@ -129,11 +129,16 @@ export function toLiveProgressLine(raw: unknown): LiveProgressLine | null {
   const normalizedKind = (
     kind === 'reasoning-delta' ? 'reasoning' : kind.startsWith('subagent-') && !['subagent-start', 'subagent-done'].includes(kind) ? kind.slice(9) : kind
   ) as ProgressKind;
+  // Timeline rebuilds use synthetic IDs while live events use transport UUIDs.
+  // Step identity is task + step + attempt (+ visit when supplied), not transport.
+  const structuralId = ['step-start', 'step-done'].includes(kind) && typeof event.taskId === 'string' && typeof event.stepId === 'string'
+    ? `step:${event.taskId}:${event.stepId}:${event.attempt ?? 1}:${event.stepVisitId ?? ''}:${kind}`
+    : null;
   return {
-    id:
+    id: structuralId ?? (
       typeof event.id === 'string'
         ? event.id
-        : `${typeof event.taskId === 'string' ? event.taskId : 'task'}:${typeof event.sequence === 'number' ? event.sequence : `${normalizedKind}:${event.createdAt ?? ''}`}`,
+        : `${typeof event.taskId === 'string' ? event.taskId : 'task'}:${typeof event.sequence === 'number' ? event.sequence : `${normalizedKind}:${event.createdAt ?? ''}`}`),
     kind: normalizedKind,
     stepName: typeof event.stepName === 'string' ? event.stepName : undefined,
     agentName: typeof event.agentName === 'string' ? event.agentName : undefined,

@@ -65,6 +65,9 @@ export const HookPreviewInputSchema = z
 export const HookExecutionInputSchema = z
   .object({
     projectId: z.uuid(),
+    conversationId: z.uuid().optional(),
+    taskId: z.uuid().optional(),
+    generationRunId: z.string().min(1).max(200).optional(),
     cursor: z.string().regex(/^\d+$/).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   })

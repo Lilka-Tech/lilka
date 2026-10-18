@@ -127,7 +127,7 @@ export type UpdateTaskInput = {
   dependsOnTaskId?: string;
   status?: TaskStatus;
   stepExecutions?: StepExecutionRecord[];
-  archivedAt?: Date | null;
+  archivedAt?: never;
 };
 
 export type QueryTasksInput =
@@ -208,6 +208,8 @@ export type TaskStepMessageInput = {
   stepDescription?: string | null;
   input: string;
   originalTaskInput?: string;
+  /** Trusted traversal metadata; not a public tool input. */
+  delegatedAgencyExecution?: boolean;
   inputSource?: 'user-input' | 'previous-step-output';
   content?: TaskStepMessageContentPart[];
   attachments?: Array<{ path: string; mimeType?: string }>;

@@ -2,6 +2,8 @@ import { describe, expect, it, mock } from 'bun:test';
 import { BadRequestException } from '@nestjs/common';
 import { StepTools } from '@/server/lilka/tools/outbound/tools/lilka/step.tools';
 import { WorkspaceToolsMappers } from '@/server/lilka/tools/outbound/tools/workspace-mappers';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
+import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function makeStepTools() {
   const registeredTools = new Map<string, { execute: (args: Record<string, unknown>) => Promise<unknown> }>();
@@ -16,7 +18,7 @@ function makeStepTools() {
       name: data.name,
     })),
   };
-  const updateStepUseCase = { execute: mock(async () => ({ id: 'parent-1', name: 'Paralelo' })) };
+  const updateStepUseCase = { execute: mock(async (_data: Record<string, unknown>) => ({ id: 'parent-1', name: 'Paralelo' })) };
   const queryStepByIdUseCase = { execute: mock(async () => null) };
   const queryStepsByAgencyUseCase = { execute: mock(async () => []) };
   const deleteStepUseCase = { execute: mock(async () => undefined) };
@@ -33,11 +35,33 @@ function makeStepTools() {
   return {
     createStepUseCase,
     updateStepUseCase,
+    queryStepByIdUseCase,
     registeredTools,
   };
 }
 
 describe('StepTools', () => {
+  it('separates trusted principal metadata from strict public step input without relaxing validation', async () => {
+    const { registeredTools, updateStepUseCase, queryStepByIdUseCase } = makeStepTools();
+    const id = '3747eeaa-79b5-41f9-a90e-c0699ba1d792';
+    const projectId = '0878414c-0e27-4d96-b7b5-0c7bfbbf7fba';
+    queryStepByIdUseCase.execute.mockResolvedValue({ id, agencyId: 'agency-qa', agency: { projectId } } as never);
+    const dispatcher = new WorkspaceToolDispatcher(createPinoLoggerMock() as never, {
+      values: () => [...registeredTools.values()],
+    } as never);
+    const scope = { projectId, memoryPrincipal: 'trusted-principal' };
+    const input = { id, allowedNextStepIds: ['7bbc21ed-9341-4292-929d-d20a1cc9887c'] };
+    const success = await dispatcher.execute('update_step', input, undefined, scope);
+    expect(success).not.toMatchObject({ success: false });
+    expect(updateStepUseCase.execute).toHaveBeenCalledTimes(1);
+    expect(updateStepUseCase.execute.mock.calls[0]?.[0]).not.toHaveProperty('__activeMemoryPrincipal');
+    const invalid = await dispatcher.execute('update_step', { ...input, unexpected: true }, undefined, scope);
+    expect(invalid).toMatchObject({ success: false });
+    expect(updateStepUseCase.execute).toHaveBeenCalledTimes(1);
+    const foreign = await dispatcher.execute('update_step', input, undefined, { ...scope, projectId: 'foreign-project' });
+    expect(foreign).toMatchObject({ success: false });
+    expect(updateStepUseCase.execute).toHaveBeenCalledTimes(1);
+  });
   it('registers create_parallel_step in the workspace catalog', () => {
     const { registeredTools } = makeStepTools();
     expect(registeredTools.has('create_parallel_step')).toBe(true);

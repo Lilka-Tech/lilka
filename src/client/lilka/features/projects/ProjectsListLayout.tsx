@@ -374,7 +374,7 @@ export function ProjectsListLayout() {
 
   const handleNewProject = useCallback(
     (values: ProjectFormValues) => {
-      create.mutate(values, {
+      return new Promise<void>((resolve, reject) => create.mutate(values, {
         onSuccess: (created) => {
           const discovery = created.harnessDiscovery;
           showSuccess(
@@ -384,21 +384,22 @@ export function ProjectsListLayout() {
                 ? uiText('projects.project.created.the.discovered.lilka.is.invalid.and.was.2089d9')
                 : uiText('projects.project.created.16ba6c'),
           );
+          resolve();
           setCreateOpen(false);
           if (discovery?.status === 'pending_review' || discovery?.status === 'invalid') {
             writeLastActiveProjectId(created.id);
             navigate(`${projectWorkspacePath(created.id, 'harness')}/settings/general`);
           } else openProject(created.id);
         },
-        onError: (err) => showError(err.message ?? uiText('projects.failed.to.create.project.4674e3')),
-      });
+        onError: (err) => { showError(err.message ?? uiText('projects.failed.to.create.project.4674e3')); reject(err); },
+      }));
     },
     [create, openProject, showError, showSuccess, navigate],
   );
 
   return (
     <WorkspaceShell>
-      <ContentShell breadcrumbs={[uiText('components.projects.2ae76d')]} hideHeader title={uiText('components.projects.2ae76d')} constrainWidth={false}>
+      <ContentShell breadcrumbs={[uiText('components.projects.2ae76d')]} hideHeader title={view === 'settings' ? uiText('settings.personal.settings.50603a') : view === 'notifications' ? uiText('inbox.notifications.e9c967') : view === 'console' ? 'Console' : view === 'marketplace' ? 'Marketplace' : uiText('components.projects.2ae76d')} constrainWidth={false}>
         <div style={layoutStyle}>
           <ProjectsSidebar view={view} onSelectView={selectView} />
 

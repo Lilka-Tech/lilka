@@ -1956,11 +1956,13 @@ describe('AcpStreamAdapter', () => {
       source: 'acp',
     });
     expect(result.usage).toMatchObject({
-      inputTokens: 20_000,
       contextWindow: 200_000,
       effectiveContextWindow: 150_000,
       costStatus: 'unavailable',
     });
+    expect(result.usage?.inputTokens).toBeUndefined();
+    expect(result.usage?.totalTokens).toBeUndefined();
+    expect(result.providerMetadata?.contextUsedTokens).toBe(20_000);
     expect(result.usage?.costUsd).toBeUndefined();
   });
 
@@ -3105,4 +3107,29 @@ it('rejects images visibly when the ACP does not support image prompts', async (
     ),
   ).rejects.toThrow('não aceita imagens');
   expect(received.some((message) => message.method === 'session/prompt')).toBe(false);
+});
+
+it('aborts discovery and kills the candidate subprocess when its validation deadline expires', async () => {
+  const process = createFakeAcpProcess(() => {});
+  let kills = 0;
+  let forwarded: AbortSignal | undefined;
+  process.kill = () => { kills++; process.stdout.end(); };
+  const controller = new AbortController();
+  const adapter = createAcpStreamAdapter({ processManager: { spawn: (_agent: unknown, signal?: AbortSignal) => { forwarded = signal; return process; } } });
+  const pending = adapter.discoverOptions({ acpCommand: 'qa-hung-acp', abortSignal: controller.signal });
+  controller.abort();
+  const result = await pending;
+  expect(result.ok).toBe(false);
+  expect(forwarded).toBe(controller.signal);
+  expect(kills).toBeGreaterThan(0);
+});
+
+it('does not initiate authentication while validating an ACP replacement', async () => {
+  const { process, received } = createScriptedAgent([
+    (message, write) => write({ jsonrpc: '2.0', id: message.id, result: { protocolVersion: 1, authMethods: [{ id: 'browser-login' }] } }),
+    (message, write) => write({ jsonrpc: '2.0', id: message.id, result: { sessionId: 'qa-session' } }),
+  ]);
+  const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+  expect((await adapter.discoverOptions({ acpCommand: 'qa-acp', allowAuthentication: false })).ok).toBe(true);
+  expect(received.some((message) => message.method === 'authenticate')).toBe(false);
 });

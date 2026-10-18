@@ -48,6 +48,6 @@ import { ProviderBillingMigrationSeed } from './outbound/seed/provider-billing-m
       useExisting: ModelsSeed,
     },
   ],
-  exports: [ProvidersRepository, QueryProvidersUseCase, QueryProviderByIdUseCase, CreateProviderUseCase, UpdateProviderUseCase, DeleteProviderUseCase],
+  exports: [ProviderConnectionTester, ProvidersRepository, QueryProvidersUseCase, QueryProviderByIdUseCase, CreateProviderUseCase, UpdateProviderUseCase, DeleteProviderUseCase],
 })
 export class ProvidersModule {}

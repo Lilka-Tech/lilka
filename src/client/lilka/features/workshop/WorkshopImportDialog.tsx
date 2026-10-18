@@ -253,6 +253,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
         });
         void utils.agentRouter.queryAgents.invalidate();
         void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
+        void utils.projectRouter.queryProjectById.invalidate({ id: projectId });
         void utils.projectRouter.queryProjects.invalidate();
         onImported(copied.id, copied.copyReport);
       } else {

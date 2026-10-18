@@ -148,7 +148,7 @@ export function RenameDialog({
     <div style={overlayStyle}>
       <button
         type="button"
-        aria-label={uiText('chat.cancel.renaming.the.conversation.5b76be')}
+        aria-label={cancelLabel}
         onClick={() => {
           if (!isPending) onCancel();
         }}
@@ -177,7 +177,7 @@ export function RenameDialog({
             variant="ghost"
             size="sm"
             iconOnly
-            aria-label={uiText('chat.cancel.renaming.the.conversation.5b76be')}
+            aria-label={cancelLabel}
             onClick={onCancel}
             disabled={isPending}
             type="button"

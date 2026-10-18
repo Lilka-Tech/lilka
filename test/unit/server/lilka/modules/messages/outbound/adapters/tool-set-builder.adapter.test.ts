@@ -1,3 +1,4 @@
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { describe, expect, it } from 'bun:test';
 import { ToolSetBuilderService } from '@/server/lilka/messages/domain/services/tool-set-builder.service';
 import { ToolSetBuilderAdapter } from '@/server/lilka/messages/outbound/adapters/tool-set-builder.adapter';
@@ -149,6 +150,7 @@ describe('ToolSetBuilderAdapter', () => {
       undefined,
       customToolRuntime as any,
       curationPolicy,
+      hookSink ? { get: (token: any) => token === ScopedLifecycleSink ? hookSink : { recordToolError() {} } } as any : undefined,
     );
     Object.assign(adapter as any, { discoveryService, toolRegistry, workspaceDispatcher, hookSink });
     return adapter;
@@ -160,6 +162,15 @@ describe('ToolSetBuilderAdapter', () => {
       .sort();
 
   describe('buildToolSet', () => {
+    it('uses the real discovery builder result for one native failure hook, preserving payload and identity', async () => {
+      const events: any[] = [];
+      const adapter = createAdapter(undefined, { execute: async (event, state) => { events.push(event); return state; } }) as any;
+      adapter.discoveryService.execute = async () => ({ success: false, error: 'exit 7', code: 'SCRIPT_EXIT_FAILED' });
+      const tools = await adapter.buildToolSet([{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', kind: 'builtin' } }], { generationRunId: 'run-real', projectId: 'project-real', agentId: 'agent-real', toolUseMode: AgentCapabilityMode.DISCOVERY });
+      const output = await tools.execute_tool.execute({ name: 'run_shell', args: { command: 'marker' } }, { toolCallId: 'call-real' });
+      expect(output).toEqual({ success: false, error: 'exit 7', code: 'SCRIPT_EXIT_FAILED' });
+      expect(events.map(event => [event.phase, event.operationId, event.toolName])).toEqual([['before', 'call-real', 'run_shell'], ['error', 'call-real', 'run_shell']]);
+    });
     it('only offers guide discovery tools when the agent granted them (never auto-injected by project)', async () => {
       // With a project but WITHOUT a guide grant, guide tools must not appear.
       const withoutGrant = await createAdapter().buildToolSet([{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', kind: 'builtin' } }] as any[], {
@@ -200,6 +211,7 @@ describe('ToolSetBuilderAdapter', () => {
       };
       const options = {
         advisorBindings,
+        subagentDiscovery: { executeSubagent: async () => ({ text: 'qa' }) },
         subagentToolNames: ['spawn_subagent', 'spawn_subagents'],
         currentDepth: 1,
         maxDepth: 3,

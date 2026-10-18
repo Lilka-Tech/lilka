@@ -105,6 +105,8 @@ export type ToolSetBuildOptions = {
   agentId?: string;
   projectId?: string;
   toolAfterPlan?: import('../hooks/tool-after-plan').ResolvedToolAfterPlan;
+  /** ACP bridge owns hooks for its named tools; avoid a second native wrapper. */
+  toolLifecycleOwner?: 'native' | 'acp';
   generationRunId?: string;
   /**
    * Synthetic advisor tools granted to this agent, keyed by tool name (`ask_advisor_<slug>`),
@@ -459,7 +461,7 @@ export type AdvisorGenerationResult = {
     | 'ADVISOR_MAX_DEPTH'
     | 'ADVISOR_AMBIGUOUS'
     | 'ADVISOR_OUT_OF_SCOPE'
-    | 'ADVISOR_EMPTY_QUESTION';
+    | 'ADVISOR_EMPTY_QUESTION' | 'ADVISOR_ANCESTRY_CYCLE';
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: tool executors are adapter-defined SDK boundary functions.

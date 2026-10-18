@@ -58,8 +58,10 @@ export function UsageTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <InlineStatus>{uiText('qa.usage.coverage')}</InlineStatus>
       <section style={summaryStyle} aria-label={uiText('console.ai.usage.summary.33f38c')}>
         <Metric label={uiText('components.calls.c85faf')} value={formatNumber(usage.data.calls)} />
+        <Metric label={uiText('qa.usage.unmeasured')} value={formatNumber(usage.data.unmeasuredCalls)} />
         <Metric label={uiText('console.hook.calls')} value={formatNumber(usage.data.hookCalls)} />
         <Metric label={uiText('console.input.tokens.c4cc97')} value={formatCompactNumber(usage.data.inputTokens)} />
         <Metric label={uiText('console.output.tokens.ba01b3')} value={formatCompactNumber(usage.data.outputTokens)} />
@@ -129,7 +131,8 @@ function formatNumber(value: number): string {
   return new Intl.NumberFormat(UI_LOCALE).format(value);
 }
 
-function formatCompactNumber(value: number): string {
+function formatCompactNumber(value: number | null): string {
+  if (value == null) return uiText('console.unavailable.3599af');
   return new Intl.NumberFormat(UI_LOCALE, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 }
 

@@ -81,6 +81,17 @@ export class PrepareConversationContextUseCase {
     return checkpoint;
   }
 
+  async compactNowResult(input: Parameters<PrepareConversationContextUseCase['compactNow']>[0]) {
+    const before = await this.checkpoints.findActive('conversation', input.conversationId);
+    const checkpoint = await this.compactNow(input);
+    const changed = Boolean(checkpoint && checkpoint.id !== before?.id);
+    return {
+      status: changed ? 'completed' as const : 'no_op' as const,
+      strategy: changed && checkpoint ? checkpoint.reason.includes('fallback') ? 'fallback' as const : checkpoint.modelCallId ? 'llm' as const : 'hook' as const : null,
+      checkpoint,
+    };
+  }
+
   async execute(input: {
     conversationId: UUID;
     strategy: AgentContextStrategy;

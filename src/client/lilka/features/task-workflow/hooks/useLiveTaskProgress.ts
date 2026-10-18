@@ -61,7 +61,6 @@ function readTaskStatus(task: unknown): string | null {
 }
 
 function deriveStatusFromTask(taskStatus: string | null, current: LiveTaskProgressState['status']): LiveTaskProgressState['status'] {
-  if (current === 'error') return 'error';
   if (taskStatus === 'running') return 'running';
   if (taskStatus === 'completed') return 'completed';
   if (taskStatus === 'failed' || taskStatus === 'cancelled') return current === 'running' ? 'error' : current;
@@ -127,7 +126,7 @@ export function reduceLiveTaskProgressEvent(state: LiveTaskProgressState, raw: u
     return { lines, status: 'completed', errorMessage: null };
   }
 
-  if (type === 'error') {
+  if (type === 'error' && event.kind !== 'step.failed') {
     const errorMessage = typeof event.error === 'string' ? event.error : 'Agency execution failed';
     return { lines, status: 'error', errorMessage };
   }
@@ -137,6 +136,13 @@ export function reduceLiveTaskProgressEvent(state: LiveTaskProgressState, raw: u
   }
 
   return { lines, status: state.status === 'idle' ? 'running' : state.status, errorMessage: null };
+}
+
+/** Only persisted workspace metadata can invalidate the corresponding project's catalog. */
+export function persistedWorkspaceProjectId(event: Record<string, unknown>): string | null {
+  if (event.type !== 'task-updated' || !event.task || typeof event.task !== 'object') return null;
+  const task = event.task as Record<string, unknown>;
+  return typeof task.projectId === 'string' && typeof task.worktreePath === 'string' && Boolean(task.worktreePersistedAt) ? task.projectId : null;
 }
 
 export function useLiveTaskProgress<Task = unknown>({
@@ -205,7 +211,7 @@ export function useLiveTaskProgress<Task = unknown>({
     setState((current) => ({
       lines: mergeProgressLines(timelineLines, current.lines),
       status: deriveStatusFromTask(nextTaskStatus, current.status),
-      errorMessage: current.status === 'error' ? current.errorMessage : null,
+      errorMessage: nextTaskStatus === 'completed' ? null : current.errorMessage,
     }));
 
     // A terminal timeline snapshot is not a transport watermark. Keep the
@@ -218,6 +224,8 @@ export function useLiveTaskProgress<Task = unknown>({
       const event = raw as Record<string, unknown>;
       onEventRef.current?.(event);
       const type = typeof event.type === 'string' ? event.type : null;
+      const workspaceProjectId = persistedWorkspaceProjectId(event);
+      if (workspaceProjectId) void utilsRef.current.worktreeRouter.listProjectWorktrees.invalidate({ projectId: workspaceProjectId });
       if (type === 'task-updated' && event.task) {
         const liveTask = event.task as Task;
         setTimelineTask(liveTask);
@@ -238,7 +246,7 @@ export function useLiveTaskProgress<Task = unknown>({
         return;
       }
 
-      if (type === 'error') {
+      if (type === 'error' && event.kind !== 'step.failed') {
         const message = typeof event.error === 'string' ? event.error : 'Agency execution failed';
         onErrorRef.current?.(new Error(message), event);
         if (taskId) taskLiveSubscriptionManager.markTerminal(taskId);
@@ -417,6 +425,8 @@ export function useAgencyTaskLiveSync(agencyId: string, enabled = true): void {
       const event = raw as Record<string, unknown>;
       const taskId = typeof event.taskId === 'string' ? event.taskId : null;
       if (!taskId) return;
+      const workspaceProjectId = persistedWorkspaceProjectId(event);
+      if (workspaceProjectId) void utilsRef.current.worktreeRouter.listProjectWorktrees.invalidate({ projectId: workspaceProjectId });
 
       utilsRef.current.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
         const current = (old ?? []) as Array<Record<string, unknown>>;

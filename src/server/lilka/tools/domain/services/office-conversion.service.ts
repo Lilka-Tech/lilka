@@ -63,6 +63,108 @@ export class OfficeConversionService {
     return Buffer.isBuffer(output) ? output : Buffer.from(output);
   }
 
+  /** Edits the parsed workbook directly; never flatten it through display-value rows. */
+  async setSpreadsheetCells(
+    buffer: Buffer,
+    sheetName: string | undefined,
+    cells: Array<{ row: number; col: number; value: SpreadsheetCell }>,
+    bookType: BookType = "xlsx",
+  ): Promise<Buffer> {
+    const Xlsx = await loadXlsx();
+    const workbook = Xlsx.read(buffer, {
+      type: "buffer",
+      cellStyles: true,
+      cellNF: true,
+      cellDates: true,
+    });
+    const name = sheetName || workbook.SheetNames[0];
+    const sheet = name && workbook.Sheets[name];
+    if (!sheet)
+      throw new BadRequestException(
+        `Sheet "${sheetName ?? ""}" not found. Available: ${workbook.SheetNames.join(", ")}`,
+      );
+    // Validate the entire request before mutating or allocating ranges.
+    for (const cell of cells) {
+      if (
+        !Number.isInteger(cell.row) ||
+        cell.row < 0 ||
+        cell.row >= 1_048_576 ||
+        !Number.isInteger(cell.col) ||
+        cell.col < 0 ||
+        cell.col >= 16_384
+      ) {
+        throw new BadRequestException(
+          "Cell coordinates must be integer Excel indices: row 0..1048575, col 0..16383.",
+        );
+      }
+      if (
+        cell.value !== null &&
+        !["string", "number", "boolean"].includes(typeof cell.value)
+      ) {
+        throw new BadRequestException(
+          "Cell values must be strings, numbers, booleans, or null.",
+        );
+      }
+      if (typeof cell.value === "number" && !Number.isFinite(cell.value))
+        throw new BadRequestException("Numeric cell values must be finite.");
+    }
+    let range = sheet["!ref"] ? Xlsx.utils.decode_range(sheet["!ref"]) : null;
+    for (const cell of cells) {
+      const address = Xlsx.utils.encode_cell({ r: cell.row, c: cell.col });
+      const previous = sheet[address] ?? {};
+      const replacement = { ...previous };
+      delete replacement.f;
+      delete replacement.F;
+      delete replacement.w;
+      delete replacement.h;
+      delete replacement.r;
+      replacement.t =
+        cell.value === null
+          ? "z"
+          : typeof cell.value === "number"
+            ? "n"
+            : typeof cell.value === "boolean"
+              ? "b"
+              : "s";
+      replacement.v = cell.value ?? undefined;
+      sheet[address] = replacement;
+      range = range
+        ? {
+            s: {
+              r: Math.min(range.s.r, cell.row),
+              c: Math.min(range.s.c, cell.col),
+            },
+            e: {
+              r: Math.max(range.e.r, cell.row),
+              c: Math.max(range.e.c, cell.col),
+            },
+          }
+        : { s: { r: cell.row, c: cell.col }, e: { r: cell.row, c: cell.col } };
+    }
+    if (range) sheet["!ref"] = Xlsx.utils.encode_range(range);
+    const output = Xlsx.write(workbook, {
+      type: "buffer",
+      bookType,
+      cellStyles: true,
+    }) as Buffer;
+    if (bookType !== "xlsx") return output;
+    // SheetJS CE ignores CalcPr when writing. Request recalculation in OOXML explicitly.
+    const archive = await (await loadJsZip()).loadAsync(output);
+    const workbookXml = archive.file("xl/workbook.xml");
+    if (workbookXml) {
+      const xml = await workbookXml.async("string");
+      const calc =
+        '<calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/>';
+      archive.file(
+        "xl/workbook.xml",
+        /<calcPr\b[^>]*\/>/.test(xml)
+          ? xml.replace(/<calcPr\b[^>]*\/>/, calc)
+          : xml.replace("</workbook>", `${calc}</workbook>`),
+      );
+    }
+    return archive.generateAsync({ type: "nodebuffer" });
+  }
+
   // --- Word / PowerPoint (pandoc + optional LibreOffice) ---
 
   /** Converts a docx or pptx file to GitHub-flavoured markdown. */

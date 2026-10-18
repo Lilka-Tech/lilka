@@ -61,12 +61,14 @@ export class SkillScriptService {
     const skillDir = path.join(this.skillsDir, skillStorageKey(skill));
     const scriptPath = SkillScriptService.resolveSkillScriptPath(skillDir, script.entrypoint);
 
-    await fs.promises.chmod(scriptPath, 0o755);
-
     const argValues = script.arguments.filter((arg) => args[arg.name] !== undefined).map((arg) => args[arg.name]);
 
     const runtimeEnv = await this.buildRuntimeEnv(skill.originProjectId ?? undefined);
-    const { stdout, stderr } = await this.executor.execAsync(scriptPath, argValues, {
+    // Structured drafts need no executable bit or handwritten shebang. Keep
+    // the same extension/runtime mapping used by registered Hook scripts.
+    const interpreter = ({ '.sh': '/bin/sh', '.bash': '/bin/bash', '.py': 'python3', '.js': process.execPath, '.mjs': process.execPath, '.ts': process.execPath } as Record<string, string>)[path.extname(scriptPath).toLowerCase()];
+    if (!interpreter) await fs.promises.chmod(scriptPath, 0o755);
+    const { stdout, stderr } = await this.executor.execAsync(interpreter ?? scriptPath, interpreter ? [scriptPath, ...argValues] : argValues, {
       timeout: 30000,
       cwd: process.cwd(),
       env: runtimeEnv,

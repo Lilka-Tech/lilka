@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { z } from 'zod';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
-import { t } from '@/client/lilka/i18n';
+import { UI_LOCALE, t } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { HistoryOverviewSchema } from '@/server/lilka/memories/inbound/dtos/history.dto';
 import { historyPersonalCacheHash } from '../historyPersonalCache';
@@ -27,6 +27,7 @@ export function HistoryOperations({
     gcTime: 0,
     staleTime: 0,
   };
+  const projects = trpc.historyRouter.attributionProjects.useQuery(undefined, { ...privateOptions, enabled: !projectId });
   const [advanced, setAdvanced] = useState(false);
   const [error, setError] = useState('');
   const [sourceId, setSourceId] = useState('');
@@ -102,7 +103,7 @@ export function HistoryOperations({
             </p>
             <p>
               {t('history.controls.storage')}:{' '}
-              {storage.data?.state === 'measured' ? `${storage.data.bytes} bytes / ${storage.data.files}` : t('history.controls.unavailable')}
+              {storage.data?.state === 'measured' ? `${new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: 2 }).format(storage.data.bytes / 1024 / 1024)} MiB (${storage.data.bytes} bytes) / ${storage.data.files}` : t('history.controls.unavailable')}
             </p>
             {storage.error ? <p role="alert">{storage.error.message}</p> : null}
             <Button
@@ -164,15 +165,21 @@ export function HistoryOperations({
               <fieldset disabled={!processingAccepted} style={{ minWidth: 0 }}>
                 <legend>{t('history.controls.rules')}</legend>
                 <p>{t('history.controls.rulesHelp')}</p>
+                <p>{t('qa.history.consent.preview')}</p>
+                {projects.error ? <p role="alert">{projects.error.message}</p> : null}
                 {rules.map((rule, index) => (
                   <div key={index} style={{ display: 'grid', gap: 6, marginBlock: 12 }}>
                     <label>
                       {t('history.controls.projectId')}
-                      <input
+                      <select
                         aria-label={`${t('history.controls.projectId')} ${index + 1}`}
                         value={rule.projectId}
-                        onChange={(event) => setRules(rules.map((item, i) => (i === index ? { ...item, projectId: event.target.value } : item)))}
-                      />
+                        onChange={(event) => setRules(rules.map((item, i) => i === index ? { ...item, projectId: event.target.value } : item))}
+                      >
+                        <option value="">{t('qa.history.select.project')}</option>
+                        {rule.projectId && !(projects.data ?? []).some((project) => project.id === rule.projectId) ? <option value={rule.projectId} disabled>{t('qa.history.project.unavailable')} · {rule.projectId}</option> : null}
+                        {(projects.data ?? []).map((project) => <option key={project.id} value={project.id}>{project.name} · {project.id.slice(0, 8)}</option>)}
+                      </select>
                     </label>
                     <label>
                       {t('history.controls.ruleKind')}
@@ -196,6 +203,7 @@ export function HistoryOperations({
                         onChange={(event) => setRules(rules.map((item, i) => (i === index ? { ...item, value: event.target.value } : item)))}
                       />
                     </label>
+                    <output aria-live="polite">{`${rule.kind}: ${rule.value || '—'} → ${(projects.data ?? []).find((project) => project.id === rule.projectId)?.name ?? t('qa.history.project.unavailable')}`}</output>
                     <Button onClick={() => setRules(rules.filter((_, i) => i !== index))}>{t('history.controls.removeRule')}</Button>
                   </div>
                 ))}
@@ -204,9 +212,10 @@ export function HistoryOperations({
                 </Button>
               </fieldset>
             ) : null}
-            <Button disabled={!editable || busy} onClick={() => void save()}>
+            <Button disabled={!editable || busy || rules.some((rule) => !rule.projectId || !rule.value.trim())} onClick={() => void save()}>
               {t('history.controls.save')}
             </Button>
+            <Button disabled={busy} onClick={() => { setPolicy(overview.setting.policy); setRules(overview.setting.rules); setError(''); }}>{t('components.cancel.c111e0')}</Button>
           </fieldset>
           <section aria-label={t('history.controls.batches')}>
             <strong>{t('history.controls.batches')}</strong>

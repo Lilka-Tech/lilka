@@ -90,3 +90,75 @@ describe('OfficeToolsProvider — document tools', () => {
     expect(result.error).toContain('.docx');
   });
 });
+
+describe("OfficeToolsProvider — non-destructive targeted edits", () => {
+  it("preserves formulas, merged cells, number formats, and other sheets", async () => {
+    const Xlsx = await import("xlsx");
+    const book = Xlsx.utils.book_new();
+    const data = Xlsx.utils.aoa_to_sheet([
+      ["Name", "Quantity", "Price", "Total"],
+      ["Synthetic", 3, 14, 42],
+      ["Merged"],
+    ]);
+    data.D2 = { t: "n", f: "B2*C2", v: 42, z: "0.00" };
+    data.B2.z = "0.000";
+    data["!merges"] = [{ s: { r: 2, c: 0 }, e: { r: 2, c: 1 } }];
+    Xlsx.utils.book_append_sheet(book, data, "Dados");
+    Xlsx.utils.book_append_sheet(
+      book,
+      Xlsx.utils.aoa_to_sheet([["Untouched", true, 56]]),
+      "Resumo",
+    );
+    const path = join(baseDir, "preserve.xlsx");
+    writeFileSync(
+      path,
+      Xlsx.write(book, { type: "buffer", bookType: "xlsx", cellStyles: true }),
+    );
+    await tools.spreadsheet_set_cells.execute?.(
+      { path, sheet: "Dados", cells: [{ row: 1, col: 1, value: 4 }] },
+      undefined,
+    );
+    const updated = Xlsx.read(readFileSync(path), {
+      type: "buffer",
+      cellStyles: true,
+    });
+    expect(updated.SheetNames).toEqual(["Dados", "Resumo"]);
+    expect(updated.Sheets.Dados.B2.v).toBe(4);
+    expect(updated.Sheets.Dados.B2.z).toBe("0.000");
+    expect(updated.Sheets.Dados.D2.f).toBe("B2*C2");
+    expect(updated.Sheets.Dados.D2.z).toBe("0.00");
+    expect(updated.Sheets.Dados["!merges"]).toEqual([
+      { s: { r: 2, c: 0 }, e: { r: 2, c: 1 } },
+    ]);
+    expect(updated.Sheets.Resumo.B1.v).toBe(true);
+    expect(updated.Sheets.Resumo.C1.v).toBe(56);
+    // SheetJS does not evaluate formulas: preserve the formula and request recalculation.
+    expect(String(updated.Workbook?.CalcPr?.fullCalcOnLoad)).toBe("1");
+  });
+
+  it("rejects invalid coordinates atomically without writing any prior valid edits", async () => {
+    const path = join(baseDir, "invalid-edit.xlsx");
+    writeFileSync(
+      path,
+      await office.writeSpreadsheet({
+        sheets: [{ name: "Only", rows: [["original"]] }],
+      }),
+    );
+    const before = readFileSync(path);
+    for (const row of [-1, 1.5, 1048576]) {
+      await expect(
+        tools.spreadsheet_set_cells.execute?.(
+          {
+            path,
+            cells: [
+              { row: 0, col: 0, value: "changed" },
+              { row, col: 0, value: "bad" },
+            ],
+          },
+          undefined,
+        ),
+      ).rejects.toThrow();
+      expect(readFileSync(path).equals(before)).toBe(true);
+    }
+  });
+});

@@ -45,6 +45,15 @@ function makeAuditRepo() {
   } as any;
 }
 
+function makeService(vault: any, metadata: any, audit: any) {
+  const connection: any = { options: { type: 'sqlite' } };
+  const manager = { connection, getRepository: (entity: any) => entity.name === 'ProjectSecretMetadataEntity' ? metadata : audit };
+  connection.transaction = (work: any) => work(manager);
+  metadata.manager = { connection, transaction: connection.transaction };
+  metadata.findOne = (options: any) => metadata.findOneBy(options.where);
+  return new ProjectSecretService(vault, metadata, audit);
+}
+
 describe('ProjectSecretService', () => {
   let vault: ReturnType<typeof makeVault>;
   let audit: ReturnType<typeof makeAuditRepo>;
@@ -56,7 +65,7 @@ describe('ProjectSecretService', () => {
 
   it('create stores the plaintext in the vault and persists only the vaultRef (SEC-01)', async () => {
     const metadata = makeMetadataRepo();
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     const result = await service.create(PROJECT, ACTOR, 'api_key', 'plaintext-value');
 
@@ -70,7 +79,7 @@ describe('ProjectSecretService', () => {
 
   it('reveal returns the plaintext and writes a reveal audit event with actor, secret and timestamp (SEC-04)', async () => {
     const metadata = makeMetadataRepo({ id: 'secret-1', projectId: PROJECT, name: 'API_KEY', version: 3, status: 'active', vaultRef: 'vault://ref' });
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     const revealed = await service.reveal(PROJECT, ACTOR, 'secret-1');
 
@@ -84,7 +93,7 @@ describe('ProjectSecretService', () => {
 
   it('revoke deletes the vault ref and marks the metadata revoked (SEC-02)', async () => {
     const metadata = makeMetadataRepo({ id: 'secret-1', projectId: PROJECT, name: 'API_KEY', version: 1, status: 'active', vaultRef: 'vault://ref' });
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     await service.revoke(PROJECT, ACTOR, 'secret-1');
 
@@ -101,7 +110,7 @@ describe('ProjectSecretService', () => {
       }) as any,
     });
     const metadata = makeMetadataRepo({ id: 'secret-1', projectId: PROJECT, name: 'API_KEY', version: 1, status: 'active', vaultRef: 'vault://ref' });
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     await expect(service.reveal(PROJECT, ACTOR, 'secret-1')).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.reveal(PROJECT, ACTOR, 'secret-1')).rejects.toThrow('Secret value is currently unavailable');
@@ -109,7 +118,7 @@ describe('ProjectSecretService', () => {
 
   it('reveal throws NotFound (never plaintext) when the secret does not exist for the project (SEC-05)', async () => {
     const metadata = makeMetadataRepo(); // findOneBy -> null
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     await expect(service.reveal(PROJECT, ACTOR, 'missing')).rejects.toBeInstanceOf(NotFoundException);
     expect(vault.get).not.toHaveBeenCalled();
@@ -118,7 +127,7 @@ describe('ProjectSecretService', () => {
 
   it('download returns the value with its version and records a download audit event (SEC-12 support)', async () => {
     const metadata = makeMetadataRepo({ id: 'secret-1', projectId: PROJECT, name: 'API_KEY', version: 5, status: 'active', vaultRef: 'vault://ref' });
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     const downloaded = await service.download(PROJECT, ACTOR, 'secret-1');
 
@@ -128,7 +137,7 @@ describe('ProjectSecretService', () => {
 
   it('createScoped stores a user-scoped secret keyed on the user id (user scope)', async () => {
     const metadata = makeMetadataRepo();
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     const result = await service.createScoped({ scope: 'user', ownerId: 'user-42' }, 'user-42', 'openai_key', 'sk-plaintext');
 
@@ -152,7 +161,7 @@ describe('ProjectSecretService', () => {
       status: 'active',
       vaultRef: 'vault://ref',
     });
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     const revealed = await service.revealScoped({ scope: 'user', ownerId: 'user-42' }, 'user-42', 'secret-9');
 
@@ -171,7 +180,7 @@ describe('ProjectSecretService', () => {
       status: 'active',
       vaultRef: 'vault://ref',
     });
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     const revealed = await service.revealById('secret-9', 'grantee-7');
 
@@ -184,7 +193,7 @@ describe('ProjectSecretService', () => {
 
   it('createScoped stores a user_project secret keyed by user AND project (SEC-22)', async () => {
     const metadata = makeMetadataRepo();
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     const result = await service.createScoped({ scope: 'user_project', ownerId: 'user-42', projectId: 'project-7' }, 'user-42', 'db_url', 'postgres://x');
 
@@ -198,7 +207,7 @@ describe('ProjectSecretService', () => {
 
   it('createScoped rejects a user_project secret without a project (SEC-29)', async () => {
     const metadata = makeMetadataRepo();
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     await expect(service.createScoped({ scope: 'user_project', ownerId: 'user-42' }, 'user-42', 'db_url', 'v')).rejects.toThrow('A project is required');
     expect(metadata.save).not.toHaveBeenCalled();
@@ -215,7 +224,7 @@ describe('ProjectSecretService', () => {
       status: 'active',
       vaultRef: 'v',
     });
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     await service.listScoped({ scope: 'user_project', ownerId: 'user-42', projectId: 'project-7' });
 
@@ -230,7 +239,7 @@ describe('ProjectSecretService', () => {
         ? { id: 's1', scope: 'user_project', ownerId: 'owner-A', projectId: 'project-7', name: 'DB_URL', version: 1, status: 'active', vaultRef: 'v' }
         : null,
     );
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     // Owner reads their own — ok.
     await expect(service.revealScoped({ scope: 'user_project', ownerId: 'owner-A', projectId: 'project-7' }, 'owner-A', 's1')).resolves.toEqual({
@@ -250,7 +259,7 @@ describe('ProjectSecretService', () => {
       seen.push(input);
       return input;
     });
-    const service = new ProjectSecretService(vault, metadata, audit);
+    const service = makeService(vault, metadata, audit);
 
     await service.createScoped({ scope: 'user_project', ownerId: 'user-1', projectId: 'proj-A' }, 'user-1', 'API_KEY', 'a');
     await service.createScoped({ scope: 'user_project', ownerId: 'user-1', projectId: 'proj-B' }, 'user-1', 'API_KEY', 'b');

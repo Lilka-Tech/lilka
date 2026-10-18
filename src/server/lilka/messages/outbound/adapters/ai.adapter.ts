@@ -223,6 +223,7 @@ export class AiAdapter implements AiContract {
       currentDepth: child?.depth ?? 0,
       maxDepth: maxChildDepth,
       ancestorDeniedEngines: child?.ancestorDeniedEngines,
+      agentPath: [...new Set([...(child?.agentPath ?? []), agent.id])],
     };
     const compressionEnabled = false;
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);

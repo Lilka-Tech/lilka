@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AcpProviderRepository } from '@/server/lilka/acps/domain/repositories/acp-provider.repository';
 import { AcpRegistryService } from '@/server/lilka/acps/domain/services/acp-registry.service';
 import { InstallFromRegistryUseCase } from '@/server/lilka/acps/domain/use-cases/install-from-registry.use-case';
@@ -7,6 +7,7 @@ import { LoginAcpProviderUseCase } from '@/server/lilka/acps/domain/use-cases/lo
 import { getOAuthConfig, listLlmSubscriptionOAuthProviders } from '@/server/lilka/oauth-connections/domain/config/oauth-providers.config';
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
 import { ConnectOAuthUseCase } from '@/server/lilka/oauth-connections/domain/use-cases/connect-oauth.use-case';
+import { ProviderConnectionTester } from '@/server/lilka/providers/domain/contracts/provider-connection-tester.contract';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { FREE_ACP_REGISTRY_IDS, FREE_API_PROVIDER_INFO, getFreeAcpLoginArgs } from '@/server/lilka/providers/domain/services/free-provider-allowlist.config';
 import { UpdateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/update-provider.use-case';
@@ -49,6 +50,7 @@ export type FreeSetupDescription = {
  */
 @Injectable()
 export class FreeSetupOrchestrator implements OnModuleInit {
+  private readonly credentialEdits = new Map<string, symbol>();
   private pendingLoginAll: Promise<FreeLoginAllReport> | null = null;
   constructor(
     @InjectPinoLogger(FreeSetupOrchestrator.name)
@@ -61,6 +63,7 @@ export class FreeSetupOrchestrator implements OnModuleInit {
     private readonly loginAcpUseCase: LoginAcpProviderUseCase,
     private readonly oauthConnections: OAuthConnectionsRepository,
     private readonly connectOAuth: ConnectOAuthUseCase,
+    private readonly connectionTester: ProviderConnectionTester,
   ) {}
 
   onModuleInit(): void {
@@ -123,7 +126,59 @@ export class FreeSetupOrchestrator implements OnModuleInit {
     const provider = providers.find((entry) => entry.name.toLowerCase() === info.provider.toLowerCase());
     if (!provider) throw new Error(`Provedor "${info.displayName}" não encontrado. Reinicie o aplicativo para semear os provedores.`);
 
-    await this.updateProvider.execute({ id: provider.id, apiKey: key });
+    const revision = Symbol(provider.id);
+    this.credentialEdits.set(provider.id, revision);
+    try {
+      // Validate a candidate in memory. Never save an invalid credential or expose vendor errors.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let result: boolean;
+      try {
+        result = await Promise.race([
+          this.connectionTester.testCandidateAuthentication(
+            {
+              name: provider.name,
+              baseUrl: provider.baseUrl,
+              authFields: provider.authFields,
+            },
+            key,
+          ),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('validation timeout')), 20_000);
+          }),
+        ]);
+      } catch {
+        throw new Error('A nova credencial não foi validada. A configuração anterior foi preservada.');
+      } finally {
+        clearTimeout(timer);
+      }
+      if (result !== true) throw new Error('A nova credencial não foi validada. A configuração anterior foi preservada.');
+      const current = (await this.providers.findAll()).find((entry) => entry.id === provider.id);
+      if (
+        this.credentialEdits.get(provider.id) !== revision ||
+        JSON.stringify([current?.apiKey, current?.baseUrl, current?.authFields, current?.name]) !==
+          JSON.stringify([provider.apiKey, provider.baseUrl, provider.authFields, provider.name])
+      )
+        throw new Error('A configuração mudou durante a validação. Reabra e tente novamente.');
+      try {
+        await this.updateProvider.execute({ id: provider.id, apiKey: key }, provider);
+      } catch {
+        const stored = (await this.providers.findAll()).find((entry) => entry.id === provider.id);
+        if (stored?.apiKey === key && this.credentialEdits.get(provider.id) === revision) {
+          try {
+            await this.providers.updateIfUnchanged(
+              provider.id,
+              { ...provider, apiKey: key, configurationRequired: false },
+              { apiKey: provider.apiKey ?? null, configurationRequired: provider.configurationRequired },
+            );
+          } catch {
+            /* A concurrent editor owns the newer configuration; never roll it back. */
+          }
+        }
+        throw new Error('A nova credencial não foi salva. A configuração atual foi preservada.');
+      }
+    } finally {
+      if (this.credentialEdits.get(provider.id) === revision) this.credentialEdits.delete(provider.id);
+    }
     this.logger.info(`Stored free-tier API key for ${info.provider}`);
     return { configured: true };
   }
@@ -144,8 +199,14 @@ export class FreeSetupOrchestrator implements OnModuleInit {
     if (!FREE_ACP_REGISTRY_IDS.some((id) => id.toLowerCase() === registryId.toLowerCase())) {
       throw new Error(`"${registryId}" não está na lista de agentes ACP gratuitos.`);
     }
-    const provider = await this.installFromRegistry.execute(registryId, { reuseInstalled: true });
-    return { id: provider.id, healthy: provider.lastTestStatus === 'ok', error: provider.lastTestError };
+    const provider = await this.installFromRegistry.execute(registryId, {
+      reuseInstalled: true,
+    });
+    return {
+      id: provider.id,
+      healthy: provider.lastTestStatus === 'ok',
+      error: provider.lastTestError,
+    };
   }
 
   /** Triggers the Console login for an ACP agent that supports it (Cursor). */
@@ -177,7 +238,11 @@ export class FreeSetupOrchestrator implements OnModuleInit {
     // connections together so one pending browser login cannot block the others.
     const acps = await Promise.all(
       FREE_ACP_REGISTRY_IDS.map(async (registryId): Promise<FreeAcpLoginResult> => {
-        const result: FreeAcpLoginResult = { registryId, installed: false, loginStarted: false };
+        const result: FreeAcpLoginResult = {
+          registryId,
+          installed: false,
+          loginStarted: false,
+        };
         try {
           const provider = await this.installFromRegistry.execute(registryId, { reuseInstalled: true });
           result.installed = true;
@@ -231,6 +296,10 @@ export type FreeAcpLoginResult = {
 
 export type FreeLoginAllReport = {
   acps: FreeAcpLoginResult[];
-  apiKeySites: Array<{ provider: string; displayName: string; keyCreationUrl: string }>;
+  apiKeySites: Array<{
+    provider: string;
+    displayName: string;
+    keyCreationUrl: string;
+  }>;
   oauth: { provider: string; connected: boolean };
 };

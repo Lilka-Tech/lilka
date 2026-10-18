@@ -72,7 +72,10 @@ const itemStyle: CSSProperties = {
   alignItems: 'center',
   gap: 8,
   width: '100%',
-  padding: '8px 12px',
+  paddingTop: 8,
+  paddingRight: 12,
+  paddingBottom: 8,
+  paddingLeft: 12,
   border: 'none',
   background: 'transparent',
   color: 'var(--lk-fg)',
@@ -171,6 +174,10 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
       await utils.worktreeRouter.queryWorkspaceChanges.invalidate();
     },
   });
+
+  useEffect(() => {
+    if (open) void worktrees.refetch();
+  }, [open, projectId]);
 
   const repositories = worktrees.data?.repositories ?? [];
   const repositoryInputs = useMemo(

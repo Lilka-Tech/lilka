@@ -142,6 +142,7 @@ const scriptEvents = [
 async function scriptHook(page: Page, route: string, owner: 'project' | 'agent', event: string, skillId: string, args: string[]) {
   await page.goto(route);
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption(event);
+  await expect(page.locator(`[data-hook-event-panel="${event}"]`)).toBeVisible();
   // Add rather than overwrite pre-existing/built-in definitions.
   const add = page.getByRole('button', { name: 'Add another action to this event', exact: true });
   if (await add.isVisible()) await add.click();
@@ -157,6 +158,7 @@ async function scriptHook(page: Page, route: string, owner: 'project' | 'agent',
   );
   await page.reload();
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption(event);
+  await expect(page.locator(`[data-hook-event-panel="${event}"]`)).toBeVisible();
   const saved = page
     .getByRole('region', { name: 'Hook and Action editor', exact: true })
     .filter({ has: page.getByRole('textbox', { name: / args$/ }) })
@@ -170,18 +172,20 @@ async function scriptHook(page: Page, route: string, owner: 'project' | 'agent',
   );
   await page.reload();
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption(event);
+  await expect(page.locator(`[data-hook-event-panel="${event}"]`)).toBeVisible();
   await expect(page.getByRole('textbox', { name: / args$/ }).last()).toHaveValue(JSON.stringify(args));
 }
 async function compressionHook(page: Page, route: string, owner: 'project' | 'user') {
   await page.goto(route);
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption('context_compression_before');
+  await expect(page.locator('[data-hook-event-panel="context_compression_before"]')).toBeVisible();
   const add = page.getByRole('button', { name: 'Add another action to this event', exact: true });
   if (await add.isVisible()) await add.click();
   const form = page.getByRole('region', { name: 'Hook and Action editor', exact: true }).last();
   await form.getByRole('combobox', { name: 'Action kind', exact: true }).selectOption('compression');
-  await page.getByRole('textbox', { name: /compression system prompt$/ }).fill('Preserve requests, decisions and verified tool evidence.');
-  await page.getByRole('textbox', { name: /compression task prompt$/ }).fill('Draft QA summary');
-  await save(page, 'hookConfigurationRouter.createHook', () =>
+  await form.getByRole('textbox', { name: /compression system prompt$/ }).fill('Preserve requests, decisions and verified tool evidence.');
+  await form.getByRole('textbox', { name: /compression task prompt$/ }).fill('Draft QA summary');
+  const created = await save<{ actions: Array<{ id: string }> }>(page, 'hookConfigurationRouter.createHook', () =>
     form
       .locator('..')
       .getByRole('button', { name: `Save ${owner} Hook`, exact: true })
@@ -189,10 +193,10 @@ async function compressionHook(page: Page, route: string, owner: 'project' | 'us
   );
   await page.reload();
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption('context_compression_before');
-  await page.getByRole('textbox', { name: /compression task prompt$/ }).fill('Edited QA summary: keep failures, paths and pending checks.');
+  await page.getByRole('textbox', { name: `${created.actions[0].id} compression task prompt`, exact: true }).fill('Edited QA summary: keep failures, paths and pending checks.');
   const saved = page
     .getByRole('region', { name: 'Hook and Action editor', exact: true })
-    .filter({ has: page.getByRole('textbox', { name: /compression task prompt$/ }) });
+    .filter({ has: page.getByRole('textbox', { name: `${created.actions[0].id} compression task prompt`, exact: true }) });
   await save(page, 'hookConfigurationRouter.updateHook', () =>
     saved
       .locator('..')
@@ -201,11 +205,12 @@ async function compressionHook(page: Page, route: string, owner: 'project' | 'us
   );
   await page.reload();
   await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption('context_compression_before');
-  await expect(page.getByRole('textbox', { name: /compression task prompt$/ })).toHaveValue('Edited QA summary: keep failures, paths and pending checks.');
+  await expect(page.getByRole('textbox', { name: `${created.actions[0].id} compression task prompt`, exact: true })).toHaveValue('Edited QA summary: keep failures, paths and pending checks.');
 }
 
 test('UI creates, edits and executes the QA agency with subagency, parallel agents and scoped Hooks', async ({ page, agencyApi }, testInfo) => {
-  test.setTimeout(180_000);
+  // Authoring ten persisted hooks with reloads shares the host with packaged QA builds.
+  test.setTimeout(300_000);
   const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-workshop-ui-')));
   execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: workspace });
   writeFileSync(join(workspace, 'package.json'), JSON.stringify({ name: 'lilka-qa-workspace', scripts: { test: 'bun test', typecheck: 'tsc --noEmit' } }));
@@ -251,6 +256,7 @@ test('UI creates, edits and executes the QA agency with subagency, parallel agen
     await page.goto(projectHooks);
     for (const event of ['run_cancel', 'subagent_start', 'subagent_stop', 'turn_interrupt']) {
       await page.getByRole('combobox', { name: 'When the Hook runs', exact: true }).selectOption(event);
+  await expect(page.locator(`[data-hook-event-panel="${event}"]`)).toBeVisible();
       await expect(page.getByRole('combobox', { name: 'Action kind', exact: true }).getByRole('option')).toHaveCount(0);
       await expect(page.getByRole('alert')).toContainText('does not change the run');
     }
@@ -287,7 +293,16 @@ test('UI creates, edits and executes the QA agency with subagency, parallel agen
     await taskForm.getByPlaceholder('Describe the task for the agency…').fill('QA UI execution');
     await save(page, 'taskRouter.createTask', () => taskForm.getByRole('button', { name: 'Run', exact: true }).click());
     const history = page.getByRole('button', { name: /^Open history for task QA UI execution.*completed$/ });
-    await expect(history).toBeVisible({ timeout: 45_000 });
+    try {
+      await expect(history).toBeVisible({ timeout: 45_000 });
+    } catch (error) {
+      const failedTasks = await agencyApi.queryTasksByAgency(main);
+      const persisted = await Promise.all(failedTasks.map(async (task) => (await fetch(`${server()}/__e2e/persisted-task/${task.id}`)).json()));
+      const diagnostics = { api: failedTasks, persisted, requests: await agencyApi.generationRequests() };
+      writeFileSync(testInfo.outputPath('unexpected-task-state.json'), JSON.stringify(diagnostics, null, 2));
+      await testInfo.attach('unexpected-task-state', { path: testInfo.outputPath('unexpected-task-state.json'), contentType: 'application/json' });
+      throw error;
+    }
     const tasks = await agencyApi.queryTasksByAgency(main);
     expect(tasks).toHaveLength(1);
     const response = await fetch(`${server()}/__e2e/persisted-task/${tasks[0].id}`);
@@ -355,4 +370,49 @@ test('UI edits a failing script Hook and the next chat executes the repaired act
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
+});
+
+test('parallel project steps complete with persisted session Hooks', async ({ page, agencyApi }, testInfo) => {
+  const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'lilka-parallel-hooks-')));
+  execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: workspace });
+  writeFileSync(join(workspace, 'package.json'), JSON.stringify({ name: 'lilka-qa-workspace' }));
+  try {
+    const inner = await agencyApi.seed({ agencyName: 'Hook child', agents: ['Child'], steps: [{ name: 'Inspect', order: 0, agentName: 'Child' }] });
+    const seed = await agencyApi.seed({ agencyName: 'Parallel hooks regression', agents: ['A', 'B'], steps: [
+      { name: 'Prepare', order: 0, agentName: 'A' },
+      { name: 'Delegate', order: 1, subAgencyId: inner.agencyId },
+      { name: 'Gather', order: 2, parallelChildren: [{ name: 'One', order: 0, agentName: 'A' }, { name: 'Two', order: 1, agentName: 'B' }] },
+      { name: 'Close', order: 3, agentName: 'A' },
+    ] });
+    const project = await prerequisite<{ id: string }>('projectRouter.createProject', { name: 'Parallel hooks project', localFolderPath: workspace });
+    for (const agentId of [...Object.values(seed.agentIds), ...Object.values(inner.agentIds)]) await prerequisite('projectRouter.linkAgent', { projectId: project.id, agentId });
+    await prerequisite('projectRouter.linkAgency', { projectId: project.id, agencyId: seed.agencyId });
+    const skill = await createAuditSkill(page, project.id);
+    await scriptHook(page, `/projects/${project.id}/harness/settings/hooks`, 'project', 'session_start', skill, ['session_start', 'project']);
+    const [template] = await query<Array<{ actions: Array<{ config: Record<string, unknown>; failurePolicy: unknown }> }>>('hookConfigurationRouter.listHooks', { owner: { type: 'project', id: project.id } });
+    for (const event of scriptEvents.filter(event => event !== 'session_start')) {
+      await prerequisite('hookConfigurationRouter.createHook', { draft: {
+        owner: { type: 'project', id: project.id }, event, resolution: 'compose', enabled: true, order: 0, condition: null,
+        actions: [{ config: { ...template.actions[0].config, args: [event, 'project'] }, failurePolicy: template.actions[0].failurePolicy }],
+      } });
+    }
+    await compressionHook(page, `/projects/${project.id}/harness/settings/hooks`, 'project');
+    await compressionHook(page, '/settings/hooks', 'user');
+    await agencyApi.registerStepFixture(inner.stepIds.Inspect, sendTaskResponse('Child PASS', inner.stepIds.Finalizado, 'concluído'));
+    await agencyApi.registerStepFixture(seed.stepIds.Prepare, sendTaskResponse('Prepared', seed.stepIds.Delegate));
+    await agencyApi.registerStepFixture(seed.stepIds.One, textResponse('One PASS'));
+    await agencyApi.registerStepFixture(seed.stepIds.Two, textResponse('Two PASS'));
+    await agencyApi.registerStepFixture(seed.stepIds.Close, sendTaskResponse('Final PASS', seed.stepIds.Finalizado, 'concluído'));
+    await agencyApi.registerFixture('A', textResponse('Chat before parallel PASS'));
+    await page.goto(`/projects/${project.id}/work?agent=${seed.agentIds.A}`);
+    await page.getByRole('combobox', { name: /^Agent:/ }).selectOption(seed.agentIds.A);
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Chat before agency');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByRole('article', { name: 'Assistant response' }).last()).toContainText('Chat before parallel PASS');
+    const task = await prerequisite<{ id: string }>('taskRouter.createTask', { type: 'agency', agencyId: seed.agencyId, projectId: project.id, input: 'Parallel hook QA', autoStart: false });
+    await prerequisite('taskRouter.startTask', { id: task.id });
+    const result = await agencyApi.waitForTask(task.id, 15000);
+    writeFileSync(testInfo.outputPath('parallel-hooks-result.json'), JSON.stringify(result, null, 2));
+    expect(result.status, JSON.stringify(result)).toBe('completed');
+  } finally { rmSync(workspace, { recursive: true, force: true }); }
 });

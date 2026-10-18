@@ -1,0 +1,9 @@
+{
+  "fixture": true,
+  "runId": "f5e59f6b-fc1c-4c88-8ca1-5d1f67d7f002",
+  "workerUnavailable": true,
+  "observedQueuedForMs": 500,
+  "status": "cancelled",
+  "attemptCount": 0,
+  "quotaReleased": true
+}

@@ -29,6 +29,7 @@ export const HistoryRuleSchema = z
 export const ConfigureHistorySchema = HistoryTargetSchema.extend({
   policy: HistoryPolicySchema.optional(),
   chroniclesEnabled: z.boolean().optional(),
+  chronicleModelId: z.string().uuid().nullable().optional(),
   trainingDataConsent: z.boolean().optional(),
   rules: z.array(HistoryRuleSchema).max(200).optional(),
   processingDisclosureAccepted: z.boolean().default(false),
@@ -39,6 +40,7 @@ export const HistorySettingResponseSchema = z.object({
   scopeId: z.string(),
   deviceId: z.string(),
   chroniclesEnabled: z.boolean(),
+  chronicleModelId: z.string().uuid().nullable().optional(),
   trainingDataConsent: z.boolean(),
   trainingDataConsentUpdatedAt: z.string().nullable(),
   policy: HistoryPolicySchema,

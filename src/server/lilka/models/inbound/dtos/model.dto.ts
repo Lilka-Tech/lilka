@@ -75,12 +75,13 @@ export const BulkUpdateCapabilitiesSchema = z.object({
 
 const AiUsageTotalsSchema = z.object({
   calls: z.number().int().nonnegative(),
+  unmeasuredCalls: z.number().int().nonnegative(),
   hookCalls: z.number().int().nonnegative(),
-  inputTokens: z.number().nonnegative(),
-  outputTokens: z.number().nonnegative(),
-  totalTokens: z.number().nonnegative(),
-  cachedInputTokens: z.number().nonnegative(),
-  reasoningTokens: z.number().nonnegative(),
+  inputTokens: z.number().nonnegative().nullable(),
+  outputTokens: z.number().nonnegative().nullable(),
+  totalTokens: z.number().nonnegative().nullable(),
+  cachedInputTokens: z.number().nonnegative().nullable(),
+  reasoningTokens: z.number().nonnegative().nullable(),
   costUsd: z.number().nonnegative().nullable(),
   localCalls: z.number().int().nonnegative(),
   pricedCalls: z.number().int().nonnegative(),

@@ -65,6 +65,7 @@ function monitorExecutionBorder(status: StatusKind): string {
 }
 
 const STATUS_DOT: Record<StatusKind, DotStatus> = {
+  cancelled: 'idle',
   queued: 'idle',
   running: 'run',
   done: 'ok',
@@ -403,7 +404,7 @@ function GroupMembersSection({
 export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, onRetry, onCancel, isActionPending }: ExecutionCardProps) {
   const isMonitor = variant === 'monitor';
   const canCancel = !isMonitor && (data.status === 'running' || data.status === 'queued');
-  const canRetry = !isMonitor && (data.status === 'error' || data.status === 'skipped');
+  const canRetry = !isMonitor && (data.status === 'error' || data.status === 'skipped' || data.status === 'cancelled');
   const validationLabel =
     data.validationStatus === 'approved'
       ? uiText('components.validated.b154a7')

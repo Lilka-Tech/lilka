@@ -31,7 +31,7 @@ describe('conversation lifecycle', () => {
       transitions,
       queryUpdated,
     );
-    expect(await update.execute({ id, title: ' Renamed ', archived: true })).toEqual({ id, title: 'Renamed', archived: true });
+    expect(await update.execute({ id, title: ' Renamed ' })).toEqual({ id, title: 'Renamed', archived: true });
   });
   for (const failAt of [null, 'cancel', 'release'] as const) {
     it(`awaits runtime settlement before deleting history/worktree (${failAt ?? 'success'})`, async () => {
@@ -137,28 +137,14 @@ describe('conversation lifecycle', () => {
     expect(hookCalled).toBe(false);
   });
 
-  it('dispatches stable run boundaries when archiving a project conversation', async () => {
-    const projectId = '22222222-2222-4222-8222-222222222222' as const;
-    const hookEvents: string[] = [];
-    const moduleRef = {
-      get: () => ({ emit: async (event: { phase: string; operationKind: string }) => hookEvents.push(`${event.operationKind}.${event.phase}`) }),
-    };
-    const update = new UpdateConversationUseCase(
-      logger,
-      {
-        findConversationById: async () => ({ id, archived: false, projectId, kind: 'agent' }),
-        updateConversation: async (_key: string, data: object) => ({ id, projectId, kind: 'agent', ...data }),
-      } as never,
-      {} as never,
-      transitions,
-      { execute: async () => ({ id, projectId, kind: 'agent', archived: true }) } as never,
-      undefined,
-      moduleRef as never,
-    );
-
-    await update.execute({ id, archived: true });
-
-    expect(hookEvents).toEqual(['conversation-archive.before', 'conversation-archive.after']);
+  it('rejects archive mutations before repository writes or lifecycle events', async () => {
+    const write = mock(async () => ({}));
+    const update = new UpdateConversationUseCase(logger, { updateConversation: write } as never, {} as never, transitions, queryUpdated);
+    for (const archived of [true, false, null]) {
+      expect(UpdateConversationSchema.safeParse({ id, archived }).success).toBe(false);
+      await expect(update.execute({ id, archived } as never)).rejects.toThrow('archiving is no longer supported');
+    }
+    expect(write).not.toHaveBeenCalled();
   });
 
   it('cascade-deletes hidden side chats before deleting the parent conversation', async () => {

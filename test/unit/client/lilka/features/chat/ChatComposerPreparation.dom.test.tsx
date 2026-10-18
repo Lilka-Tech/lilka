@@ -3,6 +3,7 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
+mock.module('@/client/lilka/service', () => ({ trpcClient: {}, trpc: { useUtils: () => ({ messageRouter: { queryExecutorReadiness: { fetch: async () => ({ status: 'configured' }) } } }), commandRouter: { queryCommands: { useQuery: () => ({ data: [] }) } } } }));
 mock.module('@/client/lilka/components/molecules/AttachmentPicker', () => ({ AttachmentPicker: () => null }));
 mock.module('@/client/lilka/components/molecules/PromptAssist', () => ({
   usePromptAssist: () => ({ isOpen: false, options: [], apply: () => '' }),

@@ -1,4 +1,4 @@
-import { realpath, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative } from 'node:path';
 import type { DataSource } from 'typeorm';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
@@ -25,7 +25,9 @@ export class RegisteredSkillScriptCatalog {
     // since a user-owned skills directory may itself be a symlink.
     const path = await realpath(SkillScriptService.resolveSkillScriptPath(skillDir, registration.script.entrypoint));
     const mode = (await stat(path)).mode;
-    return { argv: registeredScriptArgv(path, mode), arguments: registration.script.arguments, readRoot: skillDir };
+    const textualRuntime = ['.sh', '.bash', '.py', '.js', '.mjs', '.ts'].includes(extname(path).toLowerCase());
+    const executableMode = textualRuntime && !(await readFile(path, 'utf8')).startsWith('#!') ? 0 : mode;
+    return { argv: registeredScriptArgv(path, executableMode), arguments: registration.script.arguments, readRoot: skillDir };
   }
 
   async registration(reference: string) {

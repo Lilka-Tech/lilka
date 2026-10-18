@@ -7,8 +7,8 @@ import { ProjectForm } from '@/client/lilka/components/molecules/ProjectForm';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface NewProjectDialogProps {
-  onClose: () => void;
-  onSubmit: (values: ProjectFormValues) => void;
+  onClose: () => void | Promise<unknown>;
+  onSubmit: (values: ProjectFormValues) => void | Promise<unknown>;
 }
 
 const backdropStyle: CSSProperties = {

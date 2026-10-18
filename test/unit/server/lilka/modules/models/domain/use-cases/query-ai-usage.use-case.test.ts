@@ -181,3 +181,16 @@ describe('QueryAiUsageUseCase', () => {
     }
   });
 });
+
+it('distinguishes absent metrics, measured zero, mixed partial usage and unknown costs', async () => {
+  const rows = [
+    { usage: {} },
+    { usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } },
+    { usage: { inputTokens: 10 } },
+  ].map((row) => ({ providerKind: 'acp', modelId: 'cursor-selected', providerId: null, modelName: null, providerName: null, billingMode: null, hookCall: 0, ...row }));
+  const report = await new QueryAiUsageUseCase({ query: async () => rows } as never).execute();
+  expect(report).toMatchObject({ calls: 3, unmeasuredCalls: 2, inputTokens: 10, outputTokens: 0, totalTokens: 0, costUsd: null });
+  const unknown = await new QueryAiUsageUseCase({ query: async () => [rows[0]] } as never).execute();
+  expect(unknown).toMatchObject({ calls: 1, unmeasuredCalls: 1, inputTokens: null, outputTokens: null, totalTokens: null });
+  expect(AiUsageReportSchema.safeParse(unknown).success).toBe(true);
+});

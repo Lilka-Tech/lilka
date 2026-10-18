@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { test as base, expect } from '@playwright/test';
 import type { MessageStreamChunk } from '../../../../src/server/shared/types/message-generation.type';
@@ -20,6 +20,7 @@ export interface AgencyMockApi {
   registerSequentialFixture(fixture: MockFixture): Promise<void>;
   registerFixture(agentName: string, fixture: MockFixture): Promise<void>;
   clearFixtures(): Promise<void>;
+  generationRequests(): Promise<Array<{ agentName: string; taskId?: string; stepId?: string | null; parsedPrompt: unknown; taskMissionContext?: unknown }>>;
   createAndStartTask(agencyId: string, input: string): Promise<{ id: string }>;
   waitForTask(taskId: string, timeoutMs?: number): Promise<TaskResult>;
   queryTasksByAgency(agencyId: string): Promise<TaskResult[]>;
@@ -49,6 +50,23 @@ export type StepExecution = {
 };
 
 export const test = base.extend<{ agencyApi: AgencyMockApi }>({
+  page: async ({ page }, use, testInfo) => {
+    const readiness: unknown[] = [];
+    page.on('response', async response => {
+      if (!/messageRouter\.(?:queryExecutorReadiness|startConversationGeneration)/.test(response.url())) return;
+      try {
+        const url = new URL(response.url());
+        const input = response.request().method() === 'POST' ? response.request().postDataJSON() : JSON.parse(url.searchParams.get('input') ?? '{}');
+        const body = await response.json();
+        readiness.push({ procedure: url.pathname.split('/').at(-1), agentId: input?.agentId, projectId: input?.projectId, status: response.status(), diagnostic: body?.result?.data?.resources ?? null });
+      } catch {}
+    });
+    // Local fixture authentication only; never imports a personal browser session.
+    await page.addInitScript(() => localStorage.setItem('lilka:mock-user', JSON.stringify({ name: 'Agency QA', email: 'agency-qa@example.invalid', provider: 'email' })));
+    await use(page);
+    if (testInfo.status !== testInfo.expectedStatus) writeFileSync(testInfo.outputPath('executor-readiness-diagnostics.json'), JSON.stringify(readiness, null, 2));
+    if (testInfo.status !== testInfo.expectedStatus) await testInfo.attach('executor-readiness-diagnostics', { body: JSON.stringify(readiness, null, 2), contentType: 'application/json' });
+  },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright fixture that depends on no other fixtures.
   agencyApi: async ({}, use) => {
     const serverUrl = getServerUrl();
@@ -89,6 +107,12 @@ export const test = base.extend<{ agencyApi: AgencyMockApi }>({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ agentName, fixture }),
         });
+      },
+
+      async generationRequests() {
+        const response = await fetch(`${serverUrl}/__e2e/generation-requests`);
+        if (!response.ok) throw new Error('Generation request inspection unavailable');
+        return response.json();
       },
 
       async clearFixtures() {
@@ -155,11 +179,12 @@ export const test = base.extend<{ agencyApi: AgencyMockApi }>({
       },
 
       async cancelTask(taskId) {
-        await fetch(`${serverUrl}/trpc/taskRouter.cancelTask`, {
+        const response = await fetch(`${serverUrl}/trpc/taskRouter.cancelTask`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: taskId }),
         });
+        if (!response.ok) throw new Error(`Cancellation failed: ${response.status}`);
       },
     };
 

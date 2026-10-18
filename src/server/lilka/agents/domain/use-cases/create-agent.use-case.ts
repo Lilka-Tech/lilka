@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
@@ -52,8 +52,15 @@ export class CreateAgentUseCase {
     return this.database ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(data, options)) : this.executeCoordinated(data, options);
   }
 
-  private async executeCoordinated(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
-    if (!options.nativeIdentityMigration) assertCustomAgentIdentity(data);
+  private async executeCoordinated(input: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
+    if (!options.nativeIdentityMigration) assertCustomAgentIdentity(input);
+    if (input.scopeType === AgentScopeType.GLOBAL && input.scopeProjectId) {
+      throw new BadRequestException('A global agent cannot have a project scope');
+    }
+    const data = {
+      ...input,
+      scopeType: input.scopeType ?? (input.scopeProjectId && input.type !== AgentType.SYSTEM ? AgentScopeType.PROJECT : AgentScopeType.GLOBAL),
+    };
     this.logger.info(`Creating agent with name ${data.name}`);
 
     await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never, data.scopeProjectId as string | null | undefined);

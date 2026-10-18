@@ -150,6 +150,8 @@ export abstract class AcpStreamPort {
     acpArgs?: string | null;
     acpEnv?: string | null;
     authenticationTimeoutMs?: number;
+    allowAuthentication?: boolean;
+    abortSignal?: AbortSignal;
   }): Promise<AcpDiscoveryResult>;
   abstract openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnectionHandle>;
   abstract closeConnection(connection: AcpLiveConnectionHandle, options?: { closeSession?: boolean; killProcess?: boolean }): Promise<void>;

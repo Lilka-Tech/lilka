@@ -1,3 +1,4 @@
+import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { t as uiText } from '@/client/lilka/i18n';
 export type ToolOutputStatus = 'running' | 'done' | 'error' | 'denied';
 
@@ -23,7 +24,7 @@ export function inferToolOutputStatus(output: string | undefined): ToolOutputSta
       return record.exitCode === 0 ? 'done' : 'error';
     }
 
-    if (record.ok === false || record.success === false) return 'error';
+    if (toolExecutionFailureCode(record)) return 'error';
 
     if (typeof record.error === 'string' && record.error.trim() && !hasSuccessPayload(record)) return 'error';
     if (typeof record.errorText === 'string' && record.errorText.trim() && !hasSuccessPayload(record)) return 'error';
@@ -73,6 +74,10 @@ function hasSuccessPayload(record: Record<string, unknown>): boolean {
 }
 
 function pickExplicitErrorMessage(record: Record<string, unknown>): string | undefined {
+  if (record.error && typeof record.error === 'object' && toolExecutionFailureCode(record)) {
+    const error = record.error as Record<string, unknown>;
+    if (typeof error.message === 'string') return error.message.slice(0, 600);
+  }
   for (const key of ['error', 'errorText'] as const) {
     const value = record[key];
     if (typeof value === 'string' && value.trim()) return value.trim();

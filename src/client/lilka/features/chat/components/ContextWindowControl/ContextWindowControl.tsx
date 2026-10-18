@@ -1,3 +1,4 @@
+import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
@@ -20,6 +21,7 @@ function compactNumber(value: number): string {
 
 export function ContextWindowControl({
   conversationId,
+  projectId,
   usage,
   fallbackContextWindow,
   disabled,
@@ -196,6 +198,18 @@ export function ContextWindowControl({
                 }}
               />
             )}
+            {compactNow.isSuccess && compactNow.data && (
+              <div role="status" style={{ padding: '0 10px 8px', fontSize: 11 }}>
+                {compactNow.data.status === 'no_op'
+                  ? uiText('harness.compaction.noop')
+                  : uiText('harness.compaction.completed', {
+                      strategy: uiText(`harness.compaction.strategy.${compactNow.data.strategy ?? 'fallback'}`),
+                      before: compactNow.data.checkpoint?.tokensBefore ?? '?',
+                      after: compactNow.data.checkpoint?.tokensAfter ?? '?',
+                    })}
+              </div>
+            )}
+            {projectId && <details><summary>{uiText('hooks.inspection.title')}</summary><HookExecutionInspection projectId={projectId} conversationId={conversationId} /></details>}
             {compactNow.error && (
               <div role="alert" style={{ padding: '0 10px 8px', fontSize: 11, color: 'var(--lk-err)' }}>
                 {compactNow.error.message}

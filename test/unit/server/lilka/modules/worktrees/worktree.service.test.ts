@@ -816,3 +816,25 @@ describe('WorktreeService', () => {
     await service.removeManagedSelection({ version: 1, members: [first] });
   });
 });
+
+describe('plain project execution workspace', () => {
+  it('resolves an empty selection to the authoritative project folder', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-plain-task-'));
+    roots.push(root);
+    const projects = { findOneBy: async () => ({ id: projectId, localFolderPath: root }) } as never;
+    const owners = { find: async () => [] } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const selection = await service.currentSelection(projectId);
+    expect(selection.members).toEqual([]);
+    expect(await service.resolveProjectExecutionPath(projectId, 'task', 'plain-task', selection)).toBe(await realpath(root));
+  });
+  it('rejects empty selections for a Git project', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-git-task-'));
+    roots.push(root);
+    await git(root, 'init', '-b', 'main');
+    const projects = { findOneBy: async () => ({ id: projectId, localFolderPath: root }) } as never;
+    const owners = { find: async () => [] } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    await expect(service.resolveProjectExecutionPath(projectId, 'task', 'git-task', { version: 1, members: [] })).rejects.toThrow('Selecione um checkout');
+  });
+});

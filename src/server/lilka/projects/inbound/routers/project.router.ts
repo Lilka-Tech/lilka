@@ -1,7 +1,9 @@
+import { CloneLocalProjectUseCase } from '../../domain/use-cases/clone-local-project.use-case';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
+import type { DesktopContextData } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { z } from 'zod';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import {
@@ -96,6 +98,7 @@ export class ProjectRouter {
     private readonly updateProjectGitOriginsUseCase: UpdateProjectGitOriginsUseCase,
     private readonly cloneProjectGitOriginsUseCase: CloneProjectGitOriginsUseCase,
     private readonly projectSystemOneConnection: ProjectSystemOneConnectionService,
+    private readonly cloneLocalProject: CloneLocalProjectUseCase,
   ) {
     this.logger.setContext(ProjectRouter.name);
   }
@@ -145,9 +148,10 @@ export class ProjectRouter {
   }
 
   @Mutation({ input: MutationCreateProjectInput, output: ProjectDetailResponseSchema })
-  async createProject(@Input() data: CreateProjectInput) {
+  async createProject(@Input() data: CreateProjectInput, @Ctx() ctx: DesktopContextData) {
+    if (!ctx?.userId) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'AUTHENTICATION_REQUIRED' });
     this.logger.info(`Creating project with name ${data.name}`);
-    const [project, createErr] = await this.createProjectUseCase.execute(data);
+    const [project, createErr] = await this.createProjectUseCase.execute(data, ctx.userId);
     if (createErr || !project) throw createErr || new Error('Failed to create project');
     return this.toProjectDetail(project);
   }
@@ -205,6 +209,11 @@ export class ProjectRouter {
   async removeConversation(@Input() data: RemoveConversationInput) {
     const project = await this.removeConversationFromProjectUseCase.execute(data);
     return this.toProjectDetail(project);
+  }
+
+  @Mutation({ input: BuildProjectSnapshotInputSchema, output: ProjectDetailResponseSchema })
+  async cloneLocalProjectSnapshot(@Input() data: { projectId: string }, @Ctx() ctx: DesktopContextData) {
+    return this.toProjectDetail(await this.cloneLocalProject.execute(data.projectId, ctx?.userId));
   }
 
   @Query({ input: BuildProjectSnapshotInputSchema, output: ProjectSnapshotSchema })

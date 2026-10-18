@@ -11,7 +11,7 @@ export type UpdateConversationInput = {
   linkedTaskId?: UUID | null;
   baselineSha?: string | null;
   workspaceSelection?: WorkspaceSelection | null;
-  archived?: boolean;
+  archived?: never;
   acpOptions?: Record<string, unknown> | null;
   appendTransition?: AppendConversationTransitionInput;
   updatedAt?: Date;

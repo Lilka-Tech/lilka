@@ -8,10 +8,12 @@ import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 import { type AutoUpdateController, startAutoUpdates } from './auto-update';
 import { AutoUpdatePreferencesStore } from './auto-update-preferences';
+import { startSystemPermissionBridge } from './system-permission-bridge';
+import { observeSystemPermissions } from './system-permission-status';
 import { CursorOverlay } from './cursor-overlay';
 import { startCursorOverlayBridge } from './cursor-overlay-bridge';
 import { resolveDesktopDataDirectory } from './desktop-data-directory';
-import { type DesktopRuntimeController, startDesktopRuntime } from './desktop-runtime';
+import { type DesktopRuntimeController, resolveDesktopPlatformApiOrigin, startDesktopRuntime } from './desktop-runtime';
 import { HistoryObserver } from './history-observer';
 import { ensureWorkBrowserProfileMigrated } from './migrate-work-browser-profile';
 import { resolveElectronCompanionScript } from './resolve-electron-companion-path';
@@ -23,6 +25,10 @@ import { applyWorkBrowserWebMcpToGuest, registerWorkBrowserWebMcpCommandLine } f
 const MAIN_PRELOAD_PATH = resolveElectronCompanionScript('preload.js');
 const OVERLAY_PRELOAD_PATH = resolveElectronCompanionScript('overlay-preload.js');
 const WEBVIEW_GUEST_PRELOAD_PATH = resolveElectronCompanionScript('webview-guest-preload.js');
+
+// Keep native menus and OS-facing labels independent of the bundle filename.
+// The bundle extension is packaging metadata, not the product's display name.
+app.setName('Lilka');
 
 const desktopDataDirectory = resolveDesktopDataDirectory();
 if (app.isPackaged) process.env.LILKA_HISTORY_BRIDGE_TOKEN ??= randomBytes(32).toString('hex');
@@ -299,6 +305,7 @@ app.whenReady().then(async () => {
   if (app.isPackaged) {
     try {
       desktopRuntime = await startDesktopRuntime({
+        packaged: true,
         resourcesPath: process.resourcesPath,
         userDataPath: desktopDataDirectory,
         reuseLegacyServer: false,
@@ -366,6 +373,7 @@ app.whenReady().then(async () => {
     event.returnValue = {
       appVersion: app.getVersion(),
       localServerUrl: desktopRuntime?.baseUrl ?? null,
+      platformApiOrigin: resolveDesktopPlatformApiOrigin(app.isPackaged),
       workBrowserWebviewPreloadPath: WEBVIEW_GUEST_PRELOAD_PATH,
     };
   });
@@ -412,6 +420,7 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('get-desktop-sources', () => listDesktopSources());
   ipcMain.handle('get-screen-access', () => getScreenAccess());
+  ipcMain.handle('get-system-permissions', () => observeSystemPermissions(process.platform, systemPreferences));
   ipcMain.handle('set-pending-desktop-capture-source', (_event, sourceId: string | null) => {
     pendingDesktopCaptureSourceId = sourceId;
   });
@@ -547,6 +556,9 @@ app.whenReady().then(async () => {
     !app.isPackaged || existsSync(path.join(process.resourcesPath, 'app-update.yml')),
   );
 
+  const permissionBridge = await startSystemPermissionBridge(() => observeSystemPermissions(process.platform, systemPreferences));
+  writeFileSync(path.join(desktopDataDirectory, 'system-permission-bridge.json'), JSON.stringify({ host: permissionBridge.host, port: permissionBridge.port, token: permissionBridge.token }), { mode: 0o600 });
+  app.on('before-quit', () => permissionBridge.close());
   void setupWorkBrowserBridge();
   void setupComputerUseOverlay();
 
@@ -578,6 +590,7 @@ app.whenReady().then(async () => {
     ipcMain.removeHandler('select-folder');
     ipcMain.removeHandler('get-desktop-sources');
     ipcMain.removeHandler('get-screen-access');
+    ipcMain.removeHandler('get-system-permissions');
     ipcMain.removeHandler('set-pending-desktop-capture-source');
     ipcMain.removeHandler('ensure-work-browser-profile');
     ipcMain.removeHandler('work-browser-register-tab');

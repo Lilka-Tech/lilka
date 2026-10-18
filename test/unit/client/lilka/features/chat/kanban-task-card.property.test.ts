@@ -204,7 +204,7 @@ describe('Property 5: Task card displays complete information', () => {
 
         const currentStepId = task.stepId ?? task.startStepId ?? null;
         if (!record && (task.status === 'failed' || task.status === 'cancelled') && currentStepId === step.id) {
-          expectedStatus = task.status === 'cancelled' ? 'skipped' : 'error';
+          expectedStatus = task.status === 'cancelled' ? 'cancelled' : 'error';
         }
 
         if (task.status === 'completed' && currentStepId === step.id) {

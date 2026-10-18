@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { WebContents } from 'electron';
 
 export type WorkBrowserSnapshotOptions = {
@@ -76,13 +77,11 @@ export async function hideRefAnnotationOverlay(wc: WebContents): Promise<void> {
   );
 }
 
-export async function buildWorkBrowserSnapshot(
-  wc: WebContents,
-  options: WorkBrowserSnapshotOptions = {},
-): Promise<WorkBrowserSnapshotResult> {
+export async function buildWorkBrowserSnapshot(wc: WebContents, options: WorkBrowserSnapshotOptions = {}): Promise<WorkBrowserSnapshotResult> {
   const interactive = options.interactive === true;
-  const maxNodes = options.maxNodes ?? (interactive ? 400 : 800);
+  const maxNodes = Math.max(1, Math.min(2000, Math.trunc(options.maxNodes ?? (interactive ? 400 : 800)) || 800));
   const selector = options.selector?.trim() ?? '';
+  const generation = randomUUID();
 
   const payload = await wc.executeJavaScript(
     `(async () => {
@@ -104,11 +103,14 @@ export async function buildWorkBrowserSnapshot(
       }
       function isInteractive(el) {
         const tag = (el.tagName || '').toLowerCase();
-        if (['button','a','input','select','textarea','summary'].includes(tag)) return true;
+        if (['button','a','input','select','textarea','summary'].includes(tag) || el.isContentEditable) return true;
         if (el.getAttribute && el.getAttribute('tabindex') !== null) return true;
         if (el.getAttribute && el.getAttribute('role') === 'button') return true;
         return false;
       }
+      for (const old of document.querySelectorAll('[data-lk-ref]')) old.removeAttribute('data-lk-ref');
+      window.__lilkaSnapshotRefs = new Map();
+      window.__lilkaSnapshotUrl = location.href;
       let counter = 0;
       const lines = [];
       const refs = [];
@@ -121,7 +123,8 @@ export async function buildWorkBrowserSnapshot(
           return;
         }
         counter += 1;
-        const ref = 'e' + counter;
+        const ref = 's' + ${JSON.stringify(generation)} + '-e' + counter;
+        window.__lilkaSnapshotRefs.set(ref, el);
         el.setAttribute('data-lk-ref', ref);
         refs.push(ref);
         const role = roleOf(el);

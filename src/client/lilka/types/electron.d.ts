@@ -44,6 +44,8 @@ export interface ElectronAPI {
   appVersion: string;
   /** Dynamic local server origin (e.g. http://127.0.0.1:52431). Null in dev. */
   localServerUrl: string | null;
+  /** Validated platform origin from the same trusted configuration as the sidecar. */
+  platformApiOrigin?: string;
   /** Absolute path to the empty preload used by work-browser `<webview>` guests. */
   workBrowserWebviewPreloadPath?: string;
   isElectron: true;
@@ -62,6 +64,7 @@ export interface ElectronAPI {
     capabilities?: import('@/server/shared/schemas/history-capture-capabilities').HistoryCaptureCapabilities;
   }>;
   getScreenAccess?: () => Promise<boolean>;
+  getSystemPermissions?: () => Promise<import('@/server/shared/schemas/system-permission-status').SystemPermissionSnapshot>;
   /** Must be set before getDisplayMedia() so the main process picks the right source. */
   setPendingDesktopCaptureSource?: (sourceId: string | null) => Promise<void>;
   injectCookies?: (input: BrowserCookieImportRequest) => Promise<{ success: boolean }>;
@@ -96,6 +99,8 @@ export interface ElectronAPI {
   getAutoUpdateState?: () => Promise<AutoUpdateState>;
   onAutoUpdateState?: (listener: (state: AutoUpdateState) => void) => () => void;
   restartToUpdate?: () => Promise<boolean>;
+  getWorkBrowserWebMcpStatus?: () => Promise<{ enabled: boolean; requested: boolean; environmentOverride: boolean; restartRequired: boolean }>;
+  setWorkBrowserWebMcpEnabled?: (enabled: boolean) => Promise<{ enabled: boolean; requested: boolean; environmentOverride: boolean; restartRequired: boolean }>;
   getAutoUpdatePreferences?: () => Promise<AutoUpdatePreferences>;
   updateAutoUpdatePreferences?: (preferences: Partial<AutoUpdatePreferences>) => Promise<AutoUpdatePreferences>;
   checkForUpdates?: () => Promise<boolean>;

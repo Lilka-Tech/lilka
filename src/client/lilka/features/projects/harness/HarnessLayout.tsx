@@ -75,7 +75,7 @@ export function HarnessLayout() {
   const { toast, showSuccess, showInfo, showError, hideToast } = useToast();
 
   return (
-    <main style={rootStyle} aria-label="Harness">
+    <main style={rootStyle} aria-label={uiText('harness.name')}>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static responsive CSS, no user input */}
       <style dangerouslySetInnerHTML={{ __html: HARNESS_RESPONSIVE_CSS }} />
       <Routes>

@@ -1,18 +1,15 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import { t as uiText } from '@/client/lilka/i18n';
-import { type BrokerArchiveType, BrokerArchiveTypeSwitch } from '../components/BrokerArchiveTypeSwitch';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { projectHasGitWorkspace } from '../projectGitWorkspace';
 import { projectAgencyTaskPath } from '../projectWorkspaceStorage';
-import { ArchivedTasksPanel } from './ArchivedTasksPanel';
 import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
-import { WorkspaceChangesView } from './WorkspaceChangesView';
 import { WorkspaceFilesPanel } from './WorkspaceFilesPanel';
 import type { WorkSection } from './work-section';
 import { WorkConversationIndexHostProvider } from './workConversationIndexHostContext';
@@ -24,31 +21,21 @@ const AgencyKanbanMonitorPane = lazy(() =>
   import('../components/AgencyKanbanMonitorPane/AgencyKanbanMonitorPane.js').then((module) => ({ default: module.AgencyKanbanMonitorPane })),
 );
 
-const CHANGES_PANEL_WIDTH_KEY = 'lilka:work:changesPanelWidth';
 const FILES_PANEL_WIDTH_KEY = 'lilka:work:filesPanelWidth';
-
-function ResizableChangesPanel({ projectId, showChangesOption }: { projectId: string; showChangesOption: boolean }) {
-  return (
-    <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.changes.panel.370dd6')} storageKey={CHANGES_PANEL_WIDTH_KEY}>
-      <WorkspaceChangesView projectId={projectId} showChangesOption={showChangesOption} />
-    </ResizableWorkSidePanel>
-  );
-}
 
 function workSectionFromLocation(pathname: string, requestedView: string | null): WorkSection {
   if (pathname.split('/').filter(Boolean)[2] === 'agencies') return 'agencies';
-  if (requestedView === 'agencies' || requestedView === 'archived') return requestedView;
+  if (requestedView === 'agencies') return requestedView;
   return 'conversations';
 }
 
 export function ProjectWorkPage() {
   const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { scope } = useActiveProject();
   const { codeSidebarHidden, workLeftSidebarHidden, setWorkConversationFocus, setCodeSidebarHidden } = useWorkspaceChrome();
   const activeSection = workSectionFromLocation(location.pathname, searchParams.get('view'));
-  const archiveType: BrokerArchiveType = searchParams.get('archive') === 'tasks' ? 'tasks' : 'conversations';
   const hasGitRepositories = projectHasGitWorkspace(scope?.project);
   const isHomeProject = scope?.project.workspaceKind === 'home';
   // The agency opened by the task panel's eye icon (view=agencies&agency=<id>).
@@ -63,7 +50,6 @@ export function ProjectWorkPage() {
   // An unavailable inspection must not remove the diff entry. The changes
   // panel can show the query error and retry when the server recovers.
   const showChangesOption = !isHomeProject && (hasGitRepositories || scope?.project.workspaceKind === 'unconfigured');
-  const changesVisible = !codeSidebarHidden && showChangesOption;
   // The right "Visão do painel lateral" is always present on the chat surface
   // (collapsible only via the right dock / codeSidebarHidden). It hosts the
   // conversations section by default plus files/terminal/etc.
@@ -94,7 +80,7 @@ export function ProjectWorkPage() {
     if (workLeftSidebarHidden) {
       // Index hidden: fall back to the CSS default (the collapsed dropdown rule
       // uses a fixed left, not this var). Never write a literal 0px, which would
-      // persist and push the archived pin off-screen.
+      // persist and push the project selector off-screen.
       document.body.style.removeProperty('--lk-left-sidebar-w');
       return;
     }
@@ -106,7 +92,7 @@ export function ProjectWorkPage() {
       const rect = sidebar?.getBoundingClientRect();
       const width = rect ? Math.round(rect.width) : 0;
       // Keep the CSS default (288px) until a real positive width is measured, so
-      // the dropdown and archived pin never anchor off a 0 value.
+      // the dropdown never anchors off a 0 value.
       if (width <= 0) return;
       document.body.style.setProperty('--lk-left-sidebar-w', `${width}px`);
     };
@@ -140,34 +126,9 @@ export function ProjectWorkPage() {
     };
   }, [workLeftSidebarHidden, activeSection]);
 
-  const handleArchiveTypeChange = useCallback(
-    (nextType: BrokerArchiveType) => {
-      const next = new URLSearchParams(searchParams);
-      next.set('view', 'archived');
-      if (nextType === 'conversations') next.delete('archive');
-      else next.set('archive', nextType);
-      next.delete('conversation');
-      next.delete('task');
-      setSearchParams(next, { replace: false });
-    },
-    [searchParams, setSearchParams],
-  );
-
   useWorkCtrlTShortcut(Boolean(scope));
 
   if (!scope) return null;
-
-  const sidebarHeader =
-    activeSection === 'archived' ? (
-      // Archived has its own nav (the conversations/tasks switch), so we drop the
-      // Work-areas segmented control and only keep the titlebar-height band spacer.
-      <div className="lk-work-sidebar-topbar">
-        <div className="lk-work-sidebar-topbar__band" aria-hidden="true" />
-        <div style={{ padding: '0 8px 8px' }}>
-          <BrokerArchiveTypeSwitch value={archiveType} onChange={handleArchiveTypeChange} />
-        </div>
-      </div>
-    ) : null;
 
   return (
     <WorkspaceShell>
@@ -193,9 +154,7 @@ export function ProjectWorkPage() {
               flexDirection: 'column',
             }}
           >
-            {activeSection === 'archived' && archiveType === 'tasks' ? (
-              <ArchivedTasksPanel embeddedInWorkShell sidebarHeader={sidebarHeader} />
-            ) : activeSection === 'agencies' && activeAgencyId ? (
+            {activeSection === 'agencies' && activeAgencyId ? (
               // The task panel's eye icon navigates here (view=agencies). Render ONLY
               // the self-contained DAG monitor (not the full ProjectAgenciesPage) so
               // the chat layout and shared sidebar width are never disturbed.
@@ -218,32 +177,11 @@ export function ProjectWorkPage() {
               // INSIDE the right "Visão do painel lateral" as the `conversations`
               // section (conversationListPlacement='external' portals the list
               // into that section), rather than a separate SidebarSlide.
-              <ChatPage
-                projectScope={scope}
-                hideContextNav
-                embeddedInWorkShell
-                category={activeSection === 'archived' ? 'archived' : 'all'}
-                openInLocalDraft={activeSection !== 'archived'}
-                sidebarHeader={sidebarHeader}
-                conversationListPlacement="external"
-              />
+              <ChatPage projectScope={scope} hideContextNav embeddedInWorkShell category="all" openInLocalDraft conversationListPlacement="external" />
             )}
           </div>
           <SidebarSlide hidden={!rightPanelVisible} side="right" fluidWidth>
-            {activeSection === 'archived' ? (
-              changesVisible ? (
-                <ResizableChangesPanel key={scope.projectId} projectId={scope.projectId} showChangesOption={showChangesOption} />
-              ) : (
-                <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.files.panel.9bae71')} storageKey={FILES_PANEL_WIDTH_KEY}>
-                  <WorkspaceFilesPanel
-                    key={scope.projectId}
-                    projectId={scope.projectId}
-                    localFolderPath={scope.project.localFolderPath ?? ''}
-                    showChangesOption={showChangesOption}
-                  />
-                </ResizableWorkSidePanel>
-              )
-            ) : (
+            {
               // Chat surface: the unified panel owns the conversations section
               // (the chat list is portaled here) alongside files/terminal/etc.
               <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.files.panel.9bae71')} storageKey={FILES_PANEL_WIDTH_KEY}>
@@ -255,7 +193,7 @@ export function ProjectWorkPage() {
                   showConversationsOption
                 />
               </ResizableWorkSidePanel>
-            )}
+            }
           </SidebarSlide>
         </div>
       </WorkConversationIndexHostProvider>

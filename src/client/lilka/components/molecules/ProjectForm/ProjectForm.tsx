@@ -16,7 +16,7 @@ export interface ProjectFormValues {
 
 export interface ProjectFormProps {
   initialValues?: Partial<ProjectFormValues>;
-  onSubmit: (values: ProjectFormValues) => void;
+  onSubmit: (values: ProjectFormValues) => void | Promise<unknown>;
   onCancel: () => void;
 }
 
@@ -113,6 +113,8 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   const [description, setDescription] = useState(initialValues?.description ?? '');
   const [localFolderPath, setLocalFolderPath] = useState(initialValues?.localFolderPath ?? '');
   const [recordingsTtl, setRecordingsTtl] = useState<RecordingTtlValue>(() => recordingsTtlFromDays(initialValues?.recordingsTtlDays));
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
 
   const chooseFolder = useCallback(async () => {
@@ -164,9 +166,11 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
   }, [name, description]);
 
   const handleSubmit = useCallback(
-    (e: FormEvent) => {
+    async (e: FormEvent) => {
       e.preventDefault();
-      if (!validate()) return;
+      if (submitting || !validate()) return;
+      setSubmitError(null);
+      setSubmitting(true);
 
       const values: ProjectFormValues = {
         name: name.trim(),
@@ -184,9 +188,11 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
       values.recordingsTtlDays = recordingsTtlToDays(recordingsTtl);
 
-      onSubmit(values);
+      try { await onSubmit(values); }
+      catch (error) { setSubmitError(error instanceof Error ? error.message : uiText('projects.failed.to.create.project.4674e3')); }
+      finally { setSubmitting(false); }
     },
-    [name, description, localFolderPath, recordingsTtl, validate, onSubmit],
+    [name, description, localFolderPath, recordingsTtl, validate, onSubmit, submitting],
   );
 
   return (
@@ -212,11 +218,12 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
           <input
             id={`${fieldPrefix}-localFolderPath`}
             aria-describedby={`${fieldPrefix}-localFolderPath-help`}
-            aria-invalid={Boolean(errors.localFolderPath)}
+            aria-invalid={Boolean(errors.localFolderPath || submitError)}
             value={localFolderPath}
             onChange={(e) => {
               setLocalFolderPath(e.target.value);
               clearError('localFolderPath');
+              setSubmitError(null);
             }}
             style={inputStyle}
           />
@@ -232,9 +239,9 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
             <Icon name="FolderOpen" size="sm" />
           </Button>
         </div>
-        {errors.localFolderPath ? (
+        {errors.localFolderPath || submitError ? (
           <p id={`${fieldPrefix}-localFolderPath-help`} role="alert" style={errorHelperStyle}>
-            {errors.localFolderPath}
+            {errors.localFolderPath || submitError}
           </p>
         ) : (
           <p id={`${fieldPrefix}-localFolderPath-help`} style={helperStyle}>
@@ -288,7 +295,7 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
         <Button type="button" variant="ghost" size="sm" onClick={onCancel} style={{ minHeight: 32, height: 32 }}>
           {uiText('components.cancel.c111e0')}
         </Button>
-        <Button type="submit" variant="accent" size="sm" style={{ minHeight: 32, height: 32 }}>
+        <Button disabled={submitting} type="submit" variant="accent" size="sm" style={{ minHeight: 32, height: 32 }}>
           {uiText('components.save.project.e78686')}
         </Button>
       </div>

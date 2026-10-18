@@ -90,13 +90,33 @@ export class HistoryCurationService implements OnModuleDestroy {
     return bindings;
   }
 
+  async configureChronicleRuntime(input: { projectId?: string; modelId: string | null; expectedPrincipal: string }) {
+    if ((await this.history.principal()) !== input.expectedPrincipal) throw new Error('History account changed');
+    const current = await this.history.setting(input.projectId);
+    if (!input.modelId && current.chroniclesEnabled) throw new Error('Disable Chronicles before removing its runtime binding');
+    const personal = input.projectId ? await this.history.setting() : current;
+    const images = current.chroniclesEnabled && personal.policy.enabled && (!input.projectId || personal.rules.some((rule) => rule.authorized && rule.projectId === input.projectId));
+    if (input.modelId) await this.validateAgency('chronicle', images, undefined, input.modelId, { type: current.scopeType, id: current.scopeId }, input.expectedPrincipal);
+    if ((await this.history.principal()) !== input.expectedPrincipal) throw new Error('History account changed');
+    const saved = await this.history.configure({ projectId: input.projectId, chronicleModelId: input.modelId }, current.version, current.id);
+    return { modelId: saved.chronicleModelId ?? null, chroniclesEnabled: saved.chroniclesEnabled };
+  }
+
   async validateAgency(
     purpose: 'memory' | 'chronicle',
     images: boolean,
     memoryAgencyId?: string,
     modelRef?: string | null,
     memoryScope?: { type: 'user' | 'project'; id: string },
+    expectedPrincipal?: string,
   ): Promise<CurationStageBindings> {
+    if (expectedPrincipal && (await this.history.principal()) !== expectedPrincipal) throw new Error('History account changed');
+    if (purpose === 'chronicle' && memoryScope?.type === 'user' && (await this.history.principal()) !== memoryScope.id) throw new Error('History account changed');
+    if (purpose === 'chronicle' && modelRef === undefined) {
+      const setting = await this.history.setting(memoryScope?.type === 'project' ? memoryScope.id : undefined);
+      modelRef = setting.chronicleModelId;
+    }
+    if (purpose === 'chronicle' && !modelRef) throw new Error('Configure a tool-capable Chronicle Curation model for this account and project.');
     const agencyId = purpose === 'chronicle' ? CHRONICLE_CURATION_AGENCY_ID : memoryAgencyId;
     if (!agencyId) throw new Error('Memory engine extraction agency is not configured');
     const userSystemTemplate = purpose === 'memory' && memoryScope?.type === 'user' && agencyId === '00000000-0000-4000-8000-000000000101';
@@ -165,6 +185,7 @@ export class HistoryCurationService implements OnModuleDestroy {
       if (images && step.curationStage !== 'summary' && !step.agent.model.inputModalities?.includes('image'))
         throw new Error(`Configure an image-capable model for ${step.name}`);
     }
+    if (expectedPrincipal && (await this.history.principal()) !== expectedPrincipal) throw new Error('History account changed');
     return CurationStageBindingsSchema.parse(
       executable
         .map((step) => ({
@@ -422,7 +443,7 @@ export class HistoryCurationService implements OnModuleDestroy {
             stageBindings =
               engineRun?.snapshot.executionBindings || engineRun?.checkpoint.executorBindings
                 ? CurationStageBindingsSchema.parse(engineRun.snapshot.executionBindings ?? engineRun.checkpoint.executorBindings)
-                : await this.validateAgency(purpose, !!image, memoryAgencyId, extraction?.modelRef, batch.authority.target);
+                : await this.validateAgency(purpose, !!image, memoryAgencyId, purpose === 'chronicle' ? setting.chronicleModelId ?? null : extraction?.modelRef, batch.authority.target, batch.authority.principalId);
           } catch {
             // Dependency failures occur before a lease/task exists. Keep the batch
             // pending so preparation can unblock it without spending an attempt.

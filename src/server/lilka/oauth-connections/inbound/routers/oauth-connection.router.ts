@@ -53,6 +53,12 @@ export class OAuthConnectionRouter {
     return { email: result.email ?? null, models: result.models };
   }
 
+  @Mutation({ input: InitOAuthFlowSchema })
+  async cancelOAuthFlow(@Input() providerName: string) {
+    this.connectUseCase.cancel(providerName);
+    return { success: true };
+  }
+
   @Mutation({ input: DisconnectOAuthSchema })
   async disconnectOAuth(@Input() connectionId: string) {
     this.logger.info(`Disconnecting OAuth connection ${connectionId}`);

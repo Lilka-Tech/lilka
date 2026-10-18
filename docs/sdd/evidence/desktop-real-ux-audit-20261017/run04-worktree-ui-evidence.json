@@ -1,0 +1,11 @@
+{
+  "taskId": "45a33555-7583-436d-ac55-121fdaafe884",
+  "status": "completed",
+  "worktreePath": "/private/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-test-runtime-y1otNr/worktrees/task-45a33555-7583-436d-ac55-121fdaafe884",
+  "liveCatalogObservedBeforeOpening": true,
+  "markerOpened": true,
+  "mainRestored": true,
+  "validationLayer": "Firefox headless UI plus real Git/filesystem API",
+  "modelTransport": "controlled fixture; marker bytes written by scoped filesystem API",
+  "noDocumentReload": true
+}

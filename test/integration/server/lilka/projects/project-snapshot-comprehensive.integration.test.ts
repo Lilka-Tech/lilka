@@ -1,3 +1,5 @@
+import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
+import { CloneLocalProjectUseCase } from '@/server/lilka/projects/domain/use-cases/clone-local-project.use-case';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -383,6 +385,42 @@ describe.serial('project snapshot comprehensive integration', () => {
     buildSnapshot = moduleRef.get(BuildProjectSnapshotUseCase);
     projects = (applySnapshot as unknown as { projects: LateFailingProjectRepositoryAdapter }).projects;
     project = await dataSource.getRepository(ProjectEntity).save({ name: 'Before', visibility: ProjectVisibility.PRIVATE });
+  });
+
+  it('atomically adopts a global agency into only one of two contending projects', async () => {
+    const repo = dataSource.getRepository(ProjectEntity);
+    const first = await repo.save({ name: `Adopt A ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const second = await repo.save({ name: `Adopt B ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const agency = await dataSource.getRepository(AgencyEntity).save({ name: `Adopt agency ${randomUUID()}`, description: 'Synthetic scoped adoption', projectId: null });
+    try {
+      const linker = moduleRef.get(LinkAgencyToProjectUseCase);
+      const results = await Promise.allSettled([linker.execute({ projectId: first.id, agencyId: agency.id }), linker.execute({ projectId: second.id, agencyId: agency.id })]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const adopted = await dataSource.getRepository(AgencyEntity).findOneByOrFail({ id: agency.id });
+      const links = await repo.findByIds([first.id, second.id]);
+      expect(links.filter((p) => p.linkedAgencyIds?.includes(agency.id))).toHaveLength(1);
+      expect(links.find((p) => p.linkedAgencyIds?.includes(agency.id))?.id).toBe(adopted.projectId!);
+    } finally {
+      await dataSource.getRepository(AgencyEntity).delete(agency.id);
+      await repo.delete([first.id, second.id]);
+    }
+  });
+
+  it('clones local legacy project hooks to new owned IDs and rolls creation back on apply failure', async () => {
+    const source = await dataSource.getRepository(ProjectEntity).save({ name: `Clone legacy ${randomUUID()}`, ownerId: null, visibility: ProjectVisibility.PRIVATE });
+    const originalHook = await dataSource.getRepository(HookDefinitionEntity).save({ ownerType: 'project', ownerId: source.id, event: 'user_message_before', resolution: 'compose', enabled: true, order: 0, revision: 1 });
+    const clone = moduleRef.get(CloneLocalProjectUseCase);
+    const fresh = await clone.execute(source.id, 'qa-owner');
+    expect(fresh.ownerId).toBe('qa-owner');
+    expect(fresh.localFolderPath).toBeNull();
+    const copied = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ ownerType: 'project', ownerId: fresh.id, event: 'user_message_before' });
+    expect(copied.id).not.toBe(originalHook.id);
+    expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: source.id })).ownerId).toBeNull();
+    const count = await dataSource.getRepository(ProjectEntity).count();
+    projects.failAtFinalUpdate = true;
+    try { await expect(clone.execute(source.id, 'qa-owner')).rejects.toThrow(); }
+    finally { projects.failAtFinalUpdate = false; }
+    expect(await dataSource.getRepository(ProjectEntity).count()).toBe(count);
   });
 
   afterAll(async () => {

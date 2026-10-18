@@ -2,6 +2,7 @@ import type { CSSProperties, FormEvent } from 'react';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { consumeLoginReturnPath } from '@/client/lilka/features/account/login-return-path';
 import { LoginPageSignInForm, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
@@ -86,6 +87,10 @@ export function LoginPage() {
             }
           }}
         />
+        <Button type="button" onClick={() => navigate(postLoginPath, { replace: true })}>
+          {uiText('account.continueWithoutAccount')}
+        </Button>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('account.localWithoutAccount')}</p>
       </Wrapper>
     </div>
   );

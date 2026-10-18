@@ -3,6 +3,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { getOAuthConfig, isLlmSubscriptionOAuthProvider } from '@/server/lilka/oauth-connections/domain/config/oauth-providers.config';
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
 import { OAuthModelDiscoveryService } from '@/server/lilka/oauth-connections/domain/services/oauth-model-discovery.service';
+import { isRetiredBuiltinProvider } from '@/server/lilka/providers/domain/services/retired-builtin-providers';
 import { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository } from '../repositories/models.repository';
 
@@ -29,7 +30,7 @@ export class QueryModelsUseCase {
 
     this.logger.info(`Found ${models.length} models`);
 
-    return models;
+    return models.filter((model) => !isRetiredBuiltinProvider(model.provider?.name));
   }
 
   /**

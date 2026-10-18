@@ -8,6 +8,7 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
 import { ConversationRepositoryAdapter } from '@/server/lilka/conversations/outbound/adapters/conversation.repository.adapter';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import type { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
@@ -670,6 +671,24 @@ describe('scoped lifecycle sink', () => {
     expect(persisted[0]?.traceId).toBe(trace.id);
     expect(persisted[0]?.event.payload).toMatchObject({ sourceScope: 'project', executor: 'command', failurePolicy: 'continue', tieBreak: actionId });
     expect(JSON.stringify(persisted[0]?.event)).not.toContain('protected-memory');
+  });
+
+  it('keeps diagnostic transactions active while parallel runs ensure project Hook defaults', async () => {
+    const defaults = new ProjectHookDefaultsService(db);
+    const agent = randomUUID();
+    await defaults.ensureForLilkagent(agent, scope.project);
+    const checks = Array.from({ length: 8 }, async () => {
+      await runSerializedTransaction(db, async (manager) => {
+        expect(manager.queryRunner?.isTransactionActive).toBe(true);
+        await new Promise(resolve => setTimeout(resolve, 2));
+        expect(manager.queryRunner?.isTransactionActive).toBe(true);
+        await manager.query('SELECT 1');
+      });
+    });
+    await Promise.all([...checks, ...Array.from({ length: 8 }, () => defaults.ensureForLilkagent(agent, scope.project))]);
+    const hooks = await new HookConfigurationRepository(db).listForOwner('agent', agent);
+    expect(new Set(hooks.map(hook => hook.migrationSource?.kind)).size).toBe(hooks.length);
+    expect(db.createQueryRunner().isTransactionActive).toBe(false);
   });
 
   it('creates lilkagent user-memory extraction once and respects later deletion', async () => {

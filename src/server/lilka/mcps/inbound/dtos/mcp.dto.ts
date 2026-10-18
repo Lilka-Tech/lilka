@@ -29,6 +29,7 @@ export const CreateMcpSchema = CreateMcpBaseSchema.superRefine((value, ctx) => {
   } catch (error) {
     ctx.addIssue({
       code: 'custom',
+      path: [value.transport === McpTransport.STDIO ? 'command' : 'url'],
       message: error instanceof Error ? error.message : 'Invalid MCP configuration',
     });
   }

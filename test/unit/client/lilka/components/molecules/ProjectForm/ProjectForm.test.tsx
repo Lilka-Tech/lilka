@@ -17,7 +17,7 @@ describe('ProjectForm minimalist copy', () => {
 
   it('keeps only validation error messages, not helper text, for localFolderPath', () => {
     const code = source();
-    expect(code).toContain('errors.localFolderPath ? (');
+    expect(code).toContain('errors.localFolderPath || submitError ? (');
     expect(code).not.toContain('Aceita ~/ para representar a pasta home.');
   });
 

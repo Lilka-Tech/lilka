@@ -129,7 +129,7 @@ export namespace TaskDto {
     dependsOnTaskId: z.uuid().optional(),
     status: TaskStatusEnum.optional(),
     stepExecutions: z.array(StepExecutionRecord).optional(),
-    archivedAt: z.coerce.date().nullable().optional(),
+    archivedAt: z.never().optional(),
   });
   export const QueryTasksInput = z
     .object({

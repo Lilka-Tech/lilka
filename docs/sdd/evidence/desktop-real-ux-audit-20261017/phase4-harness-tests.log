@@ -1,0 +1,139 @@
+
+## phase4-acp-final.log
+test/integration/server/lilka/messages/acp-native-delegation.integration.test.ts:
+(pass) executes owned ACP subprocess → real workspace MCP → configured native child and durable replay without repeating generation [1824.45ms]
+test/unit/server/lilka/modules/tools/domain/services/capability-catalog.service.test.ts:
+(pass) CapabilityCatalogService > exposes one advisor item per same-project agent (self excluded) under the a2a group [0.28ms]
+(pass) CapabilityCatalogService > does not expose advisor items for a global (projectless) agent [0.09ms]
+(pass) CapabilityCatalogService > marks selected registry tools as proxy-authorized and keeps async helpers mode-gated [0.27ms]
+(pass) CapabilityCatalogService > projects progressive proxies and keeps the operational permission selected but not natively effective [0.07ms]
+(pass) CapabilityCatalogService > always exposes agency-only capabilities as conditional and non-selectable outside a task [0.07ms]
+(pass) CapabilityCatalogService > filters agency-runtime capabilities to the tools exposed in a preview execution mode [0.09ms]
+(pass) CapabilityCatalogService > redacts sensitive schema keys from the public DTO projection [0.09ms]
+(pass) CapabilityCatalogService > uses the same permission, mode, depth and role rules as the runtime for subagent capabilities [0.41ms]
+(pass) CapabilityCatalogService > lists message_subagent under subagent-runtime and makes it effective when selected (not depth-gated) [0.19ms]
+(pass) CapabilityCatalogService > labels persisted MCP inventory as unprobed cache and never as connected or effective [0.10ms]
+(pass) CapabilityCatalogService > lists only custom tools owned by the agent project with revision and eligibility state [1.14ms]
+(pass) ACP catalog transport uses hybrid execution > projects native fs/terminal capabilities and workspace tools via MCP [0.33ms]
+(pass) custom tool eligibility across all persisted states > keeps only ready selectable and proxy-authorized, including already-associated tools [0.16ms]
+(pass) explains missing approval instead of trusting a legacy ready flag [0.21ms]
+(pass) reports ACP automatic discovery proxies and async helpers using their runtime modes [0.09ms]
+(pass) preserves selected delegation grants but blocks new selection for ACP, while native-first fallback remains usable [0.12ms]
+(pass) exposes executable ACP persisted-native delegation schemas only after an explicit native target grant [0.35ms]
+test/unit/server/lilka/modules/messages/outbound/adapters/advisor-executor.adapter.test.ts:
+(pass) AdvisorExecutorAdapter guards > has MAX_DEPTH of 3 shared with subagent execution
+(pass) AdvisorExecutorAdapter guards > errors when depth has reached MAX_DEPTH [0.15ms]
+(pass) AdvisorExecutorAdapter guards > errors when the advisor does not exist [0.22ms]
+(pass) AdvisorExecutorAdapter guards > errors when an agent tries to consult itself [0.06ms]
+(pass) AdvisorExecutorAdapter guards > errors when the advisor has no Lilka model (ACP-only) [0.07ms]
+(pass) AdvisorExecutorAdapter guards > errors when the question is empty [0.03ms]
+(pass) AdvisorExecutorAdapter guards > blocks consulting an advisor that belongs to another project (by id) [0.06ms]
+(pass) AdvisorExecutorAdapter guards > blocks a global advisor for a project caller (same-project only) [0.04ms]
+(pass) AdvisorExecutorAdapter guards > allows a same-project advisor [0.12ms]
+(pass) AdvisorExecutorAdapter happy path > runs the advisor one-shot and returns its final text with cost applied [0.11ms]
+(pass) AdvisorExecutorAdapter happy path > inherits the execution projectId when building the advisor tool set [0.07ms]
+(pass) Advisor shared Action Surface runtime > routes an ordinary advisor through AiContract with lazy authorized tools, output budget, usage and cancellation [0.96ms]
+(pass) preserves scoped advisor project when capturing principal without an existing execution context [0.07ms]
+test/unit/server/lilka/modules/messages/outbound/adapters/acp-workspace-bridge.test.ts:
+(pass) ACP workspace direct tools > rebinds tool execution and idle tracking to each generation of a warm session [14.28ms]
+(pass) ACP workspace direct tools > discovers and executes a tool through the actual MCP stdio subprocess [36.34ms]
+(pass) ACP workspace direct tools > lists actual named tools and rejects unauthenticated discovery [4.20ms]
+(pass) ACP workspace direct tools > executes the named tool and binds authoritative project context [6.61ms]
+(pass) ACP workspace direct tools > rejects forged principal and binds legitimate calls to the originating server run context [11.23ms]
+(pass) ACP workspace direct tools > rejects tools outside the permission inventory [3.21ms]
+(pass) ACP workspace direct tools > validates direct tool arguments before executing [10.60ms]
+(pass) ACP workspace direct tools > rechecks authorization before the effect [6.83ms]
+(pass) ACP effective tool outcome > preserves an explicit execution failure and emits the error hook once [6.74ms]
+(pass) ACP effective tool outcome > preserves successful data and does not classify a domain negative as failure [6.47ms]
+test/unit/server/lilka/modules/messages/outbound/adapters/agent-tool-invocation.adapter.test.ts:
+(pass) AgentToolInvocationAdapter · message_subagent > routes message_subagent to the dispatcher with the caller conversation as scope and returns the reply [0.38ms]
+(pass) AgentToolInvocationAdapter · message_subagent > returns an error result (does not throw) when the dispatcher rejects an out-of-scope subagent [0.09ms]
+(pass) AgentToolInvocationAdapter · message_subagent > rejects when there is no caller conversation in the execution context [0.04ms]
+(pass) AgentToolInvocationAdapter · message_subagent > requires a non-empty subagentId and message [0.04ms]
+(pass) AgentToolInvocationAdapter · ask_parent > routes ask_parent to the dispatcher using the caller conversation as the child and returns the parent's answer [0.10ms]
+(pass) AgentToolInvocationAdapter · ask_parent > degrades to a best-judgement fallback when there is no parent (dispatcher returns null) [0.04ms]
+(pass) AgentToolInvocationAdapter · ask_parent > does not call the dispatcher without a conversation or question, and never throws [0.04ms]
+test/unit/client/lilka/features/console/views/acp-delegation-capability.dom.test.tsx:
+(pass) shows an unavailable capability with a native alternative without offering a new grant [6.81ms]
+(pass) keeps an existing grant visible and allows only an explicit removal [0.54ms]
+ 50 pass
+ 0 fail
+ 212 expect() calls
+Ran 50 tests across 6 files. [2.89s]
+
+## phase4-acp-freeze-typecheck.log
+$ tsc --noEmit
+
+## phase4-harness-manifest.log
+$ bun test/scripts/generate-test-manifest.mjs
+[test-manifest] wrote /Users/caleul/Documents/Work/Projects/lilka/test/test-manifest.json (1498 files, 1387 batches).
+
+## phase4-acp-final-reconciled.log
+test/integration/server/lilka/messages/acp-native-delegation.integration.test.ts:
+(pass) executes owned ACP subprocess → real workspace MCP → configured native child and durable replay without repeating generation [1888.00ms]
+test/unit/client/lilka/features/console/views/acp-delegation-capability.dom.test.tsx:
+(pass) shows an unavailable capability with a native alternative without offering a new grant [6.62ms]
+(pass) keeps an existing grant visible and allows only an explicit removal [0.57ms]
+test/unit/server/lilka/modules/tools/domain/services/capability-catalog.service.test.ts:
+(pass) CapabilityCatalogService > exposes one advisor item per same-project agent (self excluded) under the a2a group [0.26ms]
+(pass) CapabilityCatalogService > does not expose advisor items for a global (projectless) agent [0.11ms]
+(pass) CapabilityCatalogService > marks selected registry tools as proxy-authorized and keeps async helpers mode-gated [0.49ms]
+(pass) CapabilityCatalogService > projects progressive proxies and keeps the operational permission selected but not natively effective [0.08ms]
+(pass) CapabilityCatalogService > always exposes agency-only capabilities as conditional and non-selectable outside a task [0.07ms]
+(pass) CapabilityCatalogService > filters agency-runtime capabilities to the tools exposed in a preview execution mode [0.08ms]
+(pass) CapabilityCatalogService > redacts sensitive schema keys from the public DTO projection [0.09ms]
+(pass) CapabilityCatalogService > uses the same permission, mode, depth and role rules as the runtime for subagent capabilities [0.58ms]
+(pass) CapabilityCatalogService > lists message_subagent under subagent-runtime and makes it effective when selected (not depth-gated) [0.21ms]
+(pass) CapabilityCatalogService > labels persisted MCP inventory as unprobed cache and never as connected or effective [0.11ms]
+(pass) CapabilityCatalogService > lists only custom tools owned by the agent project with revision and eligibility state [1.14ms]
+(pass) ACP catalog transport uses hybrid execution > projects native fs/terminal capabilities and workspace tools via MCP [0.34ms]
+(pass) custom tool eligibility across all persisted states > keeps only ready selectable and proxy-authorized, including already-associated tools [0.17ms]
+(pass) explains missing approval instead of trusting a legacy ready flag [0.21ms]
+(pass) reports ACP automatic discovery proxies and async helpers using their runtime modes [0.10ms]
+(pass) preserves selected delegation grants but blocks new selection for ACP, while native-first fallback remains usable [0.12ms]
+(pass) exposes executable ACP persisted-native delegation schemas only after an explicit native target grant [0.36ms]
+test/unit/server/lilka/modules/messages/outbound/adapters/acp-workspace-bridge.test.ts:
+(pass) ACP workspace direct tools > rebinds tool execution and idle tracking to each generation of a warm session [15.03ms]
+(pass) ACP workspace direct tools > discovers and executes a tool through the actual MCP stdio subprocess [35.32ms]
+(pass) ACP workspace direct tools > lists actual named tools and rejects unauthenticated discovery [3.16ms]
+(pass) ACP workspace direct tools > executes the named tool and binds authoritative project context [6.06ms]
+(pass) ACP workspace direct tools > rejects forged principal and binds legitimate calls to the originating server run context [10.15ms]
+(pass) ACP workspace direct tools > rejects tools outside the permission inventory [3.45ms]
+(pass) ACP workspace direct tools > validates direct tool arguments before executing [10.76ms]
+(pass) ACP workspace direct tools > rechecks authorization before the effect [6.37ms]
+(pass) ACP effective tool outcome > preserves an explicit execution failure and emits the error hook once [6.34ms]
+(pass) ACP effective tool outcome > preserves successful data and does not classify a domain negative as failure [7.37ms]
+test/unit/server/lilka/modules/messages/outbound/adapters/agent-tool-invocation.adapter.test.ts:
+(pass) AgentToolInvocationAdapter · message_subagent > routes message_subagent to the dispatcher with the caller conversation as scope and returns the reply [0.33ms]
+(pass) AgentToolInvocationAdapter · message_subagent > returns an error result (does not throw) when the dispatcher rejects an out-of-scope subagent [0.08ms]
+(pass) AgentToolInvocationAdapter · message_subagent > rejects when there is no caller conversation in the execution context [0.04ms]
+(pass) AgentToolInvocationAdapter · message_subagent > requires a non-empty subagentId and message [0.05ms]
+(pass) AgentToolInvocationAdapter · ask_parent > routes ask_parent to the dispatcher using the caller conversation as the child and returns the parent's answer [0.10ms]
+(pass) AgentToolInvocationAdapter · ask_parent > degrades to a best-judgement fallback when there is no parent (dispatcher returns null) [0.03ms]
+(pass) AgentToolInvocationAdapter · ask_parent > does not call the dispatcher without a conversation or question, and never throws [0.04ms]
+test/unit/server/lilka/modules/messages/outbound/adapters/advisor-executor.adapter.test.ts:
+(pass) AdvisorExecutorAdapter guards > has MAX_DEPTH of 3 shared with subagent execution
+(pass) AdvisorExecutorAdapter guards > errors when depth has reached MAX_DEPTH [0.09ms]
+(pass) AdvisorExecutorAdapter guards > errors when the advisor does not exist [0.20ms]
+(pass) AdvisorExecutorAdapter guards > errors when an agent tries to consult itself [0.06ms]
+(pass) AdvisorExecutorAdapter guards > errors when the advisor has no Lilka model (ACP-only) [0.05ms]
+(pass) AdvisorExecutorAdapter guards > errors when the question is empty [0.03ms]
+(pass) AdvisorExecutorAdapter guards > blocks consulting an advisor that belongs to another project (by id) [0.05ms]
+(pass) AdvisorExecutorAdapter guards > blocks a global advisor for a project caller (same-project only) [0.04ms]
+(pass) AdvisorExecutorAdapter guards > allows a same-project advisor [0.11ms]
+(pass) AdvisorExecutorAdapter happy path > runs the advisor one-shot and returns its final text with cost applied [0.11ms]
+(pass) AdvisorExecutorAdapter happy path > inherits the execution projectId when building the advisor tool set [0.06ms]
+(pass) Advisor shared Action Surface runtime > routes an ordinary advisor through AiContract with lazy authorized tools, output budget, usage and cancellation [0.67ms]
+(pass) preserves scoped advisor project when capturing principal without an existing execution context [0.06ms]
+ 50 pass
+ 0 fail
+ 228 expect() calls
+Ran 50 tests across 6 files. [2.99s]
+
+## phase4-receipts-dom.log
+test/unit/client/lilka/features/console/views/acp-delegation-receipts.dom.test.tsx:
+(pass) requires confirmation, cancels without writes, resets account context and supports previous pages [60.69ms]
+ 1 pass
+ 0 fail
+ 18 expect() calls
+Ran 1 test across 1 file. [276.00ms]

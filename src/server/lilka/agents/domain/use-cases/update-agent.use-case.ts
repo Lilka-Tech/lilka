@@ -70,7 +70,11 @@ export class UpdateAgentUseCase {
     const needsCurrent =
       Boolean(data.toolCallPermissions) || data.scopeProjectId !== undefined || data.scopeType !== undefined || data.knowledgeLabIds !== undefined;
     const currentForPermissions = needsCurrent ? await this.agentRepository.findAgentById(id) : null;
-    const targetScopeType = (data.scopeType ?? currentForPermissions?.scopeType ?? AgentScopeType.GLOBAL) as AgentScopeType;
+    const scopedProjectId = data.scopeProjectId !== undefined ? data.scopeProjectId : currentForPermissions?.scopeProjectId;
+    // Older desktop creates set project identity while retaining the global DB default.
+    const targetScopeType = (data.scopeType ??
+      (scopedProjectId && currentForPermissions?.type !== AgentType.SYSTEM ? AgentScopeType.PROJECT : currentForPermissions?.scopeType) ??
+      AgentScopeType.GLOBAL) as AgentScopeType;
     const targetProjectId =
       targetScopeType === AgentScopeType.GLOBAL ? null : data.scopeProjectId !== undefined ? data.scopeProjectId : currentForPermissions?.scopeProjectId;
     const scopeChanged =

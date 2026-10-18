@@ -1,0 +1,56 @@
+{
+  "pass": true,
+  "realApiJwtPostgres": true,
+  "routeInterception": false,
+  "manualSessionSync": false,
+  "platformOriginShared": true,
+  "cycles": [
+    {
+      "cycle": 1,
+      "ready": true
+    },
+    {
+      "cycle": 2,
+      "ready": true
+    },
+    {
+      "cycle": 3,
+      "ready": true
+    }
+  ],
+  "outageObserved": true,
+  "retryRecovered": true,
+  "expiredRefresh503Preserved": true,
+  "realRefreshRotated": true,
+  "revokedRefresh401Cleared": true,
+  "localProjectPreserved": true,
+  "refreshStatuses": [
+    503,
+    200,
+    401
+  ],
+  "observed": [
+    {
+      "ready": true
+    },
+    {
+      "ready": true
+    },
+    {
+      "ready": true
+    },
+    {
+      "failed": true,
+      "status": 500
+    },
+    {
+      "ready": true
+    },
+    {
+      "ready": true
+    },
+    {
+      "ready": true
+    }
+  ]
+}

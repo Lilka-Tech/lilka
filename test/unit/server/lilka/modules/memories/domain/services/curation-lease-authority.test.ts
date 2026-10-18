@@ -8,6 +8,7 @@ it('rejects a previous task after the same batch is reserved by a retry', async 
   const principalId = randomUUID();
   const oldAuthority = { principalId, target: { type: 'user', id: principalId }, batchId: randomUUID(), policyVersion: 1, leaseToken: randomUUID() };
   let taskAuthority = oldAuthority;
+  let status = 'running';
   const batch = {
     authority: { ...oldAuthority },
     state: 'running',
@@ -18,7 +19,7 @@ it('rejects a previous task after the same batch is reserved by a retry', async 
   };
   const service = new CurationSourceAccessService(
     {
-      getRepository: (entity: unknown) => ({ findOneBy: async () => (entity === TaskEntity ? { triggerExecution: { curation: taskAuthority } } : batch) }),
+      getRepository: (entity: unknown) => ({ findOneBy: async () => (entity === TaskEntity ? { status, triggerExecution: { curation: taskAuthority } } : batch) }),
     } as any,
     { principal: async () => principalId, setting: async () => ({ version: 1, chroniclesEnabled: true, policy: {} }) } as any,
     {} as any,
@@ -29,4 +30,7 @@ it('rejects a previous task after the same batch is reserved by a retry', async 
   await expect(service.authorize('old-task')).rejects.toThrow('lease expired');
   taskAuthority = batch.authority;
   expect((await service.authorize('retry-task')).authority.leaseToken).toBe(batch.leaseToken);
+  for (status of ['cancelled', 'failed', 'completed', 'pending']) {
+    await expect(service.authorize('retry-task')).rejects.toThrow('active running task');
+  }
 });

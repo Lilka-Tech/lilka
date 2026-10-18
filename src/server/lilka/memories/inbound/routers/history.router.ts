@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { BadRequestException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
@@ -31,6 +32,9 @@ export class HistoryRouter {
     private readonly recovery: HistoryRecoveryService,
   ) {}
 
+  @Query({ output: z.array(z.object({ id: z.string().uuid(), name: z.string() })) })
+  attributionProjects() { return this.history.attributionProjects(); }
+
   @Query({ input: HistoryStorageInputSchema, output: HistoryStorageUsageSchema })
   async storageUsage(@Input() input: Record<string, never>) {
     HistoryStorageInputSchema.parse(input);
@@ -58,6 +62,14 @@ export class HistoryRouter {
     const current = await this.history.setting(input.projectId);
     const activatingCapture = !!input.policy?.enabled && !current.policy.enabled;
     const activatingChronicles = !!input.chroniclesEnabled && !current.chroniclesEnabled;
+    if (input.chronicleModelId !== undefined) {
+      if (input.chronicleModelId === null && (input.chroniclesEnabled ?? current.chroniclesEnabled)) throw new BadRequestException('Disable Chronicles before removing its runtime binding');
+      if (input.chronicleModelId) {
+        const personal = input.projectId ? await this.history.setting() : current;
+        const images = (input.chroniclesEnabled ?? current.chroniclesEnabled) && personal.policy.enabled && (!input.projectId || personal.rules.some((rule) => rule.authorized && rule.projectId === input.projectId));
+        await this.curation.validateAgency('chronicle', images, undefined, input.chronicleModelId, { type: current.scopeType, id: current.scopeId }, current.principalId);
+      }
+    }
     // A new link can add screenshots to an already enabled project Chronicle.
     // Validate before persisting the link, including links saved before capture activation.
     if (!input.projectId && (input.policy?.enabled || input.rules)) {
@@ -68,7 +80,7 @@ export class HistoryRouter {
         for (const projectId of projects) {
           if (!activatingCapture && previousProjects.has(projectId)) continue;
           const project = await this.history.setting(projectId);
-          if (project.chroniclesEnabled) await this.curation.validateAgency('chronicle', true);
+          if (project.chroniclesEnabled) await this.curation.validateAgency('chronicle', true, undefined, project.chronicleModelId, { type: 'project', id: projectId });
         }
       }
     }
@@ -79,7 +91,7 @@ export class HistoryRouter {
       const chroniclesEnabled = input.chroniclesEnabled ?? current.chroniclesEnabled;
       const includesImages = historyEnabled && (!input.projectId || personal.rules.some((rule) => rule.authorized && rule.projectId === input.projectId));
       if (activatingCapture) await this.curation.validateCaptureActivation(current.principalId);
-      if (chroniclesEnabled) await this.curation.validateAgency('chronicle', includesImages);
+      if (chroniclesEnabled) await this.curation.validateAgency('chronicle', includesImages, undefined, input.chronicleModelId ?? current.chronicleModelId, { type: current.scopeType, id: current.scopeId });
     }
     await this.history.configure(input, current.version, current.id);
     await this.triggers.sync();

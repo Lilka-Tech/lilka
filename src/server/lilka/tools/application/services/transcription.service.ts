@@ -1,3 +1,4 @@
+import { WhisperModelStore } from './whisper-model-store';
 import { execFile } from 'node:child_process';
 import { access, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -76,6 +77,7 @@ type ProbeStream = {
 
 @Injectable()
 export class TranscriptionService {
+  readonly models = new WhisperModelStore();
   private whisperPathPromise: Promise<string> | null = null;
 
   constructor(
@@ -216,11 +218,24 @@ export class TranscriptionService {
   }
 
   private async resolveDefaults(model?: WhisperModel, language?: string): Promise<{ model: WhisperModel; language?: string }> {
-    const settings = !model || !language?.trim() ? await this.userSettings?.execute().catch(() => null) : null;
+    let settings;
+    try {
+      settings = !model || !language?.trim() ? await this.userSettings?.execute() : null;
+    } catch {
+      throw new Error('Transcription preferences are temporarily unavailable. Retry before choosing a different model.');
+    }
     const configured = model ?? settings?.transcriptionWhisperModel ?? 'base';
     this.assertWhisperModel(configured);
-    const resolvedLanguage = language?.trim() || settings?.transcriptionLanguage?.trim() || undefined;
+    const requestedLanguage = language?.trim() || settings?.transcriptionLanguage?.trim() || undefined;
+    // Whisper accepts language codes/names, not BCP-47 regions such as pt-BR.
+    const resolvedLanguage = requestedLanguage && /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})+$/i.test(requestedLanguage)
+      ? requestedLanguage.split(/[-_]/)[0].toLowerCase()
+      : requestedLanguage;
     return { model: configured, ...(resolvedLanguage ? { language: resolvedLanguage } : {}) };
+  }
+
+  async getConfiguration(): Promise<{ model: WhisperModel; language?: string }> {
+    return this.resolveDefaults();
   }
 
   private async resolveWhisperPath(): Promise<string> {
@@ -352,7 +367,8 @@ export class TranscriptionService {
     durationSeconds: number | null;
   }> {
     const whisperPath = await this.resolveWhisperPath();
-    const args = [options.audioPath, '--model', options.model, '--output_dir', options.workDir, '--output_format', options.outputFormat, '--verbose', 'False'];
+    const modelPath = await this.models.requirePath(options.model);
+    const args = [options.audioPath, '--model', modelPath, '--output_dir', options.workDir, '--output_format', options.outputFormat, '--verbose', 'False'];
 
     if (options.language?.trim()) {
       args.push('--language', options.language.trim());

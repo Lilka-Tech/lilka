@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { IsNull, Not, type Repository } from 'typeorm';
 import type { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { assertTriggerConfiguration } from '../services/trigger-configuration';
 
@@ -78,6 +78,77 @@ export class TriggerRepository {
     @InjectRepository(TriggerEntity)
     private readonly repo: Repository<TriggerEntity>,
   ) {}
+
+  private async ensureAttemptJournal(): Promise<void> {
+    await this.repo.manager.query(
+      `CREATE TABLE IF NOT EXISTS trigger_attempt_journal (id TEXT PRIMARY KEY,triggerId TEXT NOT NULL,projectId TEXT,firedAt TEXT NOT NULL,outcome TEXT NOT NULL,taskId TEXT,runId TEXT,conversationId TEXT,errorCode TEXT)`,
+    );
+    const columns = await this.repo.manager.query('PRAGMA table_info(trigger_attempt_journal)');
+    if (columns.some((column: { name: string; notnull: number }) => column.name === 'projectId' && column.notnull === 1)) {
+      await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
+      await manager.query('ALTER TABLE trigger_attempt_journal RENAME TO trigger_attempt_journal_required_project');
+      await manager.query(`CREATE TABLE trigger_attempt_journal (id TEXT PRIMARY KEY,triggerId TEXT NOT NULL,projectId TEXT,firedAt TEXT NOT NULL,outcome TEXT NOT NULL,taskId TEXT,runId TEXT,conversationId TEXT,errorCode TEXT)`);
+      await manager.query('INSERT INTO trigger_attempt_journal SELECT * FROM trigger_attempt_journal_required_project');
+      await manager.query('DROP TABLE trigger_attempt_journal_required_project');
+      });
+    }
+    await this.repo.manager.query('CREATE INDEX IF NOT EXISTS idx_trigger_attempt_latest ON trigger_attempt_journal(projectId,triggerId,firedAt)');
+  }
+
+  async beginAttempt(id: string, trigger: TriggerEntity, firedAt: Date): Promise<void> {
+    await runSerializedRepositoryWrite(this.repo, async () => {
+      await this.ensureAttemptJournal();
+      await this.repo.manager.query(
+        'INSERT OR IGNORE INTO trigger_attempt_journal (id,triggerId,projectId,firedAt,outcome,conversationId) VALUES (?,?,?,?,?,?)',
+        [id, trigger.id, trigger.projectId, firedAt.toISOString(), 'running', trigger.conversationId ?? null],
+      );
+    });
+  }
+
+  async finishAttempt(id: string, outcome: string, refs: { taskId?: string; runId?: string; errorCode?: string } = {}): Promise<void> {
+    await runSerializedRepositoryWrite(this.repo, () =>
+      this.repo.manager.query("UPDATE trigger_attempt_journal SET outcome=?,taskId=?,runId=?,errorCode=? WHERE id=? AND outcome='running'", [
+        outcome,
+        refs.taskId ?? null,
+        refs.runId ?? null,
+        refs.errorCode ?? null,
+        id,
+      ]),
+    );
+  }
+
+  async executionObservation(
+    triggerId: string,
+    projectId: string,
+  ): Promise<{
+    lastAttemptAt: string | null;
+    lastTaskId: string | null;
+    lastTaskStatus: string | null;
+    lastTaskAgencyId: string | null;
+    lastRunId: string | null;
+    lastConversationId: string | null;
+    lastErrorCode: string | null;
+  }> {
+    await runSerializedRepositoryWrite(this.repo, () => this.ensureAttemptJournal());
+    const [attempt] = await this.repo.manager.query(
+      'SELECT * FROM trigger_attempt_journal WHERE projectId=? AND triggerId=? ORDER BY firedAt DESC,rowid DESC LIMIT 1',
+      [projectId, triggerId],
+    );
+    const [task] = await this.repo.manager.query(
+      `SELECT id,status,agencyId,json_extract(triggerExecution,'$.firedAt') AS firedAt FROM task_entity WHERE projectId=? AND json_extract(triggerExecution,'$.triggerId')=? ORDER BY json_extract(triggerExecution,'$.firedAt') DESC LIMIT 1`,
+      [projectId, triggerId],
+    );
+    const latest = attempt && (!task?.firedAt || attempt.firedAt >= task.firedAt);
+    return {
+      lastAttemptAt: latest ? attempt.firedAt : (task?.firedAt ?? null),
+      lastTaskId: latest ? attempt.taskId : (task?.id ?? null),
+      lastTaskStatus: latest ? attempt.outcome : (task?.status ?? null),
+      lastTaskAgencyId: task && (!latest || task.id === attempt.taskId) ? task.agencyId : null,
+      lastRunId: latest ? attempt.runId : null,
+      lastConversationId: latest ? attempt.conversationId : null,
+      lastErrorCode: latest ? attempt.errorCode : null,
+    };
+  }
 
   findAllByProject(projectId: string): Promise<TriggerEntity[]> {
     this.logger.info('input={}');

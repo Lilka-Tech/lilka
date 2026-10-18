@@ -32,7 +32,7 @@ export class CreateProjectUseCase {
     @Optional() private readonly hookDefaults?: ProjectHookDefaultsService,
   ) {}
 
-  async execute(data: CreateProjectInput): Promise<Result<ProjectEntity>> {
+  async execute(data: CreateProjectInput, actorId?: string | null): Promise<Result<ProjectEntity>> {
     this.logger.debug(`input=${JSON.stringify({ name: data.name })}`);
     const result = await ResultHelper.execute(async () => {
       if (!data.name || data.name.length > 100) {
@@ -48,6 +48,8 @@ export class CreateProjectUseCase {
         : (data.localFolderPath ?? null);
       const harnessDiscovery = localFolderPath && this.harnessDetector ? await this.harnessDetector.inspect(localFolderPath) : null;
       const project = await this.projectRepository.create({
+        // Identity is supplied by the trusted desktop context, never public input.
+        ownerId: actorId ?? null,
         name: trimmedName,
         emoji: null,
         description: data.description ?? null,

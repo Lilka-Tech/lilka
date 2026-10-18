@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -12,6 +12,7 @@ export function OAuthTab() {
   const utils = trpc.useUtils();
   const providers = trpc.oAuthConnectionRouter.oauthSupportedProviders.useQuery();
   const connections = trpc.oAuthConnectionRouter.oauthConnections.useQuery();
+  const cancelOAuth = trpc.oAuthConnectionRouter.cancelOAuthFlow.useMutation();
   const initOAuth = trpc.oAuthConnectionRouter.initOAuthFlow.useMutation();
   const completeOAuth = trpc.oAuthConnectionRouter.completeOAuthFlow.useMutation({
     onSuccess: () => {
@@ -26,12 +27,30 @@ export function OAuthTab() {
     },
   });
   const [connectingProvider, setConnectingProvider] = useState<string | null>(null);
+  const mounted = useRef(true);
+  const attempt = useRef(0);
+  const cancellation = useRef<(() => void) | null>(null);
+  cancellation.current = connectingProvider === 'openai' ? () => cancelOAuth.mutate('openai') : null;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      attempt.current += 1;
+      cancellation.current?.();
+    };
+  }, []);
 
   const handleConnect = async (providerName: string) => {
+    const generation = ++attempt.current;
     setConnectingProvider(providerName);
     const authWindow = window.open('about:blank', '_blank');
     try {
       const { authUrl, externalBrowserOpened } = await initOAuth.mutateAsync(providerName);
+      if (!mounted.current || generation !== attempt.current) {
+        if (providerName === 'openai') cancelOAuth.mutate(providerName);
+        authWindow?.close();
+        return;
+      }
       if (authUrl && authWindow) authWindow.location.href = authUrl;
       else if (authUrl) window.location.href = authUrl;
       else if (externalBrowserOpened) authWindow?.close();
@@ -39,7 +58,7 @@ export function OAuthTab() {
     } catch {
       authWindow?.close();
     } finally {
-      setConnectingProvider(null);
+      if (mounted.current) setConnectingProvider(null);
     }
   };
 
@@ -53,10 +72,17 @@ export function OAuthTab() {
 
     return {
       id: provider.name,
-      name: provider.displayName,
+      name:
+        provider.name === 'openai'
+          ? uiText('oauth.provider.openai')
+          : provider.name === 'github-copilot'
+            ? uiText('oauth.provider.githubCopilot')
+            : provider.displayName,
       description:
         connected && (connection?.userEmail || connection?.userName)
-          ? uiText('console.connected.as.ee32cf', { value0: connection.userEmail ?? connection.userName ?? '' })
+          ? uiText('console.connected.as.ee32cf', {
+              value0: connection.userEmail ?? connection.userName ?? '',
+            })
           : requiresReauth
             ? uiText('console.authentication.required.4b3b93')
             : unavailable
@@ -70,25 +96,45 @@ export function OAuthTab() {
       ) : requiresReauth || unavailable || runtimeError ? (
         <Chip tone="default">{uiText('console.attention.df97e7')}</Chip>
       ) : undefined,
-      footer: connected ? (
-        <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
-          {uiText('console.disconnect.f2bfd8')}
-        </Button>
-      ) : (
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={isConnecting}
-          onClick={() => void handleConnect(provider.name)}
-          leftIcon={<Icon name="LogIn" size="sm" />}
-        >
-          {isConnecting
-            ? uiText('components.connecting.4c5412')
-            : requiresReauth
-              ? uiText('components.reconnect.64d04a')
-              : uiText('console.connect.account.613cce')}
-        </Button>
-      ),
+      footer:
+        isConnecting && provider.name === 'openai' ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={cancelOAuth.isPending}
+            onClick={() => {
+              attempt.current += 1;
+              cancelOAuth.mutate(provider.name);
+            }}
+          >
+            {uiText('common.cancel')}
+          </Button>
+        ) : connected ? (
+          <>
+            {provider.name === 'openai' ? (
+              <Button variant="ghost" size="sm" disabled={!!connectingProvider} onClick={() => void handleConnect(provider.name)}>
+                {uiText('oauth.replaceAccount')}
+              </Button>
+            ) : null}
+            <Button variant="ghost" size="sm" disabled={disconnectOAuth.isPending} onClick={() => disconnectOAuth.mutate(connection.id)}>
+              {uiText('console.disconnect.f2bfd8')}
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={!!connectingProvider}
+            onClick={() => void handleConnect(provider.name)}
+            leftIcon={<Icon name="LogIn" size="sm" />}
+          >
+            {isConnecting
+              ? uiText('components.connecting.4c5412')
+              : requiresReauth
+                ? uiText('components.reconnect.64d04a')
+                : uiText('console.connect.account.613cce')}
+          </Button>
+        ),
     };
   });
 

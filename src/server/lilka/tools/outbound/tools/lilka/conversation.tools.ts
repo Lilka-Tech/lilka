@@ -160,7 +160,6 @@ export class ConversationTools {
               description: 'Structured search terms. Prefer this over query; query also accepts term1|term2.',
             },
             mode: { type: 'string', enum: ['or', 'and'], description: 'Whether any or all terms must match. Defaults to or.' },
-            includeArchived: { type: 'boolean', description: 'Include archived conversations. Defaults to false.' },
             from: { type: 'string', description: 'Optional inclusive ISO date.' },
             to: { type: 'string', description: 'Optional inclusive ISO date.' },
             offset: { type: 'number', description: 'Pagination offset, default 0.' },
@@ -172,7 +171,6 @@ export class ConversationTools {
           query,
           terms,
           mode,
-          includeArchived,
           from,
           to,
           offset,
@@ -183,7 +181,6 @@ export class ConversationTools {
           query?: string;
           terms?: string[];
           mode?: SearchMode;
-          includeArchived?: boolean;
           from?: string;
           to?: string;
           offset?: number;
@@ -199,7 +196,6 @@ export class ConversationTools {
           if (normalizedTerms.join(' ').length > 500) throw new Error('Search terms must contain at most 500 normalized characters');
 
           const builder = this.conversationRepo.createQueryBuilder('conversation').where('conversation.projectId = :projectId', { projectId });
-          if (!includeArchived) builder.andWhere('conversation.archived = :archived', { archived: false });
           if (from) builder.andWhere('conversation.updatedAt >= :from', { from: new Date(from) });
           if (to) builder.andWhere('conversation.updatedAt <= :to', { to: new Date(to) });
           const candidates = await builder.orderBy('conversation.updatedAt', 'DESC').addOrderBy('conversation.id', 'ASC').getMany();
@@ -266,7 +262,7 @@ export class ConversationTools {
               offset: skip,
               limit: take,
               hasMore: skip + page.length < total,
-              query: { terms: normalizedTerms, mode: searchMode, includeArchived: Boolean(includeArchived) },
+              query: { terms: normalizedTerms, mode: searchMode },
               conversations: page.map(({ conversation, score, matchedTerms, matchMessageId, snippet }) => ({
                 id: conversation.id,
                 title: conversation.title,
@@ -276,7 +272,6 @@ export class ConversationTools {
                 projectId: conversation.projectId,
                 createdAt: conversation.createdAt,
                 updatedAt: conversation.updatedAt,
-                archived: Boolean(conversation.archived),
                 score,
                 matchedTerms,
                 matchMessageId,

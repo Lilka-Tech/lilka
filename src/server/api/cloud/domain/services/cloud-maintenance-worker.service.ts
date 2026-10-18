@@ -1,4 +1,5 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { SecretVaultJournalService } from './secret-vault-journal.service';
+import { Injectable, Logger, Optional, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { CloudDataLifecycleService } from './cloud-data-lifecycle.service';
 import { CloudOperationsService } from './cloud-operations.service';
@@ -12,6 +13,7 @@ export class CloudMaintenanceWorkerService implements OnApplicationBootstrap, On
     private readonly dataSource: DataSource,
     private readonly operations: CloudOperationsService,
     private readonly lifecycle: CloudDataLifecycleService,
+    @Optional() private readonly secrets?: SecretVaultJournalService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -28,6 +30,12 @@ export class CloudMaintenanceWorkerService implements OnApplicationBootstrap, On
   }
 
   private async run(): Promise<void> {
+    // Secret reconciliation has its own failure boundary: another maintenance
+    // subsystem being unavailable must not starve durable retirement work.
+    try {
+      const secrets = await this.secrets?.reconcile();
+      if (secrets?.failed) this.logger.warn({ cloudSecretReconciliation: secrets });
+    } catch { this.logger.error('Secret vault reconciliation is unavailable'); }
     try {
       const result = await this.operations.runMaintenance();
       await this.lifecycle.processDueDeletion();

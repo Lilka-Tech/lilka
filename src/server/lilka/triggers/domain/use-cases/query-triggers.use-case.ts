@@ -11,6 +11,8 @@ export class QueryTriggersUseCase {
     private readonly triggerRepository: TriggerRepository,
   ) {}
 
+  executionObservation(triggerId: string, projectId: string) { return this.triggerRepository.executionObservation(triggerId, projectId); }
+
   async execute(projectId: string): Promise<TriggerEntity[]> {
     this.logger.debug(`input=${JSON.stringify({ projectId })}`);
     try {

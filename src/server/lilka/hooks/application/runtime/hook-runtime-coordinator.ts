@@ -41,6 +41,7 @@ export interface HookRuntimeEvent {
   attempt: number;
   condition: { expression: string; matched: boolean } | null;
   effectTypes: string[];
+  timingMs?: number;
   identity: { agentId?: string; engineId?: string; toolId?: string; taskId?: string };
   metadata?: {
     memoryWarnings?: Array<{ scopeType: string; scopeId: string; reason: string }>;
@@ -92,9 +93,20 @@ export class HookRuntimeCoordinator {
     const actions = input.plan.definitions.flatMap((definition) => definition.actions);
     const byId = new Map(actions.map((action) => [action.id, action]));
     const consumedFallbacks = new Set<string>();
+    const startedAt = new Map<string, number>();
     const emit = async (event: HookRuntimeEvent) => {
-      events.push(event);
-      await input.onEvent?.(event);
+      const key = `${event.actionExecutionId ?? event.actionId}:${event.attempt}`;
+      if (event.status === 'started') startedAt.set(key, performance.now());
+      const start = startedAt.get(key);
+      const timed = { ...event, timingMs: start === undefined ? undefined : Math.max(0, Math.round(performance.now() - start)) };
+      events.push(timed);
+      try {
+        await input.onEvent?.(timed);
+      } catch {
+        // Persistence failure does not establish action failure. Retrying here can
+        // repeat a side effect whose completion event was the only failed write.
+        throw new HookRuntimeError('HOOK_EVENT_PERSISTENCE_FAILED', event.actionExecutionId ?? hookExecutionId);
+      }
     };
 
     for (const action of actions) {
@@ -180,7 +192,7 @@ export class HookRuntimeCoordinator {
     consumedFallbacks: Set<string>;
   }): Promise<'retry' | 'return'> {
     const { action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit } = context;
-    if (context.error instanceof HookRuntimeError && context.error.code === 'HOOK_EXECUTION_CANCELLED') throw context.error;
+    if (context.error instanceof HookRuntimeError && ['HOOK_EXECUTION_CANCELLED', 'HOOK_EVENT_PERSISTENCE_FAILED'].includes(context.error.code)) throw context.error;
     await this.assertNotCancelled(action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
     const outcome = await this.handleFailure(context.error, action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
     if (outcome === 'return') return 'return';

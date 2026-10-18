@@ -1,3 +1,5 @@
+import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { KnowledgeUploadAttemptService } from './domain/services/knowledge-upload-attempt.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConnectorsModule } from '@/server/lilka/connectors/connectors.module';
@@ -62,6 +64,7 @@ import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project
 
 @Module({
   imports: [
+    UserSettingsModule,
     ConnectorsModule,
     DatabaseModule,
     TypeOrmModule.forFeature([
@@ -79,6 +82,7 @@ import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project
   providers: [
     KnowledgeLabsRouter,
     KnowledgeUploadController,
+    KnowledgeUploadAttemptService,
     { provide: KnowledgeLabRepository, useClass: KnowledgeLabRepositoryAdapter },
     { provide: KnowledgeSourceRepository, useClass: KnowledgeSourceRepositoryAdapter },
     { provide: KnowledgeChunkRepository, useClass: KnowledgeChunkRepositoryAdapter },

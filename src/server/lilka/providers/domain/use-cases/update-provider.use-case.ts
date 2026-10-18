@@ -22,6 +22,7 @@ export class UpdateProviderUseCase {
     initialData: Omit<ProviderUpdateData, 'authFields'> & {
       authFields?: Array<{ target: AuthFieldTarget; name: string; value?: string; prefix?: string; preserveValueFrom?: { target: string; name: string } }>;
     },
+    expectedConfiguration?: ProviderEntity,
   ): Promise<ProviderEntity | null> {
     let data = initialData as ProviderUpdateData;
 
@@ -65,7 +66,9 @@ export class UpdateProviderUseCase {
 
     const { id, ...payload } = data;
     const configuredLocally = Boolean(data.apiKey || data.authFields?.some((field) => field.value) || (isLocal && data.baseUrl));
-    await this.providersRepository.update(id, { ...payload, ...(configuredLocally ? { configurationRequired: false } : {}) });
+    const update = { ...payload, ...(configuredLocally ? { configurationRequired: false } : {}) };
+    if (expectedConfiguration) await this.providersRepository.updateIfUnchanged(id, expectedConfiguration, update);
+    else await this.providersRepository.update(id, update);
     const updatedProvider = await this.queryProviderByIdUseCase.execute(id);
 
     if (data.billingMode === ProviderBillingMode.LOCAL) {

@@ -75,6 +75,10 @@ import { AcpProcessManager } from './acp-process-manager.adapter';
 import { AcpSessionUpdateMapper } from './acp-session-update.mapper';
 import { AcpStructuredPublicationBridge } from './acp-structured-publication.bridge';
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import { AcpNativeDelegation } from './acp-native-delegation';
+import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
+import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
 
 type JsonRpcRequest = {
@@ -390,6 +394,7 @@ export class AcpStreamAdapter {
         generationRunId: params.generationRunId,
         taskId: params.taskId,
         memoryPrincipal: params.memoryPrincipal,
+        abortSignal: params.abortSignal,
         conversationId: params.conversationId,
       });
     };
@@ -827,14 +832,14 @@ export class AcpStreamAdapter {
       ...(latestUsage
         ? {
             usage: {
-              inputTokens: latestUsage.usedTokens,
-              totalTokens: latestUsage.usedTokens,
+              // ACP usage_update.used is context occupancy, not per-call consumption.
               contextWindow: latestUsage.contextWindow,
               effectiveContextWindow: latestUsage.effectiveContextWindow ?? latestUsage.contextWindow,
               costStatus: 'unavailable' as const,
             },
             providerMetadata: {
               contextWindowSource: 'acp-usage-update',
+              contextUsedTokens: latestUsage.usedTokens,
               effectiveContextWindow: latestUsage.effectiveContextWindow ?? latestUsage.contextWindow,
             },
           }
@@ -1187,6 +1192,7 @@ export class AcpStreamAdapter {
             workspaceCwd,
             params.userPrompt,
             params.skills,
+            params.abortSignal,
           );
     const acpProcess = this.processManager.spawn(agent, abortSignal, {
       command: params.acpCommand ?? undefined,
@@ -2118,6 +2124,7 @@ export class AcpStreamAdapter {
     workspaceRoot?: string,
     objective?: string,
     suppliedSkills: SkillWithFiles[] = [],
+    abortSignal?: AbortSignal,
   ): Promise<AcpWorkspaceBridge | null> {
     if (taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(taskId);
@@ -2150,8 +2157,11 @@ export class AcpStreamAdapter {
       permittedToolNames.length +
       (initialCapabilities?.skills.length ?? suppliedSkills.length) +
       (initialCapabilities?.toolPermissions ?? toolPermissions).filter((permission) => permission.kind === ToolCallPermissionKind.MCP).length;
+    const delegation = this.dataSource && this.moduleRef && activeProjectId && generationRunId
+      ? new AcpNativeDelegation(this.dataSource, this.moduleRef.get(AdvisorExecutorContract, { strict: false }), this.moduleRef.get(UserSettingsContract, { strict: false }), { ...agent }, async () => (await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID))?.toolPermissions ?? toolPermissions, chunk => enqueueToolInput?.(chunk), this.moduleRef.get(ExecutionTraceService, { strict: false }))
+      : undefined;
     const resolveTools = this.toolSetBuilder
-      ? async (context: { taskId?: string; memoryPrincipal?: string | null; generationRunId?: string } = {}): Promise<DomainToolSet> => {
+      ? async (context: { taskId?: string; conversationId?: string; memoryPrincipal?: string | null; generationRunId?: string; abortSignal?: AbortSignal } = {}): Promise<DomainToolSet> => {
           const taskId = context.taskId;
           const live = await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID | undefined);
           const allowed = await this.curationPolicy?.allowedTools(taskId);
@@ -2170,6 +2180,7 @@ export class AcpStreamAdapter {
             generationRunId: (context.generationRunId as UUID | undefined) ?? generationRunId,
             taskContext: taskId ? { taskId, stepId: null, agencyId: null } : undefined,
             toolAfterPlan,
+            toolLifecycleOwner: 'acp',
             skillRefs: skills.flatMap((skill) => [skill.id, skill.name]),
             attachedSkills: skills.map((skill) => ({
               id: skill.id,
@@ -2178,6 +2189,7 @@ export class AcpStreamAdapter {
               files: skill.files?.map((file) => ({ path: file.path, content: file.content })),
             })),
           });
+          if (!allowed && delegation) Object.assign(tools, await delegation.tools({ projectId: activeProjectId, generationRunId: context.generationRunId ?? generationRunId, conversationId: context.conversationId, taskId, memoryPrincipal: context.memoryPrincipal, workspaceRoot, abortSignal: context.abortSignal ?? abortSignal }));
           return allowed ? Object.fromEntries(Object.entries(tools).filter(([name]) => allowed.has(name))) : tools;
         }
       : undefined;
@@ -2474,6 +2486,8 @@ export class AcpStreamAdapter {
     acpArgs?: string | null;
     acpEnv?: string | null;
     authenticationTimeoutMs?: number;
+    allowAuthentication?: boolean;
+    abortSignal?: AbortSignal;
   }): Promise<AcpDiscoveryResult> {
     const pseudoAgent = {
       id: 'acp-options-discovery',
@@ -2484,7 +2498,7 @@ export class AcpStreamAdapter {
 
     let acpProcess: ReturnType<AcpProcessManager['spawn']>;
     try {
-      acpProcess = this.processManager.spawn(pseudoAgent);
+      acpProcess = this.processManager.spawn(pseudoAgent, params.abortSignal);
     } catch (error) {
       return {
         ok: false,
@@ -2498,6 +2512,9 @@ export class AcpStreamAdapter {
     const rl = createInterface({
       input: acpProcess.stdout as NodeJS.ReadableStream,
     });
+    const onAbort = () => { rl.close(); acpProcess.kill(); };
+    params.abortSignal?.addEventListener('abort', onAbort, { once: true });
+    if (params.abortSignal?.aborted) onAbort();
     const iterator = rl[Symbol.asyncIterator]();
     let requestId = 0;
     let stderrOutput = '';
@@ -2541,7 +2558,7 @@ export class AcpStreamAdapter {
       });
       const initializeResult = await this.readWithTimeout(iterator, initializeRequest, handleClientRequest);
 
-      await this.authenticateIfRequired(initializeResult, {
+      if (params.allowAuthentication !== false) await this.authenticateIfRequired(initializeResult, {
         writeRequest,
         readUntilResponse: (request) => this.readWithTimeout(iterator, request, handleClientRequest, undefined, params.authenticationTimeoutMs),
       });
@@ -2576,6 +2593,7 @@ export class AcpStreamAdapter {
         availableCommands: [],
       };
     } finally {
+      params.abortSignal?.removeEventListener('abort', onAbort);
       rl.close();
       acpProcess.kill();
     }

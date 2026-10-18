@@ -755,3 +755,28 @@ it("reports ACP automatic discovery proxies and async helpers using their runtim
 		protocolEffect: "mcp",
 	});
 });
+
+it('preserves selected delegation grants but blocks new selection for ACP, while native-first fallback remains usable', async () => {
+  const permissions = [{ kind: ToolCallPermissionKind.TOOL, toolId: SUBAGENT_TOOL_IDS.spawn_subagent }];
+  const acp = makeService({ type: AgentType.ACP, executionSequence: [{ type: 'acp', id: 'qa-acp' }], toolCallPermissions: permissions as any });
+  const catalog = await acp.query({ agentId: AGENT_ID });
+  const spawn = catalog.find((item) => item.name === 'spawn_subagent');
+  expect(spawn).toMatchObject({ selected: true, selectable: false, automatic: false, effective: false, availability: 'unavailable', reasonCode: 'ACP_NATIVE_DELEGATION_UNSUPPORTED' });
+  const nativeFirst = makeService({ type: AgentType.INTERNAL, executionSequence: [{ type: 'model', id: 'qa-native' }, { type: 'acp', id: 'qa-fallback' }], toolCallPermissions: permissions as any });
+  expect((await nativeFirst.query({ agentId: AGENT_ID })).find((item) => item.name === 'spawn_subagent')?.selectable).toBe(true);
+});
+
+it('exposes executable ACP persisted-native delegation schemas only after an explicit native target grant', async () => {
+  const target = { id: '00000000-0000-4000-8000-000000000099', name: 'Granted Native', type: AgentType.INTERNAL, scopeProjectId: 'project-a', executionSequence: [{ type: 'model', id: 'native-engine' }] };
+  const external = { ...target, id: '00000000-0000-4000-8000-000000000098', name: 'External', type: AgentType.ACP, executionSequence: [{ type: 'acp', id: 'external' }] };
+  const service = makeService({ type: AgentType.ACP, scopeProjectId: 'project-a', executionSequence: [{ type: 'acp', id: 'parent' }], toolCallPermissions: [{ kind: ToolCallPermissionKind.ADVISOR, advisorAgentId: target.id }] as any });
+  (service as any).agents.find = async () => [target, external];
+  const catalog = CapabilityCatalogResponseSchema.parse(await service.query({ agentId: AGENT_ID, projectId: 'project-a' }));
+  const spawn = catalog.find(item => item.name === 'spawn_subagent')!;
+  expect(spawn).toMatchObject({ automatic: true, effective: true, availability: 'available', protocolEffect: 'mcp', reasonCode: 'ACP_PERSISTED_NATIVE_DELEGATION' });
+  expect((spawn.parametersSchema as any).required).toEqual(['targetAgentId', 'prompt', 'invocationId']);
+  expect((spawn.parametersSchema as any).properties.targetAgentId.enum).toEqual([target.id]);
+  expect(catalog.find(item => item.permission?.id === target.id)).toMatchObject({ selectable: true, effective: true, protocolEffect: 'mcp' });
+  expect(catalog.find(item => item.permission?.id === external.id)).toMatchObject({ selectable: false, effective: false, reasonCode: 'ACP_NATIVE_TARGET_REQUIRED' });
+  expect(catalog.find(item => item.name === 'submit_result')?.effective).toBe(false);
+});

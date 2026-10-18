@@ -107,9 +107,14 @@ export class NativePluginService {
               degradedReason: existing?.status === 'removed' ? null : (existing?.degradedReason ?? null),
             }),
           );
-          let version = await versionRepo.findOne({ where: { pluginId: plugin.id, digest } });
+          let version = await versionRepo.findOne({
+            where: { pluginId: plugin.id, digest },
+          });
           let componentRows: PluginComponentEntity[];
-          if (version) componentRows = await componentRepo.find({ where: { versionId: version.id } });
+          if (version)
+            componentRows = await componentRepo.find({
+              where: { versionId: version.id },
+            });
           else {
             const createdVersion = await versionRepo.save(
               versionRepo.create({
@@ -181,17 +186,28 @@ export class NativePluginService {
     }> = [];
     for (const plugin of plugins.filter((item) => item.status !== 'removed' && item.activeVersionId)) {
       const version = await this.requireActiveVersion(plugin);
-      const components = await this.components.find({ where: { versionId: version.id } });
+      const components = await this.components.find({
+        where: { versionId: version.id },
+      });
       const componentRefById = new Map(components.map((component) => [component.id, component.componentRef]));
-      const bindings = await this.bindings.find({ where: { pluginId: plugin.id, active: true } });
+      const bindings = await this.bindings.find({
+        where: { pluginId: plugin.id, active: true },
+      });
       const source = version.provenance.startsWith('marketplace:')
-        ? { type: 'marketplace' as const, listingId: version.provenance.slice('marketplace:'.length) }
+        ? {
+            type: 'marketplace' as const,
+            listingId: version.provenance.slice('marketplace:'.length),
+          }
         : version.provenance.startsWith('git:')
           ? (() => {
               const body = version.provenance.slice(4);
               const [catalogId, commitAndPlugin] = body.split('@');
               const [commit] = (commitAndPlugin ?? '').split('#');
-              return { type: 'git' as const, catalogId: catalogId ?? '', commit: commit ?? '' };
+              return {
+                type: 'git' as const,
+                catalogId: catalogId ?? '',
+                commit: commit ?? '',
+              };
             })()
           : { type: 'local-import' as const };
       output.push({
@@ -246,10 +262,22 @@ export class NativePluginService {
     agentIds: Map<string, string>,
   ) {
     for (const input of requirements) {
-      const existing = await this.requirements.findOne({ where: { projectId, requirementRef: input.ref } });
+      const existing = await this.requirements.findOne({
+        where: { projectId, requirementRef: input.ref },
+      });
       const pluginNamespace = input.ref.replace(/^plugin:/, '');
-      const plugin = await this.plugins.findOne({ where: { namespace: pluginNamespace } });
-      const version = plugin ? await this.versions.findOne({ where: { pluginId: plugin.id, digest: input.digest, format: input.format } }) : null;
+      const plugin = await this.plugins.findOne({
+        where: { namespace: pluginNamespace },
+      });
+      const version = plugin
+        ? await this.versions.findOne({
+            where: {
+              pluginId: plugin.id,
+              digest: input.digest,
+              format: input.format,
+            },
+          })
+        : null;
       const status =
         !plugin || plugin.status === 'removed' ? 'unresolved' : !plugin.trusted || plugin.activeVersionId !== version?.id ? 'trust-required' : 'resolved';
       const requirement = await this.requirements.save(
@@ -269,7 +297,9 @@ export class NativePluginService {
         }),
       );
       if (requirement.status !== 'resolved' || !version) continue;
-      const components = await this.components.find({ where: { versionId: version.id } });
+      const components = await this.components.find({
+        where: { versionId: version.id },
+      });
       const byRef = new Map(components.map((component) => [component.componentRef, component]));
       for (const binding of input.bindings) {
         const agentId = agentIds.get(binding.agentRef);
@@ -306,7 +336,9 @@ export class NativePluginService {
       return this.loadResponse(plugin);
     }
     const version = await this.requireActiveVersion(plugin);
-    const components = await this.components.find({ where: { versionId: version.id } });
+    const components = await this.components.find({
+      where: { versionId: version.id },
+    });
     const disabledBindings = (await this.bindings.find({ where: { pluginId, active: false } })).filter(
       (binding) => binding.degradedReason === 'Plugin disabled',
     );
@@ -332,14 +364,23 @@ export class NativePluginService {
 
   async listVersions(pluginId: string) {
     await this.requirePlugin(pluginId);
-    return this.versions.find({ where: { pluginId }, order: { createdAt: 'DESC' } });
+    return this.versions.find({
+      where: { pluginId },
+      order: { createdAt: 'DESC' },
+    });
   }
 
   async diffVersion(pluginId: string, versionId: string) {
     const plugin = await this.requirePlugin(pluginId);
-    const target = await this.versions.findOne({ where: { id: versionId, pluginId } });
+    const target = await this.versions.findOne({
+      where: { id: versionId, pluginId },
+    });
     if (!target) throw new NotFoundException('Plugin version not found');
-    const before = plugin.activeVersionId ? await this.components.find({ where: { versionId: plugin.activeVersionId } }) : [];
+    const before = plugin.activeVersionId
+      ? await this.components.find({
+          where: { versionId: plugin.activeVersionId },
+        })
+      : [];
     const after = await this.components.find({ where: { versionId } });
     const previous = new Map(before.map((component) => [component.componentRef, component]));
     const next = new Map(after.map((component) => [component.componentRef, component]));
@@ -379,16 +420,22 @@ export class NativePluginService {
 
   private async activateVersionInTransaction(pluginId: string, versionId: string, touchedSkills: Set<string>) {
     const plugin = await this.requirePlugin(pluginId);
-    const version = await this.versions.findOne({ where: { id: versionId, pluginId } });
+    const version = await this.versions.findOne({
+      where: { id: versionId, pluginId },
+    });
     if (!version) throw new NotFoundException('Plugin version not found');
-    const targetComponents = await this.components.find({ where: { versionId } });
+    const targetComponents = await this.components.find({
+      where: { versionId },
+    });
     if (targetComponents.some((component) => component.compatibility === 'invalid'))
       throw new BadRequestException('Invalid components must be fixed before activation');
     const configured = new Set((await this.secrets.find({ where: { pluginId } })).map((secret) => secret.name));
     const missing = [...new Set(targetComponents.flatMap((component) => component.requiredSecrets))].filter((name) => !configured.has(name));
     if (missing.length) throw new BadRequestException(`Required plugin secrets are not configured: ${missing.join(', ')}`);
     await this.validateProjectionInputs(plugin, targetComponents);
-    const currentComponents = await this.components.find({ where: { pluginId } });
+    const currentComponents = await this.components.find({
+      where: { pluginId },
+    });
     const componentById = new Map(currentComponents.map((component) => [component.id, component.componentRef]));
     const bindingsToRestore = (await this.bindings.find({ where: { pluginId, active: true } })).flatMap((binding) => {
       const componentRef = componentById.get(binding.componentId);
@@ -400,7 +447,10 @@ export class NativePluginService {
     // from SQLite if any later projection or commit fails.
     for (const component of currentComponents) {
       if (component.projectionType !== 'skill' || !component.projectionId) continue;
-      const storageKey = skillStorageKey({ name: component.namespace, originProjectId: plugin.projectId });
+      const storageKey = skillStorageKey({
+        name: component.namespace,
+        originProjectId: plugin.projectId,
+      });
       touchedSkills.add(storageKey);
       await this.skillFiles?.removeSkillDirectory(storageKey);
     }
@@ -457,7 +507,9 @@ export class NativePluginService {
 
   async rollback(pluginId: string, versionId: string) {
     await this.requirePlugin(pluginId);
-    const version = await this.versions.findOne({ where: { id: versionId, pluginId } });
+    const version = await this.versions.findOne({
+      where: { id: versionId, pluginId },
+    });
     if (!version) throw new NotFoundException('Plugin version not found');
     return this.activateVersion(pluginId, version.id);
   }
@@ -467,7 +519,9 @@ export class NativePluginService {
   }
 
   private async bindInTransaction(componentId: string, agentId: string) {
-    const component = await this.components.findOne({ where: { id: componentId } });
+    const component = await this.components.findOne({
+      where: { id: componentId },
+    });
     if (!component) throw new NotFoundException('Plugin component not found');
     if (component.kind !== 'skill' && component.kind !== 'mcp')
       throw new BadRequestException(`Plugin component ${component.kind} is projected automatically and cannot be attached to an agent`);
@@ -477,8 +531,18 @@ export class NativePluginService {
     if (!agent) throw new NotFoundException('Agent not found');
     if (plugin.scope === 'project' && agent.scopeProjectId !== plugin.projectId)
       throw new BadRequestException('Project plugin cannot be attached outside its project');
-    const existing = await this.bindings.findOne({ where: { agentId, componentId } });
-    if (existing?.active && existing.permissionId) return existing;
+    const existing = await this.bindings.findOne({
+      where: { agentId, componentId },
+    });
+    if (existing?.active && existing.permissionId) {
+      const grant = await this.dataSource.getRepository(ToolCallPermissionEntity).findOne({
+        where: {
+          id: existing.permissionId as UUID,
+          agentId: agentId as UUID,
+        },
+      });
+      if (grant && (component.kind === 'skill' ? grant.skillId : grant.mcpId) === component.projectionId) return existing;
+    }
     const permissionRepo = this.dataSource.getRepository(ToolCallPermissionEntity);
     const kind = component.kind === 'skill' ? ToolCallPermissionKind.SKILL : ToolCallPermissionKind.MCP;
     const permission = await permissionRepo.save(
@@ -491,7 +555,15 @@ export class NativePluginService {
       }),
     );
     return this.bindings.save(
-      this.bindings.create({ ...(existing ?? {}), pluginId: plugin.id, componentId, agentId, permissionId: permission.id, active: true, degradedReason: null }),
+      this.bindings.create({
+        ...(existing ?? {}),
+        pluginId: plugin.id,
+        componentId,
+        agentId,
+        permissionId: permission.id,
+        active: true,
+        degradedReason: null,
+      }),
     );
   }
 
@@ -504,7 +576,11 @@ export class NativePluginService {
           this.components.findOne({ where: { id: binding.componentId } }),
         ]);
         if (!plugin || !component) throw new NotFoundException('Plugin binding provenance is incomplete');
-        const version = plugin.activeVersionId ? await this.versions.findOne({ where: { id: plugin.activeVersionId } }) : null;
+        const version = plugin.activeVersionId
+          ? await this.versions.findOne({
+              where: { id: plugin.activeVersionId },
+            })
+          : null;
         return {
           ...binding,
           pluginName: plugin.name,
@@ -524,7 +600,9 @@ export class NativePluginService {
   }
 
   private async unbindInTransaction(componentId: string, agentId: string) {
-    const binding = await this.bindings.findOne({ where: { componentId, agentId } });
+    const binding = await this.bindings.findOne({
+      where: { componentId, agentId },
+    });
     if (!binding) throw new NotFoundException('Plugin component binding not found');
     if (binding.permissionId) await this.dataSource.getRepository(ToolCallPermissionEntity).delete(binding.permissionId);
     await this.bindings.remove(binding);
@@ -542,12 +620,19 @@ export class NativePluginService {
       const bindings = await manager.getRepository(PluginAgentBindingEntity).find({ where: { pluginId } });
       const permissionIds = bindings.flatMap((binding) => (binding.permissionId ? [binding.permissionId] : []));
       if (permissionIds.length) await manager.getRepository(ToolCallPermissionEntity).delete(permissionIds);
-      await manager
-        .getRepository(PluginAgentBindingEntity)
-        .update({ pluginId }, { active: false, degradedReason: `Plugin ${plugin.name} was removed`, permissionId: null });
-      await manager
-        .getRepository(PluginEntity)
-        .update(pluginId, { status: 'removed', trusted: false, degradedReason: 'Plugin removed; dependent agents require review' });
+      await manager.getRepository(PluginAgentBindingEntity).update(
+        { pluginId },
+        {
+          active: false,
+          degradedReason: `Plugin ${plugin.name} was removed`,
+          permissionId: null,
+        },
+      );
+      await manager.getRepository(PluginEntity).update(pluginId, {
+        status: 'removed',
+        trusted: false,
+        degradedReason: 'Plugin removed; dependent agents require review',
+      });
     });
     return { success: true };
   }
@@ -559,7 +644,13 @@ export class NativePluginService {
         (component) => component.projectionType === 'skill' && component.projectionId,
       );
       const previousByName = new Map(
-        before.map((component) => [skillStorageKey({ name: component.namespace, originProjectId: plugin.projectId }), component.projectionId!]),
+        before.map((component) => [
+          skillStorageKey({
+            name: component.namespace,
+            originProjectId: plugin.projectId,
+          }),
+          component.projectionId!,
+        ]),
       );
       const touchedSkills = new Set<string>();
       try {
@@ -568,7 +659,12 @@ export class NativePluginService {
           const remaining = new Set(
             (await this.components.find({ where: { pluginId } }))
               .filter((component) => component.projectionType === 'skill' && component.projectionId)
-              .map((component) => skillStorageKey({ name: component.namespace, originProjectId: plugin.projectId })),
+              .map((component) =>
+                skillStorageKey({
+                  name: component.namespace,
+                  originProjectId: plugin.projectId,
+                }),
+              ),
           );
           for (const name of previousByName.keys()) {
             if (remaining.has(name)) continue;
@@ -652,7 +748,12 @@ export class NativePluginService {
     if (component.kind === 'skill' && component.sourcePath) {
       const skillRoot = path.dirname(path.join(version.storagePath, component.sourcePath));
       const files = await this.readTextTree(skillRoot);
-      touchedSkills.add(skillStorageKey({ name: component.namespace, originProjectId: plugin.projectId }));
+      touchedSkills.add(
+        skillStorageKey({
+          name: component.namespace,
+          originProjectId: plugin.projectId,
+        }),
+      );
       const [skill, error] = await this.createSkill.execute({
         name: component.namespace,
         description: component.description || `${component.name} from ${plugin.name}`,
@@ -750,12 +851,20 @@ export class NativePluginService {
   }
 
   private sortComponentsForProjection(components: PluginComponentEntity[]) {
-    const order: Record<string, number> = { agent: 0, command: 1, skill: 2, mcp: 3, hook: 4 };
+    const order: Record<string, number> = {
+      agent: 0,
+      command: 1,
+      skill: 2,
+      mcp: 3,
+      hook: 4,
+    };
     return [...components].sort((left, right) => (order[left.kind] ?? 99) - (order[right.kind] ?? 99));
   }
 
   private async resolveHookAgentId(versionId: string, plugin: PluginEntity, _hookComponent: PluginComponentEntity): Promise<string> {
-    const versionComponents = await this.components.find({ where: { versionId } });
+    const versionComponents = await this.components.find({
+      where: { versionId },
+    });
     const projectedAgent = versionComponents.find((component) => component.kind === 'agent' && component.projectionId);
     if (projectedAgent?.projectionId) return projectedAgent.projectionId;
     if (!this.createAgent) throw new BadRequestException('Hook projection requires an agent backend');
@@ -804,7 +913,10 @@ export class NativePluginService {
         else if (entry.isFile()) {
           const data = await fs.readFile(absolute);
           if (!data.includes(0) && data.byteLength <= 512_000)
-            files.push({ path: path.relative(root, absolute).replaceAll(path.sep, '/'), content: data.toString('utf8') });
+            files.push({
+              path: path.relative(root, absolute).replaceAll(path.sep, '/'),
+              content: data.toString('utf8'),
+            });
         }
       }
     };
@@ -826,17 +938,23 @@ export class NativePluginService {
   }
   private async requireActiveVersion(plugin: PluginEntity) {
     if (!plugin.activeVersionId) throw new BadRequestException('Plugin has no active version');
-    const version = await this.versions.findOne({ where: { id: plugin.activeVersionId } });
+    const version = await this.versions.findOne({
+      where: { id: plugin.activeVersionId },
+    });
     if (!version) throw new NotFoundException('Plugin version not found');
     return version;
   }
   private async loadResponse(plugin: PluginEntity) {
     const version = await this.requireActiveVersion(plugin);
-    const components = await this.components.find({ where: { versionId: version.id } });
+    const components = await this.components.find({
+      where: { versionId: version.id },
+    });
     return this.toResponse(plugin, version, components);
   }
   private async toResponse(plugin: PluginEntity, version: PluginVersionEntity, components: PluginComponentEntity[]) {
-    const secretRows = await this.secrets.find({ where: { pluginId: plugin.id } });
+    const secretRows = await this.secrets.find({
+      where: { pluginId: plugin.id },
+    });
     const status = new Map(secretRows.map((secret) => [secret.name, secret.updatedAt]));
     const required = [...new Set(components.flatMap((component) => component.requiredSecrets))].sort();
     return {
@@ -860,7 +978,11 @@ export class NativePluginService {
         projectionId: component.projectionId,
         projectionType: component.projectionType,
       })),
-      secrets: required.map((name) => ({ name, configured: status.has(name), updatedAt: status.get(name) ?? null })),
+      secrets: required.map((name) => ({
+        name,
+        configured: status.has(name),
+        updatedAt: status.get(name) ?? null,
+      })),
     };
   }
   private slug(value: string) {

@@ -145,11 +145,6 @@ export const GOOGLE_VERTEX_CONFIG = {
   baseUrl: 'https://us-central1-aiplatform.googleapis.com/v1',
 } as const;
 
-export const APPLE_INTELLIGENCE_CONFIG = {
-  name: ProviderName.APPLE_INTELLIGENCE,
-  baseUrl: 'http://localhost:8080/v1',
-} as const;
-
 export const TYPESAFE_CONFIG = {
   name: ProviderName.TYPESAFE,
   baseUrl: 'https://api.typesafe.ai',

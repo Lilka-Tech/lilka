@@ -260,8 +260,8 @@ export function HookActionEditor({
             setAction({ failurePolicy: kind, failurePolicyConfig: { kind } });
           }}
         >
-          <option value="stop">stop</option>
-          <option value="continue">continue</option>
+          <option value="stop">{uiText('hooks.failure.stop')}</option>
+          <option value="continue">{uiText('hooks.failure.continue')}</option>
           {action.failurePolicy === 'retry' || action.failurePolicy === 'fallback' ? (
             <option value={action.failurePolicy}>{action.failurePolicy}</option>
           ) : null}

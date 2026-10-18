@@ -5,6 +5,7 @@
     "": {
       "name": "lilka-coworker",
       "dependencies": {
+        "proper-lockfile": "4.1.2",
         "@a2ui/react": "^0.13.0",
         "@a2ui/web_core": "^0.13.0",
         "@ai-sdk/anthropic": "^3.0.58",
@@ -74,6 +75,7 @@
         "monaco-editor": "^0.55.1",
         "nestjs-pino": "^4.3.1",
         "nestjs-trpc": "^2.9.1",
+        "cron-parser": "5.10.0",
         "node-cron": "^4.2.1",
         "ogl": "^1.0.11",
         "ollama-ai-provider-v2": "^3.4.0",

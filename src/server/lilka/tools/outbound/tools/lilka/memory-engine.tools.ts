@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { MemoryEngineEvolutionService } from '@/server/lilka/improvements/domain/services/memory-engine-evolution.service';
 import { type MemoryEngineDocument, MemoryEngineDocumentSchema } from '@/server/lilka/memories/domain/memory-engine.types';
 import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
+import { HistoryCurationService } from '@/server/lilka/memories/domain/services/history-curation.service';
 import { MemoryEngineAccessService } from '@/server/lilka/memories/domain/services/memory-engine-access.service';
 import { MemoryEngineStoreService } from '@/server/lilka/memories/domain/services/memory-engine-store.service';
 import { WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
@@ -10,6 +11,7 @@ import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool
 import { registerTools } from '../register-tool';
 
 export const MEMORY_ENGINE_WORKSPACE_TOOL_NAMES = [
+  'configure_chronicle_runtime',
   'memory_engine_read',
   'memory_engine_create_draft',
   'memory_engine_update_draft',
@@ -18,6 +20,7 @@ export const MEMORY_ENGINE_WORKSPACE_TOOL_NAMES = [
 ] as const;
 type EngineToolInput = {
   scopeType: MemoryStoreScopeType;
+  modelId?: string | null;
   draftId?: string;
   document?: MemoryEngineDocument;
   expectedRevision?: number;
@@ -35,11 +38,19 @@ export class MemoryEngineTools {
     private readonly access: MemoryEngineAccessService,
     private readonly engines: MemoryEngineStoreService,
     private readonly evolution: MemoryEngineEvolutionService,
+    private readonly historyCuration: HistoryCurationService,
   ) {}
 
   registerAll() {
     const scopeProperty = { type: 'string', enum: Object.values(MemoryStoreScopeType) };
     const definitions = [
+      {
+        name: 'configure_chronicle_runtime',
+        readOnly: false,
+        description: 'Configure the Chronicle Curation model for the captured account and active project/user scope. Does not enable capture or Chronicles and never edits the native agency. Requires a tool-capable model; null removes a disabled binding.',
+        properties: { modelId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } },
+        required: ['modelId'],
+      },
       {
         name: 'memory_engine_read',
         readOnly: true,
@@ -96,9 +107,13 @@ export class MemoryEngineTools {
             taskId: input.__activeTaskId,
             expectedPrincipal: input.__activeMemoryPrincipal,
           };
-          const target = await this.access.resolve(auth, definition.readOnly ? false : 'suggest');
+          const mutation = definition.name === 'configure_chronicle_runtime' ? true : definition.readOnly ? false : 'suggest';
+          const target = await this.access.resolve(auth, mutation);
           let result: unknown;
           switch (definition.name) {
+            case 'configure_chronicle_runtime':
+              result = await this.historyCuration.configureChronicleRuntime({ projectId: target.scope.type === MemoryStoreScopeType.PROJECT ? target.scope.id : undefined, modelId: input.modelId ?? null, expectedPrincipal: input.__activeMemoryPrincipal });
+              break;
             case 'memory_engine_read':
               result = input.draftId ? await this.engines.readDraft(target, input.draftId) : await this.engines.read(target);
               break;
@@ -127,7 +142,7 @@ export class MemoryEngineTools {
               result = await this.evolution.proposeActivation(target, input.draftId!, { title: input.title, rationale: input.rationale, source: 'agent' });
               break;
           }
-          await this.access.resolve(auth, definition.readOnly ? false : 'suggest');
+          await this.access.resolve(auth, mutation);
           return result;
         },
       })),

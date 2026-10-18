@@ -16,7 +16,7 @@ import { mapTaskStatus, type TaskStatus } from '@/client/lilka/features/console/
  *   pending   → queued
  *   running   → running
  *   completed → done
- *   cancelled → skipped
+ *   cancelled → cancelled
  *   failed    → error
  *
  * The action button logic (from RunColumn.tsx ExecutionCard):
@@ -33,7 +33,7 @@ function canCancel(mappedStatus: StatusKind): boolean {
 }
 
 function canRetry(mappedStatus: StatusKind): boolean {
-  return mappedStatus === 'error' || mappedStatus === 'skipped';
+  return mappedStatus === 'error' || mappedStatus === 'skipped' || mappedStatus === 'cancelled';
 }
 
 // ---------------------------------------------------------------------------

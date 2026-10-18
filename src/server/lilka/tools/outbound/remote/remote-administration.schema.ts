@@ -4,6 +4,11 @@ const id = z.string().min(1).max(256);
 const mapping = z.record(z.string(), z.string());
 const branch = (action: string, fields: Record<string, z.ZodType> = {}) => z.object({ action: z.literal(action), ...fields }).strict();
 export const CloudAdminSchema = z.union([
+  branch('listSecrets'),
+  branch('getSecretMaintenanceStatus'),
+  branch('createSecret', { name: z.string().regex(/^[A-Z][A-Z0-9_]{1,127}$/), localSecretRef: id }),
+  branch('rotateSecret', { secretId: id, localSecretRef: id }),
+  branch('revokeSecret', { secretId: id }),
   branch('listDeployments'),
   branch('listRuns'),
   branch('createDeployment', { name: z.string().min(1).max(100) }),

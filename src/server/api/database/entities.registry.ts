@@ -1,4 +1,8 @@
 import { DesktopSignInEntity } from '../auth/domain/entities/desktop-sign-in.entity';
+import { SecretVaultJournalEntity } from '../cloud/domain/entities/secret-vault-journal.entity';
+import { ProjectSecretMetadataEntity } from '../projects/domain/entities/project-secret-metadata.entity';
+import { ProjectSecretAuditEventEntity } from '../projects/domain/entities/project-secret-audit-event.entity';
+import { SecretShareEntity } from '../projects/domain/entities/secret-share.entity';
 import { CloudHarnessCheckpointEntity } from '../../runner/harness/domain/entities/cloud-harness-checkpoint.entity';
 import { CloudHarnessSessionEntity } from '../../runner/harness/domain/entities/cloud-harness-session.entity';
 import { AgencyCatalogEntryEntity } from '../agency-catalog/domain/entities/agency-catalog-entry.entity';
@@ -43,6 +47,10 @@ import { TenantMemberEntity } from '../tenancy/domain/entities/tenant-member.ent
 import { UserEntity } from '../users/domain/entities/user.entity';
 
 export const API_ENTITIES = [
+  SecretVaultJournalEntity,
+  ProjectSecretMetadataEntity,
+  ProjectSecretAuditEventEntity,
+  SecretShareEntity,
   DesktopSignInEntity,
   AgencyCatalogEntryEntity,
   MarketplaceAppearanceIconEntity,

@@ -129,7 +129,7 @@ function resolveStepOverviewStatus(task: TaskLike, stepId: string, record: StepE
   if (completed.has(stepId)) return 'done';
 
   if ((task.status === 'failed' || task.status === 'cancelled') && currentStepId === stepId) {
-    return task.status === 'cancelled' ? 'skipped' : 'error';
+    return task.status === 'cancelled' ? 'cancelled' : 'error';
   }
 
   return 'queued';

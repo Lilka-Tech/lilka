@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
+import { AcpsModule } from '@/server/lilka/acps/acps.module';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
@@ -14,6 +15,8 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import type { LanguageModel } from 'ai';
+import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
@@ -49,7 +52,7 @@ export interface AgencyE2EContext {
   mockAi: MockAiAdapter;
 }
 
-export async function createAgencyE2EServer(options: { databasePath?: string } = {}): Promise<AgencyE2EContext> {
+export async function createAgencyE2EServer(options: { databasePath?: string; nativeModel?: LanguageModel; realAcp?: boolean } = {}): Promise<AgencyE2EContext> {
   const mockAi = new MockAiAdapter();
 
   const builder = Test.createTestingModule({
@@ -74,12 +77,14 @@ export async function createAgencyE2EServer(options: { databasePath?: string } =
       FilesystemModule,
       OAuthConnectionsModule,
       AgencyModule,
+      AcpsModule,
       TasksModule,
     ],
   });
 
-  builder.overrideProvider(AiContract).useValue(mockAi);
-  builder.overrideProvider(AcpStreamAdapter).useFactory({
+  if (options.nativeModel) builder.overrideProvider(AiPort).useValue({ getModelInstanceAsync: async () => options.nativeModel });
+  else builder.overrideProvider(AiContract).useValue(mockAi);
+  if (!options.realAcp) builder.overrideProvider(AcpStreamAdapter).useFactory({
     factory: () => ({
       generateStream: (params: Parameters<AcpStreamAdapter['generateStream']>[0]) =>
         mockAi.generateStream({
@@ -110,6 +115,8 @@ export async function createAgencyE2EServer(options: { databasePath?: string } =
       }
     });
   }
+
+  httpAdapter.get('/__e2e/generation-requests', async () => mockAi.getRequestLog());
 
   // Fixture control endpoints
   httpAdapter.post('/__e2e/fixtures', async (req: any, res: any) => {
@@ -208,7 +215,7 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
   const modelRepo = ds.getRepository('ModelEntity');
   let model = await modelRepo.findOne({ where: { name: 'e2e-model' } });
   if (!model) {
-    model = await modelRepo.save({ name: 'e2e-model', modelId: 'gpt-4o', providerId: provider.id });
+    model = await modelRepo.save({ name: 'e2e-model', provider: { id: provider.id } });
   }
 
   // Create agents

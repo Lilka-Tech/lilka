@@ -10,6 +10,10 @@
  * to check provider/API-key settings instead of the Hook that is at fault.
  */
 const HOOK_CONFIGURATION_ERROR_MARKERS = [
+  'hook_action_failed',
+  'hook_script_failed',
+  'hook_fallback_cycle',
+  'hook_execution_cancelled',
   'hook_agent_not_found',
   'hook_agency_not_found',
   'hook_agent_recursion',

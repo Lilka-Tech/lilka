@@ -1,9 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import * as cron from 'node-cron';
+import { CronExpressionParser } from 'cron-parser';
 import { type CronScheduleConfig, CronScheduleContract } from '../../domain/contracts/cron-schedule.contract';
 
-type ScheduledJob = ReturnType<typeof cron.schedule>;
+type ScheduledJob = { timer: ReturnType<typeof setTimeout>; nextFireAt: string };
+
+/** Missing DST wall times shift forward by the gap; repeated wall times fire once. */
+export function nextCronOccurrence(expression: string, timezone: string | undefined, after = new Date()): Date {
+  const iterator = CronExpressionParser.parse(expression, { currentDate: after, tz: timezone });
+  const fields = iterator.fields;
+  for (let tries = 0; tries < 10000; tries++) {
+    const next = iterator.next();
+    // Preserve node-cron's AND semantics when both calendar day fields are restricted.
+    if (fields.dayOfMonth.isWildcard || fields.dayOfWeek.isWildcard ||
+      (fields.dayOfMonth.values.some((value) => value === next.getDate()) && fields.dayOfWeek.values.some((value) => value === next.getDay()))) return next.toDate();
+    // No time on this local day can match; avoid scanning every second.
+    next.setHours(23); next.setMinutes(59); next.setSeconds(59);
+    iterator.reset(next.toDate());
+  }
+  throw new Error('No matching cron occurrence');
+}
 
 @Injectable()
 export class NodeCronScheduleAdapter extends CronScheduleContract {
@@ -16,6 +33,8 @@ export class NodeCronScheduleAdapter extends CronScheduleContract {
   ) {
     super();
   }
+
+  nextFireAt(subscriberId: string): string | null { return this.jobs.get(subscriberId)?.nextFireAt ?? null; }
 
   schedule(subscriberId: string, config: CronScheduleConfig, onTick: () => void): boolean {
     if (this.jobs.has(subscriberId) || this.oneShots.has(subscriberId)) {
@@ -44,17 +63,29 @@ export class NodeCronScheduleAdapter extends CronScheduleContract {
       return false;
     }
 
-    const options: { scheduled?: boolean; timezone?: string } = { scheduled: false };
-    if (config.timezone) {
-      options.timezone = config.timezone;
+    try {
+      // Compute each instant with the same timezone-aware parser exposed to the UI.
+      // node-cron's walker can skip months around DST boundaries.
+      const arm = () => {
+        const next = nextCronOccurrence(config.cronExpression, config.timezone);
+        const job: ScheduledJob = { nextFireAt: next.toISOString(), timer: undefined as never };
+        const wait = () => {
+          if (this.jobs.get(subscriberId) !== job) return;
+          const remaining = next.getTime() - Date.now();
+          if (remaining > 0) { job.timer = setTimeout(wait, Math.min(remaining, 2_147_483_647)); return; }
+          // Re-arm before dispatch so a callback can pause itself safely.
+          arm();
+          onTick();
+        };
+        job.timer = setTimeout(wait, Math.min(Math.max(next.getTime() - Date.now(), 0), 2_147_483_647));
+        this.jobs.set(subscriberId, job);
+      };
+      arm();
+    } catch {
+      this.logger.error({ subscriberId }, 'Invalid cron schedule or timezone');
+      return false;
     }
 
-    this.logger.info({ subscriberId, expression: config.cronExpression, timezone: config.timezone }, 'Starting cron job');
-    const job = cron.schedule(config.cronExpression, onTick, options);
-
-    job.start();
-    this.jobs.set(subscriberId, job);
-    this.logger.debug({ subscriberId }, 'Cron job started');
     return true;
   }
 
@@ -64,7 +95,7 @@ export class NodeCronScheduleAdapter extends CronScheduleContract {
     this.oneShots.delete(subscriberId);
     const job = this.jobs.get(subscriberId);
     if (job) {
-      job.stop();
+      clearTimeout(job.timer);
       this.jobs.delete(subscriberId);
       this.logger.info({ subscriberId }, 'Cron job stopped');
     }

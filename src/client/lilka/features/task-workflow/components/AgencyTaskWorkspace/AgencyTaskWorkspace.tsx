@@ -257,7 +257,7 @@ function AgencyTaskTicketCard({
 }) {
   const status = mapTaskStatus(task.status);
   const canCancel = status === 'running' || status === 'queued';
-  const canRetry = status === 'error' || status === 'skipped';
+  const canRetry = status === 'error' || status === 'skipped' || status === 'cancelled';
   const currentStatusColor = statusColor(status);
 
   return (

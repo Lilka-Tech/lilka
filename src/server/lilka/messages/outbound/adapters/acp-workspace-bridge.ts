@@ -1,3 +1,4 @@
+import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import Ajv from 'ajv';
@@ -19,7 +20,7 @@ export type AcpWorkspaceMcpConfig = {
   env: Array<{ name: string; value: string }>;
 };
 
-type AcpWorkspaceExecutionContext = { taskId?: string; conversationId?: string; memoryPrincipal?: string | null; generationRunId?: string };
+type AcpWorkspaceExecutionContext = { taskId?: string; conversationId?: string; memoryPrincipal?: string | null; generationRunId?: string; abortSignal?: AbortSignal };
 
 type WorkspaceToolSchema = {
   name: string;
@@ -248,12 +249,16 @@ export class AcpWorkspaceBridge {
       planRevision: 0,
       projectId: this.activeProjectId,
       agentId: this.activeAgentId,
+      conversationId: this.executionContext.conversationId,
+      taskId: this.executionContext.taskId,
       toolName,
     };
+    let errorPhaseEmitted = false;
     try {
-      const result = await this.executeWithHooks(event, args);
+      const result = await this.executeWithHooks(event, args, () => { errorPhaseEmitted = true; });
       return result;
     } catch (error) {
+      if (errorPhaseEmitted) throw error;
       this.hookState.toolErrorCount += 1;
       this.onToolError?.(runId);
       await this.hookSink?.execute(
@@ -285,6 +290,7 @@ export class AcpWorkspaceBridge {
       toolName: string;
     },
     args: Record<string, unknown>,
+    onFailurePhase: () => void,
   ): Promise<unknown> {
     const publicArgs = Object.fromEntries(Object.entries(args).filter(([key]) => !key.startsWith('__')));
     const before = await this.hookSink?.execute(event, {
@@ -301,7 +307,16 @@ export class AcpWorkspaceBridge {
     };
     this.onToolExecute?.(event.toolName, patchedArgs);
     const result = await this.executeTool(event.toolName, patchedArgs);
-    const after = await this.hookSink?.execute({ ...event, phase: 'after' }, { toolOutput: { output: result } });
+    const failureCode = toolExecutionFailureCode(result);
+    if (failureCode) {
+      onFailurePhase();
+      this.hookState.toolErrorCount += 1;
+      this.onToolError?.(event.runId);
+    }
+    const after = await this.hookSink?.execute(
+      { ...event, phase: failureCode ? 'error' : 'after', toolStatus: failureCode ? 'error' : 'success', toolErrorCount: this.hookState.toolErrorCount },
+      { ...this.hookState, toolOutput: { output: result } },
+    );
     return (after?.toolOutput as { output?: unknown } | undefined)?.output ?? result;
   }
 
@@ -330,7 +345,13 @@ export class AcpWorkspaceBridge {
   private async executeTool(name: string, args: Record<string, unknown>): Promise<unknown> {
     const definition = this.resolveToolDefinition(name);
     if (!definition) throw new Error(`Workspace tool "${name}" not found`);
-    const scope = { projectId: this.activeProjectId, agentId: this.activeAgentId };
+    const scope = {
+      projectId: this.activeProjectId,
+      agentId: this.activeAgentId,
+      conversationId: this.executionContext.conversationId,
+      taskId: this.executionContext.taskId,
+      memoryPrincipal: this.executionContext.memoryPrincipal ?? undefined,
+    };
     if (definition.group === WORKSPACE_TOOL_GROUP) return this.dispatcher.execute(name, args, undefined, scope);
     if (definition.execute) return definition.execute(args);
     return this.dispatcher.execute(name, args, undefined, scope);

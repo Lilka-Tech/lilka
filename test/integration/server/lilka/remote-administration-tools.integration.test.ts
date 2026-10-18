@@ -21,6 +21,7 @@ it('executes registered tools through real HTTP transport with trusted binding, 
       const body = request.method === 'GET' ? undefined : await request.json();
       requests.push({
         path: url.pathname,
+        method: request.method,
         input: url.searchParams.get('input'),
         body,
         auth: request.headers.get('authorization'),
@@ -40,6 +41,13 @@ it('executes registered tools through real HTTP transport with trusted binding, 
       if (url.pathname.endsWith('/test')) return Response.json({ canonicalInput: { text: 'SENSITIVE_PREVIEW' } });
       if (url.pathname.endsWith('listProjectSecrets')) return Response.json({ result: { data: [{ id: 'secret-id', name: 'KEY' }] } });
       if (url.pathname.endsWith('createProjectSecret')) return Response.json({ result: { data: { id: 'secret-id' } } });
+      if (url.pathname === '/v1/cloud/secrets/maintenance-status') return Response.json({ counts: { reserved: 2, promoted: 3, retired: 4 }, cleanupFailures: 1, lastCheckedAt: null, vaultRef: 'PRIVATE_REF', value: 'NEVER_RETURN' });
+      if (url.pathname === '/v1/cloud/secrets')
+        return Response.json(
+          request.method === 'GET'
+            ? [{ id: 'cloud-secret', name: 'WORKER_KEY', status: 'active' }]
+            : { id: 'cloud-secret', name: 'WORKER_KEY', value: 'NEVER_RETURN', vaultRef: 'PRIVATE_REF' },
+        );
       if (url.pathname === '/v1/cloud/runs')
         return Response.json([
           { id: 'run', trigger: { projectId: 'remote-project', payload: { key: 'sensitive' } } },
@@ -98,6 +106,25 @@ it('executes registered tools through real HTTP transport with trusted binding, 
       'not owned',
     );
     expect(await execute('webhook_admin', { action: 'preview', id: 'owned', payload: {} })).toEqual({ valid: true, mappedKeys: ['text'] });
+    expect(await execute('cloud_admin', { action: 'getSecretMaintenanceStatus' })).toEqual({ counts: { reserved: 2, promoted: 3, retired: 4 }, cleanupFailures: 1, lastCheckedAt: null });
+    expect(requests.at(-1).tenant).toBe('tenant');
+    expect(requests.at(-1).method).toBe('GET');
+    await expect(execute('cloud_admin', { action: 'getSecretMaintenanceStatus', tenantId: 'forged' })).rejects.toThrow();
+    expect(await execute('cloud_admin', { action: 'listSecrets' })).toEqual([{ id: 'cloud-secret', name: 'WORKER_KEY', status: 'active' }]);
+    expect(await execute('cloud_admin', { action: 'createSecret', name: 'WORKER_KEY', localSecretRef: 'local-ref' })).toEqual({
+      id: 'cloud-secret',
+      name: 'WORKER_KEY',
+    });
+    expect(requests.at(-1).path).toBe('/v1/cloud/secrets');
+    expect(requests.at(-1).body).toEqual({ name: 'WORKER_KEY', value: 'LOCAL_VALUE' });
+    await execute('cloud_admin', { action: 'rotateSecret', secretId: 'cloud-secret', localSecretRef: 'local-ref' });
+    expect(requests.at(-1).path).toBe('/v1/cloud/secrets/cloud-secret/rotate');
+    expect(requests.at(-1).body).toEqual({ value: 'LOCAL_VALUE' });
+    await execute('cloud_admin', { action: 'revokeSecret', secretId: 'cloud-secret' });
+    expect(requests.at(-1).path).toBe('/v1/cloud/secrets/cloud-secret/revoke');
+    await execute('cloud_admin', { action: 'createRevision', id: 'deployment', artifactDigest: 'sha256:fixture', bindings: { WORKER_KEY: 'cloud-secret' } });
+    expect(requests.at(-1).body.bindings).toEqual({ WORKER_KEY: 'cloud-secret' });
+    await expect(execute('cloud_admin', { action: 'createSecret', name: 'WORKER_KEY', value: 'plaintext' })).rejects.toThrow();
     const requestKey = 'x'.repeat(200);
     await execute('cloud_admin', { action: 'createRun', deploymentId: 'deployment', requestKey });
     const firstKey = requests.at(-1).idempotencyKey;
@@ -112,6 +139,7 @@ it('executes registered tools through real HTTP transport with trusted binding, 
     await expect(execute('webhook_admin', { action: 'disable', id: 'foreign' })).rejects.toThrow('active remote project');
     expect(requests.length).toBe(count + 1);
     current = false;
+    await expect(execute('cloud_admin', { action: 'getSecretMaintenanceStatus' })).rejects.toThrow('account changed');
     await expect(execute('cloud_admin', { action: 'listRuns' })).rejects.toThrow('account changed');
     remoteId = '';
     current = true;

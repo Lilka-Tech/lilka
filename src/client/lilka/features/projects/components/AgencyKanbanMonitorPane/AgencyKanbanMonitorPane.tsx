@@ -71,21 +71,13 @@ const graphStyle: CSSProperties = {
 export interface AgencyKanbanMonitorPaneProps {
   agencyId: string;
   projectId: string;
-  archived?: boolean;
   onSelectTask: (taskId: string, card: StepExecutionCardData) => void;
   onTaskCreated?: (task: TaskLike) => void;
   showTaskForm?: boolean;
 }
 
-export function AgencyKanbanMonitorPane({
-  agencyId,
-  projectId,
-  archived = false,
-  onSelectTask,
-  onTaskCreated,
-  showTaskForm = true,
-}: AgencyKanbanMonitorPaneProps) {
-  const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: !archived, archived, projectId });
+export function AgencyKanbanMonitorPane({ agencyId, projectId, onSelectTask, onTaskCreated, showTaskForm = true }: AgencyKanbanMonitorPaneProps) {
+  const kanban = useAgencyKanban(agencyId, { subscribeToVisibleTasks: true, projectId });
   const { columns, steps, isLoading, agencyName, entryStepId } = kanban;
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -105,11 +97,11 @@ export function AgencyKanbanMonitorPane({
   useEffect(() => {
     const onNewTask = () => {
       if (resolveWorkSurfaceFromFocus() !== 'agency') return;
-      if (!archived && showTaskForm) setTaskFormOpen(true);
+      if (showTaskForm) setTaskFormOpen(true);
     };
     window.addEventListener(WORK_NEW_AGENCY_TASK_EVENT, onNewTask);
     return () => window.removeEventListener(WORK_NEW_AGENCY_TASK_EVENT, onNewTask);
-  }, [archived, showTaskForm]);
+  }, [showTaskForm]);
 
   const handleSelectTask = useCallback(
     (card: StepExecutionCardData) => {
@@ -164,7 +156,7 @@ export function AgencyKanbanMonitorPane({
         ) : null}
       </div>
 
-      {!archived && showTaskForm && (
+      {showTaskForm && (
         <>
           <Button
             variant="primary"

@@ -1,3 +1,5 @@
+import { SystemPermissionSnapshotSchema } from '@/server/shared/schemas/system-permission-status';
+import { readObservedSystemPermissions } from '@/server/lilka/tools/outbound/tools/system/computer-use/permissions/system-permission-observer';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
@@ -22,6 +24,9 @@ export class AppPermissionRouter {
     private readonly logger: PinoLogger,
     private readonly permissions: AppPermissionPolicy,
   ) {}
+
+  @Query({ output: SystemPermissionSnapshotSchema })
+  async systemPermissions() { return readObservedSystemPermissions(); }
 
   @Query({ output: AppPermissionListResponseSchema })
   async listAppPermissions() {

@@ -24,14 +24,39 @@ export function sanitizeSheetName(name: string): string {
   return cleaned || 'Sheet';
 }
 
-export function buildWorkbookBytes(sheets: EditableSheet[], bookType: Xlsx.BookType): Uint8Array {
-  const wb = Xlsx.utils.book_new();
+export function buildWorkbookBytes(sheets: EditableSheet[], bookType: Xlsx.BookType, original?: ArrayBuffer): Uint8Array {
+  const wb = original ? Xlsx.read(original, { type: 'array', cellStyles: true, cellNF: true }) : Xlsx.utils.book_new();
+  const baseline = original ? parseWorkbook(original) : [];
   for (const sheet of sheets) {
-    const ws = Xlsx.utils.aoa_to_sheet(sheet.rows.length > 0 ? sheet.rows : [[]]);
-    Xlsx.utils.book_append_sheet(wb, ws, sanitizeSheetName(sheet.name));
+    const existing = wb.Sheets[sheet.name];
+    if (!existing) {
+      Xlsx.utils.book_append_sheet(wb, Xlsx.utils.aoa_to_sheet(sheet.rows.length > 0 ? sheet.rows : [[]]), sanitizeSheetName(sheet.name));
+      continue;
+    }
+    const before = baseline.find((item) => item.name === sheet.name)?.rows ?? [];
+    let range = existing['!ref'] ? Xlsx.utils.decode_range(existing['!ref']) : null;
+    sheet.rows.forEach((row, r) => row.forEach((value, c) => {
+      if (formatCell(before[r]?.[c] ?? '') === formatCell(value)) return;
+      const address = Xlsx.utils.encode_cell({ r, c });
+      const prior = existing[address];
+      const next = { ...prior };
+      delete next.f;
+      delete next.F;
+      delete next.w;
+      delete next.h;
+      delete next.r;
+      // Text inputs should retain a numeric cell's type when the new text is numeric.
+      const numeric = typeof value === 'string' && value.trim() !== '' && prior?.t === 'n' && Number.isFinite(Number(value));
+      const typed = numeric ? Number(value) : value;
+      next.t = typed === null ? 'z' : typeof typed === 'number' ? 'n' : typeof typed === 'boolean' ? 'b' : 's';
+      next.v = typed ?? undefined;
+      existing[address] = next;
+      range = range ? { s: { r: Math.min(range.s.r, r), c: Math.min(range.s.c, c) }, e: { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) } } : { s: { r, c }, e: { r, c } };
+    }));
+    if (range) existing['!ref'] = Xlsx.utils.encode_range(range);
   }
-  // SheetJS `type: 'array'` returns an ArrayBuffer (or byte array); normalize to Uint8Array.
-  const output = Xlsx.write(wb, { type: 'array', bookType }) as ArrayBuffer | Uint8Array | number[];
+  // SheetJS preserves the parsed structure, but cannot guarantee fidelity of every Excel feature.
+  const output = Xlsx.write(wb, { type: 'array', bookType, cellStyles: true }) as ArrayBuffer | Uint8Array | number[];
   return output instanceof Uint8Array ? output : new Uint8Array(output as ArrayBufferLike);
 }
 

@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { FireAgencyTaskCompleteTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-agency-task-complete-trigger.use-case';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
@@ -19,6 +19,7 @@ export class UpdateTaskUseCase {
   ) {}
 
   async execute(data: UpdateTaskInput): Promise<TaskEntity | null> {
+    if (Object.hasOwn(data, 'archivedAt')) throw new BadRequestException('Task archiving is no longer supported.');
     this.logger.debug(`input=${JSON.stringify({ id: data.id })}`);
     try {
       const task = await this.taskRepository.update(data);

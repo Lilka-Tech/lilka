@@ -568,30 +568,10 @@ export function ChatPage({
     return map;
   }, [agencies, agents]);
 
-  // --- Category filtering ---
-  const categoryCounts = useMemo(() => {
-    const active = typedAllConversations.filter((conversation) => !conversation.archived);
-    const archived = typedAllConversations.filter((conversation) => conversation.archived);
-    return {
-      all: active.length,
-      archived: archived.length,
-      'by-agent': active.length,
-    } as Record<ChatCategory, number>;
-  }, [typedAllConversations]);
-
-  const filteredConversations = useMemo(() => {
-    switch (chatCategory) {
-      case 'archived':
-        return typedAllConversations.filter((conversation) => conversation.archived);
-      case 'by-agent':
-        return typedAllConversations.filter((conversation) => !conversation.archived); // Sidebar groups by agent
-      default:
-        return typedAllConversations.filter((conversation) => !conversation.archived);
-    }
-  }, [chatCategory, typedAllConversations]);
-
-  // Auto-selection and fallback should not reopen a conversation the user archived.
-  const conversations = useMemo(() => typedAllConversations.filter((conversation) => !conversation.archived), [typedAllConversations]);
+  // Legacy archived rows remain visible in the normal index; no data migration is needed.
+  const categoryCounts = useMemo(() => ({ all: typedAllConversations.length, 'by-agent': typedAllConversations.length }), [typedAllConversations]);
+  const filteredConversations = typedAllConversations;
+  const conversations = typedAllConversations;
   const conversationIds = useMemo(() => conversations.map((conversation) => conversation.id), [conversations]);
   const [generatingConversationIds, setGeneratingConversationIds] = useState<Set<string>>(new Set());
 
@@ -907,7 +887,7 @@ export function ChatPage({
 
   // Row actions always target the selected row. Inactive exports wait for its pane to load.
   const handleSidebarConversationAction = useCallback(
-    (conversationId: string, action: 'share' | 'rename' | 'delete' | 'archive' | 'unarchive' | ChatAction) => {
+    (conversationId: string, action: 'share' | 'rename' | 'delete' | ChatAction) => {
       if (action === 'manage-agent') {
         const target = typedAllConversations.find((conversation) => conversation.id === conversationId);
         if (target?.targetId) handleManageAgent(target.targetId);
@@ -936,19 +916,6 @@ export function ChatPage({
         setRenameTarget({ id: conversationId, title: target?.title ?? '' });
         return;
       }
-      if (action === 'archive' || action === 'unarchive') {
-        update.mutate(
-          { id: conversationId, archived: action === 'archive' },
-          {
-            onSuccess: () => {
-              if (action === 'archive' && activeConversationId === conversationId) setActiveConversationId(null);
-              showInfo(action === 'archive' ? uiText('chat.conversation.archived.d67db6') : uiText('chat.conversation.unarchived.3dcaba'));
-            },
-            onError: (err) => showError(err.message ?? uiText('chat.could.not.update.the.conversation.08171f')),
-          },
-        );
-        return;
-      }
       const target = typedAllConversations.find((conversation) => conversation.id === conversationId);
       const title = target?.title?.trim() || conversationId;
       if (!window.confirm(uiText('chat.delete.conversation.its.history.will.be.permanently.deleted.957ffb', { value0: title }))) return;
@@ -970,7 +937,6 @@ export function ChatPage({
       setActiveConversationId,
       showError,
       showInfo,
-      update.mutate,
       handleManageAgent,
       handleSelectConversation,
     ],
@@ -1025,7 +991,6 @@ export function ChatPage({
     // One prop set drives both lateralities: the left `ChatSidebar` shell and
     // the shell-less `ChatConversationList` docked in the right side panel.
     const listProps = {
-      archived: chatCategory === 'archived',
       isLoadingInitial: isLoadingSidebarConversations && filteredConversations.length === 0,
       conversations: filteredConversations as unknown as ConversationListItemResponse[],
       generatingConversationIds,
@@ -1051,10 +1016,9 @@ export function ChatPage({
       targetIdentity,
       groupByAgent: chatCategory === 'by-agent',
       header: sidebarHeader,
-      renderThreadChildren:
-        projectScope && chatCategory !== 'archived'
-          ? (conversationId: string) => <ThreadAccessPanel conversationId={conversationId} onSelectParent={() => handleSelectConversation(conversationId)} />
-          : undefined,
+      renderThreadChildren: projectScope
+        ? (conversationId: string) => <ThreadAccessPanel conversationId={conversationId} onSelectParent={() => handleSelectConversation(conversationId)} />
+        : undefined,
     };
     if (conversationListPlacement === 'right' || conversationListPlacement === 'external') {
       // Shell-less body rendered inside the resizable right side panel. The
@@ -1647,6 +1611,7 @@ export function ActiveChatPane({
     respondToAcpUserPrompt,
   } = useConversationStream({
     conversationId: conversation.id,
+    projectId: projectScope?.projectId,
     agentId: conversation.kind === ConversationKind.AGENT ? selectedAssistant?.id : conversationTargetId,
     warmSessionId: acpWarm.warmSessionId,
     taskId,

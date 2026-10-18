@@ -13,10 +13,7 @@ import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
 import { SIDEBAR_RAIL_MIN_WIDTH, useSidebarRail, WORK_SIDEBAR_MAX_WIDTH } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
-export type ConversationRowAction =
-  | Extract<ChatAction, 'share' | 'rename' | 'delete' | 'manage-agent' | 'inspect' | 'export-json' | 'export-md'>
-  | 'archive'
-  | 'unarchive';
+export type ConversationRowAction = Extract<ChatAction, 'share' | 'rename' | 'delete' | 'manage-agent' | 'inspect' | 'export-json' | 'export-md'>;
 
 export interface ActiveConversationMenuOptions {
   canManageAgent?: boolean;
@@ -40,7 +37,6 @@ export interface ChatSidebarProps {
   groupByAgent?: boolean;
   header?: ReactNode;
   renderThreadChildren?: (conversationId: string) => ReactNode;
-  archived?: boolean;
   /** First fetch with no cached rows — show skeleton instead of an empty list or staggered pop-in. */
   isLoadingInitial?: boolean;
 }
@@ -240,10 +236,6 @@ export function rowActionItems(
   activeConversationMenu?: ActiveConversationMenuOptions,
 ): ActionMenuItem<ConversationRowAction>[] {
   const lifecycleItems: ActionMenuItem<ConversationRowAction>[] = [
-    {
-      action: conversation.archived ? 'unarchive' : 'archive',
-      label: conversation.archived ? uiText('chat.unarchive.conversation.5cc570') : uiText('chat.archive.conversation.40bf97'),
-    },
     { action: 'share', label: uiText('chat.share.conversation.ae8bd1') },
     { action: 'rename', label: uiText('chat.rename.conversation.4fd6e2') },
     {
@@ -424,7 +416,6 @@ export function ChatConversationList({
   groupByAgent = false,
   header,
   renderThreadChildren,
-  archived = false,
   isLoadingInitial = false,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
@@ -491,11 +482,7 @@ export function ChatConversationList({
             density="inline"
             role="status"
             title={
-              query
-                ? uiText('chat.no.conversations.match.your.search.ca4fd5')
-                : archived
-                  ? uiText('chat.no.archived.conversations.archived.conversations.appear.here.for.reference.84921d')
-                  : uiText('chat.no.conversations.yet.start.a.conversation.with.an.agent.3bb60d')
+              query ? uiText('chat.no.conversations.match.your.search.ca4fd5') : uiText('chat.no.conversations.yet.start.a.conversation.with.an.agent.3bb60d')
             }
           />
         )}
@@ -532,7 +519,7 @@ export function ChatConversationList({
           </div>
         )}
 
-        {onNewConversation && !archived && (
+        {onNewConversation && (
           <NewConversationButton
             onCurrent={onNewConversation}
             onWorktree={onNewConversationInWorktree}

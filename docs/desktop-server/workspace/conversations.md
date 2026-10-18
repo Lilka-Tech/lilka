@@ -2,14 +2,14 @@
 
 ## 1. Propósito
 
-Persiste **threads de chat** — conversas vinculadas a projeto e agente/alvo, com metadados de título, arquivamento e checkpoints de contexto.
+Persiste **threads de chat** — conversas vinculadas a projeto e agente/alvo, com metadados de título e checkpoints de contexto.
 
 ## 2. Entidades principais
 
 **`ConversationEntity`** (`conversations/domain/entities/conversation.entity.ts`):
 
 - `id`, `projectId`, `title`, `targetId` (agentId)
-- Timestamps, flags de arquivamento
+- Timestamps. A coluna `archived` permanece apenas para compatibilidade de leitura/importação do histórico; arquivar/restaurar chats não é mais uma operação suportada. Registros legados aparecem na listagem normal.
 - Relação com `MessageEntity` e generation runs
 
 ## 3. Procedures tRPC

@@ -19,7 +19,7 @@ export class RemoteAdministrationTools {
         group: 'cloud' as const,
         schema: CloudAdminSchema,
         description:
-          'Administer remote cloud deployments, revisions and runs using the authenticated platform session. Execution requires Plus or Pro; server roles and quotas apply. The remote project comes from the active local project binding. Supply a stable requestKey when creating a run; retry the same key after uncertain delivery. Deployment metadata is tenant-scoped. No token, tenant, user or remote project override is accepted.',
+          'Cloud worker secrets use the tenant cloud vault, distinct from managed project secrets. getSecretMaintenanceStatus returns tenant-scoped candidate counts, cleanup failure count and last check time only; listSecrets returns metadata; createSecret/rotateSecret resolve localSecretRef from the current principal/project vault and never return plaintext. Revision bindings map logical names to cloud secret metadata IDs. Writes require server role/scopes and Pro. Administer remote cloud deployments, revisions and runs using the authenticated platform session. Execution requires Plus or Pro; server roles and quotas apply. The remote project comes from the active local project binding. Supply a stable requestKey when creating a run; retry the same key after uncertain delivery. Deployment metadata is tenant-scoped. No token, tenant, user or remote project override is accepted.',
       },
       {
         name: 'webhook_admin',

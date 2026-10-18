@@ -14,6 +14,8 @@ let validationDiagnostics: Array<{ path: string; code: string }> = [];
 
 mock.module('@/client/lilka/service', () => ({
   trpc: {
+    useUtils: () => ({ projectRouter: { invalidate: async () => undefined } }),
+    projectRouter: { cloneLocalProjectSnapshot: { useMutation: () => ({ isPending: false, mutateAsync: async () => ({ id: "owned-copy" }) }) } },
     agentRouter: {
       queryAgents: {
         useQuery: () => ({
@@ -634,4 +636,15 @@ it('roundtrips saved disabled guarded actions and every stored failure policy wi
     expect(result.order).toBe(42);
     expect(result.actions[0]).toEqual({ config: { ...config, inputTemplate: 'Changed prompt' }, failurePolicy });
   }
+});
+
+it('offers owned copy for legacy local hooks and links to the copied hooks', async () => {
+  queryError = new Error('HOOK_OWNER_LEGACY_UNVERIFIED');
+  const view = await render(hookOwner('project', 'legacy-id'), [], false);
+  try {
+    const button = view.container.querySelector<HTMLButtonElement>('[data-project-clone]')!;
+    expect(button).toBeDefined();
+    await act(async () => button.click());
+    expect(view.container.querySelector('a')?.getAttribute('href')).toBe('#/projects/owned-copy/harness/settings/hooks');
+  } finally { queryError = null; await act(async () => view.root.unmount()); view.browser.happyDOM.abort(); }
 });

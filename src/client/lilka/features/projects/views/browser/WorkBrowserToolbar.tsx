@@ -64,6 +64,19 @@ export function WorkBrowserToolbar({
   onUrlValueChange: (value: string) => void;
   onNavigate: (url: string) => 'invalid' | 'ok' | 'empty';
 }) {
+  const [webMcpStatus, setWebMcpStatus] = useState<{
+    enabled: boolean;
+    requested: boolean;
+    environmentOverride: boolean;
+    restartRequired: boolean;
+  } | null>(null);
+  const [webMcpSettingsOpen, setWebMcpSettingsOpen] = useState(false);
+  useEffect(() => {
+    void window.electronAPI
+      ?.getWorkBrowserWebMcpStatus?.()
+      .then(setWebMcpStatus)
+      .catch(() => undefined);
+  }, []);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const listId = useId();
   const [urlInvalid, setUrlInvalid] = useState(false);
@@ -128,6 +141,7 @@ export function WorkBrowserToolbar({
     <div
       ref={wrapRef}
       style={{
+        position: 'relative',
         display: 'flex',
         alignItems: 'center',
         gap: 6,
@@ -142,6 +156,61 @@ export function WorkBrowserToolbar({
         boxShadow: 'inset 0 1px 0 color-mix(in srgb, var(--lk-fg) 4%, transparent)',
       }}
     >
+      {webMcpStatus && (
+        <button
+          type="button"
+          style={compactIconButtonStyle}
+          aria-label={uiText('browser.webmcp.name')}
+          aria-expanded={webMcpSettingsOpen}
+          onClick={() => setWebMcpSettingsOpen((open) => !open)}
+        >
+          M
+        </button>
+      )}
+      {webMcpSettingsOpen && webMcpStatus && (
+        <div
+          role="dialog"
+          aria-label={uiText('browser.webmcp.name')}
+          style={{
+            position: 'absolute',
+            top: 32,
+            right: 0,
+            zIndex: 30,
+            width: 300,
+            padding: 12,
+            background: 'var(--lk-panel-solid, var(--lk-panel))',
+            border: '1px solid var(--lk-border)',
+            borderRadius: 8,
+          }}
+        >
+          <label style={{ display: 'flex', gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={webMcpStatus.requested}
+              disabled={webMcpStatus.environmentOverride}
+              onChange={(event) => {
+                void window.electronAPI?.setWorkBrowserWebMcpEnabled?.(event.target.checked).then(setWebMcpStatus);
+              }}
+            />
+            {uiText('browser.webmcp.enableExperimental')}
+          </label>
+          <p role="status">
+            {uiText(
+              webMcpStatus.environmentOverride
+                ? 'browser.webmcp.environmentOverride'
+                : webMcpStatus.restartRequired
+                  ? 'browser.webmcp.restartRequired'
+                  : webMcpStatus.enabled
+                    ? 'browser.webmcp.enabled'
+                    : 'browser.webmcp.disabled',
+            )}
+          </p>
+          <p>{uiText('browser.webmcp.runtimeSupport')}</p>
+          <button type="button" onClick={() => setWebMcpSettingsOpen(false)}>
+            {uiText('browser.webmcp.close')}
+          </button>
+        </div>
+      )}
       <button
         type="button"
         aria-pressed={favoritesOpen}

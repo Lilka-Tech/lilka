@@ -14,6 +14,7 @@ const create = async (
   effect: (args: Record<string, unknown>) => Promise<unknown> = async () => 'ok',
   authorize?: () => Promise<void>,
   onStart?: (runId?: string) => void,
+  hookSink?: any,
 ) => {
   const definition = { name: 'status', group: 'workspace', description: 'Service status', parametersSchema: schema };
   const registry = { get: () => definition, values: () => [{ ...definition, execute: effect }] } as any;
@@ -31,6 +32,7 @@ const create = async (
     authorize,
     'agent-1',
     'run-1',
+    hookSink,
   );
   bridges.push(bridge);
   const config = await bridge.open();
@@ -154,5 +156,26 @@ describe('ACP workspace direct tools', () => {
     expect(result.status).toBe(400);
     expect(result.body.error).toContain('Permission revoked');
     expect(effects).toBe(0);
+  });
+});
+
+describe('ACP effective tool outcome', () => {
+  it('preserves an explicit execution failure and emits the error hook once', async () => {
+    const phases: string[] = [];
+    const fixture = await create(undefined, async () => ({ success: false, code: 'SCRIPT_EXIT_FAILED', error: 'exit 7' }), undefined, undefined, {
+      execute: async (event: any, state: any) => { phases.push(event.phase); return state; },
+    });
+    const response = await fixture.call('status', {});
+    expect(response.status).toBe(200);
+    expect(response.body.result).toEqual({ success: false, code: 'SCRIPT_EXIT_FAILED', error: 'exit 7' });
+    expect(phases).toEqual(['before', 'error']);
+  });
+  it('preserves successful data and does not classify a domain negative as failure', async () => {
+    const phases: string[] = [];
+    const fixture = await create(undefined, async () => ({ success: false, found: false }), undefined, undefined, {
+      execute: async (event: any, state: any) => { phases.push(event.phase); return state; },
+    });
+    expect((await fixture.call('status', {})).body.result).toEqual({ success: false, found: false });
+    expect(phases).toEqual(['before', 'after']);
   });
 });

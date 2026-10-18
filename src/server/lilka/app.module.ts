@@ -19,7 +19,6 @@ import { AgentsModule } from './agents/agents.module';
 import { AppearanceBackgroundsModule } from './appearance-backgrounds/appearance-backgrounds.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
-import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
 import { LilkaDeferredBootstrapLauncher } from './bootstrap/lilka-deferred-bootstrap.launcher';
 import { PostListenBootstrapRunner } from './bootstrap/post-listen-bootstrap.runner';
@@ -152,7 +151,6 @@ const DomainModules = [
   DapModule,
   ExecutionTracesModule,
   ConnectorsModule,
-  AppleIntelligenceModule,
   FreeSetupModule,
   WorktreesModule,
 ];

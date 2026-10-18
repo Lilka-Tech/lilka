@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { DataSource } from 'typeorm';
+import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
@@ -238,6 +239,17 @@ describe('Native plugin Hook projections', () => {
       expect(binding.id).toBe(duplicate.id);
       expect(binding.permissionId).toBe(duplicate.permissionId);
       expect(binding.active).toBe(true);
+      const repository = app.get(AgentRepository) as AgentRepository;
+      await repository.updateAgent(agent.projectionId! as never, { toolCallPermissions: [] });
+      const db = app.get(DataSource) as DataSource;
+      expect(await db.getRepository(ToolCallPermissionEntity).findOne({ where: { id: binding.permissionId as never } })).not.toBeNull();
+      expect((await plugins.bind(mcp.id!, agent.projectionId!)).permissionId).toBe(binding.permissionId);
+      await db.getRepository(ToolCallPermissionEntity).delete(binding.permissionId!);
+      const repaired = await plugins.bind(mcp.id!, agent.projectionId!);
+      expect(repaired.id).toBe(binding.id);
+      expect(repaired.permissionId).not.toBe(binding.permissionId);
+      expect(await db.getRepository(ToolCallPermissionEntity).count({ where: { agentId: agent.projectionId as never, mcpId: mcp.projectionId as never } })).toBe(1);
+
       await plugins.deleteSecret(imported.id, 'QA_API_KEY');
       const bindings = await plugins.listAgentBindings(agent.projectionId!);
       expect(bindings.every((row) => !row.active && row.permissionId === null)).toBe(true);

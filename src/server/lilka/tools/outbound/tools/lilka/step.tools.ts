@@ -407,11 +407,11 @@ export class StepTools {
             // Parent/reference validation in the native use case handles graph membership.
           }
           if (definition.name === 'update_step') {
-            const { __activeProjectId, __activeAgentId, __activeConversationId, __activeTaskId, ...publicInput } = input;
+            const { __activeProjectId, __activeAgentId, __activeConversationId, __activeTaskId, __activeMemoryPrincipal, ...publicInput } = input;
             UpdateStepSchema.parse(publicInput);
           }
           if (definition.name === 'create_step') {
-            const { __activeProjectId, __activeAgentId, __activeConversationId, __activeTaskId, ...publicInput } = input;
+            const { __activeProjectId, __activeAgentId, __activeConversationId, __activeTaskId, __activeMemoryPrincipal, ...publicInput } = input;
             CreateStepSchema.parse(publicInput);
           }
           return definition.execute?.(input, abortSignal, scope);

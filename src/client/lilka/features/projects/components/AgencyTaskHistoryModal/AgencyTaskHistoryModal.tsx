@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { createPortal } from 'react-dom';
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
@@ -18,8 +18,6 @@ export interface AgencyTaskHistoryModalProps {
   onClose: () => void;
   /** When true, renders inside the parent section instead of a viewport overlay. */
   inline?: boolean;
-  /** Archived agency board: primary action becomes unarchive. */
-  archivedView?: boolean;
 }
 
 const overlayStyle: CSSProperties = {
@@ -87,25 +85,13 @@ const bodyStyle: CSSProperties = {
   flexDirection: 'column',
 };
 
-export function AgencyTaskHistoryModal({
-  isOpen,
-  agencyId,
-  agencyName,
-  taskId,
-  taskLabel,
-  projectId,
-  onClose,
-  inline = false,
-  archivedView = false,
-}: AgencyTaskHistoryModalProps) {
+export function AgencyTaskHistoryModal({ isOpen, agencyId, agencyName, taskId, taskLabel, projectId, onClose, inline = false }: AgencyTaskHistoryModalProps) {
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [archiveError, setArchiveError] = useState<string | null>(null);
   const utils = trpc.useUtils();
   const deleteTask = trpc.taskRouter.deleteTask.useMutation({
     onSuccess: async () => {
@@ -114,14 +100,6 @@ export function AgencyTaskHistoryModal({
       onClose();
     },
     onError: (error) => setDeleteError(error.message || uiText('projects.could.not.delete.the.task.7d359f')),
-  });
-  const archiveTask = trpc.taskRouter.updateTask.useMutation({
-    onSuccess: async () => {
-      await utils.taskRouter.queryTasksByAgency.invalidate({ agencyId });
-      setArchiveConfirmOpen(false);
-      onClose();
-    },
-    onError: (error) => setArchiveError(error.message || uiText('projects.could.not.archive.the.task.65101e')),
   });
 
   useEffect(() => {
@@ -139,7 +117,7 @@ export function AgencyTaskHistoryModal({
     if (!isOpen) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !deleteConfirmOpen && !archiveConfirmOpen) {
+      if (event.key === 'Escape' && !deleteConfirmOpen) {
         event.preventDefault();
         onClose();
       }
@@ -147,7 +125,7 @@ export function AgencyTaskHistoryModal({
 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [archiveConfirmOpen, deleteConfirmOpen, isOpen, onClose]);
+  }, [deleteConfirmOpen, isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -171,23 +149,6 @@ export function AgencyTaskHistoryModal({
           variant="ghost"
           size="sm"
           iconOnly
-          aria-label={archivedView ? uiText('components.unarchive.task.2a1804') : uiText('components.archive.task.753e03')}
-          disabled={archiveTask.isPending}
-          onClick={() => {
-            setArchiveError(null);
-            if (archivedView) {
-              archiveTask.mutate({ id: taskId, archivedAt: null });
-              return;
-            }
-            setArchiveConfirmOpen(true);
-          }}
-        >
-          <Icon name="Archive" size="sm" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
           aria-label={uiText('projects.delete.task.cffdf6')}
           disabled={deleteTask.isPending}
           onClick={() => {
@@ -205,22 +166,6 @@ export function AgencyTaskHistoryModal({
       <div style={bodyStyle}>
         <AgencyConversationExecutionPanel agencyId={agencyId} agencyName={agencyName} linkedTaskId={taskId} projectId={projectId} hideKanbanLink hideHeader />
       </div>
-      <ConfirmDialog
-        isOpen={archiveConfirmOpen}
-        title={uiText('projects.archive.this.task.caa40e')}
-        message={uiText('projects.archive.the.task.will.leave.the.active.board.ef6bd4', {
-          value0: taskLabel?.trim() || taskId,
-          value1: agencyName ? uiText('projects.from.3fcc33', { value0: agencyName }) : '',
-        })}
-        confirmLabel={uiText('components.archive.task.753e03')}
-        isPending={archiveTask.isPending}
-        errorMessage={archiveError}
-        onConfirm={() => archiveTask.mutate({ id: taskId, archivedAt: new Date() })}
-        onCancel={() => {
-          setArchiveConfirmOpen(false);
-          setArchiveError(null);
-        }}
-      />
       <ConfirmDialog
         isOpen={deleteConfirmOpen}
         title={uiText('projects.delete.this.task.53b02a')}

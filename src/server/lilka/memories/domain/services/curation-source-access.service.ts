@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import type { ChronicleEntry } from '../chronicle-content';
 import { ChronicleEntity } from '../entities/chronicle.entity';
@@ -50,7 +51,8 @@ export class CurationSourceAccessService {
   async authorize(taskId?: string | null) {
     if (!taskId) throw new Error('Curation requires an active task');
     const task = await this.db.getRepository(TaskEntity).findOneBy({ id: taskId });
-    const authority = CurationAuthoritySchema.parse(task?.triggerExecution?.curation);
+    if (!task || task.status !== 'running') throw new Error('Curation requires an active running task');
+    const authority = CurationAuthoritySchema.parse(task.triggerExecution?.curation);
     if (authority.reassessment) throw new Error('Record reassessment execution is not ready');
     if (authority.principalId !== (await this.history.principal())) throw new Error('Curation account changed');
     const setting = await this.history.setting(authority.target.type === 'project' ? authority.target.id : undefined);
@@ -218,16 +220,20 @@ export class CurationSourceAccessService {
     taskId: string | undefined | null,
     input: { localDate: string; summary: string; sourceIds: string[]; baseRevision?: number; entries?: ChronicleEntry[] },
   ) {
-    const { task, authority, batch } = await this.authorize(taskId);
-    await this.assertEvidence(taskId, input.sourceIds);
-    return this.publication.publish({
-      ...input,
-      batchId: batch.id,
-      leaseToken: batch.leaseToken!,
-      principalId: authority.principalId,
-      taskId: task.id,
-      agencyVersion: task.agencyVersionId ?? 'seed-v1',
-      promptVersion: curationPromptVersion(task.input),
+    // Share the cancellation writer queue: cancellation ordered before this
+    // operation must revoke publication, including while evidence is resolved.
+    return serializeDataSourceWrite(this.db, async () => {
+      const { task, authority, batch } = await this.authorize(taskId);
+      await this.assertEvidence(taskId, input.sourceIds);
+      return this.publication.publish({
+        ...input,
+        batchId: batch.id,
+        leaseToken: batch.leaseToken!,
+        principalId: authority.principalId,
+        taskId: task.id,
+        agencyVersion: task.agencyVersionId ?? 'seed-v1',
+        promptVersion: curationPromptVersion(task.input),
+      });
     });
   }
 

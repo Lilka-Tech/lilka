@@ -39,6 +39,7 @@ import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/boo
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
+import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
@@ -63,7 +64,7 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
   const builder = Test.createTestingModule({
     imports: [
       TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
-      TRPCModule.forRoot({}),
+      TRPCModule.forRoot({ context: DesktopTrpcContext }),
       GlobalModule,
       DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),

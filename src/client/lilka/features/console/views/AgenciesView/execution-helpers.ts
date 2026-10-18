@@ -90,7 +90,7 @@ export function mapTaskStatus(status: TaskStatus): StatusKind {
   if (status === 'pending') return 'queued';
   if (status === 'running') return 'running';
   if (status === 'completed') return 'done';
-  if (status === 'cancelled') return 'skipped';
+  if (status === 'cancelled') return 'cancelled';
   return 'error';
 }
 
@@ -328,7 +328,7 @@ export function buildCardForStep(
   const currentStepId = allSteps ? pickTaskColumnStepId(task, allSteps) : (task.stepId ?? task.startStepId ?? null);
   const isCurrentStep = currentStepId === step.id;
   if (!record && (task.status === 'failed' || task.status === 'cancelled') && isCurrentStep) {
-    status = task.status === 'cancelled' ? 'skipped' : 'error';
+    status = task.status === 'cancelled' ? 'cancelled' : 'error';
   }
   if (record?.status === 'completed' && isTaskLiveStatus(task.status)) {
     const hasLaterActivity = (task.stepExecutions ?? []).some((item) => {

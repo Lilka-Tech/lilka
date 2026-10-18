@@ -1,7 +1,7 @@
 import { Chip, Dot } from '@/client/lilka/components/atoms';
 import { t as uiText } from '@/client/lilka/i18n';
 
-export type StatusKind = 'done' | 'running' | 'queued' | 'error' | 'skipped';
+export type StatusKind = 'done' | 'running' | 'queued' | 'error' | 'skipped' | 'cancelled';
 
 export interface StatusChipProps {
   status: StatusKind;
@@ -19,6 +19,7 @@ const STATUS_MAP: Record<StatusKind, StatusMeta> = {
   running: { chip: 'lk-run', dot: 'lk-run', label: uiText('components.running.bb3647'), ariaLabel: uiText('components.status.running.ace231') },
   queued: { chip: '', dot: 'lk-idle', label: uiText('components.waiting.74ed7e'), ariaLabel: uiText('components.status.waiting.to.start.39eb3c') },
   error: { chip: 'lk-err', dot: 'lk-err', label: uiText('components.failed.b7f7d6'), ariaLabel: uiText('components.status.failed.a04ba3') },
+  cancelled: { chip: '', dot: 'lk-idle', label: uiText('components.cancelled.519684'), ariaLabel: uiText('components.cancelled.519684') },
   skipped: { chip: '', dot: 'lk-idle', label: uiText('components.skipped.d7609b'), ariaLabel: uiText('components.status.ignored.d72c94') },
 };
 

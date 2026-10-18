@@ -108,7 +108,7 @@ describe('ProjectSecretRouter gating and authorization', () => {
     const result = await ProjectSecretRouter.prototype.createProjectSecret.call(self, CTX, { projectId: 'p1', name: 'API_KEY', value: 'v' });
 
     expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:write', 'tenant-1');
-    expect(service.create).toHaveBeenCalledWith('p1', 'user-1', 'API_KEY', 'v');
+    expect(service.create).toHaveBeenCalledWith('p1', 'user-1', 'API_KEY', 'v', 'tenant-1');
     expect(result).toEqual({ id: 'new-secret' });
   });
 
@@ -178,7 +178,7 @@ describe('ProjectSecretRouter user-scoped procedures', () => {
     const result = await ProjectSecretRouter.prototype.createUserSecret.call(self, CTX, { name: 'OPENAI_KEY', value: 'sk-x' });
 
     expect(self.entitlements.require).toHaveBeenCalledWith('tenant-1', 'project_secrets');
-    expect(service.createScoped).toHaveBeenCalledWith({ scope: 'user', ownerId: 'user-1' }, 'user-1', 'OPENAI_KEY', 'sk-x');
+    expect(service.createScoped).toHaveBeenCalledWith({ scope: 'user', ownerId: 'user-1' }, 'user-1', 'OPENAI_KEY', 'sk-x', 'tenant-1');
     expect(result).toEqual({ id: 'us-1' });
   });
 
@@ -243,7 +243,7 @@ describe('ProjectSecretRouter user_project procedures', () => {
 
     expect(self.entitlements.require).toHaveBeenCalledWith('tenant-1', 'project_secrets');
     expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'project:read', 'tenant-1');
-    expect(service.createScoped).toHaveBeenCalledWith({ scope: 'user_project', ownerId: 'user-1', projectId: 'p1' }, 'user-1', 'DB_URL', 'v');
+    expect(service.createScoped).toHaveBeenCalledWith({ scope: 'user_project', ownerId: 'user-1', projectId: 'p1' }, 'user-1', 'DB_URL', 'v', 'tenant-1');
     expect(result).toEqual({ id: 'up-1' });
   });
 

@@ -1,0 +1,38 @@
+{
+  "fixture": true,
+  "runId": "aa0006b7-7a9e-45ad-b9d8-887fd61b6462",
+  "status": "succeeded",
+  "eventsCount": 10,
+  "artifactsCount": 1,
+  "taskStatus": "completed",
+  "attempts": [
+    {
+      "status": "succeeded",
+      "usage": {
+        "durationMs": 73,
+        "total_tokens": 18,
+        "prompt_tokens": 11,
+        "completion_tokens": 7
+      },
+      "errorCode": null
+    }
+  ],
+  "sessions": [
+    {
+      "status": "completed"
+    }
+  ],
+  "checkpointCount": 6,
+  "usage": [
+    {
+      "metric": "compute_ms",
+      "quantity": "73"
+    }
+  ],
+  "reservations": [
+    {
+      "status": "released",
+      "releasedAt": "2026-10-18T00:46:42.070Z"
+    }
+  ]
+}

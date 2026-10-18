@@ -37,6 +37,7 @@ import { VideoEditorToolsPermissionsSeed } from './outbound/bootstrap/video-edit
 import { WorkspaceToolsPermissionsSeed } from './outbound/bootstrap/workspace-tools-permissions.seed';
 import { RemoteAdminRouter } from './outbound/remote/remote-admin.router';
 import { RemoteAdministrationService } from './outbound/remote/remote-administration.service';
+import { AcpProviderTools } from './outbound/tools/lilka/acp-provider.tools';
 import { AgencyTools } from './outbound/tools/lilka/agency.tools';
 import { AgencyVersionTools } from './outbound/tools/lilka/agency-version.tools';
 import { AgentTools } from './outbound/tools/lilka/agent.tools';
@@ -115,6 +116,7 @@ import { ToolsModule } from './tools.module';
     CommandTools,
     SkillTools,
     McpTools,
+    AcpProviderTools,
     MemoryTools,
     MemoryEngineTools,
     NotificationTools,

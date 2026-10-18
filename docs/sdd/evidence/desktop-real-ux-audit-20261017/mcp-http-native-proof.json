@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "url": "https://127.0.0.1:63469/mcp",
+  "transport": "streamable-http",
+  "serverResponseMode": "SDK SSE",
+  "discovered": [
+    "qa_echo"
+  ],
+  "callResult": [
+    {
+      "type": "text",
+      "text": "QA_HTTP_ECHO:a\u00e7\u00e3o \u65e5\u672c\u8a9e"
+    }
+  ],
+  "withoutGeneration": true,
+  "disconnectRejectedFurtherCall": true,
+  "ui": {
+    "invalidHttpRejectedAndDraftPreserved": true,
+    "created": true,
+    "connected": true,
+    "discoveredTool": "qa_http_phase3_ui_qa_echo",
+    "disconnected": true,
+    "reloadRemoteTransportPreserved": true,
+    "editNameRetainsRemoteURL": true
+  },
+  "uiServerMetadata": [
+    {
+      "id": "3f1df45c-9676-488f-aef0-cafa8278d4ec",
+      "name": "QA HTTP Phase3 UI edited",
+      "transport": "streamable-http",
+      "command": null,
+      "args": null,
+      "url": "https://127.0.0.1:63469/mcp",
+      "envData": null,
+      "tools": [],
+      "originCapabilityId": null,
+      "originProjectId": null,
+      "isProjectShadow": false,
+      "connectionStatus": "disconnected"
+    }
+  ]
+}

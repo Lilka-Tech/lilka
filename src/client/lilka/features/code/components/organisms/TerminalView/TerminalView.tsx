@@ -5,6 +5,7 @@ import '@xterm/xterm/css/xterm.css';
 import { useTheme } from '@/client/lilka/contexts/ThemeContext';
 import { cssColorToHex } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundColor';
 import { trpcClient } from '@/client/lilka/service';
+import { createTerminalInputQueue } from './terminal-input-queue';
 
 export interface TerminalViewProps {
   sessionId: string;
@@ -79,6 +80,7 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
       fontFamily: 'var(--lk-ff-mono, "JetBrains Mono", "Fira Code", monospace)',
       lineHeight: 1.35,
       scrollback: 5000,
+      screenReaderMode: true,
       theme,
       allowProposedApi: true,
     });
@@ -121,10 +123,14 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
       },
     );
 
+    const inputQueue = createTerminalInputQueue(
+      (data) => trpcClient.terminalRouter.write.mutate({ sessionId, data }),
+      () => {
+        if (!disposed) terminal.write('\r\n\x1b[31m[Input delivery failed. Input paused; reopen the terminal before continuing.]\x1b[0m\r\n');
+      },
+    );
     const dataDisposable = terminal.onData((data) => {
-      void trpcClient.terminalRouter.write.mutate({ sessionId, data }).catch((error) => {
-        console.warn('[terminal] write failed:', error instanceof Error ? error.message : String(error));
-      });
+      void inputQueue.enqueue(data);
     });
 
     const resizeDisposable = terminal.onResize(({ cols, rows }) => {
@@ -142,6 +148,7 @@ export function TerminalView({ sessionId, active, onExited }: TerminalViewProps)
 
     return () => {
       disposed = true;
+      inputQueue.dispose();
       cancelAnimationFrame(initialFrameId);
       window.removeEventListener('resize', handleWindowResize);
       resizeObserver.disconnect();

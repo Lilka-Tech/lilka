@@ -24,7 +24,6 @@ import { RuntimeInspectionSchema } from "../../../server/lilka/agents/inbound/ro
 import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema } from "../../../server/lilka/appearance-backgrounds/inbound/routers/../dtos/appearance-background.dto";
 import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, AppearanceIconResponseSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema, SaveAppearanceIconInputSchema } from "../../../server/lilka/appearance-icons/inbound/routers/../dtos/appearance-icon.dto";
 import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
-import { AppleIntelligenceStatusResponseSchema } from "../../../server/lilka/apple-intelligence/inbound/routers/../dtos/apple-intelligence.dto";
 import { CommandListResponseSchema, CommandResponseSchema, CopyCommandToProjectSchema, CreateCommandSchema, DeleteCommandSchema, QueryCommandByIdSchema, QueryCommandsSchema, UpdateCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { ConversationListResponseSchema, ConversationResponseSchema, CreateConversationSchema, CreateSideChatSchema, DeleteConversationResponseSchema, DeleteConversationSchema, QueryConversationByIdSchema, QueryConversationsSchema, QuerySideChildrenSchema, SetSideChatHistoryAccessSchema, UpdateConversationSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ExecutionEventsExportSchema, ExecutionEventsPageSchema, ExecutionRunsSchema, ExecutionTraceDetailResponseSchema, ExportExecutionEventsInputSchema, ListExecutionEventsInputSchema, ListExecutionRunsInputSchema, QueryExecutionTraceInputSchema } from "../../../server/lilka/execution-traces/inbound/routers/../dtos/execution-trace.dto";
@@ -67,6 +66,7 @@ import { ApplyModelConfigToAgencyAgentsResponseSchema, ApplyModelConfigToAgencyA
 import { DeleteTaskResponseSchema, MutationCancelTaskInput, MutationCreateTaskInput, MutationCreateTasksInput, MutationDeleteTaskInput, MutationPostTaskCommentInput, MutationRetryTaskInput, MutationStartTaskInput, MutationUpdateTaskInput, QueryAgentUsageInput, QueryAgentUsageOutput, QueryAnalyticsDashboardInput, QueryAnalyticsDashboardOutput, QueryTaskByIdInput, QueryTaskCommentsInput, QueryTaskExecutionTimelineInput, QueryTasksByAgencyInput, QueryTasksByStatusInput, QueryTasksInput, SubscriptionAgencyTaskExecutionEventsInput, SubscriptionTaskExecutionEventsInput, TaskCommentPageResponseSchema, TaskCommentResponseSchema, TaskExecutionTimelineResponseSchema, TaskListResponseSchema, TaskResponseSchema } from "@/server/lilka/tasks/inbound/dtos/task.dto";
 import { CreateTerminalInput, TerminalDestroyInput, TerminalResizeInput, TerminalSessionListResponseSchema, TerminalSessionResponseSchema, TerminalSubscribeInput, TerminalSuccessResponseSchema, TerminalWriteInput } from "../../../server/lilka/terminal/inbound/routers/../dtos/terminal.dto";
 import { GiveToolCallPermissionSchema, RemoveToolCallPermissionSchema, ToolCallPermissionResponseSchema } from "../../../server/lilka/tool-call-permissions/inbound/routers/../dtos/tool-call-permission.dto";
+import { SystemPermissionSnapshotSchema } from "@/server/shared/schemas/system-permission-status";
 import { AlwaysAllowAppResponseSchema, AlwaysAllowAppSchema, AppPermissionListResponseSchema, RevokeAppSchema } from "@/server/lilka/tools/inbound/dtos/app-permission.dto";
 import { ApplyCustomToolRevocationsInputSchema, BindCustomToolMcpInputSchema, CustomToolProjectInputSchema, CustomToolRefInputSchema, CustomToolSecretInputSchema, CustomToolSecretStatusInputSchema, CustomToolTraceInputSchema, DeleteCustomToolInputSchema, DeleteCustomToolPackInputSchema, RemoveCustomToolSecretInputSchema, SaveCustomToolInputSchema, SaveCustomToolPackInputSchema, SetCustomToolEnabledInputSchema, TestCustomToolInputSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/custom-tool.dto";
 import { OfficeBinaryResponseSchema, OfficeDocumentToMarkdownSchema, OfficeMarkdownResponseSchema, OfficeMarkdownToDocumentSchema } from "../../../server/lilka/tools/inbound/routers/../dtos/office.dto";
@@ -79,6 +79,12 @@ import { CleanupOrphanInputSchema, CreateManagedWorktreeInputSchema, CreateProje
 
 const appRouter = t.router({
   acpRouter: t.router({
+    queryDelegationReceipts: publicProcedure
+      .input(z.object({ projectId: z.uuid(), callerId: z.uuid(), limit: z.number().int().min(1).max(50).optional(), cursor: z.string().regex(/^[a-f0-9]{64}$/).optional() }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    closeUnknownDelegationReceipt: publicProcedure
+      .input(z.object({ projectId: z.uuid(), callerId: z.uuid(), id: z.string().regex(/^[a-f0-9]{64}$/), expectedCreatedAt: z.string().min(1).max(100), confirmation: z.literal('close-unknown-without-reexecution') }))
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryRegistryBindings: publicProcedure
       .output(z.array(z.object({ registryId: z.string(), providerId: z.string().nullable(), name: z.string().optional() })))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
@@ -311,11 +317,6 @@ const appRouter = t.router({
       .input(AppearanceThemeIdInputSchema)
       .output(DeleteAppearanceThemeResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  appleIntelligenceRouter: t.router({
-    queryStatus: publicProcedure
-      .output(AppleIntelligenceStatusResponseSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({
     queryCommands: publicProcedure
@@ -1087,6 +1088,9 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   mcpRouter: t.router({
+    securityPolicyInfo: publicProcedure
+      .output(z.object({ allowedStdioCommands: z.array(z.string()) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryMcps: publicProcedure
       .output(McpListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
@@ -1141,6 +1145,9 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   historyRouter: t.router({
+    attributionProjects: publicProcedure
+      .output(z.array(z.object({ id: z.string().uuid(), name: z.string() })))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     storageUsage: publicProcedure
       .input(HistoryStorageInputSchema)
       .output(HistoryStorageUsageSchema)
@@ -1315,6 +1322,10 @@ const appRouter = t.router({
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   messageRouter: t.router({
+    queryExecutorReadiness: publicProcedure
+      .input(z.object({ agentId: z.string().uuid(), projectId: z.string().uuid().optional() }))
+      .output(z.object({ status: z.enum(['configured', 'unavailable']), source: z.literal('configuration'), checkedAt: z.number(), tested: z.literal(false), resources: z.array(z.object({ id: z.string(), kind: z.enum(['model', 'acp']), status: z.enum(['configured', 'template']), reason: z.enum(['command-missing', 'credential-missing', 'endpoint-missing']).optional() })) }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     startConversationGeneration: publicProcedure
       .input(SubscriptionConversationStreamInput)
       .output(StartConversationGenerationResponseSchema)
@@ -1344,7 +1355,7 @@ const appRouter = t.router({
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     compactConversationContextNow: publicProcedure
       .input(CompactConversationContextInputSchema)
-      .output(ConversationContextCheckpointSchema.nullable())
+      .output(z.object({ status: z.enum(['no_op', 'completed']), strategy: z.enum(['llm', 'fallback', 'hook']).nullable(), checkpoint: ConversationContextCheckpointSchema.nullable() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryActiveConversationGenerations: publicProcedure
       .input(ActiveConversationGenerationsInputSchema)
@@ -1483,6 +1494,9 @@ const appRouter = t.router({
       .input(CompleteOAuthFlowSchema)
       .output(CompleteOAuthFlowResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cancelOAuthFlow: publicProcedure
+      .input(InitOAuthFlowSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     disconnectOAuth: publicProcedure
       .input(DisconnectOAuthSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
@@ -1594,6 +1608,10 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     removeConversation: publicProcedure
       .input(MutationRemoveConversationInput)
+      .output(ProjectDetailResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cloneLocalProjectSnapshot: publicProcedure
+      .input(BuildProjectSnapshotInputSchema)
       .output(ProjectDetailResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     buildProjectSnapshot: publicProcedure
@@ -1952,6 +1970,9 @@ const appRouter = t.router({
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   appPermissionRouter: t.router({
+    systemPermissions: publicProcedure
+      .output(SystemPermissionSnapshotSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     listAppPermissions: publicProcedure
       .output(AppPermissionListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),

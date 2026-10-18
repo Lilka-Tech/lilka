@@ -127,7 +127,7 @@ export class McpSecurityPolicyService {
     return !DENIED_ENV_KEYS.has(key) && ENV_KEY_PATTERN.test(key) && ALLOWED_ENV_KEY_PATTERNS.some((pattern) => pattern.test(key));
   }
 
-  private getAllowedCommands(): Set<string> {
+  getAllowedCommands(): Set<string> {
     return new Set(
       (process.env[ALLOWLIST_ENV] ?? '')
         .split(',')

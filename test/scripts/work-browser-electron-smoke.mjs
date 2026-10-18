@@ -29,7 +29,9 @@ const fixture = createServer((request, response) => {
 		request.url === "/host"
 			? hostHtml
 			: request.url === "/second"
-				? "<title>Second fixture</title><h1>Second page</h1>"
+				? `<title>Second fixture</title><h1>Second page</h1>
+<form onsubmit="event.preventDefault();document.body.dataset.submits=String(Number(document.body.dataset.submits||0)+1)"><input aria-label="QA text"><button>Submit QA</button></form>
+<input aria-label="QA locked" readonly value="locked"><div contenteditable="true" aria-label="QA edit">initial</div>`
 				: "<title>Browser local fixture</title><h1>Browser local fixture</h1>",
 	);
 });
@@ -71,7 +73,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
  updateWorkBrowserTab: payload=>ipcRenderer.invoke('update',payload),
  unregisterWorkBrowserTab: payload=>ipcRenderer.invoke('unregister',payload),
  smokeList: ()=>ipcRenderer.invoke('list'),
- smokeProbe: ()=>ipcRenderer.invoke('probe')
+ smokeProbe: ()=>ipcRenderer.invoke('probe'),
+ smokeCommand: payload=>ipcRenderer.invoke('command',payload)
 });`,
 	);
 	const mainFile = join(runDir, "main.cjs");
@@ -86,6 +89,7 @@ ipcMain.handle('probe',async()=>{
  if(registry.resolveWorkBrowserWebContents('other-project','smoke')!==null) throw new Error('Cross-project session accepted');
  return registry.executeWorkBrowserCommand({notifyRenderer:()=>{}},{command:'snapshot',projectId:'electron-smoke',tabId:'smoke'});
 });
+ipcMain.handle('command', (_event,payload)=>registry.executeWorkBrowserCommand({notifyRenderer:()=>{}},{...payload,projectId:'electron-smoke',tabId:'smoke'}));
 ipcMain.handle('register', (_event,payload)=>{globalThis.smokeRegistration=payload;registry.registerWorkBrowserTab(payload);return {ok:true};});
 ipcMain.handle('update', (_event,payload)=>registry.updateWorkBrowserTabMeta(payload.projectId,payload.tabId,payload));
 ipcMain.handle('unregister', (_event,payload)=>{registry.unregisterWorkBrowserTab(payload.projectId,payload.tabId)});
@@ -163,6 +167,41 @@ app.whenReady().then(async () => {
 	const bridge = await page.evaluate(() => window.electronAPI.smokeProbe());
 	assert.equal(bridge.ok, true);
 	assert.match(JSON.stringify(bridge.data), /Second page/);
+	const nativeRefs = await page.evaluate(async () => {
+		const command = (payload) => window.electronAPI.smokeCommand(payload);
+		const old = await command({command:'snapshot'});
+		const fresh = await command({command:'snapshot'});
+		const ref = (snapshot,label) => snapshot.data.tree.split('\n').find(line=>line.includes(label))?.trim().split(' ')[0];
+		const stale = await command({command:'type',ref:ref(old,'QA text'),text:'stale'});
+		const typed = await command({command:'type',ref:ref(fresh,'QA text'),text:'ação 日本語',submit:true});
+		const locked = await command({command:'type',ref:ref(fresh,'QA locked'),text:'overwrite'});
+		const editable = await command({command:'type',ref:ref(fresh,'QA edit'),text:'edição 日本語'});
+		const body = await command({command:'type',ref:fresh.data.refs[0],text:'overwrite body'});
+		return {stale,typed,locked,editable,body};
+	});
+	assert.equal(nativeRefs.stale.ok,false);
+	assert.equal(nativeRefs.stale.code,'stale_ref');
+	assert.equal(nativeRefs.typed.ok,true);
+	assert.equal(nativeRefs.locked.ok,false);
+	assert.equal(nativeRefs.locked.code,'target_not_editable');
+	assert.equal(nativeRefs.editable.ok,true);
+	assert.equal(nativeRefs.body.ok,false);
+	assert.equal(nativeRefs.body.code,'target_not_editable');
+	const nativeDom = await desktop.evaluate(async ({webContents}) => {
+		const guest=webContents.getAllWebContents().find(contents=>contents.getType()==='webview');
+		return guest.executeJavaScript(`({text:document.querySelector('input').value,locked:document.querySelector('[readonly]').value,editable:document.querySelector('[contenteditable]').textContent,submits:document.body.dataset.submits})`);
+	});
+	assert.deepEqual(nativeDom,{text:'ação 日本語',locked:'locked',editable:'edição 日本語',submits:'1'});
+	const canvas = await page.locator('webview').evaluate(element=>getComputedStyle(element).backgroundColor);
+	assert.equal(canvas,'rgb(255, 255, 255)');
+	await page.screenshot({path:join(outputDir,'work-browser-no-css.png')});
+	const authoredDark = await desktop.evaluate(async ({webContents}) => {
+		const guest=webContents.getAllWebContents().find(contents=>contents.getType()==='webview');
+		return guest.executeJavaScript(`document.body.style.backgroundColor='rgb(12, 13, 14)';document.body.style.color='rgb(240, 240, 240)';({background:getComputedStyle(document.body).backgroundColor,color:getComputedStyle(document.body).color})`);
+	});
+	assert.deepEqual(authoredDark,{background:'rgb(12, 13, 14)',color:'rgb(240, 240, 240)'});
+	await page.screenshot({path:join(outputDir,'work-browser-authored-dark.png')});
+
 	const favorites = await page.evaluate(async () => {
 		const favoriteButton = document.querySelector(
 			'button[aria-label="Favorites"]',
@@ -232,6 +271,7 @@ app.whenReady().then(async () => {
 		initial,
 		navigated,
 		bridge,
+		nativeRefs, nativeDom, canvas, authoredDark,
 		favorites,
 		errors,
 	};

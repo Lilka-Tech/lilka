@@ -15,6 +15,7 @@ import {
 import { LILKAGENT_LEGACY_AGENT_NAMES, LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { CONTEXT_COMPRESSION_INPUT_PROMPT, CONTEXT_COMPRESSOR_AGENT_ID } from '@/server/shared/constants/context-compressor.constants';
 import type { HookCondition, HookEventName } from '@/server/shared/hooks';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { HookActionEntity } from '../entities/hook-action.entity';
 import { HookDefinitionEntity } from '../entities/hook-definition.entity';
 import {
@@ -42,7 +43,7 @@ export class ProjectHookDefaultsService {
 
   async ensureForLilkagent(agentId: string, _projectId: string): Promise<void> {
     await this.ensureSchema();
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       await this.deprecateSupersededDefaults(manager, agentId);
       const rtkToolId = await this.resolveRtkToolId(manager);
       await this.ensureDefinition(manager, {

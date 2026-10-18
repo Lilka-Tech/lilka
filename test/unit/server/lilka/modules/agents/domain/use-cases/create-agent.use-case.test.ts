@@ -150,3 +150,27 @@ describe('CreateAgentUseCase', () => {
     expect(repository.createAgent).not.toHaveBeenCalled();
   });
 });
+
+it('infers project identity for desktop creates while preserving explicit global identity', async () => {
+  const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, createAgentRepositoryMock(), capabilityPermissionsMock);
+  expect((await useCase.execute({ name: 'QA project', scopeProjectId: 'project-b' } as any)).scopeType).toBe(AgentScopeType.PROJECT);
+  expect((await useCase.execute({ name: 'QA global' } as any)).scopeType).toBe(AgentScopeType.GLOBAL);
+  expect((await useCase.execute({ name: 'Explicit', scopeType: AgentScopeType.GLOBAL } as any)).scopeType).toBe(AgentScopeType.GLOBAL);
+});
+
+it('rejects explicit global plus project identity before validating or writing local skills', async () => {
+  const repository = createAgentRepositoryMock();
+  repository.createAgent = mock(async (data: any) => ({ id: 'qa', ...data }));
+  const policy = { assertSelectable: mock(async () => {}) };
+  const useCase = new CreateAgentUseCase(createPinoLoggerMock() as any, repository, policy as any);
+  await expect(
+    useCase.execute({
+      name: 'Invalid',
+      scopeType: AgentScopeType.GLOBAL,
+      scopeProjectId: 'project-b',
+      toolCallPermissions: [{ kind: ToolCallPermissionKind.SKILL, skillId: 'skill-b' }],
+    } as any),
+  ).rejects.toThrow('global agent');
+  expect(repository.createAgent).not.toHaveBeenCalled();
+  expect(policy.assertSelectable).not.toHaveBeenCalled();
+});

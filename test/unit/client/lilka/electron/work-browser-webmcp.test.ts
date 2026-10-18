@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, mock } from 'bun:test';
 import type { Session, WebContents } from 'electron';
 import { rememberWorkBrowserSession } from '@/client/lilka/electron/work-browser-session';
 
-mock.module('electron', () => ({ app: { commandLine: { appendSwitch: mock(() => {}) } } }));
+mock.module('electron', () => ({ ipcMain: { handle: mock(() => {}) }, app: { commandLine: { appendSwitch: mock(() => {}) } } }));
 const { applyWorkBrowserWebMcpToGuest, isWorkBrowserWebMcpEnabled } = await import('@/client/lilka/electron/work-browser-webmcp');
 
 describe('work-browser WebMCP flags', () => {

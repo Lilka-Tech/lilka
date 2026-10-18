@@ -100,7 +100,7 @@ export function ReviewPanelViewToggle({
         activeView={view}
         expandable
         icon="Terminal"
-        label="Terminal"
+        label={uiText('projects.review.terminal')}
         onClick={() => {
           if (view !== 'terminal') onViewChange('terminal');
         }}

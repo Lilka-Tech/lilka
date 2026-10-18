@@ -1,3 +1,4 @@
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -43,6 +44,35 @@ export class OAuthConnectionsRepositoryAdapter implements OAuthConnectionsReposi
     return this.decryptEntity(saved);
   }
 
+  async promote(data: OAuthConnectionCreateData, previous: { id: string; updatedAt: Date } | null): Promise<OAuthConnectionEntity> {
+    return runSerializedTransaction(this.repo.manager.connection, async (manager) => {
+      const repository = manager.getRepository(OAuthConnectionEntity);
+      const current = await repository.findOne({ where: { providerName: data.providerName } });
+      if (previous ? !current || current.id !== previous.id || current.updatedAt.getTime() !== previous.updatedAt.getTime() : Boolean(current)) {
+        throw new Error('OAuth connection changed during validation. Restart the connection flow.');
+      }
+      const candidate = repository.create({
+        ...(current ? { id: current.id, createdAt: current.createdAt } : {}),
+        ...data,
+        accessToken: data.accessToken ? encryptToken(data.accessToken) : (null as any),
+        refreshToken: data.refreshToken ? encryptToken(data.refreshToken) : (null as any),
+        idToken: data.idToken ? encryptToken(data.idToken) : (null as any),
+        accountId: data.accountId ?? (null as any),
+        userEmail: data.userEmail ?? (null as any),
+        userName: data.userName ?? (null as any),
+        tokenExpiresAt: data.tokenExpiresAt ?? (null as any),
+        status: 'connected' as OAuthConnectionStatus,
+      });
+      if (current) {
+        candidate.updatedAt = new Date(Math.max(Date.now(), current.updatedAt.getTime() + 1));
+        const changed = await this.conditionalUpdate(repository, current.id, current.updatedAt, candidate);
+        if (changed.affected !== 1) throw new Error('OAuth connection changed during validation. Restart the connection flow.');
+        return this.decryptEntity(await repository.findOneByOrFail({ id: current.id }));
+      }
+      return this.decryptEntity(await repository.save(candidate));
+    });
+  }
+
   async updateTokens(id: string, accessToken: string, refreshToken: string, expiresAt?: Date, idToken?: string): Promise<void> {
     await this.repo.update(id, {
       accessToken: encryptToken(accessToken),
@@ -53,12 +83,33 @@ export class OAuthConnectionsRepositoryAdapter implements OAuthConnectionsReposi
     });
   }
 
+  async updateStatusIfUnchanged(id: string, updatedAt: Date, status: OAuthConnectionStatus): Promise<boolean> {
+    const changed = await serializeDataSourceWrite(this.repo.manager.connection, () =>
+      this.conditionalUpdate(this.repo, id, updatedAt, { status, updatedAt: new Date(Math.max(Date.now(), updatedAt.getTime() + 1)) }),
+    );
+    return changed.affected === 1;
+  }
+
   async updateStatus(id: string, status: OAuthConnectionStatus): Promise<void> {
     await this.repo.update(id, { status });
   }
 
   async delete(id: string): Promise<void> {
     await this.repo.delete(id);
+  }
+
+  private conditionalUpdate(repository: Repository<OAuthConnectionEntity>, id: string, updatedAt: Date, data: Partial<OAuthConnectionEntity>) {
+    const sqlite = ['sqlite', 'better-sqlite3'].includes(repository.manager.connection.options.type);
+    // SQLite defaults omit fractional seconds; normalize both persisted formats.
+    return repository
+      .createQueryBuilder()
+      .update(OAuthConnectionEntity)
+      .set(data)
+      .where('id = :id', { id })
+      .andWhere(sqlite ? `strftime('%Y-%m-%d %H:%M:%f', "updatedAt") = :revision` : '"updatedAt" = :revision', {
+        revision: sqlite ? updatedAt.toISOString().replace('T', ' ').replace('Z', '') : updatedAt,
+      })
+      .execute();
   }
 
   private decryptEntity(entity: OAuthConnectionEntity): OAuthConnectionEntity {

@@ -8,6 +8,7 @@ type UserSettingsWithPreferences = UserSettingsEntity & { modelPreferences: Mode
 
 @Injectable()
 export class GetOrCreateDefaultUserSettingsUseCase {
+  private firstCreation?: Promise<UserSettingsWithPreferences>;
   constructor(
     @InjectPinoLogger(GetOrCreateDefaultUserSettingsUseCase.name)
     private readonly logger: PinoLogger,
@@ -66,9 +67,20 @@ export class GetOrCreateDefaultUserSettingsUseCase {
       return existing;
     }
     this.logger.info('Default settings not found, creating new draft');
-    const draft = this.userSettingsRepository.createSettingsDraft({});
-    const saved = await this.userSettingsRepository.saveSettings(draft);
-    this.logger.info('Completed fetching or creating default user settings');
-    return Object.assign(saved, { modelPreferences: [] as ModelPreferenceEntity[] });
+    if (!this.firstCreation) {
+      const pending = (async () => {
+        // Concurrent first-use RPCs share one installation identity. Recheck after
+        // the first lookup in case another bootstrap path already created it.
+        const current = await this.userSettingsRepository.findFirstWithPreferences();
+        if (current) return current;
+        const draft = this.userSettingsRepository.createSettingsDraft({});
+        const saved = await this.userSettingsRepository.saveSettings(draft);
+        this.logger.info('Completed fetching or creating default user settings');
+        return Object.assign(saved, { modelPreferences: [] as ModelPreferenceEntity[] });
+      })();
+      this.firstCreation = pending;
+      void pending.finally(() => { if (this.firstCreation === pending) this.firstCreation = undefined; }).catch(() => undefined);
+    }
+    return this.firstCreation;
   }
 }

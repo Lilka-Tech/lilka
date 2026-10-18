@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "permission": "granted",
+  "source": "own synthetic BrowserWindow by exact window ID and UUID title",
+  "metadata": {
+    "width": 960,
+    "height": 640,
+    "duration": 1.385,
+    "currentTime": 0.143373,
+    "mime": "video/webm;codecs=vp8",
+    "size": 139101,
+    "audioTracks": 0
+  },
+  "validWebm": true,
+  "playback": true,
+  "cancelRejected": true,
+  "cancelCreatedFile": false,
+  "profileAndVideoRemovedInFinally": true
+}

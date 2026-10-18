@@ -34,7 +34,7 @@ export function isTaskLiveStatus(status: string | null | undefined): boolean {
 export function isTerminalExecutionEvent(event: Record<string, unknown>): boolean {
   const type = typeof event.type === 'string' ? event.type : null;
   const kind = typeof event.kind === 'string' ? event.kind : null;
-  return type === 'done' || type === 'error' || kind === 'task.failed' || kind === 'task.completed' || kind === 'task.cancelled';
+  return type === 'done' || (type === 'error' && kind !== 'step.failed') || kind === 'task.failed' || kind === 'task.completed' || kind === 'task.cancelled';
 }
 
 export function isMessageFlushEvent(event: Record<string, unknown>): boolean {

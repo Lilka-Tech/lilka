@@ -146,7 +146,9 @@ const AcpProviderRefSchema = z
     command: z.string(),
     args: z.array(z.string()).nullable().optional(),
     envData: z.record(z.string(), z.string()).nullable().optional(),
+    envKeys: z.array(z.string()).optional(),
   })
+  .transform(({ envData, envKeys, ...metadata }) => ({ ...metadata, envKeys: envKeys ?? Object.keys(envData ?? {}).sort() }))
   .nullable()
   .optional();
 
@@ -280,7 +282,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     acpArgs: entity.acpArgs ?? null,
     acpEnv: entity.acpEnv ?? null,
     acpOptions: entity.acpOptions ?? null,
-    acpProvider: entity.acpProvider ? { id: entity.acpProvider.id, name: entity.acpProvider.name, command: entity.acpProvider.command } : null,
+    acpProvider: entity.acpProvider ? { id: entity.acpProvider.id, name: entity.acpProvider.name, command: entity.acpProvider.command, envKeys: Object.keys(entity.acpProvider.envData ?? {}).sort() } : null,
     fallbackAcpProviderIds: entity.fallbackAcpProviderIds ?? [],
     fallbackAcpProviders: entity.fallbackAcpProviders?.map((p) => ({ id: p.id, name: p.name, command: p.command })) ?? [],
     toolUseMode: entity.toolUseMode,

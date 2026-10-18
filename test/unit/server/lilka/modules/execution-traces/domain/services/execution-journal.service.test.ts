@@ -147,7 +147,17 @@ describe('ExecutionJournalService', () => {
           },
         ],
       });
+      await journal.appendPartBatch({
+        executionId: trace.id, modelCallId: call.id,
+        parts: [{ partId: `${call.id}:2`, partIndex: 2, type: 'tool-result', occurredAt: new Date(), toolCallId,
+          payload: { type: 'tool-result', toolCallId, toolName: 'read', output: { ok: false, errorCode: 'AX_TIMEOUT', error: 'timed out', token: 'synthetic-private' } } }],
+      });
       await journal.closeModelCall(call.id, 'completed');
+      const failures = await dataSource.getRepository(TraceEventEntity).find({ where: { traceId: trace.id, type: 'tool.call.failed' } });
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toMatchObject({ toolCallId, status: 'failed' });
+      expect(JSON.stringify(failures[0].payload)).not.toContain('synthetic-private');
+      expect((failures[0].payload as any).output.errorCode).toBe('AX_TIMEOUT');
 
       const toolStartedEvents = await dataSource.getRepository(TraceEventEntity).find({ where: { traceId: trace.id, type: 'tool.call.started' } });
       expect(toolStartedEvents).toHaveLength(2);

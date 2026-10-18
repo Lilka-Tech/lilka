@@ -71,7 +71,12 @@ export class CancelTaskUseCase {
       }
 
       // Cascade cancel child tasks that depend on this task
-      const children = await this.repo.findByDependsOnTaskId(id, [TaskStatus.PENDING, TaskStatus.RUNNING]);
+      const [dependentChildren, spawnedChildren] = await Promise.all([
+        this.repo.findByDependsOnTaskId(id, [TaskStatus.PENDING, TaskStatus.RUNNING]),
+        this.repo.findBySpawnedByTaskId(id),
+      ]);
+      const children = [...new Map([...dependentChildren, ...spawnedChildren].map(child => [child.id, child])).values()]
+        .filter(child => child.status === TaskStatus.PENDING || child.status === TaskStatus.RUNNING);
       for (const child of children) {
         await this.execute(child.id, context);
       }

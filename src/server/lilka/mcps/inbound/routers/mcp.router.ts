@@ -3,6 +3,8 @@ import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscri
 import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { McpConnectionContract } from '../../domain/contracts/mcp-connection.contract';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
+import { z } from 'zod';
+import { McpSecurityPolicyService } from '../../domain/services/mcp-security-policy.service';
 import { McpLiveEventService } from '../../domain/services/mcp-live-event.service';
 import { ConnectMcpUseCase } from '../../domain/use-cases/connect-mcp.use-case';
 import { CreateMcpUseCase } from '../../domain/use-cases/create-mcp.use-case';
@@ -37,7 +39,13 @@ export class McpRouter {
     private readonly disconnectMcpUseCase: DisconnectMcpUseCase,
     private readonly connection: McpConnectionContract,
     private readonly liveEvents: McpLiveEventService,
+    private readonly securityPolicy: McpSecurityPolicyService,
   ) {}
+
+  @Query({ output: z.object({ allowedStdioCommands: z.array(z.string()) }) })
+  async securityPolicyInfo() {
+    return { allowedStdioCommands: [...this.securityPolicy.getAllowedCommands()].filter((name) => /^[a-zA-Z0-9._-]+$/.test(name)).sort() };
+  }
 
   private withConnectionStatus(mcp: McpEntity) {
     return { ...mcp, connectionStatus: this.connection.isConnected(mcp.id) ? ('connected' as const) : ('disconnected' as const) };

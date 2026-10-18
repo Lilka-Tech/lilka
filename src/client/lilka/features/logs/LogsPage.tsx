@@ -564,7 +564,7 @@ function mapTaskStatus(status: string): StatusKind {
   if (status === 'completed') return 'done';
   if (status === 'running') return 'running';
   if (status === 'failed') return 'error';
-  if (status === 'cancelled') return 'skipped';
+  if (status === 'cancelled') return 'cancelled';
   return 'queued';
 }
 

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { UpdateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/update-task.use-case';
+import { TaskDto } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 
 describe('UpdateTaskUseCase', () => {
@@ -29,4 +30,15 @@ describe('UpdateTaskUseCase', () => {
 
     expect(await useCase.execute({ id: 'task-1', status: TaskStatus.COMPLETED } as any)).toEqual(updated as any);
   });
+});
+
+it('rejects task archive mutations while leaving persisted legacy metadata untouched', async () => {
+  const write = mock(async () => ({}));
+  const useCase = new UpdateTaskUseCase({ update: write } as never, {} as never);
+  const id = '11111111-1111-4111-8111-111111111111';
+  for (const archivedAt of [new Date(), null]) {
+    expect(TaskDto.UpdateInput.safeParse({ id, archivedAt }).success).toBe(false);
+    await expect(useCase.execute({ id, archivedAt } as never)).rejects.toThrow('archiving is no longer supported');
+  }
+  expect(write).not.toHaveBeenCalled();
 });

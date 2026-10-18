@@ -4,7 +4,12 @@ import { once } from 'node:events';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { isCompatibleDesktopHealth, resolveDesktopRuntimePaths, startDesktopRuntime } from '@/client/lilka/electron/desktop-runtime';
+import {
+  isCompatibleDesktopHealth,
+  resolveDesktopPlatformApiOrigin,
+  resolveDesktopRuntimePaths,
+  startDesktopRuntime,
+} from '@/client/lilka/electron/desktop-runtime';
 
 const healthy = {
   product: 'lilka' as const,
@@ -14,6 +19,23 @@ const healthy = {
 };
 
 describe('desktop runtime lifecycle', () => {
+  it('selects official packaged and local development origins, preserving valid explicit overrides', () => {
+    expect(resolveDesktopPlatformApiOrigin(true, '')).toBe('https://api.lilka.tech');
+    expect(resolveDesktopPlatformApiOrigin(false, '')).toBe('http://127.0.0.1:3001');
+    expect(resolveDesktopPlatformApiOrigin(true, ' https://staging.example.test/ ')).toBe('https://staging.example.test');
+    expect(resolveDesktopPlatformApiOrigin(true, 'http://127.0.0.1:3101')).toBe('http://127.0.0.1:3101');
+    for (const origin of [
+      'invalid',
+      'http://remote.example',
+      'https://user:secret@example.test',
+      'file:///tmp/api',
+      'https://example.test/path',
+      'https://example.test/?token=x',
+    ]) {
+      expect(() => resolveDesktopPlatformApiOrigin(true, origin)).toThrow('Invalid platform origin');
+    }
+  });
+
   it('resolves packaged paths for each supported platform', () => {
     expect(resolveDesktopRuntimePaths('/resources', 'darwin', 'arm64')).toEqual({
       root: path.join('/resources', 'runtime'),
@@ -95,10 +117,12 @@ describe('owned backend exit acknowledgement', () => {
           userDataPath: path.join(root, 'data'),
           logsPath: path.join(root, 'logs'),
           version: '1.2.3',
+          packaged: true,
           reuseLegacyServer: false,
           resolvePathImpl: () => process.env.PATH ?? '',
           fetchImpl: (async () => Response.json(healthy)) as typeof fetch,
-          spawnImpl: (() => {
+          spawnImpl: ((_executable, _args, options) => {
+            expect(options?.env?.LILKA_PLATFORM_API_URL).toBe(resolveDesktopPlatformApiOrigin(true));
             child = spawn(
               process.execPath,
               ['-e', "process.on('SIGTERM',()=>setTimeout(()=>process.exit(0),250));setInterval(()=>{},1000);console.log('READY');"],

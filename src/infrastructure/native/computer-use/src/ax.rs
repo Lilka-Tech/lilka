@@ -11,7 +11,9 @@
 //! are garbage-collected so refs never leak.
 
 use core_foundation::array::CFArray;
-use core_foundation::base::{CFRelease, CFRetain, CFTypeRef, TCFType};
+use core_foundation::base::{CFGetTypeID, CFRelease, CFRetain, CFTypeRef, TCFType};
+use core_foundation::boolean::CFBoolean;
+use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
 use napi_derive::napi;
 use serde_json::{json, Value};
@@ -50,10 +52,19 @@ struct CGSizeC {
 
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
+    fn AXValueGetTypeID() -> usize;
     fn AXUIElementCreateApplication(pid: i32) -> AXUIElementRef;
-    fn AXUIElementCopyAttributeValue(element: AXUIElementRef, attribute: CFStringRef, value: *mut CFTypeRef) -> AXError;
+    fn AXUIElementCopyAttributeValue(
+        element: AXUIElementRef,
+        attribute: CFStringRef,
+        value: *mut CFTypeRef,
+    ) -> AXError;
     fn AXUIElementPerformAction(element: AXUIElementRef, action: CFStringRef) -> AXError;
-    fn AXUIElementSetAttributeValue(element: AXUIElementRef, attribute: CFStringRef, value: CFTypeRef) -> AXError;
+    fn AXUIElementSetAttributeValue(
+        element: AXUIElementRef,
+        attribute: CFStringRef,
+        value: CFTypeRef,
+    ) -> AXError;
     fn AXValueGetValue(value: AXValueRef, the_type: u32, value_ptr: *mut c_void) -> bool;
     fn AXIsProcessTrusted() -> bool;
 }
@@ -100,25 +111,82 @@ unsafe fn copy_string_attr(element: AXUIElementRef, attr: &str) -> Option<String
     if err != K_AX_ERROR_SUCCESS || value.is_null() {
         return None;
     }
-    let s = CFString::wrap_under_create_rule(value as CFStringRef).to_string();
-    Some(s)
+    copied_value_to_string(value)
+}
+
+/// AXValue is polymorphic. Never reinterpret a CFBoolean/CFNumber as CFString:
+/// Foundation raises an Objective-C exception that Rust cannot catch.
+unsafe fn copied_value_to_string(value: CFTypeRef) -> Option<String> {
+    let kind = CFGetTypeID(value);
+    if kind == CFString::type_id() {
+        return Some(CFString::wrap_under_create_rule(value as CFStringRef).to_string());
+    }
+    if kind == CFBoolean::type_id() {
+        return Some(bool::from(CFBoolean::wrap_under_create_rule(value as _)).to_string());
+    }
+    if kind == CFNumber::type_id() {
+        let number = CFNumber::wrap_under_create_rule(value as _);
+        return number
+            .to_i64()
+            .map(|number| number.to_string())
+            .or_else(|| {
+                number
+                    .to_f64()
+                    .filter(|number| number.is_finite())
+                    .map(|number| number.to_string())
+            });
+    }
+    CFRelease(value);
+    None
 }
 
 /// Copy a CGPoint/CGSize AXValue attribute pair (position + size) into bounds.
 unsafe fn copy_bounds(element: AXUIElementRef) -> Option<(f64, f64, f64, f64)> {
     let mut pos_ref: CFTypeRef = std::ptr::null();
     let mut size_ref: CFTypeRef = std::ptr::null();
-    let e1 = AXUIElementCopyAttributeValue(element, cfstr("AXPosition").as_concrete_TypeRef(), &mut pos_ref);
-    let e2 = AXUIElementCopyAttributeValue(element, cfstr("AXSize").as_concrete_TypeRef(), &mut size_ref);
-    if e1 != K_AX_ERROR_SUCCESS || e2 != K_AX_ERROR_SUCCESS || pos_ref.is_null() || size_ref.is_null() {
-        if !pos_ref.is_null() { CFRelease(pos_ref); }
-        if !size_ref.is_null() { CFRelease(size_ref); }
+    let e1 = AXUIElementCopyAttributeValue(
+        element,
+        cfstr("AXPosition").as_concrete_TypeRef(),
+        &mut pos_ref,
+    );
+    let e2 = AXUIElementCopyAttributeValue(
+        element,
+        cfstr("AXSize").as_concrete_TypeRef(),
+        &mut size_ref,
+    );
+    if e1 != K_AX_ERROR_SUCCESS
+        || e2 != K_AX_ERROR_SUCCESS
+        || pos_ref.is_null()
+        || size_ref.is_null()
+    {
+        if !pos_ref.is_null() {
+            CFRelease(pos_ref);
+        }
+        if !size_ref.is_null() {
+            CFRelease(size_ref);
+        }
+        return None;
+    }
+    if CFGetTypeID(pos_ref) != AXValueGetTypeID() || CFGetTypeID(size_ref) != AXValueGetTypeID() {
+        CFRelease(pos_ref);
+        CFRelease(size_ref);
         return None;
     }
     let mut point = CGPointC { x: 0.0, y: 0.0 };
-    let mut size = CGSizeC { width: 0.0, height: 0.0 };
-    let ok1 = AXValueGetValue(pos_ref as AXValueRef, K_AX_VALUE_CGPOINT_TYPE, &mut point as *mut _ as *mut c_void);
-    let ok2 = AXValueGetValue(size_ref as AXValueRef, K_AX_VALUE_CGSIZE_TYPE, &mut size as *mut _ as *mut c_void);
+    let mut size = CGSizeC {
+        width: 0.0,
+        height: 0.0,
+    };
+    let ok1 = AXValueGetValue(
+        pos_ref as AXValueRef,
+        K_AX_VALUE_CGPOINT_TYPE,
+        &mut point as *mut _ as *mut c_void,
+    );
+    let ok2 = AXValueGetValue(
+        size_ref as AXValueRef,
+        K_AX_VALUE_CGSIZE_TYPE,
+        &mut size as *mut _ as *mut c_void,
+    );
     CFRelease(pos_ref);
     CFRelease(size_ref);
     if ok1 && ok2 {
@@ -131,8 +199,16 @@ unsafe fn copy_bounds(element: AXUIElementRef) -> Option<(f64, f64, f64, f64)> {
 /// Copy the AXChildren array as raw retained refs (each already +1 by AX copy).
 unsafe fn copy_children(element: AXUIElementRef) -> Vec<AXUIElementRef> {
     let mut value: CFTypeRef = std::ptr::null();
-    let err = AXUIElementCopyAttributeValue(element, cfstr("AXChildren").as_concrete_TypeRef(), &mut value);
+    let err = AXUIElementCopyAttributeValue(
+        element,
+        cfstr("AXChildren").as_concrete_TypeRef(),
+        &mut value,
+    );
     if err != K_AX_ERROR_SUCCESS || value.is_null() {
+        return Vec::new();
+    }
+    if CFGetTypeID(value) != CFArray::<CFTypeRef>::type_id() {
+        CFRelease(value);
         return Vec::new();
     }
     let array: CFArray = CFArray::wrap_under_create_rule(value as _);
@@ -168,11 +244,15 @@ pub fn ax_is_trusted() -> bool {
 #[napi(catch_unwind)]
 pub fn get_ax_elements(pid: i32, max_depth: u32) -> napi::Result<String> {
     if !unsafe { AXIsProcessTrusted() } {
-        return Err(napi::Error::from_reason("Accessibility permission not granted"));
+        return Err(napi::Error::from_reason(
+            "Accessibility permission not granted",
+        ));
     }
     let app = unsafe { AXUIElementCreateApplication(pid) };
     if app.is_null() {
-        return Err(napi::Error::from_reason("Failed to create AX application element"));
+        return Err(napi::Error::from_reason(
+            "Failed to create AX application element",
+        ));
     }
 
     let mut refs: Vec<AxRef> = Vec::new();
@@ -185,13 +265,22 @@ pub fn get_ax_elements(pid: i32, max_depth: u32) -> napi::Result<String> {
         while let Some((element, depth)) = stack.pop() {
             let element_id = refs.len() as u32;
             let role = copy_string_attr(element, "AXRole");
-            let name = copy_string_attr(element, "AXTitle").or_else(|| copy_string_attr(element, "AXDescription"));
+            let name = copy_string_attr(element, "AXTitle")
+                .filter(|name| !name.trim().is_empty())
+                .or_else(|| {
+                    copy_string_attr(element, "AXDescription")
+                        .filter(|name| !name.trim().is_empty())
+                });
             let value = copy_string_attr(element, "AXValue");
             let bounds = copy_bounds(element);
 
             let mut node = json!({ "elementId": element_id, "role": role });
-            if let Some(n) = name { node["name"] = json!(n); }
-            if let Some(v) = value { node["value"] = json!(v); }
+            if let Some(n) = name {
+                node["name"] = json!(n);
+            }
+            if let Some(v) = value {
+                node["value"] = json!(v);
+            }
             if let Some((x, y, w, h)) = bounds {
                 node["bounds"] = json!({ "x": x, "y": y, "width": w, "height": h });
             }
@@ -225,7 +314,13 @@ pub fn get_ax_elements(pid: i32, max_depth: u32) -> napi::Result<String> {
         let mut guard = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner());
         let map = guard.get_or_insert_with(HashMap::new);
         gc_expired(map);
-        map.insert(snapshot_id, Snapshot { created: Instant::now(), elements: refs });
+        map.insert(
+            snapshot_id,
+            Snapshot {
+                created: Instant::now(),
+                elements: refs,
+            },
+        );
     }
 
     Ok(json!({ "snapshotId": snapshot_id, "elements": nodes }).to_string())
@@ -233,11 +328,20 @@ pub fn get_ax_elements(pid: i32, max_depth: u32) -> napi::Result<String> {
 
 /// Resolve a retained ref for (snapshot, element) and validate it is still live
 /// by reading AXRole. Returns the raw ref pointer or a structured error.
-fn with_live_ref<T>(snapshot_id: u32, element_id: u32, f: impl FnOnce(AXUIElementRef) -> Result<T, String>) -> Result<T, String> {
+fn with_live_ref<T>(
+    snapshot_id: u32,
+    element_id: u32,
+    f: impl FnOnce(AXUIElementRef) -> Result<T, String>,
+) -> Result<T, String> {
     let guard = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner());
     let map = guard.as_ref().ok_or_else(|| "No snapshots".to_string())?;
-    let snapshot = map.get(&snapshot_id).ok_or_else(|| "Snapshot not found or expired".to_string())?;
-    let ax = snapshot.elements.get(element_id as usize).ok_or_else(|| "Element not found in snapshot".to_string())?;
+    let snapshot = map
+        .get(&snapshot_id)
+        .ok_or_else(|| "Snapshot not found or expired".to_string())?;
+    let ax = snapshot
+        .elements
+        .get(element_id as usize)
+        .ok_or_else(|| "Element not found in snapshot".to_string())?;
     let element = ax.0;
     // Staleness check: a dead ref returns an error on any attribute read.
     let role = unsafe { copy_string_attr(element, "AXRole") };
@@ -252,10 +356,16 @@ fn with_live_ref<T>(snapshot_id: u32, element_id: u32, f: impl FnOnce(AXUIElemen
 #[napi(catch_unwind)]
 pub fn ax_perform_action(snapshot_id: u32, element_id: u32, action: String) -> napi::Result<()> {
     with_live_ref(snapshot_id, element_id, |element| {
-        let act = if action.is_empty() { "AXPress".to_string() } else { action };
+        let act = if action.is_empty() {
+            "AXPress".to_string()
+        } else {
+            action
+        };
         let err = unsafe { AXUIElementPerformAction(element, cfstr(&act).as_concrete_TypeRef()) };
         if err != K_AX_ERROR_SUCCESS {
-            return Err(format!("AXUIElementPerformAction failed (AXError {err}) for action {act}"));
+            return Err(format!(
+                "AXUIElementPerformAction failed (AXError {err}) for action {act}"
+            ));
         }
         Ok(())
     })
@@ -268,9 +378,17 @@ pub fn ax_perform_action(snapshot_id: u32, element_id: u32, action: String) -> n
 pub fn ax_set_value(snapshot_id: u32, element_id: u32, value: String) -> napi::Result<()> {
     with_live_ref(snapshot_id, element_id, |element| {
         let cf = cfstr(&value);
-        let err = unsafe { AXUIElementSetAttributeValue(element, cfstr("AXValue").as_concrete_TypeRef(), cf.as_concrete_TypeRef() as CFTypeRef) };
+        let err = unsafe {
+            AXUIElementSetAttributeValue(
+                element,
+                cfstr("AXValue").as_concrete_TypeRef(),
+                cf.as_concrete_TypeRef() as CFTypeRef,
+            )
+        };
         if err != K_AX_ERROR_SUCCESS {
-            return Err(format!("AXUIElementSetAttributeValue failed (AXError {err})"));
+            return Err(format!(
+                "AXUIElementSetAttributeValue failed (AXError {err})"
+            ));
         }
         Ok(())
     })
@@ -292,4 +410,34 @@ pub fn release_snapshot(snapshot_id: u32) {
 pub fn ax_snapshot_count() -> u32 {
     let guard = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner());
     guard.as_ref().map(|m| m.len() as u32).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn polymorphic_ax_values_do_not_reinterpret_foreign_cf_types() {
+        unsafe {
+            let text = CFString::new("QA ação 日本語");
+            assert_eq!(
+                copied_value_to_string(CFRetain(text.as_CFTypeRef())),
+                Some("QA ação 日本語".to_string())
+            );
+            let boolean = CFBoolean::true_value();
+            assert_eq!(
+                copied_value_to_string(CFRetain(boolean.as_CFTypeRef())),
+                Some("true".to_string())
+            );
+            let number = CFNumber::from(42_i64);
+            assert_eq!(
+                copied_value_to_string(CFRetain(number.as_CFTypeRef())),
+                Some("42".to_string())
+            );
+            let unsupported = CFArray::from_CFTypes(&[text]);
+            assert_eq!(
+                copied_value_to_string(CFRetain(unsupported.as_CFTypeRef())),
+                None
+            );
+        }
+    }
 }

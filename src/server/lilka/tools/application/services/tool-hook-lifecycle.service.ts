@@ -1,3 +1,4 @@
+import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { randomUUID } from 'node:crypto';
 
 export type ToolLifecyclePhase = 'before' | 'after' | 'error' | 'cancel';
@@ -25,6 +26,7 @@ export class ToolHookLifecycleService {
   async execute<T>(input: ExecuteToolInput<T>): Promise<T> {
     const toolCallId = input.toolCallId ?? randomUUID();
     await input.emit(event('before', toolCallId, input.toolName, 'pending', null));
+    let errorPhaseEmitted = false;
     try {
       this.throwIfCancelled(input.signal);
       await input.authorize();
@@ -33,9 +35,12 @@ export class ToolHookLifecycleService {
       this.throwIfCancelled(input.signal);
       const result = input.transformResult ? await input.transformResult(executedResult) : executedResult;
       this.throwIfCancelled(input.signal);
-      await input.emit(event('after', toolCallId, input.toolName, 'completed', null));
+      const failureCode = toolExecutionFailureCode(result);
+      errorPhaseEmitted = failureCode !== null;
+      await input.emit(event(failureCode ? 'error' : 'after', toolCallId, input.toolName, failureCode ? 'failed' : 'completed', failureCode));
       return result;
     } catch (error) {
+      if (errorPhaseEmitted) throw error;
       if (isCancellation(error, input.signal)) {
         await input.emit(event('cancel', toolCallId, input.toolName, 'cancelled', 'TOOL_CALL_CANCELLED'));
       } else {

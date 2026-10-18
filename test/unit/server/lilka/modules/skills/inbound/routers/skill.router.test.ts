@@ -1,10 +1,11 @@
+import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'bun:test';
 import { DeleteSkillResponseSchema, toSkillListResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import { SkillRouter } from '@/server/lilka/skills/inbound/routers/skill.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('SkillRouter', () => {
-  const createRouter = (overrides: { querySkillsUseCase?: any; deleteSkillUseCase?: any } = {}) =>
+  const createRouter = (overrides: { querySkillsUseCase?: any; deleteSkillUseCase?: any; executeSkillCatalogScriptUseCase?: any } = {}) =>
     new SkillRouter(
       createPinoLoggerMock() as any,
       overrides.querySkillsUseCase ?? ({ execute: async () => [[], null] } as any), // querySkillsUseCase
@@ -19,7 +20,7 @@ describe('SkillRouter', () => {
       { execute: async () => [] } as any, // searchSkillCatalogUseCase
       { execute: async () => ({}) } as any, // readSkillCatalogFileUseCase
       { execute: async () => ({ success: true, skillId: '1' }) } as any, // installCatalogSkillUseCase
-      { execute: async () => ({ stdout: '', stderr: '' }) } as any, // executeSkillCatalogScriptUseCase
+      overrides.executeSkillCatalogScriptUseCase ?? ({ execute: async () => ({ stdout: '', stderr: '' }) } as any), // executeSkillCatalogScriptUseCase
       { importFiles: async () => ({ skillId: '1' }) } as any, // remoteSkillImportService
       { execute: async () => [] } as any, // querySkillFilesUseCase
       { execute: async () => [] } as any, // querySkillUsagesUseCase
@@ -59,5 +60,24 @@ describe('SkillRouter', () => {
 
     expect(result).toEqual({ success: true, affected: 1, detachedBindings: 0 });
     expect(DeleteSkillResponseSchema.parse(result)).toEqual(result);
+  });
+  it('maps missing catalog scripts to NOT_FOUND while preserving unexpected failures', async () => {
+    const missing = createRouter({
+      executeSkillCatalogScriptUseCase: {
+        execute: async () => {
+          throw new NotFoundException('Skill not found');
+        },
+      },
+    });
+    await expect(missing.executeSkillCatalogScript({ ref: 'missing', scriptName: 'run', args: {} })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const unexpected = new Error('Unexpected disk failure');
+    const failing = createRouter({
+      executeSkillCatalogScriptUseCase: {
+        execute: async () => {
+          throw unexpected;
+        },
+      },
+    });
+    await expect(failing.executeSkillCatalogScript({ ref: 'missing', scriptName: 'run', args: {} })).rejects.toBe(unexpected);
   });
 });

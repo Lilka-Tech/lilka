@@ -270,7 +270,7 @@ export const CORE_SKILL_DEFINITIONS: CoreSkillDefinition[] = [
       '## Interaction Order (WebMCP First)',
       '',
       '1. `work_browser_list_tabs` — confirm which tab is active or pick `tabId`.',
-      '2. `work_browser_list_page_tools` — inspect `navigator.modelContext` tools exposed by the page.',
+      '2. `work_browser_list_page_tools` — inspect native page tools registered with `navigator.modelContext`; Lilka uses Chromium modelContextTesting for listing/execution. Explicit opt-in and restart are required; feature_disabled or unavailable reasons require DOM fallback, never an injected API.',
       '3. When structured tools exist, prefer **`work_browser_call_page_tool`** over free-form DOM clicks.',
       '4. Only when WebMCP is absent or insufficient, use snapshot/ref mode (below).',
       '',

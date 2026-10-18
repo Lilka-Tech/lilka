@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { SkillCatalogSourceContract } from '../contracts/skill-catalog-source.contract';
 import type {
@@ -60,7 +60,7 @@ export class SkillCatalogService {
     this.assertReadablePath(path);
     this.logger.debug(`input=${JSON.stringify({ ref: input.ref, path })}`);
     const skillId = await this.ensureInstalled(input.ref);
-    if (!skillId) throw new Error(`Skill not found for ref "${input.ref}"`);
+    if (!skillId) throw new NotFoundException(`Skill not found for ref "${input.ref}"`);
     const [foundSkill, queryError] = await this.querySkillByIdUseCase.execute(skillId);
     if (queryError) throw queryError;
     const skill = foundSkill as ReadableSkill | null;
@@ -80,7 +80,7 @@ export class SkillCatalogService {
   async executeScript(input: ExecuteSkillCatalogScriptInput): Promise<{ stdout: string; stderr: string }> {
     this.logger.debug(`input=${JSON.stringify({ ref: input.ref, scriptName: input.scriptName })}`);
     const skillId = await this.ensureInstalled(input.ref);
-    if (!skillId) throw new Error(`Skill not found for ref "${input.ref}"`);
+    if (!skillId) throw new NotFoundException(`Skill not found for ref "${input.ref}"`);
     const result = await this.executeSkillScriptUseCase.execute(skillId, input.scriptName, input.args);
     this.logger.debug(`completed`);
     return result;

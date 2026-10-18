@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
@@ -32,7 +33,7 @@ import {
 import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
-import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath } from '@/client/lilka/features/code/utils/scratchDocuments';
+import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath, scratchSavePath, updateScratchDocument } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
@@ -141,6 +142,11 @@ export function CodeEditorArea({
     openScratchDocument,
   } = useEditorTabs();
   const { projectRoot, projectId, workspaceBoundaryRoot, isProjectScoped } = useProject();
+  const [scratchSave, setScratchSave] = useState<{ path: string; root: string; projectId: string | undefined } | null>(null);
+  const [scratchSaving, setScratchSaving] = useState(false);
+  const [scratchSaveError, setScratchSaveError] = useState<string | null>(null);
+  const currentWorkspaceRef = useRef({ root: projectRoot, projectId });
+  currentWorkspaceRef.current = { root: projectRoot, projectId };
   const showChangeDiff = false;
   const resolveFilesystemPath = useCallback((displayPath: string): string => displayPath, []);
   const [forcedTextPaths, setForcedTextPaths] = useState<Set<string>>(() => new Set());
@@ -259,7 +265,8 @@ export function CodeEditorArea({
   );
 
   const onContentChange = useCallback(
-    (path: string) => {
+    (path: string, content: string) => {
+      updateScratchDocument(path, content);
       markDirty(path, true);
     },
     [markDirty],
@@ -413,6 +420,11 @@ export function CodeEditorArea({
     const content = getContent(activeFilePath);
     if (!activeFile || content === null) return;
 
+    if (isScratchDocumentPath(activeFile.path)) {
+      setScratchSaveError(null);
+      setScratchSave({ path: activeFile.path, root: projectRoot, projectId });
+      return;
+    }
     const endWrite = beginWrite();
     try {
       await trpcClient.filesystemRouter.writeFile.mutate({
@@ -434,6 +446,8 @@ export function CodeEditorArea({
     }
   }, [
     activeFilePath,
+    projectRoot,
+    projectId,
     beginWrite,
     getContent,
     markChangedOnDisk,
@@ -910,6 +924,45 @@ export function CodeEditorArea({
           </div>
         )}
       </div>
+      <RenameDialog
+        isOpen={Boolean(scratchSave)} initialValue="" isPending={scratchSaving} errorMessage={scratchSaveError}
+        title={uiText('code.save.scratch.title')} description={uiText('code.save.scratch.help')}
+        inputLabel={uiText('code.file.name.ddccf2')} cancelLabel={uiText('components.cancel.c111e0')}
+        confirmLabel={uiText('chat.save.93bf2d')} onCancel={() => { if (!scratchSaving) setScratchSave(null); }}
+        onConfirm={async (name) => {
+          if (!scratchSave || scratchSaving) return;
+          setScratchSaving(true);
+          const endWrite = beginWrite();
+          try {
+            const current = currentWorkspaceRef.current;
+            if (current.root !== scratchSave.root || current.projectId !== scratchSave.projectId) throw new Error(uiText('code.save.scratch.workspace.changed'));
+            const content = getContent(scratchSave.path) ?? getScratchDocument(scratchSave.path)?.content;
+            if (content === undefined) throw new Error(uiText('code.save.scratch.unavailable'));
+            const path = scratchSavePath(scratchSave.root, name);
+            await trpcClient.filesystemRouter.writeFile.mutate({ path, content, projectRoot: workspaceBoundaryRoot, createOnly: true });
+            // The user may switch workspaces while the authorized write is in flight.
+            if (currentWorkspaceRef.current.root === scratchSave.root && currentWorkspaceRef.current.projectId === scratchSave.projectId) {
+              const language = getScratchDocument(scratchSave.path)?.language ?? 'plaintext';
+              // closeFiles uses the rendered tab snapshot. Close before queuing the
+              // new tab so it cannot overwrite the pending openFile state update.
+              const latest = getContent(scratchSave.path) ?? getScratchDocument(scratchSave.path)?.content;
+              if (latest === content) {
+                monacoClose(scratchSave.path);
+                closeFiles([scratchSave.path]);
+              }
+              openFile(path);
+              replaceFileContent(path, content, language);
+              markDirty(path, false);
+              setActiveFile(path);
+              onFileSaved?.(path);
+              window.dispatchEvent(new Event('lilka:code:refresh-git'));
+            }
+            setScratchSave(null);
+          } catch (error) {
+            setScratchSaveError(error instanceof Error ? error.message : uiText('code.save.scratch.unavailable'));
+          } finally { endWrite(); setScratchSaving(false); }
+        }}
+      />
       {auxiliaryActive ? <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>{auxiliaryContent}</div> : null}
     </div>
   );

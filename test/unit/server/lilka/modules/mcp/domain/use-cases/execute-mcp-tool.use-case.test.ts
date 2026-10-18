@@ -34,10 +34,15 @@ describe('ExecuteMcpToolUseCase', () => {
 
     const result = await useCase.execute('server_secretTool', { token: 'sk-supersecretvalue123456' });
 
-    expect(result).toEqual({ error: 'Execution error: failed with <redacted>' });
+    expect(result).toEqual({ success: false, code: 'MCP_TOOL_EXECUTION_FAILED', error: 'Execution error: failed with <redacted>' });
     const errorLogs = (logger.error.mock.calls as unknown[][]).map((call) => String(call[0])).join('\n');
     expect(errorLogs).toContain('failed with <redacted>');
     expect(errorLogs).not.toContain('abcdefghijklmnopqrstuvwxyz');
     expect(errorLogs).not.toContain('sk-supersecretvalue123456');
   });
+});
+
+it.each(['missing', 'disconnected'] as const)('returns an explicit execution envelope for %s MCP tools', async reason => {
+  const useCase = new ExecuteMcpToolUseCase(createLogger() as any, { findByName: async () => reason === 'missing' ? null : ({ mcpId, sourceName: 'lookup' }) } as any, { isConnected: () => false } as any);
+  expect(await useCase.execute('fixture_lookup', {})).toMatchObject({ success: false, code: reason === 'missing' ? 'MCP_TOOL_NOT_FOUND' : 'MCP_SERVER_DISCONNECTED' });
 });

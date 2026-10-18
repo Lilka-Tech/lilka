@@ -9,6 +9,13 @@ export class TranscriptionToolsProvider {
 
   build(): Record<string, ToolDefinition> {
     return {
+      list_transcription_models: {
+        name: 'list_transcription_models',
+        description: 'Inspect supported local Whisper checkpoints, verified availability and download progress. Read-only: never downloads, installs or changes the user preference. Missing weights require an explicit user download in Settings > Voice or Console > Transcription.',
+        group: 'ai',
+        parametersSchema: { type: 'object', properties: {}, additionalProperties: false },
+        execute: async () => ({ configuration: await this.transcriptionService.getConfiguration(), models: await this.transcriptionService.models.list() }),
+      },
       transcribe_audio: this.transcribeAudio(),
       transcribe_video: this.transcribeVideo(),
     };
@@ -27,7 +34,7 @@ export class TranscriptionToolsProvider {
           model: {
             type: 'string',
             enum: ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'],
-            description: 'Whisper model to use. Default: base. Use large-v3 for difficult audio.',
+            description: 'Optional explicit override of the user-selected local Whisper model. If omitted, uses Settings > Voice (base only when no preference exists). The checkpoint must already be installed and verified; inspect list_transcription_models first.',
           },
           language: {
             type: 'string',
@@ -55,7 +62,7 @@ export class TranscriptionToolsProvider {
           model: {
             type: 'string',
             enum: ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'],
-            description: 'Whisper model to use. Default: base.',
+            description: 'Optional explicit override of the user-selected local Whisper model. If omitted, uses Settings > Voice (base only when no preference exists). The checkpoint must already be installed and verified; inspect list_transcription_models first.',
           },
           language: {
             type: 'string',

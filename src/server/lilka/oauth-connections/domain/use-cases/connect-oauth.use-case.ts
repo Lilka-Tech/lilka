@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { OAuthConnectionEntity } from '../entities/oauth-connection.entity';
 import { getOAuthConfig } from '../config/oauth-providers.config';
 import { OAuthConnectionsRepository } from '../repositories/oauth-connections.repository';
 import { GitHubCopilotRuntimeService } from '../services/github-copilot-runtime.service';
@@ -8,6 +9,9 @@ import { OAuthModelDiscoveryService } from '../services/oauth-model-discovery.se
 
 @Injectable()
 export class ConnectOAuthUseCase {
+  private readonly revisions = new Map<string, symbol>();
+  private readonly snapshots = new Map<string, Pick<OAuthConnectionEntity, 'id' | 'updatedAt'> | null>();
+  private readonly completing = new Set<symbol>();
   constructor(
     @InjectPinoLogger(ConnectOAuthUseCase.name)
     private readonly logger: PinoLogger,
@@ -20,7 +24,17 @@ export class ConnectOAuthUseCase {
   async initiate(providerName: string): Promise<{ authUrl: string | null; externalBrowserOpened: boolean }> {
     const config = getOAuthConfig(providerName);
     if (!config) throw new Error(`OAuth not supported for provider: ${providerName}`);
+    const revision = Symbol(config.name);
+    this.revisions.set(config.name, revision);
+    const previous = await this.repo.findByProvider(config.name);
+    if (this.revisions.get(config.name) !== revision) throw new Error('OAuth flow was superseded.');
+    this.snapshots.set(config.name, previous ? { id: previous.id, updatedAt: previous.updatedAt } : null);
     if (config.strategy === 'github_copilot_cli') {
+      const existing = previous;
+      if (existing?.status === 'connected')
+        throw new Error(
+          'The official local runtime already has a connected account. Account replacement requires an isolated login profile to preserve local credentials.',
+        );
       this.githubCopilotRuntime.initiateLogin();
       return { authUrl: null, externalBrowserOpened: true };
     }
@@ -31,44 +45,72 @@ export class ConnectOAuthUseCase {
     const config = getOAuthConfig(providerName);
     if (!config) throw new Error(`OAuth not supported for provider: ${providerName}`);
 
-    if (config.strategy === 'github_copilot_cli') return this.completeGitHubCopilotFlow(config.name);
+    const revision = this.revisions.get(config.name);
+    if (!revision) throw new Error('No pending OAuth flow');
+    if (this.completing.has(revision)) throw new Error('OAuth completion already in progress');
+    this.completing.add(revision);
+    const previous = this.snapshots.get(config.name) ?? null;
+    try {
+      if (config.strategy === 'github_copilot_cli') return await this.completeGitHubCopilotFlow(config.name, previous, revision);
 
-    const tokens = await this.flowService.waitForCallback();
-    const userInfo = this.extractUserInfo(tokens.idToken);
-    const accountId = this.extractAccountId(tokens.idToken) || this.extractAccountId(tokens.accessToken);
-    const expiresAt = tokens.expiresIn ? new Date(Date.now() + tokens.expiresIn * 1000) : undefined;
+      const tokens = await this.flowService.waitForCallback(providerName);
+      const userInfo = this.extractUserInfo(tokens.idToken);
+      const accountId = this.extractAccountId(tokens.idToken) || this.extractAccountId(tokens.accessToken);
+      const expiresAt = tokens.expiresIn ? new Date(Date.now() + tokens.expiresIn * 1000) : undefined;
 
-    // Upsert: remove existing connection for same provider
-    const existing = await this.repo.findByProvider(config.name);
-    if (existing) await this.repo.delete(existing.id);
-
-    const connection = await this.repo.create({
-      providerName: config.name,
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
-      idToken: tokens.idToken,
-      accountId,
-      tokenExpiresAt: expiresAt,
-      userEmail: userInfo.email,
-      userName: userInfo.name,
-    });
-
-    const models = await this.modelDiscovery.discoverModels(connection);
-    this.logger.info(`OAuth connected: ${config.name} (${userInfo.email}), ${models.length} models`);
-    return { email: connection.userEmail, models };
+      const candidate = Object.assign(new OAuthConnectionEntity(), {
+        providerName: config.name,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        idToken: tokens.idToken,
+        accountId,
+        tokenExpiresAt: expiresAt,
+        userEmail: userInfo.email,
+        userName: userInfo.name,
+        credentialSource: 'encrypted_tokens',
+        status: 'connected',
+      });
+      const models = await this.modelDiscovery.validateCandidate(candidate);
+      if (this.revisions.get(config.name) !== revision) throw new Error('OAuth flow was superseded. Restart the connection flow.');
+      const connection = await this.repo.promote(candidate, previous ? { id: previous.id, updatedAt: previous.updatedAt } : null);
+      this.logger.info(`OAuth connected: ${config.name}, ${models.length} models`);
+      return { email: connection.userEmail, models };
+    } finally {
+      this.completing.delete(revision);
+      if (this.revisions.get(config.name) === revision) {
+        this.revisions.delete(config.name);
+        this.snapshots.delete(config.name);
+      }
+    }
   }
 
-  private async completeGitHubCopilotFlow(providerName: string): Promise<{ email?: string; models: Array<{ id: string; name: string }> }> {
+  cancel(providerName: string): void {
+    const config = getOAuthConfig(providerName);
+    if (!config || config.strategy !== 'authorization_code_pkce') throw new Error('This OAuth flow does not support local cancellation');
+    this.revisions.delete(config.name);
+    this.snapshots.delete(config.name);
+    this.flowService.cancelFlow(providerName);
+  }
+
+  private async completeGitHubCopilotFlow(
+    providerName: string,
+    previous: Pick<OAuthConnectionEntity, 'id' | 'updatedAt'> | null,
+    revision: symbol | undefined,
+  ): Promise<{ email?: string; models: Array<{ id: string; name: string }> }> {
     const result = await this.githubCopilotRuntime.completeLogin();
-    const existing = await this.repo.findByProvider(providerName);
-    if (existing) await this.repo.delete(existing.id);
-    await this.repo.create({
-      providerName,
-      credentialSource: 'official_local_runtime',
-      userName: result.auth.login,
-    });
+    if (!result.auth.isAuthenticated || !result.models.length)
+      throw new Error('The candidate GitHub account is not ready. The saved connection was preserved.');
+    if (this.revisions.get(providerName) !== revision) throw new Error('OAuth flow was superseded. Restart the connection flow.');
+    await this.repo.promote(
+      {
+        providerName,
+        credentialSource: 'official_local_runtime',
+        userName: result.auth.login,
+      },
+      previous ? { id: previous.id, updatedAt: previous.updatedAt } : null,
+    );
     const models = result.models.map((model) => ({ id: model.id, name: model.name }));
-    this.logger.info(`OAuth connected: ${providerName} (${result.auth.login ?? 'GitHub user'}), ${models.length} models`);
+    this.logger.info(`OAuth connected: ${providerName}, ${models.length} models`);
     return { models };
   }
 

@@ -43,6 +43,7 @@ export class MockAiAdapter extends AiContract {
   private fixtures = new Map<string, MockFixture[]>();
   private stepFixtures = new Map<string, MockFixture[]>();
   private sequentialFixtures: MockFixture[] = [];
+  private requestLog: Array<{ agentName: string; taskId?: string; stepId?: string | null; parsedPrompt: unknown; taskMissionContext: unknown }> = [];
   private generationLog: Array<{ agentName: string; text: string }> = [];
   private defaultFixture: MockFixture = [
     { type: 'text-delta', text: 'Mock response' },
@@ -70,7 +71,10 @@ export class MockAiAdapter extends AiContract {
     this.stepFixtures.clear();
     this.sequentialFixtures = [];
     this.generationLog = [];
+    this.requestLog = [];
   }
+
+  getRequestLog() { return structuredClone(this.requestLog); }
 
   getGenerationLog(): Array<{ agentName: string; text: string }> {
     return [...this.generationLog];
@@ -105,6 +109,7 @@ export class MockAiAdapter extends AiContract {
     abortSignal?: AbortSignal;
     [key: string]: unknown;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    this.requestLog.push({ agentName: data.agent.name, taskId: data.taskContext?.taskId, stepId: data.taskContext?.stepId, parsedPrompt: data.parsedPrompt ?? data.userPrompt, taskMissionContext: data.taskMissionContext });
     const chunks = this.resolveFixture(data);
     this.generationLog.push({
       agentName: data.agent.name,

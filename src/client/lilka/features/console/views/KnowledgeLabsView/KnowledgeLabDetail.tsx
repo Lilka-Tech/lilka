@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { config } from '@/client/lilka/config';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -123,7 +124,16 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
   const [sourceName, setSourceName] = useState('');
   const [sourceType, setSourceType] = useState<'text' | 'code' | 'file' | 'url' | 'repository'>('text');
   const [sourceValue, setSourceValue] = useState('');
+  const { user: uploadUser } = useAuth();
   const [uploading, setUploading] = useState(false);
+  const [uploadAttempt, setUploadAttempt] = useState<{ file: File; id: string } | null>(null);
+  const uploadRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setUploadAttempt(null);
+    setUploadError(null);
+    setUploading(false);
+    return () => uploadRequest.current?.abort();
+  }, [labId, projectId, uploadUser ? ('sub' in uploadUser ? uploadUser.sub : uploadUser.email) : null]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -184,7 +194,12 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
     onSuccess: () => Promise.all([labQuery.refetch(), jobsQuery.refetch(), pendingIngestionQuery.refetch()]),
   });
   const autoIngestMutation = trpc.knowledgeLabsRouter.updateLab.useMutation({ onSuccess: () => void labQuery.refetch() });
-  const uploadFile = async (file: File) => {
+  const uploadFile = async (attempt: { file: File; id: string }) => {
+    const { file } = attempt;
+    uploadRequest.current?.abort();
+    const request = new AbortController();
+    uploadRequest.current = request;
+    setUploadAttempt(attempt);
     setUploading(true);
     setUploadError(null);
     try {
@@ -194,14 +209,22 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
         : window.location.port === '5173'
           ? `http://localhost:3000${path}`
           : path;
-      const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream', 'x-lilka-upload-id': attempt.id },
+        body: file,
+        signal: request.signal,
+      });
       if (!response.ok)
         throw new Error(((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? `Upload failed (${response.status})`);
+      if (request.signal.aborted) return;
+      setUploadAttempt(null);
       await labQuery.refetch();
     } catch (error) {
+      if (request.signal.aborted) return;
       setUploadError(error instanceof Error ? error.message : 'Upload failed');
     } finally {
-      setUploading(false);
+      if (!request.signal.aborted) setUploading(false);
     }
   };
 
@@ -478,7 +501,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                     disabled={uploading}
                     onChange={(event) => {
                       const file = event.target.files?.[0];
-                      if (file) void uploadFile(file);
+                      if (file) void uploadFile({ file, id: crypto.randomUUID() });
                       event.currentTarget.value = '';
                     }}
                   />
@@ -489,6 +512,23 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
                     </span>
                   ) : null}
                 </label>
+                {uploadAttempt && !uploading ? (
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+                    <span>{uploadAttempt.file.name}</span>
+                    <button type="button" onClick={() => void uploadFile(uploadAttempt)}>
+                      {uiText('knowledge.upload.retry')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadAttempt(null);
+                        setUploadError(null);
+                      }}
+                    >
+                      {uiText('knowledge.upload.discard')}
+                    </button>
+                  </div>
+                ) : null}
                 <p id="knowledge-upload-formats" style={consoleSectionDescStyle}>
                   {uiText('console.text.code.html.pdf.docx.pptx.csv.tsv.xls.29ae5c')}
                 </p>

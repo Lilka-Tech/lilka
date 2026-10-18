@@ -399,3 +399,34 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     expect(result.conversationContext).toContain('corrected summary');
   });
 });
+
+describe('manual compaction feedback', () => {
+  it('reports no_op with the existing checkpoint and leaves the latest turn intact', async () => {
+    const checkpoint = { id: 'existing', reason: 'conversation-context-window-fallback', sourceReferences: [], summary: 'prior summary' };
+    let writes = 0;
+    const service = new PrepareConversationContextUseCase({} as any, {
+      findHistoryByConversationId: async () => [{ id: 'user-latest' }, { id: 'assistant-latest' }],
+      markMessagesExcludedFromContext: async () => { writes += 1; },
+    } as any, { findActive: async () => checkpoint } as any, {} as any, {} as any, createPinoLoggerMock() as any);
+    expect(await service.compactNowResult({ conversationId: 'conversation' as any, backend: 'model' })).toEqual({ status: 'no_op', strategy: null, checkpoint });
+    expect(writes).toBe(0);
+  });
+  it.each([
+    ['conversation-context-window-fallback', undefined, 'fallback'],
+    ['conversation-context-window', 'model-call-a', 'llm'],
+    ['conversation-context-window', undefined, 'hook'],
+  ])('reports observed strategy from the resulting checkpoint (%s)', async (reason, modelCallId, strategy) => {
+    const content = new HookContentStore();
+    const checkpoint = { id: 'new-checkpoint', reason, modelCallId, summary: 'summary', sourceReferences: [] };
+    const excluded: string[][] = [];
+    const service = new PrepareConversationContextUseCase({ estimateMessagesTokens: () => 100 } as any, {
+      findHistoryByConversationId: async () => ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map(id => ({ id, content: id })),
+      markMessagesExcludedFromContext: async (ids: string[]) => { excluded.push(ids); },
+    } as any, { findActive: async () => null } as any, { compact: async () => checkpoint } as any, {} as any, createPinoLoggerMock() as any, {
+      execute: async (event: any, state: any) => event.boundary === 'context' && event.phase === 'before'
+        ? { context: { messages: content.put(JSON.stringify({ kind: 'compression-result', summary: 'summary' })) } } : state,
+    } as any, content);
+    expect(await service.compactNowResult({ conversationId: 'conversation' as any, projectId: 'project' as any, backend: 'model' })).toMatchObject({ status: 'completed', strategy, checkpoint });
+    expect(excluded).toEqual([['old-user', 'old-assistant']]);
+  });
+});

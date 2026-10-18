@@ -21,14 +21,15 @@ export class FileWriteToolsProvider {
           type: 'object',
           properties: {
             path: { type: 'string', description: 'Absolute or workspace-relative destination file path.' },
-            content: { type: 'string', description: 'Complete file content to write. This replaces any existing content.' },
+            content: { type: 'string', description: 'Complete file content to write. This replaces any existing content unless createOnly is true.' },
+            createOnly: { type: 'boolean', description: 'Create exclusively and fail without modifying an existing file. Defaults to false.' },
           },
           required: ['path', 'content'],
         },
-        async execute({ path, content }) {
+        async execute({ path, content, createOnly }) {
           const validatedPath = await fileValidator.validateWritablePath(path);
           try {
-            await writeFile(validatedPath, content, 'utf-8');
+            await writeFile(validatedPath, content, { encoding: 'utf-8', flag: createOnly === true ? 'wx' : 'w' });
             return `Successfully wrote to ${path}`;
           } catch (error) {
             handleFileError(error);

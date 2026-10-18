@@ -91,7 +91,7 @@ export class OfficeToolsProvider {
       spreadsheet_set_cells: {
         name: 'spreadsheet_set_cells',
         description:
-          'Update specific cells in an existing spreadsheet without rewriting the whole file. Provide 0-based row/col indices and the new values for a target sheet.',
+          'Update specific cells while preserving the parsed workbook, formulas, and merges. The file is serialized with SheetJS; complex Excel features may not round-trip. Formulas are not evaluated. Provide 0-based row/col indices and new values for a target sheet.',
         group: OFFICE_GROUP,
         parametersSchema: {
           type: 'object',
@@ -117,23 +117,17 @@ export class OfficeToolsProvider {
         async execute({ path, sheet, cells }) {
           const validatedPath = await fileValidator.validateWritablePath(String(path));
           const buffer = await readFile(validatedPath);
-          const data = await office.readSpreadsheet(buffer);
-          if (data.sheets.length === 0) {
-            return { error: 'The spreadsheet has no sheets to edit.' };
-          }
-          const target = sheet ? data.sheets.find((s) => s.name === sheet) : data.sheets[0];
-          if (!target) {
-            return { error: `Sheet "${sheet}" not found. Available: ${data.sheets.map((s) => s.name).join(', ')}` };
-          }
-          for (const cell of asCellEdits(cells)) {
-            while (target.rows.length <= cell.row) target.rows.push([]);
-            const row = target.rows[cell.row];
-            while (row.length <= cell.col) row.push('');
-            row[cell.col] = cell.value;
-          }
-          const bookType = extname(validatedPath).toLowerCase() === '.csv' ? 'csv' : 'xlsx';
-          await writeFile(validatedPath, await office.writeSpreadsheet(data, bookType));
-          return `Updated ${asCellEdits(cells).length} cell(s) in ${path}.`;
+          const edits = asCellEdits(cells);
+          const bookType =
+            extname(validatedPath).toLowerCase() === ".csv" ? "csv" : "xlsx";
+          const updated = await office.setSpreadsheetCells(
+            buffer,
+            typeof sheet === "string" ? sheet : undefined,
+            edits,
+            bookType,
+          );
+          await writeFile(validatedPath, updated);
+          return `Updated ${edits.length} cell(s) in ${path}. Formulas are preserved, not evaluated; cached results may be stale until recalculated in Excel. Complex workbook features may not round-trip through SheetJS.`;
         },
       },
 
@@ -199,16 +193,27 @@ function toSpreadsheetData(sheets: unknown): SpreadsheetData {
   };
 }
 
-function asCellEdits(cells: unknown): Array<{ row: number; col: number; value: SpreadsheetCell }> {
-  if (!Array.isArray(cells)) return [];
-  return cells
-    .map((cell) => {
-      const record = (cell ?? {}) as { row?: unknown; col?: unknown; value?: unknown };
-      return {
-        row: Number(record.row),
-        col: Number(record.col),
-        value: (record.value ?? '') as SpreadsheetCell,
-      };
-    })
-    .filter((cell) => Number.isInteger(cell.row) && cell.row >= 0 && Number.isInteger(cell.col) && cell.col >= 0);
+function asCellEdits(
+  cells: unknown,
+): Array<{ row: number; col: number; value: SpreadsheetCell }> {
+  if (!Array.isArray(cells)) throw new Error("cells must be an array.");
+  return cells.map((cell) => {
+    if (!cell || typeof cell !== "object")
+      throw new Error("Each cell must include row, col, and value.");
+    const record = cell as { row?: unknown; col?: unknown; value?: unknown };
+    if (
+      typeof record.row !== "number" ||
+      typeof record.col !== "number" ||
+      !Object.hasOwn(record, "value")
+    ) {
+      throw new Error(
+        "Each cell must include numeric row and col and an explicit value.",
+      );
+    }
+    return {
+      row: record.row,
+      col: record.col,
+      value: record.value as SpreadsheetCell,
+    };
+  });
 }

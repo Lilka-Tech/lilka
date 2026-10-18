@@ -127,6 +127,8 @@ export interface UseConversationStreamOptions {
    * remains the history container; this controls which assistant answers now.
    */
   agentId?: string;
+  /** Known project from the opening surface; avoids waiting for the detail query before first send. */
+  projectId?: string | null;
   /** Reuse a server-side warm ACP session for faster time-to-first-token. */
   warmSessionId?: string | null;
   /** Legacy prop kept optional for older call sites; conversation streams do not use it. */
@@ -186,6 +188,7 @@ export interface UseConversationStreamReturn {
 export function useConversationStream({
   conversationId,
   agentId,
+  projectId: openingProjectId,
   warmSessionId,
   context,
   surfaceActive = true,
@@ -245,7 +248,8 @@ export function useConversationStream({
   const streamOwnerRef = useRef<symbol | null>(null);
   const mountedRef = useRef(true);
   const visibleConversationIdRef = useRef(conversationId);
-  const projectIdRef = useRef<string | null>(null);
+  const projectIdRef = useRef<string | null>(openingProjectId ?? null);
+  projectIdRef.current = typeof conversation.data?.projectId === 'string' ? conversation.data.projectId : openingProjectId ?? null;
   const streamingSchedulerRef = useRef<ReturnType<typeof createStreamUpdateScheduler<ConversationStreamingState | null>> | null>(null);
   if (!streamingSchedulerRef.current) {
     streamingSchedulerRef.current = createStreamUpdateScheduler((state) => setStreaming(state ? { ...state } : null));
@@ -320,9 +324,6 @@ export function useConversationStream({
     warmSessionIdRef.current = warmSessionId ?? null;
   }, [warmSessionId]);
 
-  useEffect(() => {
-    projectIdRef.current = typeof conversation.data?.projectId === 'string' ? conversation.data.projectId : null;
-  }, [conversation.data?.projectId]);
 
   const initializedConversationIdRef = useRef(conversationId);
   useEffect(() => {

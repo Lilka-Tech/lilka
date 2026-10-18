@@ -121,13 +121,13 @@ export class LocalFilesystemAdapter implements LocalFilesystemContract {
     return entity;
   }
 
-  async writeFile(filePath: string, content: string, projectRoot?: string): Promise<FilesystemEntryEntity> {
+  async writeFile(filePath: string, content: string, projectRoot?: string, createOnly = false): Promise<FilesystemEntryEntity> {
     this.logger.info(`Writing file ${filePath}`);
 
     const [entity, error] = await ResultHelper.execute(async () => {
       const validatedPath = await this.fileValidation.validateWritablePath(filePath, projectRoot);
       await this.ensureDirectoryExists(dirname(validatedPath));
-      await writeFile(validatedPath, content, 'utf-8');
+      await writeFile(validatedPath, content, { encoding: 'utf-8', flag: createOnly ? 'wx' : 'w' });
       return this.getPopulatedEntity(validatedPath, content);
     });
 

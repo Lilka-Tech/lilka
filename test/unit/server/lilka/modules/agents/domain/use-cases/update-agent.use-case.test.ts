@@ -240,3 +240,27 @@ describe('UpdateAgentUseCase', () => {
     expect(bindings.replace).not.toHaveBeenCalled();
   });
 });
+
+it('validates project skills against a legacy project identity despite the global DB default', async () => {
+  const current = { id: 'qa', scopeType: AgentScopeType.GLOBAL, scopeProjectId: 'project-b', toolCallPermissions: [] };
+  const repository = createAgentRepositoryMock(current);
+  repository.updateAgent = mock(async (_id: string, data: any) => ({ ...current, ...data }));
+  const policy = {
+    assertSelectable: mock(async (permissions: any[], projectId: string | null) => {
+      for (const permission of permissions ?? []) {
+        if (permission.kind === ToolCallPermissionKind.SKILL && permission.skillId !== `skill-${projectId}`)
+          throw new Error('Skill belongs to another project');
+      }
+    }),
+  };
+  const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository, policy as any);
+  const own = { kind: ToolCallPermissionKind.SKILL, skillId: 'skill-project-b' };
+  await useCase.execute('qa' as any, { toolCallPermissions: [own] } as any);
+  expect(policy.assertSelectable).toHaveBeenCalledWith([own], 'project-b');
+  expect(repository.updateAgent).toHaveBeenCalledTimes(1);
+  await expect(
+    useCase.execute('qa' as any, { toolCallPermissions: [{ kind: ToolCallPermissionKind.SKILL, skillId: 'skill-project-a' }] } as any),
+  ).rejects.toThrow('another project');
+  await expect(useCase.execute('qa' as any, { scopeType: AgentScopeType.GLOBAL, toolCallPermissions: [own] } as any)).rejects.toThrow('another project');
+  expect(repository.updateAgent).toHaveBeenCalledTimes(1);
+});

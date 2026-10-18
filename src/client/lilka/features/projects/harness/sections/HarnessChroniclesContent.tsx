@@ -34,6 +34,9 @@ const chronicleEntryLabels = {
 export function HarnessChroniclesContent() {
   const navigate = useNavigate();
   const { projectId } = useActiveProject();
+  const [chronicleModelId, setChronicleModelId] = useState('');
+  const models = trpc.modelRouter.queryModels.useQuery();
+  const configure = trpc.historyRouter.configure.useMutation({ onSuccess: () => void query.refetch() });
   const [offset, setOffset] = useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: project switches reset pagination.
@@ -46,12 +49,25 @@ export function HarnessChroniclesContent() {
     { enabled: Boolean(projectId), staleTime: 0, refetchInterval: offset === 0 ? 15_000 : false },
   );
 
+  useEffect(() => { setChronicleModelId(query.data?.setting.chronicleModelId ?? ''); }, [query.data?.setting.chronicleModelId, projectId]);
+
   if (!projectId) return null;
 
   const chronicles = query.data?.chronicles ?? [];
 
   return (
     <section style={stackStyle} aria-label={uiText('projects.harness.chronicles.listing.a1b2de')}>
+      <fieldset disabled={configure.isPending || query.isLoading} style={{ display: 'grid', gap: 10, minWidth: 0 }}>
+        <legend>{uiText('qa.chronicle.runtime')}</legend>
+        <p>{uiText('qa.chronicle.binding.help')}</p>
+        <select aria-label={uiText('qa.chronicle.runtime')} value={chronicleModelId} onChange={(event) => setChronicleModelId(event.target.value)}>
+          <option value="">{uiText('qa.chronicle.select.model')}</option>
+          {(models.data ?? []).flatMap((model) => typeof model.id === 'string' && typeof model.name === 'string' ? [<option key={model.id} value={model.id} disabled={model.supportsTools !== true}>{model.name}{model.supportsTools !== true ? ` · ${uiText('qa.chronicle.tools.required')}` : ''}</option>] : [])}
+        </select>
+        <Button disabled={!chronicleModelId || chronicleModelId === query.data?.setting.chronicleModelId || configure.isPending} onClick={() => configure.mutate({ projectId, chronicleModelId, processingDisclosureAccepted: false })}>{uiText('history.controls.save')}</Button>
+        {configure.error ? <InlineStatus tone="error">{configure.error.message}</InlineStatus> : null}
+        {models.error ? <InlineStatus tone="error">{models.error.message}</InlineStatus> : null}
+      </fieldset>
       {query.isLoading ? <InlineStatus compact>{uiText('memories.loading.settings.3be2d1')}</InlineStatus> : null}
 
       <div style={{ display: 'grid', gap: 10 }}>

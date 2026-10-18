@@ -172,7 +172,7 @@ export class WorktreeService {
   }
 
   async currentSelection(projectId: string): Promise<WorkspaceSelection> {
-    const { project, root, repositories } = await this.projectRepositories(projectId);
+    const { project, root, repositories } = await this.projectRepositories(projectId, true);
     const selection = await this.reconcileSelection(root, repositories, project.workspaceSelection);
     await this.validateSelection(projectId, selection);
     return selection;
@@ -563,6 +563,7 @@ export class WorktreeService {
 
   async resolveProjectExecutionPath(projectId: string, ownerKind: 'conversation' | 'task', ownerId: string, selection: WorkspaceSelection): Promise<string> {
     await this.validateSelection(projectId, selection);
+    if (!selection.members.length) return (await this.projectRepositories(projectId, true)).root;
     return this.resolveExecutionPath(ownerKind, ownerId, selection);
   }
 
@@ -841,7 +842,7 @@ export class WorktreeService {
   }
 
   private async validateSelection(projectId: string, selection: WorkspaceSelection): Promise<void> {
-    const { repositories } = await this.projectRepositories(projectId);
+    const { repositories } = await this.projectRepositories(projectId, true);
     const expected = new Set(repositories);
     if (selection.members.length !== expected.size) throw new BadRequestException('Selecione um checkout/worktree para cada repositório do projeto.');
     for (const member of selection.members) {

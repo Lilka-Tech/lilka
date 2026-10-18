@@ -2075,9 +2075,16 @@ body[data-electron="true"][data-work-right-panel-expanded="true"][data-project-w
   right: 44px;
 }
 
+/* Expanded mode owns a second band: native project/worktree controls retain
+   their full first row regardless of translated label lengths. */
+body[data-electron="true"][data-work-right-panel-expanded="true"] .lk-work-layout {
+  padding-top: var(--lk-titlebar-h, 40px);
+  box-sizing: border-box;
+}
+
 body[data-work-right-panel-expanded="true"] .lk-worktree-bar-band {
   z-index: auto;
-  padding-left: max(280px, calc(var(--lk-titlebar-traffic-inset, 78px) + 200px));
+  padding-left: 8px;
   padding-right: 16px;
 }
 

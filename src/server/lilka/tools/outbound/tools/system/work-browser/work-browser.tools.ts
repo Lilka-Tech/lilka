@@ -37,8 +37,7 @@ export class WorkBrowserToolsProvider {
     return {
       work_browser_list_tabs: {
         name: 'work_browser_list_tabs',
-        description:
-          'List tabs in the project-scoped Lilka Work Browser (same cookies/session as the user). Use before navigating or reading a specific page.',
+        description: 'List tabs in the project-scoped Lilka Work Browser (same cookies/session as the user). Use before navigating or reading a specific page.',
         group: WORK_BROWSER_TOOL_GROUP,
         readOnly: true,
         parametersSchema: { type: 'object', properties: {} },
@@ -106,7 +105,7 @@ export class WorkBrowserToolsProvider {
       work_browser_snapshot: {
         name: 'work_browser_snapshot',
         description:
-          'Read the page through a compact accessibility tree with stable ref ids (e1, e2, …). Prefer interactive=true first. Pass previousTree to receive a diff. Take a fresh snapshot after each action.',
+          'Read the page through a compact accessibility tree with opaque generation-scoped ref ids. Prefer interactive=true first. Pass previousTree to receive a diff. Take a fresh snapshot after each action.',
         group: WORK_BROWSER_TOOL_GROUP,
         readOnly: true,
         parametersSchema: {
@@ -163,7 +162,8 @@ export class WorkBrowserToolsProvider {
       },
       work_browser_click: {
         name: 'work_browser_click',
-        description: 'Click an element by ref id from work_browser_snapshot (e.g. e12).',
+        description:
+          'Click an element using an exact opaque ref from the latest snapshot for this tab. Old or foreign refs are rejected; take a new snapshot to recover.',
         group: WORK_BROWSER_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
@@ -179,7 +179,8 @@ export class WorkBrowserToolsProvider {
       },
       work_browser_type: {
         name: 'work_browser_type',
-        description: 'Set text on an input-like element by ref id. Optionally submit the owning form.',
+        description:
+          'Set text only on an enabled text input, textarea or contenteditable using the exact latest snapshot ref. Stale refs and containers are rejected without mutation. Optionally submit the owning form.',
         group: WORK_BROWSER_TOOL_GROUP,
         parametersSchema: {
           type: 'object',
@@ -201,7 +202,7 @@ export class WorkBrowserToolsProvider {
       work_browser_list_page_tools: {
         name: 'work_browser_list_page_tools',
         description:
-          'List WebMCP tools exposed by the current page (navigator.modelContext). Prefer these structured tools when present before free-form DOM interaction.',
+          'List native WebMCP tools registered by the current document. Requires explicit desktop WebMCP opt-in and restart. Chromium modelContextTesting provides discovery; unavailable/disabled reasons require DOM fallback. Never inject a replacement API. Prefer these structured tools when available.',
         group: WORK_BROWSER_TOOL_GROUP,
         readOnly: true,
         parametersSchema: { type: 'object', properties: { ...projectProps } },
@@ -241,12 +242,9 @@ export class WorkBrowserToolsProvider {
           const unavailable = guard();
           if (unavailable) return unavailable;
           const projectId = requireProjectId(scope, args);
-          return runBrowserTool(browser, () =>
-            browser.callPageTool(projectId, args.name, args.arguments ?? {}, { tabId: args.tabId, confirm: args.confirm }),
-          );
+          return runBrowserTool(browser, () => browser.callPageTool(projectId, args.name, args.arguments ?? {}, { tabId: args.tabId, confirm: args.confirm }));
         },
       },
     };
   }
 }
-

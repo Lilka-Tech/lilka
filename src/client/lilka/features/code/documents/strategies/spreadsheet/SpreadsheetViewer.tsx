@@ -155,7 +155,7 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
   const handleSave = useCallback(async () => {
     if (!sheets) return;
     try {
-      const bytes = buildWorkbookBytes(sheets, bookType);
+      const bytes = buildWorkbookBytes(sheets, bookType, ctx.data instanceof ArrayBuffer ? ctx.data : undefined);
       await ctx.saveBinary(bytes);
     } catch {
       window.alert(uiText('code.could.not.save.the.spreadsheet.57ab09'));
@@ -236,6 +236,12 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
           <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
         </LinkButton>
       </div>
+
+      {editing && (
+        <div role="note" style={{ padding: '8px 12px', fontSize: 12, color: 'var(--lk-fg-3)' }}>
+          {uiText('code.spreadsheet.formulaLimitations')}
+        </div>
+      )}
 
       {sheets && sheets.length > 0 && !error ? (
         <div style={tabsBarStyle} role="tablist" aria-label={uiText('components.spreadsheets.20bd38')}>

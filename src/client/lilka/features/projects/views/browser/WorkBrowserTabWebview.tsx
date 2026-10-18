@@ -126,7 +126,7 @@ export function WorkBrowserTabWebview({
         preload: workBrowserGuestPreloadPath(),
         webpreferences: WORK_BROWSER_WEB_PREFERENCES,
         allowpopups: '',
-        style: { flex: 1, width: '100%', height: '100%', border: 0 },
+        style: { flex: 1, width: '100%', height: '100%', border: 0, backgroundColor: '#ffffff' },
       })}
     </div>
   );

@@ -21,7 +21,7 @@ export class ExecuteMcpToolUseCase {
     const tool = mcpId ? await this.mcpToolRepository.findByName(name, mcpId) : await this.mcpToolRepository.findByName(name);
     if (!tool) {
       this.logger.info(`MCP tool ${name} not found`);
-      return { error: `MCP tool "${name}" not found` };
+      return { success: false, code: 'MCP_TOOL_NOT_FOUND', error: `MCP tool "${name}" not found` };
     }
 
     const unavailable = this.unavailableReason(name, tool.mcpId, tool.sourceName);
@@ -29,11 +29,11 @@ export class ExecuteMcpToolUseCase {
     return this.call(name, tool.mcpId, tool.sourceName, args, abortSignal);
   }
 
-  private unavailableReason(name: string, mcpId: UUID, sourceName: string): { error: string } | null {
+  private unavailableReason(name: string, mcpId: UUID, sourceName: string): { success: false; code: string; error: string } | null {
     if (!this.mcpConnection.canExecuteWithoutGeneration?.(mcpId, sourceName)) assertGenerationAllowed('opaque_mcp_tool');
     if (this.mcpConnection.isConnected(mcpId)) return null;
     this.logger.info(`MCP ${mcpId} is not connected`);
-    return { error: `MCP server for tool "${name}" is not connected` };
+    return { success: false, code: 'MCP_SERVER_DISCONNECTED', error: `MCP server for tool "${name}" is not connected` };
   }
 
   private async call(name: string, mcpId: UUID, sourceName: string, args: Record<string, unknown>, abortSignal?: AbortSignal): Promise<unknown> {
@@ -45,7 +45,7 @@ export class ExecuteMcpToolUseCase {
       const message = err instanceof Error ? err.message : String(err);
       const safeMessage = redactSecrets(message);
       this.logger.error(`MCP tool ${name} execution failed: ${safeMessage}`);
-      return { error: `Execution error: ${safeMessage}` };
+      return { success: false, code: 'MCP_TOOL_EXECUTION_FAILED', error: `Execution error: ${safeMessage}` };
     }
   }
 }

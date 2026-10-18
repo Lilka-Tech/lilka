@@ -18,7 +18,7 @@ mock.module('@/client/lilka/contexts/AuthContext', () => ({
   }),
 }));
 mock.module('@/client/lilka/features/billing/useSubscription', () => ({
-  useSubscription: () => ({ canRunInCloud: plan === 'plus' || plan === 'pro', canUseWebhooks: plan === 'pro' }),
+  useSubscription: () => ({ canRunInCloud: plan === 'plus' || plan === 'pro', canUseWebhooks: plan === 'pro', canManageSecrets: plan === 'pro' }),
 }));
 mock.module('@/client/lilka/service', () => ({
   apiTrpc: {
@@ -29,6 +29,7 @@ mock.module('@/client/lilka/service', () => ({
     },
   },
   trpc: {
+    localSecretRouter: { listUserProjectSecrets: { useQuery: () => ({ data: [{ id: 'local-secret-a', name: 'LOCAL_WORKER_KEY' }] }) } },
     remoteAdminRouter: {
       execute: {
         useMutation: () => ({
@@ -37,6 +38,10 @@ mock.module('@/client/lilka/service', () => ({
             calls.push(input);
             if (failed) throw new Error('remote unavailable');
             switch (input.input.action) {
+              case 'getSecretMaintenanceStatus':
+                return { counts: { reserved: 2, promoted: 3, retired: 4 }, cleanupFailures: 1, lastCheckedAt: '2026-10-17T12:00:00Z', vaultRef: 'NEVER_RENDER_REF' };
+              case 'listSecrets':
+                return [{ id: 'cloud-secret-a', name: 'WORKER_KEY', status: 'active' }];
               case 'listDeployments':
                 return [{ id: 'deployment-a', name: 'Deployment A' }];
               case 'listRevisions':
@@ -89,7 +94,9 @@ it('uses authenticated desktop administration without credential arguments, resp
     await flush();
   };
   const select = async (prefix: string, value: string) => {
-    const field = [...host.querySelectorAll('label')].find((item) => item.querySelector('select') && item.textContent?.startsWith(prefix))!.querySelector('select')!;
+    const field = [...host.querySelectorAll('label')]
+      .find((item) => item.querySelector('select') && item.textContent?.startsWith(prefix))!
+      .querySelector('select')!;
     await act(async () => {
       field.value = value;
       field.dispatchEvent(new browser.Event('change', { bubbles: true }));
@@ -106,6 +113,16 @@ it('uses authenticated desktop administration without credential arguments, resp
       details.dispatchEvent(new browser.Event('toggle'));
     });
     await flush();
+    await click('Credential maintenance');
+    expect(host.textContent).toContain('Cleanup failures');
+    expect(host.textContent).toContain('2026-10-17T12:00:00Z');
+    expect(host.textContent).not.toContain('NEVER_RENDER_REF');
+    await click('Load cloud secrets');
+    expect(host.textContent).toContain('cloud-secret-a');
+    expect(host.textContent).toContain('Separate from managed project secrets');
+    await select('Local credential', 'local-secret-a');
+    expect(button('Rotate from selected local credential').disabled).toBe(true);
+    expect(host.querySelector('textarea')?.closest('label')?.textContent).toContain('Bindings');
     await click('Load deployments');
     expect(calls.at(-1)).toEqual({ projectId, group: 'cloud', input: { action: 'listDeployments' } });
     await select('Deployment', 'deployment-a');
@@ -120,6 +137,12 @@ it('uses authenticated desktop administration without credential arguments, resp
     expect(runs[0]).toMatchObject({ projectId, group: 'cloud', input: { deploymentId: 'deployment-a', input: {} } });
     plan = 'pro';
     await render();
+    await click('Rotate from selected local credential');
+    expect(calls.find((call) => call.input.action === 'rotateSecret')).toEqual({
+      projectId,
+      group: 'cloud',
+      input: { action: 'rotateSecret', secretId: 'cloud-secret-a', localSecretRef: 'local-secret-a' },
+    });
     expect(button('Create webhook from selected revision').disabled).toBe(false);
     await click('Create webhook from selected revision');
     expect(calls.find((call) => call.input.action === 'create')).toEqual({

@@ -59,6 +59,7 @@ export const AcpRegistryCatalogResponseSchema = z.object({
 export const UpdateAcpProviderSchema = z
   .object({
     id: UuidSchema,
+    preserveEnvKeys: z.array(z.string().min(1)).max(500).optional(),
   })
   .and(CreateAcpProviderSchema.partial());
 
@@ -70,9 +71,9 @@ export const DeleteAcpProviderSchema = z.object({
   id: UuidSchema,
 });
 
-export const AcpProviderResponseSchema = AcpProviderSchemas.full.extend({
+export const AcpProviderResponseSchema = AcpProviderSchemas.full.omit({ envData: true }).extend({
   args: z.array(z.string()).nullable().optional(),
-  envData: z.record(z.string(), z.string()).nullable().optional(),
+  envKeys: z.array(z.string()),
   registryId: z.string().nullable().optional(),
   lastTestStatus: z.enum(['ok', 'error']).nullable().optional(),
   lastTestError: z.string().nullable().optional(),
@@ -223,3 +224,11 @@ export type EnsureAcpWarmSessionInput = z.infer<typeof EnsureAcpWarmSessionSchem
 export type AcpWarmSessionIdInput = z.infer<typeof AcpWarmSessionIdSchema>;
 export type SetAcpWarmSessionConfigOptionInput = z.infer<typeof SetAcpWarmSessionConfigOptionSchema>;
 export type AcpWarmSessionResponse = z.infer<typeof AcpWarmSessionResponseSchema>;
+
+/** Public ACP metadata never includes stored environment values. */
+export function toAcpProviderResponse(provider: AcpProviderEntity) {
+  const { envData, ...metadata } = provider;
+  let lastTestError = metadata.lastTestError;
+  if (lastTestError) for (const value of Object.values(envData ?? {})) if (value) lastTestError = lastTestError.split(value).join('[REDACTED]');
+  return { ...metadata, lastTestError, envKeys: Object.keys(envData ?? {}).sort() };
+}

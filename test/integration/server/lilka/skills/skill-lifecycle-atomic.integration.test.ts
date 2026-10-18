@@ -1,3 +1,4 @@
+import { buildScriptSkillFiles } from '@/client/lilka/features/console/views/SkillsView/script-skill-draft';
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { access, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
@@ -41,6 +42,16 @@ afterEach(async () => {
 const create = (name = 'Original') =>
   service.create({ name, description: 'Original description', content: '# Original prompt', files: [{ path: 'rules/rule.md', content: 'Rule' }] });
 describe('skills database and filesystem lifecycle', () => {
+  it('creates a structured script draft atomically with a matching executable manifest', async () => {
+    const files = buildScriptSkillFiles({ enabled: true, name: 'marker', runtime: 'sh', arguments: '', effects: 'Print only', content: 'printf QA_MARKER' }, 'Script fixture', 'Inert script fixture');
+    const created = await service.create({ name: 'Script fixture', description: 'Inert script fixture', files });
+    const stored = await db.getRepository(SkillFileEntity).find({ where: { skill: { id: created.id } } });
+    expect(stored.map((file) => file.path).sort()).toEqual(['SKILL.md','manifest.json','scripts/marker.sh']);
+    expect(JSON.parse(stored.find((file) => file.path === 'manifest.json')!.content).scripts[0].entrypoint).toBe('scripts/marker.sh');
+    const before = await db.getRepository(SkillEntity).count();
+    await expect(service.create({ name: 'Invalid script fixture', description: 'Inert invalid fixture', files: [{ path: 'manifest.json', content: JSON.stringify({ scripts: [{ entrypoint: '../escape.sh' }] }) }] })).rejects.toThrow();
+    expect(await db.getRepository(SkillEntity).count()).toBe(before);
+  });
   it('keeps project and read-only filters through the router into database reads', async () => {
     const own = await service.create({ name: 'Selected project', description: 'Selected project skill', projectId: 'project-a' });
     await service.create({ name: 'Another project', description: 'Unrelated project skill', projectId: 'project-b' });

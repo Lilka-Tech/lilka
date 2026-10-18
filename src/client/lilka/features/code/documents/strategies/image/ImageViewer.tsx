@@ -11,6 +11,8 @@ const wrapStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexD
 const toolbarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
+  flexWrap: 'wrap',
+  minWidth: 0,
   gap: 6,
   padding: '6px 10px',
   borderBottom: '1px solid var(--lk-border)',

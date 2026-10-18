@@ -1,3 +1,4 @@
+import { buildDelegatedTaskContext } from '../services/delegated-task-context';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
@@ -178,6 +179,7 @@ export class GenerateTaskStepMessageUseCase {
     stepDescription?: string | null;
     input: string;
     originalTaskInput?: string;
+    delegatedAgencyExecution?: boolean;
     inputSource?: 'user-input' | 'previous-step-output';
     content?: StreamContentPart[];
     attachments?: LocalAttachmentRef[];
@@ -264,11 +266,12 @@ export class GenerateTaskStepMessageUseCase {
       input.commandId as UUID | null | undefined,
     );
 
-    const taskMissionContext = input.originalTaskInput && input.inputSource !== 'user-input' ? input.originalTaskInput : undefined;
-    const taskPrompt = this.formatTaskPrompt({
+    const taskMissionContext = !input.delegatedAgencyExecution && input.originalTaskInput && input.inputSource !== 'user-input' ? input.originalTaskInput : undefined;
+    const localPrompt = this.formatTaskPrompt({
       userPrompt: resolvedPrompt.prompt,
       inputSource: input.inputSource,
     });
+    const taskPrompt = input.delegatedAgencyExecution ? buildDelegatedTaskContext({ taskId: input.taskId, stepId: step.id, stepName: step.name, originalObjective: input.originalTaskInput, receivedInput: localPrompt }) : localPrompt;
 
     const model = agent.model;
     const attachmentParts = await this.localAttachmentResolver.resolve(input.attachments ?? [], model);

@@ -14,12 +14,13 @@ type UsageRow = {
 
 export type AiUsageTotals = {
   calls: number;
+  unmeasuredCalls: number;
   hookCalls: number;
-  inputTokens: number;
-  outputTokens: number;
-  totalTokens: number;
-  cachedInputTokens: number;
-  reasoningTokens: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  cachedInputTokens: number | null;
+  reasoningTokens: number | null;
   costUsd: number | null;
   localCalls: number;
   pricedCalls: number;
@@ -43,12 +44,13 @@ export type AiUsageReport = AiUsageTotals & {
 
 const emptyTotals = (): AiUsageTotals => ({
   calls: 0,
+  unmeasuredCalls: 0,
   hookCalls: 0,
-  inputTokens: 0,
-  outputTokens: 0,
-  totalTokens: 0,
-  cachedInputTokens: 0,
-  reasoningTokens: 0,
+  inputTokens: null,
+  outputTokens: null,
+  totalTokens: null,
+  cachedInputTokens: null,
+  reasoningTokens: null,
   costUsd: 0,
   localCalls: 0,
   pricedCalls: 0,
@@ -91,16 +93,21 @@ export class QueryAiUsageUseCase {
     for (const row of rows) {
       const usage = parseUsage(row.usage);
       if (!usage) continue;
-      const providerName = row.providerName ?? (row.providerKind === 'acp' ? 'ACP' : 'Provider desconhecido');
+      const providerName = row.providerName ?? (row.providerKind === 'acp' ? 'ACP' : '—');
       const providerKey = row.providerId ?? `kind:${row.providerKind ?? 'unknown'}`;
       let provider = providers.get(providerKey);
       if (!provider) {
-        provider = { ...emptyTotals(), providerId: row.providerId, providerName, models: [] };
+        provider = {
+          ...emptyTotals(),
+          providerId: row.providerId,
+          providerName,
+          models: [],
+        };
         providers.set(providerKey, provider);
         report.providers.push(provider);
       }
 
-      const modelName = row.modelName ?? (row.providerKind === 'acp' && row.modelId ? row.modelId : 'Modelo desconhecido');
+      const modelName = row.modelName ?? (row.providerKind === 'acp' && row.modelId ? row.modelId : '—');
       const modelKey = `${providerKey}:${row.modelId ?? modelName}`;
       let model = models.get(modelKey);
       if (!model) {
@@ -114,9 +121,9 @@ export class QueryAiUsageUseCase {
       addUsage(model, usage, row.billingMode, Boolean(row.hookCall));
     }
 
-    report.providers.sort((left, right) => right.totalTokens - left.totalTokens || left.providerName.localeCompare(right.providerName));
+    report.providers.sort((left, right) => (right.totalTokens ?? 0) - (left.totalTokens ?? 0) || left.providerName.localeCompare(right.providerName));
     for (const provider of report.providers) {
-      provider.models.sort((left, right) => right.totalTokens - left.totalTokens || left.modelName.localeCompare(right.modelName));
+      provider.models.sort((left, right) => (right.totalTokens ?? 0) - (left.totalTokens ?? 0) || left.modelName.localeCompare(right.modelName));
     }
     return report;
   }
@@ -139,15 +146,21 @@ function unwrapUsage(value: Record<string, unknown>): Record<string, unknown> {
 }
 
 function addUsage(target: AiUsageTotals, usage: Record<string, unknown>, billingMode: string | null, hookCall: boolean): void {
-  const inputTokens = numberValue(usage.inputTokens ?? usage.promptTokens);
-  const outputTokens = numberValue(usage.outputTokens ?? usage.completionTokens);
+  const inputTokens = observed(usage.inputTokens ?? usage.promptTokens);
+  const outputTokens = observed(usage.outputTokens ?? usage.completionTokens);
   target.calls += 1;
   if (hookCall) target.hookCalls += 1;
-  target.inputTokens += inputTokens;
-  target.outputTokens += outputTokens;
-  target.totalTokens += numberValue(usage.totalTokens) || inputTokens + outputTokens;
-  target.cachedInputTokens += numberValue(usage.cachedInputTokens);
-  target.reasoningTokens += numberValue(usage.reasoningTokens);
+  const totalTokens = observed(usage.totalTokens) ?? (inputTokens != null && outputTokens != null ? inputTokens + outputTokens : null);
+  if (inputTokens == null || outputTokens == null) target.unmeasuredCalls += 1;
+  for (const [field, value] of Object.entries({
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    cachedInputTokens: observed(usage.cachedInputTokens),
+    reasoningTokens: observed(usage.reasoningTokens),
+  })) {
+    if (value != null) target[field as 'inputTokens'] = (target[field as 'inputTokens'] ?? 0) + value;
+  }
   const costStatus = resolveCostStatus(usage, billingMode);
   if (costStatus === 'local') {
     target.localCalls += 1;
@@ -168,4 +181,8 @@ function resolveCostStatus(usage: Record<string, unknown>, billingMode: string |
 
 function numberValue(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+function observed(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }

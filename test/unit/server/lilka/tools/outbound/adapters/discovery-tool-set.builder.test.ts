@@ -49,7 +49,7 @@ describe('DiscoveryToolSetBuilder', () => {
 
     await tools.search_tools.execute({ query: 'file', include_schema: true });
 
-    expect(discoveryService.search).toHaveBeenCalledWith('file', true, ['file_read', 'git_status']);
+    expect(discoveryService.search).toHaveBeenCalledWith('file', true, ['file_read', 'git_status'], expect.objectContaining({ subagentDiscovery: undefined }));
   });
 
   it('execute_tool.execute blocks by default and returns the discovery service result directly', async () => {
@@ -137,4 +137,13 @@ describe('DiscoveryToolSetBuilder', () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(registry.getStatus(background.processId)?.toolName).toBe('mcp:brave.search');
   });
+});
+
+it('does not advertise delegation tools without a native discovery executor', async () => {
+  const { builder, discoveryService } = buildBuilder();
+  const tools = await builder.build(['spawn_subagent', 'spawn_subagent_team']);
+  expect(Object.keys(tools)).toEqual([]);
+  const mixed = await builder.build(['spawn_subagent', 'file_read']);
+  await (mixed.search_tools as any).execute({ query: '', include_schema: false });
+  expect(discoveryService.search).toHaveBeenCalledWith('', false, ['file_read'], expect.any(Object));
 });

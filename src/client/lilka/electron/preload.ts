@@ -9,6 +9,7 @@ function initPreload() {
   const bootstrap: {
     appVersion: string;
     localServerUrl: string | null;
+    platformApiOrigin?: string;
     workBrowserWebviewPreloadPath?: string;
   } = ipcRenderer.sendSync('get-desktop-bootstrap');
   const appVersion = bootstrap.appVersion;
@@ -19,8 +20,11 @@ function initPreload() {
     platform: process.platform,
     appVersion,
     localServerUrl,
+    platformApiOrigin: bootstrap.platformApiOrigin,
     workBrowserWebviewPreloadPath,
     isElectron: true,
+    getWorkBrowserWebMcpStatus: () => ipcRenderer.invoke('work-browser-webmcp-status'),
+    setWorkBrowserWebMcpEnabled: (enabled: boolean) => ipcRenderer.invoke('work-browser-webmcp-preference', enabled),
     openPath: (path: string) => ipcRenderer.invoke('open-path', path),
     openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
     selectFiles: () => ipcRenderer.invoke('select-files'),
@@ -30,32 +34,19 @@ function initPreload() {
     selectHistorySurface: (id: string | null) => ipcRenderer.invoke('history-select-surface', id),
     getHistoryCaptureStatus: () => ipcRenderer.invoke('history-capture-status'),
     getScreenAccess: () => ipcRenderer.invoke('get-screen-access'),
+    getSystemPermissions: () => ipcRenderer.invoke('get-system-permissions'),
     setPendingDesktopCaptureSource: (sourceId: string | null) => ipcRenderer.invoke('set-pending-desktop-capture-source', sourceId),
     injectCookies: (input: BrowserCookieImportRequest) => ipcRenderer.invoke('inject-cookies', input),
-    ensureWorkBrowserProfile: (projectId: string) =>
-      ipcRenderer.invoke('ensure-work-browser-profile', projectId) as Promise<{ migrated: boolean }>,
+    ensureWorkBrowserProfile: (projectId: string) => ipcRenderer.invoke('ensure-work-browser-profile', projectId) as Promise<{ migrated: boolean }>,
     onWorkBrowserOpenUrl: (listener: (payload: { projectId: string; url: string; openInNewTab: boolean }) => void) => {
-      const handler = (_event: IpcRendererEvent, payload: { projectId: string; url: string; openInNewTab: boolean }) =>
-        listener(payload);
+      const handler = (_event: IpcRendererEvent, payload: { projectId: string; url: string; openInNewTab: boolean }) => listener(payload);
       ipcRenderer.on('work-browser-open-url', handler);
       return () => ipcRenderer.removeListener('work-browser-open-url', handler);
     },
-    registerWorkBrowserTab: (payload: {
-      projectId: string;
-      tabId: string;
-      webContentsId: number;
-      url: string;
-      title: string;
-      active: boolean;
-    }) => ipcRenderer.invoke('work-browser-register-tab', payload) as Promise<{ ok: boolean }>,
-    updateWorkBrowserTab: (payload: {
-      projectId: string;
-      tabId: string;
-      url?: string;
-      title?: string;
-      active?: boolean;
-      webContentsId?: number;
-    }) => ipcRenderer.invoke('work-browser-update-tab', payload) as Promise<{ ok: boolean }>,
+    registerWorkBrowserTab: (payload: { projectId: string; tabId: string; webContentsId: number; url: string; title: string; active: boolean }) =>
+      ipcRenderer.invoke('work-browser-register-tab', payload) as Promise<{ ok: boolean }>,
+    updateWorkBrowserTab: (payload: { projectId: string; tabId: string; url?: string; title?: string; active?: boolean; webContentsId?: number }) =>
+      ipcRenderer.invoke('work-browser-update-tab', payload) as Promise<{ ok: boolean }>,
     unregisterWorkBrowserTab: (payload: { projectId: string; tabId: string }) =>
       ipcRenderer.invoke('work-browser-unregister-tab', payload) as Promise<{ ok: boolean }>,
     onWorkBrowserAgentOpenTab: (listener: (payload: { projectId: string; url: string; activate?: boolean }) => void) => {

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AcpProviderTools } from './lilka/acp-provider.tools';
 import { AgencyTools } from './lilka/agency.tools';
 import { AgencyVersionTools } from './lilka/agency-version.tools';
 import { AgentTools } from './lilka/agent.tools';
@@ -39,6 +40,7 @@ export class LilkaToolsOrchestrator {
     private readonly commandTools: CommandTools,
     private readonly skillTools: SkillTools,
     private readonly mcpTools: McpTools,
+    private readonly acpProviderTools: AcpProviderTools,
     private readonly memoryTools: MemoryTools,
     private readonly memoryEngineTools: MemoryEngineTools,
     private readonly notificationTools: NotificationTools,
@@ -68,6 +70,7 @@ export class LilkaToolsOrchestrator {
     this.skillTools.registerAll();
     this.mcpTools.registerAll();
     this.memoryTools.registerAll();
+    this.acpProviderTools.registerAll();
     this.memoryEngineTools.registerAll();
     this.notificationTools.registerAll();
     this.triggerTools.registerAll();

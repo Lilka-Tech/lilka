@@ -1,3 +1,4 @@
+import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -282,8 +283,10 @@ export class ExecutionTraceService {
         payload: { taskId, stepId: stepId ?? null, toolName: value.toolName, input: value.input, modelAttempt },
       });
     } else if (partType === 'tool-result') {
+      const errorCode = toolExecutionFailureCode(value.output ?? value.result);
       await this.appendTaskEvent(taskId, {
-        type: 'tool.call.completed',
+        type: errorCode ? 'tool.call.failed' : 'tool.call.completed',
+        status: errorCode ? 'failed' : 'completed',
         spanId: typeof value.toolCallId === 'string' ? `${value.toolCallId}:result` : undefined,
         parentSpanId: typeof value.toolCallId === 'string' ? value.toolCallId : modelAttempt?.parentSpanId,
         source: 'tool',
@@ -291,7 +294,7 @@ export class ExecutionTraceService {
         modelCallId: modelAttempt?.modelCallId ?? null,
         toolCallId: typeof value.toolCallId === 'string' ? value.toolCallId : null,
         stepId: stepId ?? null,
-        payload: { taskId, stepId: stepId ?? null, toolName: value.toolName, output: value.output ?? value.result, modelAttempt },
+        payload: { taskId, stepId: stepId ?? null, toolName: value.toolName, output: value.output ?? value.result, ...(errorCode ? { errorCode } : {}), modelAttempt },
       });
     } else if (partType === 'tool-error') {
       await this.appendTaskEvent(taskId, {

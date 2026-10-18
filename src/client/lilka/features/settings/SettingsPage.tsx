@@ -1,3 +1,4 @@
+import { TranscriptionTab } from '@/client/lilka/features/console/views/SettingsView/tabs/TranscriptionTab';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -391,11 +392,7 @@ function AccountSettings() {
         ) : null}
 
         <InlineStatus tone={cloudAccount ? 'success' : 'info'}>
-          {cloudAccount
-            ? uiText('settings.connected.account.preferences.and.private.memory.are.separated.by.5f7803')
-            : auth.isAuthEnabled
-              ? uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')
-              : uiText('settings.local.profile.works.offline.and.is.not.sent.to.f350c1')}
+          {cloudAccount ? uiText('settings.connected.account.preferences.and.private.memory.are.separated.by.5f7803') : uiText('account.localWithoutAccount')}
         </InlineStatus>
 
         {!auth.isAuthenticated ? (
@@ -536,54 +533,14 @@ function NotificationSettings() {
 }
 
 function VoicePreferenceSettings() {
-  const utils = trpc.useUtils();
-  const query = trpc.userSettingsRouter.queryUserSettings.useQuery();
-  const update = trpc.userSettingsRouter.updateUserSettings.useMutation({
-    onSuccess: () => utils.userSettingsRouter.queryUserSettings.invalidate(),
-  });
-  if (!query.data)
-    return (
-      <PersonalContent
-        title={uiText('components.voice.0d1c9a')}
-        description={uiText('settings.personal.language.for.voice.prompts.and.transcriptions.03be3e')}
-        icon="Mic"
-      >
-        <InlineStatus tone={query.isError ? 'error' : 'info'}>
-          {query.isError ? uiText('console.failed.to.load.preferences.28b52e') : uiText('console.loading.preferences.1c0f4e')}
-        </InlineStatus>
-        {query.isError && (
-          <button type="button" onClick={() => void query.refetch()}>
-            {uiText('harness.implementation.ui.01')}
-          </button>
-        )}
-      </PersonalContent>
-    );
   return (
     <PersonalContent
       title={uiText('components.voice.0d1c9a')}
-      description={uiText('settings.personal.language.for.voice.prompts.and.transcriptions.03be3e')}
+      description={uiText('voice.model.installation')}
       icon="Mic"
+      headerActions={<OwnershipChip owner="device" />}
     >
-      <FormField
-        label={uiText('components.preferred.language.9064d0')}
-        helperText={uiText('settings.the.installed.whisper.model.is.a.device.setting.managed.091f40')}
-        defaultValue={query.data.transcriptionLanguage ?? ''}
-        placeholder={uiText('console.automatic.c9c992')}
-        disabled={update.isPending}
-        onBlur={(event) => {
-          const value = event.target.value.trim() || null;
-          if (value !== (query.data.transcriptionLanguage ?? null)) update.mutate({ id: query.data.id, transcriptionLanguage: value });
-        }}
-      />
-      <div role="status" aria-live="polite">
-        {update.isPending ? (
-          uiText('harness.implementation.ui.02')
-        ) : update.isError ? (
-          <span role="alert">{update.error.message}</span>
-        ) : update.isSuccess ? (
-          uiText('harness.implementation.ui.03')
-        ) : null}
-      </div>
+      <TranscriptionTab />
     </PersonalContent>
   );
 }

@@ -24,6 +24,7 @@ export class MacAccessibilityProvider implements AccessibilityProvider {
   constructor(private readonly execAsync: ExecAsync) {}
 
   async getTree(appName: string | undefined, maxDepth: number): Promise<AccessibilityTreeResult> {
+    const startedAt = Date.now();
     const app = appName ?? 'frontmost';
     if (!Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 32)
       return { ok: false, source: 'ax', app, error: 'Invalid accessibility depth', coverageIncomplete: true };
@@ -32,28 +33,30 @@ export class MacAccessibilityProvider implements AccessibilityProvider {
     const script = this.buildScript(appTarget, maxDepth);
 
     try {
-      const { stdout } = await this.execAsync(`osascript -e '${script.replace(/'/g, "'\"'\"'")}'`, { timeout: 15000 });
+      const { stdout } = await this.execAsync(`exec osascript -e '${script.replace(/'/g, "'\"'\"'")}'`, { timeout: 15000 });
       if (stdout.trim() === BUDGET_EXCEEDED)
-        return { ok: false, source: 'ax', app, error: 'Accessibility collection budget exceeded', coverageIncomplete: true };
+        return { ok: false, source: 'ax', app, error: 'Accessibility collection budget exceeded', errorCode: 'AX_COLLECTION_LIMIT', durationMs: Date.now() - startedAt, coverageIncomplete: true };
       const tree = parseAxLines(stdout);
       if (!tree) {
         return {
           ok: false,
           source: 'ax',
           app,
-          error: 'No accessible window found or accessibility permission not granted',
+          error: 'No accessible window returned. Check the target app and observed permissions.',
+          errorCode: 'AX_NO_WINDOW', durationMs: Date.now() - startedAt,
           ...(stdout.startsWith(ENCODED_HEADER) ? { coverageIncomplete: true } : {}),
         };
       }
       return { ok: true, source: 'ax', app, tree };
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Failed to read accessibility tree';
       const failure = error as { code?: string; killed?: boolean } | null;
       return {
         ok: false,
         source: 'ax',
         app,
-        error: message,
+        error: failure?.killed ? 'Accessibility collection timed out. Retry with a smaller depth or inspect desktop permission status.' : 'Accessibility process failed. Check the target app and observed desktop permissions.',
+        errorCode: failure?.killed ? 'AX_TIMEOUT' : 'AX_PROCESS_FAILED',
+        durationMs: Date.now() - startedAt,
         ...(failure?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' || failure?.killed ? { coverageIncomplete: true } : {}),
       };
     }
@@ -86,7 +89,7 @@ on emit(elem, depth, maxD)
   end if
   set my axVisited to (my axVisited) + 1
   tell application "System Events"
-    set outLines to ""
+    set axOutputText to ""
     set r to ""
     set n to ""
     set v to ""
@@ -125,17 +128,17 @@ on emit(elem, depth, maxD)
       set my axLimit to true
       return ""
     end if
-    set outLines to (depth as text) & "${FS}" & my encodeField(r) & "${FS}" & my encodeField(n) & "${FS}" & my encodeField(v) & "${FS}" & px & "${FS}" & py & "${FS}" & sw & "${FS}" & sh & "${RS}"
+    set axOutputText to (depth as text) & "${FS}" & my encodeField(r) & "${FS}" & my encodeField(n) & "${FS}" & my encodeField(v) & "${FS}" & px & "${FS}" & py & "${FS}" & sw & "${FS}" & sh & "${RS}"
     if depth < maxD then
       try
         set kids to UI elements of elem
         repeat with k in kids
           if my axLimit then exit repeat
-          set outLines to outLines & my emit(k, depth + 1, maxD)
+          set axOutputText to axOutputText & my emit(k, depth + 1, maxD)
         end repeat
       end try
     end if
-    return outLines
+    return axOutputText
   end tell
 end emit
 

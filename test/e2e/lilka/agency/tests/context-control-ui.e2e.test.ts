@@ -39,12 +39,15 @@ test('chat reload retains history and manual compression executes the visible co
     await page.goto(hooks);
     const event = page.getByRole('combobox', { name: 'When the Hook runs', exact: true });
     await expect(event).toHaveValue('context_compression_before');
+    await page.getByRole('combobox', { name: / agent$/ }).first().selectOption({ label: 'Context Compressor' });
     const engines = page.getByRole('combobox', { name: /compression engine$/ });
+    // Configure the fixture explicitly; a new rule defaults to its agent engine.
+    await engines.first().selectOption('conversation');
     await expect(engines.first()).toHaveValue('conversation');
     const prompt = page.getByRole('textbox', { name: /prompt template$/ }).first();
-    await expect(prompt).toHaveValue(/CONTEXT CHECKPOINT COMPACTION/);
+    // This is a new project rule; enter its prompt rather than assuming an inherited default is editable here.
     await prompt.fill('Preserve the QA request and verified answers. Return only a compact handoff summary.');
-    const saved = page.waitForResponse((response) => response.url().includes('hookConfigurationRouter.updateHook') && response.request().method() === 'POST');
+    const saved = page.waitForResponse((response) => response.url().includes('hookConfigurationRouter.createHook') && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Save project Hook', exact: true }).first().click();
     expect((await saved).ok()).toBe(true);
     await page.reload();
@@ -100,7 +103,12 @@ test('chat reload retains history and manual compression executes the visible co
     await page.screenshot({ path: testInfo.outputPath('context-control-compact.png') });
     await page.goto(`/projects/${projectId}/harness/settings/hooks?event=context_limit_reached`);
     await expect(event).toHaveValue('context_limit_reached');
-    await expect(page.getByRole('textbox', { name: /prompt template$/ }).first()).toHaveValue(/CONTEXT CHECKPOINT COMPACTION/);
+    await page.getByRole('combobox', { name: / agent$/ }).first().selectOption({ label: 'Context Compressor' });
+    await engines.first().selectOption('conversation');
+    await prompt.fill('Preserve the QA request and verified answers. Return only a compact handoff summary.');
+    const limitHookSaved = page.waitForResponse(response => response.url().includes('hookConfigurationRouter.createHook') && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Save project Hook', exact: true }).first().click();
+    expect((await limitHookSaved).ok()).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('context-limit-hook.png') });
     // Actual automatic limit execution, using UI to change the cap. Only model tokens are fixtures.
     await page.goto(conversationUrl);
@@ -141,13 +149,7 @@ test('chat reload retains history and manual compression executes the visible co
     );
     await limit.press('End');
     expect((await cleared).ok()).toBe(true);
-    // An explicitly opened archived chat must remain addressable and retain all messages.
-    const archived = await fetch(`${server}/trpc/conversationRouter.updateConversation`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: conversationId, archived: true }),
-    });
-    expect(archived.ok).toBe(true);
+    // Active conversation remains addressable; archiving was removed from the product.
     await page.goto(conversationUrl);
     await expect(history).toContainText('QA context request 1');
     await expect(history).toContainText('Continued after automatic compression');

@@ -15,6 +15,13 @@ const service = new TranscriptionService(new FileValidationService(mockLogger));
 // throughout to keep the suite fast; it's already exercised against real
 // speech/video content recorded specifically for this test file.
 describe('TranscriptionService — transcribeAudio (real ffmpeg + whisper)', () => {
+  it('does not silently substitute base when persisted preferences cannot be read', async () => {
+    const unavailable = new TranscriptionService(new FileValidationService(mockLogger), {
+      execute: async () => { throw new Error('Synthetic database outage'); },
+    } as any);
+    await expect(unavailable.getConfiguration()).rejects.toThrow('preferences are temporarily unavailable');
+    await expect(unavailable.transcribeAudio({ path: AUDIO_PATH })).rejects.toThrow('preferences are temporarily unavailable');
+  });
   it('uses the Console Whisper model and language when the call omits overrides', async () => {
     const configured = new TranscriptionService(new FileValidationService(mockLogger), {
       execute: async () => ({ transcriptionWhisperModel: 'tiny', transcriptionLanguage: 'pt' }),
@@ -22,6 +29,16 @@ describe('TranscriptionService — transcribeAudio (real ffmpeg + whisper)', () 
     const result = await configured.transcribeAudio({ path: AUDIO_PATH });
 
     expect(result.model).toBe('tiny');
+    expect(result.language).toBe('pt');
+    expect(result.transcript.trim().length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('normalizes a configured BCP-47 region before passing the language to real Whisper', async () => {
+    const configured = new TranscriptionService(new FileValidationService(mockLogger), {
+      execute: async () => ({ transcriptionWhisperModel: 'tiny', transcriptionLanguage: 'pt-BR' }),
+    } as any);
+    expect(await configured.getConfiguration()).toEqual({ model: 'tiny', language: 'pt' });
+    const result = await configured.transcribeAudio({ path: AUDIO_PATH });
     expect(result.language).toBe('pt');
     expect(result.transcript.trim().length).toBeGreaterThan(0);
   }, 60_000);

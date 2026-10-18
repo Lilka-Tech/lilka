@@ -49,6 +49,7 @@ export class HistorySourceSchemaMigrationSeed {
         sessionId varchar NOT NULL, policyVersion integer NOT NULL, hash varchar NOT NULL,
         firstSequence integer NOT NULL, lastSequence integer NOT NULL, startedAt datetime NOT NULL,
         endedAt datetime NOT NULL, sourceIds text NOT NULL, createdAt datetime NOT NULL DEFAULT (datetime('now')))`);
+      if (!columns.some((item) => item.name === 'chronicleModelId')) await manager.query('ALTER TABLE history_setting_entity ADD COLUMN chronicleModelId varchar');
       if (!columns.some((item) => item.name === 'collectionCursor')) await manager.query('ALTER TABLE history_setting_entity ADD COLUMN collectionCursor text');
       for (const column of ['chroniclesEnabledAfter', 'historyEnabledAfter']) {
         if (!columns.some((item) => item.name === column)) await manager.query(`ALTER TABLE history_setting_entity ADD COLUMN ${column} datetime`);

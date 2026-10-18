@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { Repository, type QueryDeepPartialEntity } from 'typeorm';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { referencedModelIds } from '@/server/lilka/models/outbound/adapters/model-reference-guard';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
@@ -40,9 +40,19 @@ export class ProvidersRepositoryAdapter implements ProvidersRepository {
     return result;
   }
 
+  async updateIfUnchanged(id: string, expected: ProviderEntity, data: ProviderUpdatePayload): Promise<void> {
+    await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
+      const repository = manager.getRepository(ProviderEntity);
+      const current = await repository.findOneBy({ id });
+      const fingerprint = (provider: ProviderEntity) => JSON.stringify([provider.name, provider.baseUrl, provider.apiKey, provider.authFields, provider.configurationRequired, provider.billingMode]);
+      if (!current || fingerprint(current) !== fingerprint(expected)) throw new ConflictException('Provider configuration changed during validation. Reload before saving.');
+      await repository.update(id, data as QueryDeepPartialEntity<ProviderEntity>);
+    });
+  }
+
   async update(id: string, data: ProviderUpdatePayload): Promise<void> {
     this.logger.debug(`input=${JSON.stringify(sanitizeProviderForLog({ id, ...data }))}`);
-    await this.repo.update(id as string, data);
+    await this.repo.update(id as string, data as QueryDeepPartialEntity<ProviderEntity>);
     this.logger.debug('completed');
   }
 

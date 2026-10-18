@@ -134,12 +134,12 @@ describe('ConversationTools', () => {
     });
   });
 
-  it('treats pipe queries as OR and excludes archived conversations by default', async () => {
+  it('treats pipe queries as OR and includes legacy archived conversations', async () => {
     const candidate = {
       id: 'conversation-1',
       projectId: 'project-1',
       title: 'Nome dois',
-      archived: false,
+      archived: true,
       kind: 'agent',
       surface: 'chat',
       updatedAt: new Date(),
@@ -150,9 +150,11 @@ describe('ConversationTools', () => {
     const result = await registeredTools.get('search_conversations').execute({ query: 'nome1|nome2', projectId: 'ignored', __activeProjectId: 'project-1' });
 
     expect(result.total).toBe(1);
-    expect(result.query).toMatchObject({ terms: ['nome1', 'nome2'], mode: 'or', includeArchived: false });
+    expect(result.query).toMatchObject({ terms: ['nome1', 'nome2'], mode: 'or' });
     const builder = conversationRepo.createQueryBuilder.mock.results[0].value;
-    expect(builder.andWhere).toHaveBeenCalledWith('conversation.archived = :archived', { archived: false });
+    expect(builder.andWhere).not.toHaveBeenCalled();
+    expect(result.conversations[0].id).toBe(candidate.id);
+    expect(registeredTools.get('search_conversations').parametersSchema.properties).not.toHaveProperty('includeArchived');
   });
 
   it('reads recent messages with a cursor and reports truncation', async () => {

@@ -1,1 +1,1 @@
-export type WorkSection = 'conversations' | 'agencies' | 'archived';
+export type WorkSection = 'conversations' | 'agencies';

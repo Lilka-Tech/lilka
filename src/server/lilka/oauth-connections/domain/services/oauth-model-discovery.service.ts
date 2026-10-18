@@ -32,6 +32,36 @@ export class OAuthModelDiscoveryService {
     private readonly githubCopilotRuntime: GitHubCopilotRuntimeService,
   ) {}
 
+  /** Validate the candidate itself. Unlike discovery, this never substitutes a fallback catalog. */
+  async validateCandidate(connection: OAuthConnectionEntity): Promise<OAuthModel[]> {
+    const config = getOAuthConfig(connection.providerName.replace('-account', ''));
+    if (!config || !connection.accessToken || !config.codexBaseUrl.trim()) throw new Error('OAuth candidate is incomplete.');
+    const headers = new Headers({ Authorization: `Bearer ${connection.accessToken}`, originator: 'codex_cli_rs' });
+    if (connection.accountId) headers.set('ChatGPT-Account-Id', connection.accountId);
+    try {
+      const response = await fetch(`${config.codexBaseUrl}/models?client_version=${CODEX_CLIENT_VERSION}`, { headers, signal: AbortSignal.timeout(15_000) });
+      if (!response.ok) throw new Error('OAuth candidate unavailable');
+      const data = (await response.json()) as { models?: unknown[] };
+      const models = (Array.isArray(data.models) ? data.models : []).filter(
+        (model): model is Record<string, unknown> & { slug: string } =>
+          Boolean(model) &&
+          typeof model === 'object' &&
+          typeof (model as Record<string, unknown>).slug === 'string' &&
+          Boolean((model as Record<string, unknown>).slug),
+      );
+      if (!models.length) throw new Error('OAuth candidate has no models');
+      return models.map((model) => ({
+        id: model.slug,
+        name: typeof model.display_name === 'string' ? model.display_name : model.slug,
+        contextWindow: typeof model.context_window === 'number' ? model.context_window : null,
+        supportsTools: true,
+        supportsStreaming: true,
+      }));
+    } catch {
+      throw new Error('The new account could not be validated. The saved connection was preserved.');
+    }
+  }
+
   async discoverModels(connection: OAuthConnectionEntity): Promise<OAuthModel[]> {
     const providerKey = connection.providerName.replace('-account', '');
     const config = getOAuthConfig(providerKey);

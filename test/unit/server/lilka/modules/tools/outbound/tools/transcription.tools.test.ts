@@ -14,6 +14,16 @@ function buildRealProvider(): TranscriptionToolsProvider {
 }
 
 describe('TranscriptionToolsProvider', () => {
+  it('exposes checkpoint inspection without acquisition or preference mutations', async () => {
+    const rows = [{ model: 'tiny', available: true }, { model: 'base', available: false }];
+    let acquisitions = 0;
+    const provider = new TranscriptionToolsProvider({ getConfiguration: async () => ({ model: 'tiny', language: 'pt' }), models: { list: async () => rows, start: async () => { acquisitions++; } } } as never);
+    const tools = provider.build();
+    expect(await tools.list_transcription_models.execute!({})).toEqual({ configuration: { model: 'tiny', language: 'pt' }, models: rows });
+    expect(acquisitions).toBe(0);
+    expect(tools.list_transcription_models.parametersSchema.additionalProperties).toBe(false);
+    expect((tools.transcribe_audio.parametersSchema.properties!.model as any).description).toContain('user-selected');
+  });
   it('expõe transcribe_audio e transcribe_video', () => {
     const provider = new TranscriptionToolsProvider({} as never);
     const tools = provider.build();

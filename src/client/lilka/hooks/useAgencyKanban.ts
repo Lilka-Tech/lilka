@@ -24,18 +24,7 @@ const AGENCY_KANBAN_STALE_TIME_MS = 30_000;
 
 interface UseAgencyKanbanOptions {
   subscribeToVisibleTasks?: boolean;
-  archived?: boolean;
   projectId?: string | null;
-}
-
-const TASK_ARCHIVE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
-const TERMINAL_TASK_STATUSES = new Set<TaskLike['status']>(['completed', 'failed', 'cancelled']);
-
-export function isTaskArchived(task: TaskLike, now = Date.now()): boolean {
-  if (task.archivedAt) return true;
-  if (!TERMINAL_TASK_STATUSES.has(task.status)) return false;
-  const terminalAt = new Date(task.updatedAt ?? task.createdAt).getTime();
-  return Number.isFinite(terminalAt) && now - terminalAt >= TASK_ARCHIVE_AFTER_MS;
 }
 
 export interface UseAgencyKanbanReturn {
@@ -100,8 +89,8 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
 
   const tasks = useMemo(() => {
     const all = (tasksQuery.data ?? []) as unknown as TaskLike[];
-    return all.filter((task) => isTaskArchived(task) === Boolean(options.archived));
-  }, [options.archived, tasksQuery.data]);
+    return all;
+  }, [tasksQuery.data]);
 
   const liveSyncEnabled = options.subscribeToVisibleTasks ?? false;
   useAgencyTaskLiveSync(agencyId, liveSyncEnabled);

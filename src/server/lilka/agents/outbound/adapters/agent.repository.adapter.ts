@@ -1,9 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial, In, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { type DeepPartial, In, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { PluginAgentBindingEntity } from '@/server/lilka/plugins/domain/entities/plugin-agent-binding.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -55,7 +56,9 @@ export class AgentRepositoryAdapter implements AgentRepository {
   async findAllAgents(): Promise<AgentEntity[]> {
     this.logger.info('Querying all agents');
 
-    const agents = await this.repository.find({ relations: [...this.agentRelations] });
+    const agents = await this.repository.find({
+      relations: [...this.agentRelations],
+    });
     await this.hydrateFallbackModels(agents);
     await this.hydrateFallbackAcpProviders(agents);
     await this.hydrateExecutionSequence(agents);
@@ -173,11 +176,29 @@ export class AgentRepositoryAdapter implements AgentRepository {
 
         const permissionRepository = manager.getRepository(ToolCallPermissionEntity);
         if (toolCallPermissions) {
-          await permissionRepository.delete({ agentId: id });
-          if (toolCallPermissions.length > 0) {
-            const permissions = toolCallPermissions as ToolCallPermissionMutation[];
-            await permissionRepository.save(this.buildPermissionRows(permissionRepository, id, permissions));
-          }
+          // Plugin grants belong to their bindings, not to the capability editor's
+          // replacement payload. Keep their identities stable in this transaction.
+          const bindings = manager.connection.hasMetadata(PluginAgentBindingEntity)
+            ? await manager.getRepository(PluginAgentBindingEntity).find({ where: { agentId: id, active: true } })
+            : [];
+          const managedIds = new Set(bindings.map((binding) => binding.permissionId).filter(Boolean));
+          const existing = await permissionRepository.find({
+            where: { agentId: id },
+          });
+          const managed = existing.filter((permission) => managedIds.has(permission.id));
+          const removable = existing.filter((permission) => !managedIds.has(permission.id));
+          if (removable.length) await permissionRepository.delete(removable.map((permission) => permission.id));
+          const permissions = (toolCallPermissions as ToolCallPermissionMutation[]).filter(
+            (permission) =>
+              !managed.some(
+                (grant) =>
+                  grant.kind === permission.kind &&
+                  (grant.skillId ?? null) === (permission.skillId ?? null) &&
+                  (grant.mcpId ?? null) === (permission.mcpId ?? null) &&
+                  (grant.toolId ?? null) === (permission.toolId ?? null),
+              ),
+          );
+          if (permissions.length) await permissionRepository.save(this.buildPermissionRows(permissionRepository, id, permissions));
         }
       });
     } else if (hasAgentUpdates) {
@@ -237,9 +258,16 @@ export class AgentRepositoryAdapter implements AgentRepository {
 
     const [models, acpProviders] = await Promise.all([
       modelIds.size > 0
-        ? this.modelRepository.find({ where: { id: In([...modelIds] as UUID[]) }, relations: ['provider'] })
+        ? this.modelRepository.find({
+            where: { id: In([...modelIds] as UUID[]) },
+            relations: ['provider'],
+          })
         : Promise.resolve([] as ModelEntity[]),
-      acpIds.size > 0 ? this.acpProviderRepository.find({ where: { id: In([...acpIds] as UUID[]) } }) : Promise.resolve([] as AcpProviderEntity[]),
+      acpIds.size > 0
+        ? this.acpProviderRepository.find({
+            where: { id: In([...acpIds] as UUID[]) },
+          })
+        : Promise.resolve([] as AcpProviderEntity[]),
     ]);
 
     const modelById = new Map(models.map((m) => [m.id, m]));

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
@@ -77,6 +78,57 @@ export class ModelsSeed {
       // Enrich models with provider-specific metadata (context window, capabilities, etc.)
       await this.enrichModelsMetadata(providerId, providerConfig);
     });
+  }
+
+  /** No inference: prove this endpoint distinguishes candidate from random invalid auth. */
+  async testCandidateAuthentication(providerConfig: ProviderSeedConfig, apiKey: string): Promise<boolean> {
+    // Existing custom credentials would mask the candidate, so cannot prove it.
+    if (providerConfig.authFields?.some((field) => field.value.trim())) return false;
+    if (providerConfig.name === ProviderName.TYPESAFE || ProviderClassifier.isLocal(providerConfig.name)) return false;
+    let endpoint = `${providerConfig.baseUrl}/models`;
+    const isOpenRouter = providerConfig.name === ProviderName.OPENROUTER;
+    if (isOpenRouter) {
+      try {
+        const base = new URL(providerConfig.baseUrl);
+        if (
+          base.origin !== 'https://openrouter.ai' ||
+          base.pathname.replace(/\/$/, '') !== '/api/v1' ||
+          base.username ||
+          base.password ||
+          base.search ||
+          base.hash
+        )
+          return false;
+        endpoint = new URL('key', `${base.href.replace(/\/$/, '')}/`).href;
+      } catch {
+        return false;
+      }
+    }
+    const probe = async (key: string) => {
+      const auth = this.buildProviderAuth(providerConfig, key);
+      const query = { ...(providerConfig.name === ProviderName.GOOGLE ? { key } : {}), ...(auth.query ?? {}) };
+      const [response, error] = await this.httpPort.get({
+        url: endpoint,
+        headers: auth.headers,
+        query: Object.keys(query).length ? query : undefined,
+        timeout: 8000,
+        failureLogLevel: 'debug',
+      });
+      if (error || !response) return null;
+      if (isOpenRouter && response.statusCode === 200) {
+        const body = this.asRecord(response.body);
+        if (!body || !this.asRecord(body.data)) return null;
+      }
+      return response.statusCode;
+    };
+    try {
+      const candidateStatus = await probe(apiKey);
+      if (candidateStatus !== 200) return false;
+      const invalidStatus = await probe(`lilka-invalid-${randomUUID()}`);
+      return invalidStatus === 401 || invalidStatus === 403;
+    } catch {
+      return false;
+    }
   }
 
   async testProviderConnection(providerConfig: ProviderSeedConfig, apiKey?: string): Promise<{ ok: true; modelCount: number } | { ok: false; error: string }> {

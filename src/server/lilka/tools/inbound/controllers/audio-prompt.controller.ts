@@ -75,6 +75,26 @@ export class AudioPromptController implements OnModuleInit {
       }
     });
 
+    fastify.get('/api/audio-prompts/models', async () => this.transcription.models.list());
+    fastify.post<{ Params: { model: string }; Body: { confirmDownload?: boolean } }>('/api/audio-prompts/models/:model/download', async (request, reply) => {
+      if (request.body?.confirmDownload !== true || Object.keys(request.body).some((key) => key !== 'confirmDownload'))
+        return reply.status(400).send({ error: 'Explicit download confirmation is required' });
+      try {
+        await this.transcription.models.start(request.params.model);
+        return reply.status(202).send({ accepted: true });
+      } catch {
+        return reply.status(400).send({ error: 'Unsupported Whisper model' });
+      }
+    });
+    fastify.delete<{ Params: { model: string } }>('/api/audio-prompts/models/:model/download', async (request, reply) => {
+      try {
+        this.transcription.models.cancel(request.params.model);
+        return { cancelled: true };
+      } catch {
+        return reply.status(400).send({ error: 'Unsupported Whisper model' });
+      }
+    });
+
     fastify.get('/api/audio-prompts/health', async () => this.transcription.prerequisites());
     fastify.get('/api/audio-prompts/:fileName', async (request, reply) => {
       const { fileName } = request.params as { fileName: string };

@@ -27,6 +27,7 @@ type CronTickEvent = {
   subscriberId: string;
   cronExpression: string;
   firedAt?: Date;
+  attemptId?: string;
 };
 
 @Injectable()
@@ -45,14 +46,31 @@ export class FireCronTriggerUseCase {
     @Optional() private readonly lifecycle?: StableAgentLifecycle,
   ) {}
 
-  async handle(event: CronTickEvent): Promise<void> {
+  async handle(input: CronTickEvent): Promise<void> {
+    const trigger = await this.triggerRepository.findRunnableById(input.subscriberId);
+    if (!trigger || trigger.type !== TriggerType.CRON || !trigger.isActive) return;
+    const event = { ...input, attemptId: randomUUID() };
+    await this.triggerRepository.beginAttempt?.(event.attemptId, trigger, input.firedAt ?? new Date());
+    try {
+      await this.handleAttempt(event);
+      await this.triggerRepository.finishAttempt?.(event.attemptId, 'completed_without_task');
+    } catch (error) {
+      await this.triggerRepository.finishAttempt?.(event.attemptId, 'failed', { errorCode: 'SCHEDULE_DISPATCH_FAILED' });
+      throw error;
+    }
+  }
+
+  private async handleAttempt(event: CronTickEvent): Promise<void> {
     this.logger.info({ subscriberId: event.subscriberId, cronExpression: event.cronExpression }, 'Cron trigger fired');
 
-    const trigger = await this.findRunnable(event.subscriberId);
+    const trigger = await this.findRunnable(event.subscriberId, event.attemptId);
     if (!trigger) return;
     if (trigger.runOnce && trigger.projectId) {
       // At-most-once attempt: a crash after the claim may lose a wake-up, but never resends a completed prompt.
-      if (!(await this.triggerRepository.claimOneShot(trigger.projectId, trigger.id))) return;
+      if (!(await this.triggerRepository.claimOneShot(trigger.projectId, trigger.id))) {
+        if (event.attemptId) await this.triggerRepository.finishAttempt?.(event.attemptId, 'skipped_already_claimed');
+        return;
+      }
       await this.moduleRef.get(ChangeTriggerStatusUseCase, { strict: false }).execute(trigger.projectId, trigger.id, false);
     }
 
@@ -99,7 +117,7 @@ export class FireCronTriggerUseCase {
     );
   }
 
-  private async findRunnable(subscriberId: string): Promise<TriggerEntity | null> {
+  private async findRunnable(subscriberId: string, attemptId?: string): Promise<TriggerEntity | null> {
     const trigger = await this.triggerRepository.findRunnableById(subscriberId);
     if (!trigger || trigger.type !== TriggerType.CRON || !trigger.isActive) {
       this.logger.debug({ subscriberId }, 'Skipping inactive or missing cron trigger');
@@ -109,6 +127,7 @@ export class FireCronTriggerUseCase {
       await this.triggerScopePolicy.assertRunnable(trigger);
       return trigger;
     } catch (error) {
+      if (attemptId) await this.triggerRepository.finishAttempt?.(attemptId, 'failed', { errorCode: 'TRIGGER_TARGET_OUT_OF_SCOPE' });
       this.logger.warn({ triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale cron trigger');
       return null;
     }
@@ -150,10 +169,14 @@ export class FireCronTriggerUseCase {
       : await this.taskExecution.createAgencyTask(agencyId as string, input, taskContext);
     if (taskErr) {
       this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create task for cron trigger');
+      if (event.attemptId) await this.triggerRepository.finishAttempt?.(event.attemptId, 'failed', { errorCode: 'TASK_CREATION_FAILED' });
       this.notifyTaskFailure(trigger, event, taskErr.message);
       return;
     }
-    if (task) this.taskExecution.executeSafely(task.id);
+    if (task) {
+      if (event.attemptId) await this.triggerRepository.finishAttempt?.(event.attemptId, 'dispatched', { taskId: task.id });
+      this.taskExecution.executeSafely(task.id);
+    }
   }
 
   private notifyTaskFailure(trigger: { id: string; name: string | null }, event: CronTickEvent, message: string): void {
@@ -184,6 +207,7 @@ export class FireCronTriggerUseCase {
 
     const agentId = await this.resolveAgentId(conversationId, trigger.agentId);
     if (!agentId) {
+      if (event.attemptId) await this.triggerRepository.finishAttempt?.(event.attemptId, 'failed', { errorCode: 'CONVERSATION_AGENT_UNAVAILABLE' });
       const message = `Could not resolve agent for conversation ${conversationId}`;
       this.logger.error({ triggerId: trigger.id, conversationId }, message);
       if (this.createNotificationUseCase) {
@@ -206,6 +230,7 @@ export class FireCronTriggerUseCase {
     });
 
     if (resumeErr) {
+      if (event.attemptId) await this.triggerRepository.finishAttempt?.(event.attemptId, 'failed', { errorCode: 'CONVERSATION_RESUME_FAILED' });
       this.logger.error({ triggerId: trigger.id, conversationId, error: resumeErr.message }, 'Failed to resume conversation from cron trigger');
       if (this.createNotificationUseCase) {
         void this.createNotificationUseCase.execute({
@@ -218,6 +243,7 @@ export class FireCronTriggerUseCase {
       return;
     }
 
+    if (event.attemptId) await this.triggerRepository.finishAttempt?.(event.attemptId, 'resumed', { runId: result?.runId });
     this.logger.info({ triggerId: trigger.id, conversationId, runId: result?.runId }, 'Scheduled conversation resume from cron trigger');
   }
 

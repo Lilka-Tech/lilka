@@ -1,9 +1,11 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { KnowledgeUploadAttemptService } from '../../domain/services/knowledge-upload-attempt.service';
 import { createWriteStream } from 'node:fs';
 import { mkdir, open, realpath, rename, rm, stat } from 'node:fs/promises';
 import { basename, extname, join, resolve, sep } from 'node:path';
-import { type Readable, Transform } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { HttpException, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { FastifyInstance } from 'fastify';
@@ -106,6 +108,7 @@ export class KnowledgeUploadController implements OnModuleInit {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly accessPolicy: KnowledgeAccessPolicyService,
     private readonly addSource: AddKnowledgeSourceUseCase,
+    @Optional() private readonly attempts?: KnowledgeUploadAttemptService,
   ) {}
 
   onModuleInit(): void {
@@ -119,11 +122,21 @@ export class KnowledgeUploadController implements OnModuleInit {
     fastify.post('/api/knowledge/projects/:projectId/labs/:labId/upload', { bodyLimit: MAX_UPLOAD_BYTES }, async (request, reply) => {
       const { projectId, labId } = request.params as { projectId: string; labId: string };
       const { filename } = request.query as { filename?: string };
+      const attemptId = request.headers?.['x-lilka-upload-id'];
+      if (attemptId !== undefined && (typeof attemptId !== 'string' || !UUID_PATTERN.test(attemptId)))
+        return reply.status(400).send({ error: 'Invalid upload attempt identifier' });
+      if (attemptId && !this.attempts) return reply.status(503).send({ error: 'Upload retry protection is unavailable' });
+      const principal = this.attempts ? await this.attempts.capturePrincipal() : null;
       if (!UUID_PATTERN.test(projectId) || !UUID_PATTERN.test(labId) || !filename)
         return reply.status(400).send({ error: 'Invalid project, lab, or filename' });
       await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
-      const rows = (await this.dataSource.query('SELECT localFolderPath FROM project_entity WHERE id = ?', [projectId])) as Array<{ localFolderPath?: string }>;
+      const rows = (await this.dataSource.query('SELECT localFolderPath, ownerId FROM project_entity WHERE id = ?', [projectId])) as Array<{
+        localFolderPath?: string;
+        ownerId?: string | null;
+      }>;
       if (!rows[0]?.localFolderPath) return reply.status(409).send({ error: 'The project has no configured local folder' });
+      if (principal && (rows[0].ownerId ? rows[0].ownerId !== principal.id : !principal.offline))
+        return reply.status(403).send({ error: 'Project ownership is required for managed uploads' });
       const projectRoot = await realpath(rows[0].localFolderPath);
       let uploadDir = projectRoot;
       for (const segment of [HARNESS_DIRECTORY_NAME, 'knowledge', 'uploads', labId]) {
@@ -134,17 +147,23 @@ export class KnowledgeUploadController implements OnModuleInit {
       }
       const safeName = sanitizeKnowledgeFilename(filename);
       const finalPath = join(uploadDir, `${Date.now()}-${safeName}`);
-      const temporaryPath = `${finalPath}.partial`;
+      const temporaryPath = join(uploadDir, `${randomUUID()}.partial`);
       let promoted = false;
       try {
         let receivedBytes = 0;
+        const hash = createHash('sha256');
         const limiter = new Transform({
           transform(chunk, _encoding, callback) {
             receivedBytes += chunk.length;
+            hash.update(chunk);
             callback(receivedBytes > MAX_UPLOAD_BYTES ? new Error('Upload exceeds the configured limit') : null, chunk);
           },
         });
-        await pipeline(request.body as Readable, limiter, createWriteStream(temporaryPath, { flags: 'wx' }));
+        await pipeline(
+          Buffer.isBuffer(request.body) || request.body instanceof Uint8Array ? Readable.from([request.body]) : (request.body as Readable),
+          limiter,
+          createWriteStream(temporaryPath, { flags: 'wx' }),
+        );
         const fileStats = await stat(temporaryPath);
         if (fileStats.size === 0 || fileStats.size > MAX_UPLOAD_BYTES) throw new Error('Upload is empty or exceeds the configured limit');
         const handle = await open(temporaryPath, 'r');
@@ -155,6 +174,35 @@ export class KnowledgeUploadController implements OnModuleInit {
         const mimeType = detectKnowledgeMime(header, extension);
         if (!mimeType) throw new Error('Binary content does not match a supported document or image format');
         if (!isKnowledgeMimeCompatible(mimeType, extension)) throw new Error('File extension does not match the detected content type');
+        if (attemptId && principal) {
+          const { source, replayed } = await this.attempts!.publish({
+            attemptId,
+            principal,
+            projectId: projectId as UUID,
+            labId: labId as UUID,
+            originalName: filename,
+            safeName,
+            mimeType,
+            size: fileStats.size,
+            fileHash: hash.digest('hex'),
+            temporaryPath,
+            uploadDir,
+            assertScope: async () => {
+              await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
+              const [current] = await this.dataSource.query('SELECT localFolderPath, ownerId FROM project_entity WHERE id=?', [projectId]);
+              if (
+                !current?.localFolderPath ||
+                (await realpath(current.localFolderPath)) !== projectRoot ||
+                (current.ownerId ? current.ownerId !== principal.id : !principal.offline)
+              )
+                throw new HttpException('Project ownership or upload folder changed. Select the file again.', 403);
+            },
+          });
+          await rm(temporaryPath, { force: true });
+          return reply
+            .status(replayed ? 200 : 201)
+            .send({ sourceId: source.id, name: source.name, mimeType, size: fileStats.size, status: source.status, replayed });
+        }
         await rename(temporaryPath, finalPath);
         promoted = true;
         const source = await this.addSource.execute({ labId: labId as UUID, sourceType: KnowledgeSourceType.FILE, name: safeName, uri: finalPath, mimeType });
@@ -162,7 +210,16 @@ export class KnowledgeUploadController implements OnModuleInit {
       } catch (error) {
         await rm(temporaryPath, { force: true });
         if (promoted) await rm(finalPath, { force: true });
-        return reply.status(422).send({ error: error instanceof Error ? error.message : 'Upload failed' });
+        const message = error instanceof Error ? error.message : '';
+        const safeMessages = new Set([
+          'Upload exceeds the configured limit',
+          'Upload is empty or exceeds the configured limit',
+          'Binary content does not match a supported document or image format',
+          'File extension does not match the detected content type',
+        ]);
+        return reply
+          .status(error instanceof HttpException ? error.getStatus() : 422)
+          .send({ error: error instanceof HttpException || safeMessages.has(message) ? message : 'Unable to store this source. Retry the upload.' });
       }
     });
   }

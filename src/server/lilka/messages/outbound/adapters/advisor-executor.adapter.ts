@@ -113,7 +113,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
 
   private async *consultBoundedStream(input: ConsultAdvisorParams): AsyncGenerator<AdvisorStreamEvent, AdvisorGenerationResult, unknown> {
     let params = input;
-    const advisorSessionId = randomUUID();
+    const advisorSessionId = params.executionContext?.childId ?? randomUUID();
     const { callerAgent, advisorRef, question, context, depth, userSettings } = params;
 
     const configuredBinding = callerAgent?.toolCallPermissions?.find(
@@ -153,6 +153,10 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
         error: failure.error ?? failure.text,
       };
       return failure;
+    }
+
+    if (params.executionContext?.agentPath?.includes(advisor.id)) {
+      return { text: 'Ancestor delegation cycle blocked', error: 'Ancestor delegation cycle blocked', errorCode: 'ADVISOR_ANCESTRY_CYCLE' };
     }
 
     // Guard: an agent may not directly consult itself. Deeper cycles (A→B→A) are bounded by MAX_DEPTH.
@@ -277,6 +281,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
               policySource: 'own',
               delegation: 'runtime',
               ancestorDeniedEngines: denied,
+              agentPath: [...new Set([...(params.executionContext?.agentPath ?? []), callerAgent.id, advisor.id])],
             },
             policy ? { caller: callerAgent, policy } : undefined,
           );
@@ -489,10 +494,11 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
                 maxOutputTokens: boundary?.policy.limits.maxOutputTokens,
                 role: 'advisor' as const,
                 parentAgentId: boundary?.caller.id ?? executionContext?.parentAgentId ?? advisor.id,
-                childId: randomUUID(),
+                childId: executionContext?.childId ?? randomUUID(),
                 policySource: 'own' as const,
                 delegation: 'runtime' as const,
                 ancestorDeniedEngines: executionContext?.ancestorDeniedEngines ?? [],
+                agentPath: [...new Set([...(executionContext?.agentPath ?? []), advisor.id])],
               }),
               attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
               buildTools: async () => this.buildAdvisorTools(advisor, await resolveCapabilities(), abortSignal, executionContext, Boolean(boundary)),

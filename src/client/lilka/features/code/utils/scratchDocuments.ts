@@ -31,3 +31,17 @@ export function getScratchDocument(path: string): ScratchDocument | null {
 export function getScratchDocumentLabel(path: string): string | null {
   return getScratchDocument(path)?.title ?? null;
 }
+
+/** Resolve an explicit relative Save As target. The server still validates real paths. */
+export function scratchSavePath(root: string, name: string): string {
+  const parts = name.trim().replace(/\\/g, '/').split('/');
+  if (!root || !name.trim() || /^(?:[A-Za-z]:|[/\\])/.test(name.trim()) || parts.some(part => !part || part === '.' || part === '..' || /[\0-\x1f]/.test(part))) {
+    throw new Error('Choose a relative file path inside the active workspace.');
+  }
+  return `${root.replace(/[/\\]+$/, '')}/${parts.join('/')}`;
+}
+
+export function updateScratchDocument(path: string, content: string): void {
+  const doc = getScratchDocument(path);
+  if (doc) doc.content = content;
+}

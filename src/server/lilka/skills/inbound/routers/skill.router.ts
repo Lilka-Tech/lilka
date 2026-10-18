@@ -1,3 +1,4 @@
+import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { BadRequestException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -228,7 +229,7 @@ export class SkillRouter {
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
-      throw err;
+      throwDomainError(err);
     }
   }
 

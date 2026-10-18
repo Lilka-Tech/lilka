@@ -609,7 +609,12 @@ export class ExecuteTaskUseCase {
   private async prepareWorktree(task: TaskEntity): Promise<WorktreeExecutionInfo | null> {
     const selection = task.workspaceSelection;
     if (!selection?.members.length) {
-      if (task.projectId) throw new Error(`Escolha um checkout ou worktree para a task ${task.id} antes de executá-la.`);
+      if (task.projectId) {
+        // Resolve from the configured project, never an arbitrary task context path.
+        // An empty selection is valid only when that project has no Git repositories.
+        const currentPath = await this.worktrees.resolveProjectExecutionPath(task.projectId, 'task', task.id, selection ?? { version: 1, members: [] });
+        task.context = { ...(task.context ?? {}), currentPath };
+      }
       return null;
     }
     const preparedPath = await this.worktrees.resolveExecutionPath('task', task.id, selection);

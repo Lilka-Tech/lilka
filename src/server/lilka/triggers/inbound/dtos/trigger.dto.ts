@@ -190,6 +190,20 @@ export const TriggerResponseSchema = z.object({
   runOnce: z.boolean(),
   scheduledAt: z.string().nullable(),
   oneShotClaimedAt: z.string().nullable(),
+  scheduler: z
+    .object({
+      registered: z.boolean(),
+      nextFireAt: z.string().nullable(),
+      lastAttemptAt: z.string().nullable(),
+      lastTaskId: z.string().nullable(),
+      lastTaskStatus: z.string().nullable(),
+      lastTaskAgencyId: z.string().nullable(),
+      lastRunId: z.string().nullable(),
+      lastConversationId: z.string().nullable(),
+      lastErrorCode: z.string().nullable(),
+      historyCoverage: z.literal('durable_attempts_with_legacy_tasks'),
+    })
+    .optional(),
   idleDuration: z.string().nullable().optional(),
   sourceAgencyId: z.string().nullable().optional(),
 });

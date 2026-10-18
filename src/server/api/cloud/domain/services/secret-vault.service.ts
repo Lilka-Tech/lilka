@@ -12,12 +12,14 @@ export { SecretVaultPort } from '@/server/shared/ports/secret-vault.port';
 export class EncryptedEnvironmentVault extends SecretVaultPort {
   private readonly values = new Map<string, string>();
 
+  referenceFor(tenantId: string, storageId: string, version: number): string { return `vault://${tenantId}/${storageId}/${version}`; }
+
   async put(tenantId: string, secretId: string, version: number, plaintext: string): Promise<string> {
     const key = this.key();
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
     const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-    const ref = `vault://${tenantId}/${secretId}/${version}`;
+    const ref = this.referenceFor(tenantId, secretId, version);
     this.values.set(ref, [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString('base64url')).join('.'));
     return ref;
   }
@@ -55,8 +57,13 @@ export class EncryptedFileVault extends SecretVaultPort {
     if (masterKey.length !== 32) throw new Error('Vault master key must contain 32 bytes');
   }
 
+  referenceFor(tenantId: string, storageId: string, version: number): string {
+    if (!Number.isSafeInteger(version) || version < 1) throw new Error('Invalid vault version');
+    return `file-vault://${this.safe(tenantId)}/${this.safe(storageId)}/${version}`;
+  }
+
   async put(tenantId: string, secretId: string, version: number, plaintext: string): Promise<string> {
-    const ref = `file-vault://${this.safe(tenantId)}/${this.safe(secretId)}/${version}`;
+    const ref = this.referenceFor(tenantId, secretId, version);
     const target = this.pathFor(ref);
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.masterKey, iv);

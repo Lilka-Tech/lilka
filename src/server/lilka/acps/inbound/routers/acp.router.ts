@@ -3,9 +3,9 @@ import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { AcpDelegationReceiptsService } from '../../domain/services/acp-delegation-receipts.service';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
-import type { AcpProviderEntity } from '../../domain/entities/acp-provider.entity';
 import { AcpRegistryBindingsService } from '../../domain/services/acp-registry-bindings.service';
 import { CreateAcpProviderUseCase } from '../../domain/use-cases/create-acp-provider.use-case';
 import { DeleteAcpProviderUseCase } from '../../domain/use-cases/delete-acp-provider.use-case';
@@ -34,6 +34,8 @@ import type {
   UpdateAcpProviderInput,
 } from '../dtos/acp-provider.dto';
 import {
+  toAcpProviderResponse,
+  type AcpProviderResponse,
   AcpDiscoveryResultResponseSchema,
   AcpProviderListResponseSchema,
   AcpProviderResponseSchema,
@@ -73,7 +75,14 @@ export class AcpRouter {
     private readonly acpStream: AcpStreamAdapter,
     private readonly acpWarmSession: AcpWarmSessionService,
     private readonly registryBindings: AcpRegistryBindingsService,
+    private readonly receipts: AcpDelegationReceiptsService,
   ) {}
+
+  @Query({ input: z.object({ projectId: z.uuid(), callerId: z.uuid(), limit: z.number().int().min(1).max(50).optional(), cursor: z.string().regex(/^[a-f0-9]{64}$/).optional() }) })
+  queryDelegationReceipts(@Input() input: { projectId: string; callerId: string; limit?: number; cursor?: string }) { return this.receipts.list(input); }
+
+  @Mutation({ input: z.object({ projectId: z.uuid(), callerId: z.uuid(), id: z.string().regex(/^[a-f0-9]{64}$/), expectedCreatedAt: z.string().min(1).max(100), confirmation: z.literal('close-unknown-without-reexecution') }) })
+  closeUnknownDelegationReceipt(@Input() input: { projectId: string; callerId: string; id: string; expectedCreatedAt: string; confirmation: 'close-unknown-without-reexecution' }) { return this.receipts.closeUnknown(input); }
 
   @Query({ output: z.array(z.object({ registryId: z.string(), providerId: z.string().nullable(), name: z.string().optional() })) })
   async queryRegistryBindings(): Promise<Array<{ registryId: string; providerId: string | null; name?: string }>> {
@@ -89,10 +98,10 @@ export class AcpRouter {
   @Query({
     output: AcpProviderListResponseSchema,
   })
-  async queryAcpProviders(): Promise<AcpProviderEntity[]> {
+  async queryAcpProviders(): Promise<AcpProviderResponse[]> {
     this.logger.info('Querying ACP providers');
 
-    return await this.queryAcpProvidersUseCase.execute();
+    return (await this.queryAcpProvidersUseCase.execute()).map(toAcpProviderResponse);
   }
 
   @Query({
@@ -108,21 +117,21 @@ export class AcpRouter {
     input: QueryAcpProviderByIdSchema,
     output: AcpProviderResponseSchema,
   })
-  async queryAcpProviderById(@Input() data: QueryAcpProviderByIdInput): Promise<AcpProviderEntity> {
+  async queryAcpProviderById(@Input() data: QueryAcpProviderByIdInput): Promise<AcpProviderResponse> {
     this.logger.info(`Querying ACP provider with id ${data.id}`);
 
-    return await this.queryAcpProviderByIdUseCase.execute(data.id);
+    return toAcpProviderResponse(await this.queryAcpProviderByIdUseCase.execute(data.id));
   }
 
   @Mutation({
     input: CreateAcpProviderSchema,
     output: AcpProviderResponseSchema,
   })
-  async createAcpProvider(@Input() data: CreateAcpProviderInput): Promise<AcpProviderEntity> {
+  async createAcpProvider(@Input() data: CreateAcpProviderInput): Promise<AcpProviderResponse> {
     this.logger.info(`Creating ACP provider with name ${data.name}`);
 
     try {
-      return await this.createAcpProviderUseCase.execute(data);
+      return toAcpProviderResponse(await this.createAcpProviderUseCase.execute(data));
     } catch (error) {
       throwAcpMutationError(error);
     }
@@ -132,13 +141,13 @@ export class AcpRouter {
     input: UpdateAcpProviderSchema,
     output: AcpProviderResponseSchema,
   })
-  async updateAcpProvider(@Input() data: UpdateAcpProviderInput): Promise<AcpProviderEntity> {
+  async updateAcpProvider(@Input() data: UpdateAcpProviderInput): Promise<AcpProviderResponse> {
     this.logger.info(`Updating ACP provider with id ${data.id}`);
 
     const { id, ...payload } = data;
 
     try {
-      return await this.updateAcpProviderUseCase.execute(id, payload);
+      return toAcpProviderResponse(await this.updateAcpProviderUseCase.execute(id, payload));
     } catch (error) {
       throwAcpMutationError(error);
     }
@@ -148,11 +157,11 @@ export class AcpRouter {
     input: DeleteAcpProviderSchema,
     output: AcpProviderResponseSchema,
   })
-  async deleteAcpProvider(@Input() data: DeleteAcpProviderInput): Promise<AcpProviderEntity> {
+  async deleteAcpProvider(@Input() data: DeleteAcpProviderInput): Promise<AcpProviderResponse> {
     this.logger.info(`Deleting ACP provider with id ${data.id}`);
 
     try {
-      return await this.deleteAcpProviderUseCase.execute(data.id);
+      return toAcpProviderResponse(await this.deleteAcpProviderUseCase.execute(data.id));
     } catch (error) {
       throwAcpMutationError(error);
     }
@@ -162,10 +171,10 @@ export class AcpRouter {
     input: InstallFromRegistrySchema,
     output: AcpProviderResponseSchema,
   })
-  async installFromRegistry(@Input() data: InstallFromRegistryInput): Promise<AcpProviderEntity> {
+  async installFromRegistry(@Input() data: InstallFromRegistryInput): Promise<AcpProviderResponse> {
     this.logger.info(`Installing ACP provider from registry id ${data.registryId}`);
 
-    return await this.installFromRegistryUseCase.execute(data.registryId);
+    return toAcpProviderResponse(await this.installFromRegistryUseCase.execute(data.registryId));
   }
 
   @Mutation({
@@ -184,7 +193,9 @@ export class AcpRouter {
   async testAcpProvider(@Input() data: TestAcpProviderInput): Promise<TestAcpProviderResponse> {
     this.logger.info(`Testing ACP provider with id ${data.id}`);
 
-    return (await this.testAcpProviderUseCase.execute(data.id)) as unknown as TestAcpProviderResponse;
+    const result = await this.testAcpProviderUseCase.execute(data.id);
+    const provider = toAcpProviderResponse(result.provider);
+    return { ...result, error: result.ok ? null : provider.lastTestError ?? 'ACP connection check failed', provider } as unknown as TestAcpProviderResponse;
   }
 
   @Mutation({

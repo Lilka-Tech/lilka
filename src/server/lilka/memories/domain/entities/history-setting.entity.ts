@@ -9,6 +9,7 @@ export class HistorySettingEntity {
   @Column('varchar') scopeType!: 'user' | 'project';
   @Column('varchar') scopeId!: string;
   @Column('varchar') deviceId!: string;
+  @Column('varchar', { nullable: true }) chronicleModelId?: string | null;
   @Column('boolean', { default: false }) chroniclesEnabled!: boolean;
   @Column('boolean', { default: true }) trainingDataConsent!: boolean;
   @Column('datetime', { nullable: true }) trainingDataConsentUpdatedAt!: Date | null;

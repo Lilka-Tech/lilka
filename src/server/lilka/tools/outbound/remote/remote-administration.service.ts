@@ -125,7 +125,20 @@ export class RemoteAdministrationService {
       }
     } else {
       const base = '/v1/cloud';
-      if (action === 'listRuns')
+      if (action === 'getSecretMaintenanceStatus') {
+        const status = await request('GET', `${base}/secrets/maintenance-status`);
+        const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
+        result = { counts: { reserved: count(status?.counts?.reserved), promoted: count(status?.counts?.promoted), retired: count(status?.counts?.retired) }, cleanupFailures: count(status?.cleanupFailures), lastCheckedAt: typeof status?.lastCheckedAt === 'string' ? status.lastCheckedAt : null };
+      } else if (action === 'listSecrets') result = await request('GET', `${base}/secrets`);
+      else if (['createSecret', 'rotateSecret'].includes(action)) {
+        await assertCurrent();
+        const value = await vault.revealUserProjectSecret(session.principalId, projectId, String(fields.localSecretRef));
+        result =
+          action === 'createSecret'
+            ? await request('POST', `${base}/secrets`, { name: fields.name, value })
+            : await request('POST', `${base}/secrets/${segment(fields.secretId)}/rotate`, { value });
+      } else if (action === 'revokeSecret') result = await request('POST', `${base}/secrets/${segment(fields.secretId)}/revoke`, {});
+      else if (action === 'listRuns')
         result = (await request('GET', `${base}/runs`)).filter((row: any) => (row.projectId ?? row.trigger?.projectId) === remoteProjectId);
       else if (action === 'listDeployments') result = await request('GET', `${base}/deployments`);
       else if (action === 'createDeployment') result = await request('POST', `${base}/deployments`, fields);

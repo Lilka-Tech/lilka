@@ -104,9 +104,16 @@ export class HistoryService {
     return result;
   }
 
+  async attributionProjects() {
+    const principalId = await this.principal();
+    const projects = await this.db.getRepository(ProjectEntity).find({ where: { ownerId: principalId } });
+    if ((await this.principal()) !== principalId) throw new BadRequestException('History account changed');
+    return projects.map((project) => ({ id: project.id, name: project.name }));
+  }
+
   async assertProject(projectId: string, principal: string): Promise<ProjectEntity> {
     const project = await this.db.getRepository(ProjectEntity).findOneBy({ id: projectId });
-    if (!project || (project.ownerId && project.ownerId !== principal)) throw new BadRequestException('Project history requires local project ownership');
+    if (!project || project.ownerId !== principal) throw new BadRequestException('Project history requires local project ownership');
     return project;
   }
 
@@ -139,7 +146,7 @@ export class HistoryService {
   }
 
   async configure(
-    input: { projectId?: string; policy?: HistoryPolicy; chroniclesEnabled?: boolean; trainingDataConsent?: boolean; rules?: ProjectHistoryRule[] },
+    input: { projectId?: string; policy?: HistoryPolicy; chroniclesEnabled?: boolean; chronicleModelId?: string | null; trainingDataConsent?: boolean; rules?: ProjectHistoryRule[] },
     expectedVersion?: number,
     expectedSettingId?: string,
   ): Promise<HistorySettingEntity> {
@@ -172,6 +179,7 @@ export class HistoryService {
       if (!latest.chroniclesEnabled && input.chroniclesEnabled) latest.chroniclesEnabledAfter = now;
       latest.policy = policy;
       latest.chroniclesEnabled = input.chroniclesEnabled ?? latest.chroniclesEnabled;
+      if (input.chronicleModelId !== undefined) latest.chronicleModelId = input.chronicleModelId;
       if (input.trainingDataConsent !== undefined && input.trainingDataConsent !== latest.trainingDataConsent) {
         latest.trainingDataConsent = input.trainingDataConsent;
         latest.trainingDataConsentUpdatedAt = now;

@@ -100,6 +100,7 @@ function toRegistryGridItem(agent: AcpCatalogAgent, installingId: string | null,
 }
 
 export function AcpLayout() {
+  const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [panelMode, setPanelMode] = useState<PanelMode>('detail');
   const [installingRegistryId, setInstallingRegistryId] = useState<string | null>(null);
@@ -286,6 +287,8 @@ export function AcpLayout() {
         ) : (
           <ConsoleCatalogGrid
             sections={sections}
+            searchValue={search}
+            onSearchChange={setSearch}
             isLoading={isLoading}
             errorMessage={errorMessage}
             emptyTitle={uiText('console.no.providers.7637dc')}
@@ -300,7 +303,7 @@ export function AcpLayout() {
           />
         )}
         <div style={{ marginTop: 20, borderTop: '1px solid var(--lk-border)', paddingTop: 16 }}>
-          <AcpRegistryBindingsManager />
+          <AcpRegistryBindingsManager search={search} />
         </div>
       </ContentShell>
     </WorkspaceShell>

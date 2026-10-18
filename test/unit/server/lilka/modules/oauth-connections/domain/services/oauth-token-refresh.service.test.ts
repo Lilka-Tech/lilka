@@ -42,3 +42,41 @@ describe('OAuthTokenRefreshService', () => {
     );
   });
 });
+
+it('keeps the prior expired deadline when refresh does not provide an expiry', async () => {
+  const { getOAuthConfig } = await import('@/server/lilka/oauth-connections/domain/config/oauth-providers.config');
+  const config = getOAuthConfig('openai')!,
+    old = config.tokenUrl;
+  const issuer = Bun.serve({
+    port: 0,
+    fetch() {
+      return Response.json({ access_token: 'synthetic-rotated', refresh_token: 'synthetic-refresh' });
+    },
+  });
+  let candidate: any;
+  try {
+    config.tokenUrl = `http://127.0.0.1:${issuer.port}/token`;
+    const service = new OAuthTokenRefreshService(
+      createPinoLoggerMock() as any,
+      {
+        promote: async (data: any) => {
+          candidate = data;
+        },
+      } as any,
+    );
+    expect(
+      await service.getValidToken({
+        id: 'qa',
+        providerName: 'openai-account',
+        accessToken: 'expired',
+        refreshToken: 'old-refresh',
+        tokenExpiresAt: new Date(0),
+        updatedAt: new Date(1),
+      } as any),
+    ).toBe('synthetic-rotated');
+    expect(candidate.tokenExpiresAt.getTime()).toBe(0);
+  } finally {
+    config.tokenUrl = old;
+    issuer.stop(true);
+  }
+});

@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -60,6 +62,23 @@ describe('SkillScriptService', () => {
     skillRoot = '';
   });
 
+  it('executes a structured JavaScript draft without a handwritten shebang or shell interpolation', async () => {
+    skillRoot = join(tmpdir(), `lilka-skill-${crypto.randomUUID()}`);
+    const previous = process.env.LILKA_DATA_DIR;
+    process.env.LILKA_DATA_DIR = skillRoot;
+    const skillDir = join(skillRoot, 'skills', 'projects', 'project-1', 'my-skill');
+    mkdirSync(join(skillDir, 'scripts'), { recursive: true });
+    writeFileSync(join(skillDir, 'scripts', 'run.js'), 'console.log(process.argv[2])', { mode: 0o600 });
+    try {
+      const service = new SkillScriptService(createPinoLoggerMock() as never,
+        { findById: async () => ({ id: 'skill-1', name: 'my-skill', originProjectId: 'project-1' }) } as never,
+        { findBySkillId: async () => [{ path: 'manifest.json', content: JSON.stringify({ scripts: [{ name: 'run', description: 'Marker only', entrypoint: 'scripts/run.js', arguments: [{ name: 'message', type: 'string', required: true, description: 'Marker' }] }] }) }] } as never,
+        { syncToFilesystem: async () => {} } as never,
+        { execAsync: (command: string, args: string[]) => promisify(execFile)(command, args) } as never);
+      const result = await service.executeScript('skill-1', 'run', { message: 'QA_MARKER_á_$(literal)' });
+      expect(result.stdout.trim()).toBe('QA_MARKER_á_$(literal)');
+    } finally { if (previous === undefined) delete process.env.LILKA_DATA_DIR; else process.env.LILKA_DATA_DIR = previous; }
+  });
   it('passes runtime env with resolved project secrets to the script executor', async () => {
     skillRoot = join(tmpdir(), `lilka-skill-${crypto.randomUUID()}`);
     const skillDir = join(skillRoot, 'skills', 'projects', 'project-1', 'my-skill');

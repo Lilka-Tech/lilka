@@ -1,0 +1,8 @@
+{
+  "status": 201,
+  "model": "tiny",
+  "transcript": "the blue notebook is on the wooden table. This is a synthetic audio test.",
+  "durationSeconds": 4,
+  "selectedViaUI": true,
+  "noExplicitModelOverride": true
+}

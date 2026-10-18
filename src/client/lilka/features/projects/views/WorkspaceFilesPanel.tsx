@@ -24,6 +24,7 @@ import { SubagentsPanel } from './SubagentsPanel';
 import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
 import { useWorkConversationIndexHost } from './workConversationIndexHostContext';
 import { toWorkspaceSelectionInput } from './workspace-selection-input';
+import { resolveWorkspaceFilesRoot } from './workspace-files-root';
 
 const explorerShellStyle: CSSProperties = {
   flex: 1,
@@ -247,6 +248,7 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
         </p>
       ) : (
         <CodeExplorer
+          key={`${projectRoot}\0${workspaceBoundaryRoot ?? ''}`}
           workspaceVersion={workspaceChange?.version ?? 0}
           changedPaths={workspaceChange?.changedPaths}
           onFileOpened={activateFiles}
@@ -408,19 +410,20 @@ const filesToolbarBarStyle: CSSProperties = {
  */
 export function WorkspaceFilesProviders({ projectId, localFolderPath, children }: { projectId: string; localFolderPath: string; children: ReactNode }) {
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { enabled: Boolean(projectId) });
-  const explorerRoot = useMemo(
-    () =>
-      resolveCodeExplorerRoot({
-        projectFolderPath: localFolderPath,
-        projectRoot: localFolderPath,
-        preferredWorktreePath: localFolderPath,
-        repositories: worktrees.data?.repositories,
-      }) ?? localFolderPath,
-    [localFolderPath, worktrees.data?.repositories],
+  const [searchParams] = useSearchParams();
+  const requestedRepository = searchParams.get('repository');
+  const filesWorkspace = useMemo(
+    () => resolveWorkspaceFilesRoot({
+      localFolderPath,
+      repositories: worktrees.data?.repositories,
+      selection: worktrees.data?.selection,
+      requestedRepositoryPath: requestedRepository,
+    }),
+    [localFolderPath, worktrees.data?.repositories, worktrees.data?.selection, requestedRepository],
   );
 
   return (
-    <ProjectProvider overrideProjectRoot={explorerRoot} workspaceBoundaryRoot={localFolderPath} projectScopeId={projectId}>
+    <ProjectProvider overrideProjectRoot={filesWorkspace.root} workspaceBoundaryRoot={filesWorkspace.boundaryRoot} projectScopeId={projectId}>
       <EditorProvider projectId={`${projectId}:workspace-files`}>
         <EditorTerminalSessionLifetimeOwner />
         {children}

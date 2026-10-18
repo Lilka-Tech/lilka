@@ -232,6 +232,7 @@ describe('ExecuteTaskUseCase', () => {
           },
           updateExecutionMetrics: async () => {},
           findByDependsOnTaskId: async () => [],
+          findBySpawnedByTaskId: async () => [],
         };
         const notifier = { notifyUpdated: async () => {}, notifyCompleted: async () => {}, notifyFailed: async () => {} };
         const cancel = new CancelTaskUseCase(repo as any, createLiveEvents(), abortRegistry as any, notifier as any, createPinoLoggerMock() as any);

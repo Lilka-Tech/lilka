@@ -15,7 +15,6 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { HookActionConfigSchema, HookActionGraphSchema, type HookEventName } from '@/server/shared/hooks';
 import type { UUID } from '@/server/shared/types/uuid';
 import { HookMigrationDiagnosticEntity } from '../domain/entities/hook-migration-diagnostic.entity';
@@ -214,16 +213,19 @@ export class HookConfigurationService {
     });
   }
 
-  async executions(actorId: string, projectId: string, cursor = '0', limit = 50) {
+  async executions(actorId: string, projectId: string, cursor = '0', limit = 50, scope?: { conversationId?: string; taskId?: string; generationRunId?: string }) {
     await this.assertOwner(actorId, { type: 'project', id: projectId });
     const offset = Number(cursor);
-    const rows = await this.dataSource
+    const query = this.dataSource
       .getRepository(TraceEventEntity)
       .createQueryBuilder('event')
       .innerJoin(ExecutionTraceEntity, 'trace', 'trace.id = event.traceId')
       .where('trace.projectId = :projectId', { projectId })
-      .andWhere("event.type LIKE 'hook.%'")
-      .orderBy('event.occurredAt', 'DESC')
+      .andWhere("event.type LIKE 'hook.%'");
+    if (scope?.conversationId) query.andWhere('trace.conversationId = :conversationId', { conversationId: scope.conversationId });
+    if (scope?.taskId) query.andWhere('trace.taskId = :taskId', { taskId: scope.taskId });
+    if (scope?.generationRunId) query.andWhere('trace.generationRunId = :generationRunId', { generationRunId: scope.generationRunId });
+    const rows = await query.orderBy('event.occurredAt', 'DESC')
       .addOrderBy('event.sequence', 'DESC')
       .addOrderBy('event.id', 'DESC')
       .skip(offset)
@@ -316,8 +318,7 @@ export class HookConfigurationService {
     const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId });
     if (!project) throw new ForbiddenException('HOOK_OWNER_FORBIDDEN');
     if (project.ownerId === actorId) return;
-    const localSettings = project.ownerId === null ? await this.dataSource.getRepository(UserSettingsEntity).findOneBy({ id: actorId }) : null;
-    if (localSettings && !localSettings.activeAccountId) return;
+    if (project.ownerId === null) throw new ForbiddenException('HOOK_OWNER_LEGACY_UNVERIFIED');
     throw new ForbiddenException('HOOK_OWNER_FORBIDDEN');
   }
 
@@ -343,6 +344,7 @@ export class HookConfigurationService {
   }
 
   private async assertAgentReference(owner: HookDefinitionDraft['owner'], id: string) {
+    if (owner.type === 'agent' && owner.id === id) throw new ConflictException('HOOK_AGENT_RECURSION');
     const projectId = await this.ownerProjectId(owner);
     const agent = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: id as UUID });
     if (!agent || (agent.scopeProjectId && agent.scopeProjectId !== projectId)) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');

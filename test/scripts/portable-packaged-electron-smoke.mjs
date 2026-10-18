@@ -73,6 +73,11 @@ try {
   if (!page) throw new Error(`Packaged Electron renderer did not open\n${stdout}\n${stderr}`);
   await page.waitForLoadState('domcontentloaded');
   await page.waitForFunction(() => Boolean(window.electronAPI?.isElectron && window.electronAPI?.localServerUrl), null, { timeout: 60_000 });
+  // This isolated local fixture exercises portable resources, not remote OAuth.
+  // The UI now requires an explicit local account even though the sidecar is ready.
+  await page.evaluate(() => localStorage.setItem('lilka:mock-user', JSON.stringify({ name: 'Portable QA', email: 'portable-qa@lilka.local', provider: 'email' })));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('domcontentloaded');
   const endpoint = await page.evaluate(() => window.electronAPI.localServerUrl);
   const client = createTRPCClient({ links: [httpLink({ url: `${endpoint}/trpc` })] });
   const migrationProject = await client.projectRouter.createProject.mutate({
@@ -91,33 +96,35 @@ try {
       location.hash = `#/projects/${id}/harness/settings/general`;
     }, projectId);
     await page.waitForFunction((id) => location.hash.includes(id), projectId);
-    await page.locator('code').filter({ hasText: '.lilka' }).first().waitFor({ state: 'visible', timeout: 60_000 });
+    await page.getByRole('switch', { name: /synchron|share|compartilh/i }).first().waitFor({ state: 'visible', timeout: 60_000 });
   };
 
   await openGeneral(migrationProject.id);
-  const migrationButton = page.getByRole('button', { name: /migrar|migrate/i }).first();
-  await migrationButton.waitFor({ state: 'visible' });
-  await page.waitForFunction((element) => element instanceof HTMLButtonElement && !element.disabled, await migrationButton.elementHandle(), {
-    timeout: 30_000,
-  });
-  if (await migrationButton.isDisabled()) {
-    const preview = await client.harnessRouter.previewPortableMigration.query({ projectId: migrationProject.id });
-    throw new Error(`Valid packaged migration preview unexpectedly disabled execution: ${JSON.stringify(preview)}`);
-  }
-  await migrationButton.click();
-  await page.waitForFunction(async () => {
-    const response = await fetch(`${window.electronAPI.localServerUrl}/health`);
-    return response.ok;
-  });
-  await page.waitForTimeout(1_000);
-  const migratedStatus = await client.harnessRouter.status.query({ id: migrationProject.id });
-  if (migratedStatus.portable?.migrationState !== 'migrated' || !existsSync(path.join(migratable, '.agents', 'lilka.json'))) {
-    throw new Error(`Migration did not produce a migrated portable root: ${JSON.stringify(migratedStatus.portable)}`);
-  }
+  // v0 intentionally rejects legacy migration; .agents sharing is the supported UI contract.
+  if (await page.getByRole('button', { name: /migrar|migrate/i }).count()) throw new Error('Unexpected legacy migration control in current Settings');
+  const assertMigrationUnsupported = async (projectId) => {
+    for (const operation of [
+      () => client.harnessRouter.previewPortableMigration.query({ projectId }),
+      () => client.harnessRouter.executePortableMigration.mutate({ projectId }),
+    ]) {
+      let rejection;
+      try { await operation(); } catch (error) { rejection = error; }
+      if (!rejection || !/não está disponível na v0/.test(rejection.message)) throw new Error(`Legacy migration did not report its v0 unsupported contract: ${rejection?.message}`);
+    }
+  };
+  await assertMigrationUnsupported(migrationProject.id);
+  const initialToggle = page.getByRole('switch', { name: /synchron|share|compartilh/i }).first();
+  if ((await initialToggle.getAttribute('aria-checked')) !== 'false') throw new Error('Fresh project unexpectedly has sharing enabled');
+  const enableResponsePromise = page.waitForResponse((response) => response.url().includes('harnessRouter.setSharing'), { timeout: 30_000 });
+  await initialToggle.click();
+  const enableResponse = await enableResponsePromise;
+  if (!enableResponse.ok()) throw new Error(`Synchronization enable request failed: ${await enableResponse.text()}`);
+  await page.waitForFunction((element) => element?.getAttribute('aria-checked') === 'true', await initialToggle.elementHandle());
+  if (!existsSync(path.join(migratable, '.agents', 'lilka.json'))) throw new Error('Sharing did not create its .agents manifest');
   const matchingSwitch = page.getByRole('switch', { name: /synchron|share|compartilh/i }).first();
   let toggle = matchingSwitch;
   await toggle.waitFor({ state: 'visible' });
-  if ((await toggle.getAttribute('aria-checked')) !== 'true') throw new Error('Synchronization toggle was not enabled after migration');
+  if ((await toggle.getAttribute('aria-checked')) !== 'true') throw new Error('Synchronization toggle was not enabled after enabling .agents sharing');
   const disableResponsePromise = page.waitForResponse((response) => response.url().includes('harnessRouter.setSharing'), { timeout: 30_000 });
   await toggle.click();
   const disableResponse = await disableResponsePromise;
@@ -125,7 +132,7 @@ try {
   await page.waitForFunction((element) => element?.getAttribute('aria-checked') === 'false', await toggle.elementHandle());
   const disabledProject = await client.projectRouter.queryProjectById.query({ id: migrationProject.id });
   if (disabledProject?.harnessSharingEnabled) throw new Error('Synchronization remained enabled after UI disable');
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('domcontentloaded');
   const refreshedMatchingSwitch = page.getByRole('switch', { name: /synchron|share|compartilh/i }).first();
   toggle = refreshedMatchingSwitch;
@@ -155,11 +162,10 @@ try {
   }
 
   await openGeneral(conflictProject.id);
-  const blockedButton = page.getByRole('button', { name: /migrar|migrate/i }).first();
-  await blockedButton.waitFor({ state: 'visible' });
-  if (!(await blockedButton.isDisabled())) throw new Error('Unsafe migration preview was not represented as blocked in the packaged UI');
-  const conflictPreview = await client.harnessRouter.previewPortableMigration.query({ projectId: conflictProject.id });
-  if (conflictPreview.canMigrate || conflictPreview.unsafe.length === 0) throw new Error('Unsafe migration preview did not expose its conflict');
+  if (await page.getByRole('button', { name: /migrar|migrate/i }).count()) throw new Error('Unexpected legacy migration control in current Settings');
+  await assertMigrationUnsupported(conflictProject.id);
+  if (await readFile(outside, 'utf8') !== 'outside portable boundary\n') throw new Error('Unsafe migration changed an outside file');
+  if (await readFile(path.join(migratable, '.lilka', 'resources', 'guides', 'release.md'), 'utf8') !== '# Release safely\n') throw new Error('Migration did not preserve the legacy source');
 
   console.log(
     JSON.stringify(
@@ -167,14 +173,23 @@ try {
         packaged: true,
         executable,
         rendererProtocol: new URL(page.url()).protocol,
-        migration: { projectId: migrationProject.id, state: migratedStatus.portable?.migrationState, manifest: path.join(migratable, '.agents', 'lilka.json') },
+        migration: { validationLayer: 'packaged-sidecar-api', state: 'unsupported-v0', previewRejected: true, executionRejected: true },
         synchronization: { disabled: !disabledProject?.harnessSharingEnabled, reenabled: reenabledProject?.harnessSharingEnabled },
-        conflict: { projectId: conflictProject.id, blockedInUi: true, unsafe: conflictPreview.unsafe },
+        conflict: { projectId: conflictProject.id, rejectedByApi: true, legacyMigrationUi: 'not-exposed', outsideFilePreserved: true },
       },
       null,
       2,
     ),
   );
+} catch (error) {
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page) {
+    const evidence = await page.evaluate(() => ({ url: location.href, title: document.title, body: document.body.innerText.slice(0, 12000) }));
+    await mkdir(path.join(root, 'output/playwright'), { recursive: true });
+    await writeFile(path.join(root, 'output/playwright/portable-packaged-failure.json'), JSON.stringify(evidence, null, 2));
+    await page.screenshot({ path: path.join(root, 'output/playwright/portable-packaged-failure.png') });
+  }
+  throw error;
 } finally {
   await browser?.close().catch(() => undefined);
   if (child.exitCode === null) {

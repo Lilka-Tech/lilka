@@ -112,3 +112,41 @@ describe('common Tool hook lifecycle', () => {
     expect(events.map(({ phase }) => phase)).toEqual(['before', 'cancel']);
   });
 });
+
+describe('explicit execution results', () => {
+  it('returns a failure payload while emitting one error instead of after', async () => {
+    const { result, events } = await run({ execute: async () => ({ success: false, error: 'exit 7', code: 'SCRIPT_EXIT_FAILED' }) });
+    expect(result).toEqual({ success: false, error: 'exit 7', code: 'SCRIPT_EXIT_FAILED' });
+    expect(events.map(event => event.phase)).toEqual(['before', 'error']);
+    expect(events.at(-1)?.errorCode).toBe('SCRIPT_EXIT_FAILED');
+  });
+  it('does not turn a normal negative domain answer into execution failure', async () => {
+    const { events } = await run({ execute: async () => ({ success: false, found: false }) });
+    expect(events.map(event => event.phase)).toEqual(['before', 'after']);
+  });
+  it('recognizes nonzero exit status and MCP explicit errors', async () => {
+    for (const output of [{ exitCode: 7 }, { isError: true }]) {
+      const { events } = await run({ execute: async () => output });
+      expect(events.map(event => event.phase)).toEqual(['before', 'error']);
+    }
+  });
+});
+
+it('does not invoke an error hook recursively when that hook fails', async () => {
+  const phases: string[] = [];
+  await expect(lifecycle.execute({
+    toolName: 'script', authorize() {}, execute: () => ({ success: false, error: 'exit 7' }),
+    emit: event => { phases.push(event.phase); if (event.phase === 'error') throw new Error('HOOK_ACTION_FAILED'); },
+  })).rejects.toThrow('HOOK_ACTION_FAILED');
+  expect(phases).toEqual(['before', 'error']);
+});
+
+it('preserves typed Work Browser nested and bridge failure codes', async () => {
+  for (const output of [
+    { success: false, error: { code: 'stale_ref', message: 'stale', recoverable: true } },
+    { ok: false, code: 'stale_ref', error: 'stale' },
+  ]) {
+    const { events } = await run({ execute: () => output });
+    expect(events.at(-1)).toMatchObject({ phase: 'error', errorCode: 'stale_ref' });
+  }
+});

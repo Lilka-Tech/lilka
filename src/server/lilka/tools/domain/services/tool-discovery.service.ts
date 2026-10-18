@@ -9,6 +9,7 @@ import { isStreamInterceptedToolName } from '@/server/shared/types/message-gener
 import { McpToolClientContract, type McpToolDescriptor } from '../contracts/mcp-tool-client.contract';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
 import type { ToolSearchResult as SearchResult, ToolDefinition, ToolParametersSchema } from '../types/tool.types';
+import { WORK_BROWSER_TOOL_GROUP } from '../types/tool.types';
 import { RuntimeCatalogPolicy } from './runtime-catalog-policy.service';
 
 export type { ToolSearchResult as SearchResult } from '../types/tool.types';
@@ -171,7 +172,11 @@ export class ToolDiscoveryService {
       if (this.workspaceDispatcher.has(name)) {
         result = await this.workspaceDispatcher.execute(name, args, abortSignal, context?.executionScope);
       } else if (tool.execute) {
-        result = await tool.execute(args, abortSignal);
+        // Browser ownership comes from the captured execution scope, never
+        // hidden arguments supplied through the discovery proxy.
+        const executionArgs = { ...args };
+        if (tool.group === WORK_BROWSER_TOOL_GROUP) delete executionArgs.__activeProjectId;
+        result = await tool.execute(executionArgs, abortSignal, context?.executionScope);
       } else {
         result = { error: `Tool "${name}" has no execute handler` };
       }

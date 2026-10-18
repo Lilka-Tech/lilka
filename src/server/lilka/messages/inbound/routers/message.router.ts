@@ -1,6 +1,10 @@
+import { z } from 'zod';
+
 import { BadRequestException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
+import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
+import { diagnoseExecutor } from '../../domain/services/executor-readiness';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
@@ -83,6 +87,12 @@ export class MessageRouter {
     readonly _conversations: ConversationRepository,
   ) {}
 
+  @Query({ input: z.object({ agentId: z.string().uuid(), projectId: z.string().uuid().optional() }), output: z.object({ status: z.enum(['configured', 'unavailable']), source: z.literal('configuration'), checkedAt: z.number(), tested: z.literal(false), resources: z.array(z.object({ id: z.string(), kind: z.enum(['model', 'acp']), status: z.enum(['configured', 'template']), reason: z.enum(['command-missing', 'credential-missing', 'endpoint-missing']).optional() })) }) })
+  async queryExecutorReadiness(@Input() data: { agentId: string; projectId?: string }) {
+    try { const agent = await this.agents.queryAgentById(data.agentId); assertAgentProjectScope(agent, data.projectId); return diagnoseExecutor(agent); }
+    catch { return { status: 'unavailable' as const, source: 'configuration' as const, checkedAt: Date.now(), tested: false as const, resources: [] }; }
+  }
+
   @Mutation({
     input: SubscriptionConversationStreamInput,
     output: StartConversationGenerationResponseSchema,
@@ -92,6 +102,13 @@ export class MessageRouter {
     if (!data.agentId) {
       throw new BadRequestException('agentId is required to start an assistant reply');
     }
+    // Existing conversations own their project context even if the renderer is still loading it.
+    const conversation = data.conversationId ? await this._conversations.findConversationById(data.conversationId) : null;
+    if (conversation && data.projectId !== undefined && conversation.projectId !== data.projectId) throw new BadRequestException('Conversation project conflicts with the requested project');
+    const projectId = data.projectId ?? conversation?.projectId ?? undefined;
+    // Re-resolve at the dispatch boundary; catalog readiness may have gone stale.
+    const diagnostic = await this.queryExecutorReadiness({ agentId: data.agentId, projectId });
+    if (diagnostic.status === 'unavailable') throw new BadRequestException({ code: 'EXECUTOR_UNAVAILABLE', message: 'No usable executor is configured. Open AI providers or ACP connections, configure a backend, and retry. Your draft is preserved.' });
     const attachments = (data.attachments ?? []).flatMap((attachment) => {
       if (!attachment.path) return [];
       return [{ path: attachment.path }];
@@ -100,6 +117,7 @@ export class MessageRouter {
     const run = await this.conversationGenerationRuns.start({
       ...data,
       agentId: data.agentId,
+      projectId,
       attachments,
       uploadedAttachmentParts,
     });
@@ -168,14 +186,14 @@ export class MessageRouter {
 
   @Mutation({
     input: CompactConversationContextInputSchema,
-    output: ConversationContextCheckpointSchema.nullable(),
+    output: z.object({ status: z.enum(['no_op', 'completed']), strategy: z.enum(['llm', 'fallback', 'hook']).nullable(), checkpoint: ConversationContextCheckpointSchema.nullable() }),
   })
-  async compactConversationContextNow(@Input() data: CompactConversationContextInput): Promise<ConversationContextCheckpoint | null> {
+  async compactConversationContextNow(@Input() data: CompactConversationContextInput) {
     const conversation = await this._conversations.findConversationById(data.conversationId);
     if (!conversation.targetId) throw new BadRequestException('Conversation has no agent configured');
     const agent = await this.agents.queryAgentById(conversation.targetId);
     const backend = resolveAgentExecutionEntries(agent)[0]?.type === 'acp' ? 'acp' : 'model';
-    const checkpoint = await this.prepareConversationContext.compactNow({
+    const outcome = await this.prepareConversationContext.compactNowResult({
       conversationId: data.conversationId,
       backend,
       model: agent.model ?? undefined,
@@ -183,9 +201,10 @@ export class MessageRouter {
       focusInstruction: data.focusInstruction,
       agentId: agent.id,
     });
-    if (!checkpoint?.summary) return null;
+    const { checkpoint } = outcome;
+    if (!checkpoint?.summary) return { status: outcome.status, strategy: outcome.strategy, checkpoint: null };
     const sourceMessageIds = checkpoint.sourceReferences.flatMap((reference) => (reference.startsWith('message:') ? [reference.slice('message:'.length)] : []));
-    return {
+    const result: ConversationContextCheckpoint = {
       id: checkpoint.id,
       version: checkpoint.version,
       summary: checkpoint.summary,
@@ -201,6 +220,7 @@ export class MessageRouter {
       backend,
       continuity: backend === 'acp' ? 'not_retransmitted' : 'replaced',
     };
+    return { status: outcome.status, strategy: outcome.strategy, checkpoint: result };
   }
 
   @Query({

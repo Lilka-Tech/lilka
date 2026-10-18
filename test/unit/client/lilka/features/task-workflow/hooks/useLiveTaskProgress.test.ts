@@ -6,6 +6,7 @@ import {
   type LiveTaskProgressState,
   mergeAgencyKanbanTasksWithExecutionEvent,
   mergeProgressLines,
+  persistedWorkspaceProjectId,
   reduceLiveTaskProgressEvent,
 } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 
@@ -236,5 +237,33 @@ describe('mergeAgencyKanbanTasksWithExecutionEvent', () => {
 
     expect(next).toHaveLength(1);
     expect(next[0].stepId).toBe('step-2');
+  });
+});
+
+describe('replay reconciliation', () => {
+  it('deduplicates a rebuilt timeline step and its live transport UUID', () => {
+    const timeline = buildLiveTaskProgressLinesFromTimeline({ task: { id: 't' }, messages: [], events: [{ id: 'rebuilt', taskId: 't', stepId: 's', type: 'step-start', attempt: 1 }] });
+    const live = reduceLiveTaskProgressEvent(emptyState(), { id: 'transport-uuid', taskId: 't', stepId: 's', type: 'step-start', attempt: 1 });
+    expect(mergeProgressLines(timeline, live.lines)).toHaveLength(1);
+  });
+  it('keeps simultaneous branches and attempts distinct', () => {
+    let state = emptyState();
+    for (const [stepId, attempt] of [['a', 1], ['b', 1], ['a', 2]] as const) {
+      state = reduceLiveTaskProgressEvent(state, { taskId: 't', stepId, attempt, type: 'step-start' });
+    }
+    expect(state.lines).toHaveLength(3);
+  });
+  it('does not stop an execution on a retryable step failure', () => {
+    const state = reduceLiveTaskProgressEvent({ ...emptyState(), status: 'running' }, { type: 'error', kind: 'step.failed', error: 'retryable', stepId: 's' });
+    expect(state.status).toBe('running');
+    expect(state.lines.at(-1)?.text).toBe('retryable');
+  });
+});
+
+describe('persisted workspaces', () => {
+  it('invalidates only the project identified by persisted task metadata', () => {
+    expect(persistedWorkspaceProjectId({ type: 'task-updated', task: { projectId: 'project-a', worktreePath: '/qa/worktree', worktreePersistedAt: '2026-10-17T00:00:00Z' } })).toBe('project-a');
+    expect(persistedWorkspaceProjectId({ type: 'task-updated', task: { projectId: 'project-b', worktreePath: '/qa/pending' } })).toBeNull();
+    expect(persistedWorkspaceProjectId({ type: 'text-delta', projectId: 'project-a', text: 'workspace persisted' })).toBeNull();
   });
 });

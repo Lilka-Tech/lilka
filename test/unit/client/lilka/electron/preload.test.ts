@@ -12,7 +12,7 @@ const mockContextBridge = {
 };
 
 const mockIpcRenderer = {
-  sendSync: mock((_channel: string) => ({ appVersion: '1.0.0', localServerUrl: null })),
+  sendSync: mock((_channel: string) => ({ appVersion: '1.0.0', localServerUrl: null, platformApiOrigin: 'https://platform.example.test' })),
   invoke: mock(async (_channel: string) => '1.0.0'),
   on: mock((_channel: string, _handler: (...args: unknown[]) => void) => {}),
   removeListener: mock((_channel: string, _handler: (...args: unknown[]) => void) => {}),
@@ -162,6 +162,7 @@ describe('Electron Preload Script', () => {
       expect(api.appVersion).toBe('1.0.0');
       expect(mockIpcRenderer.sendSync).toHaveBeenCalledWith('get-desktop-bootstrap');
       expect(api.localServerUrl).toBeNull();
+      expect(api.platformApiOrigin).toBe('https://platform.example.test');
     });
 
     it('exposes isElectron as true', async () => {
@@ -187,6 +188,8 @@ describe('Electron Preload Script', () => {
         'getDesktopSources',
         'getHistoryCaptureStatus',
         'getScreenAccess',
+        'getSystemPermissions',
+        'getWorkBrowserWebMcpStatus',
         'injectCookies',
         'isElectron',
         'localServerUrl',
@@ -198,6 +201,7 @@ describe('Electron Preload Script', () => {
         'openExternal',
         'openPath',
         'platform',
+        'platformApiOrigin',
         'registerWorkBrowserTab',
         'restartToUpdate',
         'selectFiles',
@@ -205,6 +209,7 @@ describe('Electron Preload Script', () => {
         'selectHistorySurface',
         'selectPluginSource',
         'setPendingDesktopCaptureSource',
+        'setWorkBrowserWebMcpEnabled',
         'unregisterWorkBrowserTab',
         'updateAutoUpdatePreferences',
         'updateWorkBrowserTab',

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { getOAuthConfig, type OAuthProviderConfig } from '../config/oauth-providers.config';
 
@@ -21,13 +21,22 @@ type PendingFlow = {
   state: string;
   redirectUri: string;
   server: Server;
+  result: Promise<OAuthTokens>;
+  abort: AbortController;
+  timeout: ReturnType<typeof setTimeout>;
+  claimed: boolean;
+  settled: boolean;
   resolve: (tokens: OAuthTokens) => void;
   reject: (err: Error) => void;
 };
 
 @Injectable()
-export class OAuthFlowService {
+export class OAuthFlowService implements OnModuleDestroy {
+  onModuleDestroy(): void {
+    this.cancelFlow();
+  }
   private pendingFlow: PendingFlow | null = null;
+  private generation = 0;
 
   constructor(
     @InjectPinoLogger(OAuthFlowService.name)
@@ -39,16 +48,17 @@ export class OAuthFlowService {
     if (!config) throw new Error(`No OAuth config for provider: ${providerName}`);
     if (config.strategy !== 'authorization_code_pkce') throw new Error(`OAuth strategy ${config.strategy} does not use the authorization-code flow.`);
 
-    if (this.pendingFlow) {
-      this.pendingFlow.server.close();
-      this.pendingFlow.reject(new Error('Flow cancelled by new request'));
-      this.pendingFlow = null;
-    }
+    this.cancelFlow();
+    const generation = this.generation;
 
     const codeVerifier = randomBytes(32).toString('base64url');
     const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
 
     const { port, server } = await this.startLoopbackServer();
+    if (generation !== this.generation) {
+      server.close();
+      throw new Error('OAuth flow was superseded');
+    }
     const redirectUri = `http://localhost:${port}${CALLBACK_PATH}`;
     const state = randomBytes(32).toString('base64url');
 
@@ -67,39 +77,70 @@ export class OAuthFlowService {
 
     const authUrl = `${config.authorizeUrl}?${params}`;
 
-    this.pendingFlow = {
+    let resolve!: (tokens: OAuthTokens) => void;
+    let reject!: (error: Error) => void;
+    const result = new Promise<OAuthTokens>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    // A callback or cancellation can precede the completion RPC.
+    void result.catch(() => undefined);
+    const flow: PendingFlow = {
       config,
       codeVerifier,
       state,
       redirectUri,
       server,
-      resolve: () => {},
-      reject: () => {},
+      result,
+      abort: new AbortController(),
+      claimed: false,
+      settled: false,
+      resolve,
+      reject,
+      timeout: setTimeout(() => {
+        if (this.pendingFlow === flow) this.finish(flow, new Error('OAuth flow timed out (5 minutes)'));
+      }, 5 * 60_000),
     };
+    flow.timeout.unref();
+    this.pendingFlow = flow;
 
     this.logger.info(`OAuth flow initiated for ${providerName}, listening on port ${port}`);
     return { authUrl, externalBrowserOpened: false };
   }
 
-  waitForCallback(): Promise<OAuthTokens> {
+  async waitForCallback(providerName?: string): Promise<OAuthTokens> {
     const flow = this.pendingFlow;
-    if (!flow) return Promise.reject(new Error('No pending OAuth flow'));
+    if (!flow) throw new Error('No pending OAuth flow');
+    if (providerName && getOAuthConfig(providerName)?.name !== flow.config.name) throw new Error('OAuth callback provider mismatch');
+    try {
+      return await flow.result;
+    } finally {
+      this.clearPendingFlow(flow);
+    }
+  }
 
-    return new Promise((resolve, reject) => {
-      flow.resolve = resolve;
-      flow.reject = reject;
+  cancelFlow(providerName?: string): void {
+    this.generation += 1;
+    const flow = this.pendingFlow;
+    if (!flow) return;
+    if (providerName && getOAuthConfig(providerName)?.name !== flow.config.name) throw new Error('OAuth callback provider mismatch');
+    this.finish(flow, new Error('OAuth flow cancelled'));
+    this.clearPendingFlow(flow);
+  }
 
-      setTimeout(
-        () => {
-          if (this.pendingFlow === flow) {
-            flow.server.close();
-            this.pendingFlow = null;
-            reject(new Error('OAuth flow timed out (5 minutes)'));
-          }
-        },
-        5 * 60 * 1000,
-      );
-    });
+  private finish(flow: PendingFlow, error?: Error, tokens?: OAuthTokens): void {
+    if (flow.settled) return;
+    flow.settled = true;
+    clearTimeout(flow.timeout);
+    flow.abort.abort();
+    flow.server.close();
+    if (error) flow.reject(error);
+    else {
+      flow.resolve(tokens!);
+      // The browser may finish before the renderer completion RPC, or never return.
+      flow.timeout = setTimeout(() => this.clearPendingFlow(flow), 5 * 60_000);
+      flow.timeout.unref();
+    }
   }
 
   private async startLoopbackServer(): Promise<{ port: number; server: Server }> {
@@ -132,40 +173,51 @@ export class OAuthFlowService {
   }
 
   private async handleCallback(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!this.pendingFlow || !req.url?.startsWith(CALLBACK_PATH)) {
+    res.setHeader('Connection', 'close');
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const flow = this.pendingFlow;
+    if (!flow || req.method !== 'GET' || url.pathname !== CALLBACK_PATH) {
       res.writeHead(404);
       res.end();
       return;
     }
-
-    const url = new URL(req.url, 'http://localhost');
-    const code = url.searchParams.get('code');
-    const state = url.searchParams.get('state');
-    const error = url.searchParams.get('error');
-    const flow = this.pendingFlow;
-
-    if (error || !code || state !== flow.state) {
-      res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<html><body><h1>Authentication failed</h1><p>You can close this window.</p></body></html>');
-      flow.server.close();
-      flow.reject(new Error(error || (state !== flow.state ? 'Invalid OAuth state received' : 'No authorization code received')));
-      this.clearPendingFlow(flow);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    if (flow.claimed || flow.settled) {
+      res.writeHead(409);
+      res.end('OAuth callback already consumed');
       return;
     }
-
+    const state = url.searchParams.get('state');
+    if (state !== flow.state || url.searchParams.getAll('state').length !== 1) {
+      // An unrelated local request must not cancel the valid flow.
+      res.writeHead(400);
+      res.end('Invalid OAuth state received');
+      return;
+    }
+    const code = url.searchParams.get('code');
+    const error = url.searchParams.get('error');
+    flow.claimed = true;
+    if (error || !code || url.searchParams.getAll('code').length !== 1) {
+      res.writeHead(400);
+      res.end('Authentication failed');
+      this.finish(flow, new Error(error ? 'OAuth authorization rejected' : 'No authorization code received'));
+      return;
+    }
     try {
       const tokens = await this.exchangeCodeForTokens(flow, code);
+      if (flow.settled || this.pendingFlow !== flow) {
+        res.writeHead(409);
+        res.end('OAuth flow no longer active');
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<html><body><h1>Connected!</h1><p>You can close this window and return to Lilka.</p></body></html>');
-      flow.server.close();
-      flow.resolve(tokens);
-      this.clearPendingFlow(flow);
-    } catch (err) {
-      res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<html><body><h1>Error</h1><p>Token exchange failed. Please try again.</p></body></html>');
-      flow.server.close();
-      flow.reject(err instanceof Error ? err : new Error(String(err)));
-      this.clearPendingFlow(flow);
+      res.end('<html><body><h1>Authorization received</h1><p>Return to Lilka to validate and finish connecting the account.</p></body></html>');
+      this.finish(flow, undefined, tokens);
+    } catch {
+      res.writeHead(400);
+      res.end('Token exchange failed. Please try again.');
+      this.finish(flow, new Error('OAuth token exchange failed'));
     }
   }
 
@@ -184,11 +236,11 @@ export class OAuthFlowService {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
+      signal: AbortSignal.any([flow.abort.signal, AbortSignal.timeout(15_000)]),
     });
 
     if (!response.ok) {
-      const text = await response.text();
-      throw new Error(`Token exchange failed (${response.status}): ${text}`);
+      throw new Error(`Token exchange failed (${response.status})`);
     }
 
     const data = (await response.json()) as Record<string, unknown>;
@@ -198,6 +250,9 @@ export class OAuthFlowService {
     if (typeof data.refresh_token !== 'string' || !data.refresh_token) {
       throw new Error('Token exchange response did not include a refresh token');
     }
+    if (data.expires_in !== undefined && (typeof data.expires_in !== 'number' || !Number.isFinite(data.expires_in) || data.expires_in <= 0))
+      throw new Error('Invalid token expiry');
+    if (data.id_token !== undefined && typeof data.id_token !== 'string') throw new Error('Invalid identity token');
     return {
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
@@ -207,6 +262,7 @@ export class OAuthFlowService {
   }
 
   private clearPendingFlow(flow: PendingFlow): void {
+    clearTimeout(flow.timeout);
     if (this.pendingFlow === flow) {
       this.pendingFlow = null;
     }

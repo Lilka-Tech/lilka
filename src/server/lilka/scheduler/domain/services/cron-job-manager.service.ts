@@ -18,6 +18,8 @@ export class CronJobManagerService extends CronJobRegistryContract implements On
     super();
   }
 
+  state(subscriberId: string) { return { registered: this.configs.has(subscriberId), nextFireAt: this.schedule.nextFireAt(subscriberId) }; }
+
   register(config: CronJobConfig): void {
     if (this.configs.has(config.subscriberId)) {
       this.logger.warn({ subscriberId: config.subscriberId }, 'Cron job already registered, skipping');

@@ -1,3 +1,5 @@
+import { Optional } from '@nestjs/common';
+import { CronJobRegistryContract } from '@/server/lilka/scheduler/domain/contracts/cron-job-registry.contract';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import * as cron from 'node-cron';
@@ -34,6 +36,7 @@ export class TriggerRouter {
     private readonly createTriggerUseCase: CreateTriggerUseCase,
     private readonly updateTriggerUseCase: UpdateTriggerUseCase,
     private readonly deleteTriggerUseCase: DeleteTriggerUseCase,
+    @Optional() private readonly scheduler?: CronJobRegistryContract,
   ) {}
 
   @Query({
@@ -50,7 +53,30 @@ export class TriggerRouter {
     const visible = triggers.filter((trigger) => !trigger.historySettingId);
 
     this.logger.debug(`completed count=${visible.length}`);
-    return toTriggerListResponse(visible);
+    return Promise.all(
+      toTriggerListResponse(visible).map(async (trigger) =>
+        trigger.type !== 'cron'
+          ? trigger
+          : {
+              ...trigger,
+              scheduler: {
+                ...(this.scheduler?.state(trigger.id) ?? { registered: false, nextFireAt: null }),
+                nextFireAt: trigger.isActive ? (trigger.scheduledAt ?? this.scheduler?.state(trigger.id).nextFireAt ?? null) : null,
+                ...(await (this.queryTriggersUseCase.executionObservation?.(trigger.id, data.projectId) ??
+                  Promise.resolve({
+                    lastAttemptAt: null,
+                    lastTaskId: null,
+                    lastTaskStatus: null,
+                    lastTaskAgencyId: null,
+                    lastRunId: null,
+                    lastConversationId: null,
+                    lastErrorCode: null,
+                  }))),
+                historyCoverage: 'durable_attempts_with_legacy_tasks' as const,
+              },
+            },
+      ),
+    );
   }
 
   @Query({

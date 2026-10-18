@@ -18,7 +18,7 @@ describe('ProjectContext project folder boundary', () => {
   it('validates configured roots through getFileStat before exposing projectRoot', () => {
     const code = projectContextSource();
     expect(code).toContain('filesystemRouter.getFileStat');
-    expect(code).toContain("projectRootStatus === 'ready' ? resolvedProjectRoot : ''");
+    expect(code).toContain("currentRootStatus === 'ready' ? resolvedProjectRoot : ''");
     expect(code).toContain("setProjectRootStatus('error')");
     expect(code).toContain("setProjectRootStatus('unconfigured')");
   });
@@ -27,7 +27,7 @@ describe('ProjectContext project folder boundary', () => {
     const code = brokerReviewWorkspaceSource();
     expect(code).toContain('projectFolderPath');
     expect(code).toContain('resolveCodeExplorerRoot');
-    expect(code).toContain('workspaceBoundaryRoot={props.projectFolderPath}');
+    expect(code).toContain('workspaceBoundaryRoot={props.rootPath !== props.repositoryPath ? props.rootPath : props.projectFolderPath}');
     expect(code).toContain('projectScopeId={props.projectId}');
     expect(code).toContain("projectRootStatus === 'ready'");
   });

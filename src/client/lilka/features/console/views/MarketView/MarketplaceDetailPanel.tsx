@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -79,6 +80,13 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         </InlineStatus>
       )}
 
+      {item.type === 'skill' && (
+        <section className={styles.section}>
+          <p>{uiText('market.skill.personalDestination')}</p>
+          {item.installed && <Link to="/console/intelligence/catalog">{uiText('market.skill.manageInstalled')}</Link>}
+        </section>
+      )}
+      {item.installable === false && item.installUnavailableReason && <InlineStatus role="status">{item.installUnavailableReason}</InlineStatus>}
       <section className={styles.section}>
         <div className={styles.sectionLabel}>{uiText('console.package.details.0d150b')}</div>
         {item.marketplaceCatalogVersion && !item.detail && (
@@ -87,9 +95,26 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
           </div>
         )}
         {item.tags.length > 0 && (
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4, minWidth: 0 }}>
+          <div
+            style={{
+              display: 'flex',
+              gap: 5,
+              flexWrap: 'wrap',
+              marginTop: 4,
+              minWidth: 0,
+            }}
+          >
             {item.tags.map((tag) => (
-              <Chip key={tag} style={{ fontSize: 10, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }} title={tag}>
+              <Chip
+                key={tag}
+                style={{
+                  fontSize: 10,
+                  maxWidth: '100%',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+                title={tag}
+              >
                 {tag}
               </Chip>
             ))}
@@ -100,7 +125,15 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       {item.detail && (
         <section className={styles.section} aria-label={uiText('components.verified.listing.metadata.3c9223')}>
           <div className={styles.sectionLabel}>{uiText('components.listing.published.e16dcf')}</div>
-          <div style={{ display: 'grid', gap: 6, marginTop: 8, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+          <div
+            style={{
+              display: 'grid',
+              gap: 6,
+              marginTop: 8,
+              fontSize: 12,
+              color: 'var(--lk-fg-3)',
+            }}
+          >
             <span>
               {uiText('console.version.432333')} {item.detail.version}
             </span>
@@ -121,7 +154,14 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
 
       {/* Flow preview for agencies */}
       {item.type === 'agency' && (
-        <section style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12, background: 'var(--lk-bg)' }}>
+        <section
+          style={{
+            border: '1px solid var(--lk-border)',
+            borderRadius: 8,
+            padding: 12,
+            background: 'var(--lk-bg)',
+          }}
+        >
           <AgencyPublicPreviewPanel catalogId={item.marketplaceCatalogId} version={item.marketplaceCatalogVersion} />
         </section>
       )}
@@ -145,7 +185,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
               ? item.themePreviewTokens
                 ? uiText('console.color.preview.available.without.applying.the.theme.ef47dc')
                 : uiText('console.visual.preview.unavailable.colors.are.not.available.locally.708e38')
-              : uiText('console.icons.applied.to.the.code.explorer.7a1338')}
+              : uiText('market.appearance.compatibility')}
           </span>
         </section>
       )}
@@ -153,7 +193,6 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       {/* Metrics */}
       <div className={styles.metricStrip}>
         <Metric label={uiText('console.installs.c6b7e0')} value={item.downloadCount} detail="total" />
-        <Metric label={uiText('console.comments.6fe305')} value={0} detail={uiText('console.none.published.a9c109')} />
         <Metric label={uiText('components.source.d8ecad')} value={item.sourceLabel ?? kindLabel(item.type)} detail={kindLabel(item.type)} />
       </div>
 
@@ -162,12 +201,6 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
         <Icon name="Lock" size="sm" />
         <span>{uiText('console.the.public.preview.does.not.expose.prompts.steps.commands.fdf595')}</span>
       </div>
-
-      {/* Comments */}
-      <section className={styles.section}>
-        <div className={styles.sectionLabel}>{uiText('console.public.comments.e88446')}</div>
-        <div className={styles.emptyComment}>{uiText('console.no.public.comments.on.this.listing.d07459')}</div>
-      </section>
     </div>
   );
 }

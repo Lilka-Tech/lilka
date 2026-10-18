@@ -19,7 +19,7 @@ const BASE_MENU_ITEMS: ActionMenuItem<ChatAction>[] = [
 /**
  * ChatActionsMenu — shared kebab items for conversation-scoped actions. Rendered
  * from the active conversation row in `ChatSidebar` (not the chat header).
- * Share/rename/delete/archive stay on every row; export/manage-agent/inspect
+ * Share/rename/delete stay on every row; export/manage-agent/inspect
  * appear only for the active conversation.
  */
 export function ChatActionsMenu({ onAction, canManageAgent = false, canInspect = false }: ChatActionsMenuProps) {

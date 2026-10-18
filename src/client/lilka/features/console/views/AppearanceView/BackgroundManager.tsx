@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { nativeBackgroundCopy } from '@/client/lilka/features/appearance/native-background-copy';
 import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -127,8 +128,7 @@ export function BackgroundManager() {
 
   const gridItems: ConsoleCatalogGridItem[] = backgrounds.map((item) => ({
     id: item.id,
-    name: item.name,
-    description: item.description,
+    ...nativeBackgroundCopy(item),
     meta: `${EFFECT_LABELS[item.definition.effect] ?? item.definition.effect} · ${uiText('components.native.fc6624')}`,
     iconNode: <BackgroundPreview definition={item.definition} activity="thinking" />,
     badges: (

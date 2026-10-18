@@ -148,7 +148,7 @@ export const UpdateConversationSchema = z.object({
     .nullable()
     .optional(),
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
-  archived: z.boolean().optional(),
+  archived: z.never().optional(),
   acpOptions: z.record(z.string(), z.unknown()).nullable().optional(),
   appendTransition: AppendConversationTransitionSchema.optional(),
   updatedAt: z.coerce.date().optional(),

@@ -46,3 +46,12 @@ describe('inferToolOutputStatus', () => {
     expect(inferToolOutputStatus(undefined)).toBeUndefined();
   });
 });
+
+it('shares the execution taxonomy for typed browser/AX failures and expected negative answers', () => {
+  expect(inferToolOutputStatus(JSON.stringify({ success: false, found: false }))).toBe('done');
+  expect(inferToolOutputStatus(JSON.stringify({ ok: false, available: false }))).toBe('done');
+  expect(inferToolOutputStatus(JSON.stringify({ ok: false, errorCode: 'AX_TIMEOUT', error: 'timeout' }))).toBe('error');
+  const browser = JSON.stringify({ success: false, error: { code: 'stale_ref', message: 'Take a fresh snapshot' } });
+  expect(inferToolOutputStatus(browser)).toBe('error');
+  expect(extractStructuredToolErrorMessage(browser)).toBe('Take a fresh snapshot');
+});

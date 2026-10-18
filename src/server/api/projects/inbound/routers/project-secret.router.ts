@@ -67,7 +67,7 @@ export class ProjectSecretRouter {
     // Write: paid capability + Manager role (SEC-10, SEC-05).
     await this.entitlements.require(tenantId, 'project_secrets');
     await this.membership.require(userId, input.projectId, 'secrets:write', tenantId);
-    const created = await this.service.create(input.projectId, userId, input.name, input.value);
+    const created = await this.service.create(input.projectId, userId, input.name, input.value, tenantId);
     return { id: created.id };
   }
 
@@ -111,7 +111,7 @@ export class ProjectSecretRouter {
     // Write: paid capability + Manager role (SEC-10, SEC-05, SEC-11 blocks write on downgrade).
     await this.entitlements.require(tenantId, 'project_secrets');
     await this.membership.require(userId, input.projectId, 'secrets:write', tenantId);
-    await this.service.revoke(input.projectId, userId, input.secretId);
+    await this.service.revoke(input.projectId, userId, input.secretId, tenantId);
     return { success: true };
   }
 
@@ -127,7 +127,7 @@ export class ProjectSecretRouter {
   async createUserSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: CreateUserSecretInput) {
     const { userId, tenantId } = await this.currentTenant.require(ctx);
     await this.entitlements.require(tenantId, 'project_secrets');
-    const created = await this.service.createScoped({ scope: 'user', ownerId: userId }, userId, input.name, input.value);
+    const created = await this.service.createScoped({ scope: 'user', ownerId: userId }, userId, input.name, input.value, tenantId);
     return { id: created.id };
   }
 
@@ -161,7 +161,7 @@ export class ProjectSecretRouter {
   async revokeUserSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: UserSecretIdInput) {
     const { userId, tenantId } = await this.currentTenant.require(ctx);
     await this.entitlements.require(tenantId, 'project_secrets');
-    await this.service.revokeScoped({ scope: 'user', ownerId: userId }, userId, input.secretId);
+    await this.service.revokeScoped({ scope: 'user', ownerId: userId }, userId, input.secretId, tenantId);
     return { success: true };
   }
 
@@ -180,7 +180,13 @@ export class ProjectSecretRouter {
     const { userId, tenantId } = await this.currentTenant.require(ctx);
     await this.entitlements.require(tenantId, 'project_secrets');
     await this.membership.require(userId, input.projectId, 'project:read', tenantId);
-    const created = await this.service.createScoped({ scope: 'user_project', ownerId: userId, projectId: input.projectId }, userId, input.name, input.value);
+    const created = await this.service.createScoped(
+      { scope: 'user_project', ownerId: userId, projectId: input.projectId },
+      userId,
+      input.name,
+      input.value,
+      tenantId,
+    );
     return { id: created.id };
   }
 
@@ -224,7 +230,7 @@ export class ProjectSecretRouter {
     const { userId, tenantId } = await this.currentTenant.require(ctx);
     await this.entitlements.require(tenantId, 'project_secrets');
     await this.membership.require(userId, input.projectId, 'project:read', tenantId);
-    await this.service.revokeScoped({ scope: 'user_project', ownerId: userId, projectId: input.projectId }, userId, input.secretId);
+    await this.service.revokeScoped({ scope: 'user_project', ownerId: userId, projectId: input.projectId }, userId, input.secretId, tenantId);
     return { success: true };
   }
 

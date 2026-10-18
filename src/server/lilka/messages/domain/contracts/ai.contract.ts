@@ -31,6 +31,7 @@ export type ChildExecutionOptions = {
   /** Rebuilds granted tools, including depth-specific child controls, before each refresh. */
   buildTools: () => Promise<ToolSet>;
   ancestorDeniedEngines: EngineRef[];
+  agentPath?: string[];
   /** Authorized child snapshot for progressive skill disclosure; the live executor still revalidates permission. */
   attachedSkills?: AttachedSkillMetadata[];
 };

@@ -32,7 +32,7 @@ export function RemoteAdministrationPanel({ projectId, remoteProjectId }: { proj
           {remoteProjectId ? (
             <RemoteAdministrationBody key={`${principal}:${auth.remoteTenantId}:${projectId}:${remoteProjectId}`} projectId={projectId} />
           ) : (
-            <p>{t('secrets.harness.team.scope.needs.cloud.link.e5c8b3')}</p>
+            <p>{t('qa.remote.link.required')}</p>
           )}
         </div>
       ) : null}
@@ -52,6 +52,12 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
   const [endpoint, setEndpoint] = useState('');
   const [name, setName] = useState('');
   const [digest, setDigest] = useState('');
+  const [bindings, setBindings] = useState('{}');
+  const [maintenance, setMaintenance] = useState<Metadata | null>(null);
+  const [cloudSecrets, setCloudSecrets] = useState<Metadata[]>([]);
+  const [cloudSecretName, setCloudSecretName] = useState('');
+  const [localSecretRef, setLocalSecretRef] = useState('');
+  const localSecrets = trpc.localSecretRouter.listUserProjectSecrets.useQuery({ projectId }, { enabled: auth.remoteSessionStatus === 'ready' });
   const [provider, setProvider] = useState<'generic' | 'datadog'>('generic');
   const [mapping, setMapping] = useState('{}');
   const [payload, setPayload] = useState('{}');
@@ -68,7 +74,7 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
     try {
       const value = await remote.mutateAsync({ projectId, group, input });
       apply?.(value);
-      if (!['list', 'listDeployments', 'listRevisions', 'listRuns'].includes(String(input.action))) setResult(value);
+      if (!['list', 'listDeployments', 'listRevisions', 'listRuns', 'listSecrets', 'getSecretMaintenanceStatus'].includes(String(input.action))) setResult(value);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t('remote.admin.failed'));
     }
@@ -100,6 +106,83 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
       `}</style>
       <p>{t('subscription.w12.feature.summary')}</p>
       {error ? <p role="alert">{error}</p> : null}
+      <fieldset disabled={!ready || busy} style={{ minWidth: 0 }}>
+        <legend>{t('remote.admin.cloudSecrets')}</legend>
+        <p>{t('remote.admin.cloudSecretsScope')}</p>
+        <Button onClick={() => void execute('cloud', { action: 'listSecrets' }, (value) => setCloudSecrets(rows(value)))}>
+          {t('remote.admin.loadCloudSecrets')}
+        </Button>
+        <Button onClick={() => void execute('cloud', { action: 'getSecretMaintenanceStatus' }, (value) => setMaintenance(value as Metadata))}>
+          {t('remote.admin.credentialMaintenance')}
+        </Button>
+        {maintenance ? <dl aria-label={t('remote.admin.credentialMaintenance')}>
+          {(['reserved', 'promoted', 'retired'] as const).map((state) => <div key={state}><dt>{t(`remote.admin.maintenance.${state}`)}</dt><dd>{Number((maintenance.counts as Metadata)?.[state] ?? 0)}</dd></div>)}
+          <dt>{t('remote.admin.maintenance.cleanupFailures')}</dt><dd>{Number(maintenance.cleanupFailures ?? 0)}</dd>
+          <dt>{t('remote.admin.maintenance.lastCheckedAt')}</dt><dd>{typeof maintenance.lastCheckedAt === 'string' ? maintenance.lastCheckedAt : t('remote.admin.maintenance.notChecked')}</dd>
+        </dl> : null}
+        {cloudSecrets.map((secret) => (
+          <div key={String(secret.id)} className="lk-remote-admin-run">
+            <span>
+              {String(secret.name)} · <code>{String(secret.id)}</code> · {String(secret.status)}
+            </span>
+            <Button
+              disabled={!subscription.canManageSecrets || !localSecretRef || secret.status !== 'active'}
+              onClick={() =>
+                void execute(
+                  'cloud',
+                  { action: 'rotateSecret', secretId: String(secret.id), localSecretRef },
+                  () => void execute('cloud', { action: 'listSecrets' }, (value) => setCloudSecrets(rows(value))),
+                )
+              }
+            >
+              {t('remote.admin.rotateCloudSecret')}
+            </Button>
+            <Button
+              disabled={!subscription.canManageSecrets || secret.status !== 'active'}
+              onClick={() => {
+                if (window.confirm(t('remote.admin.confirmRevokeCloudSecret')))
+                  void execute(
+                    'cloud',
+                    { action: 'revokeSecret', secretId: String(secret.id) },
+                    () => void execute('cloud', { action: 'listSecrets' }, (value) => setCloudSecrets(rows(value))),
+                  );
+              }}
+            >
+              {t('remote.admin.revokeCloudSecret')}
+            </Button>
+          </div>
+        ))}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!subscription.canManageSecrets || !localSecretRef || !/^[A-Z][A-Z0-9_]{1,127}$/.test(cloudSecretName.trim())) return;
+            void execute('cloud', { action: 'createSecret', name: cloudSecretName.trim(), localSecretRef }, () => {
+              setCloudSecretName('');
+              setLocalSecretRef('');
+              void execute('cloud', { action: 'listSecrets' }, (value) => setCloudSecrets(rows(value)));
+            });
+          }}
+        >
+          <label>
+            {t('remote.admin.cloudSecretName')}
+            <input value={cloudSecretName} onChange={(event) => setCloudSecretName(event.target.value)} maxLength={128} pattern="[A-Z][A-Z0-9_]{1,127}" />
+          </label>
+          <label>
+            {t('remote.admin.localCredential')}
+            <select value={localSecretRef} onChange={(event) => setLocalSecretRef(event.target.value)}>
+              <option value="">{t('remote.admin.chooseLocalCredential')}</option>
+              {(localSecrets.data ?? []).map((secret) => (
+                <option key={secret.id} value={secret.id}>
+                  {secret.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button type="submit" disabled={!subscription.canManageSecrets || !localSecretRef || !/^[A-Z][A-Z0-9_]{1,127}$/.test(cloudSecretName.trim())}>
+            {t('remote.admin.createCloudSecret')}
+          </Button>
+        </form>
+      </fieldset>
       <fieldset disabled={!ready || busy} style={{ minWidth: 0 }}>
         <legend>{t('remote.admin.cloud')}</legend>
         <Button onClick={() => void loadDeployments()}>{t('remote.admin.loadDeployments')}</Button>
@@ -148,16 +231,24 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
           onSubmit={(event) => {
             event.preventDefault();
             if (!subscription.canRunInCloud || !deployment || !digest.trim()) return;
-            void execute(
-              'cloud',
-              { action: 'createRevision', id: deployment, artifactDigest: digest.trim() },
-              () => void execute('cloud', { action: 'listRevisions', id: deployment }, (value) => setRevisions(rows(value))),
-            );
+            jsonAction(() => {
+              const parsed = objectJson(bindings);
+              if (Object.values(parsed).some((value) => typeof value !== 'string' || !value.trim())) throw new Error(t('remote.admin.secretBindingsInvalid'));
+              void execute(
+                'cloud',
+                { action: 'createRevision', id: deployment, artifactDigest: digest.trim(), bindings: parsed },
+                () => void execute('cloud', { action: 'listRevisions', id: deployment }, (value) => setRevisions(rows(value))),
+              );
+            });
           }}
         >
           <label>
             {t('remote.admin.artifactDigest')}
             <input value={digest} onChange={(event) => setDigest(event.target.value)} />
+          </label>
+          <label>
+            {t('remote.admin.secretBindings')}
+            <textarea value={bindings} onChange={(event) => setBindings(event.target.value)} rows={3} spellCheck={false} />
           </label>
           <Button type="submit" disabled={!subscription.canRunInCloud || !deployment || !digest.trim()}>
             {t('remote.admin.createRevision')}
@@ -237,8 +328,8 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
         <label>
           {t('remote.admin.provider')}
           <select value={provider} onChange={(event) => setProvider(event.target.value as 'generic' | 'datadog')}>
-            <option value="generic">generic</option>
-            <option value="datadog">datadog</option>
+            <option value="generic">{t('remote.webhook.provider.generic')}</option>
+            <option value="datadog">{t('remote.webhook.provider.datadog')}</option>
           </select>
         </label>
         <label style={{ display: 'grid', gap: 6 }}>

@@ -95,7 +95,7 @@ export class FilesystemRouter {
 
   @Mutation({ input: WriteFileSchema })
   async writeFile(@Input() data: WriteFileInput) {
-    return this.run(() => this.writeFileUseCase.execute(data.path, data.content, data.projectRoot));
+    return this.run(() => this.writeFileUseCase.execute(data.path, data.content, data.projectRoot, data.createOnly));
   }
 
   @Mutation({ input: WriteFileBinarySchema })

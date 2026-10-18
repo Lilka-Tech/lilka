@@ -11,6 +11,13 @@ function readElectronLocalServerUrl(): string | null {
   return typeof url === 'string' && url.length > 0 ? url : null;
 }
 
+export function resolvePlatformTrpcUrl(
+  configuredUrl?: string,
+  desktopOrigin = typeof window === 'undefined' ? undefined : window.electronAPI?.platformApiOrigin,
+): string {
+  return desktopOrigin ? `${desktopOrigin}/trpc` : configuredUrl || '/api/trpc';
+}
+
 export function resolveLocalTrpcUrl(
   configuredUrl?: string,
   protocol = typeof window === 'undefined' ? undefined : window.location.protocol,
@@ -29,8 +36,14 @@ export function resolveApiRestOrigin(configuredUrl = API_URL, location = typeof 
   return new URL(configuredUrl, location.href).origin;
 }
 
+/** Route local REST requests to the same dynamic desktop server as tRPC. */
+export function resolveLocalApiUrl(path: string, trpcUrl = config.trpcUrl): string {
+  if (!trpcUrl.startsWith('http')) return path;
+  return `${new URL(trpcUrl).origin}${path}`;
+}
+
 const TRPC_URL = resolveLocalTrpcUrl(env.VITE_TRPC_URL);
-const API_URL = env.VITE_API_URL || '/api/trpc';
+const API_URL = resolvePlatformTrpcUrl(env.VITE_API_URL);
 
 export const config = {
   trpcUrl: TRPC_URL,

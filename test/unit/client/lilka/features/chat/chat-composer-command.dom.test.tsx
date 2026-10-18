@@ -3,8 +3,11 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
 
+let readiness: 'configured' | 'unavailable' = 'configured';
 mock.module('@/client/lilka/service', () => ({
+  trpcClient: {},
   trpc: {
+    useUtils: () => ({ messageRouter: { queryExecutorReadiness: { fetch: async () => ({ status: readiness }) } } }),
     commandRouter: {
       queryCommands: {
         useQuery: () => ({
@@ -263,4 +266,15 @@ it('fires onSend synchronously on Enter and clears the textarea in the same tick
   expect(sendCalled).toBe(true);
   expect(seenText).toEqual(['instant bubble']);
   expect(container.querySelector('textarea')!.value).toBe('');
+});
+
+it('preserves the visible draft and attachments when no executor is configured', async () => {
+  readiness = 'unavailable';
+  const onSend = mock(async () => {});
+  await act(async () => root.render(<ChatComposer selectedAgentId="00000000-0000-0000-0000-000000000501" agents={[{ id: '00000000-0000-0000-0000-000000000501', name: 'QA' }]} value="keep this draft" onSend={onSend} />));
+  await send();
+  expect(onSend).not.toHaveBeenCalled();
+  expect(container.querySelector('textarea')!.value).toBe('keep this draft');
+  expect(container.querySelector('a[href*="section=providers"]')).not.toBeNull();
+  readiness = 'configured';
 });

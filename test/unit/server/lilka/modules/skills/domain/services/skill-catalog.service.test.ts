@@ -136,4 +136,9 @@ describe('SkillCatalogService', () => {
     expect(result).toEqual({ stdout: 'ok', stderr: '' });
     expect(executeSkillScriptUseCase.execute).toHaveBeenCalledWith('skill-1', 'smoke', { target: 'local' });
   });
+  it('rejects missing or removed installed skills before any script executes', async () => {
+    const { service, executeSkillScriptUseCase } = makeService([makeSource({ install: mock(async () => ({ skillId: null })) } as never)], null);
+    await expect(service.executeScript({ ref: 'missing-id', scriptName: 'run', args: {} })).rejects.toMatchObject({ status: 404 });
+    expect(executeSkillScriptUseCase.execute).not.toHaveBeenCalled();
+  });
 });

@@ -1,3 +1,5 @@
+import { SecretVaultJournalEntity } from './domain/entities/secret-vault-journal.entity';
+import { SecretVaultJournalService } from './domain/services/secret-vault-journal.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
@@ -59,6 +61,7 @@ import { DeleteProjectFilesUseCase } from './domain/use-cases/delete-project-fil
 import { PublishProjectFilesUseCase } from './domain/use-cases/publish-project-files.use-case';
 import { PullProjectFilesUseCase } from './domain/use-cases/pull-project-files.use-case';
 import { PushProjectFilesUseCase } from './domain/use-cases/push-project-files.use-case';
+import { CloudSecretsController } from './inbound/cloud-secrets.controller';
 import { CloudControlPlaneController } from './inbound/cloud-control-plane.controller';
 import { CloudOperationsController } from './inbound/cloud-operations.controller';
 import { CloudProjectFilesRouter } from './inbound/cloud-project-files.router';
@@ -90,6 +93,7 @@ import { TypeOrmCloudProjectFileRepository } from './outbound/typeorm-cloud-proj
       WebhookEndpointEntity,
       WebhookDeliveryEntity,
       SecretMetadataEntity,
+      SecretVaultJournalEntity,
       SecretBindingEntity,
       CloudAuditEventEntity,
       CloudKillSwitchEntity,
@@ -113,6 +117,7 @@ import { TypeOrmCloudProjectFileRepository } from './outbound/typeorm-cloud-proj
     WebhookIngressController,
     WebhookManagementController,
     CloudControlPlaneController,
+    CloudSecretsController,
     CloudTaskController,
     PublicRunsController,
     CloudOperationsController,
@@ -133,6 +138,7 @@ import { TypeOrmCloudProjectFileRepository } from './outbound/typeorm-cloud-proj
     WorkloadSecretBroker,
     WebhookEndpointService,
     SecretManagementService,
+    SecretVaultJournalService,
     ByokModelService,
     RestTenantContextService,
     TypeOrmCloudControlPlaneService,
@@ -187,6 +193,7 @@ import { TypeOrmCloudProjectFileRepository } from './outbound/typeorm-cloud-proj
     DeploymentRevisionReader,
     TenantLimitReader,
     SecretManagementService,
+    SecretVaultJournalService,
     ByokModelService,
   ],
 })

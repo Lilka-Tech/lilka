@@ -15,7 +15,8 @@ const task = {
 let query: { data: typeof task | null | undefined; isLoading: boolean; error: Error | null; refetch: () => Promise<void> };
 let previousTimeline: typeof task | null;
 const retry = mock(async () => {});
-mock.module('@/client/lilka/hooks/useAgencyKanban', () => ({ useAgencyKanban: () => ({ tasks: [task], isLoading: false, agencyName: 'Agency One' }) }));
+const cancelTask = mock(() => {});
+mock.module('@/client/lilka/hooks/useAgencyKanban', () => ({ useAgencyKanban: () => ({ tasks: [task], isLoading: false, agencyName: 'Agency One', cancelTask, isActionPending: false }) }));
 mock.module('@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress', () => ({
   useLiveTaskProgress: () => ({ lines: [], timelineTask: previousTimeline }),
 }));
@@ -43,6 +44,7 @@ beforeEach(() => {
   query = { data: task, error: null, isLoading: false, refetch: retry };
   previousTimeline = null;
   retry.mockClear();
+  cancelTask.mockClear();
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -63,6 +65,14 @@ describe('task detail loading', () => {
     await render();
     expect(container.textContent).toContain('Current task details');
     expect(container.textContent).not.toContain('Previous task details');
+  });
+  it('exposes cancellation in Work even when its main header is hidden', async () => {
+    query.data = { ...task, status: 'running' };
+    await render();
+    const button = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Cancel'));
+    expect(button).not.toBeUndefined();
+    await act(async () => button?.click());
+    expect(cancelTask).toHaveBeenCalledWith('task-current');
   });
   it('reports lookup failures with a retry action instead of a fake pending task', async () => {
     query = { ...query, data: undefined, error: new Error('Task lookup failed') };

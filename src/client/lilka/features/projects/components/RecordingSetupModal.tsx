@@ -202,10 +202,11 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
     });
   }, []);
 
-  const canStart = (electron ? selectedSourceIds.size > 0 : true) && Boolean(selectedProjectId);
+  const validSourceIds = new Set(sources.sources.map(source => source.id));
+  const canStart = (electron ? !desktopSources.loading && !desktopSources.error && desktopSources.hasAccess && [...selectedSourceIds].some(id => validSourceIds.has(id)) : true) && Boolean(selectedProjectId);
 
   const handleStart = useCallback(() => {
-    if (!selectedProjectId) return;
+    if (!selectedProjectId || !canStart) return;
     const sessionId = globalRecordingSessionManager.createSession(selectedProjectId);
     // Configure sources on the session using the manager's API
     for (const id of selectedSourceIds) {
@@ -219,7 +220,7 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
     // Start the actual recording
     void globalRecordingSessionManager.startRecording(sessionId);
     onClose();
-  }, [selectedProjectId, selectedSourceIds, selectedMicIds, sources.sources, audioDevices, onClose]);
+  }, [canStart, selectedProjectId, selectedSourceIds, selectedMicIds, sources.sources, audioDevices, onClose]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -275,8 +276,11 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
               <div style={sectionLabelStyle}>{uiText('components.screens.and.windows.4a343a')}</div>
               {sources.loading ? (
                 <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.loading.available.sources.fc0b6f')}</div>
-              ) : sources.sources.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.no.sources.found.dd228b')}</div>
+              ) : desktopSources.error || !desktopSources.hasAccess || sources.sources.length === 0 ? (
+                <div role={desktopSources.error ? 'alert' : 'status'} style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>
+                  <p>{uiText(desktopSources.error ? 'recording.sources.error' : !desktopSources.hasAccess ? 'recording.sources.denied' : 'recording.sources.empty')}</p>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void desktopSources.refresh()}>{uiText('recording.sources.retry')}</Button>
+                </div>
               ) : (
                 <div style={gridStyle}>
                   {sources.sources.map((source) => {

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { SecretVaultJournalEntity } from '../cloud/domain/entities/secret-vault-journal.entity';
+import { SecretVaultJournalService } from '../cloud/domain/services/secret-vault-journal.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BillingModule } from '../billing/billing.module';
 import { createConfiguredSecretVault } from '../cloud/domain/services/secret-vault.factory';
@@ -41,6 +43,7 @@ import { TypeOrmSecretShareRepository } from './outbound/adapters/typeorm-secret
 @Module({
   imports: [
     TypeOrmModule.forFeature([
+      SecretVaultJournalEntity,
       ProjectEntity,
       ProjectMemberEntity,
       ProjectInviteEntity,
@@ -60,6 +63,7 @@ import { TypeOrmSecretShareRepository } from './outbound/adapters/typeorm-secret
     { provide: SecretVaultPort, useFactory: createConfiguredSecretVault },
     ProjectMembershipService,
     ProjectSecretService,
+    SecretVaultJournalService,
     {
       provide: SecretShareService,
       useFactory: (shares: SecretShareRepository, secrets: ProjectSecretService) => new SecretShareService(shares, secrets),

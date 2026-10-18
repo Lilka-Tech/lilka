@@ -9,6 +9,7 @@ export const DiffFilesSchema = z.object({ pathA: z.string(), pathB: z.string(), 
 export const WriteFileSchema = z.object({
   path: z.string(),
   content: z.string(),
+  createOnly: z.boolean().optional(),
   projectRoot: z.string().optional(),
 });
 

@@ -306,8 +306,8 @@ describe('AgencyKanbanPane — Task status mapping', () => {
     expect(mapTaskStatus('completed')).toBe('done');
   });
 
-  it('maps "cancelled" to "skipped"', () => {
-    expect(mapTaskStatus('cancelled')).toBe('skipped');
+  it('maps "cancelled" distinctly from skipped', () => {
+    expect(mapTaskStatus('cancelled')).toBe('cancelled');
   });
 
   it('maps "failed" to "error"', () => {

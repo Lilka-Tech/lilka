@@ -1,3 +1,4 @@
+import { providerDiagnosticCopy } from './provider-diagnostic-copy';
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -137,6 +138,8 @@ const lilkaFreeFeaturedCardStyle: CSSProperties = {
 };
 
 function LilkaFreeFeaturedProviderCard({ onOpenSetup }: { onOpenSetup: () => void }) {
+  const setup = trpc.freeSetupRouter.describeFreeSetup.useQuery();
+  const configured = Boolean(setup.data?.apiKeys.some((step) => step.configured) || setup.data?.oauth.some((step) => step.connected) || setup.data?.acps.some((step) => step.healthy));
   return (
     <article style={lilkaFreeFeaturedCardStyle} aria-label={providerDisplayName(ProviderName.LILKA_FREE)}>
       <div
@@ -227,7 +230,7 @@ function LilkaFreeFeaturedProviderCard({ onOpenSetup }: { onOpenSetup: () => voi
         }}
       >
         <Button variant="primary" size="md" leftIcon={<Icon name="Settings" size="sm" />} onClick={onOpenSetup}>
-          {uiText('lilkaFree.setup')}
+          {uiText(configured ? 'qa.free.manage' : 'lilkaFree.setup')}
         </Button>
       </div>
     </article>
@@ -279,6 +282,7 @@ function ProviderBadges({ provider, hasAuth, systemProvider }: { provider: Provi
   return (
     <>
       <Chip tone={systemProvider ? 'default' : 'ok'}>{systemProvider ? uiText('components.system.2bd603') : 'custom'}</Chip>
+      {!hasAuth && provider.billingMode !== 'local' ? <Chip>{uiText('qa.provider.template')}</Chip> : null}
       {hasAuth ? <Chip tone="ok">{uiText('components.authentication.configured.48df4a')}</Chip> : null}
       <Chip tone={billingTone}>{billingLabel}</Chip>
     </>
@@ -331,7 +335,7 @@ function ProviderTestStatus({ result }: { result?: ProviderTestResult }) {
   if (!result) return null;
   const message = result.ok
     ? uiText('console.models.d910d3', { value0: result.modelCount ?? 0 })
-    : (result.error ?? uiText('console.provider.test.failed.try.again.4a937c'));
+    : providerDiagnosticCopy(result.error ?? uiText('console.provider.test.failed.try.again.4a937c'));
   return (
     <InlineStatus tone={result.ok ? 'success' : 'error'} compact>
       {message}

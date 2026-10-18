@@ -16,7 +16,7 @@ export type AcpProvider = {
   name: string;
   command: string;
   args?: string[] | null;
-  envData?: Record<string, string> | null;
+  envKeys?: string[];
   registryId?: string | null;
   lastTestStatus?: 'ok' | 'error' | null;
   lastTestError?: string | null;
@@ -29,6 +29,7 @@ type AcpDraft = {
   command: string;
   args: string;
   env: string;
+  preserveEnvKeys: string[];
 };
 
 export type PanelMode = 'catalog' | 'detail' | 'create';
@@ -38,6 +39,7 @@ const emptyDraft = (): AcpDraft => ({
   command: '',
   args: '',
   env: '',
+  preserveEnvKeys: [],
 });
 
 const sectionBodyStyle = consoleSectionBodyStyle;
@@ -75,18 +77,14 @@ function formatArgs(args: string[] | null | undefined): string {
   return (args ?? []).join(', ');
 }
 
-function formatEnv(envData: Record<string, string> | null | undefined): string {
-  return Object.entries(envData ?? {})
-    .map(([key, value]) => `${key}=${value}`)
-    .join('\n');
-}
 
 function draftFromProvider(provider: AcpProvider): AcpDraft {
   return {
     name: provider.name,
     command: provider.command ?? '',
     args: formatArgs(provider.args),
-    env: formatEnv(provider.envData),
+    env: '',
+    preserveEnvKeys: [...(provider.envKeys ?? [])],
   };
 }
 
@@ -222,7 +220,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
     try {
       const result = (panelMode === 'create' || !provider
         ? await createMutation.mutateAsync(payload)
-        : await updateMutation.mutateAsync({ id: provider.id, ...payload })) as unknown as AcpProvider;
+        : await updateMutation.mutateAsync({ id: provider.id, ...payload, preserveEnvKeys: draft.preserveEnvKeys })) as unknown as AcpProvider;
       onCreated(result.id);
       setStatusNotice(uiText('components.acp.provider.saved.01ce57'));
     } catch (err) {
@@ -281,7 +279,7 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
       <CollapsibleCard
         defaultExpanded
         title={panelMode === 'create' ? uiText('console.new.acp.provider.76edad') : uiText('chat.settings.cfe85a')}
-        subtitle={uiText('console.provider.command.arguments.and.environment.variables.c3fba1')}
+        subtitle={uiText('qa.acp.execution.boundary')}
         right={provider ? <AcpConnectionChip status={selectedStatus} /> : undefined}
       >
         <div style={sectionBodyStyle}>
@@ -323,8 +321,16 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
             </label>
           </div>
 
+          {(provider?.envKeys?.length ?? 0) > 0 ? <fieldset disabled={isSaving} style={{ display: 'grid', gap: 8 }}>
+            <legend>{uiText('qa.acp.env.stored')}</legend>
+            <p>{uiText('qa.acp.env.help')}</p>
+            {provider!.envKeys!.map((key) => <label key={key} style={{ display: 'flex', gap: 8 }}>
+              <input type="checkbox" checked={draft.preserveEnvKeys.includes(key)} onChange={(event) => setDraft((current) => ({ ...current, preserveEnvKeys: event.target.checked ? [...current.preserveEnvKeys, key] : current.preserveEnvKeys.filter((item) => item !== key) }))} />
+              <code>{key} · ••••••••</code>
+            </label>)}
+          </fieldset> : null}
           <label style={labelStyle}>
-            <span style={labelTextStyle}>{uiText('console.environment.variables.a42a00')}</span>
+            <span style={labelTextStyle}>{uiText('qa.acp.env.replacements')}</span>
             <textarea
               value={draft.env}
               onChange={(event) => setDraft((current) => ({ ...current, env: event.target.value }))}

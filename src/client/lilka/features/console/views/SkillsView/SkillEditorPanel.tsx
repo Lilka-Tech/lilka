@@ -1,3 +1,4 @@
+import { buildScriptSkillFiles, type ScriptSkillDraft } from './script-skill-draft';
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
@@ -63,6 +64,14 @@ export interface SkillEditorPanelProps {
 
 export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDeleted, projectId, bindToAgentId }: SkillEditorPanelProps) {
   const utils = trpc.useUtils();
+  const [scriptDraft, setScriptDraft] = useState<ScriptSkillDraft>({
+    enabled: false,
+    name: 'run',
+    runtime: 'sh',
+    arguments: '',
+    effects: '',
+    content: 'printf "QA_MARKER\\n"\n',
+  });
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [groupId, setGroupId] = useState<string>('');
@@ -198,7 +207,11 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     const payload = { name: trimmedName, description: trimmedDescription, groupId: groupId || undefined };
     if (isCreating) {
       if (!projectId) return setFormError('Select a project before creating a skill.');
-      createSkill.mutate({ ...payload, projectId, bindToAgentId });
+      try {
+        createSkill.mutate({ ...payload, projectId, bindToAgentId, files: buildScriptSkillFiles(scriptDraft, trimmedName, trimmedDescription) });
+      } catch (error) {
+        setFormError(error instanceof Error ? error.message : 'Invalid script draft');
+      }
       return;
     }
     if (!skill) return;
@@ -270,6 +283,60 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
             <InlineStatus tone="error" compact>
               {formError}
             </InlineStatus>
+          )}
+          {isCreating && (
+            <CollapsibleCard title={uiText('skill.script.wizard')}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={scriptDraft.enabled}
+                  onChange={(event) => setScriptDraft((draft) => ({ ...draft, enabled: event.target.checked }))}
+                />
+                {uiText('skill.script.include')}
+              </label>
+              {scriptDraft.enabled && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <label>
+                    {uiText('skill.script.name')}
+                    <input
+                      aria-label={uiText('skill.script.name')}
+                      value={scriptDraft.name}
+                      onChange={(event) => setScriptDraft((draft) => ({ ...draft, name: event.target.value }))}
+                    />
+                  </label>
+                  <label>
+                    {uiText('skill.script.runtime')}
+                    <select
+                      value={scriptDraft.runtime}
+                      onChange={(event) => setScriptDraft((draft) => ({ ...draft, runtime: event.target.value as ScriptSkillDraft['runtime'] }))}
+                    >
+                      <option value="sh">{uiText('skill.script.runtime.shell')}</option>
+                      <option value="python">{uiText('skill.script.runtime.python')}</option>
+                      <option value="javascript">{uiText('skill.script.runtime.javascript')}</option>
+                    </select>
+                  </label>
+                  <p>
+                    {uiText('skill.script.entrypoint')}: {uiText('skill.script.pathPrefix')}{scriptDraft.name || 'run'}.{{ sh: 'sh', python: 'py', javascript: 'js' }[scriptDraft.runtime]}
+                  </p>
+                  <label>
+                    {uiText('skill.script.arguments')}
+                    <input value={scriptDraft.arguments} onChange={(event) => setScriptDraft((draft) => ({ ...draft, arguments: event.target.value }))} />
+                  </label>
+                  <label>
+                    {uiText('skill.script.effects')}
+                    <input value={scriptDraft.effects} onChange={(event) => setScriptDraft((draft) => ({ ...draft, effects: event.target.value }))} />
+                  </label>
+                  <label>
+                    {uiText('skill.script.source')}
+                    <textarea
+                      rows={6}
+                      value={scriptDraft.content}
+                      onChange={(event) => setScriptDraft((draft) => ({ ...draft, content: event.target.value }))}
+                    />
+                  </label>
+                </div>
+              )}
+            </CollapsibleCard>
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
             {!isCreating && skill && (

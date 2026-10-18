@@ -63,7 +63,7 @@ export class HookConfigurationRouter {
 
   @Query({ input: HookExecutionInputSchema, output: HookExecutionPageSchema })
   inspectHookExecutions(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookExecutionInputSchema>) {
-    return this.hooks.executions(requireActor(ctx), input.projectId, input.cursor, input.limit).catch(throwHookError);
+    return this.hooks.executions(requireActor(ctx), input.projectId, input.cursor, input.limit, input).catch(throwHookError);
   }
 
   @Query({ input: HookMigrationDiagnosticsInputSchema, output: HookMigrationDiagnosticsSchema })

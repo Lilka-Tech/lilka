@@ -90,6 +90,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [remoteSessionStatus, setRemoteSessionStatus] = useState<AuthContextValue['remoteSessionStatus']>('disconnected');
   const [remoteTenantId, setRemoteTenantId] = useState(readActiveRemoteTenant);
   const [remoteSyncNonce, setRemoteSyncNonce] = useState(0);
+  const [boundAccountSubject, setBoundAccountSubject] = useState<string | null>(null);
   const desktopSignInAbortRef = useRef<AbortController | null>(null);
   const [desktopSignInPending, setDesktopSignInPending] = useState(false);
   const [desktopSignInUrl, setDesktopSignInUrl] = useState<string | null>(null);
@@ -108,7 +109,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const clearRemoteSession = useCallback(async () => {
     remoteGenerationRef.current += 1;
     setRemoteSessionStatus('disconnected');
+    setBoundAccountSubject(null);
     await syncDesktopRemoteSession(null, null);
+    await trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: null, clientRevision: nextRemoteSessionRevision() });
   }, []);
   const selectRemoteTenant = useCallback(
     async (tenantId: string | null) => {
@@ -187,8 +190,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setIsAuthenticated(true);
           retryRemoteSession();
           return nextSession.accessToken;
-        } catch {
+        } catch (error) {
           if (authGeneration !== authGenerationRef.current) return null;
+          const failure = error as { data?: { httpStatus?: number; code?: string }; shape?: { data?: { httpStatus?: number } } };
+          const status = failure?.data?.httpStatus ?? failure?.shape?.data?.httpStatus;
+          if (status !== 401 && status !== 403 && failure?.data?.code !== 'UNAUTHORIZED' && failure?.data?.code !== 'FORBIDDEN') {
+            // Network/timeout/5xx cannot establish that a renewable session was
+            // revoked. Keep its refresh token; never return the expired access token.
+            remoteGenerationRef.current += 1;
+            setRemoteSessionStatus('error');
+            void syncDesktopRemoteSession(null, null).catch(() => undefined);
+            return null;
+          }
           void clearRemoteSession().catch(() => setRemoteSessionStatus('error'));
           clearApiAuthSession();
           sessionRef.current = null;
@@ -343,8 +356,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let disposed = false;
     const current = () => !disposed && generation === remoteGenerationRef.current;
     setRemoteSessionStatus('syncing');
+    setBoundAccountSubject(null);
     void (async () => {
       await syncDesktopRemoteSession(null, null);
+      if (!current()) return;
+      await trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: null, clientRevision: nextRemoteSessionRevision() });
       if (!current()) return;
       if (!isAuthenticated || isMockAuth) {
         await trpcClient.userSettingsRouter.syncActiveAccount.mutate({
@@ -368,6 +384,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         clientRevision: nextRemoteSessionRevision(),
       });
       if (!current()) return;
+      setBoundAccountSubject(sessionRef.current?.user.sub ?? null);
       if (!remoteTenantId) {
         setRemoteSessionStatus('disconnected');
         return;
@@ -394,7 +411,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
     const checkStorage = (event: StorageEvent) => {
       checkTenant();
-      if (event.key === 'lilka:api-auth-session') {
+      if (event.key === 'lilka:api-auth-session' || event.key === null) {
         cancelDesktopGoogleLogin();
         authGenerationRef.current += 1;
         refreshPromiseRef.current = null;
@@ -427,9 +444,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     if (isLoading) return;
+    const requestedSubject = user && 'sub' in user ? user.sub : null;
+    if (isAuthenticated && !isMockAuth && boundAccountSubject !== requestedSubject) return;
+    let disposed = false;
+    const generation = authGenerationRef.current;
+    const subject = user && 'sub' in user ? user.sub : null;
+    const current = () => !disposed && generation === authGenerationRef.current &&
+      (sessionRef.current?.user.sub ?? null) === subject;
+    const assertCurrent = () => { if (!current()) throw new Error('PREFERENCE_SESSION_CHANGED'); };
     const captureLocal = async (principal: string) => {
+      assertCurrent();
       const settings = await trpcClient.userSettingsRouter.queryUserSettings.query();
+      assertCurrent();
       const notifications = await trpcClient.notificationRouter.getPreferences.query().catch(() => null);
+      assertCurrent();
       writeLocalPreferenceSnapshot(principal, {
         defaultTemperature: settings.defaultTemperature ?? 0.7,
         defaultTopP: settings.defaultTopP,
@@ -455,7 +483,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return settings;
     };
     const applyLocal = async (snapshot: LocalPreferenceSnapshot) => {
+      assertCurrent();
       const settings = await trpcClient.userSettingsRouter.queryUserSettings.query();
+      assertCurrent();
       await trpcClient.userSettingsRouter.updateUserSettings.mutate({
         id: settings.id,
         defaultTemperature: snapshot.defaultTemperature,
@@ -466,6 +496,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         contextWindowCapTokens: snapshot.contextWindowCapTokens,
         transcriptionLanguage: snapshot.transcriptionLanguage,
       });
+      assertCurrent();
       if (snapshot.notifications) await trpcClient.notificationRouter.updatePreferences.mutate(snapshot.notifications);
     };
     if (!isAuthenticated || isMockAuth) {
@@ -473,15 +504,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (preferencePrincipalRef.current !== 'offline') {
         const previous = preferencePrincipalRef.current;
         void captureLocal(previous).then(async () => {
+          assertCurrent();
           const offline = readLocalPreferenceSnapshot('offline');
           if (offline) await applyLocal(offline);
+          assertCurrent();
           preferencePrincipalRef.current = 'offline';
-        });
+        }).catch(() => undefined);
       }
-      return;
+      return () => { disposed = true; };
     }
-    let disposed = false;
     const applyRemotePreferences = async (remote: Awaited<ReturnType<typeof apiTrpcClient.userRouter.getPreferences.query>>) => {
+      assertCurrent();
       preferencesRevisionRef.current = remote.revision;
       const local = await trpcClient.userSettingsRouter.saveRemotePreferences.mutate({
         defaultTemperature: remote.defaultTemperature,
@@ -490,6 +523,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         defaultFrequencyPenalty: remote.defaultFrequencyPenalty,
         defaultTimeout: remote.defaultTimeout,
       });
+      assertCurrent();
       const extras = remote.preferences as Pick<LocalPreferenceSnapshot, 'contextWindowCapTokens' | 'transcriptionLanguage' | 'notifications'> | null;
       if (extras) {
         await trpcClient.userSettingsRouter.updateUserSettings.mutate({
@@ -497,13 +531,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           contextWindowCapTokens: extras.contextWindowCapTokens ?? null,
           transcriptionLanguage: extras.transcriptionLanguage ?? null,
         });
+        assertCurrent();
         if (extras.notifications) await trpcClient.notificationRouter.updatePreferences.mutate(extras.notifications);
       }
     };
-    const pullPreferences = async () => applyRemotePreferences(await apiTrpcClient.userRouter.getPreferences.query());
+    const pullPreferences = async () => {
+      assertCurrent();
+      const remote = await apiTrpcClient.userRouter.getPreferences.query();
+      assertCurrent();
+      await applyRemotePreferences(remote);
+    };
     const pushPreferences = async () => {
+      assertCurrent();
       const local = await trpcClient.userSettingsRouter.queryUserSettings.query();
+      assertCurrent();
       const notifications = await trpcClient.notificationRouter.getPreferences.query().catch(() => null);
+      assertCurrent();
       const saved = await apiTrpcClient.userRouter.updatePreferences.mutate({
         expectedRevision: preferencesRevisionRef.current,
         defaultTemperature: local.defaultTemperature ?? undefined,
@@ -530,45 +573,53 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             : {}),
         },
       });
+      assertCurrent();
       preferencesRevisionRef.current = saved.revision;
     };
     const synchronize = (pull: boolean) => {
+      if (!current()) return Promise.resolve();
       if (preferencesSyncPromiseRef.current) return preferencesSyncPromiseRef.current;
-      preferencesSyncPromiseRef.current = (pull ? pullPreferences() : pushPreferences())
+      const pending = (pull ? pullPreferences() : pushPreferences())
         .catch(async () => {
-          if (!pull) await pullPreferences();
+          if (current() && !pull) await pullPreferences();
         })
         .finally(() => {
-          preferencesSyncPromiseRef.current = null;
+          if (preferencesSyncPromiseRef.current === pending) preferencesSyncPromiseRef.current = null;
         });
-      return preferencesSyncPromiseRef.current;
+      preferencesSyncPromiseRef.current = pending;
+      return pending;
     };
-    preferencesSyncPromiseRef.current = (async () => {
+    const initialization = (async () => {
       const profile = await apiTrpcClient.userRouter.getMyProfile.query();
+      assertCurrent();
       if (preferencePrincipalRef.current !== profile.id) await captureLocal(preferencePrincipalRef.current);
+      assertCurrent();
       preferencePrincipalRef.current = profile.id;
       const remote = await apiTrpcClient.userRouter.getPreferences.query();
+      assertCurrent();
       if (remote.revision === 0 && remote.preferences === null) {
         preferencesRevisionRef.current = 0;
         await pushPreferences();
       } else {
         await applyRemotePreferences(remote);
       }
+      assertCurrent();
       await captureLocal(profile.id);
     })()
       .catch(() => undefined)
       .finally(() => {
-        preferencesSyncPromiseRef.current = null;
+        if (preferencesSyncPromiseRef.current === initialization) preferencesSyncPromiseRef.current = null;
       });
+    preferencesSyncPromiseRef.current = initialization;
     const interval = window.setInterval(() => {
-      if (!disposed) void synchronize(false);
+      if (current()) void synchronize(false).catch(() => undefined);
     }, 30_000);
     return () => {
       disposed = true;
       window.clearInterval(interval);
-      preferencesSyncPromiseRef.current = null;
+      if (preferencesSyncPromiseRef.current === initialization) preferencesSyncPromiseRef.current = null;
     };
-  }, [isAuthenticated, isLoading, isMockAuth]);
+  }, [isAuthenticated, isLoading, isMockAuth, user && 'sub' in user ? user.sub : null, boundAccountSubject]);
 
   const value = useMemo(
     () => ({

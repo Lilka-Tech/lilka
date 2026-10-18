@@ -1,0 +1,25 @@
+{
+  "recordedAt": "2026-10-18T01:47:27Z",
+  "isolatedProfile": true,
+  "cloud": {
+    "nativeToolInvoked": true,
+    "uiSecretRotationAndRevocation": true,
+    "secretTransport": {
+      "localReference": true,
+      "cloudSecretId": "4d717bbd-d1c8-4c58-96b3-cc6301aeaa6c",
+      "revisionId": "1a815c04-f167-475e-9789-adf5e164100b",
+      "logicalName": "FIXTURE_MODEL_35EE1CE6_36CE_41EB_BB3A_EFDB3E2FDDE8",
+      "revoked": true,
+      "newUseRejected": true
+    },
+    "layer": "desktop-sidecar-RPC-real-API-Redis-worker-persistence",
+    "runId": "8c869d07-2740-40a1-a494-d45926885ac0",
+    "status": "succeeded",
+    "modelTransport": "deterministic-fixture",
+    "uiObserved": true,
+    "localCredentialsUsed": false
+  },
+  "frontendSessionInitialization": "Fixture stored session + existing AuthContext storage listener; automatic syncSession ready observed; activeAccountId matched fixture. No manual sync RPC.",
+  "reloadValidation": "Separate network probes passed without auth; authenticated reload had intermittent ERR_FAILED and remains unexplained.",
+  "appCleanup": "Application closed, disposable profile removed; local vault ref revoked, cloud secret revoked, QA deployment inactivated by script finally/cleanup."
+}

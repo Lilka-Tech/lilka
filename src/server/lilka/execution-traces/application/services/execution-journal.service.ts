@@ -1,3 +1,4 @@
+import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -291,17 +292,20 @@ export class ExecutionJournalService {
         lastResponsePartAt: ordered.at(-1)?.occurredAt ?? ordered[0].occurredAt,
       });
       for (const part of ordered) {
+        const payload = part.payload && typeof part.payload === 'object' ? part.payload as Record<string, unknown> : {};
+        const failureCode = part.type === 'tool-result' ? toolExecutionFailureCode(payload.output ?? payload.result) : null;
         const toolType =
           part.type === 'tool-call'
             ? 'tool.call.started'
             : part.type === 'tool-result'
-              ? 'tool.call.completed'
+              ? failureCode ? 'tool.call.failed' : 'tool.call.completed'
               : part.type === 'tool-error'
                 ? 'tool.call.failed'
                 : null;
         if (toolType)
           await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
             type: toolType,
+            status: toolType === 'tool.call.failed' ? 'failed' : toolType === 'tool.call.completed' ? 'completed' : 'running',
             modelCallId: input.modelCallId,
             attemptId: call.attemptId,
             stepId: call.stepId,

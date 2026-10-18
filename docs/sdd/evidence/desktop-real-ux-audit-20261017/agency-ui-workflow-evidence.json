@@ -1,0 +1,63 @@
+{
+  "fixture": true,
+  "validationLayer": "Firefox headless UI authoring and execution plus independent SQLite read",
+  "taskId": "b8341d6e-451f-49f0-8e36-e03d88b449d8",
+  "status": "completed",
+  "output": "[conclu\u00eddo] QA final report PASS\n\n[Lilka] Workspace mantido em /private/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-workshop-ui-wrOWLc; nenhuma integra\u00e7\u00e3o autom\u00e1tica foi executada.",
+  "steps": [
+    {
+      "stepName": "Prepare",
+      "status": "completed",
+      "startedAt": "2026-10-18T01:28:36.123Z",
+      "completedAt": "2026-10-18T01:28:36.811Z"
+    },
+    {
+      "stepName": "Delegate",
+      "status": "completed",
+      "startedAt": "2026-10-18T01:28:36.822Z",
+      "completedAt": "2026-10-18T01:28:37.405Z"
+    },
+    {
+      "stepName": "Inspect workspace",
+      "status": "completed",
+      "startedAt": "2026-10-18T01:28:36.837Z",
+      "completedAt": "2026-10-18T01:28:37.384Z"
+    },
+    {
+      "stepName": "Completed",
+      "status": "completed",
+      "startedAt": "2026-10-18T01:28:37.392Z",
+      "completedAt": "2026-10-18T01:28:37.399Z"
+    },
+    {
+      "stepName": "Parallel checks",
+      "status": "completed",
+      "startedAt": "2026-10-18T01:28:37.416Z",
+      "completedAt": "2026-10-18T01:28:38.695Z"
+    },
+    {
+      "stepName": "Check workspace",
+      "status": "completed",
+      "startedAt": "2026-10-18T01:28:37.429Z",
+      "completedAt": "2026-10-18T01:28:38.679Z"
+    },
+    {
+      "stepName": "Check scripts",
+      "status": "completed",
+      "startedAt": "2026-10-18T01:28:37.429Z",
+      "completedAt": "2026-10-18T01:28:38.682Z"
+    },
+    {
+      "stepName": "Consolidate",
+      "status": "completed",
+      "startedAt": "2026-10-18T01:28:38.704Z",
+      "completedAt": "2026-10-18T01:28:39.243Z"
+    },
+    {
+      "stepName": "Completed",
+      "status": "completed",
+      "startedAt": "2026-10-18T01:28:39.251Z",
+      "completedAt": "2026-10-18T01:28:39.259Z"
+    }
+  ]
+}

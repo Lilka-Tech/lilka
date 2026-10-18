@@ -17,6 +17,7 @@ function build(overrides: Partial<Record<string, any>> = {}) {
       initiate: mock(async () => ({ authUrl: 'https://x', externalBrowserOpened: false })),
       completeFlow: mock(async () => ({ email: 'a@b', models: [] })),
     },
+    connectionTester: { testCandidateAuthentication: mock(async () => true) },
     ...overrides,
   };
   const orchestrator = new FreeSetupOrchestrator(
@@ -29,6 +30,7 @@ function build(overrides: Partial<Record<string, any>> = {}) {
     deps.loginAcpUseCase as any,
     deps.oauthConnections as any,
     deps.connectOAuth as any,
+    deps.connectionTester as any,
   );
   return { orchestrator, deps };
 }
@@ -63,7 +65,7 @@ describe('FreeSetupOrchestrator', () => {
     const result = await orchestrator.applyApiKey(ProviderName.GROQ, '  my-key  ');
 
     expect(result.configured).toBe(true);
-    expect(deps.updateProvider.execute).toHaveBeenCalledWith({ id: 'p1', apiKey: 'my-key' });
+    expect(deps.updateProvider.execute).toHaveBeenCalledWith({ id: 'p1', apiKey: 'my-key' }, expect.objectContaining({ id: 'p1', name: ProviderName.GROQ }));
   });
 
   it('rejects an unknown or non-free provider', async () => {
@@ -194,4 +196,128 @@ describe('FreeSetupOrchestrator', () => {
     expect(report.acps[0].installError).toContain('network down');
     expect(report.acps.slice(1).every((a) => a.installed)).toBe(true);
   });
+});
+
+it('preserves the stored key when a candidate fails validation', async () => {
+  const { orchestrator, deps } = build({
+    providers: { findAll: async () => [{ id: 'p1', name: ProviderName.GROQ, apiKey: 'original' }] },
+    connectionTester: { testCandidateAuthentication: mock(async () => false) },
+  });
+  await expect(orchestrator.applyApiKey(ProviderName.GROQ, 'invalid')).rejects.toThrow('preservada');
+  expect(deps.updateProvider.execute).not.toHaveBeenCalled();
+});
+it('rejects stale credential validation when another edit completes first', async () => {
+  let release!: (value: boolean) => void;
+  let calls = 0;
+  const { orchestrator, deps } = build({
+    providers: { findAll: async () => [{ id: 'p1', name: ProviderName.GROQ, apiKey: 'original' }] },
+    connectionTester: {
+      testCandidateAuthentication: () =>
+        ++calls === 1
+          ? new Promise((resolve) => {
+              release = resolve;
+            })
+          : Promise.resolve(true),
+    },
+  });
+  const first = orchestrator.applyApiKey(ProviderName.GROQ, 'old-candidate');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await orchestrator.applyApiKey(ProviderName.GROQ, 'new-candidate');
+  release(true);
+  await expect(first).rejects.toThrow('mudou');
+  expect(deps.updateProvider.execute).toHaveBeenCalledTimes(1);
+  expect(deps.updateProvider.execute).toHaveBeenCalledWith({ id: 'p1', apiKey: 'new-candidate' }, expect.objectContaining({ id: 'p1' }));
+});
+
+it('rejects a credential validated against a configuration replaced by another editor', async () => {
+  let reads = 0;
+  const { orchestrator, deps } = build({
+    providers: {
+      findAll: async () => [{ id: 'p1', name: ProviderName.GROQ, apiKey: 'original', baseUrl: ++reads === 1 ? 'https://old.example' : 'https://new.example' }],
+    },
+  });
+  await expect(orchestrator.applyApiKey(ProviderName.GROQ, 'candidate')).rejects.toThrow('mudou');
+  expect(deps.updateProvider.execute).not.toHaveBeenCalled();
+});
+
+it('does not promote credentials accepted by a public catalog, or an indeterminate/invalid authenticated probe', async () => {
+  const { ModelsSeed } = await import('@/server/lilka/models/outbound/seed/models.seed');
+  for (const statuses of [[200, 200], [401], [200, 500], [200, null]]) {
+    let calls = 0;
+    const tester = new ModelsSeed(
+      logger,
+      {
+        get: async (options: { timeout: number }) => {
+          expect(options.timeout).toBe(8000);
+          const status = statuses[calls++];
+          return status === null ? [null, new Error('timeout')] : [{ statusCode: status }, null];
+        },
+      } as never,
+      {} as never,
+      {} as never,
+    );
+    const { orchestrator, deps } = build({
+      providers: { findAll: async () => [{ id: 'p1', name: ProviderName.GROQ, apiKey: 'working-original', baseUrl: 'https://provider.invalid' }] },
+      connectionTester: tester,
+    });
+    await expect(orchestrator.applyApiKey(ProviderName.GROQ, 'unproven-candidate')).rejects.toThrow('preservada');
+    expect(deps.updateProvider.execute).not.toHaveBeenCalled();
+  }
+});
+
+it('promotes only when candidate succeeds and a fresh synthetic negative credential is explicitly rejected', async () => {
+  const { ModelsSeed } = await import('@/server/lilka/models/outbound/seed/models.seed');
+  const credentials: string[] = [];
+  const tester = new ModelsSeed(
+    logger,
+    {
+      get: async (options: { headers: { Authorization?: string; authorization?: string } }) => {
+        const credential = options.headers.Authorization ?? options.headers.authorization ?? '';
+        credentials.push(credential);
+        return [{ statusCode: credential === 'Bearer candidate' ? 200 : 401 }, null];
+      },
+    } as never,
+    {} as never,
+    {} as never,
+  );
+  const { orchestrator, deps } = build({
+    providers: { findAll: async () => [{ id: 'p1', name: ProviderName.GROQ, apiKey: 'original', baseUrl: 'https://provider.invalid' }] },
+    connectionTester: tester,
+  });
+  await orchestrator.applyApiKey(ProviderName.GROQ, 'candidate');
+  expect(credentials).toHaveLength(2);
+  expect(credentials[1]).toMatch(/^Bearer lilka-invalid-/);
+  expect(deps.updateProvider.execute).toHaveBeenCalledTimes(1);
+});
+
+it('proves OpenRouter auth using only the official configured-origin key endpoint and validates its response', async () => {
+  const { ModelsSeed } = await import('@/server/lilka/models/outbound/seed/models.seed');
+  const urls: string[] = [];
+  let body: unknown = { data: { label: 'synthetic-test-only' } };
+  const tester = new ModelsSeed(
+    logger,
+    {
+      get: async (options: { url: string; headers: Record<string, string> }) => {
+        urls.push(options.url);
+        return [{ statusCode: options.headers.Authorization === 'Bearer candidate' ? 200 : 401, body }, null];
+      },
+    } as never,
+    {} as never,
+    {} as never,
+  );
+  const configuration = { name: ProviderName.OPENROUTER, baseUrl: 'https://openrouter.ai/api/v1' };
+  expect(await tester.testCandidateAuthentication(configuration, 'candidate')).toBe(true);
+  expect(urls).toEqual(['https://openrouter.ai/api/v1/key', 'https://openrouter.ai/api/v1/key']);
+  body = { data: [] };
+  expect(await tester.testCandidateAuthentication(configuration, 'candidate')).toBe(false);
+  const before = urls.length;
+  for (const baseUrl of [
+    'https://proxy.invalid/api/v1',
+    'http://openrouter.ai/api/v1',
+    'https://openrouter.ai/api/v1?redirect=other',
+    'https://user@openrouter.ai/api/v1',
+  ]) {
+    expect(await tester.testCandidateAuthentication({ ...configuration, baseUrl }, 'candidate')).toBe(false);
+  }
+  expect(urls.length).toBe(before);
 });

@@ -3,6 +3,7 @@ import type { ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { isStreamInterceptedToolName } from '@/server/shared/types/message-generation.type';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
 import { BackgroundProcessRegistry } from '../../domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
@@ -34,6 +35,9 @@ export class DiscoveryToolSetBuilder {
     this.logger.debug(`input=permittedNames.length=${permittedNames.length}, permittedMcpNames.length=${permittedMcpNames.length}`);
     const tools: ToolSet = {};
     const { abortSignal, permittedSkillRefs = [], attachedSkills, subagentDiscovery } = options;
+    // Declaration-only delegation tools require the native stream interceptor.
+    // ACP owns its loop and cannot execute these tools through a workspace bridge.
+    permittedNames = permittedNames.filter((name) => Boolean(subagentDiscovery) || !isStreamInterceptedToolName(name));
     const toolExecutionMode = options.toolExecutionMode ?? ToolExecutionMode.SYNC;
     const isAsync = toolExecutionMode === ToolExecutionMode.ASYNC;
     const discoveryContext = { executionScope: options.executionScope, attachedSkills, subagentDiscovery, customTools: options.customTools };
@@ -43,9 +47,7 @@ export class DiscoveryToolSetBuilder {
         description: DiscoveryTools.search_tools.description,
         inputSchema: jsonSchema(SEARCH_TOOLS_SCHEMA),
         execute: async ({ query, include_schema }) =>
-          options.customTools?.size
-            ? this.discoveryService.search(query, include_schema ?? false, permittedNames, discoveryContext)
-            : this.discoveryService.search(query, include_schema ?? false, permittedNames),
+          this.discoveryService.search(query, include_schema ?? false, permittedNames, discoveryContext),
       });
 
       const executeToolSchema = isAsync

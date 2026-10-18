@@ -1,3 +1,4 @@
+import { Link, useInRouterContext } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { ZodError } from 'zod';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -58,14 +59,18 @@ function useHookActionOptions(owner: HookOwner) {
     () =>
       agents
         // Project and agent Hooks can use project agents and shared global agents.
-        // User Hooks have no project restriction.
-        .filter((agent) => (projectId ? agent.scopeProjectId === projectId || agent.scopeType === 'global' : true))
+        // User Hooks can reference only shared global agents.
+        .filter(
+          (agent) =>
+            agent.id !== (owner.type === 'agent' ? owner.id : undefined) &&
+            (projectId ? agent.scopeProjectId === projectId || !agent.scopeProjectId : !agent.scopeProjectId),
+        )
         .map((agent) => ({
           id: agent.id,
           name: agent.displayName ?? agent.name,
           engine: agent.executionSequence?.map((step) => String(step.name)).join(' → ') || String(agent.model?.name ?? '—'),
         })),
-    [agents, projectId],
+    [agents, projectId, owner.type, owner.id],
   );
   const agencyOptions = useMemo(
     () =>
@@ -214,6 +219,38 @@ function ScopedHookConfiguration({
   inheritedScopes: HookScope[];
   onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
 }) {
+  const inRouter = useInRouterContext();
+  const utils = trpc.useUtils();
+  const [exporting, setExporting] = useState(false);
+  const [clonedId, setClonedId] = useState<string | null>(null);
+  const cloneProject = trpc.projectRouter.cloneLocalProjectSnapshot.useMutation();
+  const createOwnedCopy = async () => {
+    setExportError(null);
+    try {
+      const copy = await cloneProject.mutateAsync({ projectId: owner.id });
+      setClonedId(copy.id);
+      await utils.projectRouter.invalidate();
+    } catch (error) { setExportError(error instanceof Error ? error.message : String(error)); }
+  };
+  const [exportError, setExportError] = useState<string | null>(null);
+  const exportLegacyBackup = async () => {
+    if (owner.type !== 'project') return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const snapshot = await utils.projectRouter.buildProjectSnapshot.fetch({ projectId: owner.id });
+      const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `lilka-project-${owner.id}-backup.json`;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Export failed');
+    } finally {
+      setExporting(false);
+    }
+  };
   const [selectedEvent, setSelectedEvent] = useState<HookEventName>(() => {
     const requested = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('event');
     return HOOK_EVENTS.find((item) => item.event === requested)?.event ?? 'user_message_before';
@@ -226,7 +263,23 @@ function ScopedHookConfiguration({
     return (
       <section className="lk-scoped-hooks" aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type}>
         <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={0} />
-        {query.error ? <p role="alert">{query.error.message}</p> : <p role="status">{uiText('hooks.scope.loading')}</p>}
+        {query.error ? (
+          <p role="alert">{query.error.message.includes('HOOK_OWNER_LEGACY_UNVERIFIED') ? uiText('hooks.owner.legacyUnverified') : query.error.message}</p>
+        ) : (
+          <p role="status">{uiText('hooks.scope.loading')}</p>
+        )}
+        {query.error?.message.includes('HOOK_OWNER_LEGACY_UNVERIFIED') && owner.type === 'project' && (
+          <div>
+            <p>{uiText('hooks.owner.exportExplanation')}</p>
+            <button type="button" disabled={exporting} onClick={() => void exportLegacyBackup()}>
+              {uiText('hooks.owner.exportBackup')}
+            </button>
+            <p>{uiText('hooks.owner.cloneExplanation')}</p>
+            <button data-project-clone type="button" disabled={cloneProject.isPending || Boolean(clonedId)} onClick={() => void createOwnedCopy()}>{uiText('hooks.owner.clone')}</button>
+            {clonedId && (inRouter ? <Link to={`/projects/${clonedId}/harness/settings/hooks`}>{uiText('hooks.owner.openCopy')}</Link> : <a href={`#/projects/${clonedId}/harness/settings/hooks`}>{uiText('hooks.owner.openCopy')}</a>)}
+            {exportError && <p role="alert">{exportError}</p>}
+          </div>
+        )}
       </section>
     );
   }

@@ -44,6 +44,8 @@ type LoginReport = {
 
 export function LilkaFreeWizard() {
   const [open, setOpen] = useState(false);
+  const setup = trpc.freeSetupRouter.describeFreeSetup.useQuery();
+  const configured = Boolean(setup.data?.apiKeys.some((step) => step.configured) || setup.data?.oauth.some((step) => step.connected) || setup.data?.acps.some((step) => step.healthy));
   return (
     <>
       <div style={{ ...cardStyle, display: 'flex', alignItems: 'center', background: 'var(--lk-accent-soft)' }}>
@@ -53,7 +55,7 @@ export function LilkaFreeWizard() {
           <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('lilkaFree.automaticDefaults')}</div>
         </div>
         <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
-          {uiText('lilkaFree.setup')}
+          {uiText(configured ? 'qa.free.manage' : 'lilkaFree.setup')}
         </Button>
       </div>
       <LilkaFreeSetupDialog open={open} onClose={() => setOpen(false)} />

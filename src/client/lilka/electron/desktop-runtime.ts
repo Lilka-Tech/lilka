@@ -6,6 +6,27 @@ import { resolveLilkaDataDirectory } from '../../../server/shared/helpers/lilka-
 import { resolveDesktopEnvPath } from './resolve-desktop-path';
 
 export const DESKTOP_HOST = '127.0.0.1';
+/** Trusted desktop configuration; never populated from renderer/tool arguments. */
+export function resolveDesktopPlatformApiOrigin(packaged: boolean, configured = process.env.LILKA_PLATFORM_API_URL): string {
+  const value = configured?.trim() || (packaged ? 'https://api.lilka.tech' : 'http://127.0.0.1:3001');
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('Invalid platform origin');
+  }
+  if (
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash ||
+    !['http:', 'https:'].includes(url.protocol) ||
+    (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+  )
+    throw new Error('Invalid platform origin');
+  return url.origin;
+}
 export const DESKTOP_PORT = 3000;
 export const DESKTOP_HEALTH_TIMEOUT_MS = 15_000;
 export const DESKTOP_STARTUP_TIMEOUT_MS = 45_000;
@@ -78,6 +99,7 @@ export interface DesktopRuntimeController {
 }
 
 interface StartDesktopRuntimeOptions {
+  packaged?: boolean;
   resourcesPath: string;
   userDataPath: string;
   logsPath: string;
@@ -217,6 +239,7 @@ function stopOwnedProcess(child: ChildProcess, platform: NodeJS.Platform, spawnI
 }
 
 export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): Promise<DesktopRuntimeController> {
+  const platformApiOrigin = resolveDesktopPlatformApiOrigin(options.packaged ?? false);
   const platform = options.platform ?? process.platform;
   const arch = options.arch ?? process.arch;
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -276,6 +299,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       PORT: String(port),
       LILKA_DESKTOP_RUNTIME: 'true',
       LILKA_APP_VERSION: options.version,
+      LILKA_PLATFORM_API_URL: platformApiOrigin,
       LILKA_DESKTOP_PARENT_PID: String(process.pid),
       LILKA_DATA_DIR: options.userDataPath,
       LILKA_DATABASE_PATH: path.join(options.userDataPath, 'lilka.db'),

@@ -4,6 +4,9 @@ import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
+import { AcpDelegationReceiptsService } from './domain/services/acp-delegation-receipts.service';
+import { AcpDelegationInvocationEntity } from './domain/entities/acp-delegation-invocation.entity';
+import { AcpDelegationSchemaMigrationSeed } from './outbound/seed/acp-delegation-schema-migration.seed';
 import { AcpProviderEntity } from './domain/entities/acp-provider.entity';
 import { AcpProviderRepository } from './domain/repositories/acp-provider.repository';
 import { AcpInstallService } from './domain/services/acp-install.service';
@@ -22,7 +25,7 @@ import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.r
 import { AcpContextWindowMigrationSeed } from './outbound/seed/acp-context-window-migration.seed';
 
 @Module({
-  imports: [AcpBindingsModule, TypeOrmModule.forFeature([AcpProviderEntity]), ToolsModule, forwardRef(() => MessagesModule)],
+  imports: [AcpBindingsModule, TypeOrmModule.forFeature([AcpProviderEntity, AcpDelegationInvocationEntity]), ToolsModule, forwardRef(() => MessagesModule)],
   providers: [
     WorkspaceCommandSafetyService,
     AcpRouter,
@@ -39,6 +42,8 @@ import { AcpContextWindowMigrationSeed } from './outbound/seed/acp-context-windo
     LoginAcpProviderUseCase,
     TestAcpProviderUseCase,
     AcpContextWindowMigrationSeed,
+    AcpDelegationSchemaMigrationSeed,
+    AcpDelegationReceiptsService,
   ],
   exports: [
     AcpProviderRepository,

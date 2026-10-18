@@ -1,0 +1,11 @@
+# Entrega durável de eventos de hook
+
+Outbox local associada ao arquivo SQLite (`<database>.hook-trace-outbox`), fora dos arquivos de workspace. Cada evento e transição terminal é redigido antes de persistir; arquivo0600, diretório0700, escrita exclusiva em temporário, fsync do arquivo, rename e fsync do diretório precedem a entrega ao journal. Falha de staging rejeita a chamada antes do append. Banco em memória mantém semântica de teste efêmera; não promete recuperação após reinício.
+
+Writer conserva idempotency keys existentes. Falha de append ou confirmação mantém o arquivo. Novo boot e timer de manutenção tentam novamente; só após entrega confirmada removem o registro e sincronizam diretório. Recovery entrega diagnósticos, nunca chama executor de ações. Não promete repetição exatamente uma vez de um efeito externo se o processo cair entre executar o efeito e emitir seu evento; esse intervalo é inerentemente ambíguo sem transação com o sistema externo.
+
+Teste integrado também encerra o processo de staging por **SIGKILL** depois do fsync, sem handlers de shutdown. Novo backend entrega evento+terminal automaticamente, uma vez, sem executor de ações. Conteúdo secreto sintético não aparece no spool e modo0600 é verificado. Diretório de staging inválido impede qualquer entrega.
+
+Lote final de cinco arquivos: **19pass/90asserts**. Inclui outbox integration/unit, native-mcp-knowledge-hooks, memory-observability e hook-lifecycle-trace.writer. Perda do ACK após persistência, reabertura SQLite/replay, cadeia MCP/Knowledge/hook e falha de diagnóstico aditivo sem repetição do efeito passaram.
+
+Revisões independentes encontraram e corrigiram dois defeitos adicionais:500 arquivos inválidos podiam impedir avanço para o próximo batch; agora conteúdo inválido é preservado em `.invalid`, sem bloquear entregas seguintes. Cursor por batch mantém avanço mesmo com500 falhas de leitura; arquivos com falha transitória de filesystem continuam pendentes para retry e ENOENT por ACK concorrente é ignorado. Eventos paralelos do mesmo run agora conservam seu boundary original e toolCallId correto, em filas separadas por projeto/run. Shutdown espera recuperação em andamento antes de liberar o banco.

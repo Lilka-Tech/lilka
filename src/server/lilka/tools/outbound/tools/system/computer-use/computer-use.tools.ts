@@ -10,6 +10,7 @@ import type { PidResolver } from './input/targeted-mac.strategy';
 import { parseAxSnapshot, resolveAxElement } from './native/ax-snapshot';
 import { resolveElementToPoint } from './perception/accessibility.provider';
 import { AppPermissionPolicy, isBlockedApp } from './permissions/app-permission.policy';
+import { readObservedSystemPermissions } from './permissions/system-permission-observer';
 import { systemPermissionRequirements } from './permissions/system-permission.check';
 import { detectPlatform } from './platform';
 import { ComputerUseServiceFactory } from './service.factory';
@@ -552,7 +553,7 @@ export class ComputerUseToolsProvider {
     return {
       name: 'computer_check_system_permissions',
       description:
-        'Report the OS-level permissions Computer Use requires (macOS Screen Recording + Accessibility, or Windows foreground visibility) with setup guidance. Use this when actions fail so you can tell the user how to enable access instead of retrying blindly.',
+        'Observe desktop OS permission states without requesting access, and report separate setup guidance. Unknown or unsupported is not approval. Per-app and session authorization remain independent.',
       group: COMPUTER_USE_TOOL_GROUP,
       parametersSchema: { type: 'object', properties: {} },
       execute: async () => {
@@ -560,6 +561,7 @@ export class ComputerUseToolsProvider {
         return {
           action: 'check_system_permissions',
           platform,
+          observation: await readObservedSystemPermissions(),
           requirements: systemPermissionRequirements(platform),
         };
       },
