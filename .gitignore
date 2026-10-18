@@ -60,3 +60,5 @@ graphify-out/
 !test/fixtures/plugins/**/.claude-plugin/
 !test/fixtures/plugins/**/.claude-plugin/plugin.json
 src/client/lilka/dist-electron-dev/
+
+/src/infrastructure/native/computer-use/target/
