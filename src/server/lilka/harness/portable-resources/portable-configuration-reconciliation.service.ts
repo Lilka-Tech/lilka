@@ -17,7 +17,7 @@ import { PortableConfigurationImport, PortableConfigurationImportService } from 
 import { PortableConfigurationProjectionService } from './portable-configuration-projection.service';
 import { publishPortableSkill, removePortableSkill } from './portable-skill-publication';
 
-const CONFIG_KINDS = new Set(['instructions', 'skill', 'guide', 'agent', 'agency']);
+const CONFIG_KINDS = new Set(['skill', 'agent', 'agency']);
 const identity = (value: Pick<PortableConfigurationImport, 'kind' | 'id'>) => `${value.kind}:${value.id.toLocaleLowerCase()}`;
 const stableId = (ref: string) => (ref.includes(':') ? ref.slice(ref.indexOf(':') + 1) : ref).toLocaleLowerCase();
 const ref = (kind: string, id: string) => (id.includes(':') ? id : `${kind}:${id}`);
@@ -341,32 +341,7 @@ export class PortableConfigurationReconciliationService {
 
   private apply(snapshot: ProjectSnapshot, value: PortableConfigurationImport): ProjectSnapshot {
     const next = structuredClone(snapshot);
-    if (value.kind === 'instructions') {
-      const current = next.harness.guides.find((guide) => guide.kind === 'project-instructions');
-      if (current)
-        Object.assign(current, {
-          content: value.content,
-          sourceType: 'managed',
-          sourcePath: null,
-        });
-      else
-        next.harness.guides.push({
-          ref: 'guide:project-instructions',
-          name: 'agents.md',
-          description: '',
-          kind: 'project-instructions',
-          sourceType: 'managed',
-          sourcePath: null,
-          content: value.content,
-          loading: 'always',
-          matchers: { intents: [], paths: [], tools: [] },
-          isPublic: true,
-          audience: 'all-project-agents',
-          contentHash: value.digest,
-          version: 1,
-          bindings: [],
-        });
-    } else if (value.kind === 'skill') {
+    if (value.kind === 'skill') {
       const current = next.harness.skills.find((item) => stableId(item.ref) === value.id.toLocaleLowerCase());
       const replacement = {
         ref: ref('skill', value.id),
@@ -382,40 +357,22 @@ export class PortableConfigurationReconciliationService {
       };
       if (current) Object.assign(current, replacement);
       else next.harness.skills.push(replacement);
-    } else if (value.kind === 'guide') {
-      const current = next.harness.guides.find((item) => stableId(item.ref) === value.id.toLocaleLowerCase());
-      const metadata = value.document.metadata;
-      const replacement = {
-        ref: ref('guide', value.id),
-        name: metadata.name,
-        description: metadata.description,
-        kind: value.typeSlug,
-        sourceType: 'managed' as const,
-        sourcePath: null,
-        content: value.document.content,
-        loading: metadata.loading,
-        matchers: {
-          intents: metadata['intent-matchers'],
-          paths: metadata['path-matchers'],
-          tools: metadata['tool-matchers'],
-        },
-        isPublic: metadata.audience === 'all-project-agents',
-        audience: metadata.audience,
-        contentHash: value.digest,
-        version: current?.version ?? 1,
-        bindings: metadata['agent-ids'].map((id) => ({
-          agentRef: ref('agent', id),
-          alwaysLoadForAgent: metadata['always-load-for-agent-ids'].includes(id),
-        })),
-      };
-      if (current) Object.assign(current, replacement);
-      else next.harness.guides.push(replacement);
     } else if (value.kind === 'agent') {
       const current = next.harness.agents.find((item) => stableId(item.ref) === value.id.toLocaleLowerCase());
       const config = value.document.config;
       for (const requirement of config.builtinToolDependencies ?? []) {
         if (!next.harness.builtinToolRequirements) next.harness.builtinToolRequirements = [];
         if (!next.harness.builtinToolRequirements.some((item) => item.ref === requirement.ref)) next.harness.builtinToolRequirements.push(requirement);
+      }
+      for (const provider of config.providerDependencies ?? []) {
+        const existing = next.harness.providers.find((item) => item.ref === provider.ref);
+        if (existing) Object.assign(existing, provider);
+        else next.harness.providers.push(provider);
+      }
+      for (const model of config.modelDefinitions ?? []) {
+        const existing = next.harness.models.find((item) => item.ref === model.ref);
+        if (existing) Object.assign(existing, model);
+        else next.harness.models.push(model);
       }
       for (const requirement of config.modelDependencies ?? []) {
         if (!next.harness.modelRequirements) next.harness.modelRequirements = [];
@@ -494,9 +451,7 @@ export class PortableConfigurationReconciliationService {
 
   private remove(snapshot: ProjectSnapshot, kind: PortableConfigurationImport['kind'], id: string): ProjectSnapshot {
     const next = structuredClone(snapshot);
-    if (kind === 'instructions') next.harness.guides = next.harness.guides.filter((item) => item.kind !== 'project-instructions');
-    else if (kind === 'skill') next.harness.skills = next.harness.skills.filter((item) => stableId(item.ref) !== id.toLocaleLowerCase());
-    else if (kind === 'guide') next.harness.guides = next.harness.guides.filter((item) => stableId(item.ref) !== id.toLocaleLowerCase());
+    if (kind === 'skill') next.harness.skills = next.harness.skills.filter((item) => stableId(item.ref) !== id.toLocaleLowerCase());
     else if (kind === 'agent') {
       next.harness.agents = next.harness.agents.filter((item) => stableId(item.ref) !== id.toLocaleLowerCase());
       next.meta.linkedAgentRefs = next.meta.linkedAgentRefs.filter((item) => stableId(item) !== id.toLocaleLowerCase());

@@ -2,9 +2,11 @@ import type { DataSource } from 'typeorm';
 import type { GenerationRunHookDiagnosticsService } from '@/server/lilka/messages/domain/services/generation-run-hook-diagnostics.service';
 import { type EmittableLifecycleEvent, resolveEventName, type StableLifecycleSink } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
+import { IMPROVEMENT_MANAGER_AGENT_ID } from '@/server/shared/constants/improvement-manager.constants';
 import type { HookEventName } from '@/server/shared/hooks';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
 import type { HookDecisionEvaluationService } from '../../domain/services/hook-decision-evaluation.service';
+import { IdleSkillReviewService } from '../../domain/services/idle-skill-review.service';
 import { EffectiveHookPlanResolver, type HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
 import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEvent, type RuntimeAction } from './hook-runtime-coordinator';
 
@@ -28,7 +30,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   private readonly captured = new Map<string, Captured>();
 
   constructor(
-    dataSource: DataSource,
+    private readonly dataSource: DataSource,
     private readonly userId: (preferred?: string) => Promise<string>,
     private readonly executeAction: (
       action: RuntimeAction,
@@ -42,6 +44,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     private readonly runDiagnostics?: GenerationRunHookDiagnosticsService,
     // Legacy positional compatibility only; Hooks never invoke a probabilistic decision engine.
     _legacyDecisionEvaluation?: HookDecisionEvaluationService,
+    private readonly idleReviews?: IdleSkillReviewService,
   ) {
     this.repository = new HookConfigurationRepository(dataSource);
   }
@@ -51,7 +54,22 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
   }
 
   async execute(event: SinkLifecycleEvent, initialState: Record<string, unknown>): Promise<Record<string, unknown>> {
+    try {
+      return await this.executeCaptured(event, initialState);
+    } catch (error) {
+      this.idleReviews?.finished(event.runId ?? event.operationId);
+      throw error;
+    }
+  }
+
+  private async executeCaptured(event: SinkLifecycleEvent, initialState: Record<string, unknown>): Promise<Record<string, unknown>> {
     const runId = event.runId ?? event.operationId;
+    if ((event.trigger ?? 'conversation') === 'conversation' && !event.parentRunId) {
+      if (event.boundary === 'run' && event.phase === 'before') this.idleReviews?.activity(runId, true);
+      else if (event.phase === 'before') this.idleReviews?.activity(runId, false);
+      if (event.boundary === 'run' && ['after', 'error', 'cancel'].includes(event.phase)) this.idleReviews?.finished(runId);
+    }
+    const activityGeneration = this.idleReviews?.generation;
     // Direct callers (context assembly/compression, tool execution) build event
     // objects without a precomputed eventName; the emit-path (StableAgentLifecycle)
     // injects one. Resolve it here so both paths key off the same flat event.
@@ -65,7 +83,60 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     }
     const captured = await this.captureForEvent(event, runId);
     const resolvedEvent: SinkLifecycleEvent = { ...event, eventName };
-    const plan = await this.resolvePlan(eventName, resolvedEvent, initialState, captured);
+    const plan = structuredClone(await this.resolvePlan(eventName, resolvedEvent, initialState, captured));
+    if (
+      plan &&
+      this.idleReviews &&
+      eventName === 'session_end' &&
+      (event.trigger ?? 'conversation') === 'conversation' &&
+      !event.parentRunId &&
+      event.projectId &&
+      event.agentId
+    ) {
+      const deferredIds = new Set(
+        plan.definitions
+          .flatMap((definition) => definition.actions)
+          .filter((action) => action.applicable && isProjectImprovement(action))
+          .map((action) => action.id),
+      );
+      if (deferredIds.size) {
+        const scope = captured.scope;
+        const stateSnapshot = structuredClone(initialState);
+        this.idleReviews.schedule(
+          `${scope.user}:${scope.project}:${scope.agent}:${event.conversationId ?? runId}`,
+          async (signal) => {
+            if (signal.aborted || (await this.userId()) !== scope.user) return;
+            const owners = await this.dataSource.query(
+              'SELECT a.id FROM agent_entity a INNER JOIN project_entity p ON p.id = ? WHERE a.id = ? AND (a.scopeProjectId IS NULL OR a.scopeProjectId = p.id)',
+              [scope.project, scope.agent],
+            );
+            if (!owners.length || signal.aborted) return;
+            const current = await this.capture(scope);
+            const idleEvent = { ...resolvedEvent, operationId: `skill-review:${runId}`, runId: `skill-review:${runId}`, signal };
+            const currentPlan = structuredClone(await this.resolvePlan(eventName, idleEvent, stateSnapshot, current));
+            currentPlan.definitions = currentPlan.definitions
+              .map((definition) => ({
+                ...definition,
+                actions: definition.actions.filter((action) => deferredIds.has(action.id) && isProjectImprovement(action)),
+              }))
+              .filter((definition) => definition.actions.length);
+            await this.runtime.execute({
+              plan: currentPlan,
+              state: stateSnapshot,
+              executeAction: (action, context) => this.executeAction(action, idleEvent, scope, context.state),
+              onEvent: (runtimeEvent) => this.onEvent?.(withProvenance(runtimeEvent, currentPlan), idleEvent),
+              signal,
+            });
+            await this.onBoundary?.(idleEvent);
+          },
+          Date.now(),
+          activityGeneration,
+        );
+        plan.definitions = plan.definitions
+          .map((definition) => ({ ...definition, actions: definition.actions.filter((action) => !deferredIds.has(action.id)) }))
+          .filter((definition) => definition.actions.length);
+      }
+    }
     const state = plan?.definitions.length
       ? (
           await this.runtime.execute({
@@ -164,4 +235,12 @@ function withProvenance(event: HookRuntimeEvent, plan: ReturnType<EffectiveHookP
       fallback: policy.kind === 'fallback' ? (policy.actionId ?? null) : null,
     },
   };
+}
+
+function isProjectImprovement(action: RuntimeAction): boolean {
+  return (
+    action.config.kind === 'agent' &&
+    (action.config.agent as { id?: string } | undefined)?.id === IMPROVEMENT_MANAGER_AGENT_ID &&
+    action.config.memoryScope === 'project'
+  );
 }

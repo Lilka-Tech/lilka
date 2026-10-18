@@ -6,8 +6,6 @@ import { ExecutionJournalService } from '@/server/lilka/execution-traces/applica
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
-import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import { MemoryEngineExecutionSnapshotService } from '@/server/lilka/memories/domain/services/memory-engine-execution-snapshot.service';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -115,7 +113,6 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
-    @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() private readonly contextHooks?: ConversationContextHookContract,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly removedCoordinatorSlot?: never,
@@ -339,32 +336,6 @@ export class GenerateTaskStepMessageUseCase {
           signal: input.abortSignal,
         })
       : undefined;
-    let guideContext: ResolvedGuideContext | undefined;
-    if (taskProjectId && this.guideResolver) {
-      const guideCapabilities = await this.capabilityResolver.resolve(step.agentId as UUID, taskProjectId);
-      guideContext = await this.guideResolver.resolve({
-        projectId: taskProjectId,
-        agentId: step.agentId,
-        prompt: input.input,
-        paths: [
-          input.context?.currentPath,
-          input.context?.worktree?.repoPath,
-          input.context?.worktree?.worktreePath,
-          ...(input.attachments ?? []).map((attachment) => attachment.path),
-        ].filter((value): value is string => Boolean(value)),
-        tools: guideCapabilities.toolPermissions.flatMap((permission) => (permission.tool?.name ? [permission.tool.name] : [])),
-      });
-      // A custom instruction hook does not replace project instructions. Only omit
-      // the guide when its complete current content was actually supplied by assembly.
-      if (capturedContext?.instructions) {
-        guideContext = {
-          ...guideContext,
-          injected: guideContext.injected.filter(
-            (guide) => guide.kind !== 'project-instructions' || !guide.content.trim() || !capturedContext.instructions?.includes(guide.content.trim()),
-          ),
-        };
-      }
-    }
     const taskTrace = await this.executionTraces?.ensureTaskTrace(input.taskId);
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!taskTrace || !this.executionJournal) return null;
@@ -476,7 +447,6 @@ export class GenerateTaskStepMessageUseCase {
               conversationContext: capturedContext?.turnContext ?? undefined,
               knowledgeContext: linkedKnowledgeContext,
               taskMissionContext,
-              guideContext,
               contextWindowCapTokens: userSettings.contextWindowCapTokens,
               taskId: input.taskId,
               stepId: persistedStepId,
@@ -553,7 +523,6 @@ export class GenerateTaskStepMessageUseCase {
               conversationContext: capturedContext?.turnContext ?? undefined,
               knowledgeContext: linkedKnowledgeContext,
               taskMissionContext,
-              guideContext,
               taskId: input.taskId,
               generationRunId,
               taskContext: {

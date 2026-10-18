@@ -658,3 +658,63 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     await expect(useCase.execute(projectId)).rejects.toThrow('Hook Agent target is missing or outside the exported project scope');
   });
 });
+
+it('exports custom model closure with explicit credential slots and ACP requirements without secrets', async () => {
+  const useCase = createUseCase();
+  const agent = (await useCase.agentRepository.findAgentsByIds())[0];
+  agent.toolCallPermissions = [];
+  const customId = '00000000-0000-4000-8000-000000000010';
+  const concreteId = '00000000-0000-4000-8000-000000000011';
+  const acpId = '00000000-0000-4000-8000-000000000012';
+  const credentialId = '00000000-0000-4000-8000-000000000013';
+  const providers = [
+    { id: 'custom-provider', name: 'custom-models', baseUrl: '', apiKey: 'never-export-default' },
+    {
+      id: 'api-provider',
+      name: 'openai',
+      baseUrl: 'https://never-export-user:never-export-password@synthetic.invalid/v1?region=us&api_key=never-export-query&sig=never-export-sig&filter=a%20b',
+      apiKey: 'never-export-primary',
+      credentials: [{ id: credentialId, name: 'Work', apiKey: 'never-export-extra' }],
+    },
+  ];
+  const catalog = [
+    {
+      id: customId,
+      name: 'Custom route',
+      provider: providers[0],
+      executionSequence: [
+        { type: 'model', id: concreteId, credentialId },
+        { type: 'acp', id: acpId },
+      ],
+    },
+    { id: concreteId, name: 'Concrete', provider: providers[1], interactionKind: 'generative' },
+  ];
+  agent.executionSequence = [{ type: 'model', id: customId }];
+  useCase.modelsRepository = { findByIds: async (ids: string[]) => catalog.filter((model) => ids.includes(model.id)) };
+  useCase.providersRepository = { findById: async (id: string) => providers.find((provider) => provider.id === id) };
+  useCase.cognitiveAcpProviders = {
+    findOneBy: async ({ id }: { id: string }) =>
+      id === acpId ? { id, name: 'Work ACP', registryId: 'codex-acp', command: 'secret-command', envData: { TOKEN: 'never-export-acp' } } : null,
+  };
+  const snapshot = await useCase.execute(projectId);
+  expect(snapshot.harness.models).toHaveLength(2);
+  expect(snapshot.harness.models[0].executionSequence).toEqual([
+    { type: 'model', id: concreteId, credentialId, ref: `model:${concreteId}` },
+    { type: 'acp', id: acpId, ref: `acp-provider:${acpId}` },
+  ]);
+  expect(snapshot.harness.providers.find((provider: any) => provider.name === 'openai').credentials).toEqual([{ id: credentialId, name: 'Work' }]);
+  expect(snapshot.harness.acpProviders).toEqual([{ ref: `acp-provider:${acpId}`, name: 'Work ACP', registryId: 'codex-acp' }]);
+  expect(JSON.stringify(snapshot)).not.toContain('never-export');
+  expect(JSON.stringify(snapshot)).not.toContain('secret-command');
+  expect(snapshot.harness.providers.find((provider: any) => provider.name === 'openai').baseUrl).toBe(
+    'https://synthetic.invalid/v1?region=us&api_key=&sig=&filter=a%20b',
+  );
+  const automatic = await useCase.execute(projectId, { automaticSharing: true });
+  expect(automatic.harness.models).toHaveLength(2);
+  const originalCredentialId = '00000000-0000-4000-8000-000000000099';
+  useCase.harnessRefs.findMappedHarnessRef = async (_project: string, type: string, id: string) =>
+    type === 'provider-credential' && id === credentialId ? `provider-credential:${encodeURIComponent(`provider:original:${originalCredentialId}`)}` : null;
+  const reexported = await useCase.execute(projectId);
+  expect(reexported.harness.providers.find((provider: any) => provider.name === 'openai').credentials).toEqual([{ id: originalCredentialId, name: 'Work' }]);
+  expect(reexported.harness.models[0].executionSequence[0].credentialId).toBe(originalCredentialId);
+});

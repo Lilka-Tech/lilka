@@ -1096,12 +1096,12 @@ describe('AcpStreamAdapter', () => {
       createPinoLoggerMock() as any,
     );
     const skill = { id: 'explicit', name: 'Explicit', description: 'Workflow', files: [{ path: 'SKILL.md', content: 'EXPLICIT BODY' }] };
-    const blocks = (adapter as any).buildInstructionBlocks(createAgent(), [skill], '', {}, '', '', '', undefined, '', false, undefined, false, 'Request', [
+    const blocks = (adapter as any).buildInstructionBlocks(createAgent(), [skill], '', {}, '', '', '', '', false, undefined, false, 'Request', [
       'explicit',
     ]);
     const text = blocks.map((block: { content: string }) => block.content).join('\n');
     expect(text).not.toContain('EXPLICIT BODY');
-    const withoutExplicit = (adapter as any).buildInstructionBlocks(createAgent(), [skill], '', {}, '', '', '', undefined, '', false);
+    const withoutExplicit = (adapter as any).buildInstructionBlocks(createAgent(), [skill], '', {}, '', '', '', '', false);
     expect(withoutExplicit.map((block: { content: string }) => block.content).join('\n')).toContain('EXPLICIT BODY');
   });
 
@@ -1117,7 +1117,7 @@ describe('AcpStreamAdapter', () => {
       createPinoLoggerMock() as any,
     );
     const agencyContext = '## Lilka agency orchestration\nComplete only this branch. The parallel parent merges outputs; do not call `send_task`.';
-    const blocks = (adapter as any).buildInstructionBlocks(createAgent(), [], agencyContext, {}, '', '', '', undefined, '', true);
+    const blocks = (adapter as any).buildInstructionBlocks(createAgent(), [], agencyContext, {}, '', '', '', '', true);
     const text = blocks.map((block: { content: string }) => block.content).join('\n');
     expect(text).toContain(agencyContext);
     expect(text).not.toContain('Use the lilka-orchestration MCP tools to hand off work');

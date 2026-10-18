@@ -13,7 +13,6 @@ import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
-import { GuidesModule } from '../guides/guides.module';
 import { HookActionEntity } from '../hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '../hooks/domain/entities/hook-migration-diagnostic.entity';
@@ -136,7 +135,6 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     CommandsModule,
     McpsModule,
     KnowledgeLabsModule,
-    GuidesModule,
     ModelsModule,
     ProvidersModule,
     SecretsModule,

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Business Context Code Review"
+  short_description: "Review code against business intent and evidence"
+  default_prompt: "Use $business-context-code-review to review this change with business context as the primary lens."

@@ -2,11 +2,11 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { SpotlightCard } from '@/client/lilka/components/react-bits/SpotlightCard/SpotlightCard';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
-import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
 import { projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
 import styles from '../HarnessEditorial.module.css';
 
@@ -37,40 +37,38 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
 
   return (
     <>
-      <div style={harnessEntityGridStyle}>
+      <div className={styles.linkedResourceGrid}>
         {linkedAgents.map((agent) => (
-          <div key={agent.id} className={styles.entityRow} style={harnessLinkedEntityStyle}>
-            <div style={harnessLinkedEntityHeaderStyle}>
-              <span className={styles.entityIcon}>
-                <Icon name="Agents" size="sm" />
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {agent.name}
-                </div>
-                <div style={{ fontSize: 12, lineHeight: 1.5, marginTop: 4, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-                  {agent.description || uiText('console.no.description.583d8a')}
-                </div>
-              </div>
+          <SpotlightCard key={agent.id} className={styles.linkedResourceCard} role="article" aria-label={agent.name}>
+            <div className={styles.linkedResourceBody}>
+              <h2 className={styles.linkedResourceTitle} title={agent.name}>
+                {agent.name}
+              </h2>
+              <p className={styles.linkedResourceDescription} title={agent.description || undefined}>
+                {agent.description || uiText('console.no.description.583d8a')}
+              </p>
             </div>
-            <div style={harnessLinkedEntityActionsStyle}>
+            <div className={styles.linkedResourceFooter}>
               <Button
-                variant="ghost"
+                variant="default"
                 size="sm"
                 onClick={() =>
-                  window.confirm(uiText('harness.implementation.unlink', { name: agent.name })) && mutateProjectRelation(
+                  window.confirm(uiText('harness.implementation.unlink', { name: agent.name })) &&
+                  mutateProjectRelation(
                     unlinkAgent,
                     { projectId, agentId: agent.id },
                     uiText('projects.agent.unlinked.from.project.c45761'),
                     uiText('projects.failed.to.unlink.agent.020fd2'),
                   )
                 }
-                style={{ color: 'var(--lk-err)' }}
+                className={styles.unlinkResourceButton}
+                aria-label={`${uiText('components.unlink.cfb7f1')} ${agent.name}`}
+                disabled={unlinkAgent.isPending}
               >
-                <Icon name="X" size="sm" /> {uiText('components.unlink.cfb7f1')}
+                <Icon name="Trash" size="sm" /> {uiText('components.unlink.cfb7f1')}
               </Button>
             </div>
-          </div>
+          </SpotlightCard>
         ))}
       </div>
 

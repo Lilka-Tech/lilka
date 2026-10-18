@@ -9,12 +9,14 @@ export type ExecutionBackendEntry = {
   type: ExecutionBackendType;
   id: UUID;
   registryId?: string;
+  credentialId?: UUID;
 };
 export type EngineRef = { kind: ExecutionBackendType; id: UUID };
 
 export const ExecutionBackendEntrySchema = z.object({
   type: z.enum(ExecutionBackendType),
   id: UuidSchema,
+  credentialId: UuidSchema.optional(),
   registryId: z
     .string()
     .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)

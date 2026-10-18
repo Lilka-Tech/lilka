@@ -4,18 +4,10 @@ import { type z } from 'zod';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
 import { SkillSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
-import {
-  PortableAgencyCodec,
-  type PortableAgencyDocument,
-  PortableAgentCodec,
-  type PortableAgentDocument,
-  PortableGuideCodec,
-  type PortableGuideDocument,
-} from './portable-resource.codecs';
+import { PortableAgencyCodec, type PortableAgencyDocument, PortableAgentCodec, type PortableAgentDocument } from './portable-resource.codecs';
 import { withStablePortableSkills } from './portable-skill-publication';
 
 export type PortableConfigurationImport =
-  | { kind: 'instructions'; id: 'project-instructions'; path: 'agents.md'; digest: string; content: string; trustReviewRequired: false }
   | {
       kind: 'skill';
       id: string;
@@ -25,7 +17,6 @@ export type PortableConfigurationImport =
       metadata?: { name: string; description: string; clonedFrom?: z.infer<typeof SkillSnapshotSchema>['clonedFrom'] };
       trustReviewRequired: true;
     }
-  | { kind: 'guide'; id: string; typeSlug: string; path: string; digest: string; document: PortableGuideDocument; trustReviewRequired: false }
   | { kind: 'agent'; id: string; path: string; digest: string; document: PortableAgentDocument; unresolvedReferences: string[]; trustReviewRequired: true }
   | { kind: 'agency'; id: string; path: string; digest: string; document: PortableAgencyDocument; unresolvedReferences: string[]; trustReviewRequired: true };
 
@@ -39,7 +30,7 @@ export class PortableConfigurationImportService {
 
   private async inspectStable(root: string, installedReferences: ReadonlySet<string>): Promise<PortableConfigurationImport[]> {
     const trees = await Promise.all(
-      ['skills', 'guides', 'lilka-agents', 'agencies'].map((directory) =>
+      ['skills', 'lilka-agents', 'agencies'].map((directory) =>
         this.filesystem.list(root, directory).catch((error: NodeJS.ErrnoException) => {
           if (error.code === 'ENOENT') return [];
           throw error;
@@ -55,18 +46,6 @@ export class PortableConfigurationImportService {
       identities.add(identity);
       imports.push(value);
     };
-
-    const hasInstructions = await this.filesystem
-      .stat(root, 'agents.md')
-      .then((value) => value.isFile())
-      .catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return false;
-        throw error;
-      });
-    if (hasInstructions) {
-      const content = await this.filesystem.readText(root, 'agents.md');
-      add({ kind: 'instructions', id: 'project-instructions', path: 'agents.md', digest: this.digest(content), content, trustReviewRequired: false });
-    }
 
     const skillFiles = files.filter((path) => /^skills\/[^/]+\/.+/.test(path));
     for (const id of [...new Set(skillFiles.map((path) => path.split('/')[1]))].sort()) {
@@ -89,13 +68,6 @@ export class PortableConfigurationImportService {
       });
     }
 
-    for (const path of files.filter((value) => /^guides\/[^/]+\/[^/]+\.md$/.test(value) && !value.endsWith('/_type.md'))) {
-      const [, typeSlug, name] = path.split('/');
-      const source = await this.filesystem.readText(root, path);
-      const document = PortableGuideCodec.parse(source);
-      add({ kind: 'guide', id: document.metadata.id || name.slice(0, -3), typeSlug, path, digest: this.digest(source), document, trustReviewRequired: false });
-    }
-
     for (const path of files.filter((value) => /^lilka-agents\/[^/]+\/agent\.md$/.test(value))) {
       const source = await this.filesystem.readText(root, path);
       const document = PortableAgentCodec.parse(source);
@@ -103,6 +75,9 @@ export class PortableConfigurationImportService {
         ...document.config.backendRequirements,
         ...document.config.modelRequirements,
         ...(document.config.generationModelRef ? [document.config.generationModelRef] : []),
+        ...(document.config.modelDefinitions ?? []).flatMap((model) =>
+          (model.executionSequence ?? []).map((entry) => entry.ref ?? `${entry.type === 'acp' ? 'acp-provider' : 'model'}:${entry.id}`),
+        ),
         ...document.config.skillRefs,
         ...document.config.mcpRefs,
         ...document.config.toolRefs,
@@ -116,7 +91,7 @@ export class PortableConfigurationImportService {
         // Compare their portable meaning so those aliases cannot create conflicts.
         digest: this.digest(this.canonicalAgentSource(document)),
         document,
-        unresolvedReferences: this.unresolved(refs, installedReferences),
+        unresolvedReferences: this.unresolved(refs, new Set([...installedReferences, ...(document.config.modelDefinitions ?? []).map((model) => model.ref)])),
         trustReviewRequired: true,
       });
     }
@@ -162,6 +137,16 @@ export class PortableConfigurationImportService {
       ...document,
       config: {
         ...config,
+        ...(config.modelDefinitions
+          ? {
+              modelDefinitions: config.modelDefinitions.map((model) => ({
+                ...model,
+                ...(model.executionSequence
+                  ? { executionSequence: model.executionSequence.map((entry) => (entry.ref ? { ...entry, id: portableBackendId(entry.ref) } : entry)) }
+                  : {}),
+              })),
+            }
+          : {}),
         executionSequence: config.executionSequence.map((entry) =>
           entry &&
           typeof entry === 'object' &&

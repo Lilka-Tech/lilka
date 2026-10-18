@@ -22,14 +22,22 @@ export class SkillsRegistry {
     // SQLite remains the authority after changing the storage root. Materialize
     // complete packages for existing installations too, without importing legacy
     // disk contents or deleting the previous directory.
-    if (this.fileSync)
-      for (const skill of allSkills) {
+    const fileSync = this.fileSync;
+    if (!fileSync) return;
+    // Bound database work while the filesystem adapter retains its mutation queue.
+    let nextIndex = 0;
+    await Promise.all(Array.from({ length: Math.min(8, allSkills.length) }, async () => {
+      while (nextIndex < allSkills.length) {
+        const skill = allSkills[nextIndex++];
         try {
-          await this.fileSync.syncToFilesystem(skill.id);
+          const options = { reuseIdentical: true };
+          if (skill.files?.length) await fileSync.syncSnapshotToFilesystem(skill, options);
+          else await fileSync.syncToFilesystem(skill.id, options);
         } catch {
           this.logger.warn({ skillId: skill.id }, 'Skill package could not be materialized; review required');
         }
       }
+    }));
   }
 
   /**

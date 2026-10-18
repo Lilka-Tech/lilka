@@ -19,7 +19,8 @@ export class UpdateProviderUseCase {
   ) {}
 
   async execute(
-    initialData: Omit<ProviderUpdateData, 'authFields'> & {
+    initialData: Omit<ProviderUpdateData, 'authFields' | 'credentials'> & {
+      credentials?: Array<{ id: string; name: string; apiKey?: string }>;
       authFields?: Array<{ target: AuthFieldTarget; name: string; value?: string; prefix?: string; preserveValueFrom?: { target: string; name: string } }>;
     },
     expectedConfiguration?: ProviderEntity,
@@ -29,6 +30,18 @@ export class UpdateProviderUseCase {
     this.logger.info(`Updating provider: ${data.id}`);
     const existingProvider = await this.queryProviderByIdUseCase.execute(data.id);
     if (!existingProvider) return null;
+
+    if (initialData.credentials !== undefined) {
+      data = {
+        ...data,
+        credentials: initialData.credentials.map((credential) => {
+          const stored = existingProvider.credentials?.find((item) => item.id === credential.id);
+          if (!stored && !credential.apiKey) throw new BadRequestException('A credencial não existe mais. Informe sua chave.');
+          const apiKey = credential.apiKey ?? stored?.apiKey ?? '';
+          return { id: credential.id, name: credential.name, apiKey };
+        }),
+      };
+    }
 
     if (initialData.authFields !== undefined) {
       data = {
@@ -65,7 +78,9 @@ export class UpdateProviderUseCase {
     const shouldSeedModels = isKnown && (apiKeyChanged || authFieldsChanged || (isLocal && baseUrlChanged));
 
     const { id, ...payload } = data;
-    const configuredLocally = Boolean(data.apiKey || data.authFields?.some((field) => field.value) || (isLocal && data.baseUrl));
+    const configuredLocally = Boolean(
+      data.apiKey || data.credentials?.some((credential) => credential.apiKey) || data.authFields?.some((field) => field.value) || (isLocal && data.baseUrl),
+    );
     const update = { ...payload, ...(configuredLocally ? { configurationRequired: false } : {}) };
     if (expectedConfiguration) await this.providersRepository.updateIfUnchanged(id, expectedConfiguration, update);
     else await this.providersRepository.update(id, update);

@@ -10,10 +10,26 @@ export const ProviderAuthFieldSchema = z.object({
   prefix: z.string().optional(),
 });
 
+export const ProviderCredentialInputSchema = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(1).max(100),
+  apiKey: z.string().min(1).optional(),
+});
+const CredentialListSchema = z
+  .array(ProviderCredentialInputSchema)
+  .max(100)
+  .superRefine((credentials, ctx) => {
+    if (new Set(credentials.map((credential) => credential.id)).size !== credentials.length)
+      ctx.addIssue({ code: 'custom', message: 'Identificadores de credencial duplicados.' });
+    if (new Set(credentials.map((credential) => credential.name.toLowerCase())).size !== credentials.length)
+      ctx.addIssue({ code: 'custom', message: 'Use nomes diferentes para as credenciais.' });
+  });
+
 export const CreateProviderSchema = z.object({
   name: z.string().trim().min(1),
   baseUrl: z.url(),
   apiKey: z.string().optional(),
+  credentials: CredentialListSchema.optional(),
   authFields: z.array(ProviderAuthFieldSchema).optional(),
   billingMode: z.enum(ProviderBillingMode).optional(),
 });
@@ -28,13 +44,15 @@ export const UpdateProviderSchema = z.object({
   name: z.string().trim().min(1).optional(),
   baseUrl: z.url().optional(),
   apiKey: z.string().optional(),
+  credentials: CredentialListSchema.optional(),
   authFields: z.array(ProviderAuthFieldUpdateSchema).optional(),
   billingMode: z.enum(ProviderBillingMode).optional(),
 });
 
 export const QueryProviderByIdSchema = z.uuid();
 export const DeleteProviderSchema = z.uuid();
-export const TestProviderSchema = z.uuid();
+export const TestProviderSchema = z.union([z.uuid(), z.object({ id: z.uuid(), credentialId: z.uuid().optional() })]);
+export type TestProviderInput = z.infer<typeof TestProviderSchema>;
 
 export const TestProviderResponseSchema = z.object({
   ok: z.boolean(),
@@ -54,6 +72,7 @@ export const ProviderResponseSchema = z.object({
   name: z.string(),
   baseUrl: z.string(),
   hasApiKey: z.boolean(),
+  credentials: z.array(z.object({ id: z.uuid(), name: z.string(), configured: z.boolean() })).default([]),
   authFields: z.array(ProviderAuthFieldResponseSchema).nullable().optional(),
   configurationRequired: z.boolean(),
   billingMode: z.enum(ProviderBillingMode),
@@ -81,6 +100,7 @@ export function toProviderResponse(entity: ProviderEntity): ProviderResponse {
     name: entity.name,
     baseUrl: entity.baseUrl,
     hasApiKey: Boolean(entity.apiKey),
+    credentials: (entity.credentials ?? []).map(({ id, name, apiKey }) => ({ id, name, configured: Boolean(apiKey) })),
     configurationRequired: entity.configurationRequired,
     billingMode: entity.billingMode,
     authFields:

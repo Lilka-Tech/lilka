@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "source": "/Users/caleul/.cursor/skills-cursor/canvas",
+  "sourceKey": "/Users/caleul/.cursor/skills-cursor/canvas",
+  "targetProject": "Lilka",
+  "targetProjectId": "cd855aaf-3a46-4c52-b861-45c806f811e7",
+  "originalName": "canvas",
+  "grantAutomatically": true,
+  "sourceFiles": {
+    "SKILL.md": "f4e59631104968c649bd83171920b25239391fb765f9a398391c6c6e429a8e37",
+    "sdk/callout-tone-icons.d.ts": "1963bc12709e22c33b035aa81d242942417b62926851ec5655084b631df76a87",
+    "sdk/canvas-tokens.d.ts": "dfdfe452249f29a4bbe7ed9a5edab87d50d5f7e50ab16ed624a3c7c6f5e11d18",
+    "sdk/chart-primitives.d.ts": "9ac5b415939bf540f216551da56572e9a183a48d7d96b8fba86b1717662217cc",
+    "sdk/collapsible-section.d.ts": "b49546bc6308094e75ffc585dc62108bfba802d4759985873fbaf2e6e0815a9f",
+    "sdk/dag-layout.d.ts": "0dd2b9ee796cbddcd033b95c5c16d6c96e0d4fbfd71b088de96b120e90a84b1c",
+    "sdk/diff-view.d.ts": "1a87c37d87675a8785ce82ebf85784f875b27ca40d10a9a6ee9e5095a43e3afe",
+    "sdk/form-primitives.d.ts": "5edaf9d073d171c967da86cea500abc4a50f96c8ded867d5b0cd540b8295412e",
+    "sdk/hooks.d.ts": "fa8d9682957bfdca14f1a18bf5bce59c711862903db92944372fb430bbc777d6",
+    "sdk/index.d.ts": "2e65764685c17d097c1a9bac9898a18c36e689934e200a5bbffa70f661a0629f",
+    "sdk/swatch.d.ts": "00d5c4380dfc77c4966f336a79c523009bea0bbc871e4c4ba2e5b3232223030b",
+    "sdk/theme.d.ts": "d4a27c7300c127aa5a971a93fbea3b00774ea78fb81fdc4dc2529b995144a4e6",
+    "sdk/todo-list.d.ts": "220b80b0c5859938f3bfe9294c799c0e6dc43452aa5a785a4fe48c5ec4bd987f",
+    "sdk/ui-primitives.d.ts": "15cc6c8d0b600fce96add1d3da41cbefb495aa0984b0bc94b6fc01a975d58d1d",
+    "sdk/usage-bar.d.ts": "d0796b9e62c5fc4c40e1355757f5c47e6f13e11561258f6bff3704ab8c22ff22"
+  },
+  "filesystemOnlyAssets": [],
+  "largeTextAssets": [],
+  "dependencies": [
+    {
+      "original": "Cursor tools/runtime",
+      "status": "requires-verification"
+    },
+    {
+      "original": "Codex Canvas",
+      "mappedLilkaTool": "NO VERIFIED EQUIVALENT",
+      "evidence": null,
+      "status": "semantic-adaptation-required"
+    }
+  ],
+  "notes": ""
+}

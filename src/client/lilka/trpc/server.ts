@@ -31,7 +31,6 @@ import { CopyPathSchema, CreateDirectorySchema, DeleteDirectorySchema, DeleteFil
 import { CreateWatcherSchema, DeleteWatcherSchema, FilesystemWatcherListResponseSchema, FilesystemWatcherResponseSchema, QueryWatcherByIdSchema, SubscribeFolderChangesSchema, UpdateWatcherSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { ApplyFreeApiKeyResponseSchema, ApplyFreeApiKeySchema, CompleteFreeOAuthResponseSchema, FreeOAuthProviderSchema, FreeSetupDescriptionSchema, InitFreeOAuthResponseSchema, InstallFreeAcpResponseSchema, InstallFreeAcpSchema, LoginAllResponseSchema, LoginFreeAcpResponseSchema, LoginFreeAcpSchema } from "../../../server/lilka/free-setup/inbound/routers/../dtos/free-setup.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, ProjectGitOverviewInputSchema, ProjectGitOverviewResponseSchema, ProjectGitScopedInputSchema, RepositoryBranchesResponseSchema, StatusInputSchema, StatusResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
-import { GuideBindingInputSchema, GuideCreateSchema, GuideDeleteSchema, GuideListSchema, GuideMutationResultSchema, GuideProjectInputSchema, GuideResponseSchema, GuideTypeCreateSchema, GuideTypeDeleteSchema, GuideTypeListSchema, GuideTypeRenameSchema, GuideUnbindInputSchema, GuideUpdateSchema } from "../../../server/lilka/guides/inbound/guide.schemas";
 import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyProjectSnapshotInputSchema, BuildProjectSnapshotInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema, DecideHarnessTrustInputSchema, DeleteProjectResponseSchema, EnsureHarnessSharingResponseSchema, ExecutePortableMigrationInputSchema, GetProjectSyncStateInputSchema, HarnessStatusResponseSchema, ImportRemoteProjectsInputSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, LinkProjectToRemoteInputSchema, MigrateHarnessInputSchema, MutationAddConversationInput, MutationCreateProjectInput, MutationDeleteProjectInput, MutationLinkAgencyInput, MutationLinkAgentInput, MutationRemoveConversationInput, MutationUnlinkAgencyInput, MutationUnlinkAgentInput, MutationUpdateProjectInput, PortableMigrationPreviewSchema, PreviewPortableMigrationInputSchema, ProjectDetailResponseSchema, ProjectGitOriginsResponseSchema, ProjectListResponseSchema, ProjectSyncStateResponseSchema, ProjectSystemOneConnectionResultSchema, QueryProjectByIdInput, ReconcileHarnessInputSchema, SaveRemoteProjectsInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, SyncProjectGitOriginsInputSchema, TestProjectSystemOneConnectionSchema, UpdateProjectGitOriginsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harness-git.schema";
 import { HookDefinitionListSchema, HookDefinitionResponseSchema, HookExecutionInputSchema, HookExecutionPageSchema, HookIdInputSchema, HookMigrationDiagnosticsInputSchema, HookMigrationDiagnosticsSchema, HookMutationInputSchema, HookOwnerInputSchema, HookPreviewInputSchema, HookPreviewResponseSchema, HookValidationResponseSchema } from "../../../server/lilka/hooks/inbound/routers/../dtos/hook-configuration.dto";
@@ -51,6 +50,7 @@ import { EngineCandidateResolveSchema, EngineCandidateSchema, EngineCandidatesIn
 import { BuildMemoryContextResponseSchema, BuildMemoryContextSchema, NativeMemoryConflictSchema, NativeMemoryDeleteSchema, NativeMemoryInjectionResponseSchema, NativeMemoryInjectionSchema, NativeMemoryListResponseSchema, NativeMemoryListSchema, NativeMemoryMigrationPreviewSchema, NativeMemoryMigrationResolveSchema, NativeMemoryMigrationResponseSchema, NativeMemoryMoveSchema, NativeMemoryReadSchema, NativeMemoryRecordSchema, NativeMemorySearchSchema, NativeMemoryStatusSchema, NativeMemoryTargetSchema, NativeMemoryWriteSchema } from "../../../server/lilka/memories/inbound/routers/../dtos/memory.dto";
 import { ActiveConversationGenerationsInputSchema, ActiveConversationGenerationsResponseSchema, CancelConversationGenerationInputSchema, CompactConversationContextInputSchema, ConversationGenerationConversationIdSchema, ConversationGenerationRunHistorySchema, ConversationGenerationRunIdSchema, ConversationGenerationRunSchema, QueryConversationGenerationRunsByAgentInputSchema, QueryHasGithubPrCapabilityInputSchema, QueryHasGithubPrCapabilityOutputSchema, RespondAcpUserPromptInputSchema, RespondAcpUserPromptResponseSchema, ResumeClosedExecutionInputSchema, StartConversationGenerationResponseSchema, SubmitA2uiActionInputSchema, SubmitA2uiActionResponseSchema, SubscriptionConversationGenerationInput, SubscriptionConversationStreamInput, SubscriptionTaskMessageStreamInput, UpdateMessageInputSchema } from "../../../server/lilka/messages/inbound/routers/../dtos/message.dto";
 import { ConversationContextCheckpointSchema } from "@/server/lilka/conversations/inbound/dtos/conversation.dto";
+import { ExecutionSequenceSchema } from "@/server/shared/types/execution-sequence";
 import { AiUsageReportSchema, CostResultSchema, CreateModelSchema, DeleteModelSchema, EstimateCostSchema, ModelListResponseSchema, ModelResponseSchema, QueryModelByIdSchema, QueryModelsByProviderSchema, SyncAccountModelsResultSchema, UpdateModelSchema } from "../../../server/lilka/models/inbound/routers/../dtos/model.dto";
 import { CompleteOAuthFlowResponseSchema, CompleteOAuthFlowSchema, DisconnectOAuthSchema, InitOAuthFlowResponseSchema, InitOAuthFlowSchema, OAuthConnectionListSchema, OAuthSupportedProvidersSchema } from "../../../server/lilka/oauth-connections/inbound/routers/../dtos/oauth-connection.dto";
 import { ActivatePluginVersionInputSchema, AgentPluginBindingResponseSchema, AgentPluginBindingsInputSchema, BindPluginComponentInputSchema, DeletePluginSecretInputSchema, GitPluginInspectionResponseSchema, ImportPluginFromGitInputSchema, ImportPluginInputSchema, InspectPluginFromGitInputSchema, InspectPluginInputSchema, PluginBindingResponseSchema, PluginIdInputSchema, PluginInspectionResponseSchema, PluginListResponseSchema, PluginResponseSchema, PluginSecretStatusSchema, PluginVersionDiffSchema, PluginVersionResponseSchema, RollbackPluginInputSchema, SetPluginSecretInputSchema, SetPluginTrustInputSchema, UnbindPluginComponentInputSchema } from "../../../server/lilka/plugins/inbound/plugin.dto";
@@ -636,48 +636,6 @@ const appRouter = t.router({
       .input(ProjectGitScopedInputSchema)
       .output(RepositoryBranchesResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  guideRouter: t.router({
-    listGuideTypes: publicProcedure
-      .input(GuideProjectInputSchema)
-      .output(GuideTypeListSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createGuideType: publicProcedure
-      .input(GuideTypeCreateSchema)
-      .output(GuideTypeListSchema.element)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    renameGuideType: publicProcedure
-      .input(GuideTypeRenameSchema)
-      .output(GuideTypeListSchema.element)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    deleteGuideType: publicProcedure
-      .input(GuideTypeDeleteSchema)
-      .output(GuideMutationResultSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    listGuides: publicProcedure
-      .input(GuideProjectInputSchema)
-      .output(GuideListSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    createGuide: publicProcedure
-      .input(GuideCreateSchema)
-      .output(GuideResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    updateGuide: publicProcedure
-      .input(GuideUpdateSchema)
-      .output(GuideResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    deleteGuide: publicProcedure
-      .input(GuideDeleteSchema)
-      .output(GuideMutationResultSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    bindGuide: publicProcedure
-      .input(GuideBindingInputSchema)
-      .output(GuideMutationResultSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    unbindGuide: publicProcedure
-      .input(GuideUnbindInputSchema)
-      .output(GuideMutationResultSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   harnessRouter: t.router({
     status: publicProcedure
@@ -1385,6 +1343,18 @@ const appRouter = t.router({
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   modelRouter: t.router({
+    queryCustomModelSequence: publicProcedure
+      .input(z.object({ id: UuidSchema }))
+      .output(ExecutionSequenceSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    saveCustomModel: publicProcedure
+      .input(z.object({
+      id: UuidSchema.optional(),
+      name: z.string().trim().min(1),
+      executionSequence: ExecutionSequenceSchema.refine((entries) => entries.length > 0 && entries.length <= 50),
+    }))
+      .output(ModelResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryModels: publicProcedure
       .output(ModelListResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),

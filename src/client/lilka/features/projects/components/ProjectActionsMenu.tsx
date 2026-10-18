@@ -42,7 +42,7 @@ const menuStyle: CSSProperties = {
   position: 'absolute',
   top: 'calc(100% + 4px)',
   minWidth: 180,
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
   boxShadow: '0 8px 24px rgba(0,0,0,0.28)',

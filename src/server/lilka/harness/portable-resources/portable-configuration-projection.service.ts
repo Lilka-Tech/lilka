@@ -1,8 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type LegacyDecisionGraph, legacyGraphToSingleDecision } from '@/server/shared/types/decision-graph-legacy';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
-import { type ProjectSnapshot, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
+import {
+  ModelSnapshotSchema,
+  type ProjectSnapshot,
+  ProviderSnapshotSchema,
+  snapshotExecutionBackendRef,
+} from '@/server/shared/schemas/project-snapshot.schema';
 import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
+import { type LegacyDecisionGraph, legacyGraphToSingleDecision } from '@/server/shared/types/decision-graph-legacy';
 import { PortableConfigurationStore } from './portable-configuration-store.service';
 
 const stableId = (ref: string): string => (ref.includes(':') ? ref.slice(ref.indexOf(':') + 1).toLocaleLowerCase() : ref.toLocaleLowerCase());
@@ -35,9 +40,6 @@ export class PortableConfigurationProjectionService {
     if (boundPlugins.length)
       throw new Error(`Automatic .agents sharing cannot preserve native plugin bindings: ${boundPlugins.map((plugin) => plugin.ref).join(', ')}`);
 
-    const instructions = snapshot.harness.guides.find((guide) => guide.kind === 'project-instructions');
-    if (instructions) await this.store.writeInstructions(root, instructions.content);
-
     for (const skill of snapshot.harness.skills) {
       await this.store.writeSkill(root, {
         id: stableId(skill.ref),
@@ -47,42 +49,6 @@ export class PortableConfigurationProjectionService {
           description: skill.description,
           clonedFrom: skill.clonedFrom,
         },
-      });
-    }
-
-    const projectedTypes = new Set<string>();
-    for (const guide of snapshot.harness.guides) {
-      if (guide.kind === 'project-instructions') continue;
-      if (!projectedTypes.has(guide.kind)) {
-        await this.store.writeGuideType(root, {
-          slug: guide.kind,
-          displayName: guide.kind
-            .split('-')
-            .map((word) => `${word.slice(0, 1).toLocaleUpperCase()}${word.slice(1)}`)
-            .join(' '),
-          description: '',
-        });
-        projectedTypes.add(guide.kind);
-      }
-      const selectedAgentIds = guide.bindings.map((binding) => stableId(binding.agentRef));
-      await this.store.writeGuide(root, guide.kind, stableId(guide.ref), {
-        metadata: {
-          id: stableId(guide.ref),
-          name: guide.name,
-          description: guide.description,
-          'lilka-schema': 1,
-          loading: guide.loading,
-          audience: guide.audience ?? (guide.isPublic ? 'all-project-agents' : 'selected-agents'),
-          'agent-ids': selectedAgentIds,
-          'always-load-for-agent-ids': guide.bindings
-            .filter((binding) => binding.alwaysLoadForAgent ?? binding.mode === 'required')
-            .map((binding) => stableId(binding.agentRef)),
-          'intent-matchers': guide.matchers.intents,
-          'path-matchers': guide.matchers.paths,
-          'tool-matchers': guide.matchers.tools,
-          enabled: true,
-        },
-        content: guide.content,
       });
     }
 
@@ -97,18 +63,49 @@ export class PortableConfigurationProjectionService {
       // appear as a user edit or conflict with a remote edit made while this app was stopped.
       const firstBackend = configuredSequence[0];
       const executionSequence =
-        configuredSequence.length === 1 && firstBackend?.type === 'model' && snapshotExecutionBackendRef(firstBackend) === agent.modelRef
+        configuredSequence.length === 1 &&
+        firstBackend?.type === 'model' &&
+        !firstBackend.credentialId &&
+        snapshotExecutionBackendRef(firstBackend) === agent.modelRef
           ? []
           : configuredSequence;
-      const backendRefs = new Set([agent.modelRef, agent.generationModelRef, ...(agent.executionSequence ?? []).map((entry) => entry.ref)]);
-      const modelDependencies = snapshot.harness.models
+      const backendRefs = new Set(
+        [agent.modelRef, agent.generationModelRef, ...(agent.executionSequence ?? []).map(snapshotExecutionBackendRef)].filter((ref): ref is string =>
+          Boolean(ref),
+        ),
+      );
+      // Preserve all route leaves as definitions, using stable backend references instead
+      // of resolving a model or credential through the receiving installation's identity.
+      const pendingRefs = [...backendRefs];
+      for (let index = 0; index < pendingRefs.length; index++) {
+        const model = snapshot.harness.models.find((item) => item.ref === pendingRefs[index]);
+        for (const entry of model?.executionSequence ?? []) {
+          const ref = snapshotExecutionBackendRef(entry);
+          if (!backendRefs.has(ref)) {
+            backendRefs.add(ref);
+            pendingRefs.push(ref);
+          }
+        }
+      }
+      const modelDefinitions = snapshot.harness.models
         .filter((model) => backendRefs.has(model.ref))
-        .map((model) => ({
-          ref: model.ref,
-          name: model.name,
-          remoteId: model.remoteId,
-          providerName: snapshot.harness.providers.find((provider) => provider.ref === model.providerRef)?.name ?? '',
-        }));
+        .map((model) =>
+          ModelSnapshotSchema.parse({
+            ...model,
+            ...(model.executionSequence
+              ? {
+                  executionSequence: model.executionSequence.map((entry) => {
+                    const ref = snapshotExecutionBackendRef(entry);
+                    return { ...entry, ref, id: portableBackendId(ref) };
+                  }),
+                }
+              : {}),
+          }),
+        );
+      const providerRefs = new Set(modelDefinitions.map((model) => model.providerRef));
+      const providerDependencies = snapshot.harness.providers
+        .filter((provider) => providerRefs.has(provider.ref))
+        .map((provider) => ProviderSnapshotSchema.parse(provider));
       const acpDependencies = snapshot.harness.acpProviders?.filter((provider) => backendRefs.has(provider.ref));
       await this.store.writeAgent(root, {
         metadata: {
@@ -123,7 +120,8 @@ export class PortableConfigurationProjectionService {
           backendRequirements: executionSequence.flatMap((entry) => (entry.ref ? [entry.ref] : [])),
           modelRequirements: agent.modelRef ? [agent.modelRef] : [],
           generationModelRef: agent.generationModelRef ?? null,
-          ...(modelDependencies.length ? { modelDependencies } : {}),
+          ...(modelDefinitions.length ? { modelDefinitions } : {}),
+          ...(providerDependencies.length ? { providerDependencies } : {}),
           ...(acpDependencies?.length ? { acpDependencies } : {}),
           ...(snapshot.harness.builtinToolRequirements?.length
             ? {

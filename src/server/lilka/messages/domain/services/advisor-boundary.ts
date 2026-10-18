@@ -18,7 +18,6 @@ export function intersectAdvisorPolicies(child: AdvisorPolicy, ...ancestors: Adv
       maxChars: Math.min(...all.map((policy) => policy.context.maxChars)),
       includeMemory: all.every((policy) => policy.context.includeMemory),
       includeKnowledge: all.every((policy) => policy.context.includeKnowledge),
-      includeGuides: all.every((policy) => policy.context.includeGuides),
     },
     permissions: {
       toolNames: child.permissions.toolNames.filter((name) => ancestors.every((policy) => policy.permissions.toolNames.includes(name))),

@@ -26,6 +26,7 @@
     "test:e2e": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.config.ts",
     "test:e2e:acp-ui": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.acp-ui.config.ts",
     "test:desktop-runtime": "bun run test:bounded -- bun test/scripts/desktop-runtime-smoke.mjs",
+    "test:cognitive-runtime:smoke": "bun run test:bounded -- bun test test/unit/server/lilka/modules/messages/domain/services/system1-only-execution-sequence.test.ts test/unit/server/lilka/modules/messages/outbound/mappers/ai-stream-cognitive-choice.test.ts test/unit/server/lilka/modules/messages/outbound/adapters/acp-orchestration-bridge.test.ts",
     "test:terminal-lifecycle": "bun run test:bounded -- bun test/scripts/terminal-lifecycle-electron-smoke.ts",
     "test:work-browser": "bun run test:bounded -- bun test/scripts/work-browser-regression.mjs",
     "test:portable-journal-scale": "LILKA_TEST_TIMEOUT_MS=900000 LILKA_TEST_MAX_RSS_MIB=512 bun run test:bounded -- bun test/scripts/portable-journal-scale-smoke.ts",

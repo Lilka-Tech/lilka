@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
@@ -10,46 +10,13 @@ import { PortableConfigurationReconciliationService } from '@/server/lilka/harne
 import { PortableConfigurationStore } from '@/server/lilka/harness/portable-resources/portable-configuration-store.service';
 import { EMPTY_PROJECT_SNAPSHOT, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
-it('projects instructions, Skills, Guides, Lilka agents and agencies into their portable namespaces', async () => {
+it('projects Skills, Lilka agents and agencies into their portable namespaces', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lilka-portable-projection-'));
   try {
     const snapshot = ProjectSnapshotSchema.parse({
       ...EMPTY_PROJECT_SNAPSHOT,
       harness: {
         ...EMPTY_PROJECT_SNAPSHOT.harness,
-        guides: [
-          {
-            ref: 'guide:instructions',
-            name: 'agents.md',
-            description: '',
-            kind: 'project-instructions',
-            sourceType: 'managed',
-            sourcePath: null,
-            content: 'Portable rules',
-            loading: 'always',
-            matchers: { intents: [], paths: [], tools: [] },
-            isPublic: true,
-            contentHash: 'a',
-            version: 1,
-            bindings: [],
-          },
-          {
-            ref: 'guide:deploy',
-            name: 'Deploy',
-            description: '',
-            kind: 'runbooks',
-            sourceType: 'managed',
-            sourcePath: null,
-            content: '# Deploy',
-            loading: 'on-match',
-            matchers: { intents: ['deploy'], paths: [], tools: [] },
-            isPublic: false,
-            audience: 'selected-agents',
-            contentHash: 'b',
-            version: 1,
-            bindings: [{ agentRef: 'agent:release', alwaysLoadForAgent: true }],
-          },
-        ],
         skills: [
           {
             ref: 'skill:deploy',
@@ -114,16 +81,14 @@ it('projects instructions, Skills, Guides, Lilka agents and agencies into their 
     });
     const store = new PortableConfigurationStore(new PortableFilesystem());
     await new PortableConfigurationProjectionService(store).project(root, snapshot);
-    expect(await readFile(join(root, 'agents.md'), 'utf8')).toBe('Portable rules\n');
     expect((await store.readSkill(root, 'deploy')).files[0].path).toBe('skill.md');
-    expect((await store.readGuide(root, 'runbooks', 'deploy')).metadata.audience).toBe('selected-agents');
     expect((await store.readAgent(root, 'release')).systemPrompt).toBe('Ship safely');
     expect((await store.readAgent(root, 'release')).config.knowledgeLabRefs).toEqual(['00000000-0000-4000-8000-000000000081']);
     expect((await store.readAgency(root, 'release')).config.entryStepId).toBe('step:one');
     expect((await store.readAgency(root, 'release')).config.versions).toEqual(snapshot.harness.agencies[0]?.versions);
     expect((await store.readAgency(root, 'release')).config.steps[0]?.curationStage).toBe('summary');
     const imports = await new PortableConfigurationImportService(new PortableFilesystem()).inspect(root, new Set(['skill:deploy']));
-    expect(imports.map((item) => item.kind).sort()).toEqual(['agency', 'agent', 'guide', 'instructions', 'skill']);
+    expect(imports.map((item) => item.kind).sort()).toEqual(['agency', 'agent', 'skill']);
     const fresh = new PortableConfigurationReconciliationService(
       new PortableConfigurationImportService(new PortableFilesystem()),
       new PortableConfigurationProjectionService(store),
@@ -173,70 +138,18 @@ it('projects instructions, Skills, Guides, Lilka agents and agencies into their 
   }
 });
 
-it('imports one-sided filesystem edits, preserves concurrent edits, and indexes real resources', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'lilka-portable-reconcile-'));
+it('ignores removed guides and project instruction files during reconciliation', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-removed-guides-'));
   try {
-    const snapshot = ProjectSnapshotSchema.parse({
-      ...EMPTY_PROJECT_SNAPSHOT,
-      harness: {
-        ...EMPTY_PROJECT_SNAPSHOT.harness,
-        guides: [
-          {
-            ref: 'guide:instructions',
-            name: 'agents.md',
-            description: '',
-            kind: 'project-instructions',
-            sourceType: 'managed',
-            sourcePath: null,
-            content: 'base',
-            loading: 'always',
-            matchers: { intents: [], paths: [], tools: [] },
-            isPublic: true,
-            contentHash: 'a',
-            version: 1,
-            bindings: [],
-          },
-        ],
-      },
-    });
     const filesystem = new PortableFilesystem();
+    await filesystem.writeTextAtomic(root, 'agents.md', 'User-owned instructions\n');
+    await filesystem.writeTextAtomic(root, 'guides/runbooks/deploy.md', 'Legacy guide\n');
     const imports = new PortableConfigurationImportService(filesystem);
+    expect(await imports.inspect(root)).toEqual([]);
     const projection = new PortableConfigurationProjectionService(new PortableConfigurationStore(filesystem));
-    const manifests = new PortableManifestStore(filesystem);
-    const service = new PortableConfigurationReconciliationService(imports, projection, manifests, filesystem);
-    await projection.project(root, snapshot);
-    const empty = {
-      schemaVersion: 1 as const,
-      project: { id: 'project' },
-      resources: [],
-      aliases: {},
-      migration: {
-        source: null,
-        sourceVersion: null,
-        migratedAt: null,
-        backupPath: null,
-        incomplete: false,
-      },
-      checkpoint: { reconciledAt: null, revision: 0 },
-      tombstones: [],
-      extensions: { 'vendor:kept': true },
-    };
-    const indexed = await service.reconcile(root, snapshot, empty);
-    expect(indexed.manifest.resources.map((item) => `${item.kind}:${item.id}`)).toContain('instructions:project-instructions');
-    expect(indexed.manifest.extensions['vendor:kept']).toBe(true);
-
-    await writeFile(join(root, 'agents.md'), 'filesystem edit\n');
-    const imported = await service.reconcile(root, snapshot, indexed.manifest);
-    expect(imported.filesystemImports).toBe(1);
-    expect(imported.snapshot.harness.guides[0]?.content).toBe('filesystem edit\n');
-    expect(await readFile(join(root, 'agents.md'), 'utf8')).toBe('filesystem edit\n');
-
-    const changedLocally = structuredClone(snapshot);
-    changedLocally.harness.guides[0]!.content = 'database edit';
-    await writeFile(join(root, 'agents.md'), 'second filesystem edit\n');
-    const conflict = await service.reconcile(root, changedLocally, indexed.manifest);
-    expect(conflict.conflicts).toHaveLength(1);
-    expect(await readFile(join(root, 'agents.md'), 'utf8')).toBe('second filesystem edit\n');
+    await projection.project(root, ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT));
+    expect(await readFile(join(root, 'agents.md'), 'utf8')).toBe('User-owned instructions\n');
+    expect(await readFile(join(root, 'guides/runbooks/deploy.md'), 'utf8')).toBe('Legacy guide\n');
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -273,6 +186,119 @@ it('rejects unsupported agent dependencies before publishing any project files',
     });
     await expect(projection.project(root, withPlugin)).rejects.toThrow('cannot preserve native plugin bindings');
     expect(await readdir(root)).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('round-trips portable custom route definitions, leaves, key slots and ACP requirements without secrets', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-portable-custom-route-'));
+  try {
+    const modelId = '00000000-0000-4000-8000-000000000001';
+    const keyId = '00000000-0000-4000-8000-000000000002';
+    const customId = '00000000-0000-4000-8000-000000000003';
+    const secondKeyId = '00000000-0000-4000-8000-000000000004';
+    const acpId = '00000000-0000-4000-8000-000000000005';
+    const customSequence = [
+      { type: 'model', id: modelId, ref: `model:${modelId}`, credentialId: keyId },
+      { type: 'model', id: modelId, ref: `model:${modelId}`, credentialId: secondKeyId },
+      { type: 'acp', id: acpId, ref: `acp-provider:${acpId}` },
+    ];
+    const snapshot = ProjectSnapshotSchema.parse({
+      ...EMPTY_PROJECT_SNAPSHOT,
+      harness: {
+        ...EMPTY_PROJECT_SNAPSHOT.harness,
+        providers: [
+          { ref: 'provider:custom', name: 'custom-models', baseUrl: 'https://lilka.invalid/virtual/custom-models' },
+          {
+            ref: 'provider:concrete',
+            name: 'openai',
+            baseUrl: 'https://api.openai.com/v1',
+            credentials: [
+              { id: keyId, name: 'Work' },
+              { id: secondKeyId, name: 'Personal' },
+            ],
+          },
+          { ref: 'provider:unrelated', name: 'unrelated', baseUrl: 'https://unused.invalid' },
+        ],
+        models: [
+          { ref: `model:${customId}`, providerRef: 'provider:custom', name: 'Custom route', executionSequence: customSequence },
+          { ref: `model:${modelId}`, providerRef: 'provider:concrete', name: 'Model X' },
+          { ref: 'model:unrelated', providerRef: 'provider:unrelated', name: 'Unrelated' },
+        ],
+        acpProviders: [{ ref: `acp-provider:${acpId}`, name: 'Explicit ACP', registryId: 'cursor' }],
+        agents: [
+          {
+            ref: 'agent:custom-route',
+            name: 'Route',
+            description: '',
+            type: 'internal',
+            systemPrompt: '',
+            toolUseMode: 'progressive',
+            skillUseMode: 'progressive',
+            mcpUseMode: 'progressive',
+            toolExecutionMode: 'sync',
+            modelRef: `model:${customId}`,
+            executionSequence: [{ type: 'model', id: customId, ref: `model:${customId}` }],
+            toolPermissionRefs: [],
+            mcpRefs: [],
+            skillRefs: [],
+          },
+        ],
+      },
+    });
+    // Guard the publication boundary even when a caller supplies extra runtime fields.
+    Object.assign(snapshot.harness.providers[1], { apiKey: 'synthetic-source-secret-must-not-export' });
+    const store = new PortableConfigurationStore(new PortableFilesystem());
+    await new PortableConfigurationProjectionService(store).project(root, snapshot);
+    const document = await store.readAgent(root, 'custom-route');
+    expect(document.config.executionSequence).toEqual([]); // A singleton legacy primary is canonicalized to modelRequirements.
+    expect(document.config.modelDefinitions?.find((model) => model.ref === `model:${customId}`)?.executionSequence).toEqual(customSequence);
+    expect(document.config.modelDefinitions?.map((model) => model.name)).toEqual(['Custom route', 'Model X']);
+    expect(document.config.providerDependencies?.find((provider) => provider.name === 'openai')?.credentials).toEqual([
+      { id: keyId, name: 'Work' },
+      { id: secondKeyId, name: 'Personal' },
+    ]);
+    expect(document.config.providerDependencies?.map((provider) => provider.name)).toEqual(['custom-models', 'openai']);
+    expect(document.config.acpDependencies).toEqual([{ ref: `acp-provider:${acpId}`, name: 'Explicit ACP', registryId: 'cursor' }]);
+    expect(store.unresolvedReferences(document, new Set())).toEqual([`acp-provider:${acpId}`]);
+    expect(JSON.stringify(document)).not.toContain('apiKey');
+    expect(await readFile(join(root, 'lilka-agents/custom-route/agent.md'), 'utf8')).not.toContain('synthetic-source-secret');
+    const inspected = await new PortableConfigurationImportService(new PortableFilesystem()).inspect(root, new Set());
+    expect(inspected[0]?.kind).toBe('agent');
+    expect(inspected[0]).toMatchObject({ unresolvedReferences: [`acp-provider:${acpId}`] });
+    const reconciler = new PortableConfigurationReconciliationService(
+      new PortableConfigurationImportService(new PortableFilesystem()),
+      new PortableConfigurationProjectionService(store),
+      new PortableManifestStore(new PortableFilesystem()),
+      new PortableFilesystem(),
+    );
+    const adopted = await reconciler.reconcile(
+      root,
+      ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT),
+      {
+        schemaVersion: 1,
+        project: { id: 'different-profile' },
+        resources: [],
+        aliases: {},
+        tombstones: [],
+        extensions: {},
+        checkpoint: { reconciledAt: null, revision: 0 },
+        migration: { source: null, sourceVersion: null, migratedAt: null, backupPath: null, incomplete: false },
+      },
+      [],
+    );
+    expect(adopted.conflicts).toEqual([]);
+    expect(adopted.snapshot.harness.models.map((model) => model.name)).toEqual(['Custom route', 'Model X']);
+    expect(adopted.snapshot.harness.models.find((model) => model.name === 'Custom route')?.executionSequence).toEqual(customSequence);
+    expect(adopted.snapshot.harness.providers.find((provider) => provider.name === 'openai')?.credentials).toEqual([
+      { id: keyId, name: 'Work' },
+      { id: secondKeyId, name: 'Personal' },
+    ]);
+    expect(adopted.snapshot.harness.acpProviders).toEqual(snapshot.harness.acpProviders);
+    const repeated = await reconciler.reconcile(root, adopted.snapshot, adopted.manifest, []);
+    expect(repeated.conflicts).toEqual([]);
+    expect(repeated.snapshot.harness.models).toHaveLength(2);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

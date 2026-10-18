@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { CloneLocalProjectUseCase } from '@/server/lilka/projects/domain/use-cases/clone-local-project.use-case';
 function fixture(ownerId: string | null = null, remoteId: string | null = null) {
   const original = { id: 'original', name: 'Legacy', ownerId, remoteId, localFolderPath: '/private/work' };
-  const snapshot = { meta: { name: 'Legacy', visibility: 'public', remoteVersion: 8, gitOrigins: ['remote'] }, triggers: [{ isActive: true, folderPath: '/private/watch' }], harness: { guides: [{ sourceType: 'workspace-file', sourcePath: '/private/file', content: 'portable guide' }, { sourceType: 'workspace-file', sourcePath: 'agents.md', content: '' }], hooks: [{ ref: 'hook:one' }] } };
+  const snapshot = { meta: { name: 'Legacy', visibility: 'public', remoteVersion: 8, gitOrigins: ['remote'] }, triggers: [{ isActive: true, folderPath: '/private/watch' }], harness: { hooks: [{ ref: 'hook:one' }] } };
   const created: any[] = [];
   let fail = false;
   const repo = { findById: async () => original, create: async (data: any) => { const next = { ...data, id: 'new' }; created.push(next); return next; } };
@@ -24,8 +24,6 @@ describe('authorized local portable project copy', () => {
       expect(result.ownerId).toBe('me'); expect(result.id).toBe('new'); expect(result.localFolderPath).toBeNull();
       expect(result.snapshot.meta.gitOrigins).toEqual([]); expect(result.snapshot.meta.visibility).toBe('private');
       expect(result.snapshot.triggers[0]).toEqual({ isActive: false, folderPath: null });
-      expect(result.snapshot.harness.guides).toHaveLength(1);
-      expect(result.snapshot.harness.guides[0]).toEqual({ sourceType: 'managed', sourcePath: null, content: 'portable guide' });
       expect(f.original).toMatchObject({ id: 'original', ownerId: owner, localFolderPath: '/private/work' });
     }
   });

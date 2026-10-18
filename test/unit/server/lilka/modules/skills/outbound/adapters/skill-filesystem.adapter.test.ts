@@ -15,6 +15,26 @@ describe('SkillFilesystemAdapter', () => {
     tmpDir = null;
   });
 
+  it('reuses identical packages, replaces changed or extra files, and rejects symlinks', async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-identical-'));
+    const adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
+    Object.defineProperty(adapter, 'skillsDir', { value: tmpDir });
+    const files = [{ path: 'SKILL.md', content: '# Skill' }, { path: 'nested/rule.md', content: 'rule' }];
+    await adapter.syncSkillToFilesystem('Same', files);
+    const target = path.join(tmpDir, 'Same/SKILL.md');
+    const original = await fs.stat(target);
+    await adapter.syncSkillToFilesystem('Same', [...files].reverse(), { reuseIdentical: true });
+    expect((await fs.stat(target)).ino).toBe(original.ino);
+    await fs.writeFile(path.join(tmpDir, 'Same/extra.txt'), 'obsolete');
+    await adapter.syncSkillToFilesystem('Same', files, { reuseIdentical: true });
+    expect(await fs.readdir(path.join(tmpDir, 'Same'))).toEqual(['SKILL.md', 'nested']);
+    await adapter.syncSkillToFilesystem('Same', [{ path: 'SKILL.md', content: 'changed' }], { reuseIdentical: true });
+    expect(await fs.readFile(target, 'utf8')).toBe('changed');
+    await fs.symlink(target, path.join(tmpDir, 'Same/link'));
+    await expect(adapter.syncSkillToFilesystem('Same', [{ path: 'SKILL.md', content: 'changed' }], { reuseIdentical: true })).rejects.toThrow('symbolic links');
+    expect(await fs.readFile(target, 'utf8')).toBe('changed');
+  });
+
   it('isolates runtime skill files under the data override and preserves the default', async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-runtime-'));
     expect(resolveSkillStorageRoot({})).toBe(path.join(os.homedir(), '.agents', 'skills'));

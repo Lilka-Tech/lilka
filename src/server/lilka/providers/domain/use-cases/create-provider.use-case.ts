@@ -12,8 +12,10 @@ export class CreateProviderUseCase {
     private readonly providersRepository: ProvidersRepository,
   ) {}
 
-  async execute(initialData: ProviderCreateData): Promise<ProviderEntity> {
-    let data: ProviderCreateData = initialData;
+  async execute(initialData: Omit<ProviderCreateData, 'credentials'> & { credentials?: Array<{ id: string; name: string; apiKey?: string }> }): Promise<ProviderEntity> {
+    if (initialData.credentials?.some((credential) => !credential.apiKey))
+      throw new BadRequestException('Informe a chave de cada credencial nova.');
+    let data = initialData as ProviderCreateData;
 
     const name = data.name.trim();
     if (!name) throw new BadRequestException('O nome do provider não pode ficar vazio.');

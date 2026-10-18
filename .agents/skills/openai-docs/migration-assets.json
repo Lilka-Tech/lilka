@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "encoding": "base64",
+  "assets": [
+    {
+      "originalPath": "assets/openai.png",
+      "sha256": "156cc84d7332bfe95b310350bd470b690d22aa33d65340cc6c2e06022946194c",
+      "bytes": 1429,
+      "durablePath": "/Users/caleul/.lilka/imported-resources/assets/cd855aaf-3a46-4c52-b861-45c806f811e7/d47c96e6-ef57-4211-b6f3-7a65611a4ecd/assets/openai.png",
+      "encodedSkillFile": "migration-assets/assets/openai.png.base64"
+    }
+  ],
+  "restore": "Binary bytes are durable in the encoded SkillFiles and in durablePath; canonical directories are regenerated at bootstrap. No restore script is auto-run."
+}

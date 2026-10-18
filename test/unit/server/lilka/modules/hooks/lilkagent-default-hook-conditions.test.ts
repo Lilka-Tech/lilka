@@ -58,12 +58,13 @@ describe('lilkagent default hook conditions', () => {
     ).toBe(true);
   });
 
-  it('gates project improvement on substantive sessions or tool errors', () => {
+  it('allows an explicit method from a single calm user message', () => {
     const meta = (userMessageCount: number, toolErrorCount: number) => ({
       trigger: { kind: 'conversation' },
       conversation: { userMessageCount, toolErrorCount },
     });
-    expect(matches(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION, meta(1, 0))).toBe(false);
+    expect(matches(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION, meta(0, 0))).toBe(false);
+    expect(matches(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION, meta(1, 0))).toBe(true);
     expect(matches(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION, meta(2, 1))).toBe(true);
     expect(matches(LILKAGENT_PROJECT_IMPROVEMENT_CONDITION, meta(4, 0))).toBe(true);
   });

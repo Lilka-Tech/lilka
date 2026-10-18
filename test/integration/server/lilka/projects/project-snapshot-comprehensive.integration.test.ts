@@ -15,6 +15,8 @@ import { AcpRegistryBindingsService } from '@/server/lilka/acps/domain/services/
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
+import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
@@ -1408,4 +1410,77 @@ describe.serial('project snapshot comprehensive integration', () => {
     }
     expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: target.id })).toBe(0);
   });
+
+  it('round trips custom routes and named key slots without secrets, cross-account reuse or repeat-import churn', async () => {
+    const projectRepo = dataSource.getRepository(ProjectEntity);
+    const providerRepo = dataSource.getRepository(ProviderEntity);
+    const modelRepo = dataSource.getRepository(ModelEntity);
+    const agentRepo = dataSource.getRepository(AgentEntity);
+    const acpRepo = dataSource.getRepository(AcpProviderEntity);
+    const source = await projectRepo.save({ name: `Routing source ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const destination = await projectRepo.save({ name: `Routing destination ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const provider = await providerRepo.save(providerRepo.create({ name: 'openai', baseUrl: 'https://synthetic.invalid/v1', apiKey: 'source-primary-private', credentials: [
+      { id: randomUUID(), name: 'Usage Y', apiKey: 'source-y-private' },
+      { id: randomUUID(), name: 'Usage Z', apiKey: 'source-z-private' },
+    ] }));
+    const unrelated = await providerRepo.save(providerRepo.create({ name: 'openai', baseUrl: provider.baseUrl, apiKey: 'unrelated-local-private', credentials: [
+      { id: randomUUID(), name: 'Usage Y', apiKey: 'unrelated-y-private' },
+    ] }));
+    const concrete = await modelRepo.save(modelRepo.create({ provider, name: 'synthetic-routing-model' }));
+    const customProvider = await providerRepo.save(providerRepo.create({ name: 'custom-models', baseUrl: '' }));
+    const sourceAcp = await acpRepo.save(acpRepo.create({ name: 'Source routing ACP', registryId: 'cursor', command: 'source-private-command', envData: { PRIVATE: 'source-acp-private' } }));
+    const destinationAcp = await acpRepo.save(acpRepo.create({ name: 'Destination routing ACP', registryId: 'cursor', command: 'local-command', envData: { PRIVATE: 'destination-acp-private' } }));
+    const route = await modelRepo.save(modelRepo.create({ provider: customProvider, name: `Custom route ${randomUUID()}`, executionSequence: [
+      { type: 'model', id: concrete.id, credentialId: provider.credentials![0].id as any },
+      { type: 'model', id: concrete.id, credentialId: provider.credentials![1].id as any },
+      { type: 'acp', id: sourceAcp.id },
+    ] }));
+    const routeAgent = await agentRepo.save(agentRepo.create({ name: 'Route agent', scopeProjectId: source.id, model: route, executionSequence: [{ type: 'model', id: route.id }] }));
+    const directAgent = await agentRepo.save(agentRepo.create({ name: 'Direct route agent', scopeProjectId: source.id, model: concrete, executionSequence: [{ type: 'model', id: concrete.id, credentialId: provider.credentials![1].id as any }] }));
+    await projectRepo.update(source.id, { linkedAgentIds: [routeAgent.id, directAgent.id] });
+    const exported = await buildSnapshot.execute(source.id);
+    expect(exported.harness.models.some((model) => model.name === concrete.name)).toBe(true);
+    const wire = JSON.stringify(exported);
+    for (const secret of ['source-primary-private', 'source-y-private', 'source-z-private', 'source-acp-private', 'source-private-command', 'unrelated-local-private']) expect(wire).not.toContain(secret);
+    const acpRef = exported.harness.acpProviders!.find((acp) => acp.name === sourceAcp.name)!.ref;
+    const applyOptions = { acpBindings: { [acpRef]: destinationAcp.id } };
+    await moduleRef.get(AcpRegistryBindingsService).set('cursor', sourceAcp.id);
+    await applySnapshot.execute(destination.id, exported, applyOptions);
+    const importedAgents = await agentRepo.find({ where: { scopeProjectId: destination.id }, relations: ['model', 'model.provider'] });
+    const importedRoute = importedAgents.find((agent) => agent.name === routeAgent.name)!.model!;
+    const importedDirect = importedAgents.find((agent) => agent.name === directAgent.name)!;
+    expect(importedRoute.executionSequence?.map((entry) => entry.type)).toEqual(['model', 'model', 'acp']);
+    expect(importedRoute.executionSequence![2].id).toBe(destinationAcp.id);
+    const importedConcrete = await modelRepo.findOneOrFail({ where: { id: importedRoute.executionSequence![0].id }, relations: ['provider'] });
+    const importedProvider = importedConcrete.provider;
+    expect(importedProvider.id).not.toBe(provider.id);
+    expect(importedProvider.id).not.toBe(unrelated.id);
+    expect(importedProvider.apiKey ?? '').toBe('');
+    const hydrated = await moduleRef.get(AgentRepository).findAgentById(importedAgents.find((agent) => agent.name === routeAgent.name)!.id);
+    expect(hydrated.resolvedExecutionSequence).toHaveLength(3);
+    const executable = await moduleRef.get(AcpRegistryBindingsService).resolveAgent(hydrated);
+    expect(executable.resolvedExecutionSequence![2].id).toBe(destinationAcp.id);
+    const blankStage = hydrated.resolvedExecutionSequence![0].entity;
+    expect(blankStage.provider.configurationRequired).toBe(true);
+    const transport = new AiPort({ info() {} } as any, { create: () => { throw new Error('network transport must not be created'); } } as any);
+    await expect(transport.getModelInstanceAsync(blankStage)).rejects.toThrow('without credentials');
+    expect(importedProvider.credentials?.map((credential) => [credential.name, credential.apiKey])).toEqual([['Usage Y', ''], ['Usage Z', '']]);
+    expect(importedRoute.executionSequence![0].credentialId).not.toBe(provider.credentials![0].id);
+    expect(importedRoute.executionSequence![1].credentialId).toBe(importedDirect.executionSequence[0].credentialId);
+    expect(importedRoute.executionSequence![0].credentialId).toBe(importedProvider.credentials![0].id);
+    const stableIds = importedProvider.credentials!.map((credential) => credential.id);
+    const expectedCounts = await counts();
+    await providerRepo.update(importedProvider.id, { credentials: importedProvider.credentials!.map((credential, index) => ({ ...credential, apiKey: index === 0 ? 'destination-configured-private' : '' })) });
+    await applySnapshot.execute(destination.id, exported);
+    expect(await counts()).toEqual(expectedCounts);
+    const reappliedProvider = await providerRepo.findOneByOrFail({ id: importedProvider.id });
+    expect(reappliedProvider.credentials!.map((credential) => credential.id)).toEqual(stableIds);
+    expect(reappliedProvider.credentials!.map((credential) => credential.apiKey)).toEqual(['destination-configured-private', '']);
+    const reexported = await buildSnapshot.execute(destination.id);
+    expect(JSON.stringify(reexported)).not.toContain('destination-configured-private');
+    expect(reexported.harness.providers.find((item) => item.name === 'openai')!.credentials).toEqual(exported.harness.providers.find((item) => item.name === 'openai')!.credentials);
+    expect((await providerRepo.findOneByOrFail({ id: unrelated.id })).apiKey).toBe('unrelated-local-private');
+    await moduleRef.get(AcpRegistryBindingsService).set('cursor', null);
+  }, 30000);
+
 });

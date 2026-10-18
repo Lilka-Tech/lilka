@@ -1,16 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { z } from 'zod';
+import { snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import { type PortableInvestigativeMemory, PortableInvestigativeMemoryCodec } from './portable-investigative-memory.codec';
-import { parsePortableMarkdown, serializePortableMarkdown } from './portable-markdown';
-import {
-  PortableAgencyCodec,
-  type PortableAgencyDocument,
-  PortableAgentCodec,
-  type PortableAgentDocument,
-  PortableGuideCodec,
-  type PortableGuideDocument,
-} from './portable-resource.codecs';
+import { PortableAgencyCodec, type PortableAgencyDocument, PortableAgentCodec, type PortableAgentDocument } from './portable-resource.codecs';
 import { PortableResourcePaths } from './portable-resource.paths';
 import { publishPortableSkill, withStablePortableSkills } from './portable-skill-publication';
 
@@ -19,19 +11,10 @@ export type PortableSkillPackage = {
   files: Array<{ path: string; content: string }>;
   metadata?: { name: string; description: string; clonedFrom?: unknown };
 };
-const GuideTypeMetadataSchema = z.object({ slug: z.string(), name: z.string(), 'lilka-schema': z.literal(1) }).strict();
 
 @Injectable()
 export class PortableConfigurationStore {
   constructor(private readonly filesystem: PortableFilesystem) {}
-
-  async writeInstructions(root: string, content: string): Promise<void> {
-    await this.filesystem.writeTextAtomic(root, PortableResourcePaths.instructions, `${content.trim()}\n`);
-  }
-
-  readInstructions(root: string): Promise<string> {
-    return this.filesystem.readText(root, PortableResourcePaths.instructions);
-  }
 
   async writeSkill(root: string, value: PortableSkillPackage): Promise<void> {
     const paths = new Set<string>();
@@ -71,32 +54,6 @@ export class PortableConfigurationStore {
     await withStablePortableSkills(root, this.filesystem, () => this.filesystem.rename(root, `skills/${this.segment(fromId)}`, `skills/${this.segment(toId)}`));
   }
 
-  writeGuide(root: string, typeSlug: string, id: string, document: PortableGuideDocument): Promise<void> {
-    return this.filesystem.writeTextAtomic(root, PortableResourcePaths.guide(typeSlug, id), PortableGuideCodec.serialize(document));
-  }
-
-  writeGuideType(root: string, value: { slug: string; displayName: string; description: string }): Promise<void> {
-    return this.filesystem.writeTextAtomic(
-      root,
-      PortableResourcePaths.guideType(value.slug),
-      serializePortableMarkdown({ slug: value.slug, name: value.displayName, 'lilka-schema': 1 }, value.description),
-    );
-  }
-
-  async readGuideType(root: string, slug: string): Promise<{ slug: string; displayName: string; description: string }> {
-    const document = parsePortableMarkdown(await this.filesystem.readText(root, PortableResourcePaths.guideType(slug)), GuideTypeMetadataSchema);
-    if (document.attributes.slug !== slug) throw new Error(`Guide type slug does not match its directory: ${slug}`);
-    return {
-      slug,
-      displayName: document.attributes.name,
-      description: document.body,
-    };
-  }
-
-  async readGuide(root: string, typeSlug: string, id: string): Promise<PortableGuideDocument> {
-    return PortableGuideCodec.parse(await this.filesystem.readText(root, PortableResourcePaths.guide(typeSlug, id)));
-  }
-
   writeAgent(root: string, document: PortableAgentDocument): Promise<void> {
     return this.filesystem.writeTextAtomic(root, PortableResourcePaths.agent(document.metadata.id), PortableAgentCodec.serialize(document));
   }
@@ -123,12 +80,14 @@ export class PortableConfigurationStore {
             ...document.config.backendRequirements,
             ...document.config.modelRequirements,
             ...(document.config.generationModelRef ? [document.config.generationModelRef] : []),
+            ...(document.config.modelDefinitions ?? []).flatMap((model) => (model.executionSequence ?? []).map(snapshotExecutionBackendRef)),
             ...document.config.skillRefs,
             ...document.config.mcpRefs,
             ...document.config.toolRefs,
           ]
         : document.config.steps.flatMap((step) => [step.agentRef, step.subAgencyRef].filter((value): value is string => Boolean(value)));
-    return [...new Set(refs.filter((ref) => !installed.has(ref)))].sort();
+    const embedded = new Set('systemPrompt' in document ? (document.config.modelDefinitions?.map((model) => model.ref) ?? []) : []);
+    return [...new Set(refs.filter((ref) => !installed.has(ref) && !embedded.has(ref)))].sort();
   }
 
   writeInvestigativeMemory(root: string, document: PortableInvestigativeMemory): Promise<void> {

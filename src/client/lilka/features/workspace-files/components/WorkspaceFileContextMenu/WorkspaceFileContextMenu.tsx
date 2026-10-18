@@ -29,7 +29,7 @@ const menuStyle: CSSProperties = {
   padding: 6,
   borderRadius: 8,
   border: '1px solid var(--lk-border-strong)',
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   boxShadow: 'var(--lk-sh-3)',
   overflowY: 'auto',
   overscrollBehavior: 'contain',

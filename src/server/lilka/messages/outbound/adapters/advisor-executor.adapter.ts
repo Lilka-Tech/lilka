@@ -8,7 +8,6 @@ import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -65,7 +64,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     private readonly toolSetBuilder: ToolSetBuilderContract,
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly agentRepository: AgentRepository,
-    @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
@@ -267,7 +265,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
             model as ModelEntity,
             prompt,
             userSettings,
-            params.guideContext,
             params.abortSignal,
             params.executionContext,
             {
@@ -355,7 +352,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
           abortSignal: signal,
           keepAlive: false,
           nativePermissionPolicy: 'deny',
-          guideContext: policy.context.includeGuides ? params.guideContext : undefined,
         }),
       );
       let outputBytes = 0;
@@ -419,7 +415,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     model: ModelEntity,
     prompt: string,
     userSettings: ConsultAdvisorParams['userSettings'],
-    inheritedGuideContext?: ConsultAdvisorParams['guideContext'],
     abortSignal?: AbortSignal,
     providedExecutionContext?: SubagentExecutionContext,
     childExecution?: Omit<ChildExecutionOptions, 'buildTools'>,
@@ -449,17 +444,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
         ...advisor,
         toolCallPermissions: resolvedCapabilities.toolPermissions,
       } as AgentEntity;
-    const guideContext =
-      !boundary && projectId && this.guideResolver
-        ? await this.guideResolver.resolve({
-            projectId: projectId as UUID,
-            agentId: advisor.id,
-            prompt,
-            tools: resolvedCapabilities.toolPermissions.map((permission) => permission.tool?.name).filter((name): name is string => Boolean(name)),
-          })
-        : boundary && !boundary.policy.context.includeGuides
-          ? undefined
-          : inheritedGuideContext;
 
     {
       const moduleRef = this.moduleRef;
@@ -476,7 +460,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
             context: executionContext?.workspaceRoot ? { currentPath: executionContext.workspaceRoot } : undefined,
             parsedPrompt: [{ type: 'text', text: prompt }],
             history: [],
-            guideContext,
             memoryContext: context?.memoryContext,
             knowledgeContext: context?.knowledge.context,
             userProfileId: executionContext?.userProfileId,

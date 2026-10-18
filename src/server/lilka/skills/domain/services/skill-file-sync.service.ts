@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
-import { SkillRepository } from '../repositories/skill.repository';
+import { SkillRepository, type SkillWithFiles } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
 import { SkillFilePathPolicy } from './skill-file-path.policy';
 import { assertSkillMemorySources } from './skill-memory-source-guard';
@@ -79,16 +79,22 @@ export class SkillFileSyncService {
     }
   }
 
-  async syncToFilesystem(skillId: string): Promise<void> {
+  async syncToFilesystem(skillId: string, options?: { reuseIdentical?: boolean }): Promise<void> {
     this.logger.info(`Syncing skill to filesystem: ${skillId}`);
     const [skill, rawFiles] = await Promise.all([this.repo.findById(skillId), this.fileRepo.findBySkillId(skillId)]);
     if (!skill) return;
-    if (this.db) await assertSkillMemorySources(this.db, skillId);
+    await this.syncSnapshotToFilesystem({ ...skill, files: rawFiles }, options);
+  }
 
-    const files = SkillFilePathPolicy.filterSkillFiles(rawFiles);
+  /** Bootstrap already loaded the authoritative package; avoid querying it twice. */
+  async syncSnapshotToFilesystem(skill: SkillWithFiles, options?: { reuseIdentical?: boolean }): Promise<void> {
+    if (this.db) await assertSkillMemorySources(this.db, skill.id);
+
+    const files = SkillFilePathPolicy.filterSkillFiles(skill.files);
     await this.filesystemService.syncSkillToFilesystem(
       skillStorageKey(skill),
       files.map((file) => ({ path: file.path, content: file.content })),
+      options,
     );
   }
 

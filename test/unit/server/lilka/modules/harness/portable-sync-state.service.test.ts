@@ -45,7 +45,7 @@ test('portable sync counts changed, added and deleted resources without case-sen
   const manifest = {
     resources: [
       { kind: 'agent', id: 'A', digest: 'old' },
-      { kind: 'guide', id: 'C', digest: 'gone' },
+      { kind: 'agency', id: 'C', digest: 'gone' },
     ],
     migration: { incomplete: false },
     checkpoint: { reconciledAt: '2026-09-19T10:00:00.000Z' },
@@ -73,4 +73,20 @@ test('portable sync marks invalid manifests as incomplete and exposes the confli
   expect(state.conflicts).toBe(1);
   expect(state.error).toBe('manifest corrupted');
   expect(state.lastReconciledAt).toBeNull();
+});
+
+test('retired guide and instruction manifest entries do not create pending sync changes', async () => {
+  const { root, service } = await fixture({
+    resources: [
+      { kind: 'guide', id: 'legacy', digest: 'old' },
+      { kind: 'instructions', id: 'project-instructions', digest: 'old' },
+    ],
+    migration: { incomplete: false },
+    checkpoint: { reconciledAt: null },
+    extensions: {},
+  });
+  const state = await service.inspect({ localFolderPath: root }, true);
+  expect(state.pendingFilesystemChanges).toBe(0);
+  expect(state.pendingLocalChanges).toBe(0);
+  expect(state.error).toBeNull();
 });

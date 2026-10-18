@@ -185,7 +185,6 @@ export type AdvisorStreamEvent =
       contextPolicy?: {
         includeMemory: boolean;
         includeKnowledge: boolean;
-        includeGuides: boolean;
       };
     }
   | {

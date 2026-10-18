@@ -1,9 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
+import { assertCustomModelTarget, modelWithCredential } from '@/server/lilka/models/domain/services/custom-model.service';
 import { buildFreeResourcePool, findLilkaFreeFacadeModel } from '@/server/lilka/providers/domain/services/free-resource-pool';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
@@ -27,6 +28,25 @@ export class LilkaFreeExecutionService {
       if (this.isUnconfiguredForLilkaFreeDefault(working)) {
         const [models, acps] = await Promise.all([this.models.findAll(), this.acps.find()]);
         const facade = findLilkaFreeFacadeModel(models);
+        if (facade?.executionSequence?.length) {
+          const resolved = facade.executionSequence.map((entry) => {
+            if (entry.type === 'model') {
+              const model = models.find((item) => item.id === entry.id);
+              if (!model) throw new Error('Uma etapa do Lilka Free referencia um modelo removido.');
+              assertCustomModelTarget(model);
+              return {
+                type: 'model' as const,
+                id: entry.id,
+                entity: modelWithCredential(model, entry.credentialId),
+              };
+            }
+            const acp = acps.find((item) => item.id === entry.id);
+            if (!acp) throw new Error('Uma etapa do Lilka Free referencia um ACP removido.');
+            return { type: 'acp' as const, id: entry.id, entity: acp };
+          });
+          return { ...working, resolvedExecutionSequence: resolved };
+        }
+
         const pool = buildFreeResourcePool(
           models,
           acps.map((acp) => ({ ...acp, lastTestStatus: 'ok' as const })),
@@ -73,7 +93,12 @@ export class LilkaFreeExecutionService {
     }
 
     // Selecting the facade owns its fallbacks: a saved paid fallback cannot escape the free pool.
-    return { ...working, resolvedExecutionSequence: pool, acpOptions: null, lilkaFreeRouting: true };
+    return {
+      ...working,
+      resolvedExecutionSequence: pool,
+      acpOptions: null,
+      lilkaFreeRouting: true,
+    };
   }
 
   private isUnconfiguredForLilkaFreeDefault(agent: AgentEntity): boolean {

@@ -21,10 +21,13 @@ export class SyncAllModelsUseCase {
   async execute(): Promise<SyncAllModelsResult> {
     this.logger.info('Syncing models for all providers');
     const providers = await this.queryProvidersUseCase.execute();
-    const syncableProviders = providers.filter((provider) => provider.apiKey || ProviderClassifier.isLocal(provider.name));
+    const syncableProviders = providers.filter((provider) => provider.apiKey || provider.credentials?.length || ProviderClassifier.isLocal(provider.name));
     const results = await Promise.all(
       syncableProviders.map(async (provider) => {
         try {
+          if (!provider.apiKey && !ProviderClassifier.isLocal(provider.name) && provider.credentials?.length) {
+            return { synced: false, provider: provider.name, error: 'Selecione uma chave nas configurações do provedor e use Testar e sincronizar.' };
+          }
           await this.modelSync.seedModels(
             provider.id,
             {

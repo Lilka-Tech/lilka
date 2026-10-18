@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { AcpProviderRequirementSchema, BuiltinToolRequirementSchema, PortableModelRequirementSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import {
+  AcpProviderRequirementSchema,
+  BuiltinToolRequirementSchema,
+  ModelSnapshotSchema,
+  PortableModelRequirementSchema,
+  ProviderSnapshotSchema,
+} from '@/server/shared/schemas/project-snapshot.schema';
 import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
@@ -42,6 +48,8 @@ export const PortableAgentConfigSchema = z
     modelRequirements: z.array(ReferenceSchema).default([]),
     generationModelRef: ReferenceSchema.nullable().optional(),
     modelDependencies: z.array(PortableModelRequirementSchema).optional(),
+    modelDefinitions: z.array(ModelSnapshotSchema).optional(),
+    providerDependencies: z.array(ProviderSnapshotSchema).optional(),
     acpDependencies: z.array(AcpProviderRequirementSchema).optional(),
     builtinToolDependencies: z.array(BuiltinToolRequirementSchema).optional(),
     skillRefs: z.array(ReferenceSchema).default([]),
@@ -135,48 +143,7 @@ export const PortableAgencyConfigSchema = z
   })
   .strict();
 
-export const GuideAudienceSchema = z.enum(['all-project-agents', 'selected-agents']);
-export const PortableGuideLoadingSchema = z.enum(['always', 'on-match', 'on-demand']);
-export const PortableGuideMetadataSchema = z
-  .object({
-    id: PortableIdSchema,
-    name: z.string().trim().min(1).max(200),
-    description: z.string().max(20_000).default(''),
-    'lilka-schema': z.literal(1),
-    loading: PortableGuideLoadingSchema,
-    audience: GuideAudienceSchema,
-    'agent-ids': z.array(PortableIdSchema).default([]),
-    'always-load-for-agent-ids': z.array(PortableIdSchema).default([]),
-    'intent-matchers': z.array(z.string().trim().min(1).max(120)).default([]),
-    'path-matchers': z.array(z.string().trim().min(1).max(500)).default([]),
-    'tool-matchers': z.array(z.string().trim().min(1).max(200)).default([]),
-    enabled: z.boolean().default(true),
-  })
-  .passthrough()
-  .superRefine((value, context) => {
-    if (value.audience === 'all-project-agents' && (value['agent-ids'].length || value['always-load-for-agent-ids'].length)) {
-      context.addIssue({
-        code: 'custom',
-        message: 'All-project Guides cannot contain selected agent IDs',
-      });
-    }
-    if (value.loading === 'on-match' && ![...value['intent-matchers'], ...value['path-matchers'], ...value['tool-matchers']].length) {
-      context.addIssue({
-        code: 'custom',
-        message: 'On-match Guides require at least one matcher',
-      });
-    }
-    const selected = new Set(value['agent-ids']);
-    if (value['always-load-for-agent-ids'].some((id) => !selected.has(id))) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Always-load agent IDs must belong to the selected audience',
-      });
-    }
-  });
-
 export type PortableAgentMetadata = z.infer<typeof PortableAgentMetadataSchema>;
 export type PortableAgentConfig = z.infer<typeof PortableAgentConfigSchema>;
 export type PortableAgencyMetadata = z.infer<typeof PortableAgencyMetadataSchema>;
 export type PortableAgencyConfig = z.infer<typeof PortableAgencyConfigSchema>;
-export type PortableGuideMetadata = z.infer<typeof PortableGuideMetadataSchema>;

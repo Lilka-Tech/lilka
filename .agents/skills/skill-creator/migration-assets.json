@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "encoding": "base64",
+  "assets": [
+    {
+      "originalPath": "assets/skill-creator.png",
+      "sha256": "a4024b0306ddb05847e1012879d37aaf1e658205199da596f5145ed7a88d9162",
+      "bytes": 1563,
+      "durablePath": "/Users/caleul/.lilka/imported-resources/assets/cd855aaf-3a46-4c52-b861-45c806f811e7/3b37dcf1-43db-4247-992a-ba533186611e/assets/skill-creator.png",
+      "encodedSkillFile": "migration-assets/assets/skill-creator.png.base64"
+    }
+  ],
+  "restore": "Binary bytes are durable in the encoded SkillFiles and in durablePath; canonical directories are regenerated at bootstrap. No restore script is auto-run."
+}

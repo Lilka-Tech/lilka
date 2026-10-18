@@ -11,6 +11,7 @@ import {
   ProviderResponseSchema,
   QueryProviderByIdSchema,
   SyncAllModelsResultSchema,
+  type TestProviderInput,
   TestProviderResponseSchema,
   TestProviderSchema,
   toProviderListResponse,
@@ -108,6 +109,7 @@ export class ProviderRouter {
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
+      if (err instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: err.message, cause: err });
       if (err instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: err.message, cause: err });
       if (err instanceof ForbiddenException) throw new TRPCError({ code: 'FORBIDDEN', message: err.message, cause: err });
       throw err;
@@ -136,10 +138,11 @@ export class ProviderRouter {
     input: TestProviderSchema,
     output: TestProviderResponseSchema,
   })
-  async testProvider(@Input() id: string) {
-    this.logger.debug(`input=${JSON.stringify({ id })}`);
+  async testProvider(@Input() input: TestProviderInput) {
+    const { id, credentialId } = typeof input === 'string' ? { id: input, credentialId: undefined } : input;
+    this.logger.debug(`input=${JSON.stringify({ id, credentialId })}`);
     try {
-      const result = await this.testProviderUseCase.execute(id);
+      const result = await this.testProviderUseCase.execute(id, credentialId);
       this.logger.debug(`completed ok=${result.ok}`);
       return result;
     } catch (err) {

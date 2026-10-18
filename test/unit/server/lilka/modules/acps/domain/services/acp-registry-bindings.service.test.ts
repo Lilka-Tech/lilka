@@ -42,7 +42,7 @@ it('reports a removed explicit target instead of silently choosing a different b
   await service.set('cursor', null);
   expect((await service.resolve('cursor'))?.id).toBe(cursorId);
 });
-it('resolves two project agents without mutating identity, prompt, permissions or persisted sequence', async () => {
+it('preserves explicitly selected project connections despite a different profile preference', async () => {
   await service.set('cursor', codexId);
   const cursor = await db.getRepository(AcpProviderEntity).findOneByOrFail({ id: cursorId });
   for (const projectId of ['one', 'two']) {
@@ -56,17 +56,17 @@ it('resolves two project agents without mutating identity, prompt, permissions o
       resolvedExecutionSequence: [{ type: 'acp', id: cursorId, entity: cursor }],
     } as unknown as AgentEntity;
     const resolved = await service.resolveAgent(original);
-    expect(resolved.resolvedExecutionSequence?.[0].id).toBe(codexId);
+    expect(resolved.resolvedExecutionSequence?.[0].id).toBe(cursorId);
     expect(resolved.id).toBe(original.id);
     expect(resolved.systemPrompt).toBe(original.systemPrompt);
     expect(resolved.toolCallPermissions).toBe(original.toolCallPermissions);
-    expect(resolved.acpOptions).toBeNull();
+    expect(resolved.acpOptions).toEqual({ cursorOnly: true });
     expect(original.resolvedExecutionSequence?.[0].id).toBe(cursorId);
     expect(original.acpOptions).toEqual({ cursorOnly: true });
   }
 });
 
-it('captures the account mapping once while resolving multiple backends', async () => {
+it('does not switch concrete connections after account preferences change', async () => {
   await service.set('cursor', codexId);
   const source = await db.getRepository(AcpProviderEntity).findOneByOrFail({ id: cursorId });
   const sourceAgent = {
@@ -86,7 +86,7 @@ it('captures the account mapping once while resolving multiple backends', async 
     return captured;
   };
   const resolved = await service.resolveAgent(sourceAgent);
-  expect(resolved.resolvedExecutionSequence?.map((entry) => entry.id)).toEqual([codexId, codexId]);
+  expect(resolved.resolvedExecutionSequence?.map((entry) => entry.id)).toEqual([cursorId, cursorId]);
 });
 
 it('keeps the captured choice stable after account switching', async () => {
@@ -97,4 +97,15 @@ it('keeps the captured choice stable after account switching', async () => {
   expect((await captured.resolve('cursor'))?.id).toBe(codexId);
   account = 'account-one';
   expect((await service.resolve('cursor'))?.id).toBe(codexId);
+});
+
+
+it('keeps an ACP inside a custom model on its selected connection', async () => {
+  await service.set('cursor', codexId);
+  const selected = await db.getRepository(AcpProviderEntity).findOneByOrFail({ id: cursorId });
+  const resolved = await service.resolveAgent({
+    executionSequence: [{ type: 'model', id: '00000000-0000-4000-8000-000000000099' }],
+    resolvedExecutionSequence: [{ type: 'acp', id: cursorId, entity: selected }],
+  } as any);
+  expect(resolved.resolvedExecutionSequence?.[0].id).toBe(cursorId);
 });

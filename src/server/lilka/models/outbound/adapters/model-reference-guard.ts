@@ -1,4 +1,4 @@
-import { EntityManager, In } from 'typeorm';
+import { type EntityManager, In } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
@@ -22,22 +22,32 @@ export async function referencedModelIds(manager: EntityManager, ids: string[], 
       }
     }
   }
+  const customModels = await manager.getRepository(ModelEntity).find({ select: { id: true, executionSequence: true } });
+  for (const model of customModels) {
+    for (const entry of model.executionSequence ?? []) if (entry.type === 'model' && candidates.has(entry.id)) referenced.add(entry.id);
+  }
   if (manager.connection.hasMetadata(AgentEntity)) {
-    const agents = await manager.getRepository(AgentEntity).find({ select: { id: true, executionSequence: true, fallbackModelIds: true } });
+    const agents = await manager.getRepository(AgentEntity).find({
+      select: { id: true, executionSequence: true, fallbackModelIds: true },
+    });
     for (const agent of agents) {
       for (const entry of agent.executionSequence ?? []) if (entry.type === 'model' && candidates.has(entry.id)) referenced.add(entry.id);
       for (const id of agent.fallbackModelIds ?? []) if (candidates.has(id)) referenced.add(id);
     }
   }
   if (manager.connection.hasMetadata(ProjectSyncMappingEntity)) {
-    const mappings = await manager
-      .getRepository(ProjectSyncMappingEntity)
-      .find({ where: { entityType: 'model', localId: In(ids) }, select: { localId: true } });
+    const mappings = await manager.getRepository(ProjectSyncMappingEntity).find({
+      where: { entityType: 'model', localId: In(ids) },
+      select: { localId: true },
+    });
     for (const mapping of mappings) if (mapping.localId) referenced.add(mapping.localId);
   }
   if (manager.connection.hasMetadata(ExecutionModelCallEntity)) {
     const calls = await manager.getRepository(ExecutionModelCallEntity).find({
-      where: { modelId: In(ids), ...(includeHistory ? {} : { status: In(['prepared', 'sent', 'streaming']) }) },
+      where: {
+        modelId: In(ids),
+        ...(includeHistory ? {} : { status: In(['prepared', 'sent', 'streaming']) }),
+      },
       select: { modelId: true },
     });
     for (const call of calls) if (call.modelId) referenced.add(call.modelId);

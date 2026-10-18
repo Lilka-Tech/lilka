@@ -56,7 +56,6 @@ import { resolveEffectiveContextWindow } from '../../domain/services/context-win
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { GenerationMetrics } from '../../domain/services/generation-metrics';
 import {
-  guideInstructionBlocks,
   type InstructionBlock,
   knowledgeInstructionBlock,
   lilkaExecutionInstructionBlock,
@@ -257,7 +256,6 @@ export class AiAdapter implements AiContract {
               params.userSettings,
               params.memoryContext,
               params.sessionContext,
-              params.guideContext,
               params.abortSignal,
               executionContext,
             ),
@@ -314,7 +312,6 @@ export class AiAdapter implements AiContract {
         hasProjectMemory: Boolean(params.memoryContext?.projectMemory),
       }),
       ...baseInstructionBlocks,
-      ...guideInstructionBlocks(params.guideContext),
       ...(taskMissionBlock ? [taskMissionBlock] : []),
       ...(knowledgeBlock ? [knowledgeBlock] : []),
       {
@@ -385,7 +382,6 @@ export class AiAdapter implements AiContract {
                 advisorBindings,
                 params.memoryContext,
                 params.sessionContext,
-                params.guideContext,
               );
               let next = await stream.next();
               while (!next.done) {
@@ -500,24 +496,6 @@ export class AiAdapter implements AiContract {
                       customToolResolutions: [...customToolResolutions.values()],
                     }
                   : {}),
-                ...(params.guideContext
-                  ? {
-                      guides: {
-                        available: [...params.guideContext.injected, ...params.guideContext.discoverable].map((guide) => ({
-                          id: guide.id,
-                          name: guide.name,
-                          type: guide.kind,
-                          loading: guide.loading,
-                          version: guide.version,
-                          hash: guide.hash,
-                          selected: params.guideContext?.injected.some((item) => item.id === guide.id) ?? false,
-                          reasons: guide.reasons,
-                          estimatedTokens: 'content' in guide && typeof guide.content === 'string' ? Math.ceil(guide.content.length / 4) : 0,
-                        })),
-                        failures: params.guideContext.failures,
-                      },
-                    }
-                  : {}),
                 effectivePermissions: {
                   toolUseMode: agent.toolUseMode,
                   skillUseMode: agent.skillUseMode,
@@ -557,7 +535,6 @@ export class AiAdapter implements AiContract {
           advisorBindings,
           params.memoryContext,
           params.sessionContext,
-          params.guideContext,
           sdkSubagentTools,
           child?.delegation === 'caller',
           authoredArguments,
@@ -633,7 +610,6 @@ export class AiAdapter implements AiContract {
     >,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     sdkSubagentTools = new Set<string>(),
     callerOwnsDelegation = false,
     authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>(),
@@ -699,7 +675,6 @@ export class AiAdapter implements AiContract {
           advisorBindings,
           memoryContext,
           sessionContext,
-          guideContext,
         );
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
         continue;
@@ -829,7 +804,6 @@ export class AiAdapter implements AiContract {
     >,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
   ): AsyncGenerator<MessageStreamChunk, SubagentGenerationResult, unknown> {
     const subagentMessageDispatcher =
       this.moduleRef?.get(SubagentMessageDispatcherContract, {
@@ -846,7 +820,6 @@ export class AiAdapter implements AiContract {
       advisorBindings,
       memoryContext,
       sessionContext,
-      guideContext,
     });
   }
 
@@ -1024,7 +997,6 @@ export class AiAdapter implements AiContract {
     userSettings: UserSettingsEntity,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): SubagentDiscoveryContext {
@@ -1123,7 +1095,6 @@ export class AiAdapter implements AiContract {
                 userSettings,
                 memoryContext,
                 sessionContext,
-                guideContext,
                 abortSignal,
                 executionContext,
               })
@@ -1137,7 +1108,6 @@ export class AiAdapter implements AiContract {
                 userSettings,
                 memoryContext,
                 sessionContext,
-                guideContext,
                 abortSignal,
                 executionContext,
               });
@@ -1430,8 +1400,9 @@ export class AiAdapter implements AiContract {
   private resolveModelSequence(primaryModel: ModelEntity, fallbackModels: ModelEntity[]): ModelEntity[] {
     const seen = new Set<string>();
     return [primaryModel, ...fallbackModels].filter((model) => {
-      if (seen.has(model.id)) return false;
-      seen.add(model.id);
+      const identity = `${model.id}:${model.credentialId ?? "primary"}`;
+      if (seen.has(identity)) return false;
+      seen.add(identity);
       return true;
     });
   }

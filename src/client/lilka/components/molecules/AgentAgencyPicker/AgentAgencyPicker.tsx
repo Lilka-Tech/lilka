@@ -180,7 +180,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
               style={{
                 ...floatingStyle,
                 visibility: floatingStyle ? 'visible' : 'hidden',
-                background: 'var(--lk-panel)',
+                background: 'var(--lk-panel-solid)',
                 border: '1px solid var(--lk-border)',
                 borderRadius: 10,
                 boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',

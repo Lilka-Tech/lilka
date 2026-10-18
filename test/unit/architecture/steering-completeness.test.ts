@@ -2,11 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 
 const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
-const runtimeDocs = [
-  'docs/desktop-server/agent-orchestration/cognitive-runtime.md',
-  'docs/desktop-server/knowledge/guides.md',
-  'docs/desktop-server/platform/secrets.md',
-];
+const runtimeDocs = ['docs/desktop-server/agent-orchestration/cognitive-runtime.md', 'docs/desktop-server/platform/secrets.md'];
 
 // The old docs/product|structure|tech trees were local, ignored artifacts, so
 // every completeness check was permanently skipped. Validate only shipped
@@ -30,7 +26,12 @@ describe('Architecture: shipped runtime documentation', () => {
   it('documents supported execution engines and a runnable offline smoke', () => {
     const content = readFileSync(runtimeDocs[0], 'utf8');
     for (const engine of ['System 1', 'System 2', 'ACP']) expect(content).toContain(engine);
-    expect(existsSync('test/e2e/lilka/cognitive-runtime/smoke.ts')).toBe(true);
+    const command = scripts['test:cognitive-runtime:smoke'];
+    expect(typeof command).toBe('string');
+    expect(command).toContain('bun run test:bounded -- bun test ');
+    const targets = [...command.matchAll(/(test\/[^\s]+\.test\.ts)/g)].map((match) => match[1]);
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets) expect(existsSync(target)).toBe(true);
     expect(content).toContain('bun run test:cognitive-runtime:smoke');
   });
 });

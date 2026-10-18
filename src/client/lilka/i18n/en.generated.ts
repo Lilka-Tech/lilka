@@ -3969,9 +3969,6 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'harness.implementation.ui.26': 'Agency history is not available in this editor yet. Check tasks and logs to follow executions.',
   'harness.implementation.ui.27': 'Theme editor',
   'harness.implementation.ui.28': 'Work context panel',
-  'harness.implementation.ui.29': 'Content supplied to agents',
-  'harness.implementation.ui.30': 'Protected guide content',
-  'harness.implementation.ui.31': 'Could not read this guide’s source file.',
   'harness.implementation.ui.32': 'Fit workflow',
   'harness.implementation.ui.33':
     'Execution uses this agent’s configured engine sequence. Without an explicit model, the server resolves available resources according to the backend and project policies. Review Identity to inspect the configuration; an empty model does not mean the agent has no execution capability.',

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "source": "/Users/caleul/.cursor/skills-cursor/create-hook",
+  "sourceKey": "/Users/caleul/.cursor/skills-cursor/create-hook",
+  "targetProject": "Lilka",
+  "targetProjectId": "cd855aaf-3a46-4c52-b861-45c806f811e7",
+  "originalName": "create-hook",
+  "grantAutomatically": true,
+  "sourceFiles": {
+    "SKILL.md": "28bfa0c6cd13fa0167c72512fca0da2c6fc24b6eea67c5307bf1ef2bedca61a6"
+  },
+  "filesystemOnlyAssets": [],
+  "largeTextAssets": [],
+  "dependencies": [
+    {
+      "original": "Cursor tools/runtime",
+      "status": "requires-verification"
+    },
+    {
+      "original": "Node/Bun runtime",
+      "status": "requires-verification"
+    },
+    {
+      "original": "Python",
+      "status": "requires-verification"
+    },
+    {
+      "original": "Cursor hook API",
+      "mappedLilkaTool": "manage_user_hooks (user hooks) / create_hook (workspace hooks)",
+      "evidence": "src/server/lilka/tools/outbound/tools/lilka/user-hook.tools.ts;src/server/lilka/tools/outbound/tools/lilka/hook.tools.ts",
+      "status": "semantic-adaptation-required"
+    }
+  ],
+  "notes": ""
+}

@@ -21,7 +21,7 @@ function agent(overrides: Partial<AgentEntity> = {}): AgentEntity {
 describe('COMP-05/06/16 explicit auxiliary boundaries', () => {
   test('defaults share no automatic retrieval or tools; purpose and limits remain inspectable', () => {
     const policy = resolveAdvisorPolicy();
-    expect(policy.context).toEqual({ maxChars: 12000, includeMemory: false, includeKnowledge: false, includeGuides: false });
+    expect(policy.context).toEqual({ maxChars: 12000, includeMemory: false, includeKnowledge: false });
     expect(policy.permissions.toolNames).toEqual([]);
     expect(policy.control).toBe('consult');
     expect(policy.limits).toEqual({ maxCalls: 1, maxDepth: 3, timeoutMs: 60000, maxOutputTokens: 2048 });

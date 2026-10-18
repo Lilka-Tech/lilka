@@ -21,6 +21,7 @@ export type ModelMetadataStatus = 'enriched' | 'partial' | 'pending';
  */
 const PROVIDER_LABELS: Record<string, string> = {
   'lilka-free': 'Lilka Free',
+  'custom-models': 'Modelos personalizados',
   cerebras: 'Cerebras',
   sambanova: 'SambaNova',
   groq: 'Groq',

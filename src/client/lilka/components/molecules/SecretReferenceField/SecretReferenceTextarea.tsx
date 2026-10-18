@@ -33,7 +33,7 @@ const listStyle: CSSProperties = {
   overflowY: 'auto',
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   boxShadow: '0 8px 24px color-mix(in oklab, var(--lk-fg) 12%, transparent)',
   minWidth: 200,
   fontFamily: 'var(--lk-ff-mono, monospace)',

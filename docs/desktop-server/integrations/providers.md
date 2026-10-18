@@ -44,3 +44,14 @@ Configura **provedores de LLM** — API keys, base URLs, OAuth linkage e teste d
 - `src/server/lilka/providers/providers.module.ts`
 - `src/server/lilka/providers/inbound/routers/provider.router.ts`
 - `src/server/lilka/providers/domain/entities/provider.entity.ts`
+
+## Chaves nomeadas
+
+Cada provedor mantém a chave principal e pode ter várias chaves adicionais com identificadores e nomes próprios. As respostas da API retornam apenas `id`, `name` e `configured`; nunca retornam os valores das chaves adicionais. Ao editar uma chave existente, omitir seu valor preserva o segredo armazenado.
+
+A seleção de modelo direto no Workshop e cada etapa de modelo personalizado podem informar `credentialId`. Uma chave explícita inexistente ou sem configuração produz erro; a execução não escolhe outra identidade. A chave principal continua sendo usada quando não há `credentialId`.
+
+A tela de provedores permite selecionar uma chave e usar **Testar e sincronizar**. A conexão e a descoberta de modelos usam somente essa chave. Não é possível remover uma chave referenciada por agentes ou modelos personalizados.
+
+
+A exportação inclui somente os identificadores portáveis e nomes das chaves. Ao importar em outro projeto ou perfil, os valores começam vazios, sem aproveitar outra chave pelo nome do provedor. É possível preencher uma chave por vez; as demais permanecem vazias. A listagem e edição dos agentes continuam disponíveis, mas uma etapa sem autenticação configurada não inicia uma chamada ao provedor. Reimportar a mesma origem mantém os valores locais. Uma mudança de nome ou endpoint do provedor cria uma configuração separada sem transferir os segredos anteriores.

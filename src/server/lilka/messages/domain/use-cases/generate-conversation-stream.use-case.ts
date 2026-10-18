@@ -11,8 +11,6 @@ import { ExecutionTraceService } from '@/server/lilka/execution-traces/applicati
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
-import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -62,7 +60,6 @@ import { FallbackContinuationService, type FallbackContinuationState } from '../
 import { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
 import { isHookConfigurationError } from '../services/hook-configuration-error';
 import {
-  guideInstructionBlocks,
   type InstructionBlock,
   knowledgeInstructionBlock,
   memoryInstructionBlocks,
@@ -111,7 +108,6 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
     @Optional() private readonly contextHooks?: ConversationContextHookContract,
     @Optional() private readonly stableLifecycle?: StableAgentLifecycle,
-    @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() private readonly contextHookPlanSlot?: never,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly removedContextSelectionSlot?: never,
@@ -338,7 +334,6 @@ export class GenerateConversationStreamUseCase {
     let conversationContext: string | undefined;
     let turnHookContext: string | null = null;
     let sessionContext: string | null = null;
-    let guideContext: ResolvedGuideContext | undefined;
     const capturedContextPlan =
       projectId && conversation.kind !== ConversationKind.AGENCY
         ? await this.contextHooks?.capture({
@@ -352,30 +347,10 @@ export class GenerateConversationStreamUseCase {
           })
         : undefined;
     const activeProjectId = conversation.projectId ?? input.projectId ?? null;
-    if (activeProjectId && this.guideResolver) {
-      const guideCapabilities = await this.capabilityResolver.resolve(input.agentId, activeProjectId as UUID);
-      guideContext = await this.guideResolver.resolve({
-        projectId: activeProjectId,
-        skipProjectInstructions: true,
-        agentId: input.agentId,
-        prompt: input.userPrompt,
-        paths: [
-          effectiveContext?.currentPath,
-          effectiveContext?.worktree?.repoPath,
-          effectiveContext?.worktree?.worktreePath,
-          ...(input.attachments ?? []).map((attachment) => attachment.path),
-          ...(input.uploadedAttachmentParts ?? []).flatMap((part) =>
-            part.type === 'file' ? [part.path, part.name].filter((value): value is string => Boolean(value)) : [],
-          ),
-        ].filter((value): value is string => Boolean(value)),
-        tools: guideCapabilities.toolPermissions.flatMap((permission) => (permission.tool?.name ? [permission.tool.name] : [])),
-      });
-    }
     sessionContext = selectConversationSessionContext({
       inherited: conversation.parentConversationId ? conversation.sessionContext : null,
       persisted: conversation.sessionContext,
       hookInstructions: capturedContextPlan?.instructions,
-      guideInstructionsLoaded: guideContext?.injected.some((guide) => guide.kind === 'project-instructions') ?? false,
     });
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
     if (conversationTrace && input.lifecycleTrigger === 'child' && input.hookActionPath?.length) {
@@ -552,7 +527,6 @@ export class GenerateConversationStreamUseCase {
                   renderMemoryContextBundle(memoryContext),
                   sessionContext ?? '',
                   linkedKnowledgeContext ?? '',
-                  ...guideInstructionBlocks(guideContext).map((block) => block.content),
                 ],
                 projectId: conversation.projectId ?? input.projectId,
                 traceId: conversationTrace?.id,
@@ -595,7 +569,6 @@ export class GenerateConversationStreamUseCase {
                 knowledgeContext: linkedKnowledgeContext,
                 conversationContext: conversationContextWithHandoff,
                 sessionContext: sessionContext ?? undefined,
-                guideContext,
                 contextWindowCapTokens: input.compressionSourceAgentId ? null : userSettings.contextWindowCapTokens,
                 conversationId,
                 acpCommand: entry.entity.command,
@@ -629,7 +602,6 @@ export class GenerateConversationStreamUseCase {
                   renderMemoryContextBundle(memoryContext),
                   sessionContext ?? '',
                   linkedKnowledgeContext ?? '',
-                  ...guideInstructionBlocks(guideContext).map((block) => block.content),
                 ],
                 projectId: conversation.projectId ?? input.projectId,
                 traceId: conversationTrace?.id,
@@ -667,7 +639,6 @@ export class GenerateConversationStreamUseCase {
                 knowledgeContext: linkedKnowledgeContext,
                 conversationContext: conversationContextWithHandoff,
                 sessionContext: sessionContext ?? undefined,
-                guideContext,
                 projectId: conversation.projectId ?? input.projectId,
                 abortSignal: attemptSignal,
                 modelCallId: journalState.call?.id,
@@ -1226,9 +1197,7 @@ export function selectConversationSessionContext(input: {
   inherited?: string | null;
   persisted?: string | null;
   hookInstructions?: string | null;
-  guideInstructionsLoaded: boolean;
 }): string | null {
   if (input.inherited) return input.inherited.trim() || null;
-  if (input.guideInstructionsLoaded) return null;
   return input.hookInstructions ?? null;
 }

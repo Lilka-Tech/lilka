@@ -12,4 +12,4 @@ ACP recebe capabilities Lilka pelo transporte de Action Surface. Capacidades que
 
 Configuração: Agent Runtime → Action Surface. Inspeção: atividades de execução → Action Surface. Providers, limites e permissões efetivas são visíveis ao usuário; eventos e resultados permanecem persistidos no fluxo normal de execução.
 
-Validação offline dos engines suportados: `bun run test:cognitive-runtime:smoke`. O smoke executa cenários locais de System 1, SDK do System 2 e transporte ACP/MCP com processo sintético, sem chamada paga de provedor e sem serviço corporativo.
+Validação offline focada: `bun run test:cognitive-runtime:smoke`. A suíte verifica a sequência configurada de engines locais e ACP, o streaming do SDK do System 2 com modelo sintético e a ponte HTTP de ferramentas ACP com operações simuladas. Os testes de sequência cobrem a configuração usada pelo System 1. Não há chamada paga de provedor nem serviço corporativo; a suíte não valida um processo ACP externo nem o ciclo completo de execução.

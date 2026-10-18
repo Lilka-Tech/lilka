@@ -24,6 +24,7 @@ mock.module('@/client/lilka/service', () => ({
               interactionKind: 'choice',
             },
             { id: 'text-model', name: 'Text model', interactionKind: 'generative' },
+            { id: 'custom-model', name: 'My fallback route', interactionKind: 'generative', provider: { name: 'custom-models' } },
             {
               id: 'jev-opencode',
               interactionKind: 'generative',
@@ -34,6 +35,23 @@ mock.module('@/client/lilka/service', () => ({
         }),
       },
     },
+    providerRouter: {
+      queryProviders: {
+        useQuery: () => ({
+          data: [
+            {
+              id: 'opencode-provider',
+              name: 'opencode',
+              credentials: [
+                { id: 'key-y', name: 'Work', configured: true },
+                { id: 'key-z', name: 'Personal', configured: true },
+              ],
+            },
+          ],
+        }),
+      },
+    },
+    freeSetupRouter: { describeFreeSetup: { useQuery: () => ({ data: null }) } },
     acpRouter: {
       queryAcpProviders: {
         useQuery: () => ({
@@ -61,7 +79,7 @@ mock.module('@/client/lilka/service', () => ({
 }));
 mock.module('@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix', () => ({ AgentRuntimeMatrix: () => null }));
 
-async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<void>, model = true) {
+async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<void>, model = true, legacy = false) {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -88,7 +106,14 @@ async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<vo
             {
               id: 'agent-1',
               model: model ? { id: 'choice-model' } : null,
-              executionSequence: model ? [{ type: 'model', id: 'choice-model' }] : [],
+              executionSequence: legacy
+                ? [
+                    { type: 'model', id: 'jev-opencode', credentialId: 'key-y' },
+                    { type: 'model', id: 'text-model' },
+                  ]
+                : model
+                  ? [{ type: 'model', id: 'choice-model' }]
+                  : [],
             } as never
           }
           projectId="project-1"
@@ -130,86 +155,63 @@ async function pickModel(root: HTMLDivElement, modelName: string) {
   await act(async () => option.click());
 }
 
-it('offers System 1 and System 2; ACP is a System 2 backend', async () =>
-  mount(async (root, browser) => {
-    const cognitive = root.querySelector<HTMLSelectElement>(`[aria-label="${uiText('agentRuntime.selector.executionType')}"]`)!;
-    expect([...cognitive.querySelectorAll('option')].map((option) => option.value)).toEqual(['system1', 'system2']);
-    await select(root, browser, uiText('agentRuntime.selector.executionType'), 'system2');
-    const system2Backend = root.querySelector<HTMLSelectElement>(`[aria-label="${uiText('agentRuntime.selector.system2Backend')}"]`)!;
-    expect([...system2Backend.querySelectorAll('option')].map((option) => option.value)).toEqual(['model', 'acp']);
-  }, false));
-
-it('lists only choice models in System 1 and persists only the model backend', async () =>
-  mount(async (root, browser) => {
-    // A generative-primary (empty) agent starts on System 2; switch to System 1 to see choice models.
-    await select(root, browser, uiText('agentRuntime.selector.executionType'), 'system1');
-    await expandModelPicker(root);
-    const list = root.querySelector<HTMLUListElement>(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)!;
-    const names = [...list.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
-    expect(names).toContain('Laya typed');
-    expect(names).not.toContain('Text model');
-    expect(names).not.toContain('jev-1.13-free');
-    await pickModel(root, 'Laya typed');
-    expect(writes.at(-1)).toMatchObject({
-      executionSequence: [{ type: 'model', id: 'choice-model' }],
-    });
-  }, false));
-
-it('lists only generative models in System 2', async () =>
+it('offers model and ACP backends without fallback controls', async () =>
   mount(async (root) => {
-    await expandModelPicker(root);
-    const list = root.querySelector<HTMLUListElement>(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)!;
-    const names = [...list.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
+    const backend = root.querySelector<HTMLSelectElement>(`[aria-label="${uiText('agentRuntime.selector.executionType')}"]`)!;
+    expect([...backend.options].map((option) => option.value)).toEqual(['model', 'acp']);
+    expect(root.querySelector('.lk-model-picker__fallbacks')).toBeNull();
+    expect(writes).toEqual([]);
+  }, false));
+
+it('replaces the selected model instead of appending fallbacks', async () =>
+  mount(async (root) => {
+    await pickModel(root, 'Text model');
+    await pickModel(root, 'jev-1.13-free');
+    expect(writes.at(-1)).toEqual({ id: 'agent-1', executionSequence: [{ type: 'model', id: 'jev-opencode' }] });
+  }, false));
+
+it('persists the explicitly selected provider key', async () =>
+  mount(async (root, browser) => {
+    await pickModel(root, 'jev-1.13-free');
+    await select(root, browser, uiText('agentRuntime.singleModel.credential'), 'key-z');
+    expect(writes.at(-1)).toEqual({ id: 'agent-1', executionSequence: [{ type: 'model', id: 'jev-opencode', credentialId: 'key-z' }] });
+  }, false));
+
+it('preserves a legacy fallback sequence until explicit model or ACP selection', async () =>
+  mount(
+    async (root, browser) => {
+      expect(writes).toEqual([]);
+      expect(root.textContent).toContain(uiText('agentRuntime.singleModel.legacySequence'));
+      await select(root, browser, uiText('agentRuntime.selector.executionType'), 'acp');
+      expect(writes).toEqual([]);
+      await select(root, browser, uiText('agentRuntime.selector.acpLabel'), 'acp-provider');
+      expect(writes.at(-1)).toEqual({ id: 'agent-1', executionSequence: [{ type: 'acp', id: 'acp-provider' }] });
+      expect(root.textContent).not.toContain(uiText('agentRuntime.singleModel.legacySequence'));
+    },
+    true,
+    true,
+  ));
+
+it('does not offer choice models as generative executors', async () =>
+  mount(async (root) => {
+    const names = [...root.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
     expect(names).toContain('Text model');
-    expect(names).toContain('jev-1.13-free');
     expect(names).not.toContain('Laya typed');
   }, false));
 
-it('cannot add a fallback of a different type than the primary', async () =>
+it('selects a custom model as one execution entry', async () =>
   mount(async (root) => {
-    await expandModelPicker(root);
-    const list = root.querySelector<HTMLUListElement>(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)!;
-    const names = [...list.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
-    expect(names).not.toContain('Text model');
-    expect(names).not.toContain('jev-1.13-free');
-  }));
-
-it('permits switching a model Agent to ACP', async () =>
-  mount(async (root, browser) => {
-    await select(root, browser, uiText('agentRuntime.selector.executionType'), 'system2');
-    await select(root, browser, uiText('agentRuntime.selector.system2Backend'), 'acp');
-    await select(root, browser, uiText('agentRuntime.selector.acpLabel'), 'acp-provider');
-    expect(writes.at(-1)).toMatchObject({
-      executionSequence: [{ type: 'acp', id: 'acp-provider' }],
-    });
-    expect(root.textContent).toContain(uiText('agentRuntime.selector.acpFallbackLabel'));
-  }));
-
-it('lets the user add a primary model and an ordered fallback of the same type', async () =>
-  mount(async (root) => {
-    // Empty agent defaults to System 2; both generative models can form primary + fallback.
-    await pickModel(root, 'Text model');
-    expect(writes.at(-1)).toMatchObject({
-      executionSequence: [{ type: 'model', id: 'text-model' }],
-    });
-    await pickModel(root, 'jev-1.13-free');
-    expect(writes.at(-1)).toMatchObject({
-      executionSequence: [
-        { type: 'model', id: 'text-model' },
-        { type: 'model', id: 'jev-opencode' },
-      ],
-      fallbackModelIds: ['jev-opencode'],
-    });
+    await pickModel(root, 'My fallback route');
+    expect(writes.at(-1)).toEqual({ id: 'agent-1', executionSequence: [{ type: 'model', id: 'custom-model' }] });
+    expect(root.querySelector('#agent-runtime-credential')).toBeNull();
   }, false));
 
-it('describes the selected model backend without claiming typed decisions', async () =>
-  mount(async (root) => {
-    await pickModel(root, 'jev-1.13-free');
-    expect(root.textContent).toContain('jev-1.13-free');
-    expect(root.textContent).not.toContain('interface tipada de decisão');
-  }, false));
-
-it('does not render the effective-configuration status text', async () =>
-  mount(async (root) => {
-    expect(root.textContent).not.toContain('Configuração efetiva carregada');
-  }));
+it('selects the primary provider key without carrying the previous key', async () =>
+  mount(
+    async (root, browser) => {
+      await select(root, browser, uiText('agentRuntime.singleModel.credential'), '');
+      expect(writes.at(-1)).toEqual({ id: 'agent-1', executionSequence: [{ type: 'model', id: 'jev-opencode' }] });
+    },
+    true,
+    true,
+  ));

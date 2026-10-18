@@ -212,7 +212,7 @@ select:not([data-unstyled]):disabled {
   }
 
   .lk-select::picker(select) {
-    background: var(--lk-panel);
+    background: var(--lk-panel-solid);
     color: var(--lk-fg);
     border: 1px solid var(--lk-border);
     border-radius: 8px;

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "source": "/Users/caleul/Documents/Lilka/Skills/visualize",
+  "sourceKey": "/Users/caleul/Documents/Lilka/Skills/visualize",
+  "targetProject": "Lilka",
+  "targetProjectId": "cd855aaf-3a46-4c52-b861-45c806f811e7",
+  "originalName": "visualize",
+  "grantAutomatically": true,
+  "sourceFiles": {
+    "SKILL.md": "6dbdd56fc7943bdf9fb80bf1a62de45a37383222aafe5233eefcd64149d01038",
+    "references/art.md": "5f723db2fc8ed740785f4198092435306b221ec6458c9c58b50eba6df8f1a88d",
+    "references/catalog.md": "adc6bdc3cbf92a59f7f0417c31b0db3bfe6f502246b75efd5aaf0d4064f7e1a8",
+    "references/charts.md": "317632b724a4b8b5777cde7db8373fb265485dc0cbd783e1b70bf0b276aeee8b",
+    "references/components.md": "564f5733b756a4567ef6a75ed778ac4931fbd09b91220c30acc2b130a0508ec2",
+    "references/diagrams.md": "78c66ae0b6359b132839a0680d007e5516086f7f121604079449bd338d2ff7ef",
+    "references/foundations.md": "3f1b24c540c3bf2f99b1f56e11861920d2aea344df71e9ce67b91bfffcad7940",
+    "references/mockups.md": "0e063501dc4d14ed66e109cfe22a8273b33eb140bd83cc6c908b5bee4dac2788"
+  },
+  "filesystemOnlyAssets": [],
+  "largeTextAssets": [],
+  "dependencies": [
+    {
+      "original": "Cursor tools/runtime",
+      "status": "requires-verification"
+    },
+    {
+      "original": "Codex app tools/runtime",
+      "status": "requires-verification"
+    },
+    {
+      "original": "Node/Bun runtime",
+      "status": "requires-verification"
+    }
+  ],
+  "notes": ""
+}

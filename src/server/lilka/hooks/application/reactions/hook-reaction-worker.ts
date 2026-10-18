@@ -1,12 +1,17 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { IdleSkillReviewService } from '../../domain/services/idle-skill-review.service';
 import { HookReactionDispatcher } from './hook-reaction-dispatcher';
 @Injectable()
 export class HookReactionWorker implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(HookReactionWorker.name);
   private timer?: ReturnType<typeof setTimeout>;
   private maintenance?: Promise<unknown>;
+  private idleMaintenance?: Promise<void>;
   private stopped = false;
-  constructor(private readonly dispatcher: HookReactionDispatcher) {}
+  constructor(
+    private readonly dispatcher: HookReactionDispatcher,
+    private readonly idleReviews?: IdleSkillReviewService,
+  ) {}
   handle(dispatchId: string) {
     return this.stopped ? Promise.resolve(false) : this.dispatcher.work(dispatchId);
   }
@@ -29,6 +34,17 @@ export class HookReactionWorker implements OnModuleInit, OnModuleDestroy {
       // Only pending/retry are swept. Never reset a live running claim.
       this.maintenance = this.dispatcher
         .maintain(100)
+        .then((count) => {
+          if (!this.stopped && !this.idleMaintenance && this.idleReviews) {
+            this.idleMaintenance = this.idleReviews
+              .drain()
+              .catch((error) => this.logger.error('Idle skill review failed', error))
+              .finally(() => {
+                this.idleMaintenance = undefined;
+              });
+          }
+          return count;
+        })
         .catch((error) => this.logger.error('Hook reaction maintenance failed', error))
         .finally(() => {
           this.maintenance = undefined;
@@ -39,8 +55,10 @@ export class HookReactionWorker implements OnModuleInit, OnModuleDestroy {
   }
   async onModuleDestroy() {
     this.stopped = true;
+    this.idleReviews?.clear();
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
     await this.maintenance;
+    await this.idleMaintenance;
   }
 }

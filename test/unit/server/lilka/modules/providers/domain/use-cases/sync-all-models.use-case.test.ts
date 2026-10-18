@@ -70,3 +70,22 @@ it('reports a Result error from the real model sync adapter without falsely coun
   } as any);
   expect(await useCase.execute()).toEqual({ synced: 1, failed: [{ provider: ProviderName.OLLAMA, error: 'model inventory write failed' }] });
 });
+
+it('reports named-key selection instead of silently syncing with a different identity', async () => {
+  let writes = 0;
+  const useCase = new SyncAllModelsUseCase(
+    { info() {} } as any,
+    {
+      seedModels: async () => {
+        writes++;
+      },
+    } as any,
+    {
+      execute: async () => [{ id: 'named-only', name: 'openai', credentials: [{ id: 'work', name: 'Work', apiKey: 'secret' }] }],
+    } as any,
+  );
+  const result = await useCase.execute();
+  expect(result.synced).toBe(0);
+  expect(result.failed[0]?.error).toContain('Selecione uma chave');
+  expect(writes).toBe(0);
+});

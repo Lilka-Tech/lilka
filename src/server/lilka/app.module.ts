@@ -16,6 +16,7 @@ import { AcpsModule } from './acps/acps.module';
 import { AgencyModule } from './agencies/agencies.module';
 import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
+import { initializeLilkaDataSource } from './database/initialize-lilka-data-source';
 import { AppearanceBackgroundsModule } from './appearance-backgrounds/appearance-backgrounds.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
@@ -35,7 +36,6 @@ import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { FreeSetupModule } from './free-setup/free-setup.module';
 import { GitStatusModule } from './git-status/git-status.module';
-import { GuidesModule } from './guides/guides.module';
 import { HarnessModule } from './harness/harness.module';
 import { HooksModule } from './hooks/hooks.module';
 import { ImprovementsModule } from './improvements/improvements.module';
@@ -71,6 +71,7 @@ const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.
 mkdirSync(path.dirname(databasePath), { recursive: true });
 
 const OrmModule = TypeOrmModule.forRootAsync({
+  dataSourceFactory: initializeLilkaDataSource,
   useFactory: async () => ({
     type: 'sqlite' as const,
     database: databasePath,
@@ -120,7 +121,6 @@ const DomainModules = [
   FilesystemModule,
   FilesystemWatcherModule,
   GitStatusModule,
-  GuidesModule,
   HarnessModule,
   HooksModule,
   MarketplaceCatalogModule,

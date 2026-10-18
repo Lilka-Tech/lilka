@@ -117,7 +117,7 @@ const badgeStyle: CSSProperties = {
 const contextMenuStyle: CSSProperties = {
   position: 'fixed',
   zIndex: 9999,
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
   boxShadow: 'var(--lk-sh-2)',

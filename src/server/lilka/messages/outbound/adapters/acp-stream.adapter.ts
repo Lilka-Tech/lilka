@@ -56,7 +56,6 @@ import { decodeCompressionHookResult, decodeCompressionHookSelection } from '../
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { HookContentStore } from '../../domain/services/hook-content-store';
 import {
-  guideInstructionBlocks,
   type InstructionBlock,
   knowledgeInstructionBlock,
   lilkaExecutionInstructionBlock,
@@ -257,7 +256,6 @@ type AcpStreamParams = {
   taskMissionContext?: string;
   conversationContext?: string;
   sessionContext?: string;
-  guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
   orchestration?: AcpOrchestrationSession;
   acpCommand?: string | null;
   acpArgs?: string | null;
@@ -324,7 +322,6 @@ export class AcpStreamAdapter {
           taskMissionContext: '',
           conversationContext: '',
           sessionContext: '',
-          guideContext: undefined,
           orchestration: undefined,
           connection: undefined,
           keepAlive: false,
@@ -343,7 +340,6 @@ export class AcpStreamAdapter {
       taskMissionContext = '',
       conversationContext = '',
       sessionContext = '',
-      guideContext,
       orchestration,
       connection: suppliedConnection,
       keepAlive: requestedKeepAlive = false,
@@ -423,7 +419,6 @@ export class AcpStreamAdapter {
         currentConversationContext,
         knowledgeContext,
         sessionContext,
-        guideContext,
         taskMissionContext,
         Boolean(connection.orchestrationBridge),
         toolAfterPlan,
@@ -515,7 +510,6 @@ export class AcpStreamAdapter {
                 conversationContext,
                 knowledgeContext,
                 sessionContext,
-                guideContext,
                 taskMissionContext,
                 Boolean(connection.orchestrationBridge),
                 toolAfterPlan,
@@ -651,24 +645,6 @@ export class AcpStreamAdapter {
                 }
               : {}),
             ...(serializedSkills.length ? { skills: serializedSkills } : {}),
-            ...(guideContext
-              ? {
-                  guides: {
-                    available: [...guideContext.injected, ...guideContext.discoverable].map((guide) => ({
-                      id: guide.id,
-                      name: guide.name,
-                      type: guide.kind,
-                      loading: guide.loading,
-                      version: guide.version,
-                      hash: guide.hash,
-                      selected: guideContext.injected.some((item) => item.id === guide.id),
-                      reasons: guide.reasons,
-                      estimatedTokens: 'content' in guide && typeof guide.content === 'string' ? Math.ceil(guide.content.length / 4) : 0,
-                    })),
-                    failures: guideContext.failures,
-                  },
-                }
-              : {}),
             ...(connection.mcpServerNames.length ? { mcpServers: connection.mcpServerNames } : {}),
             ...(tools.length ? { tools } : {}),
             ...(connection.customToolResolutions?.length ? { customToolResolutions: connection.customToolResolutions } : {}),
@@ -2150,7 +2126,6 @@ export class AcpStreamAdapter {
       .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool)
       .map((permission) => (permission.tool?.kind === 'custom' ? customTools.get(permission.tool.runtimeName ?? '')?.name : permission.tool?.name))
       .filter((name): name is string => Boolean(name));
-    if (activeProjectId) permittedToolNames.push('list_guides', 'search_guides', 'read_guide');
 
     const initialCapabilities = await this.agentCapabilityResolver?.resolve(agent.id, activeProjectId as UUID | undefined);
     const availableCount =
@@ -2221,7 +2196,6 @@ export class AcpStreamAdapter {
       customTools,
       activeProjectId,
       async (toolName, taskId) => {
-        if (toolName === 'list_guides' || toolName === 'search_guides' || toolName === 'read_guide') return;
         if (!taskId) return;
         if (!this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
         const allowed = await this.curationPolicy.allowedTools(taskId);
@@ -2249,7 +2223,6 @@ export class AcpStreamAdapter {
     conversationContext: string,
     knowledgeContext = '',
     sessionContext = '',
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     taskMissionContext = '',
     hasOrchestrationMcp = false,
     toolAfterPlan: ResolvedToolAfterPlan = EMPTY_TOOL_AFTER_PLAN,
@@ -2279,7 +2252,6 @@ export class AcpStreamAdapter {
         suppliedSkillIds,
       }),
       ...memoryInstructionBlocks(memoryContext),
-      ...guideInstructionBlocks(guideContext),
       ...(() => {
         const block = projectInstructionsInstructionBlock(sessionContext);
         return block ? [block] : [];

@@ -1,5 +1,4 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
@@ -33,7 +32,6 @@ export type AgentToolInvocationInput = {
   >;
   memoryContext?: MemoryContextBundle;
   sessionContext?: string;
-  guideContext?: ResolvedGuideContext;
 };
 
 /** Shared Agent-as-Tool dispatch for generative and choice Engines. */
@@ -76,7 +74,6 @@ export class AgentToolInvocationAdapter {
         context: args.context,
         depth,
         userSettings: params.userSettings,
-        guideContext: params.guideContext,
         abortSignal: params.abortSignal,
         executionContext: params.executionContext,
       });
@@ -91,7 +88,6 @@ export class AgentToolInvocationAdapter {
         userSettings: params.userSettings,
         memoryContext: params.memoryContext,
         sessionContext: params.sessionContext,
-        guideContext: params.guideContext,
         abortSignal: params.abortSignal,
         executionContext: params.executionContext,
       });
@@ -107,7 +103,6 @@ export class AgentToolInvocationAdapter {
         userSettings: params.userSettings,
         memoryContext: params.memoryContext,
         sessionContext: params.sessionContext,
-        guideContext: params.guideContext,
         abortSignal: params.abortSignal,
         executionContext: params.executionContext,
       });

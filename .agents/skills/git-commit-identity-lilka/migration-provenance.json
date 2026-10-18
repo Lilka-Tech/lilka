@@ -1,0 +1,14 @@
+{
+  "name": "git-commit-identity-lilka",
+  "project": "Lilka",
+  "description": "Identidade Git para Lilka; orientação restrita a este projeto, com referências locais filtradas e sem dados de outros clientes.",
+  "directory": "/Users/caleul/Documents/Work/Projects/lilka/output/work-migration-20261018/client-packages/lilka/git-commit-identity",
+  "source": "/Users/caleul/.codex/skills/git-commit-identity",
+  "sourceEnabled": true,
+  "grantAutomatic": true,
+  "compatibilityNotes": [
+    "Only the matching client identity row is retained; personal row used for projects without a corporate mapping.",
+    "Original direct Git network examples are explicitly non-executable historical context; Access Broker controls remote operations.",
+    "Original branch naming examples cannot override the current request to remain on the current branch."
+  ]
+}

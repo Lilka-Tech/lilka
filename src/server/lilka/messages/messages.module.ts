@@ -1,3 +1,4 @@
+import { IdleSkillReviewService } from "@/server/lilka/hooks/domain/services/idle-skill-review.service";
 import { forwardRef, Module } from "@nestjs/common";
 import { getRepositoryToken, TypeOrmModule } from "@nestjs/typeorm";
 import { DataSource, type Repository } from "typeorm";
@@ -12,7 +13,6 @@ import { CommandsModule } from "@/server/lilka/commands/commands.module";
 import { ConversationsModule } from "@/server/lilka/conversations/conversations.module";
 import { ExecutionTracesModule } from "@/server/lilka/execution-traces/execution-traces.module";
 import { FilesystemModule } from "@/server/lilka/filesystem/filesystem.module";
-import { GuidesModule } from "@/server/lilka/guides/guides.module";
 import { PortableFilesystem } from "@/server/lilka/harness/portable/portable-filesystem.service";
 import { PortableRootResolver } from "@/server/lilka/harness/portable/portable-root-resolver.service";
 import { ScopedLifecycleSink } from "@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink";
@@ -150,7 +150,6 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 		ModelsModule,
 		ModelEnginesModule,
 		KnowledgeLabsModule,
-		GuidesModule,
 		OAuthConnectionsModule,
 		SchedulerModule,
 		ExecutionTracesModule,
@@ -201,6 +200,7 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 				writer: HookLifecycleTraceWriter,
 				migration: ProjectHookDefaultsService,
 				runDiagnostics: GenerationRunHookDiagnosticsService,
+				idleReviews: IdleSkillReviewService,
 			) =>
 				new ScopedLifecycleSink(
 					db,
@@ -214,6 +214,8 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 					(boundary) => writer.flush(boundary),
 					(projectId) => migration.ensureProjectDefaults(projectId),
 					runDiagnostics,
+					undefined,
+					idleReviews,
 				),
 			inject: [
 				DataSource,
@@ -222,6 +224,7 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 				HookLifecycleTraceWriter,
 				ProjectHookDefaultsService,
 				GenerationRunHookDiagnosticsService,
+				IdleSkillReviewService,
 			],
 		},
 		{ provide: StableLifecycleSink, useExisting: ScopedLifecycleSink },

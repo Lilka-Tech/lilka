@@ -1,4 +1,3 @@
-import { providerDiagnosticCopy } from './provider-diagnostic-copy';
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -16,6 +15,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { providerDiagnosticCopy } from './provider-diagnostic-copy';
 
 type AuthFieldTarget = 'header' | 'query' | 'body';
 
@@ -33,6 +33,7 @@ type ProviderDraft = {
   name: string;
   baseUrl: string;
   apiKey: string;
+  credentials: Array<{ id: string; name: string; apiKey: string; configured?: boolean }>;
   authFields: AuthFieldDraft[];
   billingMode: ProviderBillingMode;
 };
@@ -49,6 +50,7 @@ const emptyDraft = (): ProviderDraft => ({
   name: '',
   baseUrl: '',
   apiKey: '',
+  credentials: [],
   authFields: [
     createAuthFieldDraft({
       target: 'header',
@@ -95,11 +97,19 @@ const LOCAL_PROVIDER_NAMES = new Set(['ollama', 'lmstudio', 'llamacpp', 'vllm', 
 
 const isLocalProvider = (name: string) => LOCAL_PROVIDER_NAMES.has(name.toLowerCase());
 
-const providerHasAuth = (provider: { hasApiKey?: boolean; authFields?: Array<{ configured?: boolean }> | null }) =>
-  Boolean(provider.hasApiKey || provider.authFields?.some((field) => field.configured));
+const providerHasAuth = (provider: {
+  hasApiKey?: boolean;
+  credentials?: Array<{ configured?: boolean }>;
+  authFields?: Array<{ configured?: boolean }> | null;
+}) =>
+  Boolean(provider.hasApiKey || provider.credentials?.some((credential) => credential.configured) || provider.authFields?.some((field) => field.configured));
 
-const canTestProvider = (provider: { name: string; hasApiKey?: boolean; authFields?: Array<{ configured?: boolean }> | null }) =>
-  providerHasAuth(provider) || isLocalProvider(provider.name);
+const canTestProvider = (provider: {
+  name: string;
+  hasApiKey?: boolean;
+  credentials?: Array<{ configured?: boolean }>;
+  authFields?: Array<{ configured?: boolean }> | null;
+}) => providerHasAuth(provider) || isLocalProvider(provider.name);
 
 type ProviderListItem = {
   id: string;
@@ -107,6 +117,7 @@ type ProviderListItem = {
   baseUrl: string;
   billingMode: ProviderBillingMode;
   hasApiKey?: boolean;
+  credentials?: Array<{ id: string; name: string; configured: boolean }>;
   authFields?: Array<{
     target: AuthFieldTarget;
     name: string;
@@ -116,6 +127,7 @@ type ProviderListItem = {
 };
 
 type ProviderTestResult = {
+  credentialId?: string;
   ok: boolean;
   error?: string | null;
   modelCount?: number;
@@ -139,7 +151,9 @@ const lilkaFreeFeaturedCardStyle: CSSProperties = {
 
 function LilkaFreeFeaturedProviderCard({ onOpenSetup }: { onOpenSetup: () => void }) {
   const setup = trpc.freeSetupRouter.describeFreeSetup.useQuery();
-  const configured = Boolean(setup.data?.apiKeys.some((step) => step.configured) || setup.data?.oauth.some((step) => step.connected) || setup.data?.acps.some((step) => step.healthy));
+  const configured = Boolean(
+    setup.data?.apiKeys.some((step) => step.configured) || setup.data?.oauth.some((step) => step.connected) || setup.data?.acps.some((step) => step.healthy),
+  );
   return (
     <article style={lilkaFreeFeaturedCardStyle} aria-label={providerDisplayName(ProviderName.LILKA_FREE)}>
       <div
@@ -245,7 +259,7 @@ function providerGridItem(
     removePending: boolean;
   },
   actions: {
-    test: () => void;
+    test: (credentialId?: string) => void;
     edit: () => void;
     remove: () => void;
   },
@@ -306,8 +320,13 @@ function ProviderCardActions({
     testResult?: ProviderTestResult;
     removePending: boolean;
   };
-  actions: { test: () => void; edit: () => void; remove: () => void };
+  actions: { test: (credentialId?: string) => void; edit: () => void; remove: () => void };
 }) {
+  const [credentialId, setCredentialId] = useState('');
+  const hasPrimary = Boolean(provider.hasApiKey || provider.authFields?.some((field) => field.configured) || isLocalProvider(provider.name));
+  const selectedAvailable = !credentialId
+    ? hasPrimary
+    : Boolean(provider.credentials?.some((credential) => credential.id === credentialId && credential.configured));
   return (
     <div
       style={{
@@ -317,10 +336,27 @@ function ProviderCardActions({
         justifyContent: 'flex-end',
       }}
     >
-      <ProviderTestStatus result={state.testResult} />
+      <ProviderTestStatus result={state.testResult?.credentialId === (credentialId || undefined) ? state.testResult : undefined} />
+      {provider.credentials?.length ? (
+        <select
+          aria-label={`Chave para testar ${providerDisplayName(provider.name)}`}
+          value={credentialId}
+          disabled={state.isTesting}
+          onChange={(event) => setCredentialId(event.target.value)}
+        >
+          <option value="" disabled={!hasPrimary}>
+            {hasPrimary ? 'Chave principal' : 'Selecione uma chave…'}
+          </option>
+          {provider.credentials.map((credential) => (
+            <option key={credential.id} value={credential.id} disabled={!credential.configured}>
+              {credential.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
       {showTest ? (
-        <Button variant="default" size="sm" disabled={state.isTesting} onClick={actions.test}>
-          {state.isTesting ? uiText('components.testing.982c61') : uiText('components.test.25b9d5')}
+        <Button variant="default" size="sm" disabled={state.isTesting || !selectedAvailable} onClick={() => actions.test(credentialId || undefined)}>
+          {state.isTesting ? uiText('components.testing.982c61') : credentialId ? 'Testar e sincronizar' : uiText('components.test.25b9d5')}
         </Button>
       ) : null}
       <Button variant={hasAuth ? 'ghost' : 'default'} size="sm" onClick={actions.edit}>
@@ -400,6 +436,7 @@ export function ProvidersTab() {
         apiKey: draft.apiKey.trim() ? draft.apiKey : undefined,
         authFields: (authFields.length ? authFields : undefined) as Parameters<typeof create.mutateAsync>[0]['authFields'],
         billingMode: draft.billingMode,
+        credentials: draft.credentials.map(({ id, name, apiKey }) => ({ id, name, apiKey: apiKey || undefined })),
       });
       setDraft(emptyDraft());
     } catch {
@@ -417,6 +454,7 @@ export function ProvidersTab() {
         apiKey: editingDraft.apiKey.trim() ? editingDraft.apiKey : undefined,
         authFields: normalizeEditedAuthFields(editingDraft.authFields) as Parameters<typeof update.mutateAsync>[0]['authFields'],
         billingMode: editingDraft.billingMode,
+        credentials: editingDraft.credentials.map(({ id, name, apiKey }) => ({ id, name, apiKey: apiKey || undefined })),
       });
       setEditingId(null);
       setEditingDraft(null);
@@ -431,6 +469,7 @@ export function ProvidersTab() {
       name: provider.name,
       baseUrl: provider.baseUrl,
       apiKey: '',
+      credentials: (provider.credentials ?? []).map((credential) => ({ ...credential, apiKey: '' })),
       authFields:
         provider.authFields?.map((field) => ({
           id: createAuthFieldDraft().id,
@@ -448,17 +487,19 @@ export function ProvidersTab() {
   const canCreate = draft.name.trim() && draft.baseUrl.trim() && !create.isPending;
   const providerList = providers.data ?? [];
   const lilkaFreeProvider = providerList.find((provider) => provider.name === ProviderName.LILKA_FREE);
-  const catalogProviders = providerList.filter((provider) => provider.name !== ProviderName.LILKA_FREE);
+  const catalogProviders = providerList.filter((provider) => provider.name !== ProviderName.LILKA_FREE && provider.name !== 'custom-models');
 
-  const handleTestProvider = async (providerId: string) => {
+  const handleTestProvider = async (providerId: string, credentialId?: string) => {
     setTestingProviderId(providerId);
     try {
-      const result = await testProvider.mutateAsync(providerId);
-      setTestResults((current) => ({ ...current, [providerId]: result }));
+      const result = await testProvider.mutateAsync(credentialId ? { id: providerId, credentialId } : providerId);
+      if (result.ok && credentialId) await utils.modelRouter.queryModels.invalidate();
+      setTestResults((current) => ({ ...current, [providerId]: { ...result, credentialId } }));
     } catch (error) {
       setTestResults((current) => ({
         ...current,
         [providerId]: {
+          credentialId,
           ok: false,
           error: error instanceof Error ? error.message : uiText('console.provider.test.failed.1cf592'),
         },
@@ -477,7 +518,7 @@ export function ProvidersTab() {
         removePending: remove.isPending,
       },
       {
-        test: () => void handleTestProvider(provider.id),
+        test: (credentialId) => void handleTestProvider(provider.id, credentialId),
         edit: () => startEdit(provider),
         remove: () => setPendingProviderDelete({ id: provider.id, name: provider.name }),
       },
@@ -807,6 +848,56 @@ function ProviderForm({
           style={{ width: '100%', minWidth: 0 }}
         />
       </Field>
+
+      <fieldset style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12 }}>
+        <legend>Chaves adicionais</legend>
+        <p style={{ fontSize: 12 }}>Dê um nome para cada chave. Escolha a chave ao configurar um agente ou uma etapa de modelo personalizado.</p>
+        {draft.credentials.map((credential) => (
+          <div key={credential.id} style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+            <input
+              className={INPUT_CLASS}
+              aria-label="Nome da chave"
+              placeholder="Ex.: Trabalho"
+              value={credential.name}
+              onChange={(event) =>
+                setField(
+                  'credentials',
+                  draft.credentials.map((item) => (item.id === credential.id ? { ...item, name: event.target.value } : item)),
+                )
+              }
+            />
+            <input
+              className={INPUT_CLASS}
+              type="password"
+              autoComplete="new-password"
+              aria-label="Chave de API adicional"
+              placeholder={credential.configured ? 'Configurada; deixe vazio para manter' : 'Chave de API'}
+              value={credential.apiKey}
+              onChange={(event) =>
+                setField(
+                  'credentials',
+                  draft.credentials.map((item) => (item.id === credential.id ? { ...item, apiKey: event.target.value } : item)),
+                )
+              }
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setField(
+                  'credentials',
+                  draft.credentials.filter((item) => item.id !== credential.id),
+                )
+              }
+            >
+              Remover chave
+            </Button>
+          </div>
+        ))}
+        <Button variant="ghost" size="sm" onClick={() => setField('credentials', [...draft.credentials, { id: crypto.randomUUID(), name: '', apiKey: '' }])}>
+          Adicionar chave
+        </Button>
+      </fieldset>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div

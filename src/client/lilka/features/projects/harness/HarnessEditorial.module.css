@@ -452,3 +452,70 @@ button.entityRow:hover {
     padding: 12px;
   }
 }
+
+
+.linkedResourceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.linkedResourceCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 20px;
+  border: 1px solid var(--lk-border);
+  border-radius: 14px;
+  background: var(--lk-panel);
+  box-sizing: border-box;
+  transition: border-color 150ms ease;
+}
+.linkedResourceCard:hover,
+.linkedResourceCard:focus-within {
+  border-color: var(--lk-border-strong);
+}
+.linkedResourceBody { flex: 1; min-width: 0; }
+.linkedResourceTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--lk-fg);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.linkedResourceDescription {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--lk-fg-3);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.linkedResourceFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 14px;
+  margin-top: 16px;
+  border-top: 1px solid var(--lk-border);
+}
+.unlinkResourceButton {
+  color: var(--lk-fg-3);
+  background: transparent;
+  border-color: var(--lk-border);
+  box-shadow: none;
+}
+.unlinkResourceButton:hover:not(:disabled),
+.unlinkResourceButton:focus-visible {
+  color: var(--lk-err);
+  border-color: color-mix(in srgb, var(--lk-err) 40%, var(--lk-border));
+  background: color-mix(in srgb, var(--lk-err) 8%, var(--lk-panel));
+}

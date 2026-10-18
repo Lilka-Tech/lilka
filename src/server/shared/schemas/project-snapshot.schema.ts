@@ -88,40 +88,6 @@ const SafeTextSchema = z.string().max(512_000);
 const BoundedRefsSchema = z.array(RefSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS);
 const BoundedUnknownObjectSchema = z.record(z.string().max(256), z.unknown());
 
-const GuideSnapshotSchema = z.object({
-  ref: RefSchema,
-  name: z.string().min(1).max(200),
-  description: z.string().max(20_000),
-  kind: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-    .max(100),
-  sourceType: z.enum(['workspace-file', 'managed']),
-  sourcePath: z.string().max(1000).nullable(),
-  content: SafeTextSchema,
-  loading: z.preprocess((value) => (value === 'required-on-match' ? 'on-match' : value), z.enum(['always', 'on-match', 'on-demand'])),
-  matchers: z.object({
-    intents: z.array(z.string()).default([]),
-    paths: z.array(z.string()).default([]),
-    tools: z.array(z.string()).default([]),
-  }),
-  isPublic: z.boolean(),
-  audience: z.enum(['all-project-agents', 'selected-agents']).optional(),
-  contentHash: z.string().max(128),
-  version: z.number().int().positive(),
-  bindings: z
-    .array(
-      z.object({
-        agentRef: RefSchema,
-        mode: z.enum(['available', 'required']).optional(),
-        alwaysLoadForAgent: z.boolean().optional(),
-      }),
-    )
-    .default([]),
-});
-
 const GitRemoteUrlSchema = z
   .string()
   .min(1)
@@ -151,7 +117,11 @@ export const ProjectSnapshotMetaSchema = z.object({
 
 export const ProviderSnapshotSchema = z.object({
   ref: RefSchema,
-  name: z.string().min(1).max(200),
+  credentials: z
+    .array(z.object({ id: z.uuid(), name: z.string().trim().min(1).max(200) }).strict())
+    .max(100)
+    .default([]),
+  name: z.string().min(1).max(100),
   baseUrl: z.string().url().max(2048),
   billingMode: z.enum(ProviderBillingMode).default(ProviderBillingMode.UNKNOWN),
   authFields: z
@@ -168,6 +138,7 @@ export const ProviderSnapshotSchema = z.object({
 
 export const ModelSnapshotSchema = z.object({
   ref: RefSchema,
+  executionSequence: z.array(SnapshotExecutionBackendSchema).nullable().optional(),
   providerRef: RefSchema,
   name: z.string().min(1).max(200),
   interactionKind: z.enum(['generative', 'choice']).default('generative'),
@@ -758,7 +729,6 @@ const HarnessV4Schema = z.object({
 });
 const HarnessV5Schema = HarnessV4Schema.extend({
   hooks: z.array(PortableProjectHookSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
-  guides: z.array(GuideSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   acpProviders: z
     .array(AcpProviderRequirementSchema)
     .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
@@ -828,10 +798,7 @@ export const ProjectSnapshotSchema = z.preprocess((value) => {
       // v6 predates custom tools; v7+ already carries them. Behaviors gain optional inline fields
       // that older packages simply omit (agent-less config falls back to defaults on import).
       // v9 predates embedded authorship; authorId/authorName are optional and simply absent.
-      harness: migrateLegacyProjectHooks(
-        sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [], guides: [] } : { ...legacy.harness, guides: [] },
-        legacy.meta,
-      ),
+      harness: migrateLegacyProjectHooks(sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [] } : { ...legacy.harness }, legacy.meta),
       tasks: { ...tasks, comments },
     };
   }
@@ -971,7 +938,6 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
   },
   harness: {
     hooks: [],
-    guides: [],
     providers: [],
     models: [],
     agents: [],

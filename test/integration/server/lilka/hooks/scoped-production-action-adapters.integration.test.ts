@@ -396,27 +396,24 @@ describe('production scoped Action adapters', () => {
     expect(phases).toEqual(['before', 'after']);
   });
 
-  it('keeps a side-chat inherited snapshot when later Hook or Guide instructions are available', () => {
+  it('keeps a side-chat inherited snapshot when later Hook instructions are available', () => {
     expect(
       selectConversationSessionContext({
         inherited: 'parent transcript',
         persisted: 'parent transcript',
         hookInstructions: 'new AGENTS.md',
-        guideInstructionsLoaded: true,
       }),
     ).toBe('parent transcript');
     expect(
       selectConversationSessionContext({
         persisted: 'old instructions',
         hookInstructions: 'new AGENTS.md',
-        guideInstructionsLoaded: false,
       }),
     ).toBe('new AGENTS.md');
     expect(
       selectConversationSessionContext({
         persisted: 'old instructions',
         hookInstructions: null,
-        guideInstructionsLoaded: false,
       }),
     ).toBeNull();
   });

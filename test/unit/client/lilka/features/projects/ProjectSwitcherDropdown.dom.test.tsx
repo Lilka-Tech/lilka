@@ -53,6 +53,7 @@ afterEach(async () => {
 });
 it('shows only project names and navigates without changing workspace selection', async () => {
   expect(document.querySelector('[role="group"]')).toBeNull();
+  expect(document.querySelector<HTMLElement>('[role="menu"]')!.style.background).toBe('var(--lk-panel-solid)');
   expect(container.querySelector('button')!.textContent).toContain('Project One');
   expect(container.querySelector('button')!.textContent).not.toContain('feature');
   await act(async () => document.querySelector<HTMLButtonElement>('[role="menuitemradio"]')!.click());

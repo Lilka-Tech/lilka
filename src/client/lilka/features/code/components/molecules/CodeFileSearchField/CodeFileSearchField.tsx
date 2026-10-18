@@ -40,7 +40,7 @@ const dropdownStyle: CSSProperties = {
   bottom: 'calc(100% + 4px)',
   maxHeight: 220,
   overflowY: 'auto',
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   border: '1px solid var(--lk-border)',
   borderRadius: 8,
   boxShadow: 'var(--lk-sh-pop, var(--lk-sh-3))',

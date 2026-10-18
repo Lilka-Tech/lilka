@@ -87,7 +87,6 @@ describe('SubagentExecutorAdapter', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       { projectId: 'active-project', conversationId: 'active-conversation' },
     );
     expect(received.projectId).toBe('active-project');
@@ -110,7 +109,6 @@ describe('SubagentExecutorAdapter', () => {
       1,
       'worker',
       { toolPermissions: [], skills: [] },
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -141,7 +139,6 @@ describe('SubagentExecutorAdapter', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       { projectId: null },
     );
     expect(received.map((p: any) => p.tool.name)).toEqual(['other_tool']);
@@ -152,7 +149,6 @@ describe('SubagentExecutorAdapter', () => {
       1,
       'worker',
       { toolPermissions: permissions, skills: [] },
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -175,7 +171,7 @@ describe('SubagentExecutorAdapter', () => {
       return { text: 'done' };
     };
     const context = { projectId: 'active-project', conversationId: 'active-conversation' };
-    const discovery = (service as any).buildSubagentDiscovery({ id: 'parent' }, {}, mockUserSettings, 1, undefined, undefined, undefined, undefined, context);
+    const discovery = (service as any).buildSubagentDiscovery({ id: 'parent' }, {}, mockUserSettings, 1, undefined, undefined, undefined, context);
     for (const name of ['spawn_subagent', 'spawn_subagent_team']) {
       const args = {
         prompt: 'read history',

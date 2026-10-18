@@ -13,7 +13,6 @@ export const AdvisorPolicySchema = z
         maxChars: z.number().int().min(0).max(100_000).default(12_000),
         includeMemory: z.boolean().default(false),
         includeKnowledge: z.boolean().default(false),
-        includeGuides: z.boolean().default(false),
       })
       .strict()
       .prefault({}),

@@ -524,7 +524,7 @@ export async function runScenarios() {
       'lilka-a',
       'bun',
       '-e',
-      "const fs=await import('node:fs/promises');await fs.mkdir('/workspace/.agents/guides/security',{recursive:true});await fs.symlink('/home/lilka/.lilka/lilka.db','/workspace/.agents/guides/security/outside.md')",
+      "const fs=await import('node:fs/promises');await fs.mkdir('/workspace/.agents/lilka-agents/security',{recursive:true});await fs.symlink('/home/lilka/.lilka/lilka.db','/workspace/.agents/lilka-agents/security/outside.md')",
     ]);
     for (const instance of ['a', 'b']) {
       const rejected = await eventually(
@@ -534,7 +534,7 @@ export async function runScenarios() {
       );
       ok(/symlink|boundary|escapes/i.test(rejected.portable.sync.error));
     }
-    await compose(['exec', '-T', 'lilka-a', 'bun', '-e', "await (await import('node:fs/promises')).unlink('/workspace/.agents/guides/security/outside.md')"]);
+    await compose(['exec', '-T', 'lilka-a', 'bun', '-e', "await (await import('node:fs/promises')).unlink('/workspace/.agents/lilka-agents/security/outside.md')"]);
     for (const instance of ['a', 'b'])
       await eventually(
         `${instance} recovers after invalid external file is removed`,
@@ -542,29 +542,7 @@ export async function runScenarios() {
         (status) => !status.portable.sync.error,
       );
   });
-  await scenario('external file edits and removal invalidate cached project instructions', async () => {
-    const instructions = async (instance) =>
-      (await rpc(instance, 'guideRouter.listGuides', { projectId: projects[instance].id })).find((guide) => guide.kind === 'project-instructions');
-    const before = await instructions('b');
-    await compose([
-      'exec',
-      '-T',
-      'lilka-a',
-      'bun',
-      '-e',
-      "const fs=await import('node:fs/promises');await fs.writeFile('/workspace/.agents/agents.md.external','# Shared external instructions\\nUse the updated external contract.\\n');await fs.rename('/workspace/.agents/agents.md.external','/workspace/.agents/agents.md')",
-    ]);
-    const b = await eventually(
-      'B refreshes external instructions',
-      () => instructions('b'),
-      (guide) => guide?.available && guide.contentHash !== before.contentHash,
-    );
-    const a = await eventually(
-      'A refreshes external instructions',
-      () => instructions('a'),
-      (guide) => guide?.contentHash === b.contentHash,
-    );
-    equal(a.estimatedTokens, b.estimatedTokens);
+  await scenario('external agent file edits and removal refresh shared resources', async () => {
     // A disappearing ordinary resource is represented by a shared tombstone.
     const transient = await mutate('a', 'agentRouter.createAgent', {
       name: 'External removal',
@@ -577,6 +555,21 @@ export async function runScenarios() {
       () => listAgents('b'),
       (items) => items.some((item) => item.name === transient.name),
     );
+    await compose([
+      'exec',
+      '-T',
+      'lilka-a',
+      'bun',
+      '-e',
+      "const fs=await import('node:fs/promises');const m=await Bun.file('/workspace/.agents/lilka.json').json();const entry=m.resources.find(r=>r.kind==='agent'&&r.id===process.argv[1]);if(!entry)throw new Error('resource not projected');const file='/workspace/.agents/'+entry.path;const source=await fs.readFile(file,'utf8');const start=source.indexOf('# System prompt\\n');const end=source.indexOf('\\n# Lilka configuration\\n',start);if(start<0||end<0)throw new Error('agent sections missing');await fs.writeFile(file+'.external',source.slice(0,start)+'# System prompt\\n\\nExternal shared agent contract.\\n'+source.slice(end));await fs.rename(file+'.external',file)",
+      transient.id,
+    ]);
+    for (const instance of ['a', 'b'])
+      await eventually(
+        `${instance} refreshes externally edited agent prompt`,
+        () => listAgents(instance),
+        (items) => items.some((item) => item.name === transient.name && item.systemPrompt === 'External shared agent contract.'),
+      );
     await compose([
       'exec',
       '-T',
@@ -643,7 +636,7 @@ export async function runScenarios() {
       inputDescription: 'An explicit expression',
       expectedOutput: 'Result and evidence',
       control: 'consult',
-      context: { maxChars: 4000, includeMemory: false, includeKnowledge: false, includeGuides: false },
+      context: { maxChars: 4000, includeMemory: false, includeKnowledge: false },
       permissions: { toolNames: ['calculate'] },
       limits: { maxCalls: 2, maxDepth: 2, timeoutMs: 5000, maxOutputTokens: 256 },
     };

@@ -96,15 +96,15 @@ export class AcpRegistryBindingsService implements OnModuleInit {
     agent.resolvedExecutionSequence = await Promise.all(
       (source.resolvedExecutionSequence ?? []).map(async (entry) => {
         if (entry.type !== 'acp') return entry;
-        const required = source.executionSequence?.find((item) => item.type === 'acp' && item.id === entry.id)?.registryId ?? entry.entity.registryId;
-        const target = await this.resolveWithBindings(bindings, required, entry.id);
+        // Hydrated entries already select a concrete connection, including custom-model stages.
+        const target = await this.resolveWithBindings(bindings, undefined, entry.id);
         if (!target) return entry;
         replaced ||= target.id !== entry.id;
         return { ...entry, id: target.id, entity: target };
       }),
     );
     if (source.acpProvider) {
-      const target = await this.resolveWithBindings(bindings, source.acpProvider.registryId, source.acpProvider.id);
+      const target = await this.resolveWithBindings(bindings, undefined, source.acpProvider.id);
       if (target) {
         replaced ||= target.id !== source.acpProvider.id;
         agent.acpProvider = target;
@@ -112,7 +112,7 @@ export class AcpRegistryBindingsService implements OnModuleInit {
     }
     agent.fallbackAcpProviders = await Promise.all(
       (source.fallbackAcpProviders ?? []).map(async (provider) => {
-        const target = await this.resolveWithBindings(bindings, provider.registryId, provider.id);
+        const target = await this.resolveWithBindings(bindings, undefined, provider.id);
         replaced ||= Boolean(target && target.id !== provider.id);
         return target ?? provider;
       }),

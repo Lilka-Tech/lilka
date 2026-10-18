@@ -4,16 +4,8 @@ import { PortableSlugSchema } from './portable-resource.schemas';
 const assertSegment = (value: string) => PortableSlugSchema.parse(value.toLocaleLowerCase());
 
 export const PortableResourcePaths = {
-  instructions: 'agents.md',
   skill(skillId: string): string {
     return posix.join('skills', assertSegment(skillId), 'skill.md');
-  },
-  guide(typeSlug: string, guideId: string): string {
-    if (typeSlug === 'project-instructions') throw new Error('project-instructions is represented by agents.md');
-    return posix.join('guides', assertSegment(typeSlug), `${assertSegment(guideId)}.md`);
-  },
-  guideType(typeSlug: string): string {
-    return posix.join('guides', assertSegment(typeSlug), '_type.md');
   },
   agent(agentId: string): string {
     return posix.join('lilka-agents', assertSegment(agentId), 'agent.md');

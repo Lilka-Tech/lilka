@@ -364,6 +364,7 @@ export class HookLifecycleActionExecutor {
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
+    if (event.signal?.aborted) throw new Error('HOOK_AGENT_ACTION_CANCELLED');
     const reference = config.agent as { id: string };
     const target = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: reference.id as UUID });
     if (!target || (target.scopeProjectId && target.scopeProjectId !== scope.project)) throw new Error('HOOK_AGENT_NOT_FOUND');
@@ -372,6 +373,9 @@ export class HookLifecycleActionExecutor {
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
     const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
     const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope);
+    // Activity can cancel an idle review while target/engine/memory lookups await.
+    // Abort events are not replayed to listeners added after the cancellation.
+    if (event.signal?.aborted) throw new Error('HOOK_AGENT_ACTION_CANCELLED');
     const cancellation = new AbortController();
     const abort = () => cancellation.abort();
     event.signal?.addEventListener('abort', abort, { once: true });

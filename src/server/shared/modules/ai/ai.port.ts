@@ -23,6 +23,8 @@ export class AiPort {
 
   async getModelInstanceAsync(model: AiModelConfig): Promise<LanguageModel> {
     assertModelInvocationAllowed('provider_resolution');
+    if (model.provider.name === 'custom-models')
+      throw new Error('Modelos personalizados devem ser executados por um agente para resolver sua sequência.');
     this.assertProviderConfigured(model);
     if (this.oauthProviderAdapter?.isOAuthProvider(model.provider.name)) {
       const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name);

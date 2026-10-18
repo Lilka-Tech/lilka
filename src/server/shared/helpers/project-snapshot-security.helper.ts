@@ -25,7 +25,16 @@ export function redactProjectSnapshotText(value: string): string {
 export function redactProjectSnapshotValue(value: unknown, key = '', depth = 0): unknown {
   if (SENSITIVE_KEY_PATTERN.test(key)) return REDACTED;
   if (depth >= MAX_REDACTION_DEPTH) return REDACTED;
-  if (typeof value === 'string') return redactProjectSnapshotText(value);
+  if (typeof value === 'string') {
+    if (key === 'baseUrl') {
+      try {
+        return portableProviderBaseUrl(value);
+      } catch {
+        /* Retain normal redaction for non-URL values. */
+      }
+    }
+    return redactProjectSnapshotText(value);
+  }
   if (Array.isArray(value)) return value.map((item) => redactProjectSnapshotValue(item, '', depth + 1));
   if (value && typeof value === 'object') {
     return Object.fromEntries(
@@ -137,4 +146,36 @@ export function portableStreamParts(parts: unknown): Array<{ type: string } & Re
   if (new TextEncoder().encode(JSON.stringify(normalized)).byteLength > MAX_PORTABLE_STREAM_PARTS_BYTES)
     return [{ type: OMITTED_STREAM_PART_TYPE, reason: 'exceeded portable size cap', originalPartCount: normalized.length }];
   return normalized;
+}
+
+/** Preserve a provider endpoint while removing URL-embedded authentication. */
+export function portableProviderBaseUrl(value: string): string {
+  try {
+    new URL(value);
+  } catch {
+    throw new Error('Provider endpoint URL is invalid for export');
+  }
+  const endpoint = value.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, '$1');
+  const sensitiveParameter =
+    /^(?:api[-_]?key|access[-_]?token|refresh[-_]?token|auth(?:orization)?|bearer|client[-_]?secret|credential|cookie|password|private[-_]?key|secret|session|token|sig(?:nature)?|x-amz-(?:signature|credential|security-token)|x-goog-(?:signature|credential))$/i;
+  const queryStart = endpoint.indexOf('?');
+  const fragmentStart = endpoint.indexOf('#');
+  if (queryStart === -1 || (fragmentStart !== -1 && queryStart > fragmentStart)) return endpoint;
+  const queryEnd = fragmentStart === -1 ? endpoint.length : fragmentStart;
+  const query = endpoint
+    .slice(queryStart + 1, queryEnd)
+    .split('&')
+    .map((parameter) => {
+      const separator = parameter.indexOf('=');
+      const name = separator === -1 ? parameter : parameter.slice(0, separator);
+      let decodedName = name;
+      try {
+        decodedName = decodeURIComponent(name.replace(/\+/g, ' '));
+      } catch {
+        /* Preserve malformed non-secret parameter names. */
+      }
+      return sensitiveParameter.test(decodedName) ? `${name}=` : parameter;
+    })
+    .join('&');
+  return endpoint.slice(0, queryStart + 1) + query + endpoint.slice(queryEnd);
 }

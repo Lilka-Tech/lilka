@@ -11,7 +11,7 @@ it('preserves who delegated, input, shared evidence and returned control in acti
     callerAgentId: 'primary',
     input: 'Draft one proposal',
     sharedContext: 'Only event 2',
-    contextPolicy: { includeMemory: false, includeKnowledge: false, includeGuides: false },
+    contextPolicy: { includeMemory: false, includeKnowledge: false },
     control: 'consult',
     depth: 1,
   });
@@ -28,7 +28,7 @@ it('preserves who delegated, input, shared evidence and returned control in acti
     recipientAgentId: 'helper',
     input: 'Draft one proposal',
     sharedContext: 'Only event 2',
-    contextPolicy: { includeMemory: false, includeKnowledge: false, includeGuides: false },
+    contextPolicy: { includeMemory: false, includeKnowledge: false },
     control: 'consult',
     depth: 1,
   });

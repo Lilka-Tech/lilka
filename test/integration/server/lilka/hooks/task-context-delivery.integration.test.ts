@@ -202,23 +202,8 @@ describe('task context assembly and transport', () => {
       const useCase = Object.assign(Object.create(GenerateTaskStepMessageUseCase.prototype), {
         logger,
         fallbackContinuation: new FallbackContinuationService(),
+        acpUserPromptCoordinator: { hasPending: () => false },
         contextHooks: hooks,
-        guideResolver: {
-          resolve: async () => ({
-            injected: [
-              {
-                id: 'project-instructions',
-                name: 'Project instructions',
-                kind: 'project-instructions',
-                content: 'AGENTS_TASK_MARKER',
-                reasons: [],
-                required: true,
-              },
-            ],
-            discoverable: [],
-            failures: [],
-          }),
-        },
         resolveStepContext: async () => ({
           id: null,
           name: 'Review role',
@@ -326,7 +311,6 @@ describe('task context assembly and transport', () => {
         params.conversationContext,
         params.knowledgeContext,
         params.sessionContext,
-        params.guideContext,
         params.taskMissionContext,
         true,
         undefined,
@@ -351,7 +335,7 @@ describe('task context assembly and transport', () => {
       (useCase as any).contextHooks = { capture: async () => ({ ...captured, instructions: 'CUSTOM_INSTRUCTIONS_ONLY' }) };
       await useCase.execute({ taskId, projectId: project, agentId, input: 'Custom hook should not hide AGENTS' });
       expect(acpInputs[1].sessionContext).toBe('CUSTOM_INSTRUCTIONS_ONLY');
-      expect(acpInputs[1].guideContext.injected[0].content).toBe('AGENTS_TASK_MARKER');
+      expect(acpInputs[1].guideContext).toBeUndefined();
 
       expect(boundaries.every((event) => event.operationKind === 'assembly' && event.userMessageCount === undefined && !event.conversationId)).toBe(true);
       expect(boundaries.some((event) => event.eventName === 'agent_message_after')).toBe(false);

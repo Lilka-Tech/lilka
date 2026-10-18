@@ -2,12 +2,12 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { SpotlightCard } from '@/client/lilka/components/react-bits/SpotlightCard/SpotlightCard';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
-import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
-import { projectAgenciesPath, projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
+import { projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
 import styles from '../HarnessEditorial.module.css';
 
 interface HarnessAgenciesContentProps {
@@ -37,43 +37,38 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
 
   return (
     <>
-      <div style={harnessEntityGridStyle}>
+      <div className={styles.linkedResourceGrid}>
         {linkedAgencies.map((agency) => (
-          <div key={agency.id} className={styles.entityRow} style={harnessLinkedEntityStyle}>
-            <div style={harnessLinkedEntityHeaderStyle}>
-              <span className={styles.entityIcon}>
-                <Icon name="Agency" size="sm" />
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {agency.name}
-                </div>
-                <div style={{ fontSize: 12, lineHeight: 1.5, marginTop: 4, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-                  {agency.description || uiText('console.no.description.583d8a')}
-                </div>
-              </div>
+          <SpotlightCard key={agency.id} className={styles.linkedResourceCard} role="article" aria-label={agency.name}>
+            <div className={styles.linkedResourceBody}>
+              <h2 className={styles.linkedResourceTitle} title={agency.name}>
+                {agency.name}
+              </h2>
+              <p className={styles.linkedResourceDescription} title={agency.description || undefined}>
+                {agency.description || uiText('console.no.description.583d8a')}
+              </p>
             </div>
-            <div style={harnessLinkedEntityActionsStyle}>
-              <Button variant="default" size="sm" onClick={() => navigate(projectAgenciesPath(projectId, agency.id))}>
-                <Icon name="Grid" size="sm" /> {uiText('components.view.kanban.294890')}
-              </Button>
+            <div className={styles.linkedResourceFooter}>
               <Button
-                variant="ghost"
+                variant="default"
                 size="sm"
                 onClick={() =>
-                  window.confirm(uiText('harness.implementation.unlink', { name: agency.name })) && mutateProjectRelation(
+                  window.confirm(uiText('harness.implementation.unlink', { name: agency.name })) &&
+                  mutateProjectRelation(
                     unlinkAgency,
                     { projectId, agencyId: agency.id },
                     uiText('projects.agency.unlinked.from.project.df1526'),
                     uiText('projects.failed.to.unlink.agency.d9fe66'),
                   )
                 }
-                style={{ color: 'var(--lk-err)' }}
+                className={styles.unlinkResourceButton}
+                aria-label={`${uiText('components.unlink.cfb7f1')} ${agency.name}`}
+                disabled={unlinkAgency.isPending}
               >
-                <Icon name="X" size="sm" /> {uiText('components.unlink.cfb7f1')}
+                <Icon name="Trash" size="sm" /> {uiText('components.unlink.cfb7f1')}
               </Button>
             </div>
-          </div>
+          </SpotlightCard>
         ))}
       </div>
 

@@ -8,13 +8,10 @@ import {
   PortableAgentConfigSchema,
   type PortableAgentMetadata,
   PortableAgentMetadataSchema,
-  type PortableGuideMetadata,
-  PortableGuideMetadataSchema,
 } from './portable-resource.schemas';
 
 export type PortableAgentDocument = { metadata: PortableAgentMetadata; systemPrompt: string; config: PortableAgentConfig };
 export type PortableAgencyDocument = { metadata: PortableAgencyMetadata; config: PortableAgencyConfig };
-export type PortableGuideDocument = { metadata: PortableGuideMetadata; content: string };
 
 function section(markdown: string, heading: string, nextHeading?: string): string {
   const start = markdown.indexOf(`# ${heading}\n`);
@@ -48,15 +45,5 @@ export const PortableAgencyCodec = {
   },
   serialize(value: PortableAgencyDocument): string {
     return serializePortableMarkdown(value.metadata, `# Lilka workflow\n\n${typedJsonSection('lilka-agency-config', value.config)}`);
-  },
-};
-
-export const PortableGuideCodec = {
-  parse(source: string): PortableGuideDocument {
-    const document = parsePortableMarkdown(source, PortableGuideMetadataSchema);
-    return { metadata: document.attributes, content: document.body };
-  },
-  serialize(value: PortableGuideDocument): string {
-    return serializePortableMarkdown(value.metadata, value.content);
   },
 };

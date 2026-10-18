@@ -1,6 +1,5 @@
 import type { ToolSet } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
@@ -60,7 +59,6 @@ export abstract class AiContract {
     taskMissionContext?: string;
     conversationContext?: string;
     sessionContext?: string;
-    guideContext?: ResolvedGuideContext;
     projectId?: string;
     /** Resolved private-memory account/profile identity from the parent execution. */
     userProfileId?: string | null;

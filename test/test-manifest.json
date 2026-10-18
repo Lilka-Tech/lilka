@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-10-18T03:12:47.487Z",
-  "totalFiles": 1499,
-  "totalBatches": 1388,
+  "generatedAt": "2026-10-18T18:58:09.690Z",
+  "totalFiles": 1507,
+  "totalBatches": 1395,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -2056,6 +2056,30 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/console/custom-model-options.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/console/custom-model-options.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/console/custom-model-options.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/console/CustomModelsSettings.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/console/CustomModelsSettings.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/console/CustomModelsSettings.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/contexts/AppModeContext.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -2497,6 +2521,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/account/login-without-account.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/account/provider-named-keys.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/account/provider-named-keys.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/account/provider-named-keys.dom.test.tsx"
       ]
     },
     {
@@ -6546,6 +6582,30 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/custom-model-routing.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/custom-model-routing.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/custom-model-routing.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/custom-model-schema-upgrade.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/custom-model-schema-upgrade.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/custom-model-schema-upgrade.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/custom-tool-enforcement.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -6963,6 +7023,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/hooks/hooks-module-bootstrap.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/hooks/idle-skill-review.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/hooks/idle-skill-review.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/hooks/idle-skill-review.integration.test.ts"
       ]
     },
     {
@@ -9294,6 +9366,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/agents/outbound/seed/improvement-manager-agent.seed.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/agents/outbound/seed/improvement-manager-agent.seed.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/agents/outbound/seed/improvement-manager-agent.seed.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/appearance-backgrounds/domain/use-cases/appearance-background.use-cases.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9894,54 +9978,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/unit/server/lilka/modules/guides/guide-content-readback.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/guides/guide-content-readback.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/guides/guide-content-readback.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/guides/guide-resolver.service.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/guides/guide-resolver.service.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/guides/guide-resolver.service.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/guides/guide-service-paths.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/guides/guide-service-paths.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/guides/guide-service-paths.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/guides/guide-type.service.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/guides/guide-type.service.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/guides/guide-type.service.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/unit/server/lilka/modules/harness/harness-browser-session-cleanup.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -10251,6 +10287,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/hooks/hook-draft-preview.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/hooks/idle-skill-review.service.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/hooks/idle-skill-review.service.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/hooks/idle-skill-review.service.test.ts"
       ]
     },
     {
@@ -12054,6 +12102,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/hook-agent-idle-cancellation.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/hook-agent-idle-cancellation.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/hook-agent-idle-cancellation.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/hook-lifecycle-trace.writer.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -12243,6 +12303,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/outbound/services/ai-stream-log-redactor.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/models/custom-model.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/models/custom-model.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/models/custom-model.test.ts"
       ]
     },
     {
@@ -12663,6 +12735,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/projects/apply-project-snapshot-behavior-hooks.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/projects/apply-project-snapshot-custom-models.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/projects/apply-project-snapshot-custom-models.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/projects/apply-project-snapshot-custom-models.test.ts"
       ]
     },
     {
@@ -16602,6 +16686,7 @@
         "test/unit/server/shared/helpers/learning-payload-safety.helper.test.ts",
         "test/unit/server/shared/helpers/lilka-data-directory.test.ts",
         "test/unit/server/shared/helpers/log-redaction.helper.test.ts",
+        "test/unit/server/shared/helpers/portable-provider-url.test.ts",
         "test/unit/server/shared/helpers/portable-stream-parts-sanitization.test.ts",
         "test/unit/server/shared/helpers/resolve-user-shell.helper.test.ts",
         "test/unit/server/shared/helpers/sqlite-write-coordinator.test.ts"

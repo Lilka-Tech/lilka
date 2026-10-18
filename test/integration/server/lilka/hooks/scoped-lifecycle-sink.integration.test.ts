@@ -1,3 +1,4 @@
+import { IdleSkillReviewService } from '@/server/lilka/hooks/domain/services/idle-skill-review.service';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -776,7 +777,7 @@ describe('scoped lifecycle sink', () => {
       return randomUUID();
     };
     const events: any[] = [];
-    const sink = new ScopedLifecycleSink(db, async () => actor, (action, event, captured, state) => engine.execute(action, event, captured, state), undefined, (event) => { events.push(event); });
+    const sink = new ScopedLifecycleSink(db, async () => actor, (action, event, captured, state) => engine.execute(action, event, captured, state), undefined, (event) => { events.push(event); }, undefined, undefined, undefined, new IdleSkillReviewService());
     useCase.stableLifecycle = new StableAgentLifecycle(sink);
     const chunks: any[] = [];
     for await (const chunk of useCase.execute({ agentId: sourceAgent, projectId: project, accountUserId: actor, userPrompt: 'Brand-new conversation' })) chunks.push(chunk);

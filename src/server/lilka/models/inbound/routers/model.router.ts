@@ -1,9 +1,12 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import { ModelEntity } from '../../domain/entities/model.entity';
+import { ExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import type { ModelEntity } from '../../domain/entities/model.entity';
+import { CustomModelService } from '../../domain/services/custom-model.service';
 import { CreateModelUseCase } from '../../domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '../../domain/use-cases/delete-model.use-case';
 import { EstimateCostUseCase } from '../../domain/use-cases/estimate-cost.use-case';
@@ -45,7 +48,33 @@ export class ModelRouter {
     private readonly deleteModelUseCase: DeleteModelUseCase,
     private readonly estimateCostUseCase: EstimateCostUseCase,
     private readonly queryAiUsageUseCase: QueryAiUsageUseCase,
+    private readonly customModelService: CustomModelService,
   ) {}
+
+  @Query({ input: z.object({ id: UuidSchema }), output: ExecutionSequenceSchema })
+  async queryCustomModelSequence(@Input() input: { id: Parameters<CustomModelService['sequence']>[0] }) {
+    try {
+      return await this.customModelService.sequence(input.id);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
+  }
+
+  @Mutation({
+    input: z.object({
+      id: UuidSchema.optional(),
+      name: z.string().trim().min(1),
+      executionSequence: ExecutionSequenceSchema.refine((entries) => entries.length > 0 && entries.length <= 50),
+    }),
+    output: ModelResponseSchema,
+  })
+  async saveCustomModel(@Input() input: Parameters<CustomModelService['save']>[0]): Promise<ModelEntity> {
+    try {
+      return await this.customModelService.save(input);
+    } catch (error) {
+      throwModelMutationError(error);
+    }
+  }
 
   @Query({
     output: ModelListResponseSchema,
@@ -153,8 +182,23 @@ export class ModelRouter {
 }
 
 function throwModelMutationError(error: unknown): never {
-  if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
-  if (error instanceof ConflictException) throw new TRPCError({ code: 'CONFLICT', message: error.message, cause: error });
-  if (error instanceof NotFoundException) throw new TRPCError({ code: 'NOT_FOUND', message: error.message, cause: error });
+  if (error instanceof BadRequestException)
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: error.message,
+      cause: error,
+    });
+  if (error instanceof ConflictException)
+    throw new TRPCError({
+      code: 'CONFLICT',
+      message: error.message,
+      cause: error,
+    });
+  if (error instanceof NotFoundException)
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: error.message,
+      cause: error,
+    });
   throw error;
 }

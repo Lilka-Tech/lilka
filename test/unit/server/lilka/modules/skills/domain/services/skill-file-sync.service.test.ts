@@ -3,6 +3,27 @@ import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skil
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('SkillFileSyncService', () => {
+  it('uses bootstrap snapshot without repository reads and still checks source revocation', async () => {
+    const calls: any[] = [];
+    const queries: string[] = [];
+    let revoked = false;
+    const db = { query: async (sql: string) => {
+      queries.push(sql);
+      if (sql.includes("name='memory_skill_source_review'")) return [{ name: 'memory_skill_source_review' }];
+      if (sql.includes("name='skill_learning_sources'")) return [];
+      return revoked ? [{ skill_id: 'one' }] : [];
+    } };
+    const service = new SkillFileSyncService(createPinoLoggerMock() as any, {} as any, {} as any,
+      { syncSkillToFilesystem: async (...args: any[]) => { calls.push(args); } } as any, db as any);
+    const skill = { id: 'one', name: 'One', files: [{ path: 'SKILL.md', content: 'safe' }] } as any;
+    await service.syncSnapshotToFilesystem(skill, { reuseIdentical: true });
+    expect(calls).toEqual([['One', [{ path: 'SKILL.md', content: 'safe' }], { reuseIdentical: true }]]);
+    expect(queries.length).toBe(3);
+    revoked = true;
+    await expect(service.syncSnapshotToFilesystem(skill, { reuseIdentical: true })).rejects.toThrow('requires review');
+    expect(calls.length).toBe(1);
+  });
+
   it('rejects parent directory traversal in relative paths', async () => {
     const service = new SkillFileSyncService(createPinoLoggerMock() as any, {} as any, {} as any, {} as any);
 

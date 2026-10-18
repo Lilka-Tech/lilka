@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "source": "/Users/caleul/.codex/skills/git-commit-identity",
+  "sourceKey": "client-variant:Lilka:git-commit-identity-lilka",
+  "targetProject": "Lilka",
+  "targetProjectId": "cd855aaf-3a46-4c52-b861-45c806f811e7",
+  "originalName": "git-commit-identity-lilka",
+  "grantAutomatically": true,
+  "sourceFiles": {
+    "migration-provenance.json": "010b46b88074ecf1cd093af44b7da9bdb61e6a3664967ad36ff437e3f798be3c",
+    "SKILL.md": "1c73b18c01d7dee4baad76887a2849d63d4c44c47bfec27545591863023fcd25"
+  },
+  "filesystemOnlyAssets": [],
+  "largeTextAssets": [],
+  "dependencies": [],
+  "notes": "Variante filtrada para este projeto. Não contém configurações de clientes alheios."
+}

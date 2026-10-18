@@ -4,6 +4,7 @@ import { OAuthConnectionsModule } from '../oauth-connections/oauth-connections.m
 import { ProviderEntity } from '../providers/domain/entities/provider.entity';
 import { ModelEntity } from './domain/entities/model.entity';
 import { ModelsRepository } from './domain/repositories/models.repository';
+import { CustomModelService } from './domain/services/custom-model.service';
 import { BulkUpdateCapabilitiesUseCase } from './domain/use-cases/bulk-update-capabilities.use-case';
 import { CreateModelUseCase } from './domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from './domain/use-cases/delete-model.use-case';
@@ -26,6 +27,7 @@ import { ModelsSeed } from './outbound/seed/models.seed';
   imports: [TypeOrmModule.forFeature([ModelEntity, ProviderEntity]), OAuthConnectionsModule],
   providers: [
     ModelRouter,
+    CustomModelService,
     { provide: ModelsRepository, useClass: ModelsRepositoryAdapter },
     QueryModelsUseCase,
     QueryModelByIdUseCase,

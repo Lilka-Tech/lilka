@@ -83,3 +83,11 @@ describe('AiPort', () => {
     }
   });
 });
+
+
+it('rejects custom routes before creating any network transport', async () => {
+  let invoked = false;
+  const port = new AiPort(createPinoLoggerMock() as any, { create: async () => { invoked = true; } } as any);
+  await expect(port.getModelInstanceAsync({ name: 'My route', provider: { name: 'custom-models' } } as any)).rejects.toThrow('sequência');
+  expect(invoked).toBe(false);
+});

@@ -1,6 +1,8 @@
+import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import { ModelEntity } from '../entities/model.entity';
 
 export type ModelCreatePayload = {
+  executionSequence?: ExecutionBackendEntry[] | null;
   providerId: string;
   name: string;
   interactionKind?: 'generative' | 'choice';
@@ -16,6 +18,7 @@ export type ModelCreatePayload = {
 };
 
 export type ModelUpdatePayload = {
+  executionSequence?: ExecutionBackendEntry[] | null;
   name?: string;
   interactionKind?: 'generative' | 'choice';
   pricePerMTokensIn?: number | null;

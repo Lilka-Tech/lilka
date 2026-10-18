@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableConfigurationStore } from '@/server/lilka/harness/portable-resources/portable-configuration-store.service';
-import { PortableAgencyCodec, PortableAgentCodec, PortableGuideCodec } from '@/server/lilka/harness/portable-resources/portable-resource.codecs';
+import { PortableAgencyCodec, PortableAgentCodec } from '@/server/lilka/harness/portable-resources/portable-resource.codecs';
 import { PortableResourcePaths } from '@/server/lilka/harness/portable-resources/portable-resource.paths';
 
 const roots: string[] = [];
@@ -69,32 +69,10 @@ describe('portable configuration codecs', () => {
     expect(PortableAgencyCodec.parse(PortableAgencyCodec.serialize(value))).toEqual(value);
   });
 
-  it('validates Guide audience, loading, and always-load membership independently of type', () => {
-    const value = {
-      metadata: {
-        id: 'deploy',
-        name: 'Deploy',
-        description: '',
-        'lilka-schema': 1 as const,
-        loading: 'on-match' as const,
-        audience: 'selected-agents' as const,
-        'agent-ids': ['release-manager'],
-        'always-load-for-agent-ids': ['release-manager'],
-        'intent-matchers': ['deploy'],
-        'path-matchers': [],
-        'tool-matchers': [],
-        enabled: true,
-      },
-      content: '# Deploy safely',
-    };
-    expect(PortableGuideCodec.parse(PortableGuideCodec.serialize(value))).toEqual(value);
-  });
-
   it('keeps protocol and Lilka namespaces distinct', () => {
     expect(PortableResourcePaths.skill('Deploy-Service')).toBe('skills/deploy-service/skill.md');
     expect(PortableResourcePaths.agent('Release-Manager')).toBe('lilka-agents/release-manager/agent.md');
     expect(PortableResourcePaths.agency('Release')).toBe('agencies/release/agency.md');
-    expect(() => PortableResourcePaths.guide('project-instructions', 'duplicate')).toThrow();
     expect(() => PortableResourcePaths.operationalMemory('investigative/private.md')).toThrow();
   });
 

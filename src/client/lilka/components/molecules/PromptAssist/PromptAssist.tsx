@@ -60,7 +60,7 @@ const panelStyle: CSSProperties = {
   bottom: 'calc(100% + 6px)',
   zIndex: 50,
   border: '1px solid var(--lk-border-strong)',
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   borderRadius: 8,
   boxShadow: 'var(--lk-sh-3)',
   maxHeight: 280,

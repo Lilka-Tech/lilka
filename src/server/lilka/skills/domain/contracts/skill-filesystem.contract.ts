@@ -7,7 +7,7 @@ export type SkillDirectoryChange = {
 
 export abstract class SkillFilesystemContract {
   abstract changeSkillDirectory<T>(change: SkillDirectoryChange, commit: () => Promise<T>): Promise<T>;
-  abstract syncSkillToFilesystem(skillName: string, files: { path: string; content: string }[]): Promise<void>;
+  abstract syncSkillToFilesystem(skillName: string, files: { path: string; content: string }[], options?: { reuseIdentical?: boolean }): Promise<void>;
   abstract removeSkillDirectory(skillName: string): Promise<void>;
   abstract readSkillDirectory(dirPath: string): Promise<{ path: string; content: string }[]>;
 }

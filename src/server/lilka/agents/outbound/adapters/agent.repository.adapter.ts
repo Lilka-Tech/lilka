@@ -1,9 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { type DeepPartial, In, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { type DeepPartial, In, type QueryDeepPartialEntity, type Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { assertCustomModelTarget, modelWithCredential } from '@/server/lilka/models/domain/services/custom-model.service';
 import { PluginAgentBindingEntity } from '@/server/lilka/plugins/domain/entities/plugin-agent-binding.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -270,25 +271,48 @@ export class AgentRepositoryAdapter implements AgentRepository {
         : Promise.resolve([] as AcpProviderEntity[]),
     ]);
 
-    const modelById = new Map(models.map((m) => [m.id, m]));
-    const acpById = new Map(acpProviders.map((p) => [p.id, p]));
+    // Custom models are deliberately a single level so no recursive resolution can change order.
+    const customEntries = models.flatMap((model) => model.executionSequence ?? []);
+    const nestedModelIds = customEntries.filter((entry) => entry.type === 'model').map((entry) => entry.id);
+    const nestedAcpIds = customEntries.filter((entry) => entry.type === 'acp').map((entry) => entry.id);
+    const [nestedModels, nestedAcps] = await Promise.all([
+      nestedModelIds.length
+        ? this.modelRepository.find({
+            where: { id: In(nestedModelIds) },
+            relations: ['provider'],
+          })
+        : [],
+      nestedAcpIds.length ? this.acpProviderRepository.find({ where: { id: In(nestedAcpIds) } }) : [],
+    ]);
+    const modelById = new Map([...models, ...nestedModels].map((m) => [m.id, m]));
+    const acpById = new Map([...acpProviders, ...nestedAcps].map((p) => [p.id, p]));
 
     for (const agent of agents) {
       const resolved: ResolvedExecutionEntry[] = [];
-      for (const entry of agent.executionSequence ?? []) {
-        if (entry.type === 'model') {
-          const entity = modelById.get(entry.id);
-          if (entity) {
-            resolved.push({ type: 'model', id: entry.id, entity });
+      for (const selected of agent.executionSequence ?? []) {
+        const custom = selected.type === 'model' ? modelById.get(selected.id) : undefined;
+        const entries = custom?.executionSequence ?? [selected];
+        if (custom?.executionSequence && selected.credentialId) throw new NotFoundException('Selecione a chave em cada etapa do modelo personalizado.');
+        for (const entry of entries) {
+          if (entry.type === 'model') {
+            const entity = modelById.get(entry.id);
+            if (entity) {
+              if (custom?.executionSequence) assertCustomModelTarget(entity);
+              resolved.push({
+                type: 'model',
+                id: entry.id,
+                entity: modelWithCredential(entity, entry.credentialId),
+              });
+            } else if (custom?.executionSequence || entry.credentialId) {
+              throw new NotFoundException('Uma etapa do modelo personalizado referencia um modelo removido.');
+            } else {
+              this.logger.warn(`Agent ${agent.id}: model ${entry.id} referenced in executionSequence no longer exists, skipping`);
+            }
           } else {
-            this.logger.warn(`Agent ${agent.id}: model ${entry.id} referenced in executionSequence no longer exists, skipping`);
-          }
-        } else if (entry.type === 'acp') {
-          const entity = acpById.get(entry.id);
-          if (entity) {
-            resolved.push({ type: 'acp', id: entry.id, entity });
-          } else {
-            this.logger.warn(`Agent ${agent.id}: ACP provider ${entry.id} referenced in executionSequence no longer exists, skipping`);
+            const entity = acpById.get(entry.id);
+            if (entity) resolved.push({ type: 'acp', id: entry.id, entity });
+            else if (custom?.executionSequence) throw new NotFoundException('Uma etapa do modelo personalizado referencia um ACP removido.');
+            else this.logger.warn(`Agent ${agent.id}: ACP provider ${entry.id} referenced in executionSequence no longer exists, skipping`);
           }
         }
       }

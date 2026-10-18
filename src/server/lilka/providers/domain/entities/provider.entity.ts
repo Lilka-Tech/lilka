@@ -18,6 +18,9 @@ export class ProviderEntity {
   apiKey?: string;
 
   @Column({ type: 'simple-json', nullable: true })
+  credentials?: ProviderCredential[];
+
+  @Column({ type: 'simple-json', nullable: true })
   authFields?: ProviderAuthField[];
 
   @Column({ default: false })
@@ -35,3 +38,5 @@ export type ProviderAuthField = {
   value: string;
   prefix?: string;
 };
+
+export type ProviderCredential = { id: string; name: string; apiKey: string };

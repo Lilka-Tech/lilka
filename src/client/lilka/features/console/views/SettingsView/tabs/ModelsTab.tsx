@@ -20,6 +20,7 @@ import {
 import { LilkaFreeWizard } from '@/client/lilka/features/console/views/AiView/LilkaFreeWizard';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { CustomModelsSettings } from './CustomModelsSettings';
 
 type ModelGroup = {
   key: string;
@@ -128,6 +129,12 @@ export function ModelsTab() {
     const fallbackProviderOrder = Number.MAX_SAFE_INTEGER;
     const rawModels = (models.data ?? []) as unknown as ModelListItem[];
     const sortedModels = rawModels
+      .filter(
+        (model) =>
+          model.provider?.name !== 'lilka-free' &&
+          model.provider?.name !== 'custom-models' &&
+          !(model as ModelListItem & { executionSequence?: unknown[] }).executionSequence?.length,
+      )
       .map((model, index) => ({ index, model }))
       .sort((left, right) => {
         const leftProviderOrder = providerOrder.get(left.model.provider?.id ?? '') ?? fallbackProviderOrder;
@@ -219,6 +226,7 @@ export function ModelsTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <CustomModelsSettings />
       <LilkaFreeWizard />
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}

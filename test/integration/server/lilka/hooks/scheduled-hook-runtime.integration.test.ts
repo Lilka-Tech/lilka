@@ -108,6 +108,9 @@ describe('scheduled Hook runtime', () => {
     );
     const persisted = db.getRepository(TraceEventEntity);
     const writer = new HookLifecycleTraceWriter(db, {
+      closeExecution: async (traceId: string, status: ExecutionTraceEntity['status']) => {
+        await db.getRepository(ExecutionTraceEntity).update(traceId, { status, completedAt: new Date() });
+      },
       appendExecutionEvent: async (traceId: string, input: Record<string, unknown>) => {
         await persisted.save(
           persisted.create({

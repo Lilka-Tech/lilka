@@ -123,7 +123,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;
     sessionContext?: string;
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
@@ -141,7 +140,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         maxDepth: Math.min(SubagentExecutorAdapter.MAX_DEPTH, params.executionContext?.maxDepth ?? Number.POSITIVE_INFINITY),
       },
     };
-    const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings, memoryContext, sessionContext, guideContext } = params;
+    const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings, memoryContext, sessionContext } = params;
     const subagentId = randomUUID();
     params.executionContext = {
       ...params.executionContext,
@@ -174,7 +173,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         subagentId,
         memoryContext,
         sessionContext,
-        guideContext,
         abortSignal: params.abortSignal,
         executionContext: params.executionContext,
       });
@@ -220,7 +218,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;
     sessionContext?: string;
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
@@ -234,7 +231,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       userSettings,
       memoryContext,
       sessionContext,
-      guideContext,
       abortSignal,
       executionContext,
     } = params;
@@ -251,7 +247,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       userSettings,
       memoryContext,
       sessionContext,
-      guideContext,
       abortSignal,
       executionContext,
     });
@@ -266,7 +261,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     resolvedCapabilities: ResolvedAgentCapabilities,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): Promise<ToolSet> {
@@ -293,7 +287,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         depth,
         memoryContext,
         sessionContext,
-        guideContext,
         abortSignal,
         executionContext,
       ),
@@ -317,7 +310,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     depth: number,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): SubagentDiscoveryContext {
@@ -335,7 +327,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             context: args.context !== undefined ? String(args.context) : undefined,
             depth: depth + 1,
             userSettings,
-            guideContext,
             abortSignal,
             executionContext,
           });
@@ -354,7 +345,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                 userSettings,
                 memoryContext,
                 sessionContext,
-                guideContext,
                 abortSignal,
                 executionContext,
               })
@@ -368,7 +358,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                 userSettings,
                 memoryContext,
                 sessionContext,
-                guideContext,
                 abortSignal,
                 executionContext,
               });
@@ -387,7 +376,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     role: 'team-leader' | 'worker',
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
     /**
@@ -429,7 +417,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             knowledgeContext: context.knowledge.context,
             userProfileId: executionContext?.userProfileId,
             sessionContext,
-            guideContext,
             projectId: executionContext?.projectId ?? undefined,
             conversationId: executionContext?.conversationId ?? undefined,
             generationRunId: executionContext?.generationRunId ?? undefined,
@@ -457,7 +444,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                   await this.agentCapabilityResolver.resolve(child.id, executionContext?.projectId as UUID | undefined),
                   memoryContext,
                   sessionContext,
-                  guideContext,
                   abortSignal,
                   executionContext,
                 ),
@@ -487,7 +473,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     subagentId: string;
     memoryContext?: MemoryContextBundle;
     sessionContext?: string;
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
@@ -525,7 +510,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         role,
         params.memoryContext,
         params.sessionContext,
-        params.guideContext,
         params.abortSignal,
         params.executionContext,
         priorTurns.length > 0 ? [...priorTurns] : undefined,
@@ -542,7 +526,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         params.executionContext,
         params.memoryContext,
         params.sessionContext,
-        params.guideContext,
       );
 
       aggregatedUsage = LanguageModelUsageHelper.add(aggregatedUsage, generation.usage);
@@ -619,7 +602,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     runId: UUID;
     memoryContext?: MemoryContextBundle;
     sessionContext?: string;
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
@@ -689,7 +671,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           'team-leader',
           params.memoryContext,
           params.sessionContext,
-          params.guideContext,
           params.abortSignal,
           params.executionContext,
         );
@@ -821,7 +802,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       subagentId: string;
       memoryContext?: MemoryContextBundle;
       sessionContext?: string;
-      guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
       abortSignal?: AbortSignal;
       executionContext?: SubagentExecutionContext;
     },
@@ -846,7 +826,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         userSettings: params.userSettings,
         memoryContext: params.memoryContext,
         sessionContext: params.sessionContext,
-        guideContext: params.guideContext,
         abortSignal: params.abortSignal,
         executionContext: params.executionContext,
       });
@@ -894,7 +873,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       depth: number;
       memoryContext?: MemoryContextBundle;
       sessionContext?: string;
-      guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
       abortSignal?: AbortSignal;
       executionContext?: SubagentExecutionContext;
     },
@@ -925,7 +903,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       'team-leader',
       params.memoryContext,
       params.sessionContext,
-      params.guideContext,
       params.abortSignal,
       params.executionContext,
       priorContext,
@@ -1034,7 +1011,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     executionContext?: SubagentExecutionContext,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
   ): AsyncGenerator<SubagentStreamEvent, ProcessTurnResult> {
     let accumulatedText = '';
     let usage: DomainLanguageModelUsage | undefined;
@@ -1062,7 +1038,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           subagentId,
           depth,
           userSettings,
-          guideContext,
           abortSignal,
           executionContext,
         );
@@ -1138,7 +1113,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           executionContext,
           memoryContext,
           sessionContext,
-          guideContext,
         );
         accumulatedText += `\n[Subagent result]: ${childResult.text}\n`;
         usage = LanguageModelUsageHelper.add(usage, childResult.usage);
@@ -1203,7 +1177,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     executionContext?: SubagentExecutionContext,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
   ): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
     const typedArgs = args as SubagentToolCallArgs;
 
@@ -1227,7 +1200,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         userSettings,
         memoryContext,
         sessionContext,
-        guideContext,
         abortSignal,
         executionContext,
       });
@@ -1253,7 +1225,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         userSettings,
         memoryContext,
         sessionContext,
-        guideContext,
         abortSignal,
         executionContext,
       });
@@ -1273,7 +1244,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     subagentId: string,
     depth: number,
     userSettings: UserSettingsEntity,
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
@@ -1290,7 +1260,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       context: args.context,
       depth: depth + 1,
       userSettings,
-      guideContext,
       abortSignal,
       executionContext,
     });

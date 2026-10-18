@@ -18,8 +18,8 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
     private readonly logger: PinoLogger,
   ) {}
 
-  async syncSkillToFilesystem(skillName: string, files: { path: string; content: string }[]): Promise<void> {
-    await this.changeSkillDirectory({ previousName: skillName, nextName: skillName, files }, async () => undefined);
+  async syncSkillToFilesystem(skillName: string, files: { path: string; content: string }[], options?: { reuseIdentical?: boolean }): Promise<void> {
+    await this.changeSkillDirectory({ previousName: skillName, nextName: skillName, files, reuseIdentical: options?.reuseIdentical }, async () => undefined);
   }
 
   async removeSkillDirectory(skillName: string): Promise<void> {
@@ -63,16 +63,13 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
     const previous = change.previousName ? this.validateRelativePath(base, change.previousName) : null;
     const next = change.nextName ? this.validateRelativePath(base, change.nextName) : null;
     for (const destination of [previous, next]) if (destination) await this.assertNoSymlink(base, destination);
-    if (next && next !== previous && (await this.exists(next))) {
+    if (next && (await this.exists(next))) {
       if (change.reuseIdentical) {
         const existing = await this.readSkillDirectory(next);
-        if (
-          existing.length === files.length &&
-          existing.every((file) => files.some((candidate) => candidate.path === file.path && candidate.content === file.content))
-        )
-          return commit();
+        const expected = new Map(files.map((file) => [file.path, file.content]));
+        if (existing.length === files.length && existing.every((file) => expected.get(file.path) === file.content)) return commit();
       }
-      throw new Error('Já existe um diretório para a skill de destino');
+      if (next !== previous) throw new Error('Já existe um diretório para a skill de destino');
     }
     const temporary = await fs.promises.mkdtemp(path.join(base, '.lilka-skill-'));
     const staged = path.join(temporary, 'next');

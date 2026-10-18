@@ -64,7 +64,7 @@ export class PortableSyncStateService {
       const actual = new Map(files.map((item) => [`${item.kind}:${item.id.toLocaleLowerCase()}`, item.digest]));
       const indexed = new Map(
         manifest.resources
-          .filter((item) => ['instructions', 'skill', 'guide', 'agent', 'agency'].includes(item.kind))
+          .filter((item) => ['skill', 'agent', 'agency'].includes(item.kind))
           .map((item) => [`${item.kind}:${item.id.toLocaleLowerCase()}`, item.digest]),
       );
       let pendingFilesystemChanges = 0;

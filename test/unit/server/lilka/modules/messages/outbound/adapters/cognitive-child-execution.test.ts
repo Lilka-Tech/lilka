@@ -106,7 +106,6 @@ function fixture(run: AiContract['generateStream'] = () => textResult('child ans
     tools as never,
     capabilities as never,
     { findAgentById: async () => named } as never,
-    undefined,
     moduleRef as never,
   );
   const dynamic = new SubagentExecutorAdapter(createPinoLoggerMock() as never, tools as never, capabilities as never, advisor, coordinator, moduleRef as never);

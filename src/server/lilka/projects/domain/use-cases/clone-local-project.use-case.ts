@@ -29,9 +29,6 @@ export class CloneLocalProjectUseCase {
     snapshot.meta.gitOrigins = [];
     // A clone grants no filesystem watch or workspace-file access. Content is portable.
     for (const trigger of snapshot.triggers) { trigger.isActive = false; trigger.folderPath = null; }
-    // Missing workspace guide placeholders contain no portable content to copy.
-    snapshot.harness.guides = snapshot.harness.guides.filter((guide) => guide.content.trim().length > 0);
-    for (const guide of snapshot.harness.guides) { guide.sourceType = 'managed'; guide.sourcePath = null; }
     return this.unitOfWork.run(this, async (tx) => {
       const current = await tx.projects.findById(projectId);
       if (!current || current.ownerId !== source.ownerId || current.remoteId !== source.remoteId) throw new ForbiddenException('PROJECT_CLONE_AUTHORITY_CHANGED');

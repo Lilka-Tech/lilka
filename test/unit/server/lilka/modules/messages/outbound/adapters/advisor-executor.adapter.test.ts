@@ -298,7 +298,6 @@ describe('Advisor shared Action Surface runtime', () => {
       } as never,
       capabilities as never,
       { findAgentById: async () => child } as never,
-      undefined,
       moduleRef as never,
     );
     const { result } = await drain(

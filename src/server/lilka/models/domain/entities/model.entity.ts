@@ -1,6 +1,7 @@
 import { Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { z } from 'zod';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { type ExecutionBackendEntry, ExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -8,6 +9,8 @@ import { NullableNumberSchema, NullableStringSchema } from '@/server/shared/zod/
 
 @Entity()
 export class ModelEntity {
+  /** Runtime-only identity of the explicitly selected provider credential. */
+  credentialId?: string;
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)
   id!: UUID;
@@ -18,6 +21,9 @@ export class ModelEntity {
 
   @ZodColumn({}, z.string().min(1))
   name!: string;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, ExecutionSequenceSchema.nullable().optional())
+  executionSequence?: ExecutionBackendEntry[] | null;
 
   @ZodColumn({ type: 'varchar', default: 'generative' }, z.enum(['generative', 'choice']).default('generative'))
   interactionKind!: 'generative' | 'choice';

@@ -10,7 +10,6 @@ import { CommandRepository } from '@/server/lilka/commands/domain/repositories/c
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
-import { GuideService } from '@/server/lilka/guides/application/guide.service';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
@@ -30,9 +29,10 @@ import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.e
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
-import { buildHarnessRef, type HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
+import { buildHarnessRef, type HarnessRefType, parseHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import {
   portableMessageContent,
+  portableProviderBaseUrl,
   portableStreamParts,
   redactProjectSnapshotText,
   sanitizeHarnessPortableValue,
@@ -86,7 +86,6 @@ export class BuildProjectSnapshotUseCase {
     @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
     @Optional() @InjectRepository(HookDefinitionEntity) private readonly projectHooks?: Repository<HookDefinitionEntity>,
     @Optional() @InjectRepository(MessageEntity) private readonly messages?: Repository<MessageEntity>,
-    @Optional() private readonly guides?: GuideService,
     @Optional() @InjectRepository(AcpProviderEntity) private readonly cognitiveAcpProviders?: Repository<AcpProviderEntity>,
     @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
   ) {}
@@ -137,28 +136,6 @@ export class BuildProjectSnapshotUseCase {
         }
       }
     }
-    const acpRefs = new Map<string, string>();
-    const acpProviders: Array<{
-      ref: string;
-      name: string;
-      registryId?: string;
-    }> = [];
-    for (const agent of agents)
-      for (const entry of [...(agent.executionSequence ?? [])]) {
-        if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
-        const provider =
-          agent.resolvedExecutionSequence?.find((item) => item.type === 'acp' && item.id === entry.id)?.entity ??
-          (agent.acpProvider?.id === entry.id ? agent.acpProvider : undefined) ??
-          (await this.cognitiveAcpProviders?.findOneBy({ id: entry.id }));
-        if (!provider?.name) throw new NotFoundException(`ACP backend is unavailable for export: ${entry.id}`);
-        const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'acp-provider', entry.id);
-        acpRefs.set(entry.id, ref);
-        acpProviders.push({
-          ref,
-          name: provider.name,
-          ...(provider.registryId ? { registryId: provider.registryId } : {}),
-        });
-      }
     const modelIds = unique(
       agents.flatMap((agent) => [
         ...(agent.model?.id ? [agent.model.id] : []),
@@ -166,6 +143,48 @@ export class BuildProjectSnapshotUseCase {
       ]),
     );
     const models = this.modelsRepository ? await this.modelsRepository.findByIds(modelIds) : [];
+    const knownModelIds = new Set(models.map((model) => model.id));
+    // Include every concrete stage rather than exporting only the facade selected by the agent.
+    const dependencyIds = unique(
+      models.flatMap((model) => (model.executionSequence ?? []).flatMap((entry) => (entry.type === 'model' && !knownModelIds.has(entry.id) ? [entry.id] : []))),
+    );
+    if (dependencyIds.length) {
+      const dependencies = this.modelsRepository ? await this.modelsRepository.findByIds(dependencyIds) : [];
+      for (const id of dependencyIds)
+        if (!dependencies.some((model) => model.id === id)) throw new NotFoundException(`Custom model stage is unavailable for export: ${id}`);
+      models.push(...dependencies);
+    }
+    for (const model of models) {
+      for (const entry of model.executionSequence ?? []) {
+        if (entry.type !== 'model') continue;
+        const target = models.find((candidate) => candidate.id === entry.id);
+        if (
+          !target ||
+          target.executionSequence?.length ||
+          ['custom-models', 'lilka-free'].includes(target.provider.name) ||
+          target.interactionKind === 'choice'
+        ) {
+          throw new BadRequestException(`Custom model stage must reference a concrete generative model: ${entry.id}`);
+        }
+        if (entry.credentialId && !target.provider.credentials?.some((credential) => credential.id === entry.credentialId)) {
+          throw new BadRequestException(`Custom model stage references a missing credential: ${entry.credentialId}`);
+        }
+      }
+    }
+    const acpRefs = new Map<string, string>();
+    const acpProviders: Array<{ ref: string; name: string; registryId?: string }> = [];
+    const allEntries = [...agents.flatMap((agent) => agent.executionSequence ?? []), ...models.flatMap((model) => model.executionSequence ?? [])];
+    for (const entry of allEntries) {
+      if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
+      const provider =
+        agents.flatMap((agent) => agent.resolvedExecutionSequence ?? []).find((item) => item.type === 'acp' && item.id === entry.id)?.entity ??
+        agents.find((agent) => agent.acpProvider?.id === entry.id)?.acpProvider ??
+        (await this.cognitiveAcpProviders?.findOneBy({ id: entry.id }));
+      if (!provider?.name) throw new NotFoundException(`ACP backend is unavailable for export: ${entry.id}`);
+      const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'acp-provider', entry.id);
+      acpRefs.set(entry.id, ref);
+      acpProviders.push({ ref, name: provider.name, ...(provider.registryId ? { registryId: provider.registryId } : {}) });
+    }
     const providerIds = unique(models.map((model) => model.provider.id));
     const providers = this.providersRepository
       ? (await Promise.all(providerIds.map((id) => this.providersRepository?.findById(id)))).filter((provider) => provider != null)
@@ -178,6 +197,24 @@ export class BuildProjectSnapshotUseCase {
     const modelRefs = new Map(
       await Promise.all(models.map(async (model) => [model.id, await this.harnessRefs.getOrCreateHarnessRef(projectId, 'model', model.id)] as const)),
     );
+    const credentialIds = new Map<string, string>();
+    for (const provider of providers) {
+      for (const credential of provider.credentials ?? []) {
+        const mappedRef = await this.harnessRefs.findMappedHarnessRef?.(projectId, 'provider-credential' as HarnessRefType, credential.id);
+        const originId = mappedRef ? parseHarnessRef(mappedRef).id.split(':').at(-1) : undefined;
+        credentialIds.set(
+          `${provider.id}:${credential.id}`,
+          originId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(originId) ? originId : credential.id,
+        );
+      }
+    }
+    const portableCredential = (entry: { type: string; id: string; credentialId?: string }) => {
+      if (!entry.credentialId) return {};
+      const model = models.find((candidate) => candidate.id === entry.id);
+      const credentialId = model && credentialIds.get(`${model.provider.id}:${entry.credentialId}`);
+      if (!credentialId) throw new BadRequestException(`Selected model credential is unavailable for export: ${entry.credentialId}`);
+      return { credentialId: credentialId as UUID };
+    };
     const linkedAgencies = await this.agencyRepository.findAgenciesByIds(
       (project.linkedAgencyIds ?? (project.linkedAgencyId ? [project.linkedAgencyId] : [])) as UUID[],
     );
@@ -276,6 +313,7 @@ export class BuildProjectSnapshotUseCase {
                   ? { ...entry, ref: acpRefs.get(entry.id)! }
                   : {
                       ...entry,
+                      ...portableCredential(entry),
                       ref: modelRefs.get(entry.id) ?? buildHarnessRef('model', entry.id),
                     },
               )
@@ -310,40 +348,6 @@ export class BuildProjectSnapshotUseCase {
         inputTemplate: command.inputTemplate ? redactProjectSnapshotText(command.inputTemplate) : null,
       })),
     );
-    const serializedGuides: ProjectSnapshot['harness']['guides'] = this.guides
-      ? await Promise.all(
-          (await this.guides.list(projectId)).map(async (guide) => {
-            const guideContent = await this.guides?.content(guide);
-            return {
-              ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'guide', guide.id),
-              name: guide.name,
-              description: guide.description,
-              kind: guide.kind,
-              sourceType: guide.sourceType,
-              sourcePath: guide.sourcePath,
-              content: guideContent ? redactProjectSnapshotText(guideContent) : '',
-              loading: guide.loading,
-              matchers: guide.matchers ?? { intents: [], paths: [], tools: [] },
-              isPublic: guide.isPublic,
-              audience: guide.audience,
-              contentHash: guide.contentHash,
-              version: guide.version,
-              bindings: (guide.bindings ?? []).flatMap((binding) => {
-                const agentRef = agentRefs.get(binding.agentId);
-                return agentRef
-                  ? [
-                      {
-                        agentRef,
-                        mode: binding.mode,
-                        alwaysLoadForAgent: binding.alwaysLoadForAgent,
-                      },
-                    ]
-                  : [];
-              }),
-            };
-          }),
-        )
-      : [];
     const agencyRefs = await this.portableRefs(projectId, 'agency', agencies);
     const stepRefsById = new Map<string, string>();
     const serializedAgencies = await Promise.all(
@@ -509,14 +513,16 @@ export class BuildProjectSnapshotUseCase {
       },
       harness: {
         hooks: await this.serializeProjectHooks(projectId),
-        guides: serializedGuides,
         acpProviders,
         plugins: this.plugins ? await this.plugins.portableRequirements(projectId, agentRefs) : [],
         providers: providers.map((provider) => ({
           ref: providerRefs.get(provider.id) ?? buildHarnessRef('provider', provider.id),
           name: provider.name,
-          baseUrl: provider.baseUrl,
+          baseUrl: ['custom-models', 'lilka-free'].includes(provider.name)
+            ? `https://lilka.invalid/virtual/${provider.name}`
+            : portableProviderBaseUrl(provider.baseUrl),
           billingMode: provider.billingMode,
+          credentials: (provider.credentials ?? []).map(({ id, name }) => ({ id: credentialIds.get(`${provider.id}:${id}`) ?? id, name })),
           authFields: (provider.authFields ?? []).map(({ target, name, prefix }) => ({
             target,
             name,
@@ -524,6 +530,15 @@ export class BuildProjectSnapshotUseCase {
           })),
         })),
         models: models.map((model) => ({
+          ...(model.executionSequence?.length
+            ? {
+                executionSequence: model.executionSequence.map((entry) => ({
+                  ...entry,
+                  ...portableCredential(entry),
+                  ref: entry.type === 'model' ? modelRefs.get(entry.id)! : acpRefs.get(entry.id)!,
+                })),
+              }
+            : {}),
           ref: modelRefs.get(model.id) ?? buildHarnessRef('model', model.id),
           providerRef: providerRefs.get(model.provider.id) ?? buildHarnessRef('provider', model.provider.id),
           name: model.name,

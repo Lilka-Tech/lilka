@@ -59,7 +59,7 @@ const menuStyle: CSSProperties = {
   maxWidth: 340,
   maxHeight: 'min(520px, calc(100vh - 60px))',
   overflowY: 'auto',
-  background: 'var(--lk-panel)',
+  background: 'var(--lk-panel-solid)',
   border: '1px solid var(--lk-border-strong)',
   borderRadius: 10,
   boxShadow: '0 12px 40px rgba(0,0,0,0.35)',

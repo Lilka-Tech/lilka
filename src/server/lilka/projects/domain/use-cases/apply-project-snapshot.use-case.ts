@@ -1,3 +1,4 @@
+import { portableProviderBaseUrl } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -15,7 +16,6 @@ import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delet
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { GuideService } from '@/server/lilka/guides/application/guide.service';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/domain/entities/hook-migration-diagnostic.entity';
@@ -49,7 +49,7 @@ import type { OutputFormat } from '@/server/shared/enums/system/output-format.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
-import type { HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
+import { buildHarnessRef, type HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
 import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import {
@@ -60,6 +60,7 @@ import {
 } from '@/server/shared/schemas/project-snapshot.schema';
 import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
+import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectSnapshotUnitOfWorkContract } from '../contracts/project-snapshot-unit-of-work.contract';
@@ -114,7 +115,6 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() @InjectRepository(HookDefinitionEntity) private readonly projectHooks?: Repository<HookDefinitionEntity>,
     @Optional() @InjectRepository(HookActionEntity) private readonly projectHookActions?: Repository<HookActionEntity>,
     @Optional() @InjectRepository(HookMigrationDiagnosticEntity) private readonly hookDiagnostics?: Repository<HookMigrationDiagnosticEntity>,
-    @Optional() private readonly guides?: GuideService,
     @Optional() private readonly skillMutations?: SkillMutationService,
     @Optional() private readonly deleteAgent?: DeleteAgentUseCase,
     @Optional() private readonly deleteAgency?: DeleteAgencyUseCase,
@@ -175,6 +175,7 @@ export class ApplyProjectSnapshotUseCase {
       lastSyncError: null,
     });
     const ids = new Map<string, string>();
+    const credentialIds = new Map<string, string>();
     for (const [ref, id] of acpBindings) ids.set(ref, id);
     if (snapshot.harness.modelRequirements?.length) {
       const localModels = (await this.models?.findAll()) ?? [];
@@ -381,7 +382,27 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const item of snapshot.harness.providers) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await providersRepository?.findById(existingId) : null;
+      const mapped = existingId ? await providersRepository?.findById(existingId) : null;
+      // An origin mapping does not authorize sending an existing secret to a new endpoint.
+      const existing = mapped?.name === item.name && sameProviderEndpoint(mapped.baseUrl, item.baseUrl) ? mapped : null;
+      const credentials = (existing?.credentials ?? []).map((credential) => ({ ...credential }));
+      for (const credential of item.credentials ?? []) {
+        const ref = buildHarnessRef('provider-credential', `${item.ref}:${credential.id}`);
+        const mappedId = await this.refs.resolveMappedLocalId(projectId, ref);
+        const local = mappedId ? credentials.find((entry) => entry.id === mappedId) : undefined;
+        // A portable key is metadata, never authorization to adopt an unrelated local secret.
+        const localId = local?.id ?? randomUUID();
+        const occupied = new Set(credentials.filter((entry) => entry.id !== localId).map((entry) => entry.name.toLowerCase()));
+        let name = credential.name;
+        let suffix = 2;
+        while (occupied.has(name.toLowerCase())) {
+          const addition = ` (${suffix++})`;
+          name = `${credential.name.slice(0, 100 - addition.length)}${addition}`;
+        }
+        if (!local) credentials.push({ id: localId, name, apiKey: '' });
+        else local.name = name;
+        credentialIds.set(ref, localId);
+      }
       const authFields = item.authFields.map((field) => {
         const configured = existing?.authFields?.find((candidate) => candidate.target === field.target && candidate.name === field.name);
         return {
@@ -394,10 +415,11 @@ export class ApplyProjectSnapshotUseCase {
       if (existing) {
         await providersRepository?.update(existing.id, {
           name: item.name,
-          baseUrl: item.baseUrl,
+          baseUrl: existing.baseUrl,
           billingMode: item.billingMode,
           authFields,
-          configurationRequired: !existing.apiKey && !authFields.some((field) => field.value),
+          credentials,
+          configurationRequired: !existing.apiKey && !credentials.some((credential) => credential.apiKey) && !authFields.some((field) => field.value),
         });
         ids.set(item.ref, existing.id);
       } else {
@@ -405,7 +427,9 @@ export class ApplyProjectSnapshotUseCase {
         const created = await providersRepository.create({
           name: item.name,
           baseUrl: item.baseUrl,
+          apiKey: '',
           authFields,
+          credentials,
           billingMode: item.billingMode,
           configurationRequired: true,
         });
@@ -418,11 +442,22 @@ export class ApplyProjectSnapshotUseCase {
         localId: this.requiredMapping(ids, item.ref, 'provider'),
         remoteRef: item.ref,
       });
+      for (const credential of item.credentials ?? []) {
+        const ref = buildHarnessRef('provider-credential', `${item.ref}:${credential.id}`);
+        await this.refs.registerMapping({
+          projectId,
+          entityType: 'provider-credential',
+          harnessRef: ref,
+          localId: this.requiredMapping(credentialIds, ref, 'provider credential'),
+          remoteRef: ref,
+        });
+      }
     }
     for (const item of snapshot.harness.models) {
       const providerId = this.requiredMapping(ids, item.providerRef, 'model provider');
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-      const existing = existingId ? await modelsRepository?.findById(existingId) : null;
+      const mapped = existingId ? await modelsRepository?.findById(existingId) : null;
+      const existing = mapped?.provider?.id === providerId ? mapped : null;
       const payload = {
         name: item.name,
         supportsTools: item.supportsTools,
@@ -453,6 +488,13 @@ export class ApplyProjectSnapshotUseCase {
         harnessRef: item.ref,
         localId: this.requiredMapping(ids, item.ref, 'model'),
         remoteRef: item.ref,
+      });
+    }
+    // Allocate every model identity before wiring fallback steps so input order is irrelevant.
+    for (const item of snapshot.harness.models) {
+      if (item.executionSequence === undefined) continue;
+      await modelsRepository!.update(this.requiredMapping(ids, item.ref, 'custom model'), {
+        executionSequence: item.executionSequence === null ? null : this.importExecutionSequence(item.executionSequence, snapshot, ids, credentialIds),
       });
     }
     for (const item of snapshot.harness.agents) {
@@ -492,18 +534,7 @@ export class ApplyProjectSnapshotUseCase {
         presencePenalty: item.presencePenalty ?? null,
         frequencyPenalty: item.frequencyPenalty ?? null,
         reasoningEffort: item.reasoningEffort ?? null,
-        executionSequence: (item.executionSequence ?? []).map((entry) =>
-          entry.type === 'model'
-            ? {
-                type: entry.type,
-                id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution model') as UUID,
-              }
-            : {
-                type: entry.type,
-                id: this.requiredMapping(ids, snapshotExecutionBackendRef(entry), 'execution ACP') as UUID,
-                registryId: entry.registryId ?? snapshot.harness.acpProviders?.find((item) => item.ref === snapshotExecutionBackendRef(entry))?.registryId,
-              },
-        ),
+        executionSequence: this.importExecutionSequence(item.executionSequence ?? [], snapshot, ids, credentialIds),
         model: item.modelRef
           ? ({
               id: this.requiredMapping(ids, item.modelRef, 'agent model'),
@@ -520,102 +551,6 @@ export class ApplyProjectSnapshotUseCase {
         localId: created.id,
         remoteRef: item.ref,
       });
-    }
-    if (this.guides) {
-      const existingGuides = await this.guides.list(projectId);
-      for (const item of snapshot.harness.guides) {
-        const mappedGuideId = await this.refs.resolveMappedLocalId(projectId, item.ref);
-        const existing = existingGuides.find((guide) => guide.id === mappedGuideId) ?? existingGuides.find((guide) => guide.name === item.name);
-        let guide = existing;
-        if (!existing) {
-          if (item.sourceType === 'workspace-file' && item.sourcePath) {
-            try {
-              const localFileGuide = await this.guides.create({
-                projectId,
-                name: item.name,
-                description: item.description,
-                kind: item.kind,
-                sourceType: 'workspace-file',
-                sourcePath: item.sourcePath,
-                managedContent: null,
-                loading: item.loading,
-                matchers: item.matchers,
-                isPublic: item.isPublic,
-                audience: item.audience ?? (item.isPublic ? 'all-project-agents' : 'selected-agents'),
-                isActive: true,
-              });
-              if (localFileGuide.contentHash === item.contentHash) guide = localFileGuide;
-              else await this.guides.remove(localFileGuide.id, projectId);
-            } catch {
-              guide = undefined;
-            }
-          }
-          guide ??= await this.guides.create({
-            projectId,
-            name: item.name,
-            description: item.description,
-            kind: item.kind,
-            sourceType: 'managed',
-            sourcePath: null,
-            managedContent: item.content,
-            loading: item.loading,
-            matchers: item.matchers,
-            isPublic: item.isPublic,
-            audience: item.audience ?? (item.isPublic ? 'all-project-agents' : 'selected-agents'),
-            isActive: true,
-          });
-        } else if (!existing.isProtected) {
-          if (item.sourceType === 'workspace-file' && item.sourcePath) {
-            try {
-              const localFileGuide = await this.guides.update({
-                id: existing.id,
-                projectId,
-                name: item.name,
-                description: item.description,
-                kind: item.kind,
-                sourceType: 'workspace-file',
-                sourcePath: item.sourcePath,
-                managedContent: null,
-                loading: item.loading,
-                matchers: item.matchers,
-                isPublic: item.isPublic,
-                audience: item.audience ?? (item.isPublic ? 'all-project-agents' : 'selected-agents'),
-                isActive: true,
-              });
-              guide = localFileGuide.contentHash === item.contentHash ? localFileGuide : undefined;
-            } catch {
-              guide = undefined;
-            }
-          } else guide = undefined;
-          guide ??= await this.guides.update({
-            id: existing.id,
-            projectId,
-            name: item.name,
-            description: item.description,
-            kind: item.kind,
-            sourceType: 'managed',
-            sourcePath: null,
-            managedContent: item.content,
-            loading: item.loading,
-            matchers: item.matchers,
-            isPublic: item.isPublic,
-            audience: item.audience ?? (item.isPublic ? 'all-project-agents' : 'selected-agents'),
-            isActive: true,
-          });
-        }
-        if (!guide) continue;
-        await this.refs.registerMapping({
-          projectId,
-          entityType: 'guide',
-          harnessRef: item.ref,
-          localId: guide.id,
-          remoteRef: item.ref,
-        });
-        for (const binding of item.bindings) {
-          const agentId = this.requiredMapping(ids, binding.agentRef, 'guide agent');
-          await this.guides.bind(projectId, guide.id, agentId, binding.alwaysLoadForAgent ?? binding.mode === 'required');
-        }
-      }
     }
     for (const item of snapshot.harness.commands) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
@@ -1110,9 +1045,6 @@ export class ApplyProjectSnapshotUseCase {
           where: { id: localId, originProjectId: projectId },
         });
         if (owned) await this.skillMutations?.remove(localId);
-      } else if (deleted.kind === 'guide') {
-        const owned = (await this.guides?.list(projectId))?.find((guide) => guide.id === localId);
-        if (owned) await this.guides?.remove(localId, projectId);
       }
     }
     await this.applyProjectHooks(projectId, snapshot, ids, legacyBehaviorKeys);
@@ -1459,6 +1391,29 @@ export class ApplyProjectSnapshotUseCase {
     return trigger?.id ?? null;
   }
 
+  private importExecutionSequence(
+    sequence: NonNullable<ProjectSnapshot['harness']['agents'][number]['executionSequence']>,
+    snapshot: ProjectSnapshot,
+    ids: Map<string, string>,
+    credentialIds: Map<string, string>,
+  ): ExecutionBackendEntry[] {
+    return sequence.map((entry) => {
+      const ref = snapshotExecutionBackendRef(entry);
+      const id = this.requiredMapping(ids, ref, `execution ${entry.type}`) as UUID;
+      if (entry.type === 'acp')
+        return {
+          type: 'acp',
+          id,
+          registryId: entry.registryId ?? snapshot.harness.acpProviders?.find((provider) => provider.ref === ref)?.registryId,
+        };
+      if (!entry.credentialId) return { type: 'model', id };
+      const model = snapshot.harness.models.find((model) => model.ref === ref);
+      if (!model) throw new BadRequestException('Uma seleção de chave exige a definição portátil do modelo e do provedor.');
+      const credentialRef = buildHarnessRef('provider-credential', `${model.providerRef}:${entry.credentialId}`);
+      return { type: 'model', id, credentialId: this.requiredMapping(credentialIds, credentialRef, 'model credential') as UUID };
+    });
+  }
+
   private requiredMapping(ids: Map<string, string>, ref: string, label: string): string {
     const id = ids.get(ref);
     if (!id) throw new NotFoundException(`Imported ${label} mapping is missing: ${ref}`);
@@ -1470,7 +1425,11 @@ export class ApplyProjectSnapshotUseCase {
     return Promise.all(
       requirements.map(async (requirement) => {
         const id = await this.refs.resolveMappedLocalId(projectId, requirement.ref);
-        const local = profile ? await profile.resolve(requirement.registryId, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+        const local = profile
+          ? await profile.resolve(id ? undefined : requirement.registryId, id)
+          : id
+            ? await this.acpProviders?.findOneBy({ id: id as UUID })
+            : null;
         return { ...requirement, localId: local?.id ?? null };
       }),
     );
@@ -1479,7 +1438,9 @@ export class ApplyProjectSnapshotUseCase {
   private async resolveAcpBindings(projectId: string, snapshot: ProjectSnapshot, selected: Record<string, string>) {
     const refs = new Set([
       ...(snapshot.harness.acpProviders ?? []).map((item) => item.ref),
-      ...snapshot.harness.agents.flatMap((agent) => (agent.executionSequence ?? []).filter((entry) => entry.type === 'acp').map(snapshotExecutionBackendRef)),
+      ...[...snapshot.harness.agents, ...snapshot.harness.models].flatMap((owner) =>
+        (owner.executionSequence ?? []).filter((entry) => entry.type === 'acp').map(snapshotExecutionBackendRef),
+      ),
     ]);
     for (const ref of Object.keys(selected)) if (!refs.has(ref)) throw new BadRequestException(`ACP local binding is not referenced by this import: ${ref}`);
     const profile = await this.registryBindings?.captureResolver();
@@ -1488,10 +1449,10 @@ export class ApplyProjectSnapshotUseCase {
       const id = selected[ref] ?? (await this.refs.resolveMappedLocalId(projectId, ref));
       const requirement = snapshot.harness.acpProviders?.find((item) => item.ref === ref);
       const sourceRegistry =
-        snapshot.harness.agents
-          .flatMap((agent) => agent.executionSequence ?? [])
+        [...snapshot.harness.agents, ...snapshot.harness.models]
+          .flatMap((owner) => owner.executionSequence ?? [])
           .find((entry) => entry.type === 'acp' && snapshotExecutionBackendRef(entry) === ref)?.registryId ?? requirement?.registryId;
-      const local = profile ? await profile.resolve(sourceRegistry, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+      const local = profile ? await profile.resolve(id ? undefined : sourceRegistry, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
       if (!local)
         throw new BadRequestException(
           `Configure no Perfil o mapeamento ACP para: ${snapshot.harness.acpProviders?.find((item) => item.ref === ref)?.name ?? ref}`,
@@ -1509,6 +1470,12 @@ export class ApplyProjectSnapshotUseCase {
   }
 
   private assertAllReferences(snapshot: ProjectSnapshot): void {
+    for (const provider of snapshot.harness.providers) {
+      const credentials = provider.credentials ?? [];
+      if (new Set(credentials.map((credential) => credential.id)).size !== credentials.length) {
+        throw new BadRequestException(`Snapshot provider credential IDs are duplicated: ${provider.ref}`);
+      }
+    }
     const reservedRefs = new Set(
       [
         ...snapshot.harness.providers,
@@ -1583,7 +1550,46 @@ export class ApplyProjectSnapshotUseCase {
     }
     for (const model of snapshot.harness.models) {
       if (!providers.has(model.providerRef)) throw new NotFoundException(`Snapshot model provider ref is missing: ${model.providerRef}`);
+      const provider = snapshot.harness.providers.find((provider) => provider.ref === model.providerRef);
+      if (model.executionSequence?.length === 0 || (provider?.name === 'custom-models' && !model.executionSequence?.length)) {
+        throw new BadRequestException('Um modelo personalizado precisa ter pelo menos uma etapa.');
+      }
     }
+    for (const owner of [...snapshot.harness.agents, ...snapshot.harness.models]) {
+      for (const entry of owner.executionSequence ?? []) {
+        const ref = snapshotExecutionBackendRef(entry);
+        if (entry.type === 'acp') {
+          if (entry.credentialId) throw new BadRequestException('Uma etapa ACP não pode selecionar uma chave de provedor.');
+          if (acpProviders && !acpProviders.has(ref)) throw new NotFoundException(`Snapshot execution ACP ref is missing: ${ref}`);
+          continue;
+        }
+        if (!models.has(ref)) throw new NotFoundException(`Snapshot execution model ref is missing: ${ref}`);
+        const target = snapshot.harness.models.find((model) => model.ref === ref);
+        const targetProvider = snapshot.harness.providers.find((provider) => provider.ref === target?.providerRef);
+        if (
+          'providerRef' in owner &&
+          (!target ||
+            target.executionSequence != null ||
+            target.interactionKind === 'choice' ||
+            ['custom-models', 'lilka-free'].includes(targetProvider?.name ?? ''))
+        ) {
+          throw new BadRequestException('Uma etapa de modelo personalizado exige um modelo generativo concreto.');
+        }
+        if (!entry.credentialId) continue;
+        const provider = targetProvider;
+        if (!provider?.credentials?.some((credential) => credential.id === entry.credentialId)) {
+          throw new BadRequestException(`Snapshot execution credential metadata is missing: ${ref}`);
+        }
+        if (
+          target?.executionSequence != null ||
+          target?.interactionKind === 'choice' ||
+          ['custom-models', 'lilka-free', 'openai-account', 'github-copilot-account', 'ollama', 'apple-intelligence'].includes(provider.name)
+        ) {
+          throw new BadRequestException('Selecione a chave em cada etapa concreta do modelo personalizado.');
+        }
+      }
+    }
+
     for (const agency of snapshot.harness.agencies) {
       const steps = new Set(agency.steps.map((step) => step.ref));
       const parallelParents = new Set(agency.steps.flatMap((step) => (step.parentRef ? [step.parentRef] : [])));
@@ -1701,4 +1707,12 @@ export class ApplyProjectSnapshotUseCase {
 
 function localFilename(value: string): string {
   return value.split(/[\\/]/).filter(Boolean).at(-1) ?? 'recording';
+}
+
+function sameProviderEndpoint(local: string, incoming: string): boolean {
+  try {
+    return new URL(portableProviderBaseUrl(local)).href === new URL(portableProviderBaseUrl(incoming)).href;
+  } catch {
+    return local === incoming;
+  }
 }

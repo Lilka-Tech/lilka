@@ -23,6 +23,7 @@ import { HookActionEntity } from './domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from './domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from './domain/entities/hook-migration-diagnostic.entity';
 import { HookReactionDispatchEntity } from './domain/entities/hook-reaction-dispatch.entity';
+import { IdleSkillReviewService } from './domain/services/idle-skill-review.service';
 import { ProjectHookDefaultsService } from './domain/services/project-hook-defaults.service';
 import { HookConfigurationService } from './inbound/hook-configuration.service';
 import { HookConfigurationRouter } from './inbound/routers/hook-configuration.router';
@@ -67,6 +68,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
       inject: [DataSource, SkillScriptService, SkillFileSyncService],
     },
     ProjectHookDefaultsService,
+    IdleSkillReviewService,
     {
       provide: HookReactionDispatcher,
       useFactory: (repository: TypeOrmReactionRepository, publisher: ReactionPublisher, executor: ReactionExecutor) =>
@@ -82,6 +84,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     ReactionActionHandlerRegistry,
     RegisteredSkillScriptCatalog,
     ProjectHookDefaultsService,
+    IdleSkillReviewService,
   ],
 })
 export class HooksModule {}
