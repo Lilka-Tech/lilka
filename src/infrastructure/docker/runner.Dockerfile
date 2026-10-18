@@ -20,6 +20,9 @@ RUN bun build --target=bun --define 'process.env.NODE_ENV=globalThis.process.env
     --external @nestjs/websockets \
     --external @nestjs/microservices \
     --external @fastify/view \
+    --external @nestjs/platform-express \
+    --external class-transformer \
+    --external class-validator \
     ./src/server/runner/main.ts
 
 FROM oven/bun:1.4.2
