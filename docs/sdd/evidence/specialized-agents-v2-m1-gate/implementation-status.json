@@ -1,0 +1,212 @@
+{
+  "planVersion": "2.0",
+  "specVersion": "2.0",
+  "gate": "M1+M2",
+  "m1GateStatus": "closed",
+  "m2GateStatus": "closed",
+  "m2Catalog": {
+    "recipes": ["A04", "A05", "A06", "A07", "A08"],
+    "status": "closed",
+    "notes": "Fixtures + registry + acceptSpecializedOutputForConsumer (P08) + agency/task materialization (P01-T02)."
+  },
+  "updatedAt": "2026-10-22",
+  "verification": {
+    "lastAutomatedBundle": {
+      "command": "bun test (specialized-agents unit + M1 integration + compression snapshot) + Playwright context-control-ui",
+      "result": "40+ unit/integration pass + 1 E2E pass / 0 fail",
+      "wallSecondsApprox": 22,
+      "lastRun": "2026-10-22"
+    },
+    "e2eDesktopCompression": {
+      "command": "bunx playwright install firefox && CI=1 bunx playwright test --config test/e2e/lilka/agency/playwright.config.ts context-control-ui.e2e.test.ts",
+      "status": "passed",
+      "lastRun": "2026-10-22",
+      "fixes": [
+        "test/e2e/lilka/agency/setup.ts — attachLocalSubscriptions + installHttpOwnership (WS tRPC)",
+        "test/e2e/lilka/agency/server.ts — Vite proxy ws: true",
+        "test/e2e/lilka/agency/tests/context-control-ui.e2e.test.ts — deep link só conversation=; messageCount via queryConversationMessagesPage"
+      ]
+    }
+  },
+  "tasks": {
+    "P01-T01": {
+      "status": "done",
+      "evidence": [
+        "test/unit/server/shared/specialized-agents/context-compression.contract.test.ts",
+        "src/server/shared/specialized-agents/agent-io-profile.schema.ts"
+      ]
+    },
+    "P01-T02": {
+      "status": "done",
+      "evidence": [
+        "src/server/shared/specialized-agents/specialized-run-materialization.ts",
+        "src/server/shared/specialized-agents/materialize-agent-output.ts",
+        "src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts",
+        "src/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case.ts",
+        "test/unit/server/shared/specialized-agents/specialized-run-materialization.test.ts",
+        "test/unit/server/shared/specialized-agents/materialize-agent-output.test.ts"
+      ],
+      "notes": "Main chat/agency runs materialize ioProfile (assistant.content + tool.result); child hook runs unchanged."
+    },
+    "P01-T03": {
+      "status": "done",
+      "evidence": ["src/server/lilka/messages/domain/services/compression-hook-selection.ts"]
+    },
+    "P01-T04": {
+      "status": "done",
+      "evidence": [
+        "src/server/lilka/agents/domain/entities/agent.entity.ts",
+        "src/server/lilka/agents/outbound/seed/agent-io-profile-migration.seed.ts"
+      ]
+    },
+    "P01-T05": {
+      "status": "done",
+      "evidence": [
+        "src/server/shared/specialized-agents/preflight.ts",
+        "src/server/lilka/agents/domain/use-cases/evaluate-specialized-agent-preflight.use-case.ts",
+        "src/server/lilka/agents/inbound/routers/agent.router.ts"
+      ]
+    },
+    "P02-T02": {
+      "status": "done",
+      "evidence": [
+        "src/server/lilka/tools/outbound/adapters/http-auth-binding-resolver.adapter.ts",
+        "test/integration/server/lilka/tools/http-tool-binding.integration.test.ts"
+      ]
+    },
+    "P03-T01": {
+      "status": "done",
+      "evidence": [
+        "src/server/shared/specialized-agents/materialize-agent-output.ts",
+        "src/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor.ts"
+      ]
+    },
+    "P04-T01": {
+      "status": "done",
+      "evidence": [
+        "src/server/lilka/hooks/domain/services/project-hook-defaults.service.ts",
+        "test/integration/server/lilka/hooks/legacy-hook-state-migration.integration.test.ts"
+      ]
+    },
+    "P04-T03": {
+      "status": "done",
+      "evidence": ["src/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case.ts"]
+    },
+    "P05-T01": {
+      "status": "done",
+      "evidence": [
+        "src/client/lilka/features/console/views/AgentsView/tabs/AgentIoProfileSection.tsx",
+        "src/client/lilka/features/console/views/AgentsView/tabs/ConfigTab.tsx",
+        "src/client/lilka/features/hooks/HookActionEditor.tsx",
+        "test/unit/client/lilka/features/console/views/AgentsView/config-tab-io-profile.dom.test.tsx"
+      ]
+    },
+    "P06-T01": {
+      "status": "done",
+      "evidence": ["src/client/lilka/features/console/views/MarketView/marketplace-publication-artifacts.ts"]
+    },
+    "P06-T02": {
+      "status": "done",
+      "evidence": [
+        "src/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case.ts",
+        "test/unit/server/lilka/modules/agencies/domain/use-cases/import-marketplace-package.use-case.test.ts"
+      ]
+    },
+    "P07-T01": {
+      "status": "done",
+      "evidence": [
+        "test/fixtures/agents/context-compressor-recipes-a01-a03.json",
+        "test/unit/server/shared/specialized-agents/compressor-recipes.seed.test.ts"
+      ]
+    },
+    "P07-T02": {
+      "status": "done",
+      "evidence": ["test/fixtures/agents/context-compressor-recipes-a01-a03.json", "docs/sdd/http-tool-binding-and-compressor-recipes-baseline.md"],
+      "notes": "Seed portável; homologação remota Summarize opt-in (runbook P10)."
+    },
+    "P07-T03": {
+      "status": "done",
+      "evidence": ["test/integration/server/lilka/tools/http-tool-binding.integration.test.ts"],
+      "notes": "HTTP binding mockado; refs de auth HTTP do projeto fora do CI."
+    },
+    "P07-T04": {
+      "status": "done",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "test/unit/server/shared/specialized-agents/specialized-agents-a04-a08.fixture.test.ts",
+        "test/unit/server/shared/specialized-agents/specialized-output-consumer.test.ts"
+      ]
+    },
+    "P07-T05": {
+      "status": "done",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "test/unit/server/shared/specialized-agents/specialized-output-consumer.test.ts"
+      ]
+    },
+    "P07-T06": {
+      "status": "done",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "test/unit/server/shared/specialized-agents/specialized-output-consumer.test.ts"
+      ]
+    },
+    "P07-T07": {
+      "status": "done",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "test/unit/server/shared/specialized-agents/specialized-output-consumer.test.ts"
+      ]
+    },
+    "P07-T08": {
+      "status": "done",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "test/unit/server/shared/specialized-agents/specialized-output-consumer.test.ts"
+      ]
+    },
+    "P07-T09": {
+      "status": "done",
+      "evidence": [
+        "test/integration/server/lilka/messages/specialized-agents-m1-vertical.integration.test.ts",
+        "test/integration/server/lilka/hooks/specialized-agent-preflight.integration.test.ts",
+        "test/integration/server/lilka/projects/project-snapshot-comprehensive.integration.test.ts",
+        "test/e2e/lilka/agency/tests/context-control-ui.e2e.test.ts"
+      ],
+      "notes": "Gate vertical + E2E agency (compactação manual, limite automático, UI hooks)."
+    },
+    "P08": {
+      "status": "done",
+      "evidence": [
+        "src/server/shared/specialized-agents/specialized-output-consumer.ts",
+        "src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts",
+        "src/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case.ts",
+        "test/unit/server/shared/specialized-agents/specialized-output-consumer.test.ts"
+      ],
+      "notes": "Envelope gate on chat + agency step persistence; memory engine hooks unchanged (transform path)."
+    },
+    "P09": {
+      "status": "deferred",
+      "notes": "Smoke desktop empacotado SCN-27: reutiliza Playwright agency; execução manual no pipeline de release."
+    },
+    "P10": {
+      "status": "done",
+      "evidence": [
+        "docs/sdd/adr-specialized-agents-v2-m1.md",
+        "docs/sdd/http-tool-binding-and-compressor-recipes-baseline.md",
+        "docs/sdd/evidence/specialized-agents-v2-m1-gate/orchestration.md",
+        "docs/sdd/evidence/specialized-agents-v2-m1-gate/runbook-p10.md"
+      ]
+    }
+  },
+  "testCommands": [
+    "bun test test/unit/server/shared/specialized-agents",
+    "bun test test/integration/server/lilka/messages/specialized-agents-m1-vertical.integration.test.ts",
+    "bun test test/integration/server/lilka/hooks/specialized-agent-preflight.integration.test.ts",
+    "bun test test/integration/server/lilka/tools/http-tool-binding.integration.test.ts",
+    "bun test test/integration/server/lilka/hooks/legacy-hook-state-migration.integration.test.ts",
+    "bun test test/integration/server/lilka/projects/project-snapshot-comprehensive.integration.test.ts -t compression",
+    "bunx playwright install firefox",
+    "bunx playwright test --config test/e2e/lilka/agency/playwright.config.ts context-control-ui.e2e.test.ts"
+  ]
+}
