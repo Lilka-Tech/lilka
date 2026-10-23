@@ -18,6 +18,7 @@ import { FileOpsToolsProvider } from '../tools/system/filesystem/file-ops.tools'
 import { FileReadToolsProvider } from '../tools/system/filesystem/file-read.tools';
 import { FileWriteToolsProvider } from '../tools/system/filesystem/file-write.tools';
 import { HttpToolsProvider } from '../tools/system/general/http.tools';
+import { WebFetchToolsProvider } from '../tools/system/general/web-fetch.tools';
 import { WebSearchToolsProvider } from '../tools/system/general/web-search.tools';
 import { JsonTools } from '../tools/system/general/json.tools';
 import { MathTools } from '../tools/system/general/math.tools';
@@ -37,6 +38,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
   constructor(
     private readonly httpToolsProvider: HttpToolsProvider,
     private readonly webSearchToolsProvider: WebSearchToolsProvider,
+    private readonly webFetchToolsProvider: WebFetchToolsProvider,
     private readonly fileOpsToolsProvider: FileOpsToolsProvider,
     private readonly fileReadToolsProvider: FileReadToolsProvider,
     private readonly fileWriteToolsProvider: FileWriteToolsProvider,
@@ -58,6 +60,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     this.tools = {
       ...this.httpToolsProvider.build(),
       ...this.webSearchToolsProvider.build(),
+      ...this.webFetchToolsProvider.build(),
       ...this.transcriptionToolsProvider.build(),
       ...this.videoEditingToolsProvider.build(),
       ...this.shellToolsProvider.build(),

@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { HttpMethod } from '@/server/shared/enums/system/http-method.enum';
 import { assertPublicHostname, isAllowedPublicResultUrl } from '@/server/shared/security/public-egress.helper';
 import { HttpFetchContract } from '../../domain/contracts/http-fetch.contract';
 import { WebSearchProviderContract } from '../../domain/contracts/web-search-provider.contract';
-import type { WebSearchInput, WebSearchResponse, WebSearchResultItem } from '../../domain/types/web-search.types';
 import { WebSearchConfigService } from '../../domain/services/web-search-config.service';
+import type { WebSearchInput, WebSearchResponse, WebSearchResultItem } from '../../domain/types/web-search.types';
 
 type SearxngJsonResult = {
   results?: Array<{ title?: string; url?: string; content?: string; engine?: string }>;
@@ -43,7 +44,7 @@ export class SearxngWebSearchAdapter extends WebSearchProviderContract {
     const [response, error] = await this.httpFetch.fetch(
       {
         url: url.toString(),
-        method: 'GET',
+        method: HttpMethod.GET,
         headers: { Accept: 'application/json', 'User-Agent': options.userAgent },
         timeoutMs,
       },

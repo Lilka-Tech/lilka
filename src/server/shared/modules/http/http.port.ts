@@ -140,6 +140,10 @@ export class HttpPort {
       return undefined;
     }
 
+    if (typeof body === 'string') {
+      return body;
+    }
+
     return JSON.stringify(body);
   }
 

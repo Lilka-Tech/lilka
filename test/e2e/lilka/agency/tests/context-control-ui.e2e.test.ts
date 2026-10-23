@@ -18,6 +18,14 @@ async function query<T>(procedure: string, input?: unknown): Promise<T> {
   return (await response.json()).result.data;
 }
 
+async function messageCount(conversationId: string): Promise<number> {
+  const page = await query<{ messages: unknown[] }>('messageRouter.queryConversationMessagesPage', {
+    conversationId,
+    limit: 100,
+  });
+  return page.messages.length;
+}
+
 async function mutate<T>(procedure: string, input: unknown): Promise<T> {
   const response = await fetch(`${agencyServerUrl()}/trpc/${procedure}`, {
     method: 'POST',
@@ -75,7 +83,9 @@ test('chat reload retains history and manual compression executes the visible co
       targetName: 'Context QA',
       projectId,
     });
-    await page.goto(`/projects/${projectId}/work?agent=${agentId}&conversation=${conversation.id}`);
+    // Do not pass `agent` in the URL together with `conversation`: ChatPage clears the active
+    // conversation when both are present (agent deep-link opens a draft).
+    await page.goto(`/projects/${projectId}/work?conversation=${conversation.id}`);
     await page.getByRole('textbox', { name: 'Message', exact: true }).waitFor({ state: 'visible', timeout: 30_000 });
     await selectChatAgent(page, agentId);
     for (let index = 1; index <= 3; index++) {
@@ -99,13 +109,13 @@ test('chat reload retains history and manual compression executes the visible co
     await expect(page.getByRole('dialog', { name: 'Context window', exact: true }).getByRole('alert')).toHaveCount(0);
     const conversationId = new URL(conversationUrl).searchParams.get('conversation');
     expect(conversationId).toBeTruthy();
-    const compacted = await query<{ contextCheckpoints: Array<{ summary: string; sourceMessageCount: number }>; messages: unknown[] }>(
+    const compacted = await query<{ contextCheckpoints: Array<{ summary: string; sourceMessageCount: number }> }>(
       'conversationRouter.queryConversationById',
       { id: conversationId },
     );
     expect(compacted.contextCheckpoints.at(-1)?.summary).toContain('QA COMPACTED HANDOFF');
     expect(compacted.contextCheckpoints.at(-1)?.sourceMessageCount).toBe(4);
-    expect(compacted.messages).toHaveLength(6);
+    expect(await messageCount(conversationId!)).toBe(6);
     await page.reload();
     await expect(history).toContainText('Verified answer 1');
     await expect(history).toContainText('Verified answer 3');
@@ -157,13 +167,15 @@ test('chat reload retains history and manual compression executes the visible co
     await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Continue using the retained evidence');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByRole('article', { name: 'Assistant response' }).last()).toContainText('Continued after automatic compression');
-    const automatic = await query<{ contextCheckpoints: Array<{ summary: string }>; messages: unknown[] }>('conversationRouter.queryConversationById', {
+    const automatic = await query<{ contextCheckpoints: Array<{ summary: string }> }>('conversationRouter.queryConversationById', {
       id: conversationId,
     });
     expect(automatic.contextCheckpoints.at(-1)?.summary).toContain('QA AUTOMATIC HANDOFF');
-    expect(automatic.messages).toHaveLength(10);
+    expect(await messageCount(conversationId!)).toBe(10);
     await page.reload();
-    await expect(history).toContainText('Retained evidence');
+    // Large assistant payloads collapse in the transcript; assert durable user/handoff markers.
+    await expect(history).toContainText('Record detailed evidence before the next checkpoint', { timeout: 15_000 });
+    await expect(history).toContainText('QA AUTOMATIC HANDOFF');
     await expect(history).toContainText('Continued after automatic compression');
     await page.getByRole('button', { name: /Context window/ }).click();
 

@@ -10,7 +10,7 @@ import { CORE_SKILL_DEFINITIONS } from '@/server/lilka/skills/outbound/seed/core
 import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/application/use-cases/give-tool-call-permission.use-case';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
-import { WEB_SEARCH_AUTO_GRANT_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/system/general/web-search.constants';
+import { WEB_RESEARCH_AUTO_GRANT_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/system/general/web-research.constants';
 import { WORK_BROWSER_READ_TOOLS } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser.constants';
 import { LILKAGENT_DESCRIPTION, LILKAGENT_LEGACY_AGENT_NAMES, LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
@@ -173,7 +173,7 @@ export class ProjectLilkagentSeedService {
   /** Read-only Work Browser tools are granted by default; actuation tools stay opt-in (like computer_use). */
   private async attachAutoGrantedSystemReadTools(agentId: UUID): Promise<void> {
     if (!this.queryToolsUseCase || !this.giveToolCallPermission || !this.toolCallPermissionRepo) return;
-    for (const toolName of WEB_SEARCH_AUTO_GRANT_TOOL_NAMES) {
+    for (const toolName of WEB_RESEARCH_AUTO_GRANT_TOOL_NAMES) {
       const tools = await this.queryToolsUseCase.execute({ name: toolName });
       const tool = tools[0];
       if (!tool) continue;

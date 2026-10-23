@@ -32,7 +32,7 @@ async function main() {
       port: 5175,
       strictPort: true,
       proxy: {
-        '/trpc': { target: baseUrl, changeOrigin: true },
+        '/trpc': { target: baseUrl, changeOrigin: true, ws: true },
       },
     },
     optimizeDeps: { exclude: ['monaco-editor'] },

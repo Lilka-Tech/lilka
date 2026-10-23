@@ -9,6 +9,7 @@
 | **M1** | P07-T09 gate vertical A01–A03 | `specialized-agents-m1-vertical.integration.test.ts` | **concluído** (5 testes) |
 | **M2** | Catálogo A04–A08 (contratos + fixtures) | `ada19840` + `output-contracts.registry.ts` + `specialized-agents-a04-a08.json` | **verde** (4 testes fixture) |
 | **UI** | P05 editor `ioProfile` | `9357b9d3` — `AgentIoProfileSection` + `config-tab-io-profile.dom.test.tsx` | **concluído** (2 testes) |
+| **E2E desktop** | P07-T09 UI compression | `context-control-ui.e2e.test.ts` | **concluído** (WS tRPC no servidor agency E2E) |
 
 ## Evidência
 

@@ -13,7 +13,7 @@ import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contr
 import { isToolPermissionSelectable } from '../../domain/services/capability-permission-policy.helpers';
 import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '../../domain/types/tool.types';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
-import { WEB_SEARCH_AUTO_GRANT_TOOL_NAMES } from '../tools/system/general/web-search.constants';
+import { WEB_RESEARCH_AUTO_GRANT_TOOL_NAMES } from '../tools/system/general/web-research.constants';
 
 const TITLER_TOOLS = new Set(['read_conversation_messages', 'update_conversation_title']);
 const OPERATIONAL_CURATOR = 'Operational Memory Curator';
@@ -77,7 +77,7 @@ export class WorkspaceToolsPermissionsSeed {
           .values()
           .filter((tool) => PERMISSION_TOOL_GROUPS.has(tool.group) && isToolPermissionSelectable(true, tool))
           .map((tool) => tool.name),
-        ...WEB_SEARCH_AUTO_GRANT_TOOL_NAMES,
+        ...WEB_RESEARCH_AUTO_GRANT_TOOL_NAMES,
       ]),
     ];
 

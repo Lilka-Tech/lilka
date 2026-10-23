@@ -18,6 +18,7 @@ import {
 export const CLOUD_HARNESS_BUILTIN_SHELL_TOOL = 'run_shell' as const;
 export const CLOUD_HARNESS_BUILTIN_HTTP_TOOL = 'http_request' as const;
 export const CLOUD_HARNESS_BUILTIN_WEB_SEARCH_TOOL = 'web_search' as const;
+export const CLOUD_HARNESS_BUILTIN_WEB_FETCH_TOOL = 'web_fetch' as const;
 
 type HarnessToolDefinition = {
   artifact: ToolArtifactV1;
@@ -57,6 +58,10 @@ export class CloudHarnessToolRegistry {
       }
       if (name === CLOUD_HARNESS_BUILTIN_WEB_SEARCH_TOOL) {
         this.registerTool(tools, name, this.webSearchAdapter(allowedHosts));
+        continue;
+      }
+      if (name === CLOUD_HARNESS_BUILTIN_WEB_FETCH_TOOL) {
+        this.registerTool(tools, name, this.webFetchAdapter(allowedHosts));
         continue;
       }
       const definition = definitions.get(name);
@@ -164,6 +169,27 @@ export class CloudHarnessToolRegistry {
         const cwd = await this.resolveWorkspacePath(workspaceRoot, typeof input.cwd === 'string' ? input.cwd : undefined);
         const timeoutMs = this.boundTimeout(typeof input.timeoutMs === 'number' ? input.timeoutMs : 30_000);
         return this.runShell(command, cwd, timeoutMs);
+      },
+    };
+  }
+
+  private webFetchAdapter(allowedHosts: string[]): CloudToolAdapter {
+    return {
+      call: async (_name, toolInput) => {
+        const input = this.asRecord(toolInput);
+        const url = typeof input.url === 'string' ? input.url.trim() : '';
+        if (!url) throw new Error('web_fetch requires a url');
+        const endpoint = await this.egress.assertAllowed(url, allowedHosts);
+        const response = await fetch(endpoint, {
+          method: 'GET',
+          headers: { Accept: 'text/html', 'User-Agent': process.env.LILKA_WEB_FETCH_USER_AGENT ?? 'LilkaHarnessBot/1.0' },
+          redirect: 'error',
+          signal: AbortSignal.timeout(Number(process.env.LILKA_WEB_FETCH_TIMEOUT_MS ?? 20_000)),
+        });
+        const text = await response.text();
+        if (!response.ok) throw new Error(`web_fetch failed with status ${response.status}`);
+        const truncated = text.length > 32_768 ? `${text.slice(0, 32_768)}…` : text;
+        return { status: response.status, body: truncated };
       },
     };
   }

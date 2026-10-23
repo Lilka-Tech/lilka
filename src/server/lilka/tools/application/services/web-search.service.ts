@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DuckDuckGoHtmlWebSearchAdapter } from '../../outbound/adapters/duckduckgo-html-web-search.adapter';
-import { SearxngWebSearchAdapter } from '../../outbound/adapters/searxng-web-search.adapter';
 import { WebSearchConfigService } from '../../domain/services/web-search-config.service';
-import { WebSearchRateLimiterService } from '../../domain/services/web-search-rate-limiter.service';
+import { WebOutboundRateLimiterService } from '../../domain/services/web-outbound-rate-limiter.service';
 import type { ToolExecutionScope } from '../../domain/types/tool.types';
 import {
-  WebSearchInputSchema,
   type WebSearchFailure,
   type WebSearchFailureCode,
+  WebSearchInputSchema,
   type WebSearchProviderId,
   type WebSearchResponse,
 } from '../../domain/types/web-search.types';
+import { DuckDuckGoHtmlWebSearchAdapter } from '../../outbound/adapters/duckduckgo-html-web-search.adapter';
+import { SearxngWebSearchAdapter } from '../../outbound/adapters/searxng-web-search.adapter';
 
 const MAX_OUTPUT_CHARS = 24_000;
 
@@ -19,7 +19,7 @@ const MAX_OUTPUT_CHARS = 24_000;
 export class WebSearchService {
   constructor(
     private readonly configService: WebSearchConfigService,
-    private readonly rateLimiter: WebSearchRateLimiterService,
+    private readonly rateLimiter: WebOutboundRateLimiterService,
     private readonly searxng: SearxngWebSearchAdapter,
     private readonly duckDuckGo: DuckDuckGoHtmlWebSearchAdapter,
     @InjectPinoLogger(WebSearchService.name)
@@ -29,7 +29,11 @@ export class WebSearchService {
   async search(rawInput: unknown, scope?: ToolExecutionScope, signal?: AbortSignal): Promise<string | WebSearchFailure> {
     const config = this.configService.resolve();
     if (!config.enabled || config.primaryProvider === 'disabled') {
-      return this.failure('web_search_disabled', 'Web search is disabled on this Lilka server.', 'Set LILKA_WEB_SEARCH_PROVIDER and optionally LILKA_SEARXNG_BASE_URL.');
+      return this.failure(
+        'web_search_disabled',
+        'Web search is disabled on this Lilka server.',
+        'Set LILKA_WEB_SEARCH_PROVIDER and optionally LILKA_SEARXNG_BASE_URL.',
+      );
     }
 
     let input: ReturnType<typeof WebSearchInputSchema.parse>;
@@ -41,7 +45,7 @@ export class WebSearchService {
     }
 
     try {
-      this.rateLimiter.assertWithinLimit(scope, config.rateLimitPerMinute);
+      this.rateLimiter.assertWithinLimit(scope, config.rateLimitPerMinute, 'web_search');
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error && error.code === 'rate_limited') {
         return this.failure('rate_limited', 'Web search rate limit exceeded for this session. Wait about a minute and retry.');
@@ -57,9 +61,7 @@ export class WebSearchService {
       try {
         const response = await this.runProvider(providerId, input, maxResults, config.userAgent, config.searxngBaseUrl, signal);
         const formatted = this.formatResponse(response);
-        this.logger.info(
-          `provider=${response.provider} resultCount=${response.results.length} queryLength=${config.redactLogs ? 0 : input.query.length}`,
-        );
+        this.logger.info(`provider=${response.provider} resultCount=${response.results.length} queryLength=${config.redactLogs ? 0 : input.query.length}`);
         return formatted;
       } catch (error) {
         lastError = this.mapProviderError(error);
@@ -90,12 +92,7 @@ export class WebSearchService {
   }
 
   private formatResponse(response: WebSearchResponse): string {
-    const lines: string[] = [
-      `# Web search: "${response.query}"`,
-      `Provider: ${response.provider}`,
-      `Results: ${response.results.length}`,
-      '',
-    ];
+    const lines: string[] = [`# Web search: "${response.query}"`, `Provider: ${response.provider}`, `Results: ${response.results.length}`, ''];
 
     for (const item of response.results) {
       lines.push(`${item.rank}. **${item.title}** — ${item.url}`);

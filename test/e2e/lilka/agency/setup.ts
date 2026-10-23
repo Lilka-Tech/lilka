@@ -4,7 +4,9 @@ import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
-import { TRPCModule } from 'nestjs-trpc';
+import { AppRouterHost, TRPCModule } from 'nestjs-trpc';
+import { attachLocalSubscriptions } from '@/server/lilka/transport/local-subscriptions';
+import { installHttpOwnership } from '@/server/lilka/transport/install-http-ownership';
 import { AcpsModule } from '@/server/lilka/acps/acps.module';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
@@ -101,6 +103,7 @@ export async function createAgencyE2EServer(options: { databasePath?: string; na
 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication(new FastifyAdapter());
+  installHttpOwnership(app.getHttpAdapter().getInstance());
   const httpAdapter = app.getHttpAdapter();
 
   // A separate read connection catches completion hidden inside an uncommitted
@@ -155,6 +158,12 @@ export async function createAgencyE2EServer(options: { databasePath?: string; na
   });
 
   await app.init();
+  const subscriptions = attachLocalSubscriptions(
+    app.getHttpServer(),
+    app.get(AppRouterHost).appRouter,
+    () => app.get(DesktopTrpcContext).create(),
+  );
+  app.getHttpAdapter().getInstance().addHook('preClose', async () => subscriptions.close());
   await app.get(ContextCompressorAgentSeed).runBootstrap();
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address() as { port: number };

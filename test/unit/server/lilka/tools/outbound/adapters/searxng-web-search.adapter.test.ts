@@ -8,7 +8,7 @@ import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/d
 import { SearxngWebSearchAdapter } from '@/server/lilka/tools/outbound/adapters/searxng-web-search.adapter';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
-import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 
 const fixture = readFileSync(join(import.meta.dir, '../../../../../../fixtures/web-search/searxng-sample.json'), 'utf8');
 const logger = createPinoLoggerMock() as never;
@@ -21,11 +21,11 @@ class StubHttpFetch implements HttpFetchContract {
 
 describe('SearxngWebSearchAdapter', () => {
   it('maps JSON results and filters invalid URLs', async () => {
-    process.env.LILKA_SEARXNG_BASE_URL = 'https://search.example.com';
+    process.env.LILKA_SEARXNG_BASE_URL = 'https://example.com';
     process.env.LILKA_WEB_SEARCH_PROVIDER = 'searxng';
     const config = new WebSearchConfigService(new HttpValidationService(logger), logger);
     const adapter = new SearxngWebSearchAdapter(new StubHttpFetch(), config);
-    const response = await adapter.search({ query: 'lilka agents' }, { maxResults: 5, userAgent: 'test', searxngBaseUrl: 'https://search.example.com' });
+    const response = await adapter.search({ query: 'lilka agents' }, { maxResults: 5, userAgent: 'test', searxngBaseUrl: 'https://example.com' });
     expect(response.provider).toBe('searxng');
     expect(response.results).toHaveLength(2);
     expect(response.results[0]?.url).toBe('https://example.com/docs/agents');

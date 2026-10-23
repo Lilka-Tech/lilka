@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { WebSearchService } from '@/server/lilka/tools/application/services/web-search.service';
 import type { ToolDefinition, ToolExecutionScope } from '@/server/lilka/tools/domain/types/tool.types';
-import { WEB_SEARCH_TOOL_NAME } from './web-search.constants';
+import { WEB_SEARCH_TOOL_NAME } from './web-research.constants';
 
 @Injectable()
 export class WebSearchToolsProvider {

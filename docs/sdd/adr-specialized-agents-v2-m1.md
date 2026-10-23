@@ -17,7 +17,7 @@ Consumidores (hooks de compactação) referenciam apenas `agent.id`. Comportamen
 - HTTP tool binding declarativo com resolução de auth no servidor (`HttpAuthBindingResolverAdapter`).
 - Schemas/mapper declarativos e registro de contratos M2 (`output-contracts.registry.ts`, fixtures A04–A08).
 
-Evidências: `docs/sdd/evidence/specialized-agents-v2-m1-gate/`.
+Evidências: `docs/sdd/evidence/specialized-agents-v2-m1-gate/` (integração vertical, preflight, snapshot compression, E2E `context-control-ui.e2e.test.ts`).
 
 ## Explicitamente fora deste recorte (M2 / plano integral)
 

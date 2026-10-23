@@ -82,10 +82,13 @@ import { FileReadToolsProvider } from './outbound/tools/system/filesystem/file-r
 import { FileWriteToolsProvider } from './outbound/tools/system/filesystem/file-write.tools';
 import { WebSearchService } from './application/services/web-search.service';
 import { WebSearchConfigService } from './domain/services/web-search-config.service';
-import { WebSearchRateLimiterService } from './domain/services/web-search-rate-limiter.service';
+import { HtmlContentExtractorService } from './domain/services/html-content-extractor.service';
+import { WebOutboundRateLimiterService } from './domain/services/web-outbound-rate-limiter.service';
+import { WebFetchService } from './application/services/web-fetch.service';
 import { DuckDuckGoHtmlWebSearchAdapter } from './outbound/adapters/duckduckgo-html-web-search.adapter';
 import { SearxngWebSearchAdapter } from './outbound/adapters/searxng-web-search.adapter';
 import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
+import { WebFetchToolsProvider } from './outbound/tools/system/general/web-fetch.tools';
 import { WebSearchToolsProvider } from './outbound/tools/system/general/web-search.tools';
 import { GitToolsProvider } from './outbound/tools/system/git/git.tools';
 import { GitBranchToolsProvider } from './outbound/tools/system/git/git-branch.tools';
@@ -183,7 +186,10 @@ import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-e
     AudioPromptController,
     HttpToolsProvider,
     WebSearchConfigService,
-    WebSearchRateLimiterService,
+    WebOutboundRateLimiterService,
+    HtmlContentExtractorService,
+    WebFetchService,
+    WebFetchToolsProvider,
     SearxngWebSearchAdapter,
     DuckDuckGoHtmlWebSearchAdapter,
     WebSearchService,

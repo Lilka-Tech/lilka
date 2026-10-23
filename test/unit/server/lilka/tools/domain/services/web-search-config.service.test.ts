@@ -27,12 +27,12 @@ describe('WebSearchConfigService', () => {
   it('selects searxng in auto mode when base URL is valid', () => {
     const service = serviceWithEnv({
       LILKA_WEB_SEARCH_PROVIDER: 'auto',
-      LILKA_SEARXNG_BASE_URL: 'https://search.example.com',
+      LILKA_SEARXNG_BASE_URL: 'https://example.com',
     });
     const config = service.resolve();
     expect(config.primaryProvider).toBe('searxng');
     expect(config.enabled).toBe(true);
-    expect(config.searxngBaseUrl).toBe('https://search.example.com');
+    expect(config.searxngBaseUrl).toBe('https://example.com');
   });
 
   it('falls back to duckduckgo_html in auto mode without searxng', () => {
