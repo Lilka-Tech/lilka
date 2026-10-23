@@ -50,6 +50,8 @@ export class ConversationCompactionService {
     compressionSystemPrompt?: string;
     compressionTaskPrompt?: string;
     compressionSummary?: string;
+    /** Validated metadata declared by the compression agent output (hook path only). */
+    compressionMeta?: Record<string, unknown>;
     focusInstruction?: string;
     modelMetadata?: Record<string, unknown> | null;
     projectId?: UUID | null;
@@ -122,6 +124,9 @@ export class ConversationCompactionService {
         ...(input.modelMetadata ?? {}),
         compressionPromptVersion: 'conversation-compaction/v1',
         compressionPromptVariant: 'conversation',
+        ...(input.compressionSummary?.trim() && input.compressionMeta && Object.keys(input.compressionMeta).length
+          ? { compressionOutputMeta: input.compressionMeta }
+          : {}),
       },
       policyVersion: 'conversation-compaction/v1',
       traceId: input.traceId,

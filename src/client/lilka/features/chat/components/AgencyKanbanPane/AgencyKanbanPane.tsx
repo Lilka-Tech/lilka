@@ -608,7 +608,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
       : latestRecordForStep(context.task, context.card.stepId);
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
-  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: context.task.id }, { enabled: !isCloudTask });
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: context.task.id, presentationOnly: true }, { enabled: !isCloudTask, gcTime: 0 });
   const { lines: progressLines, timelineTask } = useLiveTaskProgress({
     taskId: context.task.id,
     subscribe: context.task.status === 'running',

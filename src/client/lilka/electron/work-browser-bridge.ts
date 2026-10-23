@@ -1,3 +1,5 @@
+import { listenOwnedLoopback } from '../../../shared/helpers/owned-loopback-endpoints';
+import { markGuestProtection } from './work-browser-guest-lifecycle';
 import { effectiveWebMcpEnabled as isWorkBrowserWebMcpEnabled } from './work-browser-webmcp-preferences';
 import { actOnWorkBrowserRef } from './work-browser-ref-action';
 import { randomBytes } from 'node:crypto';
@@ -245,6 +247,7 @@ async function runWorkBrowserCommand(host: WorkBrowserHost, message: WorkBrowser
           code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
         };
       }
+      markGuestProtection(resolved, 'dirty');
       await actOnWorkBrowserRef(resolved, message.ref);
       return { ok: true, data: { clicked: message.ref } };
     }
@@ -264,6 +267,7 @@ async function runWorkBrowserCommand(host: WorkBrowserHost, message: WorkBrowser
           code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
         };
       }
+      markGuestProtection(resolved, 'dirty');
       await actOnWorkBrowserRef(resolved, message.ref, message.text, message.submit);
       return { ok: true, data: { typed: message.ref } };
     }
@@ -309,6 +313,7 @@ async function runWorkBrowserCommand(host: WorkBrowserHost, message: WorkBrowser
           code: WORK_BROWSER_BRIDGE_ERROR.STALE_WEBCONTENTS,
         };
       }
+      markGuestProtection(resolved, 'dirty');
       const result = await callWebMcpTool(resolved, message.name, message.arguments ?? {});
       return { ok: true, data: result };
     }
@@ -344,7 +349,7 @@ export type StartedWorkBrowserBridge = {
   close: () => void;
 };
 
-export function startWorkBrowserBridge(hostImpl: WorkBrowserHost, host = '127.0.0.1'): Promise<StartedWorkBrowserBridge> {
+export async function startWorkBrowserBridge(hostImpl: WorkBrowserHost, host = '127.0.0.1'): Promise<StartedWorkBrowserBridge> {
   const token = randomBytes(24).toString('hex');
 
   const server: Server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -366,19 +371,10 @@ export function startWorkBrowserBridge(hostImpl: WorkBrowserHost, host = '127.0.
     }
   });
 
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, host, () => {
-      const address = server.address();
-      const port = typeof address === 'object' && address ? address.port : 0;
-      resolve({
-        host,
-        port,
-        token,
-        close: () => server.close(),
-      });
-    });
-  });
+  await listenOwnedLoopback(server, 'work-browser', host);
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+  return { host, port, token, close: () => server.close() };
 }
 
 export function createWorkBrowserHost(getWindows: () => BrowserWindow[]): WorkBrowserHost {

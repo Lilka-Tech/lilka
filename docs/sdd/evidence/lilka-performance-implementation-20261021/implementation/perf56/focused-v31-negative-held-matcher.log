@@ -1,0 +1,42 @@
+FAILED test/harness/desktop/scenarios/backend/message-journal-reference.test.ts (0 pass, null fail) 120421ms
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/message-journal-reference.test.ts:
+(pass) canonical file-SQLite reference pages preserve all Unicode tools exactly across intralot cursors [33.92ms]
+(pass) 4KiB results are batched adaptively below 64KiB including JSON overhead without reducing results [12.89ms]
+(pass) page lease remains charged through asynchronous consumer and is released on consumer rejection [9.14ms]
+(pass) message/owner/project/principal/watermark and foreign cursor are rejected without disclosure [12.20ms]
+(pass) new canonical references reject missing/foreign anchors, zero watermark and null principal as public wildcard [42.30ms]
+(pass) bad digest, noncontiguous ranges, purged payload and nested references fail closed and release credits [35.10ms]
+(pass) oversize single part is explicit capacity and legacy metadata cannot trigger large JSON hydration [9.72ms]
+(pass) malformed multi-MiB identity columns fail before raw SQL text is materialized [32.03ms]
+(pass) task references bind the input message/step and reject same trace foreign model-call family [12.92ms]
+(pass) immutable old source ignores malformed future batches but rejects its own orphan before watermark [26.74ms]
+(pass) task with nullable step freezes agent step identity in the canonical anchor, not mutable task configuration [13.84ms]
+(pass) canonical message lifetime pins prevent actual retention purge until message removes its reference [28.32ms]
+(pass) internal canonical RAW preserves exact tools while public API always declares and returns redacted journal [11.74ms]
+(pass) server reader validates ledger once, rechecks owner each page and refuses escaped session or caller scope flags [18.14ms]
+(pass) indexed committed predecessor rejects reversed without losing cursor-middle valid parts [12.62ms]
+(pass) indexed committed predecessor rejects overlap without losing cursor-middle valid parts [11.06ms]
+(pass) indexed committed predecessor rejects same-start without losing cursor-middle valid parts [10.48ms]
+(pass) indexed committed predecessor rejects future without losing cursor-middle valid parts [10.53ms]
+{"kind":"private-sqlite-keyset-descriptive","batches":4002,"rawResultBytes":16392192,"metadataOldMs":1800.9875409999997,"metadataKeysetMs":67.98333400000001,"oldPlan":[{"id":10,"parent":0,"notused":50,"detail":"SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"},{"id":19,"parent":0,"notused":50,"detail":"SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=? AND rowid>?)"},{"id":29,"parent":0,"notused":46,"detail":"SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"},{"id":50,"parent":0,"notused":0,"detail":"USE TEMP B-TREE FOR ORDER BY"}],"newPlan":[{"id":10,"parent":0,"notused":48,"detail":"SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"},{"id":22,"parent":0,"notused":46,"detail":"SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"},{"id":37,"parent":0,"notused":61,"detail":"SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"}],"bodyPlans":{"old":[{"id":10,"parent":0,"notused":50,"detail":"SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"},{"id":19,"parent":0,"notused":50,"detail":"SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=? AND rowid>?)"},{"id":29,"parent":0,"notused":46,"detail":"SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"},{"id":57,"parent":0,"notused":0,"detail":"USE TEMP B-TREE FOR ORDER BY"}],"keyset":[{"id":10,"parent":0,"notused":48,"detail":"SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"},{"id":22,"parent":0,"notused":61,"detail":"SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"},{"id":38,"parent":0,"notused":46,"detail":"SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"}]},"bodySamples":[{"mode":"old","offset":0,"wallMs":3.249499999999898,"cpuMicroseconds":{"user":2430,"system":844},"returnedBodyBytes":16724,"processPeakMaxRss":235360},{"mode":"keyset","offset":0,"wallMs":0.12224999999943975,"cpuMicroseconds":{"user":102,"system":36},"returnedBodyBytes":16724,"processPeakMaxRss":235360},{"mode":"old","offset":2000,"wallMs":2.002375000000029,"cpuMicroseconds":{"user":1721,"system":299},"returnedBodyBytes":16748,"processPeakMaxRss":235360},{"mode":"keyset","offset":2000,"wallMs":0.09599999999954889,"cpuMicroseconds":{"user":92,"system":28},"returnedBodyBytes":16748,"processPeakMaxRss":235360},{"mode":"old","offset":3998,"wallMs":1.256333000000268,"cpuMicroseconds":{"user":1064,"system":209},"returnedBodyBytes":16748,"processPeakMaxRss":235360},{"mode":"keyset","offset":3998,"wallMs":0.09866700000020501,"cpuMicroseconds":{"user":82,"system":28},"returnedBodyBytes":16748,"processPeakMaxRss":235360}],"actualTypeOrmTraversals":[{"version":"V30","parts":4002,"sha256":"000b06df38ae5c015c5750a324b08341f456f1627a1af4ce605646c72b961377","queryCount":9006,"wireBodyBytes":16754154,"wallMs":606.2814170000001,"cpuMicroseconds":{"user":506688,"system":310961},"processPeakMaxRss":225024},{"version":"V31","parts":4002,"sha256":"000b06df38ae5c015c5750a324b08341f456f1627a1af4ce605646c72b961377","queryCount":1002,"wireBodyBytes":16754154,"wallMs":216.57270899999958,"cpuMicroseconds":{"user":190792,"system":56761},"processPeakMaxRss":235344}],"rssScope":"process cumulative peak, includes fixture; not attributable query delta","fullBodyTraversalBeforeAfter":false,"causalPerformanceGate":false}
+(pass) 4002 real SQLite batches use sequence seek and indexed predecessor; timings are descriptive only [3537.67ms]
+(pass) future-sequence predecessor with earlier rowid cannot authorize a missing pinned prefix [13.63ms]
+(pass) reader owns an unawaited sink until actual settlement and rejects a second concurrent page [15.15ms]
+(fail) visitor retains page credit through awaited callback rejection and releases after settlement [30000.01ms]
+  ^ this test timed out after 30000ms.
+ 165 |         output = (output + chunk.toString()).slice(-limits.maxOutputBytes);
+166 |         if (outputBytes > limits.maxOutputBytes) rejectBudget(new Error('CI_OUTPUT_BUDGET'));
+167 |       });
+168 |     const remaining = Math.min(limits.fileTimeoutMs, deadline - performance.now());
+169 |     if (remaining <= 0) throw new Error('CI_SUITE_DEADLINE');
+170 |     timer = setTimeout(() => rejectBudget(new Error('CI_FILE_DEADLINE')), remaining);
+                                                    ^
+error: CI_FILE_DEADLINE
+      at <anonymous> (/private/tmp/lilka-performance-implementation-20261021/run-focused-root.mjs:170:47)
+
+PASSED test/harness/desktop/scenarios/backend/orphan-journal-reference.test.ts (4 pass, 0 fail) 1318ms
+PASSED test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts (16 pass, 0 fail) 1591ms
+PASSED test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts (9 pass, 0 fail) 23259ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"failed","file":"test/harness/desktop/scenarios/backend/message-journal-reference.test.ts","passed":0,"failed":null,"error":"CI_FILE_DEADLINE","artifacts":"/private/tmp/lilka-quality-5ERUrS/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/orphan-journal-reference.test.ts","passed":4,"failed":0,"artifacts":"/private/tmp/lilka-quality-3bwGuY/artifacts"},{"status":"passed","file":"test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts","passed":16,"failed":0,"artifacts":"/private/tmp/lilka-quality-1ram7v/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts","passed":9,"failed":0,"artifacts":"/private/tmp/lilka-quality-6UcxYm/artifacts"}]}

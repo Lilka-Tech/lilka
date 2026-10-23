@@ -1,0 +1,116 @@
+{
+  "scenario": "history100",
+  "status": "passed",
+  "dataset": {
+    "source": "owned-offline-H04",
+    "count": 100,
+    "conversationId": "a8daeb6e-63b8-483d-a2ca-14228e8732de",
+    "projectId": "5f09365e-dcd1-41a8-8d93-af00e25c6892",
+    "checkpointId": "0b8eda00-2962-44f0-8c63-2ae19261012f",
+    "checkpointSummary": "HISTORY_CHECKPOINT_100_CANONICAL",
+    "excludedCount": 0,
+    "idsSha256": "c0ed100042f530662680ec0483b75ac1db6d8bee77d59c4dfc821a2a9f23a350",
+    "searchMarker": "HISTORY_INDEX_00001",
+    "requiredPromptMarkers": [
+      "HISTORY_CHECKPOINT_100_CANONICAL",
+      "HISTORY_INDEX_00099"
+    ],
+    "forbiddenPromptMarkers": [],
+    "prompt": "HISTORY_SEND_100",
+    "final": "HISTORY_FINAL_100"
+  },
+  "pages": [
+    {
+      "first": 0,
+      "last": 99,
+      "count": 100,
+      "sha256": "9dd50adbd73bc58bb391efca85d1436fcc4c19cb0bc2495ec0eeb4c1e42f6952"
+    }
+  ],
+  "selectionGeometry": {
+    "geometry": {
+      "elementRect": {
+        "left": 48,
+        "top": 155,
+        "width": 824,
+        "height": 20.5390625
+      },
+      "textRects": [
+        {
+          "left": 48,
+          "top": 157.5,
+          "width": 145.9296875,
+          "height": 15
+        }
+      ],
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "tag": "P"
+    },
+    "point": {
+      "position": {
+        "x": 72.96484375,
+        "y": 10
+      },
+      "absolute": {
+        "x": 120.96484375,
+        "y": 165
+      },
+      "lineCount": 1
+    },
+    "before": {
+      "visible": true,
+      "exactMessage": true,
+      "hitContained": true,
+      "hitTag": "P",
+      "activeTag": "BUTTON",
+      "activeIsSearch": false,
+      "nativeText": "",
+      "nativeCollapsed": true,
+      "anchorInMessage": false,
+      "activeMarkTexts": []
+    },
+    "after": {
+      "visible": true,
+      "exactMessage": true,
+      "hitContained": true,
+      "hitTag": "MARK",
+      "activeTag": "BODY",
+      "activeIsSearch": false,
+      "nativeText": "",
+      "nativeCollapsed": true,
+      "anchorInMessage": false,
+      "activeMarkTexts": [
+        "HISTORY_INDEX_00001"
+      ]
+    }
+  },
+  "selectionAttempt": {
+    "text": "HISTORY_INDEX_00001",
+    "marks": 1,
+    "source": "message-active-selection",
+    "diagnostic": {
+      "visible": true,
+      "exactMessage": true,
+      "hitContained": true,
+      "hitTag": null,
+      "activeTag": "BODY",
+      "activeIsSearch": false,
+      "nativeText": "",
+      "nativeCollapsed": true,
+      "anchorInMessage": false,
+      "activeMarkTexts": [
+        "HISTORY_INDEX_00001"
+      ]
+    }
+  },
+  "selectionObservation": {
+    "text": "HISTORY_INDEX_00001",
+    "marks": 1,
+    "source": "message-active-selection"
+  },
+  "selection": true,
+  "persistedRows": 102
+}

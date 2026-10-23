@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -9,6 +9,7 @@ import {
   CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE,
   isConversationGenerationActiveStatus,
 } from './conversation-orphan.helper';
+import { ConversationOrphanPrefixRecoveryService } from './conversation-orphan-prefix-recovery.service';
 
 export type ConversationGenerationSubscribePrepareResult = {
   continueLive: boolean;
@@ -22,13 +23,16 @@ export class ConversationGenerationSubscribeGuardService {
     private readonly logger: PinoLogger,
     private readonly runRepo: ConversationGenerationRunRepository,
     private readonly runService: ConversationGenerationRunService,
+    @Optional() private readonly prefixRecovery?: ConversationOrphanPrefixRecoveryService,
   ) {}
 
   async prepare(runId: UUID, _fromEventIndex = 0): Promise<ConversationGenerationSubscribePrepareResult> {
     const live = this.runService.getLiveRun(runId);
     if (live) {
       return {
-        continueLive: live.isActive,
+        // A settled run can retain unseen terminal chunks. Let subscribe drain
+        // its bounded replay window before checking active status.
+        continueLive: true,
         replay: [],
       };
     }
@@ -44,6 +48,7 @@ export class ConversationGenerationSubscribeGuardService {
 
     if (isConversationGenerationActiveStatus(persisted.status)) {
       this.logger.warn(`runId="${runId}" is active in storage but missing in memory — marking interrupted`);
+      await this.prefixRecovery?.recover(runId);
       const completedAt = new Date().toISOString();
       const error = persisted.error ?? CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE;
       await this.runRepo.update(runId, { status: 'error', error, errorCode: 'runtime_restart', canResend: true, completedAt });
@@ -57,6 +62,7 @@ export class ConversationGenerationSubscribeGuardService {
     }
 
     if (persisted.status === 'error') {
+      if (persisted.errorCode === 'runtime_restart') await this.prefixRecovery?.recover(runId);
       return {
         continueLive: false,
         replay: [

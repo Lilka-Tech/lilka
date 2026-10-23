@@ -14,9 +14,11 @@ import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emo
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
 import { PortableConversationProcessingPolicySchema } from '@/server/shared/portable/conversation-processing.schema';
+import { AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { ActionSurfaceConfigSchema } from '@/server/shared/types/action-surface';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
+import { CustomModelRouterConfigSchema } from '@/server/shared/types/custom-model-router';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import { HookEventNameSchema } from '../hooks';
@@ -61,7 +63,18 @@ export const PortableProjectHookActionSchema = z
     config: z.record(z.string(), z.json()),
     failurePolicy: PortableActionFailurePolicySchema,
   })
-  .strict();
+  .strict()
+  .superRefine((action, ctx) => {
+    const engineSource = action.config.engineSource;
+    if (engineSource === undefined) return;
+    if (action.kind !== 'agent' || (engineSource !== 'agent' && engineSource !== 'conversation')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['config', 'engineSource'],
+        message: 'Hook action engineSource must be "agent" or "conversation" on an agent action',
+      });
+    }
+  });
 export const PortableProjectHookSchema = z
   .object({
     ref: PortableHookRefSchema,
@@ -81,6 +94,12 @@ export const SnapshotExecutionBackendSchema = ExecutionBackendEntrySchema.extend
 export function snapshotExecutionBackendRef(entry: z.infer<typeof SnapshotExecutionBackendSchema>): string {
   return entry.ref ?? buildHarnessRef(entry.type === 'acp' ? 'acp-provider' : 'model', entry.id);
 }
+const SnapshotRouterModelSchema = SnapshotExecutionBackendSchema.extend({ type: z.literal('model') });
+export const SnapshotRouterConfigSchema = CustomModelRouterConfigSchema.extend({
+  candidates: z.array(SnapshotRouterModelSchema).min(1).max(20),
+  decisionModel: SnapshotRouterModelSchema,
+  synthesisModel: SnapshotRouterModelSchema.optional(),
+});
 export const MAX_PROJECT_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 export const MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS = 10_000;
 export const MAX_PROJECT_SNAPSHOT_NESTED_ITEMS = 5_000;
@@ -139,6 +158,7 @@ export const ProviderSnapshotSchema = z.object({
 export const ModelSnapshotSchema = z.object({
   ref: RefSchema,
   executionSequence: z.array(SnapshotExecutionBackendSchema).nullable().optional(),
+  routerConfig: SnapshotRouterConfigSchema.nullable().optional(),
   providerRef: RefSchema,
   name: z.string().min(1).max(200),
   interactionKind: z.enum(['generative', 'choice']).default('generative'),
@@ -358,6 +378,22 @@ export const AgentSnapshotSchema = z.preprocess(
       presencePenalty: z.number().nullable().optional(),
       frequencyPenalty: z.number().nullable().optional(),
       reasoningEffort: z.number().nullable().optional(),
+      ioProfile: AgentIoProfileSchema.superRefine((profile, ctx) => {
+        if (profile.response?.source.toolRef && z.uuid().safeParse(profile.response.source.toolRef).success) {
+          ctx.addIssue({ code: 'custom', path: ['response', 'source', 'toolRef'], message: 'Agent ioProfile toolRef must not contain bare local IDs' });
+        }
+        for (const [index, req] of (profile.integrationRequirements ?? []).entries()) {
+          if (z.uuid().safeParse(req.ref).success) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['integrationRequirements', index, 'ref'],
+              message: 'Agent ioProfile integration requirement ref must not contain bare local IDs',
+            });
+          }
+        }
+      })
+        .nullable()
+        .optional(),
       executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
       // Decision Card v2 (Phase E) — the agent snapshot carries its embedded single-Decision
       // graph. New snapshots always emit a valid `DecisionGraphV1`. A snapshot written before

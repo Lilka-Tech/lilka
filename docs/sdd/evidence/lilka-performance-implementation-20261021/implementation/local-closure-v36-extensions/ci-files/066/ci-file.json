@@ -1,0 +1,34 @@
+{
+  "group": "backend-data-context-export",
+  "file": "test/harness/desktop/scenarios/backend/canonical-transcript-migration.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 2,
+  "failed": 0,
+  "durationMs": 888,
+  "sourceSha256": "d15dbac38be1dadec80ad14e3f09d4d595d9baf77a2e650d95be40709eb98167",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "183a5b30-39db-48b5-a726-b4a7638ee621",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-OMROK7/artifacts"
+}

@@ -1,0 +1,10 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/execution-traces/domain/services/trace-redaction.service.test.ts:
+(pass) TraceRedactionService > redacts structured credentials and secret-shaped strings before persistence [0.47ms]
+(pass) TraceRedactionService > bounds deep, circular and oversized arbitrary payloads [0.20ms]
+
+ 2 pass
+ 0 fail
+ 10 expect() calls
+Ran 2 tests across 1 file. [68.00ms]

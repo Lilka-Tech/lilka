@@ -19,6 +19,7 @@ import { ensureWorkBrowserProfileMigrated } from './migrate-work-browser-profile
 import { resolveElectronCompanionScript } from './resolve-electron-companion-path';
 import { createWorkBrowserHost, setWorkBrowserCommandLogger, startWorkBrowserBridge } from './work-browser-bridge';
 import { rememberWorkBrowserSession, workBrowserContentsPartition } from './work-browser-session';
+import { attachGuestLifecycle, markGuestProtection, readGuestProtection } from './work-browser-guest-lifecycle';
 import { registerWorkBrowserTab, unregisterWorkBrowserTab, updateWorkBrowserTabMeta } from './work-browser-tab-registry';
 import { applyWorkBrowserWebMcpToGuest, registerWorkBrowserWebMcpCommandLine } from './work-browser-webmcp';
 
@@ -194,6 +195,7 @@ function createWindow(): BrowserWindow {
 
   win.webContents.on('did-attach-webview', (_event, webContents) => {
     configureWebviewContents(webContents);
+    if (isWorkBrowserPartition(workBrowserContentsPartition(webContents))) attachGuestLifecycle(webContents, win.webContents);
   });
 
   // Any window.open(http/https) from the renderer (e.g. the Lilka Free wizard
@@ -424,6 +426,9 @@ app.whenReady().then(async () => {
   ipcMain.handle('set-pending-desktop-capture-source', (_event, sourceId: string | null) => {
     pendingDesktopCaptureSourceId = sourceId;
   });
+  ipcMain.on('work-browser-guest-dirty', (event) => markGuestProtection(event.sender, 'dirty'));
+  ipcMain.on('work-browser-guest-ready', (event) => markGuestProtection(event.sender, 'ready'));
+  ipcMain.handle('work-browser-guest-protection', (event, id: unknown) => readGuestProtection(event.sender, id));
   ipcMain.handle('ensure-work-browser-profile', async (_event, projectId: unknown) => {
     if (typeof projectId !== 'string') return { migrated: false };
     return ensureWorkBrowserProfileMigrated(projectId);

@@ -1,3 +1,4 @@
+import { configuredOwnedLoopbackPort } from '../../../shared/helpers/owned-loopback-endpoints';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -54,6 +55,8 @@ export function desktopHealthUrl(port: number): string {
  * that fails to launch when another process already holds it.
  */
 export function reserveLoopbackPort(): Promise<number> {
+  const configured = configuredOwnedLoopbackPort('backend');
+  if (configured !== undefined) return Promise.resolve(configured);
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.once('error', reject);
@@ -302,7 +305,7 @@ export async function startDesktopRuntime(options: StartDesktopRuntimeOptions): 
       LILKA_PLATFORM_API_URL: platformApiOrigin,
       LILKA_DESKTOP_PARENT_PID: String(process.pid),
       LILKA_DATA_DIR: options.userDataPath,
-      LILKA_DATABASE_PATH: path.join(options.userDataPath, 'lilka.db'),
+      LILKA_DATABASE_PATH: process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(options.userDataPath, 'lilka.db'),
       LILKA_DESKTOP_ENDPOINT_FILE: path.join(options.userDataPath, 'runtime-endpoint.json'),
       LILKA_COMPACT_LOGS: 'true',
       BUN_PTY_LIB: runtime.ptyLibrary,

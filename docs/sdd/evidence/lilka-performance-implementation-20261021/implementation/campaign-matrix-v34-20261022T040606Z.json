@@ -1,0 +1,34 @@
+{
+  "revision": "v34",
+  "status": "running",
+  "campaigns": [
+    {
+      "name": "storage-quota",
+      "modes": [
+        "--storage-quota"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v34-storage-quota-20261022T040606Z.log",
+      "startedAtUtc": "2026-10-22T04:06:06.594068+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:06:18.220482+00:00",
+      "artifacts": "/private/tmp/lilka-quality-8teWF1/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 14,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "dialogue",
+      "modes": [
+        "--dialogue"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v34-dialogue-20261022T040606Z.log",
+      "startedAtUtc": "2026-10-22T04:06:18.221125+00:00"
+    }
+  ]
+}

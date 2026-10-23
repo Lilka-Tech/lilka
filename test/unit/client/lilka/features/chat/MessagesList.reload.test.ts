@@ -1,3 +1,4 @@
+import '../../dom-test-environment';
 import { describe, expect, it } from 'bun:test';
 import { resolveAgentMsgParts, shouldHideDuplicatePersistedAssistant } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';

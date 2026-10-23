@@ -1,0 +1,17 @@
+{
+  "name": "storage-physical-full",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v26-local-storage-physical-full-20261021T221451Z.log",
+  "startedAtUtc": "2026-10-21T22:15:47.697003+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-21T22:16:01.948038+00:00",
+  "artifacts": "/private/tmp/lilka-quality-XBYdtG/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 16,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

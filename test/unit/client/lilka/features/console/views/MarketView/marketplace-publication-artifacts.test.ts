@@ -95,3 +95,77 @@ it('serializes the same skill identically regardless of filesystem traversal ord
   expect(JSON.stringify(buildSkillPublicationContent(files, '1.0.0'))).toBe(JSON.stringify(buildSkillPublicationContent([...files].reverse(), '1.0.0')));
   expect(files).toEqual(original);
 });
+
+it('exports specialized agent ioProfile and modelPolicy outputContract while redacting canary secrets and rejecting unknown schema shapes', async () => {
+  const { buildAgentPublication } = await import('@/client/lilka/features/console/views/MarketView/marketplace-publication-artifacts');
+  const ioProfile = {
+    version: 1,
+    inputSchema: {
+      type: 'object',
+      properties: { sourceText: { type: 'string', description: 'https://admin:canary-url-secret@example.com/v1?api_key=canary-query-secret' } },
+      required: ['sourceText'],
+    },
+    outputContract: { id: 'context-compression', version: 1 },
+    response: {
+      source: { kind: 'tool.result' as const, toolRef: 'http_request', match: 'same-run' as const, ambiguity: 'reject' as const },
+      decode: 'json' as const,
+      data: { op: 'path' as const, path: '/summary' },
+    },
+    integrationRequirements: [
+      { kind: 'tool' as const, ref: 'http_request', description: 'Authorization: Bearer canary-bearer-secret-token-9999' },
+    ],
+  };
+  const result = buildAgentPublication(
+    {
+      id: 'private-local-agent-id',
+      name: 'Specialized Compressor',
+      description: 'Compressor with token=canary-desc-secret',
+      systemPrompt: 'Summarize without leaking sk-canarysecret1234567890abcdef',
+      ioProfile,
+      executionSequence: [{ kind: 'model', id: 'private-model-id' }],
+      toolCallPermissions: [{ kind: 'tool', toolId: 'tool-http' }],
+      toolBindings: { http_request: { apiKey: 'canary-binding-secret' } },
+    },
+    [{ id: 'tool-http', name: 'http_request' }],
+  );
+
+  expect(result.toolRefs).toEqual(['http_request']);
+  expect(result.ioProfile?.outputContract).toEqual({ id: 'context-compression', version: 1 });
+  expect(result.ioProfile?.response?.source).toEqual({
+    kind: 'tool.result',
+    toolRef: 'http_request',
+    match: 'same-run',
+    ambiguity: 'reject',
+  });
+  expect(result.modelPolicy.requirements).toEqual({
+    supportsTools: true,
+    executionKinds: ['model'],
+    outputContract: { id: 'context-compression', version: 1 },
+  });
+  const serialized = JSON.stringify(result);
+  expect(serialized).not.toMatch(
+    /canary-url-secret|canary-query-secret|canary-bearer-secret-token-9999|canary-desc-secret|sk-canarysecret1234567890abcdef|canary-binding-secret|private-local-agent-id|private-model-id/,
+  );
+
+  expect(() =>
+    buildAgentPublication(
+      {
+        name: 'Invalid Profile Agent',
+        ioProfile: { version: 1, unknownField: true },
+      },
+      [],
+    ),
+  ).toThrow();
+  expect(() =>
+    buildAgentPublication(
+      {
+        name: 'Missing ToolRef Agent',
+        ioProfile: {
+          version: 1,
+          response: { source: { kind: 'tool.result' }, data: { op: 'path', path: '/' } },
+        },
+      },
+      [],
+    ),
+  ).toThrow();
+});

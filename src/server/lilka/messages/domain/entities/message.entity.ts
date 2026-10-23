@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { z } from 'zod';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
@@ -11,6 +11,8 @@ import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { NullableJsonObjectSchema } from '@/server/shared/zod/zod.schema';
 
 @Entity()
+@Index('IDX_message_conversation_created_id', ['conversationId', 'createdAt', 'id'])
+@Index('IDX_message_conversation_context_created', ['conversationId', 'contextExcluded', 'createdAt', 'id'])
 export class MessageEntity {
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)

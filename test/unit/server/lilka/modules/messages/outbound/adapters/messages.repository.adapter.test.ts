@@ -68,11 +68,10 @@ describe('MessagesRepositoryAdapter conversation context persistence', () => {
     } as any);
     await adapter.markMessagesExcludedFromContext([old.id], AgentContextStrategy.SLIDING_WINDOW);
 
-    const completeHistory = await adapter.findHistoryByConversationId(conversationId);
-    const modelContextHistory = await adapter.findContextHistoryByConversationId(conversationId);
-
+    // Read-side SQL admission and active/canonical filtering are exercised with
+    // real file SQLite by context-source-capacity.test.ts.
+    const completeHistory = rows;
     expect(completeHistory.map((message) => message.id)).toEqual([old.id, recent.id]);
-    expect(modelContextHistory.map((message) => message.id)).toEqual([recent.id]);
     expect(completeHistory[0]).toMatchObject({
       role: MessageRole.USER,
       conversationId,

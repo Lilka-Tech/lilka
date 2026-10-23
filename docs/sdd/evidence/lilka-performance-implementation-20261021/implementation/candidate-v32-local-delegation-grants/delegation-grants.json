@@ -1,0 +1,83 @@
+{
+  "status": "passed",
+  "scenario": "delegation-grants",
+  "negative": [
+    {
+      "prompt": "ACP_TARGET_DENIED",
+      "code": "Invalid tool arguments",
+      "boundary": "advertised-schema-enum-exclusion",
+      "schemaControlScope": "schema-only-never-dispatched-permitted-targets",
+      "allowedAfterRevoke": null,
+      "childDispatches": 0
+    },
+    {
+      "prompt": "REVOKE_SAFE_POINT",
+      "code": "Invalid tool arguments",
+      "boundary": "live-schema-enum-revocation",
+      "schemaControlScope": "schema-only-never-dispatched-permitted-targets",
+      "allowedAfterRevoke": [
+        "5b17a754-68b8-4bb1-84c1-ce8687bb3538",
+        "c33b4d08-44b6-4be4-8d6c-08976c4515df"
+      ],
+      "childDispatches": 0
+    }
+  ],
+  "schemaAssertions": [
+    {
+      "nonce": "0acc4e08-5efe-4b65-8cce-530224010d4b",
+      "pid": 56967,
+      "type": "mcp-schema-validated",
+      "representation": "actual-mcp-list-tools",
+      "name": "spawn_subagent_team",
+      "includedTargets": 3,
+      "excludedTargets": 1,
+      "positiveControlValid": true,
+      "argsValid": false,
+      "schemaSha256": "e3f1f4fc19d90a5670084e073e18b5dae60b0d745ac8b1aa8562685629d58d17"
+    },
+    {
+      "nonce": "0acc4e08-5efe-4b65-8cce-530224010d4b",
+      "pid": 56983,
+      "type": "mcp-schema-validated",
+      "representation": "actual-mcp-list-tools",
+      "name": "spawn_subagent_team",
+      "includedTargets": 2,
+      "excludedTargets": 2,
+      "positiveControlValid": true,
+      "argsValid": false,
+      "schemaSha256": "cefc71b2b6fabb93cba949c6ec594e623ad2534d1e500c20d2e7f29f7306ea04"
+    },
+    {
+      "nonce": "0acc4e08-5efe-4b65-8cce-530224010d4b",
+      "pid": 56996,
+      "type": "mcp-schema-validated",
+      "representation": "actual-mcp-list-tools",
+      "name": "spawn_subagent_team",
+      "includedTargets": 3,
+      "excludedTargets": 1,
+      "positiveControlValid": true,
+      "argsValid": true,
+      "schemaSha256": "e3f1f4fc19d90a5670084e073e18b5dae60b0d745ac8b1aa8562685629d58d17"
+    }
+  ],
+  "canonical": {
+    "leaderConversationId": "c96aed43-e109-5199-bf93-258901dfea45",
+    "workers": [
+      {
+        "conversationId": "942922b6-ea54-50ae-8164-d06cc6465ccd",
+        "messageId": "59cbf2bc-8059-43d3-9026-1f78551cd004",
+        "receiptId": "f40ed853-dc4b-4ef2-934a-97d8d2695108"
+      },
+      {
+        "conversationId": "0d0045f3-76a6-55db-8991-09d961dad849",
+        "messageId": "fd37c0b2-78a2-47c3-a4bd-fd443977cadd",
+        "receiptId": "11f62d23-bb91-4292-a016-1b165548e2dd"
+      }
+    ]
+  },
+  "requests": 4,
+  "concurrentWorkerResults": 2,
+  "receiptId": "72ee2a02e269b04f1086ee7dc1a62636589e342ea2e320fb74cc578e77249eab",
+  "terminalReceiptMutationRejected": true,
+  "foreignCallerRejected": true
+}

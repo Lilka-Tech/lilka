@@ -444,6 +444,17 @@ describe('ExecutionJournalService', () => {
 
       expect(replay?.id).toBe(first?.id);
       expect(first?.body).not.toContain('secret-value');
+      expect(first).not.toHaveProperty('canonicalBody');
+      expect(replay).not.toHaveProperty('canonicalBody');
+      expect(await dataSource.getRepository(ResponsePartBatchEntity).findOneByOrFail({id:first!.id})).not.toHaveProperty('canonicalBody');
+      const [canonical]=await dataSource.query('SELECT canonicalBody,canonicalDigest,canonicalByteLength FROM response_part_batch_entity WHERE id=?',[first!.id]);
+      expect(canonical.canonicalBody).toContain('secret-value');
+      expect(canonical.canonicalByteLength).toBe(Buffer.byteLength(canonical.canonicalBody));
+      const rawParts:unknown[]=[];await journal.visitCommittedConversationParts(trace.id,part=>rawParts.push(part),{canonical:true});
+      expect(rawParts[0]).toMatchObject({authorization:'Bearer secret-value'});
+      await dataSource.query('UPDATE response_part_batch_entity SET canonicalDigest=? WHERE id=?',['bad',first!.id]);
+      await expect(journal.appendPartBatch({executionId:trace.id,modelCallId:call.id,parts})).rejects.toThrow('Conflicting canonical response batch');
+      await dataSource.query('UPDATE response_part_batch_entity SET canonicalDigest=? WHERE id=?',[canonical.canonicalDigest,first!.id]);
       const lifecycleEvents = await eventRepository.find({ where: { traceId: trace.id }, order: { sequence: 'ASC' } });
       expect(lifecycleEvents.map((event) => event.sequence)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
       expect(lifecycleEvents.every((event) => event.attemptId === attemptId && event.stepVisitId === stepVisitId && event.stepId === stepId)).toBe(true);

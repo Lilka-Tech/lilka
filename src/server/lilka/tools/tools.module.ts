@@ -1,3 +1,5 @@
+import { ProvidersModule } from '../providers/providers.module';
+import { RemoteTranscriptionService } from './application/services/remote-transcription.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
@@ -58,7 +60,9 @@ import { CursorOverlayHttpAdapter } from './outbound/adapters/cursor-overlay-htt
 import { WorkBrowserHttpAdapter } from './outbound/adapters/work-browser-http.adapter';
 import { WorkBrowserPort } from './domain/contracts/work-browser.port';
 import { DiscoveryToolSetBuilder } from './outbound/adapters/discovery-tool-set.builder';
+import { HttpAuthBindingResolverAdapter } from './outbound/adapters/http-auth-binding-resolver.adapter';
 import { HttpFetchAdapter } from './outbound/adapters/http-fetch.adapter';
+import { HttpAuthBindingResolverContract } from './domain/contracts/http-auth-binding-resolver.contract';
 import { McpToolClientAdapter } from './outbound/adapters/mcp-tool-client.adapter';
 import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
 import { CustomToolsMigrationSeed } from './outbound/bootstrap/custom-tools-migration.seed';
@@ -76,7 +80,13 @@ import { DirToolsProvider } from './outbound/tools/system/filesystem/dir.tools';
 import { FileOpsToolsProvider } from './outbound/tools/system/filesystem/file-ops.tools';
 import { FileReadToolsProvider } from './outbound/tools/system/filesystem/file-read.tools';
 import { FileWriteToolsProvider } from './outbound/tools/system/filesystem/file-write.tools';
+import { WebSearchService } from './application/services/web-search.service';
+import { WebSearchConfigService } from './domain/services/web-search-config.service';
+import { WebSearchRateLimiterService } from './domain/services/web-search-rate-limiter.service';
+import { DuckDuckGoHtmlWebSearchAdapter } from './outbound/adapters/duckduckgo-html-web-search.adapter';
+import { SearxngWebSearchAdapter } from './outbound/adapters/searxng-web-search.adapter';
 import { HttpToolsProvider } from './outbound/tools/system/general/http.tools';
+import { WebSearchToolsProvider } from './outbound/tools/system/general/web-search.tools';
 import { GitToolsProvider } from './outbound/tools/system/git/git.tools';
 import { GitBranchToolsProvider } from './outbound/tools/system/git/git-branch.tools';
 import { GitCoreToolsProvider } from './outbound/tools/system/git/git-core.tools';
@@ -104,6 +114,7 @@ import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-e
       McpEntity,
     ]),
     GlobalModule,
+    ProvidersModule,
     McpsModule,
     TerminalModule,
     LspModule,
@@ -135,10 +146,15 @@ import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-e
       useExisting: BashAdapter,
     },
     HttpFetchAdapter,
+    HttpAuthBindingResolverAdapter,
     McpToolClientAdapter,
     {
       provide: HttpFetchContract,
       useExisting: HttpFetchAdapter,
+    },
+    {
+      provide: HttpAuthBindingResolverContract,
+      useExisting: HttpAuthBindingResolverAdapter,
     },
     {
       provide: McpToolClientContract,
@@ -166,6 +182,12 @@ import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-e
     AppPermissionRouter,
     AudioPromptController,
     HttpToolsProvider,
+    WebSearchConfigService,
+    WebSearchRateLimiterService,
+    SearxngWebSearchAdapter,
+    DuckDuckGoHtmlWebSearchAdapter,
+    WebSearchService,
+    WebSearchToolsProvider,
     DirToolsProvider,
     FileOpsToolsProvider,
     FileReadToolsProvider,
@@ -185,6 +207,7 @@ import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-e
     LspToolsProvider,
     DapToolsProvider,
     TranscriptionService,
+    RemoteTranscriptionService,
     TranscriptionToolsProvider,
     VideoEditingToolsProvider,
     OfficeConversionService,

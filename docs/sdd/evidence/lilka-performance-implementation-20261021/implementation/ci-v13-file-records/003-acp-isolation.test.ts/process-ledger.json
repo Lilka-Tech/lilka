@@ -1,0 +1,99 @@
+{
+  "runId": "00005236-bde9-49ae-a3de-1d8895b0fe1b",
+  "ledger": [
+    {
+      "pid": 49949,
+      "ppid": 48738,
+      "pgid": 49949,
+      "startTime": "Wed Oct 21 14:31:48 2026",
+      "rssKiB": 32,
+      "role": "ci-host-contract-file"
+    },
+    {
+      "pid": 49952,
+      "ppid": 49949,
+      "pgid": 49949,
+      "startTime": "Wed Oct 21 14:31:48 2026",
+      "rssKiB": 16880,
+      "role": "descendant"
+    },
+    {
+      "pid": 49953,
+      "ppid": 49952,
+      "pgid": 49949,
+      "startTime": "Wed Oct 21 14:31:49 2026",
+      "rssKiB": 27040,
+      "role": "descendant"
+    },
+    {
+      "pid": 49958,
+      "ppid": 49949,
+      "pgid": 49958,
+      "startTime": "Wed Oct 21 14:31:49 2026",
+      "rssKiB": 13568,
+      "role": "descendant"
+    },
+    {
+      "pid": 49965,
+      "ppid": 49949,
+      "pgid": 49949,
+      "startTime": "Wed Oct 21 14:31:49 2026",
+      "rssKiB": 3040,
+      "role": "descendant"
+    },
+    {
+      "pid": 49967,
+      "ppid": 49949,
+      "pgid": 49949,
+      "startTime": "Wed Oct 21 14:31:49 2026",
+      "rssKiB": 2576,
+      "role": "descendant"
+    },
+    {
+      "pid": 49975,
+      "ppid": 49949,
+      "pgid": 49949,
+      "startTime": "Wed Oct 21 14:31:49 2026",
+      "rssKiB": 2640,
+      "role": "descendant"
+    },
+    {
+      "pid": 49979,
+      "ppid": 49949,
+      "pgid": 49949,
+      "startTime": "Wed Oct 21 14:31:49 2026",
+      "rssKiB": 3072,
+      "role": "descendant"
+    },
+    {
+      "pid": 49984,
+      "ppid": 49949,
+      "pgid": 49949,
+      "startTime": "Wed Oct 21 14:31:49 2026",
+      "rssKiB": 1392,
+      "role": "descendant"
+    },
+    {
+      "pid": 49985,
+      "ppid": 49949,
+      "pgid": 49949,
+      "startTime": "Wed Oct 21 14:31:49 2026",
+      "rssKiB": 2928,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-21T17:31:49.577Z",
+      "startedAtMonotonicMs": 18369.715708,
+      "pendingLaunches": 0,
+      "elapsedMs": 266.96800000000076,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

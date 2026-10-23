@@ -1,0 +1,49 @@
+FAILED test/harness/desktop/scenarios/backend/message-journal-reference.test.ts (21 pass, 1 fail) 4765ms
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/message-journal-reference.test.ts:
+(pass) canonical file-SQLite reference pages preserve all Unicode tools exactly across intralot cursors [38.70ms]
+(pass) 4KiB results are batched adaptively below 64KiB including JSON overhead without reducing results [15.32ms]
+(pass) page lease remains charged through asynchronous consumer and is released on consumer rejection [10.60ms]
+(pass) message/owner/project/principal/watermark and foreign cursor are rejected without disclosure [13.76ms]
+(pass) new canonical references reject missing/foreign anchors, zero watermark and null principal as public wildcard [45.20ms]
+(pass) bad digest, noncontiguous ranges, purged payload and nested references fail closed and release credits [39.93ms]
+(pass) oversize single part is explicit capacity and legacy metadata cannot trigger large JSON hydration [9.04ms]
+(pass) malformed multi-MiB identity columns fail before raw SQL text is materialized [30.02ms]
+(pass) task references bind the input message/step and reject same trace foreign model-call family [14.33ms]
+(pass) immutable old source ignores malformed future batches but rejects its own orphan before watermark [29.25ms]
+(pass) task with nullable step freezes agent step identity in the canonical anchor, not mutable task configuration [11.95ms]
+(pass) canonical message lifetime pins prevent actual retention purge until message removes its reference [25.65ms]
+(pass) internal canonical RAW preserves exact tools while public API always declares and returns redacted journal [10.93ms]
+(pass) server reader validates ledger once, rechecks owner each page and refuses escaped session or caller scope flags [18.67ms]
+(pass) indexed committed predecessor rejects reversed without losing cursor-middle valid parts [12.48ms]
+(pass) indexed committed predecessor rejects overlap without losing cursor-middle valid parts [10.13ms]
+(pass) indexed committed predecessor rejects same-start without losing cursor-middle valid parts [10.56ms]
+(pass) indexed committed predecessor rejects future without losing cursor-middle valid parts [12.03ms]
+error: Cannot find module './stream-resource-budget' from '/Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/datasets/journal-reader-before-v31.ts'
+(fail) 4002 real SQLite batches use sequence seek and indexed predecessor; timings are descriptive only [3504.70ms]
+(pass) future-sequence predecessor with earlier rowid cannot authorize a missing pinned prefix [14.10ms]
+(pass) reader owns an unawaited sink until actual settlement and rejects a second concurrent page [17.02ms]
+(pass) visitor retains page credit through awaited callback rejection and releases after settlement [10.52ms]
+
+1 tests failed:
+(fail) 4002 real SQLite batches use sequence seek and indexed predecessor; timings are descriptive only [3504.70ms]
+
+ 21 pass
+ 1 fail
+ 104 expect() calls
+Ran 22 tests across 1 file. [4.19s]
+ 179 |       }
+180 |     }, 250);
+181 |     code = await Promise.race([finished, budget]);
+182 |     const counts = testCounts(output);
+183 |     if (code !== 0 || counts.passed === 0 || counts.failed !== 0)
+184 |       throw new Error(`CI_TEST_FAILED:exit=${code},passed=${counts.passed},failed=${counts.failed}`);
+                      ^
+error: CI_TEST_FAILED:exit=1,passed=21,failed=1
+      at runFile (/private/tmp/lilka-performance-implementation-20261021/run-focused-root.mjs:184:17)
+
+PASSED test/harness/desktop/scenarios/backend/orphan-journal-reference.test.ts (4 pass, 0 fail) 709ms
+PASSED test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts (16 pass, 0 fail) 1437ms
+PASSED test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts (9 pass, 0 fail) 23779ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"failed","file":"test/harness/desktop/scenarios/backend/message-journal-reference.test.ts","passed":21,"failed":1,"error":"CI_TEST_FAILED:exit=1,passed=21,failed=1","artifacts":"/private/tmp/lilka-quality-0jGb6V/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/orphan-journal-reference.test.ts","passed":4,"failed":0,"artifacts":"/private/tmp/lilka-quality-bUDhKf/artifacts"},{"status":"passed","file":"test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts","passed":16,"failed":0,"artifacts":"/private/tmp/lilka-quality-N6HZrE/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts","passed":9,"failed":0,"artifacts":"/private/tmp/lilka-quality-A335Wf/artifacts"}]}

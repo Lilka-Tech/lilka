@@ -1,0 +1,3 @@
+PASSED test/harness/desktop/scenarios/idle-resources.test.ts (7 pass, 0 fail) 14640ms
+PASSED test/harness/desktop/runner/repeated-resource-comparison.test.ts (6 pass, 0 fail) 367ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/idle-resources.test.ts","passed":7,"failed":0,"artifacts":"/private/tmp/lilka-quality-TLPny0/artifacts"},{"status":"passed","file":"test/harness/desktop/runner/repeated-resource-comparison.test.ts","passed":6,"failed":0,"artifacts":"/private/tmp/lilka-quality-t6Zv52/artifacts"}]}

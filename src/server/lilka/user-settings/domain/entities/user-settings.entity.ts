@@ -71,6 +71,18 @@ export class UserSettingsEntity {
   @Column({ type: 'int', nullable: true })
   contextWindowCapTokens?: number | null;
 
+  @Column({ type: 'varchar', default: 'whisper-local' })
+  transcriptionBackend!: 'whisper-local' | 'openai-compatible';
+
+  @Column({ type: 'varchar', nullable: true })
+  transcriptionProviderId?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  transcriptionModel?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  transcriptionCredentialId?: string | null;
+
   /** Local Whisper model used when a transcription call does not override it. */
   @Column({ type: 'varchar', default: 'base' })
   transcriptionWhisperModel!: string;

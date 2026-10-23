@@ -1,3 +1,4 @@
+import { ClosedExecutionDetails } from './ClosedExecutionDetails';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -107,7 +108,8 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
       void utils.conversationRouter.invalidate();
     }
   }, [run?.executorKind, run?.status, run?.runId, utils]);
-  if (run?.status !== 'waiting_input' || !run.waitingInput) return null;
+  const details=run?.executorKind==='closed'&&['waiting_input','completed','error','cancelled'].includes(run.status)?<ClosedExecutionDetails key={run.runId} conversationId={conversationId} runId={run.runId}/>:null;
+  if (run?.status !== 'waiting_input' || !run.waitingInput) return details;
   const waiting = run.waitingInput;
   const properties = waiting.schema.properties as Record<string, InputDefinition>;
   const updateValue = (field: string, value: string) => setValues((current) => ({ ...current, [field]: value }));
@@ -123,7 +125,7 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
     }
   };
   return (
-    <form
+    <>{details}<form
       aria-label={uiText('operational.operationalInput')}
       style={{
         minWidth: 0,
@@ -167,6 +169,6 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
           </Button>
         </div>
       </div>
-    </form>
+    </form></>
   );
 }

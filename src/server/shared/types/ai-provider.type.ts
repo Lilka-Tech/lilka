@@ -1,4 +1,4 @@
-import { AuthFieldTarget } from '../enums/auth/auth-field-target.enum';
+import type { AuthFieldTarget } from '../enums/auth/auth-field-target.enum';
 
 export type ProviderAuthField = {
   target: AuthFieldTarget;
@@ -15,6 +15,7 @@ export type CustomProviderAuth = {
 };
 
 export type AiModelConfig = {
+  id?: string;
   name: string;
   provider: {
     name: string;

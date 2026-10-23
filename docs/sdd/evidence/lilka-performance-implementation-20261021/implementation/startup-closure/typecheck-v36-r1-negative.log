@@ -1,0 +1,6 @@
+src/server/lilka/skills/outbound/adapters/skill-staging-ownership.ts(11,101): error TS2345: Argument of type 'string' is not assignable to parameter of type 'never'.
+src/server/lilka/skills/outbound/adapters/skill-staging-ownership.ts(11,175): error TS2345: Argument of type '"owner-v1.json"' is not assignable to parameter of type 'never'.
+src/server/lilka/skills/outbound/adapters/skill-staging-ownership.ts(11,204): error TS2345: Argument of type '"next"' is not assignable to parameter of type 'never'.
+src/server/lilka/skills/outbound/adapters/skill-staging-ownership.ts(19,79): error TS2345: Argument of type 'string' is not assignable to parameter of type 'never'.
+src/server/lilka/skills/outbound/adapters/skill-staging-ownership.ts(19,153): error TS2345: Argument of type '"owner-v1.json"' is not assignable to parameter of type 'never'.
+src/server/lilka/skills/outbound/adapters/skill-staging-ownership.ts(19,182): error TS2345: Argument of type '"next"' is not assignable to parameter of type 'never'.

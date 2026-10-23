@@ -1,0 +1,20 @@
+{
+  "name": "acp-native-pressure",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v27-local-acp-native-pressure-20261021T230549Z.log",
+  "startedAtUtc": "2026-10-21T23:09:06.467058+00:00",
+  "exitCode": 1,
+  "finishedAtUtc": "2026-10-21T23:09:45.544851+00:00",
+  "artifacts": "/private/tmp/lilka-quality-1RgmSi/artifacts",
+  "status": "failed",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 17,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": {
+    "name": "Error",
+    "message": "Assistant content mismatch at turn 1"
+  }
+}

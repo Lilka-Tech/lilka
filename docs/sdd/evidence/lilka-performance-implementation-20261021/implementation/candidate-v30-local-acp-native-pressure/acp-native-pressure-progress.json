@@ -1,0 +1,78 @@
+{
+  "status": "running",
+  "canonicalDeadlineMs": 120000,
+  "fixtureLifetimeMs": 600000,
+  "phaseTimings": [
+    {
+      "phase": "submit",
+      "elapsedMs": 0.918707999999242,
+      "observedAt": "2026-10-22T00:24:27.752Z",
+      "endpoint": {
+        "alive": true,
+        "check": 1
+      }
+    },
+    {
+      "phase": "initial-prefix-wait",
+      "elapsedMs": 515.2572079999991,
+      "observedAt": "2026-10-22T00:24:28.266Z"
+    },
+    {
+      "phase": "initial-prefix-committed",
+      "elapsedMs": 687.2126659999994,
+      "observedAt": "2026-10-22T00:24:28.438Z"
+    },
+    {
+      "phase": "sqlite-lock",
+      "elapsedMs": 689.466457999999,
+      "observedAt": "2026-10-22T00:24:28.441Z"
+    },
+    {
+      "phase": "sqlite-writer-actually-held",
+      "elapsedMs": 789.057041,
+      "observedAt": "2026-10-22T00:24:28.540Z"
+    },
+    {
+      "phase": "native-burst-held",
+      "elapsedMs": 789.3466250000001,
+      "observedAt": "2026-10-22T00:24:28.541Z"
+    },
+    {
+      "phase": "native-burst-emitted",
+      "elapsedMs": 804.8985409999987,
+      "observedAt": "2026-10-22T00:24:28.556Z"
+    },
+    {
+      "phase": "sqlite-writer-actually-closed",
+      "elapsedMs": 877.1675409999989,
+      "observedAt": "2026-10-22T00:24:28.628Z"
+    },
+    {
+      "phase": "terminal-canonical-ui",
+      "elapsedMs": 877.3612499999999,
+      "observedAt": "2026-10-22T00:24:28.629Z"
+    },
+    {
+      "phase": "raw-6004-parts-committed",
+      "elapsedMs": 25145.447833,
+      "observedAt": "2026-10-22T00:24:52.897Z",
+      "nextPartIndex": 6004
+    },
+    {
+      "phase": "canonical-terminal-durable",
+      "elapsedMs": 47765.434916,
+      "observedAt": "2026-10-22T00:25:15.517Z",
+      "terminalWaitMs": 46887.963958
+    },
+    {
+      "phase": "journal-reference-ui-details",
+      "elapsedMs": 47864.526583,
+      "observedAt": "2026-10-22T00:25:15.616Z"
+    },
+    {
+      "phase": "canonical-reference-export-two-restarts",
+      "elapsedMs": 48485.812750000005,
+      "observedAt": "2026-10-22T00:25:16.238Z"
+    }
+  ]
+}

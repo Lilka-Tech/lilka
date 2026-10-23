@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/ci-manifest.test.ts:
+(pass) desktop CI inventories existing files once and requires explicit host contract reasons [28.50ms]
+(pass) desktop CI fails closed on empty/missing/duplicate files and unknown selected groups [10.33ms]
+(pass) desktop CI never interprets zero tests, skips only, or missing summaries as green [0.20ms]
+(pass) nested H01 environments inherit only canonical Node and keep writes under the private parent [607.46ms]
+(pass) CI input attestation rejects changes and missing files during a suite using only a private tiny git repository [1428.72ms]
+
+ 5 pass
+ 0 fail
+ 32 expect() calls
+Ran 5 tests across 1 file. [2.09s]
+Isolated test artifacts: /private/tmp/lilka-quality-WwUlOV/artifacts

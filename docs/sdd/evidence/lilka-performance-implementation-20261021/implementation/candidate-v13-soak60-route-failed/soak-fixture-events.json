@@ -1,0 +1,34 @@
+[
+  {
+    "sequence": 0,
+    "type": "accepted",
+    "turnId": "soak-1-1",
+    "requestBytes": 2844
+  },
+  {
+    "sequence": 1,
+    "type": "chunk",
+    "turnId": "soak-1-1"
+  },
+  {
+    "sequence": 2,
+    "type": "completed",
+    "turnId": "soak-1-1"
+  },
+  {
+    "sequence": 3,
+    "type": "accepted",
+    "turnId": "soak-1-2",
+    "requestBytes": 2965
+  },
+  {
+    "sequence": 4,
+    "type": "chunk",
+    "turnId": "soak-1-2"
+  },
+  {
+    "sequence": 5,
+    "type": "completed",
+    "turnId": "soak-1-2"
+  }
+]

@@ -8,6 +8,22 @@ import {
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ConversationGenerationSubscribeGuardService', () => {
+  it('allows settled live runs to drain unseen terminal events instead of closing at the guard', async () => {
+    let storageReads = 0;
+    const service = new ConversationGenerationSubscribeGuardService(
+      createPinoLoggerMock() as any,
+      {
+        findById: async () => {
+          storageReads++;
+          throw new Error('must use live window');
+        },
+      } as any,
+      { getLiveRun: () => ({ isActive: false, status: 'completed' }) } as unknown as ConversationGenerationRunService,
+    );
+    expect(await service.prepare('settled-run' as any, 7)).toEqual({ continueLive: true, replay: [] });
+    expect(storageReads).toBe(0);
+  });
+
   it('replays restart error for persisted active runs missing from memory', async () => {
     const repo = {
       findById: async () => ({

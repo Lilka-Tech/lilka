@@ -1,5 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
-import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
+import { createInlineReasoningParser } from '@/client/lilka/utils/reasoningText';
 import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 import { type ActionSurfaceActivity, parseActionSurfaceActivity } from './action-surface-activity';
 import { type CognitiveOperationActivity, parseCognitiveOperationActivity } from './cognitive-operation-activity';
@@ -65,6 +65,7 @@ export type StreamUiPart =
   | { type: 'a2ui'; messages: Record<string, unknown>[]; errors: string[] };
 
 export interface StreamUiState {
+  presentationDeferred?: boolean;
   text: string;
   rawText: string;
   reasoning: string;
@@ -223,26 +224,41 @@ function appendA2uiError(state: StreamUiState, code: string): void {
   }
 }
 
+const textParsers = new WeakMap<StreamUiState, ReturnType<typeof createInlineReasoningParser>>();
+/** Drop presentation payload only; durable journal and execution state belong to the server. */
+export function resetStreamUiState(state: StreamUiState): void {
+  textParsers.delete(state);
+  Object.assign(state, createStreamUiState());
+  delete state.presentationDeferred;
+}
+
+export function deferStreamUiPresentation(state: StreamUiState, notice: string): void {
+  textParsers.delete(state);
+  const usage = state.usage;
+  Object.assign(state, createStreamUiState(), { presentationDeferred: true, usage, text: notice, parts: [{ type: 'text', text: notice }] });
+}
+
 export function reduceStreamTextDelta(state: StreamUiState, text: string, rawEvent?: Record<string, unknown>): StreamUiState {
   if (!text) return state;
-  const delta = text;
-  if (!delta) return state;
-  state.rawText += delta;
-
-  // Incremental strip: only re-process if text contains tag markers, otherwise just append
-  if (delta.includes('<') || state.rawText.includes('<think')) {
-    const previousLength = state.text.length;
-    state.text = stripInlineReasoningTags(state.rawText);
-    appendTextPart(
-      state,
-      state.text.slice(previousLength),
-      getPartAgentName(rawEvent) ?? state.currentAgentName,
-      getPartStepName(rawEvent) ?? state.currentStepName,
-    );
-  } else {
-    state.text += delta;
-    appendTextPart(state, delta, getPartAgentName(rawEvent) ?? state.currentAgentName, getPartStepName(rawEvent) ?? state.currentStepName);
+  let parser = textParsers.get(state);
+  if (!parser) {
+    parser = createInlineReasoningParser();
+    if (state.rawText) parser.append(state.rawText);
+    textParsers.set(state, parser);
   }
+  state.rawText += text;
+  const update = parser.append(text);
+  let retract = update.retract;
+  // A tag split across events may replace a previously visible partial prefix.
+  for (let index = state.parts.length - 1; index >= 0 && retract > 0; index--) {
+    const part = state.parts[index];
+    if (part.type !== 'text') continue;
+    const count = Math.min(retract, part.text.length);
+    part.text = part.text.slice(0, part.text.length - count);
+    retract -= count;
+  }
+  state.text = update.text;
+  appendTextPart(state, update.append, getPartAgentName(rawEvent) ?? state.currentAgentName, getPartStepName(rawEvent) ?? state.currentStepName);
   return state;
 }
 

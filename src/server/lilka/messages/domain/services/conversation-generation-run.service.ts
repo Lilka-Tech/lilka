@@ -1,10 +1,21 @@
+import { acpRawReaderBudget } from '../../outbound/adapters/acp-bounded-reader';
+import { fullPersistenceRecovery } from './full-persistence-recovery';
+import { backendProcessMemory } from './backend-process-memory';
+import { transportOwner, currentTransportObserver } from '@/server/lilka/transport/transport-owner';
+import { DataSource } from 'typeorm';
+import { readClosedExecutionDetails, closedStreamPresentation, type ClosedExecutionDetailInput } from './closed-execution-details';
+import { retainClosedRunState, releaseClosedRunState, closedDiagnosticMessage, closedStateBytes, compactClosedRunState } from './closed-execution-budget';
+import { ConversationOrphanPrefixRecoveryService } from './conversation-orphan-prefix-recovery.service';
+import { ConversationLiveWindow } from './conversation-live-window';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { replayStreamBudget, reserveStreamBytes, streamResourceSnapshot } from './stream-resource-budget';
 import { randomUUID } from 'node:crypto';
-import { EventEmitter, on } from 'node:events';
+import { EventEmitter } from 'node:events';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { ClosedAgentExecutorService, type ClosedExecutionResult } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
-import type { GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { GenerationInterruptionCode, MessageStreamChunk, ConversationGenerationTransportChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
@@ -62,6 +73,7 @@ export type ConversationGenerationRunSnapshot = {
   };
   activity?: Array<{ kind: 'observation' | 'effect'; ref: string }>;
   closedTrace?: ClosedExecutionResult['trace'];
+  closedTraceDeferred?: boolean;
   graphExecution?: GraphExecution;
 };
 
@@ -183,6 +195,7 @@ export class ConversationGenerationRunService {
   private readonly runs = new Map<UUID, ConversationGenerationRun>();
   private readonly activeByConversationId = new Map<UUID, UUID>();
   private readonly emitter = new EventEmitter();
+  private readonly liveWindow = new ConversationLiveWindow();
   private readonly closedSessions = new Map<UUID, ClosedConversationExecutionSession>();
   private static readonly RUN_TTL_MS = 5 * 60 * 1000;
   // Hard cap independent of TTL: bounds memory/map-scan cost under bursty load
@@ -207,6 +220,9 @@ export class ConversationGenerationRunService {
     private readonly closedSessionFactory?: ClosedConversationSessionService,
     @Optional()
     private readonly messagesRepository?: MessagesRepository,
+    @Optional() private readonly prefixRecovery?: ConversationOrphanPrefixRecoveryService,
+    @Optional() private readonly journal?: ExecutionJournalService,
+    @Optional() private readonly dataSource?: DataSource,
   ) {
     this.emitter.setMaxListeners(100);
     this.cleanupTimer = setInterval(() => this.pruneCompletedRuns(), 60_000);
@@ -214,6 +230,23 @@ export class ConversationGenerationRunService {
 
   onModuleDestroy(): void {
     if (this.cleanupTimer) clearInterval(this.cleanupTimer);
+    this.liveWindow.clear();
+    for (const run of this.runs.values()) releaseClosedRunState(run);
+  }
+
+  async resourceDiagnostics() {
+    const observerRequest = currentTransportObserver();
+    return {
+      streams: { ...streamResourceSnapshot(observerRequest?.ownerId), acpRawReader: acpRawReaderBudget.snapshot() },
+      observerRequest,
+      backendProcessMemory: backendProcessMemory(),
+      dialogueStorage: this.subagentDialogueCoordinator ? await this.subagentDialogueCoordinator.storageDiagnostics() : { status: 'unavailable' as const, reason: 'dialogue-unavailable' },
+      storage: this.journal ? await this.journal.storageDiagnostics() : { status: 'unavailable' as const, reason: 'journal-unavailable' },
+    };
+  }
+
+  liveBufferUsage() {
+    return this.liveWindow.snapshot();
   }
 
   getLiveRun(runId: UUID): (ConversationGenerationLiveRun & { run: ConversationGenerationRun }) | null {
@@ -233,6 +266,8 @@ export class ConversationGenerationRunService {
       if (this.isActive(run)) continue;
       const completedAtMs = run.completedAt ? new Date(run.completedAt).getTime() : now;
       if (now - completedAtMs > ConversationGenerationRunService.RUN_TTL_MS) {
+        releaseClosedRunState(run);
+        this.liveWindow.release(runId);
         this.runs.delete(runId);
         continue;
       }
@@ -243,6 +278,9 @@ export class ConversationGenerationRunService {
     if (overflow > 0) {
       completed.sort((a, b) => a.completedAtMs - b.completedAtMs);
       for (const { runId } of completed.slice(0, overflow)) {
+        const run = this.runs.get(runId);
+        if (run) releaseClosedRunState(run);
+        this.liveWindow.release(runId);
         this.runs.delete(runId);
       }
     }
@@ -328,26 +366,32 @@ export class ConversationGenerationRunService {
       resolveSettlement,
       waiters: [],
     };
+    retainClosedRunState(run, [session.startInput, session.execution.initialState]);
     session.execution = {
       ...session.execution,
       runId,
       signal: run.controller.signal,
     };
+    try {
+      await this.runRepo.upsert({
+        id: runId,
+        conversationId: input.conversationId,
+        agentId: input.agentId,
+        status: 'pending',
+        startedAt,
+        executorKind: 'closed',
+        effectivePolicyHash: session.execution.effectivePolicyHash,
+        stepCount: 0,
+        effectCount: 0,
+        closedTrace: [],
+      });
+    } catch (error) {
+      releaseClosedRunState(run);
+      throw error;
+    }
     this.runs.set(runId, run);
     this.closedSessions.set(runId, session);
     this.activeByConversationId.set(input.conversationId, runId);
-    await this.runRepo.upsert({
-      id: runId,
-      conversationId: input.conversationId,
-      agentId: input.agentId,
-      status: 'pending',
-      startedAt,
-      executorKind: 'closed',
-      effectivePolicyHash: session.execution.effectivePolicyHash,
-      stepCount: 0,
-      effectCount: 0,
-      closedTrace: [],
-    });
     this.executeClosed(run, session);
     return this.toResponse(run);
   }
@@ -355,13 +399,25 @@ export class ConversationGenerationRunService {
   async resumeClosedExecution(input: { runId: UUID; expectedVersion: number; values: Record<string, unknown> }): Promise<ConversationGenerationRunSnapshot> {
     if (!this.closedCheckpoints) throw new ConflictException('Closed execution runtime is unavailable');
     const checkpoint = await this.closedCheckpoints.resumeForRun(input);
-    const persisted = await this.runRepo.findById(input.runId);
+    const persisted = await (this.runRepo.findMetadataById?.bind(this.runRepo) ?? this.runRepo.findById.bind(this.runRepo))(input.runId);
     const session = await this.resolveClosedSession(input.runId, checkpoint, persisted);
     if (!session || !persisted?.conversationId) throw new ConflictException('Closed execution cannot resume after runtime restart; retry the run');
     let run = this.runs.get(input.runId);
     if (run && run.status !== 'waiting_input') throw new ConflictException('Closed execution run is not waiting for input');
-    await this.closedCheckpoints.claim(checkpoint, input.expectedVersion);
+    closedStateBytes([checkpoint, session.startInput]);
+    const restored = !run;
     run ??= this.restoreClosedRun(persisted);
+    try {
+      retainClosedRunState(run, [checkpoint, session.startInput]);
+      await this.closedCheckpoints.claim(checkpoint, input.expectedVersion);
+    } catch (error) {
+      if (restored) {
+        releaseClosedRunState(run);
+        this.runs.delete(input.runId);
+        if (this.activeByConversationId.get(persisted.conversationId) === input.runId) this.activeByConversationId.delete(persisted.conversationId);
+      } else compactClosedRunState(run, [run.closedTrace, run.closedCheckpoint, session.startInput]);
+      throw error;
+    }
     this.closedSessions.set(input.runId, session);
     session.execution = session.resume(input.values, checkpoint);
     session.execution = {
@@ -381,6 +437,7 @@ export class ConversationGenerationRunService {
     checkpoint: ClosedExecutionCheckpoint,
     persisted: ConversationGenerationRunEntity | null,
   ): Promise<ClosedConversationExecutionSession | undefined> {
+    closedStateBytes(checkpoint);
     const live = this.closedSessions.get(runId);
     if (live || !checkpoint.startInput || !this.closedSessionFactory) return live;
     const restored = (await this.closedSessionFactory.create(checkpoint.startInput, checkpoint)) ?? undefined;
@@ -450,7 +507,9 @@ export class ConversationGenerationRunService {
       this.activeByConversationId.delete(conversationId);
     }
 
-    const persisted = await this.runRepo.findActiveByConversationId(conversationId);
+    const persisted = await (this.runRepo.findActiveMetadataByConversationId?.bind(this.runRepo) ?? this.runRepo.findActiveByConversationId.bind(this.runRepo))(
+      conversationId,
+    );
     if (persisted) {
       const knownRun = this.runs.get(persisted.id);
       if (knownRun) {
@@ -479,6 +538,11 @@ export class ConversationGenerationRunService {
     });
   }
 
+  async queryClosedDetails(input: ClosedExecutionDetailInput) {
+    if (!this.dataSource) throw new ConflictException('Closed execution detail storage unavailable');
+    return readClosedExecutionDetails(this.dataSource, input);
+  }
+
   async queryRunById(runId: UUID): Promise<ConversationGenerationRunSnapshot | null> {
     const live = this.runs.get(runId);
     if (live?.conversationId) {
@@ -486,7 +550,7 @@ export class ConversationGenerationRunService {
       return this.withGraphExecution(this.toResponse(live));
     }
 
-    const persisted = await this.runRepo.findById(runId);
+    const persisted = await (this.runRepo.findMetadataById?.bind(this.runRepo) ?? this.runRepo.findById.bind(this.runRepo))(runId);
     if (!persisted?.conversationId) return null;
 
     return this.withGraphExecution(this.persistedToSnapshot(persisted));
@@ -495,8 +559,11 @@ export class ConversationGenerationRunService {
   async queryLatestByConversationId(conversationId: UUID): Promise<ConversationGenerationRunSnapshot | null> {
     const active = await this.queryActiveByConversationId(conversationId);
     if (active) return active;
-    const persisted = await this.runRepo.findLatestByConversationId(conversationId);
+    const persisted = await (this.runRepo.findLatestMetadataByConversationId?.bind(this.runRepo) ?? this.runRepo.findLatestByConversationId.bind(this.runRepo))(
+      conversationId,
+    );
     if (!persisted?.conversationId) return null;
+    if (persisted.status === 'error' && persisted.errorCode === 'runtime_restart') await this.prefixRecovery?.recover(persisted.id);
     return this.withGraphExecution({
       runId: persisted.id,
       conversationId: persisted.conversationId,
@@ -554,32 +621,92 @@ export class ConversationGenerationRunService {
     );
   }
 
-  async *subscribe(runId: UUID, signal?: AbortSignal, options?: { fromEventIndex?: number }): AsyncIterable<MessageStreamChunk> {
-    const fromEventIndex = Math.max(0, options?.fromEventIndex ?? 0);
-    this.logger.debug(`input=runId="${runId}", fromEventIndex=${fromEventIndex}`);
-    const run = this.requireRun(runId);
-    const iterator = on(this.emitter, this.eventName(runId)) as AsyncIterableIterator<[ConversationGenerationInternalEvent]>;
-    const abortCleanup = () => {
-      iterator.return?.();
-    };
-    signal?.addEventListener('abort', abortCleanup);
+  private closedInputSnapshot(run: ConversationGenerationRun | undefined) {
+    const checkpoint = run?.closedCheckpoint;
+    return run?.status === 'waiting_input' && checkpoint
+      ? { type: 'closed-input-request' as const, requestId: checkpoint.requestId, version: checkpoint.version, schema: checkpoint.schema }
+      : null;
+  }
 
+  async readReplayPage(input: { conversationId: UUID; runId: UUID; executionId?: string; afterSequence?: number; afterPartIndex?: number }) {
+    const persisted = await (this.runRepo.findMetadataById?.bind(this.runRepo) ?? this.runRepo.findById.bind(this.runRepo))(input.runId);
+    if (!persisted || persisted.conversationId !== input.conversationId) throw new NotFoundException('Generation run does not belong to conversation');
+    if (!this.journal) throw new ConflictException('Durable generation replay unavailable');
+    const owner = transportOwner();
+    let transferred = false;
+    const release = reserveStreamBytes(replayStreamBudget, 4 * 64 * 1024 * 2 + 2048);
     try {
-      // Register the live listener before taking the replay boundary so no
-      // event can fall into a replay/live gap. Indexed live events at or below
-      // the boundary are then ignored, preventing the same event from being
-      // delivered once by replay and again by the emitter queue.
-      const replayEndIndex = run.events.length;
-      for (const chunk of run.events.slice(fromEventIndex, replayEndIndex)) yield chunk;
-      if (!this.isActive(run)) return;
-      for await (const [event] of iterator) {
-        if (event.kind === 'done') return;
-        if (event.index < replayEndIndex) continue;
-        yield event.chunk;
+      const page = await this.journal.readTaskParts({ ...input, generationRunId: input.runId });
+      owner?.assertOpen();
+      const run = this.runs.get(input.runId);
+      const boundary = run ? this.liveWindow.boundary(run.runId, run.events) : null;
+      const dto = {
+        ...page,
+        closedInputRequest: this.closedInputSnapshot(run),
+        terminal: !isConversationGenerationActiveStatus(persisted.status) && page.events.length === 0,
+        status: persisted.status,
+        liveFromEventIndex: boundary?.baseEventIndex ?? 0,
+        snapshotEventIndex: boundary?.nextEventIndex ?? 0,
+        pendingPrompts: run ? (this.acpUserPromptCoordinator.getPending(input.runId) ? [this.acpUserPromptCoordinator.getPending(input.runId)] : []) : [],
+      };
+      if (owner) { owner.accept(dto, release); transferred = true; }
+      return dto;
+    } finally {
+      if (!transferred) release();
+    }
+  }
+
+  async *subscribe(runId: UUID, signal?: AbortSignal, options?: { fromEventIndex?: number }): AsyncIterable<ConversationGenerationTransportChunk> {
+    let cursor = Math.max(0, options?.fromEventIndex ?? 0);
+    const run = this.requireRun(runId);
+    let wake: (() => void) | undefined;
+    const notify = () => {
+      wake?.();
+      wake = undefined;
+    };
+    this.emitter.on(this.eventName(runId), notify);
+    signal?.addEventListener('abort', notify);
+    try {
+      while (!signal?.aborted) {
+        const boundary = this.liveWindow.boundary(runId, run.events);
+        if (cursor < boundary.baseEventIndex || cursor > boundary.nextEventIndex) {
+          cursor = boundary.baseEventIndex;
+          const pending = this.acpUserPromptCoordinator.getPending(runId);
+          yield {
+            type: 'stream-resync-required',
+            runId,
+            conversationId: run.conversationId,
+            ...boundary,
+            eventIndex: cursor - 1,
+            status: run.status,
+            closedInputRequest: this.closedInputSnapshot(run),
+            pendingPrompts: pending ? [pending] : [],
+            presentationDeferred: true,
+          };
+          continue;
+        }
+        if (cursor < boundary.nextEventIndex) {
+          const chunk = this.liveWindow.read(runId, cursor);
+          if (!chunk) continue;
+          // A consumer-held payload is separately charged if its ring entry is evicted.
+          const release = reserveStreamBytes(replayStreamBudget, Buffer.byteLength(JSON.stringify(chunk)) * 2 + 256);
+          try {
+            yield { ...chunk, eventIndex: cursor };
+            cursor++;
+          } finally {
+            release();
+          }
+          continue;
+        }
+        if (!this.isActive(run)) return;
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
       }
     } finally {
-      signal?.removeEventListener('abort', abortCleanup);
-      await iterator.return?.(undefined);
+      signal?.removeEventListener('abort', notify);
+      this.emitter.removeListener(this.eventName(runId), notify);
+      notify();
     }
   }
 
@@ -591,13 +718,15 @@ export class ConversationGenerationRunService {
   }
 
   private async executeGenerative(run: ConversationGenerationRun, input: StartConversationGenerationInput): Promise<void> {
+    let primaryFailure: unknown;
     try {
       await this.consumeGeneratedChunks(run, input);
       if (run.status !== 'cancelled') run.status = 'completed';
     } catch (error) {
+      primaryFailure = error;
       this.handleGenerationFailure(run, error);
     } finally {
-      await this.finishGeneration(run);
+      await this.finishGeneration(run, primaryFailure);
     }
   }
 
@@ -635,7 +764,7 @@ export class ConversationGenerationRunService {
     this.logger.error(`error=runId="${run.runId}", message="${this.errorMessage(error)}"`);
   }
 
-  private async finishGeneration(run: ConversationGenerationRun): Promise<void> {
+  private async finishGeneration(run: ConversationGenerationRun, primaryFailure?: unknown): Promise<void> {
     run.completedAt = run.completedAt ?? new Date().toISOString();
     // Persistence can fail (e.g. a transient SQLite lock or a poisoned
     // savepoint). It must never leave the conversation permanently "active":
@@ -644,7 +773,9 @@ export class ConversationGenerationRunService {
     // Always deactivate, wake waiters, publish `done`, release liveness and
     // resolve settlement in a finally, regardless of the persistence outcome.
     try {
-      await this.persistRunState(run);
+      const recovery = fullPersistenceRecovery(primaryFailure);
+      if (recovery) await recovery.run(() => this.persistRunState(run));
+      else await this.persistRunState(run);
     } catch (error) {
       this.logger.error(`error=runId="${run.runId}", persistRunState failed: ${this.errorMessage(error)}`);
     } finally {
@@ -698,7 +829,7 @@ export class ConversationGenerationRunService {
     const dispatched = dispatchAgentExecution({
       controller: 'closed',
       executor: closedExecutor,
-      execution: session.execution,
+      execution: { ...session.execution, retentionOwner: run, retainedContext: session.startInput },
     });
     let next = await dispatched.next();
     while (!next.done) {
@@ -706,7 +837,7 @@ export class ConversationGenerationRunService {
       if (event.type === 'closed-observation')
         this.publishChunk(run, {
           type: 'closed-observation',
-          ...event.observation,
+          ...closedStreamPresentation(event.observation, { conversationId: run.conversationId, runId: run.runId, observationIndex: event.index }),
         });
       next = await dispatched.next();
     }
@@ -719,11 +850,14 @@ export class ConversationGenerationRunService {
     result: ClosedExecutionResult,
     closedCheckpoints: ClosedExecutionCheckpointService,
   ): Promise<boolean> {
+    retainClosedRunState(run, [result.trace, result.observations, result.completedEffectFingerprints]);
     await session.persistResult?.(result);
     run.stepCount = result.steps;
     run.effectCount = result.effects;
     run.capabilitySetHash = result.capabilitySetHash;
     run.closedTrace = result.trace;
+    // Resume input arrays have been consumed; the new canonical checkpoint replaces them.
+    session.execution.initialState = undefined;
     if (result.status === 'waiting_input' && result.inputRequest) {
       const checkpoint = await closedCheckpoints.suspend({
         runId: run.runId,
@@ -743,6 +877,7 @@ export class ConversationGenerationRunService {
       run.checkpointVersion = checkpoint.version;
       run.waitingRequestId = checkpoint.requestId;
       run.checkpointId = checkpoint.requestId;
+      retainClosedRunState(run, [result.trace, checkpoint]);
       run.closedCheckpoint = checkpoint;
       await this.runRepo.update(run.runId, {
         capabilitySetHash: result.capabilitySetHash,
@@ -750,6 +885,7 @@ export class ConversationGenerationRunService {
         effectCount: result.effects,
         closedTrace: result.trace as Array<Record<string, unknown>>,
       });
+      compactClosedRunState(run, [run.closedTrace, run.closedCheckpoint, session.startInput]);
       this.publishChunk(run, {
         type: 'closed-input-request',
         requestId: checkpoint.requestId,
@@ -770,6 +906,10 @@ export class ConversationGenerationRunService {
         effects: result.effects,
       };
     await this.runRepo.update(run.runId, {
+      status: run.status,
+      closedTrace: result.trace as Array<Record<string, unknown>>,
+      stepCount: result.steps,
+      effectCount: result.effects,
       closedCheckpoint: {
         ...(run.closedCheckpoint ?? {}),
         observations: result.observations,
@@ -782,7 +922,10 @@ export class ConversationGenerationRunService {
       },
     });
     if (result.status === 'failed') run.error = result.stopReason;
-    this.publishChunk(run, { type: 'closed-execution-result', result });
+    this.publishChunk(run, {
+      type: 'closed-execution-result',
+      result: closedStreamPresentation(result, { conversationId: run.conversationId, runId: run.runId }),
+    });
     return false;
   }
 
@@ -806,6 +949,10 @@ export class ConversationGenerationRunService {
     } catch (error) {
       this.logger.error(`error=runId="${run.runId}", closed finish persistence failed: ${this.errorMessage(error)}`);
     } finally {
+      // Canonical closed state is persisted. Polls retain metadata; explicit details read storage.
+      run.closedTrace = undefined;
+      run.closedCheckpoint = undefined;
+      releaseClosedRunState(run);
       this.closedSessions.delete(run.runId);
       this.deactivate(run);
       this.publishDone(run.runId);
@@ -840,11 +987,11 @@ export class ConversationGenerationRunService {
       ...chunk,
       occurredAt: chunk.occurredAt ?? new Date().toISOString(),
     };
-    run.events.push(observed);
+    const index = this.liveWindow.push(run.runId, run.events, observed);
     this.emitter.emit(this.eventName(run.runId), {
       kind: 'chunk',
       chunk: observed,
-      index: run.events.length - 1,
+      index,
     } satisfies ConversationGenerationInternalEvent);
   }
 
@@ -928,6 +1075,7 @@ export class ConversationGenerationRunService {
   private async reconcilePersistedOrphanRun(persisted: ConversationGenerationRunEntity): Promise<void> {
     if (persisted.status === 'waiting_input') return;
     if (!isConversationGenerationActiveStatus(persisted.status)) return;
+    await this.prefixRecovery?.recover(persisted.id);
     const completedAt = new Date().toISOString();
     const error = persisted.error ?? CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE;
     await this.runRepo.update(persisted.id, {
@@ -997,7 +1145,8 @@ export class ConversationGenerationRunService {
       checkpointId: run.checkpointId,
       stepCount: run.stepCount,
       effectCount: run.effectCount,
-      closedTrace: run.closedTrace,
+      closedTrace: [],
+      closedTraceDeferred: run.executorKind === 'closed',
       waitingInput:
         run.status === 'waiting_input' && run.closedCheckpoint
           ? {
@@ -1031,6 +1180,7 @@ export class ConversationGenerationRunService {
     | 'stepCount'
     | 'effectCount'
     | 'closedTrace'
+    | 'closedTraceDeferred'
     | 'waitingInput'
     | 'activity'
   > {
@@ -1046,7 +1196,8 @@ export class ConversationGenerationRunService {
       checkpointId: defined(persisted.checkpointId),
       stepCount: valueOr(persisted.stepCount, 0),
       effectCount: valueOr(persisted.effectCount, 0),
-      closedTrace: valueOr(persisted.closedTrace, []) as ClosedExecutionResult['trace'],
+      closedTrace: [],
+      closedTraceDeferred: persisted.executorKind === 'closed',
       waitingInput: waitingInputMetadata(persisted.status, checkpoint, fields),
       activity: checkpointActivity(checkpoint),
     };
@@ -1066,7 +1217,7 @@ export class ConversationGenerationRunService {
   }
 
   private errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+    return closedDiagnosticMessage(error);
   }
 
   private interruption(error: unknown): {

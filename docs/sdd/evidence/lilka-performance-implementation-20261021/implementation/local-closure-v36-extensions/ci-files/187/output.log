@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/physical-full-recovery.test.ts:
+(pass) real FULL release retries terminal persistence with caller-owned retained credit and one atomic failed identity [92.11ms]
+(pass) save committed then observer throws real FULL: retry reconciles same identity without payload overwrite or duplicate [63.83ms]
+(pass) permanent genuine FULL exhausts bounded attempts, retains committed prefix and does not fake a terminal row [161.50ms]
+(pass) nonFULL is never retried; one shared attempt budget spans successful and failed phases [0.25ms]
+(pass) actual run service keeps original FULL policy into terminal finally, retries real SQLite and settles without redispatch [59.94ms]
+
+ 5 pass
+ 0 fail
+ 37 expect() calls
+Ran 5 tests across 1 file. [933.00ms]

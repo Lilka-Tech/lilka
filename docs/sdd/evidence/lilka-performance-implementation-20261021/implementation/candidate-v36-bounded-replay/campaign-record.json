@@ -1,0 +1,20 @@
+{
+  "name": "bounded-replay",
+  "modes": [
+    "--bounded-replay"
+  ],
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-bounded-replay-20261022T044243Z.log",
+  "startedAtUtc": "2026-10-22T04:47:51.944068+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T04:48:00.617693+00:00",
+  "artifacts": "/private/tmp/lilka-quality-DyrWDb/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 15,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

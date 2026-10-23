@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Injectable, Logger } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { admissionJournalFor } from './admission-journal';
+import { admittedLanguageModel } from './execution-admission';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { generateText } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -44,6 +48,7 @@ export class FreeResourceReadinessService {
   constructor(
     private readonly acp: AcpStreamPort,
     private readonly ai: AiPort,
+    @Optional() @InjectDataSource() private readonly admissionDataSource?: DataSource,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -159,13 +164,14 @@ export class FreeResourceReadinessService {
       }
     });
     if (report.status !== 'ready') {
-      const guidance = report.reason === 'model-unavailable'
-        ? 'O modelo gratuito não está disponível por este ACP. Escolha outro recurso ou configure um modelo compatível no provedor.'
-        : report.reason === 'authentication'
-          ? 'Autentique o provedor para continuar.'
-          : report.reason === 'quota'
-            ? 'Aguarde a renovação da cota ou escolha outro recurso.'
-            : 'Confira a conexão e a instalação do ACP.';
+      const guidance =
+        report.reason === 'model-unavailable'
+          ? 'O modelo gratuito não está disponível por este ACP. Escolha outro recurso ou configure um modelo compatível no provedor.'
+          : report.reason === 'authentication'
+            ? 'Autentique o provedor para continuar.'
+            : report.reason === 'quota'
+              ? 'Aguarde a renovação da cota ou escolha outro recurso.'
+              : 'Confira a conexão e a instalação do ACP.';
       throw new Error(`ACP indisponível (${report.reason}); ${guidance}`);
     }
   }
@@ -216,7 +222,11 @@ export class FreeResourceReadinessService {
           },
         });
         const result = await generateText({
-          model: instance,
+          model: admittedLanguageModel(instance as object, {
+            team: `readiness:${model.id}`,
+            provider: provider.id ?? model.id,
+            journal: admissionJournalFor(this.admissionDataSource),
+          }) as typeof instance,
           prompt: 'Reply only OK.',
           maxOutputTokens: 128,
           maxRetries: 0,

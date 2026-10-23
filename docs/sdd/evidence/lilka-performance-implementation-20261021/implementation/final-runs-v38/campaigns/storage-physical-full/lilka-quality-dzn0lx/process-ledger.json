@@ -1,0 +1,147 @@
+{
+  "runId": "75545f68-1e41-45b8-9385-e60295480206",
+  "ledger": [
+    {
+      "pid": 91821,
+      "ppid": 91779,
+      "pgid": 91821,
+      "startTime": "Thu Oct 22 22:33:07 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 91825,
+      "ppid": 91779,
+      "pgid": 91825,
+      "startTime": "Thu Oct 22 22:33:07 2026",
+      "rssKiB": 32,
+      "role": "electron-main"
+    },
+    {
+      "pid": 91829,
+      "ppid": 91825,
+      "pgid": 91825,
+      "startTime": "Thu Oct 22 22:33:07 2026",
+      "rssKiB": 56416,
+      "role": "descendant"
+    },
+    {
+      "pid": 91830,
+      "ppid": 91825,
+      "pgid": 91825,
+      "startTime": "Thu Oct 22 22:33:07 2026",
+      "rssKiB": 39344,
+      "role": "descendant"
+    },
+    {
+      "pid": 91831,
+      "ppid": 91825,
+      "pgid": 91831,
+      "startTime": "Thu Oct 22 22:33:07 2026",
+      "rssKiB": 157984,
+      "role": "descendant"
+    },
+    {
+      "pid": 91867,
+      "ppid": 91825,
+      "pgid": 91825,
+      "startTime": "Thu Oct 22 22:33:09 2026",
+      "rssKiB": 123120,
+      "role": "descendant"
+    },
+    {
+      "pid": 91874,
+      "ppid": 91831,
+      "pgid": 91831,
+      "startTime": "Thu Oct 22 22:33:10 2026",
+      "rssKiB": 6432,
+      "role": "descendant"
+    },
+    {
+      "pid": 91880,
+      "ppid": 91831,
+      "pgid": 91831,
+      "startTime": "Thu Oct 22 22:33:10 2026",
+      "rssKiB": 7280,
+      "role": "descendant"
+    },
+    {
+      "pid": 91905,
+      "ppid": 91831,
+      "pgid": 91831,
+      "startTime": "Thu Oct 22 22:33:12 2026",
+      "rssKiB": 6624,
+      "role": "descendant"
+    },
+    {
+      "pid": 91913,
+      "ppid": 91831,
+      "pgid": 91831,
+      "startTime": "Thu Oct 22 22:33:12 2026",
+      "rssKiB": 8176,
+      "role": "descendant"
+    },
+    {
+      "pid": 91915,
+      "ppid": 91831,
+      "pgid": 91915,
+      "startTime": "Thu Oct 22 22:33:12 2026",
+      "rssKiB": 36624,
+      "role": "descendant"
+    },
+    {
+      "pid": 91926,
+      "ppid": 91831,
+      "pgid": 91926,
+      "startTime": "Thu Oct 22 22:33:12 2026",
+      "rssKiB": 33904,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 91939,
+      "ppid": 91831,
+      "pgid": 91831,
+      "startTime": "Thu Oct 22 22:33:13 2026",
+      "rssKiB": 6416,
+      "role": "descendant"
+    },
+    {
+      "pid": 91948,
+      "ppid": 91831,
+      "pgid": 91831,
+      "startTime": "Thu Oct 22 22:33:13 2026",
+      "rssKiB": 1248,
+      "role": "descendant"
+    },
+    {
+      "pid": 91993,
+      "ppid": 91825,
+      "pgid": 91825,
+      "startTime": "Thu Oct 22 22:33:16 2026",
+      "rssKiB": 40608,
+      "role": "descendant"
+    },
+    {
+      "pid": 91994,
+      "ppid": 91825,
+      "pgid": 91825,
+      "startTime": "Thu Oct 22 22:33:16 2026",
+      "rssKiB": 43040,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-23T01:33:16.323Z",
+      "startedAtMonotonicMs": 11219.219167,
+      "pendingLaunches": 0,
+      "elapsedMs": 547.3091250000016,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

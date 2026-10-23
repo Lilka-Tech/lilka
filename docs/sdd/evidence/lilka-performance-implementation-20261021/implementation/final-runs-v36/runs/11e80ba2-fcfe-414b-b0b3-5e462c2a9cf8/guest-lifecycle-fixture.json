@@ -1,0 +1,385 @@
+{
+  "fixture": {
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/C"
+      },
+      {
+        "method": "GET",
+        "path": "/tone.wav"
+      },
+      {
+        "method": "GET",
+        "path": "/A"
+      },
+      {
+        "method": "GET",
+        "path": "/tone.wav"
+      },
+      {
+        "method": "GET",
+        "path": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "path": "/B"
+      },
+      {
+        "method": "GET",
+        "path": "/tone.wav"
+      },
+      {
+        "method": "GET",
+        "path": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "path": "/D"
+      },
+      {
+        "method": "GET",
+        "path": "/tone.wav"
+      },
+      {
+        "method": "GET",
+        "path": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "path": "/C"
+      },
+      {
+        "method": "GET",
+        "path": "/tone.wav"
+      },
+      {
+        "method": "GET",
+        "path": "/A"
+      },
+      {
+        "method": "GET",
+        "path": "/tone.wav"
+      },
+      {
+        "method": "GET",
+        "path": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "path": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "path": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "path": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "path": "/D"
+      },
+      {
+        "method": "GET",
+        "path": "/tone.wav"
+      },
+      {
+        "method": "GET",
+        "path": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "path": "/D"
+      },
+      {
+        "method": "GET",
+        "path": "/tone.wav"
+      },
+      {
+        "method": "GET",
+        "path": "/favicon.ico"
+      },
+      {
+        "method": "GET",
+        "path": "/D"
+      },
+      {
+        "method": "GET",
+        "path": "/tone.wav"
+      }
+    ],
+    "activeResponses": 0,
+    "sockets": 2,
+    "downloads": 0,
+    "closed": true
+  },
+  "observations": [
+    {
+      "label": "restore-active-C-only",
+      "rows": [
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:50449/C",
+          "protection": "clean",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "label": "select-A",
+      "rows": [
+        {
+          "id": 3,
+          "url": "http://127.0.0.1:50449/A",
+          "protection": "clean",
+          "visible": true
+        },
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:50449/C",
+          "protection": "clean",
+          "visible": false
+        }
+      ]
+    },
+    {
+      "label": "select-B",
+      "rows": [
+        {
+          "id": 3,
+          "url": "http://127.0.0.1:50449/A",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 4,
+          "url": "http://127.0.0.1:50449/B",
+          "protection": "clean",
+          "visible": true
+        },
+        {
+          "id": 2,
+          "url": "http://127.0.0.1:50449/C",
+          "protection": "clean",
+          "visible": false
+        }
+      ]
+    },
+    {
+      "label": "select-D",
+      "rows": [
+        {
+          "id": 3,
+          "url": "http://127.0.0.1:50449/A",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 4,
+          "url": "http://127.0.0.1:50449/B",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 5,
+          "url": "http://127.0.0.1:50449/D",
+          "protection": "clean",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "label": "select-C",
+      "rows": [
+        {
+          "id": 4,
+          "url": "http://127.0.0.1:50449/B",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 6,
+          "url": "http://127.0.0.1:50449/C",
+          "protection": "clean",
+          "visible": true
+        },
+        {
+          "id": 5,
+          "url": "http://127.0.0.1:50449/D",
+          "protection": "clean",
+          "visible": false
+        }
+      ]
+    },
+    {
+      "label": "select-A",
+      "rows": [
+        {
+          "id": 7,
+          "url": "http://127.0.0.1:50449/A",
+          "protection": "clean",
+          "visible": true
+        },
+        {
+          "id": 4,
+          "url": "http://127.0.0.1:50449/B",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 6,
+          "url": "http://127.0.0.1:50449/C",
+          "protection": "unsaved-form",
+          "visible": false
+        },
+        {
+          "id": 5,
+          "url": "http://127.0.0.1:50449/D",
+          "protection": "clean",
+          "visible": false
+        }
+      ]
+    },
+    {
+      "label": "select-B",
+      "rows": [
+        {
+          "id": 7,
+          "url": "http://127.0.0.1:50449/A",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 4,
+          "url": "http://127.0.0.1:50449/B",
+          "protection": "clean",
+          "visible": true
+        },
+        {
+          "id": 6,
+          "url": "http://127.0.0.1:50449/C",
+          "protection": "unsaved-form",
+          "visible": false
+        },
+        {
+          "id": 5,
+          "url": "http://127.0.0.1:50449/D",
+          "protection": "clean",
+          "visible": false
+        }
+      ]
+    },
+    {
+      "label": "select-D",
+      "rows": [
+        {
+          "id": 7,
+          "url": "http://127.0.0.1:50449/A",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 4,
+          "url": "http://127.0.0.1:50449/B",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 6,
+          "url": "http://127.0.0.1:50449/C",
+          "protection": "unsaved-form",
+          "visible": false
+        },
+        {
+          "id": 5,
+          "url": "http://127.0.0.1:50449/D",
+          "protection": "clean",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "label": "dirty-C-retained-with-three-clean",
+      "rows": [
+        {
+          "id": 7,
+          "url": "http://127.0.0.1:50449/A",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 4,
+          "url": "http://127.0.0.1:50449/B",
+          "protection": "clean",
+          "visible": false
+        },
+        {
+          "id": 6,
+          "url": "http://127.0.0.1:50449/C",
+          "protection": "unsaved-form",
+          "visible": false
+        },
+        {
+          "id": 5,
+          "url": "http://127.0.0.1:50449/D",
+          "protection": "clean",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "label": "route-cycle-0",
+      "rows": [
+        {
+          "id": 8,
+          "url": "http://127.0.0.1:50449/D",
+          "protection": "clean",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "label": "route-cycle-1",
+      "rows": [
+        {
+          "id": 9,
+          "url": "http://127.0.0.1:50449/D",
+          "protection": "clean",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "label": "route-cycle-2",
+      "rows": [
+        {
+          "id": 10,
+          "url": "http://127.0.0.1:50449/D",
+          "protection": "clean",
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "download": {
+    "status": "unavailable",
+    "requiredDownloadGate": "pending",
+    "reason": "UNSUPPORTED_NATIVE_CONTEXT:send: Protocol error (Browser.setDownloadBehavior): Failed to find browser context for id A0C1168B185DAD0AECA773F4086A3A06",
+    "context": {
+      "targetId": "E710BDBB1D8B8A4B61D2D0A602C4530F",
+      "targetUrl": "http://127.0.0.1:50449/D",
+      "targetType": "webview",
+      "browserContextId": "A0C1168B185DAD0AECA773F4086A3A06",
+      "configurationAcknowledged": false,
+      "events": [],
+      "cancelledGuids": []
+    }
+  },
+  "audio": {
+    "status": "passed",
+    "realMediaProtection": true,
+    "pauseReleasedProtection": true
+  }
+}

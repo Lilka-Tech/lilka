@@ -1,0 +1,91 @@
+{
+  "runId": "dd16cccf-81d4-4dd5-8894-4d24b8477fe0",
+  "ledger": [
+    {
+      "pid": 99496,
+      "ppid": 98840,
+      "pgid": 99496,
+      "startTime": "Wed Oct 21 13:34:10 2026",
+      "rssKiB": 32,
+      "role": "ci-host-contract-file"
+    },
+    {
+      "pid": 99498,
+      "ppid": 99496,
+      "pgid": 99496,
+      "startTime": "Wed Oct 21 13:34:10 2026",
+      "rssKiB": 16992,
+      "role": "descendant"
+    },
+    {
+      "pid": 99500,
+      "ppid": 99498,
+      "pgid": 99496,
+      "startTime": "Wed Oct 21 13:34:10 2026",
+      "rssKiB": 448,
+      "role": "descendant"
+    },
+    {
+      "pid": 99502,
+      "ppid": 99496,
+      "pgid": 99502,
+      "startTime": "Wed Oct 21 13:34:10 2026",
+      "rssKiB": 25728,
+      "role": "descendant"
+    },
+    {
+      "pid": 99505,
+      "ppid": 99496,
+      "pgid": 99496,
+      "startTime": "Wed Oct 21 13:34:10 2026",
+      "rssKiB": 2752,
+      "role": "descendant"
+    },
+    {
+      "pid": 99513,
+      "ppid": 99496,
+      "pgid": 99496,
+      "startTime": "Wed Oct 21 13:34:10 2026",
+      "rssKiB": 2464,
+      "role": "descendant"
+    },
+    {
+      "pid": 99517,
+      "ppid": 99496,
+      "pgid": 99496,
+      "startTime": "Wed Oct 21 13:34:10 2026",
+      "rssKiB": 2048,
+      "role": "descendant"
+    },
+    {
+      "pid": 99521,
+      "ppid": 99496,
+      "pgid": 99496,
+      "startTime": "Wed Oct 21 13:34:10 2026",
+      "rssKiB": 2784,
+      "role": "descendant"
+    },
+    {
+      "pid": 99523,
+      "ppid": 99496,
+      "pgid": 99496,
+      "startTime": "Wed Oct 21 13:34:10 2026",
+      "rssKiB": 0,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-21T16:34:10.604Z",
+      "startedAtMonotonicMs": 17424.232167,
+      "pendingLaunches": 0,
+      "elapsedMs": 250.1398330000011,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

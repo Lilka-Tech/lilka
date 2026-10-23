@@ -1,0 +1,17 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/utils/reasoningText.test.ts:
+(pass) stripInlineReasoningTags > removes complete think blocks [0.06ms]
+(pass) stripInlineReasoningTags > removes text before a stray closing think tag
+(pass) stripInlineReasoningTags > hides an unfinished think block while streaming
+(pass) incremental reasoning matches stateless oracle and visible parts at every prefix and split [2.44ms]
+(pass) visits each character once even after a closed think block and keeps literal HTML [1.57ms]
+(pass) single-character chunks preserve each oracle prefix, including opening attributes and literal tags [0.18ms]
+(pass) retracts a split inline tag across a tool boundary without removing the tool [0.08ms]
+(pass) preserves repeated stray closings and ambiguous malformed markup like the legacy oracle [0.06ms]
+(pass) literal shifts and HTML do not trigger accumulated rescans [9.12ms]
+
+ 9 pass
+ 0 fail
+ 2843 expect() calls
+Ran 9 tests across 1 file. [51.00ms]

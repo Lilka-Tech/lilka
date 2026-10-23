@@ -1,0 +1,17 @@
+{
+  "group": "harness-contracts",
+  "file": "test/harness/desktop/contracts/font-assets.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 2,
+  "failed": 0,
+  "durationMs": 664,
+  "sourceSha256": "0f60459b11591cfe55bc8a607d48483479590e6a2faa3bf4df7132c9017be9f8",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "These tests create their own H01 supervisor/policy or inspect host process ownership; nesting Seatbelt prevents proving the outer boundary.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-QvZl2G/artifacts"
+}

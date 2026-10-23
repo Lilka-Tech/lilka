@@ -96,6 +96,7 @@ describe('ToolSetBuilderAdapter', () => {
       'memory_move',
       'list_skills',
       'rename_current_conversation',
+      'send_message_to_conversation',
       'update_conversation_title',
       'read_curation_sources',
       'publish_reassessment_decision',
@@ -297,6 +298,16 @@ describe('ToolSetBuilderAdapter', () => {
           args: { conversationId: 'conversation-2', title: 'Other title', __activeProjectId: 'project-1' },
         },
       ]);
+    });
+
+    it('binds conversation message delivery to the server origin in ACP progressive tools', async () => {
+      const adapter = createAdapter();
+      const calls: any[] = [];
+      (adapter as any).discoveryService.execute = async (name: string, args: Record<string, unknown>) => { calls.push({ name, args }); return { conversationMessage: { message: args.message } }; };
+      const tools = await adapter.buildToolSet([{ tool: { name: 'send_message_to_conversation' } }] as any, { projectId: 'project-1', conversationId: 'origin-1', toolLifecycleOwner: 'acp' });
+      const result = await (tools.execute_tool as any).execute({ name: 'send_message_to_conversation', args: { conversationId: 'target-1', message: 'Hello', __activeConversationId: 'forged' } });
+      expect(calls[0]).toMatchObject({ name: 'send_message_to_conversation', args: { conversationId: 'target-1', message: 'Hello', __activeConversationId: 'origin-1', __activeProjectId: 'project-1' } });
+      expect(JSON.stringify(result)).toContain('conversationMessage');
     });
 
     it('returns progressive proxies for permitted registry tools', async () => {

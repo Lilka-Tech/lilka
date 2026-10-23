@@ -1,0 +1,24 @@
+bun test v1.4.2 (744846f84)
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/integration/server/lilka/messages/acp-team-coordinator.integration.test.ts:
+(pass) ACP durable team coordinator SQLite > runs leader-controlled delegation and persists root → leader → named workers, then reloads the plan for follow-up [353.23ms]
+(pass) ACP durable team coordinator SQLite > requires grants from the root and from the leader before creating any child [123.61ms]
+(pass) ACP durable team coordinator SQLite > rejects a granted model wrapper whose hydrated worker engine is ACP before creating any child [118.25ms]
+(pass) ACP durable team coordinator SQLite > preserves ancestor engine denials and refuses to launch a forbidden native leader or worker [115.45ms]
+(pass) ACP durable team coordinator SQLite > does not replace delegation with synthetic aggregation when a leader only produces prose [128.95ms]
+(pass) ACP durable team coordinator SQLite > waits for processing worker receipts before letting the leader synthesize [660.39ms]
+(pass) ACP durable team coordinator SQLite > keeps the declared initial worker prompts immutable even when the leader attempts an override [154.56ms]
+(pass) ACP durable team coordinator SQLite > rejects synthesis before delegation and waits for concurrently requested workers before accepting submission [661.51ms]
+(pass) ACP durable team coordinator SQLite > preserves real processing receipts when coordination reaches its wait budget [152.17ms]
+(pass) follow-up and same-step submission wait for fresh receipts and reject duplicate work and post-submit mutations [695.96ms]
+(pass) failed follow-up replaces old completed results and cannot synthesize success [171.03ms]
+(pass) finishes accepted synthesis without requesting the next provider step and persists its tool receipt [145.47ms]
+(pass) deduplicates repeated worker sends within one leader turn while allowing identical new-turn messages [234.91ms]
+(pass) recovers failed leader synthesis with its original USER and completed worker receipts [167.62ms]
+(pass) SC17 revoking a worker grant between turns blocks the next action before worker dispatch [153.96ms]
+(pass) SC16 concurrent receipt inspection cannot regress completed worker to stale processing [153.56ms]
+
+ 16 pass
+ 0 fail
+ 140 expect() calls
+Ran 16 tests across 1 file. [4.70s]

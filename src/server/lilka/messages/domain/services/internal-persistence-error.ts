@@ -7,6 +7,8 @@
  * user "no configured provider could complete generation" is misleading.
  */
 const INTERNAL_PERSISTENCE_ERROR_MARKERS = [
+  'diagnostic_storage_quota_exceeded',
+  'subagent_dialogue_storage_quota_exceeded',
   'sqlite_constraint',
   'sqlite_busy',
   'sqlite_locked',

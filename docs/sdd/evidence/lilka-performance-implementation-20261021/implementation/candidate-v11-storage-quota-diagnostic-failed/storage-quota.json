@@ -1,0 +1,149 @@
+{
+  "status": "failed",
+  "scenario": "SC19",
+  "quotaBytes": 262144,
+  "initial": {
+    "streams": {
+      "aggregate": {
+        "usedBytes": 17816,
+        "peakBytes": 85550,
+        "maxBytes": 33554432
+      },
+      "channels": {
+        "usedBytes": 0,
+        "peakBytes": 0,
+        "maxBytes": 8388608
+      },
+      "conversationLive": {
+        "usedBytes": 17816,
+        "peakBytes": 17816,
+        "maxBytes": 4194304
+      },
+      "journal": {
+        "usedBytes": 0,
+        "peakBytes": 6556,
+        "maxBytes": 4194304
+      },
+      "replay": {
+        "usedBytes": 0,
+        "peakBytes": 918,
+        "maxBytes": 16777216
+      },
+      "runRetention": {
+        "usedBytes": 0,
+        "peakBytes": 65536,
+        "maxBytes": 33554432
+      },
+      "spoolBytes": 0,
+      "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap"
+    },
+    "storage": {
+      "status": "available",
+      "logicalBytes": 72192,
+      "logicalRows": 52,
+      "maxLogicalBytes": 262144,
+      "maxLogicalRows": 1000000,
+      "physicalFileQuota": false
+    }
+  },
+  "failure": "SC19_CANONICAL_FAILED_PREFIX_MISMATCH",
+  "failureSnapshot": {
+    "runs": [
+      {
+        "id": "321c550a-4bbe-4c83-a9fd-328e144cd266",
+        "status": "error",
+        "errorCode": "internal_error",
+        "canResend": 1
+      }
+    ],
+    "messages": [
+      {
+        "id": "758d1413-1260-4c36-aaff-20f2a7ee99b8",
+        "role": "user",
+        "generationRunId": "321c550a-4bbe-4c83-a9fd-328e144cd266",
+        "lifecycleStatus": "completed",
+        "characters": 39,
+        "codePoints": 39,
+        "utf8Bytes": 39,
+        "sha256": "7232427d248e881eb9a8cd3ad4ea5c11117699173e63be9490236175481c9318",
+        "prefix": "SC19_SYNTHETIC_EXHAUST_DIAGNOSTIC_QUOTA"
+      },
+      {
+        "id": "ce251cd0-a537-4e87-a441-aa8072517087",
+        "role": "assistant",
+        "generationRunId": "321c550a-4bbe-4c83-a9fd-328e144cd266",
+        "lifecycleStatus": "failed",
+        "characters": 229499,
+        "codePoints": 229499,
+        "utf8Bytes": 229499,
+        "sha256": "c4add1294d81ce7f3467adb30c9f42e0988767362c25522a7d61fa09cb4c8e05",
+        "prefix": "SC19_CONFIRMED_PREFIX[0]qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+      }
+    ],
+    "batches": [
+      {
+        "id": "e6e3e191-84cd-4794-b952-4bb8416486ac",
+        "modelCallId": "995bdb55-ff1e-4277-adef-c74180eacba1",
+        "partIndexStart": 0,
+        "partIndexEnd": 3,
+        "storedDigest": "008c7e2f0e0b7bf906b3c76bb0c27e690ae275e388eb6799142f58ceb290d8a7",
+        "actualDigest": "008c7e2f0e0b7bf906b3c76bb0c27e690ae275e388eb6799142f58ceb290d8a7",
+        "bodyBytes": 1241
+      },
+      {
+        "id": "4f28b6d0-2b7b-4983-872b-a8c0b6710355",
+        "modelCallId": "995bdb55-ff1e-4277-adef-c74180eacba1",
+        "partIndexStart": 4,
+        "partIndexEnd": 10,
+        "storedDigest": "374cf64c1c7a68d5738463c607e928ce0ab002f42671c950bafc7e9bcd139b8a",
+        "actualDigest": "374cf64c1c7a68d5738463c607e928ce0ab002f42671c950bafc7e9bcd139b8a",
+        "bodyBytes": 59599
+      },
+      {
+        "id": "4334f7cf-9c62-405e-8e0d-1a3dbf581b94",
+        "modelCallId": "995bdb55-ff1e-4277-adef-c74180eacba1",
+        "partIndexStart": 11,
+        "partIndexEnd": 17,
+        "storedDigest": "81e355ce93fcd0f8264740c176beaabb82089ba9dd38e07f00d94cff83e073f6",
+        "actualDigest": "81e355ce93fcd0f8264740c176beaabb82089ba9dd38e07f00d94cff83e073f6",
+        "bodyBytes": 59634
+      }
+    ],
+    "journal": {
+      "characters": 114755,
+      "codePoints": 114755,
+      "utf8Bytes": 114755,
+      "sha256": "22b50979a49fae0fa5fca3e8e657db649b23e3c6443116061cdbe70c5bf1f7cf",
+      "identity": [
+        {
+          "id": "e6e3e191-84cd-4794-b952-4bb8416486ac",
+          "digest": "008c7e2f0e0b7bf906b3c76bb0c27e690ae275e388eb6799142f58ceb290d8a7",
+          "modelCallId": "995bdb55-ff1e-4277-adef-c74180eacba1",
+          "partIndexStart": 0,
+          "partIndexEnd": 3
+        },
+        {
+          "id": "4f28b6d0-2b7b-4983-872b-a8c0b6710355",
+          "digest": "374cf64c1c7a68d5738463c607e928ce0ab002f42671c950bafc7e9bcd139b8a",
+          "modelCallId": "995bdb55-ff1e-4277-adef-c74180eacba1",
+          "partIndexStart": 4,
+          "partIndexEnd": 10
+        },
+        {
+          "id": "4334f7cf-9c62-405e-8e0d-1a3dbf581b94",
+          "digest": "81e355ce93fcd0f8264740c176beaabb82089ba9dd38e07f00d94cff83e073f6",
+          "modelCallId": "995bdb55-ff1e-4277-adef-c74180eacba1",
+          "partIndexStart": 11,
+          "partIndexEnd": 17
+        }
+      ]
+    },
+    "divergence": {
+      "utf16Offset": 114755,
+      "canonicalCodePointOffset": 114755,
+      "journalCodePointOffset": 114755,
+      "canonicalWindow": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq[14]qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+      "journalWindow": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+    }
+  }
+}

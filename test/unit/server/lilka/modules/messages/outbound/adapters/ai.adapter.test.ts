@@ -2,9 +2,9 @@ import { describe, expect, it } from 'bun:test';
 import type { LanguageModelV3CallOptions, LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { jsonSchema } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
-import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
 import { A2uiMessageValidationService } from '@/server/lilka/a2ui/domain/services/a2ui-message-validation.service';
 import { A2uiResponseStreamService } from '@/server/lilka/messages/domain/services/a2ui-response-stream.service';
+import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
 import { AiStreamMapper } from '@/server/lilka/messages/outbound/mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '@/server/lilka/messages/outbound/services/ai-stream-log-redactor.service';
@@ -134,6 +134,50 @@ describe('AiAdapter System 2 direct capabilities', () => {
     expect(result.text).toBe('Done');
     expect(step).toBe(2);
   });
+  it('preserves conversation delivery metadata in SDK subagent tool results and stored stream parts', async () => {
+    const provider = modelFixture();
+    let step = 0;
+    const responseStream = provider.model.doStream;
+    provider.model.doStream = async (request) => {
+      if (step++ > 0) return responseStream(request);
+      return {
+        stream: new ReadableStream<LanguageModelV3StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'stream-start', warnings: [] });
+            controller.enqueue({
+              type: 'tool-call',
+              toolCallId: 'send-1',
+              toolName: 'message_subagent',
+              input: JSON.stringify({ subagentId: 'child-1', message: 'Investigate' }),
+            });
+            controller.enqueue({ type: 'finish', finishReason: { unified: 'tool-calls', raw: 'tool-calls' }, usage });
+            controller.close();
+          },
+        }),
+      };
+    };
+    const fixture = adapterFixture(provider.model, {
+      message_subagent: {
+        inputSchema: { type: 'object', properties: { subagentId: { type: 'string' }, message: { type: 'string' } }, required: ['subagentId', 'message'] },
+      },
+    });
+    const conversationMessage = {
+      sourceConversationId: 'parent-1',
+      sourceConversationTitle: 'Parent',
+      targetConversationId: 'child-1',
+      targetConversationTitle: 'Child',
+      message: 'Investigate',
+    };
+    // biome-ignore lint/correctness/useYield: This fixture exercises a generator returning a terminal tool result without intermediate events.
+    (fixture.adapter as any).handleSubagentToolCall = async function* () {
+      return { text: 'Child reply', conversationMessage };
+    };
+    const { chunks, result } = await execute(fixture.adapter);
+    const expected = { type: 'tool-result', toolCallId: 'send-1', toolName: 'message_subagent', output: { text: 'Child reply', conversationMessage } };
+    expect(chunks).toContainEqual(expect.objectContaining(expected));
+    expect(result.streamParts).toContainEqual(expect.objectContaining(expected));
+    expect(step).toBe(2);
+  });
   it('normalizes stored capability modes to progressive delivery at build time', async () => {
     const fixture = adapterFixture();
     await execute(fixture.adapter, {
@@ -204,5 +248,37 @@ describe('learned domain skill before SDK work', () => {
     });
     expect(fixture.requests.length).toBeGreaterThan(0);
     expect(JSON.stringify(fixture.requests[0].prompt)).toContain('Skills (discovery): CDS publication');
+  });
+});
+
+it('progressive model discovery preserves delivery identities and explicit retries without resetting ancestry', async () => {
+  const fixture = adapterFixture();
+  const calls: any[] = [];
+  (fixture.adapter as any).moduleRef = {
+    get: () => ({
+      dispatch: async (input: any) => {
+        calls.push(input);
+        return { text: 'received' };
+      },
+    }),
+  };
+  const discovery = (generationRunId: string) =>
+    (fixture.adapter as any).buildSubagentDiscovery(base.agent, base.model, base.userSettings, undefined, undefined, undefined, {
+      conversationId: 'parent',
+      generationRunId,
+      currentDepth: 1,
+      maxDepth: 3,
+      ancestorDeniedEngines: [{ kind: 'model', id: 'denied' }],
+    });
+  await discovery('one').executeSubagent('message_subagent', { subagentId: 'child', message: 'Same' });
+  await discovery('one').executeSubagent('message_subagent', { subagentId: 'child', message: 'Same' });
+  await discovery('two').executeSubagent('message_subagent', { subagentId: 'child', message: 'Same' });
+  await discovery('two').executeSubagent('message_subagent', { subagentId: 'child', message: 'Same', operationId: 'original', retryFailed: true });
+  expect(calls[0].operationId).toBe(calls[1].operationId);
+  expect(calls[2].operationId).not.toBe(calls[0].operationId);
+  expect(calls[3]).toMatchObject({
+    operationId: 'original',
+    retryFailed: true,
+    executionContext: { currentDepth: 2, maxDepth: 3, ancestorDeniedEngines: [{ kind: 'model', id: 'denied' }] },
   });
 });

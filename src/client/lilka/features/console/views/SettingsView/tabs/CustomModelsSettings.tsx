@@ -4,7 +4,11 @@ import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
+import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
+import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 import { isCustomModelStepEligible } from './custom-model-options';
+import { isRouterDraftValid, RouterModelEditor } from './RouterModelEditor';
+import { createRouterConfig, type RouterConfig } from './router-model-options';
 
 type Step = { type: 'model' | 'acp'; id: string; credentialId?: string };
 type CustomModel = {
@@ -12,6 +16,7 @@ type CustomModel = {
   id: string;
   name: string;
   executionSequence?: Step[] | null;
+  routerConfig?: RouterConfig | null;
 };
 type Provider = {
   id: string;
@@ -23,11 +28,13 @@ type CatalogModel = {
   name: string;
   interactionKind?: string;
   executionSequence?: Step[] | null;
+  routerConfig?: RouterConfig | null;
   provider?: Provider | null;
 };
 
 export function CustomModelsSettings() {
   const utils = trpc.useUtils();
+  const freeSetup = trpc.freeSetupRouter.describeFreeSetup.useQuery();
   const models = trpc.modelRouter.queryModels.useQuery();
   const providers = trpc.providerRouter.queryProviders.useQuery();
   const acps = trpc.acpRouter.queryAcpProviders.useQuery();
@@ -35,6 +42,8 @@ export function CustomModelsSettings() {
     id?: string;
     name: string;
     executionSequence: Step[];
+    strategy?: 'sequence' | 'router';
+    routerConfig?: RouterConfig;
   } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<CustomModel | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,12 +60,15 @@ export function CustomModelsSettings() {
   });
   const busy = saveModel.isPending || loadingEditor;
   const customList = ((models.data ?? []) as unknown as CatalogModel[]).filter(
-    (model) => model.provider?.name === 'custom-models' || model.provider?.name === 'lilka-free',
+    (model) => (model.provider?.name === 'custom-models' || isLilkaFreeModel(model)) && (!isLilkaFreeModel(model) || isLilkaFreeConfigured(freeSetup.data)),
   ) as CustomModel[];
   const customIds = new Set(customList.map((model) => model.id));
   const catalog = ((models.data ?? []) as unknown as CatalogModel[]).filter((model) => isCustomModelStepEligible(model) && !customIds.has(model.id));
   const providerList = (providers.data ?? []) as unknown as Provider[];
-  const acpList = (acps.data ?? []) as unknown as { id: string; name: string }[];
+  const acpList = (acps.data ?? []) as unknown as {
+    id: string;
+    name: string;
+  }[];
   const changeStep = (index: number, step: Step) =>
     setDraft(
       (current) =>
@@ -72,31 +84,38 @@ export function CustomModelsSettings() {
       [next[index], next[index + offset]] = [next[index + offset], next[index]];
       return { ...current, executionSequence: next };
     });
-  const valid = Boolean(
-    draft?.name.trim() &&
-      draft.executionSequence.length &&
-      draft.executionSequence.every((step) => {
-        if (!step.id) return false;
-        if (step.type === 'acp') return acpList.some((acp) => acp.id === step.id);
-        const model = catalog.find((entry) => entry.id === step.id);
-        if (!model) return false;
-        return (
-          !step.credentialId ||
-          providerList
-            .find((provider) => provider.id === model.provider?.id)
-            ?.credentials?.some((credential) => credential.id === step.credentialId)
+  const allModels = (models.data ?? []) as unknown as CatalogModel[];
+  const valid =
+    draft?.strategy === 'router'
+      ? Boolean(draft.name.trim() && draft.routerConfig && isRouterDraftValid(draft.routerConfig, allModels, providerList))
+      : Boolean(
+          draft?.name.trim() &&
+            draft.executionSequence.length &&
+            draft.executionSequence.every((step) => {
+              if (!step.id) return false;
+              if (step.type === 'acp') return acpList.some((acp) => acp.id === step.id);
+              const model = catalog.find((entry) => entry.id === step.id);
+              if (!model) return false;
+              return (
+                !step.credentialId ||
+                providerList.find((provider) => provider.id === model.provider?.id)?.credentials?.some((credential) => credential.id === step.credentialId)
+              );
+            }),
         );
-      }),
-  );
   const save = async () => {
     if (!draft || !valid) return;
     setError(null);
     try {
       const payload = {
         name: draft.name.trim(),
-        executionSequence: draft.executionSequence,
+        ...(draft.strategy === 'router'
+          ? { routerConfig: draft.routerConfig }
+          : { executionSequence: draft.executionSequence, ...(customList.find((model) => model.id === draft.id)?.routerConfig ? { routerConfig: null } : {}) }),
       };
-      await saveModel.mutateAsync({ ...payload, ...(draft.id ? { id: draft.id } : {}) });
+      await saveModel.mutateAsync({
+        ...payload,
+        ...(draft.id ? { id: draft.id } : {}),
+      });
       setDraft(null);
       await refresh();
     } catch (failure) {
@@ -110,7 +129,7 @@ export function CustomModelsSettings() {
         <div style={{ flex: 1 }}>
           <strong>Modelos personalizados</strong>
           <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
-            Defina uma sequência de modelos, chaves e conexões ACP. Se uma etapa falhar, a próxima será usada.
+            Crie quantos modelos precisar: sequências com alternativas ou routers com respostas paralelas e um decisor.
           </div>
         </div>
         <Button
@@ -148,19 +167,23 @@ export function CustomModelsSettings() {
             <div style={{ flex: 1 }}>
               <strong>{model.name}</strong>
               <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
-                {model.provider?.name === 'lilka-free' && !model.executionSequence?.length
+                {isLilkaFreeModel(model) && !model.executionSequence?.length
                   ? 'Seleção automática de recursos gratuitos. Edite para definir sua própria sequência.'
                   : null}
-                {model.executionSequence
-                  ?.map((step) => {
-                    if (step.type === 'acp') return acpList.find((acp) => acp.id === step.id)?.name ?? 'ACP indisponível';
-                    const target = catalog.find((entry) => entry.id === step.id);
-                    const credential = providerList
-                      .find((provider) => provider.id === target?.provider?.id)
-                      ?.credentials?.find((entry) => entry.id === step.credentialId);
-                    return `${target?.name ?? 'Modelo indisponível'} (${step.credentialId ? (credential?.name ?? 'chave indisponível') : 'chave principal'})`;
-                  })
-                  .join(' → ')}
+                {model.routerConfig
+                  ? `Router · ${model.routerConfig.candidates.length} participantes · ${model.routerConfig.mode === 'select' ? 'seleção' : model.routerConfig.mode === 'synthesize' ? 'síntese' : 'seleção ou síntese'}`
+                  : null}
+                {!model.routerConfig &&
+                  model.executionSequence
+                    ?.map((step) => {
+                      if (step.type === 'acp') return acpList.find((acp) => acp.id === step.id)?.name ?? 'ACP indisponível';
+                      const target = catalog.find((entry) => entry.id === step.id);
+                      const credential = providerList
+                        .find((provider) => provider.id === target?.provider?.id)
+                        ?.credentials?.find((entry) => entry.id === step.credentialId);
+                      return `${target?.name ?? 'Modelo indisponível'} (${step.credentialId ? (credential?.name ?? 'chave indisponível') : 'chave principal'})`;
+                    })
+                    .join(' → ')}
               </div>
             </div>
             <Button
@@ -171,8 +194,18 @@ export function CustomModelsSettings() {
                 setError(null);
                 setLoadingEditor(true);
                 try {
-                  const sequence = await utils.modelRouter.queryCustomModelSequence.fetch({ id: model.id });
-                  setDraft({ id: model.id, name: model.name, executionSequence: (sequence as unknown as Step[]).map((step) => ({ ...step })) });
+                  if (model.routerConfig) {
+                    setDraft({ id: model.id, name: model.name, executionSequence: [], strategy: 'router', routerConfig: structuredClone(model.routerConfig) });
+                    return;
+                  }
+                  const sequence = await utils.modelRouter.queryCustomModelSequence.fetch({
+                    id: model.id,
+                  });
+                  setDraft({
+                    id: model.id,
+                    name: model.name,
+                    executionSequence: (sequence as unknown as Step[]).map((step) => ({ ...step })),
+                  });
                 } catch (failure) {
                   setError(failure instanceof Error ? failure.message : 'Não foi possível carregar a sequência.');
                 } finally {
@@ -182,7 +215,7 @@ export function CustomModelsSettings() {
             >
               Editar
             </Button>
-            {model.provider?.name !== 'lilka-free' ? (
+            {!isLilkaFreeModel(model) ? (
               <Button
                 size="sm"
                 variant="ghost"
@@ -216,136 +249,163 @@ export function CustomModelsSettings() {
             <input
               className={INPUT_CLASS}
               value={draft.name}
-              disabled={busy || customList.some((model) => model.id === draft.id && model.provider?.name === 'lilka-free')}
+              disabled={busy || customList.some((model) => model.id === draft.id && isLilkaFreeModel(model))}
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}
             />
           </label>
-          {draft.executionSequence.map((step, index) => {
-            const selectedModel = catalog.find((model) => model.id === step.id);
-            const provider = providerList.find((item) => item.id === selectedModel?.provider?.id);
-            const credentials = provider?.credentials ?? [];
-            return (
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: Rows contain controlled inputs and intentionally retain focus by sequence position.
-                key={index}
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                  alignItems: 'center',
-                }}
-              >
-                <span style={{ fontSize: 12 }}>{index === 0 ? '1. Principal' : `${index + 1}. Alternativa`}</span>
-                <select
-                  className={INPUT_CLASS}
-                  style={{ width: 'auto' }}
-                  aria-label={`Tipo da etapa ${index + 1}`}
-                  value={step.type}
-                  disabled={busy}
-                  onChange={(event) =>
-                    changeStep(index, {
-                      type: event.target.value as Step['type'],
-                      id: '',
-                    })
-                  }
+          <label>
+            Tipo de modelo
+            <select
+              className={INPUT_CLASS}
+              aria-label="Tipo de modelo"
+              value={draft.strategy ?? 'sequence'}
+              disabled={busy || customList.some((model) => model.id === draft.id && isLilkaFreeModel(model))}
+              onChange={(event) =>
+                setDraft({ ...draft, strategy: event.target.value as 'sequence' | 'router', routerConfig: draft.routerConfig ?? createRouterConfig() })
+              }
+            >
+              <option value="sequence">Sequência com alternativas</option>
+              <option value="router">Router com decisão a cada interação</option>
+            </select>
+          </label>
+          {draft.strategy === 'router' && draft.routerConfig ? (
+            <RouterModelEditor
+              config={draft.routerConfig}
+              models={allModels}
+              providers={providerList}
+              disabled={busy}
+              onChange={(routerConfig) => setDraft({ ...draft, routerConfig })}
+            />
+          ) : null}
+          {draft.strategy !== 'router' &&
+            draft.executionSequence.map((step, index) => {
+              const selectedModel = catalog.find((model) => model.id === step.id);
+              const provider = providerList.find((item) => item.id === selectedModel?.provider?.id);
+              const credentials = provider?.credentials ?? [];
+              return (
+                <div
+                  // biome-ignore lint/suspicious/noArrayIndexKey: Rows contain controlled inputs and intentionally retain focus by sequence position.
+                  key={index}
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    alignItems: 'center',
+                  }}
                 >
-                  <option value="model">Modelo</option>
-                  <option value="acp">Conexão ACP</option>
-                </select>
-                <select
-                  className={INPUT_CLASS}
-                  style={{ flex: 1, minWidth: 180 }}
-                  aria-label={`Destino da etapa ${index + 1}`}
-                  value={step.id}
-                  disabled={busy}
-                  onChange={(event) =>
-                    changeStep(index, {
-                      type: step.type,
-                      id: event.target.value,
-                    })
-                  }
-                >
-                  <option value="">Selecione…</option>
-                  {step.id && !(step.type === 'model' ? catalog : acpList).some((entry) => entry.id === step.id) ? (
-                    <option value={step.id}>Destino indisponível — selecione outro</option>
-                  ) : null}
-                  {step.type === 'model'
-                    ? catalog.map((model) => (
-                        <option key={model.id} value={model.id}>
-                          {model.provider?.name} · {model.name}
-                        </option>
-                      ))
-                    : acpList.map((acp) => (
-                        <option key={acp.id} value={acp.id}>
-                          {acp.name}
-                        </option>
-                      ))}
-                </select>
-                {step.type === 'model' ? (
+                  <span style={{ fontSize: 12 }}>{index === 0 ? '1. Principal' : `${index + 1}. Alternativa`}</span>
                   <select
                     className={INPUT_CLASS}
                     style={{ width: 'auto' }}
-                    aria-label={`Chave da etapa ${index + 1}`}
-                    value={step.credentialId ?? ''}
-                    disabled={busy || !step.id}
+                    aria-label={`Tipo da etapa ${index + 1}`}
+                    value={step.type}
+                    disabled={busy}
                     onChange={(event) =>
                       changeStep(index, {
-                        ...step,
-                        credentialId: event.target.value || undefined,
+                        type: event.target.value as Step['type'],
+                        id: '',
                       })
                     }
                   >
-                    <option value="">Chave principal</option>
-                    {step.credentialId && !credentials.some((credential) => credential.id === step.credentialId) ? (
-                      <option value={step.credentialId}>Chave indisponível</option>
-                    ) : null}
-                    {credentials.map((credential) => (
-                      <option key={credential.id} value={credential.id}>
-                        {credential.name}
-                        {credential.configured ? '' : ' (não configurada)'}
-                      </option>
-                    ))}
+                    <option value="model">Modelo</option>
+                    <option value="acp">Conexão ACP</option>
                   </select>
-                ) : null}
-                <Button size="sm" variant="ghost" disabled={busy || index === 0} onClick={() => moveStep(index, -1)}>
-                  Subir
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy || index === draft.executionSequence.length - 1} onClick={() => moveStep(index, 1)}>
-                  Descer
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() =>
-                    setDraft({
-                      ...draft,
-                      executionSequence: draft.executionSequence.filter((_, position) => position !== index),
-                    })
-                  }
-                >
-                  Remover etapa
-                </Button>
-              </div>
-            );
-          })}
-          {models.isError || providers.isError || acps.isError ? (
+                  <select
+                    className={INPUT_CLASS}
+                    style={{ flex: 1, minWidth: 180 }}
+                    aria-label={`Destino da etapa ${index + 1}`}
+                    value={step.id}
+                    disabled={busy}
+                    onChange={(event) =>
+                      changeStep(index, {
+                        type: step.type,
+                        id: event.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Selecione…</option>
+                    {step.id && !(step.type === 'model' ? catalog : acpList).some((entry) => entry.id === step.id) ? (
+                      <option value={step.id}>Destino indisponível — selecione outro</option>
+                    ) : null}
+                    {step.type === 'model'
+                      ? catalog.map((model) => (
+                          <option key={model.id} value={model.id}>
+                            {model.provider?.name} · {model.name}
+                          </option>
+                        ))
+                      : acpList.map((acp) => (
+                          <option key={acp.id} value={acp.id}>
+                            {acp.name}
+                          </option>
+                        ))}
+                  </select>
+                  {step.type === 'model' ? (
+                    <select
+                      className={INPUT_CLASS}
+                      style={{ width: 'auto' }}
+                      aria-label={`Chave da etapa ${index + 1}`}
+                      value={step.credentialId ?? ''}
+                      disabled={busy || !step.id}
+                      onChange={(event) =>
+                        changeStep(index, {
+                          ...step,
+                          credentialId: event.target.value || undefined,
+                        })
+                      }
+                    >
+                      <option value="">Chave principal</option>
+                      {step.credentialId && !credentials.some((credential) => credential.id === step.credentialId) ? (
+                        <option value={step.credentialId}>Chave indisponível</option>
+                      ) : null}
+                      {credentials.map((credential) => (
+                        <option key={credential.id} value={credential.id}>
+                          {credential.name}
+                          {credential.configured ? '' : ' (não configurada)'}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <Button size="sm" variant="ghost" disabled={busy || index === 0} onClick={() => moveStep(index, -1)}>
+                    Subir
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={busy || index === draft.executionSequence.length - 1} onClick={() => moveStep(index, 1)}>
+                    Descer
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        executionSequence: draft.executionSequence.filter((_, position) => position !== index),
+                      })
+                    }
+                  >
+                    Remover etapa
+                  </Button>
+                </div>
+              );
+            })}
+          {models.isError || providers.isError || (draft.strategy !== 'router' && acps.isError) ? (
             <InlineStatus tone="error">Não foi possível carregar os destinos. Atualize as configurações antes de salvar.</InlineStatus>
           ) : null}
           <div style={{ display: 'flex', gap: 8 }}>
+            {draft.strategy !== 'router' ? (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => setDraft({ ...draft, executionSequence: [...draft.executionSequence, { type: 'model', id: '' }] })}
+              >
+                Adicionar etapa
+              </Button>
+            ) : null}
             <Button
               size="sm"
-              disabled={busy}
-              onClick={() =>
-                setDraft({
-                  ...draft,
-                  executionSequence: [...draft.executionSequence, { type: 'model', id: '' }],
-                })
-              }
+              variant="primary"
+              disabled={busy || !valid || models.isError || providers.isError || (draft.strategy !== 'router' && acps.isError)}
+              onClick={() => void save()}
             >
-              Adicionar etapa
-            </Button>
-            <Button size="sm" variant="primary" disabled={busy || !valid || models.isError || providers.isError || acps.isError} onClick={() => void save()}>
               {busy ? 'Salvando…' : 'Salvar modelo'}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(null)}>

@@ -1,0 +1,139 @@
+{
+  "runId": "4b97052a-ee60-4f9e-8dbd-5d018d242d5a",
+  "ledger": [
+    {
+      "pid": 71467,
+      "ppid": 71453,
+      "pgid": 71467,
+      "startTime": "Wed Oct 21 12:54:46 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 71470,
+      "ppid": 71453,
+      "pgid": 71470,
+      "startTime": "Wed Oct 21 12:54:46 2026",
+      "rssKiB": 32,
+      "role": "electron-main"
+    },
+    {
+      "pid": 71474,
+      "ppid": 71470,
+      "pgid": 71470,
+      "startTime": "Wed Oct 21 12:54:46 2026",
+      "rssKiB": 56432,
+      "role": "descendant"
+    },
+    {
+      "pid": 71475,
+      "ppid": 71470,
+      "pgid": 71470,
+      "startTime": "Wed Oct 21 12:54:46 2026",
+      "rssKiB": 39328,
+      "role": "descendant"
+    },
+    {
+      "pid": 71476,
+      "ppid": 71470,
+      "pgid": 71476,
+      "startTime": "Wed Oct 21 12:54:46 2026",
+      "rssKiB": 155408,
+      "role": "descendant"
+    },
+    {
+      "pid": 71503,
+      "ppid": 71470,
+      "pgid": 71470,
+      "startTime": "Wed Oct 21 12:54:48 2026",
+      "rssKiB": 89200,
+      "role": "descendant"
+    },
+    {
+      "pid": 71517,
+      "ppid": 71476,
+      "pgid": 71476,
+      "startTime": "Wed Oct 21 12:54:49 2026",
+      "rssKiB": 8112,
+      "role": "descendant"
+    },
+    {
+      "pid": 71520,
+      "ppid": 71476,
+      "pgid": 71476,
+      "startTime": "Wed Oct 21 12:54:49 2026",
+      "rssKiB": 4912,
+      "role": "descendant"
+    },
+    {
+      "pid": 71526,
+      "ppid": 71476,
+      "pgid": 71476,
+      "startTime": "Wed Oct 21 12:54:49 2026",
+      "rssKiB": 8160,
+      "role": "descendant"
+    },
+    {
+      "pid": 71560,
+      "ppid": 71476,
+      "pgid": 71560,
+      "startTime": "Wed Oct 21 12:54:51 2026",
+      "rssKiB": 26032,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 71573,
+      "ppid": 71476,
+      "pgid": 71573,
+      "startTime": "Wed Oct 21 12:54:52 2026",
+      "rssKiB": 25680,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 71592,
+      "ppid": 71476,
+      "pgid": 71476,
+      "startTime": "Wed Oct 21 12:54:52 2026",
+      "rssKiB": 1312,
+      "role": "descendant"
+    },
+    {
+      "pid": 71596,
+      "ppid": 71476,
+      "pgid": 71476,
+      "startTime": "Wed Oct 21 12:54:53 2026",
+      "rssKiB": 2160,
+      "role": "descendant"
+    },
+    {
+      "pid": 72265,
+      "ppid": 71470,
+      "pgid": 71470,
+      "startTime": "Wed Oct 21 12:55:23 2026",
+      "rssKiB": 40592,
+      "role": "descendant"
+    },
+    {
+      "pid": 72266,
+      "ppid": 71470,
+      "pgid": 71470,
+      "startTime": "Wed Oct 21 12:55:23 2026",
+      "rssKiB": 43232,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-21T15:55:23.191Z",
+      "startedAtMonotonicMs": 37813.026041,
+      "pendingLaunches": 0,
+      "elapsedMs": 531.8731670000052,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

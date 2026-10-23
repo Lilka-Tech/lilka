@@ -5,7 +5,6 @@ import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
-import { onIdle } from '@/client/lilka/lib/routePrefetch';
 import { OwnershipChip } from './components/OwnershipChip';
 import {
   CONSOLE_CATEGORIES,
@@ -17,25 +16,25 @@ import {
   legacyConsolePath,
   retiredConsoleDestination,
 } from './console-navigation';
-import { OAuthTab } from './views/AiView/OAuthTab';
-import { UsageTab } from './views/AiView/UsageTab';
-import { ComputerUseTab } from './views/SettingsView/tabs/ComputerUseTab';
-import { ExecutionRecoveryTab } from './views/SettingsView/tabs/ExecutionRecoveryTab';
-import { ModelsTab } from './views/SettingsView/tabs/ModelsTab';
-import { ProvidersTab } from './views/SettingsView/tabs/ProvidersTab';
-import { TranscriptionTab } from './views/SettingsView/tabs/TranscriptionTab';
-import { UpdatesTab } from './views/SettingsView/tabs/UpdatesTab';
 
-// Named import factories shared between lazy() and the idle prefetch below, so
-// the two resolve the same module request (bundler dedupes). Warming these on
-// idle removes the per-tab chunk download when switching Console sections.
+// Load only the selected console section. MCP inventory must not wait for
+// settings/model editors or compete with speculative catalog imports.
 const loadAcpView = () => import('./views/AcpView/AcpView.js').then((module) => ({ default: module.AcpView }));
 const loadIntelligenceCatalogView = () => import('./views/IntelligenceCatalogView/index.js').then((module) => ({ default: module.IntelligenceCatalogView }));
 const loadKnowledgeLabsView = () => import('./views/KnowledgeLabsView/index.js').then((module) => ({ default: module.KnowledgeLabsView }));
 const loadMcpView = () => import('./views/McpView/McpView.js').then((module) => ({ default: module.McpView }));
 const loadPluginsView = () => import('./views/PluginsView/PluginsView.js').then((module) => ({ default: module.PluginsView }));
 
-const CONSOLE_VIEW_LOADERS = [loadAcpView, loadIntelligenceCatalogView, loadKnowledgeLabsView, loadMcpView, loadPluginsView];
+const OAuthTab = lazy(() => import('./views/AiView/OAuthTab.js').then((module) => ({ default: module.OAuthTab })));
+const UsageTab = lazy(() => import('./views/AiView/UsageTab.js').then((module) => ({ default: module.UsageTab })));
+const ComputerUseTab = lazy(() => import('./views/SettingsView/tabs/ComputerUseTab.js').then((module) => ({ default: module.ComputerUseTab })));
+const ExecutionRecoveryTab = lazy(() =>
+  import('./views/SettingsView/tabs/ExecutionRecoveryTab.js').then((module) => ({ default: module.ExecutionRecoveryTab })),
+);
+const ModelsTab = lazy(() => import('./views/SettingsView/tabs/ModelsTab.js').then((module) => ({ default: module.ModelsTab })));
+const ProvidersTab = lazy(() => import('./views/SettingsView/tabs/ProvidersTab.js').then((module) => ({ default: module.ProvidersTab })));
+const TranscriptionTab = lazy(() => import('./views/SettingsView/tabs/TranscriptionTab.js').then((module) => ({ default: module.TranscriptionTab })));
+const UpdatesTab = lazy(() => import('./views/SettingsView/tabs/UpdatesTab.js').then((module) => ({ default: module.UpdatesTab })));
 
 const AcpView = lazy(loadAcpView);
 const IntelligenceCatalogView = lazy(loadIntelligenceCatalogView);
@@ -73,15 +72,6 @@ export function ConsolePage() {
       // Storage is optional.
     }
   }, [resolved]);
-
-  // Warm sibling Console view chunks during idle so switching sections does not
-  // pay a per-tab chunk download. Idempotent and failure-tolerant.
-  useEffect(() => {
-    const handle = onIdle(() => {
-      for (const load of CONSOLE_VIEW_LOADERS) void load().catch(() => {});
-    });
-    return () => handle.cancel();
-  }, []);
 
   if (!category && !section) return null;
   const retired = retiredConsoleDestination(location.pathname);
@@ -134,15 +124,6 @@ export function ConsoleContent({
     onSectionChange?.(next);
     if (!controlledSection) setInternalSection(next);
   };
-
-  // Warm sibling Console view chunks during idle so switching sections does not
-  // pay a per-tab chunk download. Idempotent and failure-tolerant.
-  useEffect(() => {
-    const handle = onIdle(() => {
-      for (const load of CONSOLE_VIEW_LOADERS) void load().catch(() => {});
-    });
-    return () => handle.cancel();
-  }, []);
 
   if (!resolved) return null;
 

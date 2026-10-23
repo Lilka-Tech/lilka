@@ -1,0 +1,520 @@
+{
+  "status": "failed",
+  "stage": "terminal-canonical-ui",
+  "originalError": {
+    "limits": {
+      "maxDepth": 4,
+      "maxNodes": 16,
+      "maxFieldCharacters": 1024
+    },
+    "nodes": 1,
+    "tree": {
+      "name": {
+        "text": "Error",
+        "truncated": false
+      },
+      "message": {
+        "text": "Expected exactly 1 user/assistant turns; got 1/0",
+        "truncated": false
+      }
+    }
+  },
+  "sql": {
+    "status": "available",
+    "runs": [
+      {
+        "id": "da028753-cad9-45cf-8860-356f07fc34ee",
+        "status": "running",
+        "errorCode": null,
+        "canResend": 0,
+        "error": null,
+        "errorBytes": null
+      }
+    ],
+    "messages": [
+      {
+        "id": "8d678589-b9e6-437f-8d9b-643f66c7563d",
+        "role": "user",
+        "lifecycleStatus": "completed",
+        "generationRunId": "da028753-cad9-45cf-8860-356f07fc34ee",
+        "contentBytes": 43,
+        "streamPartsBytes": 0
+      }
+    ],
+    "traces": [
+      {
+        "id": "826d60f6-2a10-4602-876c-75b899c37df0",
+        "status": "running"
+      }
+    ],
+    "calls": [
+      {
+        "id": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+        "executionId": "826d60f6-2a10-4602-876c-75b899c37df0",
+        "status": "streaming",
+        "phase": "initial",
+        "nextPartIndex": 6004
+      }
+    ],
+    "terminalErrors": [],
+    "journal": {
+      "batches": 4002,
+      "bodyBytes": 10969372,
+      "redactedBodyBytes": 10969372,
+      "canonicalBodyBytes": 10969372,
+      "parts": 6004,
+      "firstPartIndex": 0,
+      "lastPartIndex": 6003,
+      "latestRanges": [
+        {
+          "id": "4605b955-73ca-4a2e-88d4-b5e53742ec5b",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 6002,
+          "partIndexEnd": 6003,
+          "digest": "2740d8e61f19d330d1cbfcbfb9cd8d3b9b49ec145154ec39c5ceec485b30786f",
+          "canonicalDigest": "2740d8e61f19d330d1cbfcbfb9cd8d3b9b49ec145154ec39c5ceec485b30786f",
+          "bodyBytes": 645,
+          "canonicalBodyBytes": 645
+        },
+        {
+          "id": "38e62225-e3a8-4231-ac39-f87087e0f426",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 6000,
+          "partIndexEnd": 6001,
+          "digest": "3debfbe4878c63be3b1b7710b0e71dc4d85abdfbab11686707276de53f1a4490",
+          "canonicalDigest": "3debfbe4878c63be3b1b7710b0e71dc4d85abdfbab11686707276de53f1a4490",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "4b146dba-527a-4a2f-9a63-61077dfc747e",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5999,
+          "partIndexEnd": 5999,
+          "digest": "25f12aa92072bd3457c44ac38da9ac6c3c8d493b7286653ed9c8d6c994030f6c",
+          "canonicalDigest": "25f12aa92072bd3457c44ac38da9ac6c3c8d493b7286653ed9c8d6c994030f6c",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "d7e32d1c-a8b5-43ba-9cb4-9e2ad2781ef3",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5997,
+          "partIndexEnd": 5998,
+          "digest": "e3a3a4ed852bccb2a0090bc5526849f77dbb6d77187faa0cadee081f8b97bbe7",
+          "canonicalDigest": "e3a3a4ed852bccb2a0090bc5526849f77dbb6d77187faa0cadee081f8b97bbe7",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "f55983e7-f89b-403b-9dc6-bcc0f8f1bc3e",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5996,
+          "partIndexEnd": 5996,
+          "digest": "42137e2856c53cf8f13d1288cd92d47a0c65bdea8120affda944ccb28039e9ae",
+          "canonicalDigest": "42137e2856c53cf8f13d1288cd92d47a0c65bdea8120affda944ccb28039e9ae",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "a9189044-c253-49c5-bda8-81631a52eb80",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5994,
+          "partIndexEnd": 5995,
+          "digest": "c993c20adb603d77952ed8ab005ec6c541a6eab9aec68ab0156f523c228f22aa",
+          "canonicalDigest": "c993c20adb603d77952ed8ab005ec6c541a6eab9aec68ab0156f523c228f22aa",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "a00bf20a-f3dc-4543-91d1-fea196140b2f",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5993,
+          "partIndexEnd": 5993,
+          "digest": "e9d1162aa4b6928218c5f28de568718f2820bed39552e2c7527a8b97088ab3bd",
+          "canonicalDigest": "e9d1162aa4b6928218c5f28de568718f2820bed39552e2c7527a8b97088ab3bd",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "db7f4648-0f64-4d14-9ec2-9433127b4a76",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5991,
+          "partIndexEnd": 5992,
+          "digest": "cb5a2791815814ee954a9c83891e3571cb72c851d12cef82589f3231858bd61b",
+          "canonicalDigest": "cb5a2791815814ee954a9c83891e3571cb72c851d12cef82589f3231858bd61b",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "4eda11cf-5ef1-4596-ad51-c2f255c33aca",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5990,
+          "partIndexEnd": 5990,
+          "digest": "e3c3dab9e1b31ec02ce69553934499575f31443ea1d4637cd9006d12ef21a777",
+          "canonicalDigest": "e3c3dab9e1b31ec02ce69553934499575f31443ea1d4637cd9006d12ef21a777",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "fc271d78-d8a6-48e7-a47f-f2a1cbc23255",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5988,
+          "partIndexEnd": 5989,
+          "digest": "4208daab3b2e34481671375b82db51a4f220c56ea8385fef9b273e7c6ff50f3d",
+          "canonicalDigest": "4208daab3b2e34481671375b82db51a4f220c56ea8385fef9b273e7c6ff50f3d",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "fc204372-2e66-4f5a-9a56-1023094096b2",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5987,
+          "partIndexEnd": 5987,
+          "digest": "11b07380b3910063296bf0673bda58e6e850ab26fe971e315b7d8b1e901ffb55",
+          "canonicalDigest": "11b07380b3910063296bf0673bda58e6e850ab26fe971e315b7d8b1e901ffb55",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "bad5fc2a-8e8e-4f28-aefe-bd84cfb4b5ec",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5985,
+          "partIndexEnd": 5986,
+          "digest": "c2a3291c3c832fc7de29ac40a6e1d78c4282c236b80aea58498611df8b818520",
+          "canonicalDigest": "c2a3291c3c832fc7de29ac40a6e1d78c4282c236b80aea58498611df8b818520",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "c26d2568-8b4a-4cc1-8e8c-0e033c52c461",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5984,
+          "partIndexEnd": 5984,
+          "digest": "1f1379c1c476eb31eb4beb9993277dee1b9f7ee327659e4c68b68bb9d7144436",
+          "canonicalDigest": "1f1379c1c476eb31eb4beb9993277dee1b9f7ee327659e4c68b68bb9d7144436",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "ab38e750-ddff-42a5-ad2a-27ba8b736831",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5982,
+          "partIndexEnd": 5983,
+          "digest": "897ea84c01044b8d170f2f1e55145540cc797652c7b49a83652e6004ef562988",
+          "canonicalDigest": "897ea84c01044b8d170f2f1e55145540cc797652c7b49a83652e6004ef562988",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "1cd55cb9-854e-415b-b49d-40f96d72d2db",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5981,
+          "partIndexEnd": 5981,
+          "digest": "65c3a89fd87c4b6025c8135b23c425eac0b83c1a7d5a73de66934fb13c07f776",
+          "canonicalDigest": "65c3a89fd87c4b6025c8135b23c425eac0b83c1a7d5a73de66934fb13c07f776",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "61790337-b712-4382-a3f4-fe204552b9fc",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5979,
+          "partIndexEnd": 5980,
+          "digest": "dfbf6b27aac11f81ef4aa6679289fab2d2fd59ad80f203eb47ad30b6f4c8bc3d",
+          "canonicalDigest": "dfbf6b27aac11f81ef4aa6679289fab2d2fd59ad80f203eb47ad30b6f4c8bc3d",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "25f62fb3-a34f-46ec-a342-4987e2dae4cb",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5978,
+          "partIndexEnd": 5978,
+          "digest": "e68ee2a7aa0f9dfff6add5c764be8c6dcd54e383d09a4032f4dc7803a3b566e0",
+          "canonicalDigest": "e68ee2a7aa0f9dfff6add5c764be8c6dcd54e383d09a4032f4dc7803a3b566e0",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "1c22ea85-8c96-4d94-9a5e-c0a3abce3594",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5976,
+          "partIndexEnd": 5977,
+          "digest": "6fec00784c6c56ccfc0e785147e192ebec915f3796dd9d2b119b3464157154e2",
+          "canonicalDigest": "6fec00784c6c56ccfc0e785147e192ebec915f3796dd9d2b119b3464157154e2",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "b98b438b-036d-42e2-aef7-64d3baec7d15",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5975,
+          "partIndexEnd": 5975,
+          "digest": "0549a22b38be06dea873d1a42fa77072ae2825a291487aafeb54191c137698ee",
+          "canonicalDigest": "0549a22b38be06dea873d1a42fa77072ae2825a291487aafeb54191c137698ee",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "5d4b8155-a1bd-45e4-87be-d8d10cb8e7e6",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5973,
+          "partIndexEnd": 5974,
+          "digest": "8aa98857a1d3067b2c4c5d65d730095f610472ff41afd3c56ddda89027ed74dd",
+          "canonicalDigest": "8aa98857a1d3067b2c4c5d65d730095f610472ff41afd3c56ddda89027ed74dd",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "b1b4c625-c6c6-491b-8a11-f1162793ae28",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5972,
+          "partIndexEnd": 5972,
+          "digest": "f2b599af498a4036d92f1a234bdd7a5340800831e3c79388be071ce5a7df5ae6",
+          "canonicalDigest": "f2b599af498a4036d92f1a234bdd7a5340800831e3c79388be071ce5a7df5ae6",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "51ed9454-302e-4ae8-a522-bdfb90186c4b",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5970,
+          "partIndexEnd": 5971,
+          "digest": "ffa752548cff8d264b1f1c23193c3087ac3a1b41252578d170008cf3da8ffc2d",
+          "canonicalDigest": "ffa752548cff8d264b1f1c23193c3087ac3a1b41252578d170008cf3da8ffc2d",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "fb8b4b50-6c27-4a17-9a22-888cc21933d0",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5969,
+          "partIndexEnd": 5969,
+          "digest": "8ec7d7dc680fa3c7bd786998e135e814bc1103981d895541d2e1b6a0c873be50",
+          "canonicalDigest": "8ec7d7dc680fa3c7bd786998e135e814bc1103981d895541d2e1b6a0c873be50",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "39c156f6-012f-4973-a924-3c387875b7a4",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5967,
+          "partIndexEnd": 5968,
+          "digest": "d2511d1538317575b05b1708e8db8bfaf0d1ebb228bd0787cf4364926a12eff4",
+          "canonicalDigest": "d2511d1538317575b05b1708e8db8bfaf0d1ebb228bd0787cf4364926a12eff4",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "79948412-5431-4696-80db-b125af336225",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5966,
+          "partIndexEnd": 5966,
+          "digest": "7eb8def116edb7558d7f3ff20c041fffb15bce3ece11e925d727ef727ad785f4",
+          "canonicalDigest": "7eb8def116edb7558d7f3ff20c041fffb15bce3ece11e925d727ef727ad785f4",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "98df9356-28fe-4bc6-9a52-183e2667ca23",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5964,
+          "partIndexEnd": 5965,
+          "digest": "750f428412554d2b04cebaa98dd4cb33a2bfc2c616663a62b65333fbfe9f66c1",
+          "canonicalDigest": "750f428412554d2b04cebaa98dd4cb33a2bfc2c616663a62b65333fbfe9f66c1",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "04773701-e8c3-4e60-9f7a-eb15dcb809ba",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5963,
+          "partIndexEnd": 5963,
+          "digest": "affeab91095f8403128d3ddc49b5cced185cb00ffb896fc8d6b6fcf648b870f5",
+          "canonicalDigest": "affeab91095f8403128d3ddc49b5cced185cb00ffb896fc8d6b6fcf648b870f5",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "57339530-ffc9-434b-80ba-f8e81216d5ca",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5961,
+          "partIndexEnd": 5962,
+          "digest": "65b729547e5e4c43ad9189a0ef51f24cf3bbf1fba8b75d6265538ce5cc455a20",
+          "canonicalDigest": "65b729547e5e4c43ad9189a0ef51f24cf3bbf1fba8b75d6265538ce5cc455a20",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "b797832e-31c3-4aa6-9da4-06f279b5ef05",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5960,
+          "partIndexEnd": 5960,
+          "digest": "ab547a8137965d5e2aac0f812b7b48adb2e3a19c884d6068a5bd49c8f229fda9",
+          "canonicalDigest": "ab547a8137965d5e2aac0f812b7b48adb2e3a19c884d6068a5bd49c8f229fda9",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "63166cdf-d77c-46a9-ad45-e0b1d2f11286",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5958,
+          "partIndexEnd": 5959,
+          "digest": "262e10383cfd7283ec742450660bc9f12de39edaaf32a48642480fe04ad78ee1",
+          "canonicalDigest": "262e10383cfd7283ec742450660bc9f12de39edaaf32a48642480fe04ad78ee1",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        },
+        {
+          "id": "50386972-f288-4cd8-9b6b-2e8e8f77c392",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5957,
+          "partIndexEnd": 5957,
+          "digest": "262440d5c85dccc0e8581b1b996baaa28cddb12cdc9bb4ee27cbab330f93fa21",
+          "canonicalDigest": "262440d5c85dccc0e8581b1b996baaa28cddb12cdc9bb4ee27cbab330f93fa21",
+          "bodyBytes": 482,
+          "canonicalBodyBytes": 482
+        },
+        {
+          "id": "9000713b-bd91-4070-851d-08ab8135946b",
+          "modelCallId": "8d65d5ca-32ca-4374-9c7b-a597fdf5765e",
+          "partIndexStart": 5955,
+          "partIndexEnd": 5956,
+          "digest": "0f9ef55cc9882aa18ba36547b43960e0332018f7e8f145655546b11e474cb590",
+          "canonicalDigest": "0f9ef55cc9882aa18ba36547b43960e0332018f7e8f145655546b11e474cb590",
+          "bodyBytes": 5007,
+          "canonicalBodyBytes": 5007
+        }
+      ],
+      "omittedRanges": 3970,
+      "digestValidation": "stored digest metadata only; success oracle independently recomputes SHA-256"
+    },
+    "limits": {
+      "runs": 8,
+      "messages": 8,
+      "traces": 8,
+      "calls": 8,
+      "terminalErrors": 8,
+      "errorCharacters": 1024,
+      "errorJsonBytes": 8192,
+      "ranges": 32
+    },
+    "units": "UTF-8 bytes via SQLite BLOB length; part indexes are per model call"
+  },
+  "resources": {
+    "status": "available",
+    "counters": {
+      "streams": {
+        "aggregate": {
+          "usedBytes": 1535434,
+          "peakBytes": 5899988,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 37632,
+          "maxBytes": 16777216,
+          "owners": 2,
+          "maxOwners": 1024,
+          "activeResultOwners": 1,
+          "connections": 1,
+          "maxConnections": 1024,
+          "liveConnectionMetadataBytes": 4096,
+          "queuedPackets": 0,
+          "acknowledgedWrites": 519,
+          "disposedWrites": 0
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 6952,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 275658,
+          "peakBytes": 276708,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 39751,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 1050624,
+          "peakBytes": 1050624,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 196608,
+          "peakBytes": 5316490,
+          "maxBytes": 33554432
+        },
+        "spoolBytes": 0,
+        "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 352549,
+          "maxBytes": 16777216
+        }
+      },
+      "observerRequest": {
+        "ownerId": "b25322fe-d3a9-4a00-aa5f-914723ee2435",
+        "reservedBytesAtSnapshot": 4352,
+        "stage": "transport"
+      },
+      "backendProcessMemory": {
+        "runtime": "bun",
+        "pid": 82043,
+        "observedAt": "2026-10-22T00:12:15.151Z",
+        "status": "available",
+        "rss": 945176576,
+        "heapUsed": 243932932,
+        "heapTotal": 244358144,
+        "external": 107048954,
+        "arrayBuffers": 41859796,
+        "logicalPayloadAccounting": false
+      },
+      "dialogueStorage": {
+        "status": "available",
+        "logicalBytes": 0,
+        "logicalRows": 0,
+        "maxLogicalBytes": 67108864,
+        "maxLogicalRows": 100000,
+        "physicalFileQuota": false
+      },
+      "storage": {
+        "status": "available",
+        "logicalBytes": 39150602,
+        "logicalRows": 14066,
+        "maxLogicalBytes": 268435456,
+        "maxLogicalRows": 1000000,
+        "physicalFileQuota": false
+      }
+    }
+  },
+  "fixture": {
+    "acceptedTurns": 1,
+    "eventCounts": {
+      "ready": 1,
+      "request": 4,
+      "lifecycle-request": 2,
+      "turn-request": 1,
+      "barrier": 2,
+      "turn-complete": 1,
+      "exit": 1
+    }
+  }
+}

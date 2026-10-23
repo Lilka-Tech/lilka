@@ -1,0 +1,17 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/windows-job-process.test.ts:
+(pass) job readiness requires ordered suspended-assigned metadata and start acknowledgement; empty plus helper exit are both required [0.95ms]
+(pass) helper exit or child.kill delivery never proves the job is empty [41.28ms]
+(pass) late authenticated empty and exit facts permit cleanup retry after a failed deadline [11.28ms]
+(pass) cancellation while suspended never sends START and waits exact owner termination [0.25ms]
+(pass) startup timeout and malformed/unordered frames fail closed, never fabricate job-empty proof [44.32ms]
+(pass) helper failure before readiness can acknowledge zero without ever authorizing provider execution [0.27ms]
+(pass) frame proof rejects nonzero jobs, foreign nonce, absent direct exit and wrong stages [0.08ms]
+(pass) native artifact requires bounded regular files, matching hash/protocol and actual PE architecture [2.59ms]
+(pass) stale retry socket events cannot invalidate the current authenticated job owner [54.44ms]
+
+ 9 pass
+ 0 fail
+ 43 expect() calls
+Ran 9 tests across 1 file. [176.00ms]

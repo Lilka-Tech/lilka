@@ -1,0 +1,1313 @@
+{
+  "platform": {
+    "behavior": "explicit-unavailable-not-default-success",
+    "requests": []
+  },
+  "setupError": null,
+  "http": [
+    {
+      "sequence": 0,
+      "type": "accepted",
+      "turnId": "http-1",
+      "requestBytes": 2840
+    },
+    {
+      "sequence": 1,
+      "type": "chunk",
+      "turnId": "http-1"
+    },
+    {
+      "sequence": 2,
+      "type": "completed",
+      "turnId": "http-1"
+    },
+    {
+      "sequence": 3,
+      "type": "accepted",
+      "turnId": "http-2",
+      "requestBytes": 2947
+    },
+    {
+      "sequence": 4,
+      "type": "chunk",
+      "turnId": "http-2"
+    },
+    {
+      "sequence": 5,
+      "type": "completed",
+      "turnId": "http-2"
+    }
+  ],
+  "team": [
+    {
+      "sequence": 0,
+      "type": "accepted",
+      "turnId": "parent-delegates",
+      "requestBytes": 4472
+    },
+    {
+      "sequence": 1,
+      "type": "chunk",
+      "turnId": "parent-delegates"
+    },
+    {
+      "sequence": 2,
+      "type": "completed",
+      "turnId": "parent-delegates"
+    },
+    {
+      "sequence": 3,
+      "type": "accepted",
+      "turnId": "leader-delegates",
+      "requestBytes": 5838
+    },
+    {
+      "sequence": 4,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 5,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 6,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 7,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 8,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 9,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 10,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 11,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 12,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 13,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 14,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 15,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 16,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 17,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 18,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 19,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 20,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 21,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 22,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 23,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 24,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 25,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 26,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 27,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 28,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 29,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 30,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 31,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 32,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 33,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 34,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 35,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 36,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 37,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 38,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 39,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 40,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 41,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 42,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 43,
+      "type": "chunk",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 44,
+      "type": "completed",
+      "turnId": "leader-delegates"
+    },
+    {
+      "sequence": 45,
+      "type": "accepted",
+      "turnId": "worker-19",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 46,
+      "type": "barrier",
+      "turnId": "worker-19",
+      "detail": "worker-19-completion"
+    },
+    {
+      "sequence": 47,
+      "type": "accepted",
+      "turnId": "worker-1",
+      "requestBytes": 2821
+    },
+    {
+      "sequence": 48,
+      "type": "barrier",
+      "turnId": "worker-1",
+      "detail": "worker-1-completion"
+    },
+    {
+      "sequence": 49,
+      "type": "accepted",
+      "turnId": "worker-14",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 50,
+      "type": "barrier",
+      "turnId": "worker-14",
+      "detail": "worker-14-completion"
+    },
+    {
+      "sequence": 51,
+      "type": "accepted",
+      "turnId": "worker-28",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 52,
+      "type": "barrier",
+      "turnId": "worker-28",
+      "detail": "worker-28-completion"
+    },
+    {
+      "sequence": 53,
+      "type": "chunk",
+      "turnId": "worker-1"
+    },
+    {
+      "sequence": 54,
+      "type": "chunk",
+      "turnId": "worker-14"
+    },
+    {
+      "sequence": 55,
+      "type": "chunk",
+      "turnId": "worker-19"
+    },
+    {
+      "sequence": 56,
+      "type": "chunk",
+      "turnId": "worker-28"
+    },
+    {
+      "sequence": 57,
+      "type": "completed",
+      "turnId": "worker-1"
+    },
+    {
+      "sequence": 58,
+      "type": "completed",
+      "turnId": "worker-14"
+    },
+    {
+      "sequence": 59,
+      "type": "completed",
+      "turnId": "worker-19"
+    },
+    {
+      "sequence": 60,
+      "type": "completed",
+      "turnId": "worker-28"
+    },
+    {
+      "sequence": 61,
+      "type": "accepted",
+      "turnId": "worker-8",
+      "requestBytes": 2821
+    },
+    {
+      "sequence": 62,
+      "type": "barrier",
+      "turnId": "worker-8",
+      "detail": "worker-8-completion"
+    },
+    {
+      "sequence": 63,
+      "type": "accepted",
+      "turnId": "worker-18",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 64,
+      "type": "barrier",
+      "turnId": "worker-18",
+      "detail": "worker-18-completion"
+    },
+    {
+      "sequence": 65,
+      "type": "accepted",
+      "turnId": "worker-13",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 66,
+      "type": "barrier",
+      "turnId": "worker-13",
+      "detail": "worker-13-completion"
+    },
+    {
+      "sequence": 67,
+      "type": "accepted",
+      "turnId": "worker-23",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 68,
+      "type": "barrier",
+      "turnId": "worker-23",
+      "detail": "worker-23-completion"
+    },
+    {
+      "sequence": 69,
+      "type": "chunk",
+      "turnId": "worker-8"
+    },
+    {
+      "sequence": 70,
+      "type": "chunk",
+      "turnId": "worker-13"
+    },
+    {
+      "sequence": 71,
+      "type": "chunk",
+      "turnId": "worker-18"
+    },
+    {
+      "sequence": 72,
+      "type": "chunk",
+      "turnId": "worker-23"
+    },
+    {
+      "sequence": 73,
+      "type": "completed",
+      "turnId": "worker-8"
+    },
+    {
+      "sequence": 74,
+      "type": "completed",
+      "turnId": "worker-13"
+    },
+    {
+      "sequence": 75,
+      "type": "completed",
+      "turnId": "worker-18"
+    },
+    {
+      "sequence": 76,
+      "type": "completed",
+      "turnId": "worker-23"
+    },
+    {
+      "sequence": 77,
+      "type": "accepted",
+      "turnId": "worker-24",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 78,
+      "type": "barrier",
+      "turnId": "worker-24",
+      "detail": "worker-24-completion"
+    },
+    {
+      "sequence": 79,
+      "type": "accepted",
+      "turnId": "worker-12",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 80,
+      "type": "barrier",
+      "turnId": "worker-12",
+      "detail": "worker-12-completion"
+    },
+    {
+      "sequence": 81,
+      "type": "accepted",
+      "turnId": "worker-17",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 82,
+      "type": "barrier",
+      "turnId": "worker-17",
+      "detail": "worker-17-completion"
+    },
+    {
+      "sequence": 83,
+      "type": "accepted",
+      "turnId": "worker-2",
+      "requestBytes": 2821
+    },
+    {
+      "sequence": 84,
+      "type": "barrier",
+      "turnId": "worker-2",
+      "detail": "worker-2-completion"
+    },
+    {
+      "sequence": 85,
+      "type": "chunk",
+      "turnId": "worker-2"
+    },
+    {
+      "sequence": 86,
+      "type": "chunk",
+      "turnId": "worker-12"
+    },
+    {
+      "sequence": 87,
+      "type": "chunk",
+      "turnId": "worker-17"
+    },
+    {
+      "sequence": 88,
+      "type": "chunk",
+      "turnId": "worker-24"
+    },
+    {
+      "sequence": 89,
+      "type": "completed",
+      "turnId": "worker-2"
+    },
+    {
+      "sequence": 90,
+      "type": "completed",
+      "turnId": "worker-12"
+    },
+    {
+      "sequence": 91,
+      "type": "completed",
+      "turnId": "worker-17"
+    },
+    {
+      "sequence": 92,
+      "type": "completed",
+      "turnId": "worker-24"
+    },
+    {
+      "sequence": 93,
+      "type": "accepted",
+      "turnId": "worker-7",
+      "requestBytes": 2821
+    },
+    {
+      "sequence": 94,
+      "type": "barrier",
+      "turnId": "worker-7",
+      "detail": "worker-7-completion"
+    },
+    {
+      "sequence": 95,
+      "type": "accepted",
+      "turnId": "worker-11",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 96,
+      "type": "barrier",
+      "turnId": "worker-11",
+      "detail": "worker-11-completion"
+    },
+    {
+      "sequence": 97,
+      "type": "accepted",
+      "turnId": "worker-4",
+      "requestBytes": 2821
+    },
+    {
+      "sequence": 98,
+      "type": "barrier",
+      "turnId": "worker-4",
+      "detail": "worker-4-completion"
+    },
+    {
+      "sequence": 99,
+      "type": "accepted",
+      "turnId": "worker-22",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 100,
+      "type": "barrier",
+      "turnId": "worker-22",
+      "detail": "worker-22-completion"
+    },
+    {
+      "sequence": 101,
+      "type": "chunk",
+      "turnId": "worker-4"
+    },
+    {
+      "sequence": 102,
+      "type": "chunk",
+      "turnId": "worker-7"
+    },
+    {
+      "sequence": 103,
+      "type": "chunk",
+      "turnId": "worker-11"
+    },
+    {
+      "sequence": 104,
+      "type": "chunk",
+      "turnId": "worker-22"
+    },
+    {
+      "sequence": 105,
+      "type": "completed",
+      "turnId": "worker-4"
+    },
+    {
+      "sequence": 106,
+      "type": "completed",
+      "turnId": "worker-7"
+    },
+    {
+      "sequence": 107,
+      "type": "completed",
+      "turnId": "worker-11"
+    },
+    {
+      "sequence": 108,
+      "type": "completed",
+      "turnId": "worker-22"
+    },
+    {
+      "sequence": 109,
+      "type": "accepted",
+      "turnId": "worker-15",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 110,
+      "type": "barrier",
+      "turnId": "worker-15",
+      "detail": "worker-15-completion"
+    },
+    {
+      "sequence": 111,
+      "type": "accepted",
+      "turnId": "worker-27",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 112,
+      "type": "barrier",
+      "turnId": "worker-27",
+      "detail": "worker-27-completion"
+    },
+    {
+      "sequence": 113,
+      "type": "accepted",
+      "turnId": "worker-9",
+      "requestBytes": 2821
+    },
+    {
+      "sequence": 114,
+      "type": "barrier",
+      "turnId": "worker-9",
+      "detail": "worker-9-completion"
+    },
+    {
+      "sequence": 115,
+      "type": "accepted",
+      "turnId": "worker-29",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 116,
+      "type": "barrier",
+      "turnId": "worker-29",
+      "detail": "worker-29-completion"
+    },
+    {
+      "sequence": 117,
+      "type": "chunk",
+      "turnId": "worker-9"
+    },
+    {
+      "sequence": 118,
+      "type": "chunk",
+      "turnId": "worker-15"
+    },
+    {
+      "sequence": 119,
+      "type": "chunk",
+      "turnId": "worker-27"
+    },
+    {
+      "sequence": 120,
+      "type": "chunk",
+      "turnId": "worker-29"
+    },
+    {
+      "sequence": 121,
+      "type": "completed",
+      "turnId": "worker-9"
+    },
+    {
+      "sequence": 122,
+      "type": "completed",
+      "turnId": "worker-15"
+    },
+    {
+      "sequence": 123,
+      "type": "completed",
+      "turnId": "worker-27"
+    },
+    {
+      "sequence": 124,
+      "type": "completed",
+      "turnId": "worker-29"
+    },
+    {
+      "sequence": 125,
+      "type": "accepted",
+      "turnId": "worker-10",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 126,
+      "type": "barrier",
+      "turnId": "worker-10",
+      "detail": "worker-10-completion"
+    },
+    {
+      "sequence": 127,
+      "type": "accepted",
+      "turnId": "worker-6",
+      "requestBytes": 2821
+    },
+    {
+      "sequence": 128,
+      "type": "barrier",
+      "turnId": "worker-6",
+      "detail": "worker-6-completion"
+    },
+    {
+      "sequence": 129,
+      "type": "accepted",
+      "turnId": "worker-21",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 130,
+      "type": "barrier",
+      "turnId": "worker-21",
+      "detail": "worker-21-completion"
+    },
+    {
+      "sequence": 131,
+      "type": "accepted",
+      "turnId": "worker-31",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 132,
+      "type": "barrier",
+      "turnId": "worker-31",
+      "detail": "worker-31-completion"
+    },
+    {
+      "sequence": 133,
+      "type": "chunk",
+      "turnId": "worker-6"
+    },
+    {
+      "sequence": 134,
+      "type": "chunk",
+      "turnId": "worker-10"
+    },
+    {
+      "sequence": 135,
+      "type": "chunk",
+      "turnId": "worker-21"
+    },
+    {
+      "sequence": 136,
+      "type": "chunk",
+      "turnId": "worker-31"
+    },
+    {
+      "sequence": 137,
+      "type": "completed",
+      "turnId": "worker-6"
+    },
+    {
+      "sequence": 138,
+      "type": "completed",
+      "turnId": "worker-10"
+    },
+    {
+      "sequence": 139,
+      "type": "completed",
+      "turnId": "worker-21"
+    },
+    {
+      "sequence": 140,
+      "type": "completed",
+      "turnId": "worker-31"
+    },
+    {
+      "sequence": 141,
+      "type": "accepted",
+      "turnId": "worker-26",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 142,
+      "type": "barrier",
+      "turnId": "worker-26",
+      "detail": "worker-26-completion"
+    },
+    {
+      "sequence": 143,
+      "type": "accepted",
+      "turnId": "worker-25",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 144,
+      "type": "barrier",
+      "turnId": "worker-25",
+      "detail": "worker-25-completion"
+    },
+    {
+      "sequence": 145,
+      "type": "accepted",
+      "turnId": "worker-5",
+      "requestBytes": 2821
+    },
+    {
+      "sequence": 146,
+      "type": "barrier",
+      "turnId": "worker-5",
+      "detail": "worker-5-completion"
+    },
+    {
+      "sequence": 147,
+      "type": "accepted",
+      "turnId": "worker-30",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 148,
+      "type": "barrier",
+      "turnId": "worker-30",
+      "detail": "worker-30-completion"
+    },
+    {
+      "sequence": 149,
+      "type": "chunk",
+      "turnId": "worker-5"
+    },
+    {
+      "sequence": 150,
+      "type": "chunk",
+      "turnId": "worker-25"
+    },
+    {
+      "sequence": 151,
+      "type": "chunk",
+      "turnId": "worker-26"
+    },
+    {
+      "sequence": 152,
+      "type": "chunk",
+      "turnId": "worker-30"
+    },
+    {
+      "sequence": 153,
+      "type": "completed",
+      "turnId": "worker-5"
+    },
+    {
+      "sequence": 154,
+      "type": "completed",
+      "turnId": "worker-25"
+    },
+    {
+      "sequence": 155,
+      "type": "completed",
+      "turnId": "worker-26"
+    },
+    {
+      "sequence": 156,
+      "type": "completed",
+      "turnId": "worker-30"
+    },
+    {
+      "sequence": 157,
+      "type": "accepted",
+      "turnId": "worker-16",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 158,
+      "type": "barrier",
+      "turnId": "worker-16",
+      "detail": "worker-16-completion"
+    },
+    {
+      "sequence": 159,
+      "type": "accepted",
+      "turnId": "worker-3",
+      "requestBytes": 2821
+    },
+    {
+      "sequence": 160,
+      "type": "barrier",
+      "turnId": "worker-3",
+      "detail": "worker-3-completion"
+    },
+    {
+      "sequence": 161,
+      "type": "accepted",
+      "turnId": "worker-20",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 162,
+      "type": "barrier",
+      "turnId": "worker-20",
+      "detail": "worker-20-completion"
+    },
+    {
+      "sequence": 163,
+      "type": "accepted",
+      "turnId": "worker-39",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 164,
+      "type": "barrier",
+      "turnId": "worker-39",
+      "detail": "worker-39-completion"
+    },
+    {
+      "sequence": 165,
+      "type": "chunk",
+      "turnId": "worker-3"
+    },
+    {
+      "sequence": 166,
+      "type": "chunk",
+      "turnId": "worker-16"
+    },
+    {
+      "sequence": 167,
+      "type": "chunk",
+      "turnId": "worker-20"
+    },
+    {
+      "sequence": 168,
+      "type": "chunk",
+      "turnId": "worker-39"
+    },
+    {
+      "sequence": 169,
+      "type": "completed",
+      "turnId": "worker-3"
+    },
+    {
+      "sequence": 170,
+      "type": "completed",
+      "turnId": "worker-16"
+    },
+    {
+      "sequence": 171,
+      "type": "completed",
+      "turnId": "worker-20"
+    },
+    {
+      "sequence": 172,
+      "type": "completed",
+      "turnId": "worker-39"
+    },
+    {
+      "sequence": 173,
+      "type": "accepted",
+      "turnId": "worker-34",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 174,
+      "type": "barrier",
+      "turnId": "worker-34",
+      "detail": "worker-34-completion"
+    },
+    {
+      "sequence": 175,
+      "type": "accepted",
+      "turnId": "worker-40",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 176,
+      "type": "barrier",
+      "turnId": "worker-40",
+      "detail": "worker-40-completion"
+    },
+    {
+      "sequence": 177,
+      "type": "accepted",
+      "turnId": "worker-35",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 178,
+      "type": "barrier",
+      "turnId": "worker-35",
+      "detail": "worker-35-completion"
+    },
+    {
+      "sequence": 179,
+      "type": "accepted",
+      "turnId": "worker-37",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 180,
+      "type": "barrier",
+      "turnId": "worker-37",
+      "detail": "worker-37-completion"
+    },
+    {
+      "sequence": 181,
+      "type": "chunk",
+      "turnId": "worker-34"
+    },
+    {
+      "sequence": 182,
+      "type": "chunk",
+      "turnId": "worker-35"
+    },
+    {
+      "sequence": 183,
+      "type": "chunk",
+      "turnId": "worker-37"
+    },
+    {
+      "sequence": 184,
+      "type": "chunk",
+      "turnId": "worker-40"
+    },
+    {
+      "sequence": 185,
+      "type": "completed",
+      "turnId": "worker-34"
+    },
+    {
+      "sequence": 186,
+      "type": "completed",
+      "turnId": "worker-35"
+    },
+    {
+      "sequence": 187,
+      "type": "completed",
+      "turnId": "worker-37"
+    },
+    {
+      "sequence": 188,
+      "type": "completed",
+      "turnId": "worker-40"
+    },
+    {
+      "sequence": 189,
+      "type": "accepted",
+      "turnId": "worker-36",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 190,
+      "type": "barrier",
+      "turnId": "worker-36",
+      "detail": "worker-36-completion"
+    },
+    {
+      "sequence": 191,
+      "type": "accepted",
+      "turnId": "worker-33",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 192,
+      "type": "barrier",
+      "turnId": "worker-33",
+      "detail": "worker-33-completion"
+    },
+    {
+      "sequence": 193,
+      "type": "accepted",
+      "turnId": "worker-38",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 194,
+      "type": "barrier",
+      "turnId": "worker-38",
+      "detail": "worker-38-completion"
+    },
+    {
+      "sequence": 195,
+      "type": "accepted",
+      "turnId": "worker-32",
+      "requestBytes": 2823
+    },
+    {
+      "sequence": 196,
+      "type": "barrier",
+      "turnId": "worker-32",
+      "detail": "worker-32-completion"
+    },
+    {
+      "sequence": 197,
+      "type": "chunk",
+      "turnId": "worker-32"
+    },
+    {
+      "sequence": 198,
+      "type": "chunk",
+      "turnId": "worker-33"
+    },
+    {
+      "sequence": 199,
+      "type": "chunk",
+      "turnId": "worker-36"
+    },
+    {
+      "sequence": 200,
+      "type": "chunk",
+      "turnId": "worker-38"
+    },
+    {
+      "sequence": 201,
+      "type": "completed",
+      "turnId": "worker-32"
+    },
+    {
+      "sequence": 202,
+      "type": "completed",
+      "turnId": "worker-33"
+    },
+    {
+      "sequence": 203,
+      "type": "completed",
+      "turnId": "worker-36"
+    },
+    {
+      "sequence": 204,
+      "type": "completed",
+      "turnId": "worker-38"
+    },
+    {
+      "sequence": 205,
+      "type": "accepted",
+      "turnId": "leader-synthesizes",
+      "requestBytes": 68039
+    },
+    {
+      "sequence": 206,
+      "type": "chunk",
+      "turnId": "leader-synthesizes"
+    },
+    {
+      "sequence": 207,
+      "type": "completed",
+      "turnId": "leader-synthesizes"
+    },
+    {
+      "sequence": 208,
+      "type": "accepted",
+      "turnId": "parent-synthesizes",
+      "requestBytes": 8810
+    },
+    {
+      "sequence": 209,
+      "type": "chunk",
+      "turnId": "parent-synthesizes"
+    },
+    {
+      "sequence": 210,
+      "type": "completed",
+      "turnId": "parent-synthesizes"
+    }
+  ],
+  "cancelRestart": [],
+  "acp": [
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95295,
+      "type": "ready",
+      "role": "agent",
+      "mode": "cooperative"
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95295,
+      "type": "request",
+      "method": "initialize",
+      "id": 0
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95295,
+      "type": "request",
+      "method": "session/new",
+      "id": 1
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95295,
+      "type": "request",
+      "method": "session/prompt",
+      "id": 2
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95295,
+      "type": "turn-request",
+      "token": "packaged-acp-two-turn-1:2",
+      "turnIndex": 0,
+      "sessionId": "packaged-acp-two-turn-1"
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95295,
+      "type": "turn-complete",
+      "sessionId": "packaged-acp-two-turn-1",
+      "turn": 1,
+      "cancelled": false
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95295,
+      "type": "request",
+      "method": "session/close",
+      "id": 3
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95295,
+      "type": "exit",
+      "code": 0
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95315,
+      "type": "ready",
+      "role": "agent",
+      "mode": "cooperative"
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95315,
+      "type": "request",
+      "method": "initialize",
+      "id": 0
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95315,
+      "type": "request",
+      "method": "session/new",
+      "id": 1
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95315,
+      "type": "request",
+      "method": "session/prompt",
+      "id": 2
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95315,
+      "type": "turn-request",
+      "token": "packaged-acp-two-turn-1:2",
+      "turnIndex": 1,
+      "sessionId": "packaged-acp-two-turn-1"
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95315,
+      "type": "turn-complete",
+      "sessionId": "packaged-acp-two-turn-1",
+      "turn": 1,
+      "cancelled": false
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95315,
+      "type": "request",
+      "method": "session/close",
+      "id": 3
+    },
+    {
+      "nonce": "5a7bd375-cefa-45ae-a32c-1c9482305a2e",
+      "pid": 95315,
+      "type": "exit",
+      "code": 0
+    }
+  ],
+  "acpAcceptedSequence": [
+    {
+      "turnIndex": 0,
+      "pid": 95295,
+      "sessionId": "packaged-acp-two-turn-1"
+    },
+    {
+      "turnIndex": 1,
+      "pid": 95315,
+      "sessionId": "packaged-acp-two-turn-1"
+    }
+  ],
+  "acpOracleErrors": [],
+  "cleanupErrors": []
+}

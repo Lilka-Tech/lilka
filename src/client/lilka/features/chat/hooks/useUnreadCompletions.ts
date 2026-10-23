@@ -35,8 +35,8 @@ export function useUnreadCompletions(running: ReadonlySet<string>, activeId: str
   useEffect(() => {
     for (const id of previous.current) {
       if (running.has(id)) continue;
-      void trpcClient.conversationRouter.queryConversationById
-        .query({ id })
+      void trpcClient.messageRouter.queryConversationMessagesPage
+        .query({ conversationId: id, limit: 1 })
         .then((conversation) => {
           const latest = conversation.messages.at(-1);
           if (latest?.lifecycleStatus !== 'completed' || latest.role !== 'assistant') return;

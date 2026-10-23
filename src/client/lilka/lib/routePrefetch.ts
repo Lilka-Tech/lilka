@@ -73,22 +73,15 @@ export const routeChunkLoaders = {
 export type RouteChunkKey = keyof typeof routeChunkLoaders;
 
 // Track chunks already requested so repeated hover/idle triggers are cheap no-ops.
-const requested = new Set<RouteChunkKey>();
+const requested = new Map<RouteChunkKey, Promise<void>>();
 
-/** Prefetch a named chunk immediately (idempotent). Failures are swallowed: a
- * prefetch miss must never surface as an error — the real `lazy()` load will
- * retry and report through its own Suspense/error boundary. */
-export function prefetchRouteChunk(key: RouteChunkKey): void {
-  if (requested.has(key)) return;
-  requested.add(key);
-  try {
-    void routeChunkLoaders[key]().catch(() => {
-      // Allow a later attempt to retry if this one failed (e.g. offline blip).
-      requested.delete(key);
-    });
-  } catch {
-    requested.delete(key);
-  }
+/** Hover/focus callers share a request; background queues wait for its evaluation. */
+export function prefetchRouteChunk(key: RouteChunkKey): Promise<void> {
+  const existing = requested.get(key);
+  if (existing) return existing;
+  const pending = Promise.resolve().then(() => routeChunkLoaders[key]()).then(() => undefined).catch(() => { requested.delete(key); });
+  requested.set(key, pending);
+  return pending;
 }
 
 type IdleHandle = { cancel: () => void };
@@ -108,7 +101,13 @@ export function onIdle(callback: () => void, timeoutMs = 1500): IdleHandle {
 
 /** Prefetch several chunks during idle time (e.g. likely next destinations). */
 export function prefetchRouteChunksIdle(keys: RouteChunkKey[], timeoutMs = 1500): IdleHandle {
-  return onIdle(() => {
-    for (const key of keys) prefetchRouteChunk(key);
-  }, timeoutMs);
+  let cancelled = false;
+  let pending: IdleHandle | undefined;
+  let index = 0;
+  const next = () => {
+    if (cancelled || index >= keys.length) return;
+    pending = onIdle(() => { if (cancelled) return; void prefetchRouteChunk(keys[index++]).finally(next); }, timeoutMs);
+  };
+  next();
+  return { cancel: () => { cancelled = true; pending?.cancel(); } };
 }

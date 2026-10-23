@@ -1,0 +1,2651 @@
+{
+  "files": [
+    {
+      "path": "runs/23aaa27a-683d-4cd7-a1e5-7c276307bc81/packaged-report.json",
+      "bytes": 51975,
+      "sha256": "3f7f8879f30e3fe466118bf99c1530003fd7539e99b1175e4c8f09c03d37ecc8",
+      "original": "/private/tmp/lilka-quality-vvPzDI/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/23aaa27a-683d-4cd7-a1e5-7c276307bc81/process-ledger.json",
+      "bytes": 2648,
+      "sha256": "1adc883c9a33c19c8636b848a6925dfd50598420d6dd0f6e637fb2e779a9192c",
+      "original": "/private/tmp/lilka-quality-vvPzDI/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/23aaa27a-683d-4cd7-a1e5-7c276307bc81/team-paired-cancel.json",
+      "bytes": 22050,
+      "sha256": "439d972febe24b6fd008f761b52cbf197ffd7e515142e4184d7a82c7cc7dfc84",
+      "original": "/private/tmp/lilka-quality-vvPzDI/artifacts/team-paired-cancel.json"
+    },
+    {
+      "path": "runs/23aaa27a-683d-4cd7-a1e5-7c276307bc81/fixture-records.json",
+      "bytes": 7740,
+      "sha256": "1584b9fd3e1f8f1cce35c32828977de8cca7cca8612bf80b4ce37bbecbcd3481",
+      "original": "/private/tmp/lilka-quality-vvPzDI/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/5d9556ff-1c5f-4d70-ae19-2e79a064ac29/inline-child-restart.json",
+      "bytes": 16957,
+      "sha256": "bc8de42012289afe9d3446f9041f017a10096a498acdceb4cd22c954d3665aa6",
+      "original": "/private/tmp/lilka-quality-Eu6FS0/artifacts/inline-child-restart.json"
+    },
+    {
+      "path": "runs/5d9556ff-1c5f-4d70-ae19-2e79a064ac29/packaged-report.json",
+      "bytes": 64189,
+      "sha256": "78f5e78cdd8b72772eca5a494ecde3fe15d11c188c25caabaf82bd9fd62314b0",
+      "original": "/private/tmp/lilka-quality-Eu6FS0/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/5d9556ff-1c5f-4d70-ae19-2e79a064ac29/process-ledger.json",
+      "bytes": 5260,
+      "sha256": "830b6bb47dcf330bed0857fc873dbb1abb962f86294dc2a680194e7c3598363c",
+      "original": "/private/tmp/lilka-quality-Eu6FS0/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/5d9556ff-1c5f-4d70-ae19-2e79a064ac29/fixture-records.json",
+      "bytes": 6005,
+      "sha256": "39b110d1d0ddc675bac410f4f1063049c6af9bce18c67d9e7a16455f819848ce",
+      "original": "/private/tmp/lilka-quality-Eu6FS0/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/fdda46ed-f0ad-47df-8fc2-3e6a5c6bd210/native-session-download.json",
+      "bytes": 2002,
+      "sha256": "bbe4b3f28ea66f7bd115dec7ab9406bcd1933978809aa0b418cda33a48094b9c",
+      "original": "/private/tmp/lilka-quality-FA3H0U/artifacts/native-session-download.json"
+    },
+    {
+      "path": "runs/fdda46ed-f0ad-47df-8fc2-3e6a5c6bd210/packaged-report.json",
+      "bytes": 28407,
+      "sha256": "687fb1f1166ff299430d457fc4ba75a22a545ab1d3de443bb076c318bffd8a63",
+      "original": "/private/tmp/lilka-quality-FA3H0U/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/fdda46ed-f0ad-47df-8fc2-3e6a5c6bd210/process-ledger.json",
+      "bytes": 3519,
+      "sha256": "ef0729d61d7cdc57992432a14006caa2605cff1895dacb1a1fa265fdc9a86814",
+      "original": "/private/tmp/lilka-quality-FA3H0U/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/fdda46ed-f0ad-47df-8fc2-3e6a5c6bd210/fixture-records.json",
+      "bytes": 4569,
+      "sha256": "64a8cbf7a028e94131ccc4cfcb49820fe2a686fd0cc447b65c8dbcf23f687675",
+      "original": "/private/tmp/lilka-quality-FA3H0U/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/6b1c25cb-2160-46ce-b356-de29278f7a7e/storage-pressure.json",
+      "bytes": 7401,
+      "sha256": "4a62d27923a80e7270f266e31c8370ce1e2ab6b16c4c7406559ab1ead34f58e4",
+      "original": "/private/tmp/lilka-quality-rb5H73/artifacts/storage-pressure.json"
+    },
+    {
+      "path": "runs/6b1c25cb-2160-46ce-b356-de29278f7a7e/packaged-report.json",
+      "bytes": 34248,
+      "sha256": "b7503ec548925b0adefa99e7f0ab4bbfa7c0a39a986198727f0eb918f38f768b",
+      "original": "/private/tmp/lilka-quality-rb5H73/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/6b1c25cb-2160-46ce-b356-de29278f7a7e/process-ledger.json",
+      "bytes": 3520,
+      "sha256": "66d49b9675df9254f13af57bdb96f229db18cd79381c417cb3ac952dbe40801e",
+      "original": "/private/tmp/lilka-quality-rb5H73/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/6b1c25cb-2160-46ce-b356-de29278f7a7e/fixture-records.json",
+      "bytes": 31075,
+      "sha256": "e694190fc885732f79da3e476d9f3ac4d9b236b84c36023d32e52df59ceffb58",
+      "original": "/private/tmp/lilka-quality-rb5H73/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/92ef5256-3038-4a2c-ba86-7f7c693310d7/disk-pressure-receipt.json",
+      "bytes": 2383,
+      "sha256": "a3e1b95c2ac571eabb18272d989649f191aa6b9ec90e1c3b1ec0955b7432f8b3",
+      "original": "/private/tmp/lilka-quality-gxY8fM/artifacts/disk-pressure-receipt.json"
+    },
+    {
+      "path": "runs/92ef5256-3038-4a2c-ba86-7f7c693310d7/packaged-report.json",
+      "bytes": 34967,
+      "sha256": "a952e25232e40f047ce46ad5bfa96a26bc53522988e9d670c74e0493862b994d",
+      "original": "/private/tmp/lilka-quality-gxY8fM/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/92ef5256-3038-4a2c-ba86-7f7c693310d7/process-ledger.json",
+      "bytes": 2475,
+      "sha256": "ebac16aed87433ebf90a6c6a7bce561785158c006e862618006942a66a2c594b",
+      "original": "/private/tmp/lilka-quality-gxY8fM/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/92ef5256-3038-4a2c-ba86-7f7c693310d7/storage-physical-full.json",
+      "bytes": 6422,
+      "sha256": "c3e2198cfc350d90c162d167726df48def0fcde59ef3af5b32c45cc58c980fa2",
+      "original": "/private/tmp/lilka-quality-gxY8fM/artifacts/storage-physical-full.json"
+    },
+    {
+      "path": "runs/92ef5256-3038-4a2c-ba86-7f7c693310d7/fixture-records.json",
+      "bytes": 44279,
+      "sha256": "91cea30647cf4c5cc10b5c87c07ad80dfdb03511ea174809f24233f87559700a",
+      "original": "/private/tmp/lilka-quality-gxY8fM/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/92ef5256-3038-4a2c-ba86-7f7c693310d7/physical-storage-full-log.json",
+      "bytes": 1190,
+      "sha256": "350451c93784c38fb1b6a8c08735dc0b73e7a9bf464765d7af15bac2e4cd7e1f",
+      "original": "/private/tmp/lilka-quality-gxY8fM/artifacts/physical-storage-full-log.json"
+    },
+    {
+      "path": "runs/92ef5256-3038-4a2c-ba86-7f7c693310d7/physical-backend-log-tail.bin",
+      "bytes": 388046,
+      "sha256": "4c2acc2ff5de824158f765444c4f3c867439add891546d24efcaee86e630c77a",
+      "original": "/private/tmp/lilka-quality-gxY8fM/artifacts/physical-backend-log-tail.bin"
+    },
+    {
+      "path": "runs/92ef5256-3038-4a2c-ba86-7f7c693310d7/physical-backend-log-archive.json",
+      "bytes": 371,
+      "sha256": "941dcfec0354ae6022ee190b704231d853225e111046e3619e0c0d7ff0b3ff5a",
+      "original": "/private/tmp/lilka-quality-gxY8fM/artifacts/physical-backend-log-archive.json"
+    },
+    {
+      "path": "runs/d49e5bb0-b192-4bd8-aa0a-e2bd0f73cd28/replay-intralot.json",
+      "bytes": 1244,
+      "sha256": "26b351979cdef14982e373ff7946e4a1bfe489054f7065444cfe5909ee1b1d23",
+      "original": "/private/tmp/lilka-quality-nhskC6/artifacts/replay-intralot.json"
+    },
+    {
+      "path": "runs/d49e5bb0-b192-4bd8-aa0a-e2bd0f73cd28/packaged-report.json",
+      "bytes": 25164,
+      "sha256": "0aad725216ec0a396e4fed4dad28bbeb4b25d62efb6af994bcdfa8a2d588febf",
+      "original": "/private/tmp/lilka-quality-nhskC6/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/d49e5bb0-b192-4bd8-aa0a-e2bd0f73cd28/process-ledger.json",
+      "bytes": 2645,
+      "sha256": "2cdddf66ae7c0170a75051bc859fc0c1e8baa007b1472b6129bf88a7eb1f23aa",
+      "original": "/private/tmp/lilka-quality-nhskC6/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/d49e5bb0-b192-4bd8-aa0a-e2bd0f73cd28/fixture-records.json",
+      "bytes": 5286,
+      "sha256": "eda8bddfcdf187ca63fbee6672b55da756d3100d600a603ce2ee3e0522c178dc",
+      "original": "/private/tmp/lilka-quality-nhskC6/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/aa928e1d-7feb-42e0-84d8-b2be40396536/packaged-report.json",
+      "bytes": 306676,
+      "sha256": "29aa65c966f6bb16bae124f024c555b542c9a5c87bcff2ad46683d58e64e8c81",
+      "original": "/private/tmp/lilka-quality-82LJmw/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/aa928e1d-7feb-42e0-84d8-b2be40396536/process-ledger.json",
+      "bytes": 10508,
+      "sha256": "e0b42dc4bc98598f9c6e3b1f44062a2d5e1c144f8d3664ae325a950868f2f71d",
+      "original": "/private/tmp/lilka-quality-82LJmw/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/aa928e1d-7feb-42e0-84d8-b2be40396536/acp-lifecycle-progress.json",
+      "bytes": 7301,
+      "sha256": "3afd3e2b142c82d7624706440b9d9f939173a357700a550ca12ee55141bf10fc",
+      "original": "/private/tmp/lilka-quality-82LJmw/artifacts/acp-lifecycle-progress.json"
+    },
+    {
+      "path": "runs/aa928e1d-7feb-42e0-84d8-b2be40396536/fixture-records.json",
+      "bytes": 53569,
+      "sha256": "b97c984c28610219a43d00bfbcc3483e3c35a316cf5aa697de021c7c8300d398",
+      "original": "/private/tmp/lilka-quality-82LJmw/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/aa928e1d-7feb-42e0-84d8-b2be40396536/acp-capacity-direct8.json",
+      "bytes": 3918,
+      "sha256": "f1e1fbb53011fa217cbfdfa0137e6f6dce762e1480ff43220892c56cccbd601a",
+      "original": "/private/tmp/lilka-quality-82LJmw/artifacts/acp-capacity-direct8.json"
+    },
+    {
+      "path": "runs/aa928e1d-7feb-42e0-84d8-b2be40396536/acp-capacity-warm4.json",
+      "bytes": 2964,
+      "sha256": "b4d4ae06272acbad64793c55f9d4c095ae9c35dfb938cc37a757f7a998a7207e",
+      "original": "/private/tmp/lilka-quality-82LJmw/artifacts/acp-capacity-warm4.json"
+    },
+    {
+      "path": "runs/979e261e-6e44-43b1-afbe-86c760eba3a5/packaged-report.json",
+      "bytes": 179001,
+      "sha256": "ce2211da335f6da7c93105479fbf1b9eb11d251a25d61210c4664416f53a4d85",
+      "original": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/979e261e-6e44-43b1-afbe-86c760eba3a5/process-ledger.json",
+      "bytes": 6923,
+      "sha256": "ac8232598639faca78b3edd00d26838c62ee51d2208955acae2da529760d50cb",
+      "original": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/979e261e-6e44-43b1-afbe-86c760eba3a5/fixture-records.json",
+      "bytes": 22828,
+      "sha256": "e6df571caf1fb93db4ef4ff6e3dcdb3a819f65bbe277924daca0f987b5333ad9",
+      "original": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/979e261e-6e44-43b1-afbe-86c760eba3a5/acp-policy-progress.json",
+      "bytes": 1370,
+      "sha256": "6907896e61215240da38f023e3386350a93b91e04ff35422da985fb766c41e3e",
+      "original": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/acp-policy-progress.json"
+    },
+    {
+      "path": "runs/7dabc52a-8087-4917-94ee-1d12d0e98ee5/acp-native-pressure.json",
+      "bytes": 58814,
+      "sha256": "5739d8284970e21357c0452a6a0f1246bed6605c1704151756eee5afff99c00c",
+      "original": "/private/tmp/lilka-quality-IXrzzt/artifacts/acp-native-pressure.json"
+    },
+    {
+      "path": "runs/7dabc52a-8087-4917-94ee-1d12d0e98ee5/acp-native-pressure-progress.json",
+      "bytes": 2330,
+      "sha256": "b05f0c9eff5ef3f049982ac6d92e5f6c153bd2aafcd19f162d57588ea9a7061f",
+      "original": "/private/tmp/lilka-quality-IXrzzt/artifacts/acp-native-pressure-progress.json"
+    },
+    {
+      "path": "runs/7dabc52a-8087-4917-94ee-1d12d0e98ee5/packaged-report.json",
+      "bytes": 416562,
+      "sha256": "fcf7a2fa9eb4d5322170065c88210d46aa44a9e9c467f81668287650fee8d312",
+      "original": "/private/tmp/lilka-quality-IXrzzt/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/7dabc52a-8087-4917-94ee-1d12d0e98ee5/raw-orphan-pressure.json",
+      "bytes": 12257,
+      "sha256": "6b604435a1b507fd9bfb081098cd9270ddc6563ec3c6bdd3a090f04133b1405d",
+      "original": "/private/tmp/lilka-quality-IXrzzt/artifacts/raw-orphan-pressure.json"
+    },
+    {
+      "path": "runs/7dabc52a-8087-4917-94ee-1d12d0e98ee5/process-ledger.json",
+      "bytes": 9236,
+      "sha256": "5adfd98bad3653685332031c45bf113d86013e712d3d3853bdeb5ffce726ee60",
+      "original": "/private/tmp/lilka-quality-IXrzzt/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/7dabc52a-8087-4917-94ee-1d12d0e98ee5/fixture-records.json",
+      "bytes": 7569,
+      "sha256": "eca2e99e58562ff46b7031652ee2a30b5e2dca12c30bf15e503e9b1de96819b7",
+      "original": "/private/tmp/lilka-quality-IXrzzt/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/27e9eea2-acb8-46f1-9d00-d48154178e34/packaged-report.json",
+      "bytes": 39778,
+      "sha256": "4952878347fcbf0f32af9016487e16eb984cbd44216a7849363baeebff30eada",
+      "original": "/private/tmp/lilka-quality-2bL0bm/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/27e9eea2-acb8-46f1-9d00-d48154178e34/process-ledger.json",
+      "bytes": 4293,
+      "sha256": "d07a9410e20a486b1d7c6d47979910ab6cdd787426a427e5bee5bd2b0b4c38d1",
+      "original": "/private/tmp/lilka-quality-2bL0bm/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/27e9eea2-acb8-46f1-9d00-d48154178e34/fixture-records.json",
+      "bytes": 5036,
+      "sha256": "4486c62b9440d3b5b912cfcb93027865676b2fe9cb4706ce61db4a3575ece6d9",
+      "original": "/private/tmp/lilka-quality-2bL0bm/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/27e9eea2-acb8-46f1-9d00-d48154178e34/history-ui-100.json",
+      "bytes": 2763,
+      "sha256": "1bfc095e2a9d6c97e1d6a575c90caae41ff4e985579c34669577cfafe882fa53",
+      "original": "/private/tmp/lilka-quality-2bL0bm/artifacts/history-ui-100.json"
+    },
+    {
+      "path": "runs/627f2a34-851e-412b-9a41-016ed57b680c/history-ui-1000.json",
+      "bytes": 3302,
+      "sha256": "760f5d31623de7d36c455076035e62019dfd8a41b40f7524fc62b5c1ab64cf48",
+      "original": "/private/tmp/lilka-quality-2RFGYt/artifacts/history-ui-1000.json"
+    },
+    {
+      "path": "runs/627f2a34-851e-412b-9a41-016ed57b680c/packaged-report.json",
+      "bytes": 44239,
+      "sha256": "0fc0dec0f418d082b2766463a17b1950606c2066ccfab52b8f34bd8e8b99905f",
+      "original": "/private/tmp/lilka-quality-2RFGYt/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/627f2a34-851e-412b-9a41-016ed57b680c/process-ledger.json",
+      "bytes": 4124,
+      "sha256": "0705aff9e1c3e4bf785b434e96acbd00831e7d2758fd74b4328abd2795da876a",
+      "original": "/private/tmp/lilka-quality-2RFGYt/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/627f2a34-851e-412b-9a41-016ed57b680c/fixture-records.json",
+      "bytes": 5036,
+      "sha256": "f68434a8a4b6b903e55c8c036b6be3cece9e77c13587a2a1943f591b23f2f17b",
+      "original": "/private/tmp/lilka-quality-2RFGYt/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/04023364-1cb4-4d84-a497-3d17a0659a4d/packaged-report.json",
+      "bytes": 40515,
+      "sha256": "42400a5d74d4ebcd1427483c234f38e29ee763a3115907feb64b98f93659af20",
+      "original": "/private/tmp/lilka-quality-ofEThJ/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/04023364-1cb4-4d84-a497-3d17a0659a4d/process-ledger.json",
+      "bytes": 3958,
+      "sha256": "fb48cb7f5333465e49cef9e0da26bfff47c27edc4e0448673c96664cc9354dbb",
+      "original": "/private/tmp/lilka-quality-ofEThJ/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/04023364-1cb4-4d84-a497-3d17a0659a4d/fixture-records.json",
+      "bytes": 5036,
+      "sha256": "6344865ef1abbd2841506813947704f8d83077262e697c0056b35ab304c586f5",
+      "original": "/private/tmp/lilka-quality-ofEThJ/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/04023364-1cb4-4d84-a497-3d17a0659a4d/history-ui-10000.json",
+      "bytes": 3318,
+      "sha256": "e01ca1081a6e5b43dae81466a1d24a14a23000d7a194b16ca674a370f1777db3",
+      "original": "/private/tmp/lilka-quality-ofEThJ/artifacts/history-ui-10000.json"
+    },
+    {
+      "path": "runs/7e8c3050-cb98-4436-9880-fc0ab15ae42b/packaged-report.json",
+      "bytes": 35063,
+      "sha256": "c8c5faa719b2a5d2dacc0e6ba3ef55b19db9e3de3a048efee5aca739e4018bee",
+      "original": "/private/tmp/lilka-quality-XXearN/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/7e8c3050-cb98-4436-9880-fc0ab15ae42b/process-ledger.json",
+      "bytes": 4016,
+      "sha256": "c3dac3d71c01e49f22ce43e4f3d13af8ed09fa076a97f5049638aa6771f0889d",
+      "original": "/private/tmp/lilka-quality-XXearN/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/7e8c3050-cb98-4436-9880-fc0ab15ae42b/long-mixed-details.json",
+      "bytes": 2379,
+      "sha256": "75d4f5d8a9837771114c4f2e6c645806292c0081f9efb712f6683a4ea145c63c",
+      "original": "/private/tmp/lilka-quality-XXearN/artifacts/long-mixed-details.json"
+    },
+    {
+      "path": "runs/7e8c3050-cb98-4436-9880-fc0ab15ae42b/fixture-records.json",
+      "bytes": 15096,
+      "sha256": "cede031844014060752e27360ebfda000a406c4a403ee844cd804108ed4811aa",
+      "original": "/private/tmp/lilka-quality-XXearN/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/6871e103-db51-48e6-b6b6-c520cbfd0f0e/packaged-report.json",
+      "bytes": 31048,
+      "sha256": "a16c3e9a08622ec1ff5d72599b9c4f0f5c8a93be05242142fcccb8936c65ce71",
+      "original": "/private/tmp/lilka-quality-6wNYAd/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/6871e103-db51-48e6-b6b6-c520cbfd0f0e/process-ledger.json",
+      "bytes": 2818,
+      "sha256": "f2893d1b402fa1f904e0204a5d7230c1caf8c0ae82a844747b51e26d6ad0a8fe",
+      "original": "/private/tmp/lilka-quality-6wNYAd/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/6871e103-db51-48e6-b6b6-c520cbfd0f0e/fixture-records.json",
+      "bytes": 6503,
+      "sha256": "a2a3a4127860b8de49783ce026c9748f06c9e3884cf8d55cd2aff7130d22d73f",
+      "original": "/private/tmp/lilka-quality-6wNYAd/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/6871e103-db51-48e6-b6b6-c520cbfd0f0e/dual-task-observers.json",
+      "bytes": 4715,
+      "sha256": "7a851ab31cc62b3af2cefadf6eac210be411d26ae5860f04010f7ab30d5e625d",
+      "original": "/private/tmp/lilka-quality-6wNYAd/artifacts/dual-task-observers.json"
+    },
+    {
+      "path": "runs/b86db23b-3838-4e4a-baac-bcb2a3f68477/packaged-report.json",
+      "bytes": 30698,
+      "sha256": "9d28eff74b62aad73226b5d6e3b5466959a9a53b73bad62da0d7106aa9a3629b",
+      "original": "/private/tmp/lilka-quality-U2BXH8/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/b86db23b-3838-4e4a-baac-bcb2a3f68477/process-ledger.json",
+      "bytes": 3159,
+      "sha256": "0ea073c730516039486fdc048b5a3f593c176fbf28f21ebc4ef64251aa4048c5",
+      "original": "/private/tmp/lilka-quality-U2BXH8/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/b86db23b-3838-4e4a-baac-bcb2a3f68477/fixture-records.json",
+      "bytes": 7236,
+      "sha256": "5a333468d5c732f9d775bcd4b23bf1e9b8e83e48a11cc236dd9b2346d8aab2e2",
+      "original": "/private/tmp/lilka-quality-U2BXH8/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/b86db23b-3838-4e4a-baac-bcb2a3f68477/workflow-branches.json",
+      "bytes": 932,
+      "sha256": "d7db01c358bd31120af2c7cd22ae96353f7005164a5292d12cf5dd459781fa3d",
+      "original": "/private/tmp/lilka-quality-U2BXH8/artifacts/workflow-branches.json"
+    },
+    {
+      "path": "runs/781ed83b-e94d-4f45-a861-f4c3164a6619/delegation-grants.json",
+      "bytes": 2752,
+      "sha256": "78f7e90b5e1eacdc9a5dfd67dd06a7fac2792691701cae5ebd820a9c424da59a",
+      "original": "/private/tmp/lilka-quality-AvDQI7/artifacts/delegation-grants.json"
+    },
+    {
+      "path": "runs/781ed83b-e94d-4f45-a861-f4c3164a6619/packaged-report.json",
+      "bytes": 28844,
+      "sha256": "80fa101bea6206e411ac123cabc473b3240f2321b4605acc2479bfc16ab35a17",
+      "original": "/private/tmp/lilka-quality-AvDQI7/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/781ed83b-e94d-4f45-a861-f4c3164a6619/process-ledger.json",
+      "bytes": 4016,
+      "sha256": "22dff5699e33471fa5f60fff00d6533e02177e18abb4503ee578ff8f1e3359a0",
+      "original": "/private/tmp/lilka-quality-AvDQI7/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/781ed83b-e94d-4f45-a861-f4c3164a6619/fixture-records.json",
+      "bytes": 16204,
+      "sha256": "ad913c350dae890a15155ee05d16d21900cd1c698266675a57e7590f2feb74a2",
+      "original": "/private/tmp/lilka-quality-AvDQI7/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/85bc6ee0-3f4f-430f-8172-9187352ab83f/packaged-report.json",
+      "bytes": 58424,
+      "sha256": "6f98134187a94d8e0456591baee9675463ad1258ee542a348bd5224eb86e4fab",
+      "original": "/private/tmp/lilka-quality-R1cIiV/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/85bc6ee0-3f4f-430f-8172-9187352ab83f/process-ledger.json",
+      "bytes": 2991,
+      "sha256": "533abcb29577424d66eded65e398a5220c9cf4960dad0d7953ead1cf1b1c2770",
+      "original": "/private/tmp/lilka-quality-R1cIiV/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/85bc6ee0-3f4f-430f-8172-9187352ab83f/fixture-records.json",
+      "bytes": 4569,
+      "sha256": "ec6e0c2f94a3775a6fa8f29f393ae24fcbd7697cb05d6f2f3d3e76bf86ab7fdb",
+      "original": "/private/tmp/lilka-quality-R1cIiV/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/85bc6ee0-3f4f-430f-8172-9187352ab83f/watcher-ui.json",
+      "bytes": 1255,
+      "sha256": "35548f9cb2c8e992f7cf4f6d4ef7e341e316c83d972d96725df06c656eb5312f",
+      "original": "/private/tmp/lilka-quality-R1cIiV/artifacts/watcher-ui.json"
+    },
+    {
+      "path": "runs/5eb54e9d-b3dd-41d1-8ee6-a7a2e3ac3dbf/packaged-report.json",
+      "bytes": 27080,
+      "sha256": "6f3f2eed757f45e2e0e22c1a25ddbeb9922383b04b4c3191b95d2f2dbb355a00",
+      "original": "/private/tmp/lilka-quality-6FdCH7/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/5eb54e9d-b3dd-41d1-8ee6-a7a2e3ac3dbf/process-ledger.json",
+      "bytes": 3325,
+      "sha256": "ee8dd73671c38f801013591c68681bd770febb91a19c207a62df6e1d5168bebd",
+      "original": "/private/tmp/lilka-quality-6FdCH7/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/5eb54e9d-b3dd-41d1-8ee6-a7a2e3ac3dbf/team-boundaries.json",
+      "bytes": 3133,
+      "sha256": "8db7e053e01798b880b4290aaeff21bf19ec6c18fd865ad1fee4e46d074fe45b",
+      "original": "/private/tmp/lilka-quality-6FdCH7/artifacts/team-boundaries.json"
+    },
+    {
+      "path": "runs/5eb54e9d-b3dd-41d1-8ee6-a7a2e3ac3dbf/fixture-records.json",
+      "bytes": 7621,
+      "sha256": "3f66ac11a2b0b13173c10805a6e739108322f0ab39cc7e049ff2fc956928cdf2",
+      "original": "/private/tmp/lilka-quality-6FdCH7/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/7a911bc9-6b27-4510-93c5-7ad16a356def/catalog-scope.json",
+      "bytes": 882,
+      "sha256": "7e261cb44911c9f2d0e8ea9047e575c4dab2572fe49f3c5843e767112073cc73",
+      "original": "/private/tmp/lilka-quality-AKpJyc/artifacts/catalog-scope.json"
+    },
+    {
+      "path": "runs/7a911bc9-6b27-4510-93c5-7ad16a356def/packaged-report.json",
+      "bytes": 24703,
+      "sha256": "67aa5619ac415083638251da0a5291012ec11e6566ffcc18332a3943640728bc",
+      "original": "/private/tmp/lilka-quality-AKpJyc/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/7a911bc9-6b27-4510-93c5-7ad16a356def/process-ledger.json",
+      "bytes": 2306,
+      "sha256": "76c8eb9abf19afd121ddb84f8f026d1c0b6e9c7dfca1458034ce63d6ff2654f2",
+      "original": "/private/tmp/lilka-quality-AKpJyc/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/7a911bc9-6b27-4510-93c5-7ad16a356def/catalog-scope-setup.json",
+      "bytes": 856,
+      "sha256": "56ce7b3bee208411f6871f280d3e29fcf954d9ecbb3914ef7c51b77714b34551",
+      "original": "/private/tmp/lilka-quality-AKpJyc/artifacts/catalog-scope-setup.json"
+    },
+    {
+      "path": "runs/7a911bc9-6b27-4510-93c5-7ad16a356def/fixture-records.json",
+      "bytes": 4691,
+      "sha256": "5ff75bb2f795dcaa8b9eb9b0c5187acd4fcbe91d17b4c3fefa4fd2af322a7a6a",
+      "original": "/private/tmp/lilka-quality-AKpJyc/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/82a27d84-0bcd-487a-b708-d261200d068a/packaged-report.json",
+      "bytes": 31577,
+      "sha256": "49ac04132b65662bc602ad0882ce55a645ed7b8f543b52011188816e0a797c50",
+      "original": "/private/tmp/lilka-quality-NoTIdQ/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/82a27d84-0bcd-487a-b708-d261200d068a/process-ledger.json",
+      "bytes": 2639,
+      "sha256": "b8129f151fa841a33a18180de505a5d045d951c206aba6bd76fc5805bab2c2e8",
+      "original": "/private/tmp/lilka-quality-NoTIdQ/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/82a27d84-0bcd-487a-b708-d261200d068a/fixture-records.json",
+      "bytes": 26867,
+      "sha256": "1375c8ce8c211087ed7d40b74592c97ba32ac7ba762a467be51a9e571a3ff158",
+      "original": "/private/tmp/lilka-quality-NoTIdQ/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/82a27d84-0bcd-487a-b708-d261200d068a/markdown-fragmented.json",
+      "bytes": 5225,
+      "sha256": "3541899c2a97ddfd2f2444b3632b1dd96a42450a4f7a3ed585d3efcc230eb524",
+      "original": "/private/tmp/lilka-quality-NoTIdQ/artifacts/markdown-fragmented.json"
+    },
+    {
+      "path": "runs/904d8416-95d4-4ff0-a15c-94d289efd310/packaged-report.json",
+      "bytes": 106914,
+      "sha256": "9b9e7d7b28fe818cc70d86fb89b53f76263e324e39f83872f390794d417e74d5",
+      "original": "/private/tmp/lilka-quality-0ZTEZD/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/904d8416-95d4-4ff0-a15c-94d289efd310/process-ledger.json",
+      "bytes": 4118,
+      "sha256": "d1d2ab500da9eb51e75cd37987213dffbf7ea40613042466bf03f1002dfd6b02",
+      "original": "/private/tmp/lilka-quality-0ZTEZD/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/904d8416-95d4-4ff0-a15c-94d289efd310/fixture-records.json",
+      "bytes": 7854,
+      "sha256": "368e828def9bf36c56026954609b9aa53aeb38136f26d119b3c8b25480911261",
+      "original": "/private/tmp/lilka-quality-0ZTEZD/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/904d8416-95d4-4ff0-a15c-94d289efd310/dialogue-interruptions.json",
+      "bytes": 60109,
+      "sha256": "9072d3228e233cc34a4c8ddfa704730dc0a37e64d4842f89a1e755de0622dc71",
+      "original": "/private/tmp/lilka-quality-0ZTEZD/artifacts/dialogue-interruptions.json"
+    },
+    {
+      "path": "runs/808dbd4a-5097-4680-abaa-5f23d184f758/packaged-report.json",
+      "bytes": 31543,
+      "sha256": "3090ea88c9f5ade412f972e9c6a19683719aaeb2679ee69a19adda8d115ac6c0",
+      "original": "/private/tmp/lilka-quality-yqbRy2/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/808dbd4a-5097-4680-abaa-5f23d184f758/process-ledger.json",
+      "bytes": 2307,
+      "sha256": "3a5eeabf82bf1c4f7115ecaf5e2787bb13dc28169d5e751aceb064f05d41cec2",
+      "original": "/private/tmp/lilka-quality-yqbRy2/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/808dbd4a-5097-4680-abaa-5f23d184f758/fixture-records.json",
+      "bytes": 16960,
+      "sha256": "02930479d305fcd16779789229998162ac29618ace9b8cda0a747f33dea28f4c",
+      "original": "/private/tmp/lilka-quality-yqbRy2/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/808dbd4a-5097-4680-abaa-5f23d184f758/storage-quota.json",
+      "bytes": 3659,
+      "sha256": "77ffffb8aa0666017b6e2d101b4f4bc04fffcbd055c9fc35fed8ab624edea797",
+      "original": "/private/tmp/lilka-quality-yqbRy2/artifacts/storage-quota.json"
+    },
+    {
+      "path": "runs/9b0e9333-dbbc-4a01-9d3b-8f1e2a000108/packaged-report.json",
+      "bytes": 26356,
+      "sha256": "ee5f14542c285259487660a8e85f00e36ff373d360931e159a8e2251122e8034",
+      "original": "/private/tmp/lilka-quality-kHT7Lf/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/9b0e9333-dbbc-4a01-9d3b-8f1e2a000108/process-ledger.json",
+      "bytes": 2306,
+      "sha256": "fba0d760d2a02d028236da3f7aaef3857dbec9fc05936b1b4a5370b5a19d30ab",
+      "original": "/private/tmp/lilka-quality-kHT7Lf/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/9b0e9333-dbbc-4a01-9d3b-8f1e2a000108/fixture-records.json",
+      "bytes": 7026,
+      "sha256": "8c32c2a1b338b2941988f92a73c98dcecd3eb8c7fdf84dfc90beff568cec5dbf",
+      "original": "/private/tmp/lilka-quality-kHT7Lf/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/9b0e9333-dbbc-4a01-9d3b-8f1e2a000108/dialogue-team.json",
+      "bytes": 2312,
+      "sha256": "436c181c80d2550ca61695a91e10dc790391a072d1b50c2c718ca7657beb1b75",
+      "original": "/private/tmp/lilka-quality-kHT7Lf/artifacts/dialogue-team.json"
+    },
+    {
+      "path": "runs/ef8d4db1-b044-4033-914a-c43c8cfd2165/packaged-report.json",
+      "bytes": 28142,
+      "sha256": "e0d2483ae5001d8954bcf75484468430fac2bdc2e88a71c4358a09f1369b29d8",
+      "original": "/private/tmp/lilka-quality-cmr6Mt/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/ef8d4db1-b044-4033-914a-c43c8cfd2165/process-ledger.json",
+      "bytes": 2819,
+      "sha256": "d00f77cbe4e6ef0133b6096439f646a3af9f664403ec7dfbf47bf2dce6bbd53f",
+      "original": "/private/tmp/lilka-quality-cmr6Mt/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/ef8d4db1-b044-4033-914a-c43c8cfd2165/fixture-records.json",
+      "bytes": 6045,
+      "sha256": "cc2baa3fe2ce5adf4e72ed09ea66e66141dc115c4d340ff02ea5826a50530bd9",
+      "original": "/private/tmp/lilka-quality-cmr6Mt/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/c6ac8d5d-7a2e-4f42-9a92-6005f5bc7e59/packaged-report.json",
+      "bytes": 26792,
+      "sha256": "5bf3e1ecf3e850bf059a45864076222750e82f9597eb2362ee8a3478ae4d1dde",
+      "original": "/private/tmp/lilka-quality-xlvTUa/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/c6ac8d5d-7a2e-4f42-9a92-6005f5bc7e59/process-ledger.json",
+      "bytes": 2650,
+      "sha256": "ee5c9a5d83edafd79ec5d1bc6178016dad75e63a60eff6101049207a25eb108a",
+      "original": "/private/tmp/lilka-quality-xlvTUa/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/c6ac8d5d-7a2e-4f42-9a92-6005f5bc7e59/fixture-records.json",
+      "bytes": 6437,
+      "sha256": "79159bae633dff770aa2ef67bdaeb5b0af084b86e0cef2fada3f25ba99dcbaea",
+      "original": "/private/tmp/lilka-quality-xlvTUa/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/3c5abcbf-69ff-48a2-b13f-467b1be3e1e0/packaged-report.json",
+      "bytes": 26480,
+      "sha256": "d65bbb5f485917df670c1c10f863f9f4155f0d80e0d41aae17f4bb0fdc7c08f3",
+      "original": "/private/tmp/lilka-quality-DyrWDb/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/3c5abcbf-69ff-48a2-b13f-467b1be3e1e0/process-ledger.json",
+      "bytes": 2988,
+      "sha256": "b795b1c431bfa321b198e6fbaf9b7b8bdddf22aa49e83250bcb133496cbbaa5c",
+      "original": "/private/tmp/lilka-quality-DyrWDb/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/3c5abcbf-69ff-48a2-b13f-467b1be3e1e0/fixture-records.json",
+      "bytes": 7702,
+      "sha256": "117d1b4515af33836d665f9a067161fc136e4d9d9978587014ffe82be2ef608d",
+      "original": "/private/tmp/lilka-quality-DyrWDb/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/0fb029cc-69fc-4e0d-a2f5-48cdebd7b433/packaged-report.json",
+      "bytes": 129407,
+      "sha256": "774f657ec9edd4ca57219f2d46659339c3fd270a7d4d8e0fbac24c9acfe1dcc5",
+      "original": "/private/tmp/lilka-quality-wMfmI4/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/0fb029cc-69fc-4e0d-a2f5-48cdebd7b433/process-ledger.json",
+      "bytes": 12016,
+      "sha256": "20a54cd0ad6b397b6a10cdbe42822262b13c932015fb94723b765ddbc022798c",
+      "original": "/private/tmp/lilka-quality-wMfmI4/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/0fb029cc-69fc-4e0d-a2f5-48cdebd7b433/fixture-records.json",
+      "bytes": 12190,
+      "sha256": "9f8c7cdae1a735b8750b25a41c07a9caaabb1b5e27f58dfa47224664a5d000fb",
+      "original": "/private/tmp/lilka-quality-wMfmI4/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/0fb029cc-69fc-4e0d-a2f5-48cdebd7b433/crash-matrix.json",
+      "bytes": 26635,
+      "sha256": "0497463da494660a2310e7bc375710ee12b5490fa8281b0a266bee10583d8730",
+      "original": "/private/tmp/lilka-quality-wMfmI4/artifacts/crash-matrix.json"
+    },
+    {
+      "path": "runs/75234a07-3f9a-4b5a-94b6-2d1baa9ee07d/packaged-report.json",
+      "bytes": 23834,
+      "sha256": "c4c2215a10c11f13dbdda080710bb664eab007eb73bdeccb09e1b11694b47ce1",
+      "original": "/private/tmp/lilka-quality-8ilS1s/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/75234a07-3f9a-4b5a-94b6-2d1baa9ee07d/process-ledger.json",
+      "bytes": 2977,
+      "sha256": "a2e9983a2bb85995889bf7702ec70242cf8ea755f7bc1c39668c782c3aff3b95",
+      "original": "/private/tmp/lilka-quality-8ilS1s/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/75234a07-3f9a-4b5a-94b6-2d1baa9ee07d/fixture-records.json",
+      "bytes": 6245,
+      "sha256": "6019405c0d25091caae068ad5d3f6428ae55c33064b1d3583f56d990fe6962b3",
+      "original": "/private/tmp/lilka-quality-8ilS1s/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/7d95491b-c9b1-4eb0-9826-9250ad41e1b1/packaged-report.json",
+      "bytes": 26135,
+      "sha256": "c82be1c25e7aa1a1f51b88e1bdb60e90e18c3f57d01e7801ba661b5d24b38393",
+      "original": "/private/tmp/lilka-quality-FNOz5x/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/7d95491b-c9b1-4eb0-9826-9250ad41e1b1/process-ledger.json",
+      "bytes": 3159,
+      "sha256": "92db0a5eb14d8e13d7eaa142af79c9faedcd7c7cb7e74e685423bb5aa20a630f",
+      "original": "/private/tmp/lilka-quality-FNOz5x/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/7d95491b-c9b1-4eb0-9826-9250ad41e1b1/fixture-records.json",
+      "bytes": 7773,
+      "sha256": "7afb601b7f0d602455cc42ee32fd2f20e25285691900f2920f3d1a5c8ed628eb",
+      "original": "/private/tmp/lilka-quality-FNOz5x/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/ffac89c8-3044-4644-83d7-7be6685e626c/packaged-report.json",
+      "bytes": 31427,
+      "sha256": "f7f477b92bd8bf025227a9b2e8c75fac191e6a3d08edbb61741fc5efae93f03d",
+      "original": "/private/tmp/lilka-quality-Qjlovk/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/ffac89c8-3044-4644-83d7-7be6685e626c/process-ledger.json",
+      "bytes": 2989,
+      "sha256": "33200ea6f03aede6311a2f5f879d81cf814368edc8977d454b26a4d3808b579e",
+      "original": "/private/tmp/lilka-quality-Qjlovk/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/ffac89c8-3044-4644-83d7-7be6685e626c/fixture-records.json",
+      "bytes": 13916,
+      "sha256": "90bddcb2e808cd00668ad899efa8aa4463d3dbaedb5ea0eb9e992806d9554134",
+      "original": "/private/tmp/lilka-quality-Qjlovk/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/fb2bc961-287c-4ae4-81a0-797b9c61bc4a/packaged-report.json",
+      "bytes": 40805,
+      "sha256": "bcdb29f81fc0f330df70adb529fcc2eb282e8b6451c0ba85c6329fc262112dee",
+      "original": "/private/tmp/lilka-quality-zuyJRe/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/fb2bc961-287c-4ae4-81a0-797b9c61bc4a/process-ledger.json",
+      "bytes": 2817,
+      "sha256": "c32f8c338e8012da04f3eafab7f3b89cef8bdfe8028fcc9c8692f2543da6dd48",
+      "original": "/private/tmp/lilka-quality-zuyJRe/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/fb2bc961-287c-4ae4-81a0-797b9c61bc4a/fixture-records.json",
+      "bytes": 26363,
+      "sha256": "20dd7f4952564de451e6b9c652ef27ac4eb7792b30a3db3b2a51ca9b01bdee0c",
+      "original": "/private/tmp/lilka-quality-zuyJRe/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/c7dae9bb-1a91-4721-808e-fecae2c523d1/packaged-report.json",
+      "bytes": 61581,
+      "sha256": "e9bad62984eadf443c442ab32d302bd103da99196bf369edf820713b417da29c",
+      "original": "/private/tmp/lilka-quality-hunycf/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/c7dae9bb-1a91-4721-808e-fecae2c523d1/process-ledger.json",
+      "bytes": 2649,
+      "sha256": "0f2895cd36054d64937b39e3fbed1a46787d43ddff9fa44923e048de24da366a",
+      "original": "/private/tmp/lilka-quality-hunycf/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/c7dae9bb-1a91-4721-808e-fecae2c523d1/fixture-records.json",
+      "bytes": 51837,
+      "sha256": "d34e339049d6ff572d5196f97f3f77fceae53f0be7386e2047dfc41a55d70715",
+      "original": "/private/tmp/lilka-quality-hunycf/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/108d20cc-9978-43c8-9804-c82fa9c23a69/packaged-report.json",
+      "bytes": 30927,
+      "sha256": "395c42dd72b36c917fd63a1f780be21b948fb26dbb1c8edb1914a0dd144d6df9",
+      "original": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/108d20cc-9978-43c8-9804-c82fa9c23a69/process-ledger.json",
+      "bytes": 2644,
+      "sha256": "46932b89f133e7872426715f2c7e321c39da3fd89668707ec2dc22a22291ddd5",
+      "original": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/108d20cc-9978-43c8-9804-c82fa9c23a69/fixture-records.json",
+      "bytes": 5131,
+      "sha256": "23840d7dd8966e0f6d24644b62a6da848e93374e2f28eaffd6ea3b9c98429aae",
+      "original": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/3d8791b6-847e-4292-bfa5-830dbf69e3be/startup-observation-warm.json",
+      "bytes": 6929,
+      "sha256": "01200b2e0b4ec845268dbdb3f56d078d43ab4976e5beb34c8ca41347056337bd",
+      "original": "/private/tmp/lilka-quality-qA9EuE/artifacts/startup-observation-warm.json"
+    },
+    {
+      "path": "runs/3d8791b6-847e-4292-bfa5-830dbf69e3be/startup-seed-diagnostics.json",
+      "bytes": 13819,
+      "sha256": "e2e884258bd616f4d5f96e423aed1644b8dde287d4ec59b9e803c4b4ff240651",
+      "original": "/private/tmp/lilka-quality-qA9EuE/artifacts/startup-seed-diagnostics.json"
+    },
+    {
+      "path": "runs/3d8791b6-847e-4292-bfa5-830dbf69e3be/packaged-report.json",
+      "bytes": 159279,
+      "sha256": "295baeb209b52e7e81ed638c929368d19d4872ba8d99b63c72ee4950858110e6",
+      "original": "/private/tmp/lilka-quality-qA9EuE/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/3d8791b6-847e-4292-bfa5-830dbf69e3be/process-ledger.json",
+      "bytes": 14639,
+      "sha256": "2e9efab3f4c31a0139344d241ab4f901436815f1ba4a7b124a6ffbbb7328094a",
+      "original": "/private/tmp/lilka-quality-qA9EuE/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/3d8791b6-847e-4292-bfa5-830dbf69e3be/fixture-records.json",
+      "bytes": 5387,
+      "sha256": "13aaa41b55b568935af11b6df0b181d837b252fd015ad48e9cd497c51b0c95ed",
+      "original": "/private/tmp/lilka-quality-qA9EuE/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/a56fea45-7d0e-4b34-8ed9-24cf51f7f171/startup-observation-warm.json",
+      "bytes": 6955,
+      "sha256": "59adcbe073067a4ed35f08b2f53f4c59c1b71b9e6946b0e7829a792fb51bdf3e",
+      "original": "/private/tmp/lilka-quality-HnafL3/artifacts/startup-observation-warm.json"
+    },
+    {
+      "path": "runs/a56fea45-7d0e-4b34-8ed9-24cf51f7f171/startup-seed-diagnostics.json",
+      "bytes": 17337,
+      "sha256": "5a8e6fffa4feb5ced39c05e385fa5f1b649a4c7cb9cd43b1be3df413c389f5e0",
+      "original": "/private/tmp/lilka-quality-HnafL3/artifacts/startup-seed-diagnostics.json"
+    },
+    {
+      "path": "runs/a56fea45-7d0e-4b34-8ed9-24cf51f7f171/packaged-report.json",
+      "bytes": 233705,
+      "sha256": "133edf651dcb94988872f230c865b6ecd16f9e793981c2e448387a9d63bf0f29",
+      "original": "/private/tmp/lilka-quality-HnafL3/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/a56fea45-7d0e-4b34-8ed9-24cf51f7f171/process-ledger.json",
+      "bytes": 14478,
+      "sha256": "f7c798c89ba74460f9dd5782824404abc8e10b0c4328d00f8134a9ee6193ce8b",
+      "original": "/private/tmp/lilka-quality-HnafL3/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/a56fea45-7d0e-4b34-8ed9-24cf51f7f171/fixture-records.json",
+      "bytes": 6095,
+      "sha256": "8841412ea969770ccb40ab7fdf48d32e8a9a34190e2ab7368d15be0c1a05b984",
+      "original": "/private/tmp/lilka-quality-HnafL3/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/f4428f5c-e20c-4773-b75d-96749f6a8b95/startup-observation-warm.json",
+      "bytes": 6955,
+      "sha256": "28d4afbe8f656935f8af5a82a26377b40cd90a0daef431a401f2b604033165fd",
+      "original": "/private/tmp/lilka-quality-jRmGlV/artifacts/startup-observation-warm.json"
+    },
+    {
+      "path": "runs/f4428f5c-e20c-4773-b75d-96749f6a8b95/startup-seed-diagnostics.json",
+      "bytes": 17332,
+      "sha256": "60d82d93cebcad356b311fec22a99dabb2a6349a838717cc659630a46e846d9e",
+      "original": "/private/tmp/lilka-quality-jRmGlV/artifacts/startup-seed-diagnostics.json"
+    },
+    {
+      "path": "runs/f4428f5c-e20c-4773-b75d-96749f6a8b95/packaged-report.json",
+      "bytes": 318658,
+      "sha256": "db7e4b0720c10c9b144ec56651c3bbfb8dd9a4e055f2d6933172c1b5c2d0cc60",
+      "original": "/private/tmp/lilka-quality-jRmGlV/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/f4428f5c-e20c-4773-b75d-96749f6a8b95/process-ledger.json",
+      "bytes": 14645,
+      "sha256": "d8c8dd1c0b99e0c5b35c014ba91f6085f89691d5de1f8ca4af72190b3c041175",
+      "original": "/private/tmp/lilka-quality-jRmGlV/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/f4428f5c-e20c-4773-b75d-96749f6a8b95/fixture-records.json",
+      "bytes": 6095,
+      "sha256": "080e55d51644f443092d48cbf95216e03b0de80731f9d7bd8d84c572c739fc63",
+      "original": "/private/tmp/lilka-quality-jRmGlV/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/11e80ba2-fcfe-414b-b0b3-5e462c2a9cf8/packaged-report.json",
+      "bytes": 73452,
+      "sha256": "bee411776d99744d1de30ef4d22e17fc1ced69271dededa09a68586c056392bd",
+      "original": "/private/tmp/lilka-quality-5VSz5g/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/11e80ba2-fcfe-414b-b0b3-5e462c2a9cf8/process-ledger.json",
+      "bytes": 8412,
+      "sha256": "5efb9076f06f09f2441cb20d87a110a943b7eea16add175ae08f4c2c0b6289a3",
+      "original": "/private/tmp/lilka-quality-5VSz5g/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/11e80ba2-fcfe-414b-b0b3-5e462c2a9cf8/fixture-records.json",
+      "bytes": 9215,
+      "sha256": "b610d5eb164e7eeeb0941ce49b04cf52e29a2f5c073c2eb7d73707c2ccdbd3bd",
+      "original": "/private/tmp/lilka-quality-5VSz5g/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/11e80ba2-fcfe-414b-b0b3-5e462c2a9cf8/editor-after-undo.json",
+      "bytes": 1728,
+      "sha256": "c3e5216cfc114f3cbf95a7ba26500397a17ed94bd3e352b3b1d707f32579b55d",
+      "original": "/private/tmp/lilka-quality-5VSz5g/artifacts/editor-after-undo.json"
+    },
+    {
+      "path": "runs/11e80ba2-fcfe-414b-b0b3-5e462c2a9cf8/guest-lifecycle-fixture.json",
+      "bytes": 8001,
+      "sha256": "8686d4df84f2460682c8317dced00a914bd6ab43c763b89530a08323fe0a7d22",
+      "original": "/private/tmp/lilka-quality-5VSz5g/artifacts/guest-lifecycle-fixture.json"
+    },
+    {
+      "path": "runs/cb0b9427-8c51-4ef6-83ab-874a4fa8d9b2/packaged-report.json",
+      "bytes": 45351,
+      "sha256": "5f1f1426946a434e03096a20bc84c3c2f529cf04267269f56b37cb3d19217902",
+      "original": "/private/tmp/lilka-quality-2nzfjc/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/cb0b9427-8c51-4ef6-83ab-874a4fa8d9b2/process-ledger.json",
+      "bytes": 4118,
+      "sha256": "aa049b7a4b7279689f2bca9aa100a70d3a50433883ac9e90eb589b5d27f99ed6",
+      "original": "/private/tmp/lilka-quality-2nzfjc/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/cb0b9427-8c51-4ef6-83ab-874a4fa8d9b2/fixture-records.json",
+      "bytes": 5246,
+      "sha256": "98a9e23865013b66c4039028602d9d28e06b353ef22f0310d6f1f3a9bdec4811",
+      "original": "/private/tmp/lilka-quality-2nzfjc/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/52ff7c38-8c3c-4def-8616-e5a7d2bf55fc/source-backup.sqlite-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/source-backup.sqlite-wal"
+    },
+    {
+      "path": "runs/52ff7c38-8c3c-4def-8616-e5a7d2bf55fc/source-backup.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/source-backup.sqlite-shm"
+    },
+    {
+      "path": "runs/52ff7c38-8c3c-4def-8616-e5a7d2bf55fc/packaged-report.json",
+      "bytes": 16073,
+      "sha256": "955671bdd8b032895907c4da94f6ebc5f14322aaf579c91755d0aac373b9b65c",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/52ff7c38-8c3c-4def-8616-e5a7d2bf55fc/process-ledger.json",
+      "bytes": 1955,
+      "sha256": "7a2af1c635d5a843a774787c83e79fd559df3eb8d458691f6cff05cfc361d03e",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/52ff7c38-8c3c-4def-8616-e5a7d2bf55fc/source-backup.sqlite",
+      "bytes": 2789376,
+      "sha256": "e0fbe0a0886401704a5755f4a67a66aa2920406a2a224412086a5b980278859f",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/source-backup.sqlite"
+    },
+    {
+      "path": "runs/52ff7c38-8c3c-4def-8616-e5a7d2bf55fc/backup-verified.sqlite",
+      "bytes": 2789376,
+      "sha256": "e0fbe0a0886401704a5755f4a67a66aa2920406a2a224412086a5b980278859f",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/backup-verified.sqlite"
+    },
+    {
+      "path": "runs/52ff7c38-8c3c-4def-8616-e5a7d2bf55fc/backup-verified.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/backup-verified.sqlite-shm"
+    },
+    {
+      "path": "runs/52ff7c38-8c3c-4def-8616-e5a7d2bf55fc/canonical-after-stop.json",
+      "bytes": 282026,
+      "sha256": "87faf7ab2bd198b1f53d599deb058e199d8801a7893b4889aeb92c234e2c2f05",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/canonical-after-stop.json"
+    },
+    {
+      "path": "runs/52ff7c38-8c3c-4def-8616-e5a7d2bf55fc/backup-verified.sqlite-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/backup-verified.sqlite-wal"
+    },
+    {
+      "path": "runs/599cc1f3-c05c-4d04-b73b-3041896a0335/packaged-report.json",
+      "bytes": 51122,
+      "sha256": "ca9445a0875fd8ec57780df33d651f2ff200936cd742641d73efc27a722ccacb",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/599cc1f3-c05c-4d04-b73b-3041896a0335/process-ledger.json",
+      "bytes": 4746,
+      "sha256": "d9fb2fdcad493e03eff267296fba96f5a9f7d7106f16ba81921c1e139bdf5af1",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/599cc1f3-c05c-4d04-b73b-3041896a0335/relocation-actual-after-boot.json",
+      "bytes": 282059,
+      "sha256": "216c8ed084a799e6248e1dbb7204e78ecbed868d12031c0a60a38eb09105d725",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/relocation-actual-after-boot.json"
+    },
+    {
+      "path": "runs/599cc1f3-c05c-4d04-b73b-3041896a0335/relocation-source-before-transform.json",
+      "bytes": 282026,
+      "sha256": "87faf7ab2bd198b1f53d599deb058e199d8801a7893b4889aeb92c234e2c2f05",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/relocation-source-before-transform.json"
+    },
+    {
+      "path": "runs/599cc1f3-c05c-4d04-b73b-3041896a0335/relocation-expected-before-boot.json",
+      "bytes": 282059,
+      "sha256": "216c8ed084a799e6248e1dbb7204e78ecbed868d12031c0a60a38eb09105d725",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/relocation-expected-before-boot.json"
+    },
+    {
+      "path": "runs/599cc1f3-c05c-4d04-b73b-3041896a0335/canonical-after-stop.json",
+      "bytes": 282059,
+      "sha256": "216c8ed084a799e6248e1dbb7204e78ecbed868d12031c0a60a38eb09105d725",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/canonical-after-stop.json"
+    },
+    {
+      "path": "runs/82cce72e-0fba-44a8-9756-f95f00ed20c0/packaged-report.json",
+      "bytes": 41818,
+      "sha256": "1b6a98a66168e7a03686c179f34fc41faa9af29fdc58281cef5ef62c6a3bf2c8",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/82cce72e-0fba-44a8-9756-f95f00ed20c0/process-ledger.json",
+      "bytes": 4402,
+      "sha256": "343df09985774ff979a2bce8252e4f1a8f701cf675c6a95a3d2d10fb57083d3b",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/82cce72e-0fba-44a8-9756-f95f00ed20c0/canonical-after-stop.json",
+      "bytes": 572087,
+      "sha256": "ef0bcc02cc801122aa14204ef5a5b296aa4c22d389ce6d986a816faf33ef6973",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/canonical-after-stop.json"
+    },
+    {
+      "path": "runs/de12e59a-9dfd-454f-bcf2-dc54db4b9219/packaged-report.json",
+      "bytes": 54602,
+      "sha256": "6612278f11f90c1c30a9e24ff7c058296842d24a2631a5c17a2da6673c730828",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/de12e59a-9dfd-454f-bcf2-dc54db4b9219/process-ledger.json",
+      "bytes": 5970,
+      "sha256": "c39b6aad007747f1cadc4d8af6258f7bc2ffa8ff59c608a3eef1e42a6b58de1d",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/de12e59a-9dfd-454f-bcf2-dc54db4b9219/bootstrap-postkill-before-restart-settlement.json",
+      "bytes": 1144,
+      "sha256": "7810a7bccb353044f25f24a8fe4703ebf2d0d29d8374ce243fb4a2ccc5095bf9",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/bootstrap-postkill-before-restart-settlement.json"
+    },
+    {
+      "path": "runs/de12e59a-9dfd-454f-bcf2-dc54db4b9219/bootstrap-paused-stage.json",
+      "bytes": 518,
+      "sha256": "6be8e01be01d1f8711f03f824d3c4cec637aa0826e559bb3fa9b5b181017a8e7",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/bootstrap-paused-stage.json"
+    },
+    {
+      "path": "runs/de12e59a-9dfd-454f-bcf2-dc54db4b9219/canonical-after-stop.json",
+      "bytes": 1677860,
+      "sha256": "083cbf0e85516893178f56e013ca0822adcd412ad4d24e296d38bbace3335060",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/canonical-after-stop.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-34.json",
+      "bytes": 4104,
+      "sha256": "3ef51538bd159d0dd05b27bdbcaa1775ec5d9b0876bdceee115b2df552f8206b",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-34.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-22.json",
+      "bytes": 4052,
+      "sha256": "1f29a0d6c5c0bcd1275e1668d3cf1365f2d8093f6eeb2b6741847240a35ee8ba",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-22.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-6.json",
+      "bytes": 4091,
+      "sha256": "a732e59a3dcecd409e5752f211ad3866312e28e407b6b0769cfde44ef7a26b17",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-6.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-59.json",
+      "bytes": 4104,
+      "sha256": "b731a50a62a4d5e542baddbe6c13012ac09e4c71a4da4ad7207974cedc3c6d0a",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-59.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-18.json",
+      "bytes": 4104,
+      "sha256": "b18c78efff64cf223e9dead8e84a63c9653d70a732499510ee3f1be88aae8eee",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-18.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-38.json",
+      "bytes": 4104,
+      "sha256": "32911611caedef6b6b9a2df123f2c8265816269f5508875cb314e296d7028810",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-38.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-55.json",
+      "bytes": 4104,
+      "sha256": "c68804e0846c4adac4a9c10579ae76fc008f94f5c45b8f81cb7dc4c768ca3fdc",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-55.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-43.json",
+      "bytes": 4104,
+      "sha256": "0ae529502f08cfee622ba01a06c66eb607e19aa6bd3631f60f1f6eac59c7a9ef",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-43.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-14.json",
+      "bytes": 4104,
+      "sha256": "39f8b03c648c42d1ea62b9e95e308c5969b695f0d24ad93b58eb1ea67db8d8d3",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-14.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-15.json",
+      "bytes": 4104,
+      "sha256": "39b49f7ad13c5707c87623ebf7bd08b0f6473b44e95459eeb24c234ef41475c7",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-15.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-42.json",
+      "bytes": 4104,
+      "sha256": "d4d576f3b420a336bd8ce30dd8b911348877b2e7e8bb62eb83c9622a67a0c1ba",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-42.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-54.json",
+      "bytes": 4104,
+      "sha256": "3946099090bdfffe2dcfd57332fa44f6ed313e692d90a6a4ff1fb8aa3fe1637e",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-54.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-39.json",
+      "bytes": 4104,
+      "sha256": "cf34d36577f59a6a571c9167a3ee2fbe479f6fdcfe984052a3a82502d255f3c4",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-39.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-19.json",
+      "bytes": 4104,
+      "sha256": "0ed5c98bca54167ed81b00d3c4b85cd5135d454456c5d98149faf0adea612d88",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-19.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-7.json",
+      "bytes": 4091,
+      "sha256": "e7c7bad6cd41fc6098274b8fbe56dbf16c2ec8857b162bc35822ee7ece914974",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-7.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-58.json",
+      "bytes": 4104,
+      "sha256": "be8470671c15d3e52eb6e872b995a9bba35a01e8db7dd99fb799e24e59ac5ad9",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-58.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-23.json",
+      "bytes": 4078,
+      "sha256": "47eee179216c2c5086b4238fd3e97056ee3f6b92a967e240237efd0caf3cc1ea",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-23.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-35.json",
+      "bytes": 4104,
+      "sha256": "2b5f4e2f876318d9a9e9b83924127fc1ad0fbbdf6b33bf1d01fe132d0b87aef0",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-35.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-28.json",
+      "bytes": 4078,
+      "sha256": "a373f97302428c3d1426819be0e80a4b352c038e4e5a81f3af1e3f6cd7fa645b",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-28.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-53.json",
+      "bytes": 4104,
+      "sha256": "ac9d9fe975a63261fcedb0ad76ac927ce3d22869db1d13ea927de3c249591a35",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-53.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/packaged-report.json",
+      "bytes": 3985064,
+      "sha256": "da4dc0c786ca194cf99b61497aef83410322f4c5adb6a56a3122d1d5410f0b70",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-45.json",
+      "bytes": 4104,
+      "sha256": "01ccbfd6a71f02fe9bd3849be14d52af5b7bcf7b5c684e28732927ecb26a3010",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-45.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-12.json",
+      "bytes": 4104,
+      "sha256": "59dab0f8529e5411cda011041de7a3ee461b6e3e734989bf636d2cba923a23a1",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-12.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/process-ledger.json",
+      "bytes": 223280,
+      "sha256": "04ff6d600df742c84814308332059d1fa840b198d8a562b2a0d4f226f2f9e2b5",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-32.json",
+      "bytes": 4104,
+      "sha256": "832e4937d365023ba835dd08b4cb8d74ff5d83ae26e00da62a093eb155bf7f3e",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-32.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-24.json",
+      "bytes": 4078,
+      "sha256": "7ef4b6472099dec1d9162f6dd6e79b15c8ef99da8a1076a8cbb44d1838f8b22a",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-24.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-fixture-events.json",
+      "bytes": 31518,
+      "sha256": "1de86a56c7a88dfea570ab91d0f9215026aafaa03d6f69bd9e98da67e9afe4b9",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-fixture-events.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-49.json",
+      "bytes": 4104,
+      "sha256": "92ed23a42a0b473cb0458991cc53e8617a8dec650e7c7f7de86547566ec94b34",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-49.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-48.json",
+      "bytes": 4104,
+      "sha256": "55f968fd8e74b7a7bcb135cdec4719865e0586272603749cfc01945364c363d6",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-48.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-1.json",
+      "bytes": 4091,
+      "sha256": "518746c2635d0dd1198265756b26106e26b72b35a7b32ec3e7764a3caa752ada",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-1.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-25.json",
+      "bytes": 4078,
+      "sha256": "590d0ea9d325d594069253b98159d929655af4a9cfb8528a8fe0d28cc6b419ce",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-25.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-33.json",
+      "bytes": 4104,
+      "sha256": "b66faa6c5772ad214c2ccca8e63e7c8e8f98afdcce6f7ea383215297f7b06a3b",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-33.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-13.json",
+      "bytes": 4104,
+      "sha256": "f9519cbd8277da45936a61d1668dd8f906dd0e04955b13ffe7a61865916cbea7",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-13.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-44.json",
+      "bytes": 4104,
+      "sha256": "1fcf07a63155867cd0e355265a66e83b085ce05c0ce2515058af59d0428ca0d6",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-44.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-52.json",
+      "bytes": 4104,
+      "sha256": "a4dc7cf2209583657b5676a5b922ae9774d8fd37a53b04724049a2b22fa60d2c",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-52.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-29.json",
+      "bytes": 4078,
+      "sha256": "b47fd1f2aebff62bacae68a4cf581eaa52d8bef80be0531ecec52fff737a08a9",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-29.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-10.json",
+      "bytes": 4104,
+      "sha256": "16dc26d49d179dc21cb97f425a96278a49aa03f32a1b89ec40aa97052c29c12c",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-10.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-47.json",
+      "bytes": 4104,
+      "sha256": "e0a89536a86d39a45c6c1da5d9d70cdf71016e39a7fbda0874bf045752a1206f",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-47.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-51.json",
+      "bytes": 4104,
+      "sha256": "d64d505204d3d92c825e4e5900aa1fbfb6f298d401ce30f39a60d04e0870a56b",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-51.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/fixture-records.json",
+      "bytes": 249301,
+      "sha256": "8eeecddeff9319cbb1a2778c462f93ed434e62ac30b644afa1d35789bf2e6a7a",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/editor-after-undo.json",
+      "bytes": 1728,
+      "sha256": "9452f59b63a3e7d38152bf42e16ead24640dd701daea62f3a5af8bd429a62b91",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/editor-after-undo.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-2.json",
+      "bytes": 4091,
+      "sha256": "8a57e9160578196f4c5a504d901ee39b83fb04ac379816e98d1948b44fc9b32c",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-2.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-26.json",
+      "bytes": 4078,
+      "sha256": "c6d71207e56649cf38bd8d2d338ba549bc798e77cbf1ce1d9fc3d877ab4abbdc",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-26.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-30.json",
+      "bytes": 4078,
+      "sha256": "b1f70d7727c559ac77f753e5b8c4877ec1ed9fa21a277baed9ff0da233b5273b",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-30.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-31.json",
+      "bytes": 4078,
+      "sha256": "612a4aa47f43b13adf111c09cae0065de73d52a627b42fe138b24fea31add45b",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-31.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-27.json",
+      "bytes": 4078,
+      "sha256": "25a2c664f52f72d47f5e5067b00a57e22a876db8aa605ffc6a5e6e154804ff14",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-27.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-team-30.json",
+      "bytes": 4660,
+      "sha256": "82012eabbcb5ab3b5bc1f55231727b1dbb3f62ee13ff1cb3191e02620eee317d",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-team-30.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-3.json",
+      "bytes": 4091,
+      "sha256": "6fe973c2ffe694fb51f2d60319548f622bfa06096f72a28bb923d9b7455e2653",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-3.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-team-10.json",
+      "bytes": 4660,
+      "sha256": "6ae0e9ade82c8b9330f2e81c9f9c666dc6c342d657b93d7d1eaa0c1738c6ca9d",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-team-10.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-50.json",
+      "bytes": 4104,
+      "sha256": "515ad7f4922c1d2c05cc4b66b97548984941fb06b8618bcc44abd2179778798c",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-50.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-46.json",
+      "bytes": 4104,
+      "sha256": "6d57c753d914439a21fae6fb2336eb89743a4c34e9dd61be68a5b82c0afef774",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-46.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-11.json",
+      "bytes": 4104,
+      "sha256": "d81d005722a6946739047a9aa17923e8c34204a07d2c6fc59d75af3df73b99fd",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-11.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-team-60.json",
+      "bytes": 4660,
+      "sha256": "df4390277f3efb9c066de5eee9b277687dfd20d354125c3b1c30029255655222",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-team-60.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-4.json",
+      "bytes": 4091,
+      "sha256": "80f9fa04df52cc2fd73c1aed1fa63a2cac496232ffbc77206be43a16d97e9874",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-4.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-20.json",
+      "bytes": 4104,
+      "sha256": "815ef1646354cbf71d6d1eb02b6e071cf1753a16bfad91793b6dfdd5dc8c36d7",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-20.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-36.json",
+      "bytes": 4104,
+      "sha256": "8a73fedd7d09da3c67632c0d7771e82c313b9b4081fe1613e8dcf295da670813",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-36.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-16.json",
+      "bytes": 4104,
+      "sha256": "a400231987a04ea4b8f0425ae41198a7fb58b04c5c1ccb77402cf18881437807",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-16.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-41.json",
+      "bytes": 4104,
+      "sha256": "5ed3c3531d64e7ba5967290bf27a7e5ac01564052662e1691222c1f3841be36c",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-41.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-57.json",
+      "bytes": 4104,
+      "sha256": "4a22cdb1fde752c00fba7be3fc9e421f0f88daf3a9231efd2a47124cc9fc362c",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-57.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-8.json",
+      "bytes": 4091,
+      "sha256": "b02f4f9e4ddab70c3729b82e20ff74bd28e8aba5dcedca3a2e96569c210f200c",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-8.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-manifest.json",
+      "bytes": 897843,
+      "sha256": "9d6b972a3f8662946fff7142c961bbd9cbf14c7640e5fd0c3da9c2fd74bcd5f4",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-manifest.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-56.json",
+      "bytes": 4104,
+      "sha256": "969bbea5028debb7c9396daf63b74ffcc5a14d3890e7285f7a1cea0eb5b29da4",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-56.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-9.json",
+      "bytes": 4091,
+      "sha256": "f5cc0e938ee3bb309a89cf73a7138bb5d63a1674c994654b67df28b578426309",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-9.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-40.json",
+      "bytes": 4104,
+      "sha256": "5035c8034398decd0db4f530eb0229235bd74c2cec9d3377c9a1b2d9e744b2e9",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-40.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-17.json",
+      "bytes": 4104,
+      "sha256": "4d776af804f407afef0c6ea64ee9749ea58c8c71204f2f8314b4c1c296925515",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-17.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/guest-lifecycle-fixture.json",
+      "bytes": 7561,
+      "sha256": "e5b993d5b4365ead651c59206b36ad2b5905f550a7e3cc1ee34412fbe87c3d18",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/guest-lifecycle-fixture.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-60.json",
+      "bytes": 4104,
+      "sha256": "64d71e2bf51f05896828617393b36341ff2634a612b6c1fe228e616ff45bddd6",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-60.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-37.json",
+      "bytes": 4104,
+      "sha256": "04814b83581e27fa8db9dd69501ee95fec43a3ef1f94898ba7966b732c9d9b22",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-37.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-21.json",
+      "bytes": 4104,
+      "sha256": "ac31b17b066cc782018befe75892df200f9041a4f40637630c80affdf3f6d2b9",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-21.json"
+    },
+    {
+      "path": "runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-acp-5.json",
+      "bytes": 4091,
+      "sha256": "c0eb0d80d0ba0601811297553132aa671a6a55a88a59c4d19ffe026dbc0cf4de",
+      "original": "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-acp-5.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-22.json",
+      "bytes": 4104,
+      "sha256": "d318c6c9440b86b0e6836ef3bed3d96d7bb78f360c075fabd082530d52fe72a0",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-22.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-6.json",
+      "bytes": 4091,
+      "sha256": "84b2a6c6a196ff47a2b56cb66449e114dbb0d2d810e3d74f217c176fc1698a16",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-6.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-18.json",
+      "bytes": 4104,
+      "sha256": "fe527123a4014b7982fea05bc7cecaa24c759ac1675e9f638bcd5a5caf493ba4",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-18.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-14.json",
+      "bytes": 4104,
+      "sha256": "3f51b6888f38a38971437a0035bf048106ec7aedc0ab7a82d76294db54bf81bc",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-14.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-15.json",
+      "bytes": 4104,
+      "sha256": "8bcccc1616193dd222a7c207bd49749b90cd89f23226bf6d2071a072d8bb6391",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-15.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-19.json",
+      "bytes": 4104,
+      "sha256": "395f2b62621647d4faa54412bde15d0ac872884befb9fc5d3bc358ac5f789921",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-19.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-7.json",
+      "bytes": 4091,
+      "sha256": "26e48a7066f553dead42dffdd15d49657e34e90ddde776fce2c260c55acdc5b0",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-7.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-23.json",
+      "bytes": 4104,
+      "sha256": "54a3cef34261b4df1bda8fdf6ed4e2dfa619de584b82c2d36780998654b8b620",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-23.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-28.json",
+      "bytes": 4104,
+      "sha256": "892365f93191b8296e267e15a133e7c8d7857925a1adec3fe8763e593b1cb7b9",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-28.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/packaged-report.json",
+      "bytes": 3410959,
+      "sha256": "e24ca3e51105a43595f1fe6060855264f1fd4126e035987f7045f8f79a514145",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-12.json",
+      "bytes": 4104,
+      "sha256": "fce094e7c1b94db4a1821ae031a6511d39829f1d65c2ccc310d8f494613094e5",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-12.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/process-ledger.json",
+      "bytes": 120616,
+      "sha256": "9a82699e9edec604dd173530173ea9c7b8220b6c7459bc9d2b2ac9ba78e13b97",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-24.json",
+      "bytes": 4104,
+      "sha256": "e8f043f8526bc9aa79def68a0f048e13f6b511ada7101edf2e6d04dba7aec0df",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-24.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-fixture-events.json",
+      "bytes": 15678,
+      "sha256": "7f8cf985be78a179974692d374b13d8211671bc4d06e2c896039417efda716a2",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-fixture-events.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-1.json",
+      "bytes": 4091,
+      "sha256": "b04f015decadc2a46c9064f601002c8a82fb697b33f356c8d27652b735fb7ad6",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-1.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-25.json",
+      "bytes": 4104,
+      "sha256": "6365157e0115c3385cfaa00812f4e52d566211fd5921bee45ef8ea5f48a9829c",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-25.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-13.json",
+      "bytes": 4104,
+      "sha256": "abf4322163f26fe8318595585be23d61d3bcd689855d26d95472ec04bfdadb9f",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-13.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-29.json",
+      "bytes": 4104,
+      "sha256": "d00072eb7e956daae0bfccd3915e0c074c5442bbc3bec802956aabfb8b2b4e3f",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-29.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-10.json",
+      "bytes": 4104,
+      "sha256": "62f4501d0884712239b30f5f2c785a41b0d38e23aa9cf9a615bd99cc4fd62de3",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-10.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/fixture-records.json",
+      "bytes": 134717,
+      "sha256": "df59f202883c55b389e9417088a3ceed3201ee8b7dfdc2367eb0f631e61676e9",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/editor-after-undo.json",
+      "bytes": 1728,
+      "sha256": "c3e5216cfc114f3cbf95a7ba26500397a17ed94bd3e352b3b1d707f32579b55d",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/editor-after-undo.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-2.json",
+      "bytes": 4091,
+      "sha256": "31621fff229824e05d35e665fe262e4cd14615f05cb3e4cbc05b4e43fa8e86b9",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-2.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-26.json",
+      "bytes": 4104,
+      "sha256": "f77ab2f76591ce673691b2c77ebdb6c71cb64a46b7b24febbaa663ab9803fbfa",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-26.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-30.json",
+      "bytes": 4104,
+      "sha256": "d38d8a91fd0ca79777374ae203553fb7ae27d05143c2a8e457626d3317b9b781",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-30.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-27.json",
+      "bytes": 4104,
+      "sha256": "b46123dd044f0371282b6e494e665417991d59beec8323454a6efd38a103ae8b",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-27.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-team-30.json",
+      "bytes": 4660,
+      "sha256": "a7e4b06a8fe8ec5999cd9ea3657be66baf29d69c249bd98649ea28a3486cb3a0",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-team-30.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-3.json",
+      "bytes": 4091,
+      "sha256": "03b9d02f571b306fa4bbb637893bdfff50b13352f7437a28fbf1027dc98cca13",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-3.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-team-10.json",
+      "bytes": 4660,
+      "sha256": "caae35c305d5f9c9e3ef5f25d77622847192e31bdece70b1413c91f109bbed56",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-team-10.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-11.json",
+      "bytes": 4104,
+      "sha256": "9c9e2dd656d2d7e1d4de9b41a76ba74a3e18497706c40a2d0d5677c7d3f2805e",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-11.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-4.json",
+      "bytes": 4091,
+      "sha256": "3fd19af43040963ece5023e0cfbf1abae1045172ca4710e3f1bc804d8c15106a",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-4.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-20.json",
+      "bytes": 4104,
+      "sha256": "a9b5668920f3e8b92399d31d00452715897b71bc15aca46bc8e1592058bbffe7",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-20.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-16.json",
+      "bytes": 4104,
+      "sha256": "0c1aa0f1e89f8cfac46719d4dfc18cfe04b3a0dc27db2836f5865f28bda0c801",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-16.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-8.json",
+      "bytes": 4091,
+      "sha256": "aefa085b9a9bc8800ba56e5718a1da208a980c1fb11a8da3e7163573b4b39b5a",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-8.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-manifest.json",
+      "bytes": 455952,
+      "sha256": "06385b8e4e601aa1d9ba2c4759be5f1f5593fe7e919c78eecf77c1da6a6ca888",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-manifest.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-9.json",
+      "bytes": 4091,
+      "sha256": "8b40d1d936e346ae3d555cbf3532909891cd75bcd6f397ef994b4ff38ada9945",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-9.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-17.json",
+      "bytes": 4104,
+      "sha256": "300378e35b087d047b8c30272063e93d7159ed2b73a76e4e62a88fabc6f2e395",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-17.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/guest-lifecycle-fixture.json",
+      "bytes": 7561,
+      "sha256": "9924badd5107b288d2e7ebef22e5c328bf54e4b45defc41ae71315b2471dcba5",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/guest-lifecycle-fixture.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-21.json",
+      "bytes": 4104,
+      "sha256": "58ad1d8a3128d97265e762f5229b8ec399f07b5bb80ca2ba83e88cb0cc0952c2",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-21.json"
+    },
+    {
+      "path": "runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-acp-5.json",
+      "bytes": 4091,
+      "sha256": "5e72eaf340ee355b1edc4381b466e4fda8bc9741157756e20768981f25ec9e62",
+      "original": "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-acp-5.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-6.json",
+      "bytes": 4091,
+      "sha256": "9347e89363cb97c54d940a9dad98c9244388c48768f13c7eedbfebcb791ff208",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-6.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-7.json",
+      "bytes": 4091,
+      "sha256": "f2d7c7126a28f36b2ed2fa5b25e30e966a63482fed65160cf0d650d2b3b78e20",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-7.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/packaged-report.json",
+      "bytes": 1605590,
+      "sha256": "6aeed3a7b84dbfc7f018c1d64e2a6157599204ed64bed8bdb760cceaf961b73e",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/process-ledger.json",
+      "bytes": 41384,
+      "sha256": "1bb25e995d68bdc03cda05f2bf9ba170aa2813af7ae66860c74d5322c480b723",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-fixture-events.json",
+      "bytes": 5158,
+      "sha256": "9b890ab231abdca9cbdd90f1b601d8de088f5c9f27ec8c2c5fa6805a7516395d",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-fixture-events.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-1.json",
+      "bytes": 4091,
+      "sha256": "ed3dd1a4ba35b7c0ca31668252068ffbeef228e0914e0d96dbb873f0fd2a4d3f",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-1.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-10.json",
+      "bytes": 4104,
+      "sha256": "a9f4da49778cd0418a0ca7e2cc3280fa230bc29d7a0ba71251ac7b962fa6f17d",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-10.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/fixture-records.json",
+      "bytes": 51187,
+      "sha256": "3bf742e4df0dc421fabfa117d1422265cc776edff2f526f63c055c908f88f591",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/editor-after-undo.json",
+      "bytes": 1728,
+      "sha256": "c3e5216cfc114f3cbf95a7ba26500397a17ed94bd3e352b3b1d707f32579b55d",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/editor-after-undo.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-2.json",
+      "bytes": 4091,
+      "sha256": "4af1477dc0d47984446c69bcf110afc6a10d8000dcd9f8d55f42f554be2c50da",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-2.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-3.json",
+      "bytes": 4091,
+      "sha256": "6f030fee2a0487e71c279d7cb161605af1c11a6177066b5b6f8a9216e20a25e8",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-3.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-team-10.json",
+      "bytes": 4660,
+      "sha256": "8c6e4239d91346ade03d0fa034e44bab6969cac0cd870abadfea2c2f6b057889",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-team-10.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-4.json",
+      "bytes": 4091,
+      "sha256": "25923bc28086d82ac198a0936ce84e8a64715fb6a653debcd2695784b986c54c",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-4.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-8.json",
+      "bytes": 4091,
+      "sha256": "d3e287b63e9bea5205b12f4685ffe81b7b745b7c6ce6db658d29d2fd865cddac",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-8.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-manifest.json",
+      "bytes": 156695,
+      "sha256": "fcf9817a3020026c9222bae06e61df56e9f0dbab160263a7291fbbf88fada355",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-manifest.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-9.json",
+      "bytes": 4091,
+      "sha256": "5a5105e9cf2abde44c2cd90674aa2134482935fd0a12abd0076b120622b8abfc",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-9.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/guest-lifecycle-fixture.json",
+      "bytes": 7530,
+      "sha256": "ccd8e03ca61f097dcb57079812684de9e427dcd05d264b7811cde0c3e305bee8",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/guest-lifecycle-fixture.json"
+    },
+    {
+      "path": "runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-acp-5.json",
+      "bytes": 4091,
+      "sha256": "6fff108a461a913dacf3367b2bc9f7a8e36f2e247bc3e4b6f794e7237d9e4243",
+      "original": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-acp-5.json"
+    },
+    {
+      "path": "runs/80e6ddcd-ea76-4b0b-9e8f-e7a996ee157f/packaged-report.json",
+      "bytes": 396367,
+      "sha256": "bbbe9ecdfe648c56e0126c5f152dde9e42edfabf2c0f575863938fa1b41a50e5",
+      "original": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/80e6ddcd-ea76-4b0b-9e8f-e7a996ee157f/process-ledger.json",
+      "bytes": 2474,
+      "sha256": "767df0ab5f749c8d7e97687b55c90baf9723b38b8566cb452ca9169abb1cf1b1",
+      "original": "/private/tmp/lilka-quality-w76V5k/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/80e6ddcd-ea76-4b0b-9e8f-e7a996ee157f/fixture-records.json",
+      "bytes": 5051,
+      "sha256": "6ca121dacd382131cbbf9ca7b0bf949f38ce26eb904e55e87c091a7686ba34d1",
+      "original": "/private/tmp/lilka-quality-w76V5k/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/11e5e1b4-bbb8-4748-9a72-c12be97b2e3d/packaged-report.json",
+      "bytes": 397504,
+      "sha256": "3b7a9fb9d7c25f2232064edbba8527455a14925454c2c81a1cbe69b786cebeb1",
+      "original": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/11e5e1b4-bbb8-4748-9a72-c12be97b2e3d/process-ledger.json",
+      "bytes": 2300,
+      "sha256": "4bc382b44e372ca6719b1b1c4ed670a73ef74a6a5ebe8c30607910b5953db775",
+      "original": "/private/tmp/lilka-quality-enXu3C/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/11e5e1b4-bbb8-4748-9a72-c12be97b2e3d/fixture-records.json",
+      "bytes": 4809,
+      "sha256": "69869accd645972cb8e5163f93cfd24b256b7b3622633fe6f590e10dd18048ec",
+      "original": "/private/tmp/lilka-quality-enXu3C/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/55a24ee6-9168-4ad3-b4bb-2c66f25abc3e/packaged-report.json",
+      "bytes": 395691,
+      "sha256": "008ee52fb0457fde9b11a8b564d96fa8fec20f6fc39c369ae0a18f314dccb9fb",
+      "original": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/55a24ee6-9168-4ad3-b4bb-2c66f25abc3e/process-ledger.json",
+      "bytes": 2646,
+      "sha256": "223bf688b730334d5f71968609854f6f01cf5b528c37596eb4ac1bb211435cb0",
+      "original": "/private/tmp/lilka-quality-VRTgSa/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/55a24ee6-9168-4ad3-b4bb-2c66f25abc3e/fixture-records.json",
+      "bytes": 4809,
+      "sha256": "70d6a1c9a94cdde8c2fe1840662989d61637d1364658e450894dd28681eff0dc",
+      "original": "/private/tmp/lilka-quality-VRTgSa/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/804423ff-c961-4458-8a32-f17a21cb607f/packaged-report.json",
+      "bytes": 399432,
+      "sha256": "e52351a01373737596f746c5207f9b369c7a96f296c15845c890dcec28b4b990",
+      "original": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/804423ff-c961-4458-8a32-f17a21cb607f/process-ledger.json",
+      "bytes": 2471,
+      "sha256": "604a02bebc1261efbdf69de975c2502316aedf5480d5024747d2866619902967",
+      "original": "/private/tmp/lilka-quality-qlTthL/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/804423ff-c961-4458-8a32-f17a21cb607f/fixture-records.json",
+      "bytes": 6447,
+      "sha256": "dc82239cf487f1fce4dd1ac5d988d31543e83b588ec489fba971988b3716382f",
+      "original": "/private/tmp/lilka-quality-qlTthL/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/348442a1-04c2-4d09-8c15-8758467d941c/packaged-report.json",
+      "bytes": 399362,
+      "sha256": "9cb14f7e67960c39b3389128b298012f180d3e80f767c00d425e373dfec68912",
+      "original": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/348442a1-04c2-4d09-8c15-8758467d941c/process-ledger.json",
+      "bytes": 2642,
+      "sha256": "6654cc1c2b55fcf92579297849d2b8ff5eac4a8c02f808bf5df97b73f60da52c",
+      "original": "/private/tmp/lilka-quality-EahMc9/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/348442a1-04c2-4d09-8c15-8758467d941c/fixture-records.json",
+      "bytes": 6447,
+      "sha256": "a7e521f6a06c56eaaa7243f34c55b514f12003bde58d97e3b1d18ded2e24210d",
+      "original": "/private/tmp/lilka-quality-EahMc9/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/7aefc9a8-4493-4fe3-bb92-7963b3ceb1a4/packaged-report.json",
+      "bytes": 395725,
+      "sha256": "b08814486d162dedcbb9c0cc825e559dac44460e02f80337d814ebc2da001b05",
+      "original": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/7aefc9a8-4493-4fe3-bb92-7963b3ceb1a4/process-ledger.json",
+      "bytes": 2644,
+      "sha256": "cb14e55978522bf6a8c8df38df067c81b53082ab7782d400f03b3b9eab60a053",
+      "original": "/private/tmp/lilka-quality-3cCBJh/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/7aefc9a8-4493-4fe3-bb92-7963b3ceb1a4/fixture-records.json",
+      "bytes": 4809,
+      "sha256": "aca631ae958d3ac89dede86af75fd671d55758a5b9f0acb98ed86b1d73577b7d",
+      "original": "/private/tmp/lilka-quality-3cCBJh/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/18f874c9-9c6c-4511-a93e-79b66eb06bb1/packaged-report.json",
+      "bytes": 397790,
+      "sha256": "d71632a4b6ea1fc46c61feecda913e6629b9ab219d3c8c249d7c330197f2b58a",
+      "original": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/18f874c9-9c6c-4511-a93e-79b66eb06bb1/process-ledger.json",
+      "bytes": 3152,
+      "sha256": "d1f81e4e222c31c007a5fa339ecfbb2d663d0bf2f66d3a4977756bde54ff0afe",
+      "original": "/private/tmp/lilka-quality-shzUey/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/18f874c9-9c6c-4511-a93e-79b66eb06bb1/fixture-records.json",
+      "bytes": 4809,
+      "sha256": "c3db1583e90b9d508853405b0ed202a3b30e3ce2184e80d781556ba8cc531e7a",
+      "original": "/private/tmp/lilka-quality-shzUey/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/f0ff6d86-b4c3-4825-b86f-2113b3522b42/packaged-report.json",
+      "bytes": 398859,
+      "sha256": "40f448c8312b5f194c9259ddbeb9e93081f19997f9815f7a7986f57226b5b00b",
+      "original": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/f0ff6d86-b4c3-4825-b86f-2113b3522b42/process-ledger.json",
+      "bytes": 2474,
+      "sha256": "36fceb6320fbff4caeb3d6db35254d8a65adfe2e72b71559b04a83ce0729f108",
+      "original": "/private/tmp/lilka-quality-uQigjP/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/f0ff6d86-b4c3-4825-b86f-2113b3522b42/fixture-records.json",
+      "bytes": 6309,
+      "sha256": "6cdaf9eddb1f88194d4d01d66319fc8e1914ecff8ef919fb86e0cb94a419fb51",
+      "original": "/private/tmp/lilka-quality-uQigjP/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/3283a6d4-be31-414d-bf34-73a3eb4b2469/packaged-report.json",
+      "bytes": 398779,
+      "sha256": "990b56a8f0f484f1a3a65280857822200dadadb6ee8fb26486e65f965b09ea7d",
+      "original": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/3283a6d4-be31-414d-bf34-73a3eb4b2469/process-ledger.json",
+      "bytes": 2644,
+      "sha256": "6307732b37d00442e1dda9a6148afc2b2e4ad61437890c11673f75e0c8fb3210",
+      "original": "/private/tmp/lilka-quality-0LhQGQ/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/3283a6d4-be31-414d-bf34-73a3eb4b2469/fixture-records.json",
+      "bytes": 5169,
+      "sha256": "9143fb86132fa7b7923f2cd4f168e2310c44ff495b405486f126b6eaf89e5e3d",
+      "original": "/private/tmp/lilka-quality-0LhQGQ/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/f85f056e-c1ae-4915-890f-cb2ea0e05dd8/packaged-report.json",
+      "bytes": 397892,
+      "sha256": "84695412e027a77ed87c29a225b6bb36bbf0cdbd1ae4efbab3dd9011ec09a643",
+      "original": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/f85f056e-c1ae-4915-890f-cb2ea0e05dd8/process-ledger.json",
+      "bytes": 2987,
+      "sha256": "4147aab3596f11d7cf70b5e40cbce422313fe225f77ffc7d43a6ced904a60b9e",
+      "original": "/private/tmp/lilka-quality-cRe4sk/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/f85f056e-c1ae-4915-890f-cb2ea0e05dd8/fixture-records.json",
+      "bytes": 4809,
+      "sha256": "4ca9a298aef75e7f25d9b73e3630f644a742a55979d914f9ddbe791364894aa4",
+      "original": "/private/tmp/lilka-quality-cRe4sk/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/77e36dac-a3e4-4bcd-94a7-433439ee8203/packaged-report.json",
+      "bytes": 395758,
+      "sha256": "7e38199442ca0dec7e28aa2d7f891dbd910d5fc8c1134a2146f93912de60f290",
+      "original": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/77e36dac-a3e4-4bcd-94a7-433439ee8203/process-ledger.json",
+      "bytes": 2478,
+      "sha256": "e111d0e4f96d19a0cdb2eeec12e7500444076e695817377759fa5fbe04a61940",
+      "original": "/private/tmp/lilka-quality-GmGptf/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/77e36dac-a3e4-4bcd-94a7-433439ee8203/fixture-records.json",
+      "bytes": 4691,
+      "sha256": "a852d04b7a3c9e0a7cffeb7ba30d970750c427e1608ae624a8e507f934108d48",
+      "original": "/private/tmp/lilka-quality-GmGptf/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/a6ed58c4-98ab-47b4-aff0-c216d2f70bcf/packaged-report.json",
+      "bytes": 399104,
+      "sha256": "54276333dadccc62d825a964a841c1da4d3cb60bd2fac564c43b89b30ace47c0",
+      "original": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/a6ed58c4-98ab-47b4-aff0-c216d2f70bcf/process-ledger.json",
+      "bytes": 2480,
+      "sha256": "f003996e405d5f2f6bc275cf2dd8bb4976533c47b172558a88770fcf6003b56e",
+      "original": "/private/tmp/lilka-quality-4MsJf2/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/a6ed58c4-98ab-47b4-aff0-c216d2f70bcf/fixture-records.json",
+      "bytes": 5051,
+      "sha256": "1226e1ed402ecfa7eb2b3a4a63562ebe13c5fa57540f38bff7a93f91c2f81450",
+      "original": "/private/tmp/lilka-quality-4MsJf2/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/a4c0a9ae-7015-4844-8858-34fffae0cb65/packaged-report.json",
+      "bytes": 399315,
+      "sha256": "795473fa80b21a2b330fde9d7e7bb20c5c70ddf315d6d665c1952721729a0334",
+      "original": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/a4c0a9ae-7015-4844-8858-34fffae0cb65/process-ledger.json",
+      "bytes": 2822,
+      "sha256": "d672e183dc678b59fbca7271dae5cf1ba05306f42e6b8119fcb4f4dd7bd15da4",
+      "original": "/private/tmp/lilka-quality-gWnEW5/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/a4c0a9ae-7015-4844-8858-34fffae0cb65/fixture-records.json",
+      "bytes": 6191,
+      "sha256": "3a230d8d38f5cc175cd0aca744af5416a45d34f78f62f6c7fa5feddc2f2e0964",
+      "original": "/private/tmp/lilka-quality-gWnEW5/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/38aecdad-7ef4-4d32-abc1-8058a2a0420e/packaged-report.json",
+      "bytes": 395721,
+      "sha256": "3f2e772f5b0e0dcbadeeb895c21d6f767a94cd92eb13c6cc2e515a5c92ed1abe",
+      "original": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/38aecdad-7ef4-4d32-abc1-8058a2a0420e/process-ledger.json",
+      "bytes": 2647,
+      "sha256": "956568d53584c7f7affe9ff13c58abbcad6347bad2268316dc965415f700005e",
+      "original": "/private/tmp/lilka-quality-SzDvQN/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/38aecdad-7ef4-4d32-abc1-8058a2a0420e/fixture-records.json",
+      "bytes": 4691,
+      "sha256": "6bdcdede705f765966e3401798a99f5826ee28753d5d6d28a75646e212efc87a",
+      "original": "/private/tmp/lilka-quality-SzDvQN/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/d19bddcc-24cd-4123-8865-bdaa180ce839/packaged-report.json",
+      "bytes": 395835,
+      "sha256": "2e51d1a45092b3b0f811d8aebbfb2ae8a38fc826e3b5f2652359bb306cc8d5d4",
+      "original": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/d19bddcc-24cd-4123-8865-bdaa180ce839/process-ledger.json",
+      "bytes": 2649,
+      "sha256": "3c802d1c3fc0dccf4298637830588dd848afdee88c0a7414b91de64f44f8b61f",
+      "original": "/private/tmp/lilka-quality-rtInN2/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/d19bddcc-24cd-4123-8865-bdaa180ce839/fixture-records.json",
+      "bytes": 4809,
+      "sha256": "eedfa631512e9b16f8d931b62861f037826605e3db0d808f2e11a949b0da91a8",
+      "original": "/private/tmp/lilka-quality-rtInN2/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/a2239782-bde8-4971-ad07-ebd5ec0240f1/packaged-report.json",
+      "bytes": 396820,
+      "sha256": "0ecd0350aa756b797481c9bf11cf95a0f68f6b0d21ead93619a52c018e83e818",
+      "original": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/a2239782-bde8-4971-ad07-ebd5ec0240f1/process-ledger.json",
+      "bytes": 2476,
+      "sha256": "a6a0e44b068081a17ef47aaa735e7fb57ee9c0e4f0165062c754eba32a5069c6",
+      "original": "/private/tmp/lilka-quality-XBGxPm/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/a2239782-bde8-4971-ad07-ebd5ec0240f1/fixture-records.json",
+      "bytes": 5051,
+      "sha256": "e7098a9f8b8fa248ed91b863eff1e94b4bf9171dd0264d0877bae76ab1ad0d7c",
+      "original": "/private/tmp/lilka-quality-XBGxPm/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/9c74e12a-f264-44cf-96db-c7f408524e69/packaged-report.json",
+      "bytes": 399525,
+      "sha256": "1398335c3a9b80373ef76d6229ed6583586ca3415a2659a746d92eb94c53b5a9",
+      "original": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/9c74e12a-f264-44cf-96db-c7f408524e69/process-ledger.json",
+      "bytes": 2477,
+      "sha256": "632debc4f61bb08c015dbd9d780295c648b9e6c52e5fbf27995bc45f6a521c70",
+      "original": "/private/tmp/lilka-quality-LQ7nqD/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/9c74e12a-f264-44cf-96db-c7f408524e69/fixture-records.json",
+      "bytes": 6447,
+      "sha256": "e6598a2e8e0ca5565adc109d5a62f9849fe33eaa9708856145c875e4d744af32",
+      "original": "/private/tmp/lilka-quality-LQ7nqD/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/70b3be7d-4c1c-4e27-8384-f8ea1558c99e/packaged-report.json",
+      "bytes": 396143,
+      "sha256": "ec35ccf1c0957ffbd9f03d60e57e4dd28bb0430009ecd98ca6782f12f933d5a4",
+      "original": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/70b3be7d-4c1c-4e27-8384-f8ea1558c99e/process-ledger.json",
+      "bytes": 2813,
+      "sha256": "3cfe73e7de95a1db24cb83ce230efab56f89fd22590cabf3f50928cbcb5bb95c",
+      "original": "/private/tmp/lilka-quality-A1eUgA/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/70b3be7d-4c1c-4e27-8384-f8ea1558c99e/fixture-records.json",
+      "bytes": 4691,
+      "sha256": "d98440a092d1de5fe3b4ff2dd069c32c7ae0b9c30bb85856931cffa0761bf4b9",
+      "original": "/private/tmp/lilka-quality-A1eUgA/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/a4ecfe0f-d1d9-4eda-8093-4d7b752f02cf/packaged-report.json",
+      "bytes": 395739,
+      "sha256": "56ec3cb070ab851ad5448d251856ce69d4c16bf2103911feb37288eae79c3f6f",
+      "original": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/a4ecfe0f-d1d9-4eda-8093-4d7b752f02cf/process-ledger.json",
+      "bytes": 2817,
+      "sha256": "0c5d3e39f6123ce5c8de556d291dcbd3be9550f8465cad7810a3b1cafa3c69b7",
+      "original": "/private/tmp/lilka-quality-fXRqwG/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/a4ecfe0f-d1d9-4eda-8093-4d7b752f02cf/fixture-records.json",
+      "bytes": 4809,
+      "sha256": "6b59b5027655c6c03b8d228b0f8be853ed0dfde4aacc6e52ae6bbecc83008f6d",
+      "original": "/private/tmp/lilka-quality-fXRqwG/artifacts/fixture-records.json"
+    },
+    {
+      "path": "runs/8cb2c14c-b531-4b01-85f5-bc0ca1668d44/packaged-report.json",
+      "bytes": 399915,
+      "sha256": "aa7817bfb6a2e1892286f3aa8cbaecf09abc9590be55637d3817e1fa67485efd",
+      "original": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json"
+    },
+    {
+      "path": "runs/8cb2c14c-b531-4b01-85f5-bc0ca1668d44/process-ledger.json",
+      "bytes": 2986,
+      "sha256": "b039ac88d2ab9cd06074769cbd43cae989428ff113bc2ece8b519973c99f4a2f",
+      "original": "/private/tmp/lilka-quality-n3n8ix/artifacts/process-ledger.json"
+    },
+    {
+      "path": "runs/8cb2c14c-b531-4b01-85f5-bc0ca1668d44/fixture-records.json",
+      "bytes": 6309,
+      "sha256": "71ff3f9662a0f9507cdeb37f6cce4254357addd4f6604ae3ad84f21a1a433eab",
+      "original": "/private/tmp/lilka-quality-n3n8ix/artifacts/fixture-records.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/result.json",
+      "bytes": 25149,
+      "sha256": "639338ccfd319f21e4c20e5a20d385b1f6e7955c6e816b208c03f4e53e37b985",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/result.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/orchestrator-source/run.mjs",
+      "bytes": 4306,
+      "sha256": "1d4b3e0b86063393edfa4434b45b4f60bb64403471b6b4c16a9ec8dc6acbd8d0",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/orchestrator-source/run.mjs"
+    },
+    {
+      "path": "startup/relocation-1792644117595/orchestrator-source/common.mjs",
+      "bytes": 12871,
+      "sha256": "c6f42b50b9b6b5d4762ddcdfe6766a0db78c9d95eb24bf400cf6c79e75c4588e",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/orchestrator-source/common.mjs"
+    },
+    {
+      "path": "startup/relocation-1792644117595/orchestrator-source/relocation.mjs",
+      "bytes": 6288,
+      "sha256": "362656c7a991959218af9a2bf1d38a973a3a54a127700ddb144404d569b8b2ef",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/orchestrator-source/relocation.mjs"
+    },
+    {
+      "path": "startup/relocation-1792644117595/orchestrator-source/bootstrap-interruption.mjs",
+      "bytes": 8313,
+      "sha256": "2abc2af43f8cf261835635c4f36c9989a6abce8ee45c27a86edfa3a24e0c452c",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/orchestrator-source/bootstrap-interruption.mjs"
+    },
+    {
+      "path": "startup/relocation-1792644117595/orchestrator-source/live-materialization.mjs",
+      "bytes": 7657,
+      "sha256": "b8197296e2f8fd6f71744a2f0de2a4d2e2748d56f4b52bba11df4f4eef6cdc01",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/orchestrator-source/live-materialization.mjs"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-1-artifacts/packaged-report.json",
+      "bytes": 51122,
+      "sha256": "ca9445a0875fd8ec57780df33d651f2ff200936cd742641d73efc27a722ccacb",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-1-artifacts/process-ledger.json",
+      "bytes": 4746,
+      "sha256": "d9fb2fdcad493e03eff267296fba96f5a9f7d7106f16ba81921c1e139bdf5af1",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/process-ledger.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-1-artifacts/relocation-actual-after-boot.json",
+      "bytes": 282059,
+      "sha256": "216c8ed084a799e6248e1dbb7204e78ecbed868d12031c0a60a38eb09105d725",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/relocation-actual-after-boot.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-1-artifacts/relocation-source-before-transform.json",
+      "bytes": 282026,
+      "sha256": "87faf7ab2bd198b1f53d599deb058e199d8801a7893b4889aeb92c234e2c2f05",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/relocation-source-before-transform.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-1-artifacts/relocation-expected-before-boot.json",
+      "bytes": 282059,
+      "sha256": "216c8ed084a799e6248e1dbb7204e78ecbed868d12031c0a60a38eb09105d725",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/relocation-expected-before-boot.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-1-artifacts/canonical-after-stop.json",
+      "bytes": 282059,
+      "sha256": "216c8ed084a799e6248e1dbb7204e78ecbed868d12031c0a60a38eb09105d725",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/canonical-after-stop.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-0-artifacts/source-backup.sqlite-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/source-backup.sqlite-wal"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-0-artifacts/source-backup.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/source-backup.sqlite-shm"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-0-artifacts/packaged-report.json",
+      "bytes": 16073,
+      "sha256": "955671bdd8b032895907c4da94f6ebc5f14322aaf579c91755d0aac373b9b65c",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-0-artifacts/process-ledger.json",
+      "bytes": 1955,
+      "sha256": "7a2af1c635d5a843a774787c83e79fd559df3eb8d458691f6cff05cfc361d03e",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/process-ledger.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-0-artifacts/source-backup.sqlite",
+      "bytes": 2789376,
+      "sha256": "e0fbe0a0886401704a5755f4a67a66aa2920406a2a224412086a5b980278859f",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/source-backup.sqlite"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-0-artifacts/backup-verified.sqlite",
+      "bytes": 2789376,
+      "sha256": "e0fbe0a0886401704a5755f4a67a66aa2920406a2a224412086a5b980278859f",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/backup-verified.sqlite"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-0-artifacts/backup-verified.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/backup-verified.sqlite-shm"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-0-artifacts/canonical-after-stop.json",
+      "bytes": 282026,
+      "sha256": "87faf7ab2bd198b1f53d599deb058e199d8801a7893b4889aeb92c234e2c2f05",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/canonical-after-stop.json"
+    },
+    {
+      "path": "startup/relocation-1792644117595/run-0-artifacts/backup-verified.sqlite-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/backup-verified.sqlite-wal"
+    },
+    {
+      "path": "startup/live-materialization-1792644135936/result.json",
+      "bytes": 13463,
+      "sha256": "ee088ed5c0c170d990b64e3c339d3ff1f2e717a54c0eae587e4a81d7e1c37077",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/result.json"
+    },
+    {
+      "path": "startup/live-materialization-1792644135936/orchestrator-source/run.mjs",
+      "bytes": 4306,
+      "sha256": "1d4b3e0b86063393edfa4434b45b4f60bb64403471b6b4c16a9ec8dc6acbd8d0",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/orchestrator-source/run.mjs"
+    },
+    {
+      "path": "startup/live-materialization-1792644135936/orchestrator-source/common.mjs",
+      "bytes": 12871,
+      "sha256": "c6f42b50b9b6b5d4762ddcdfe6766a0db78c9d95eb24bf400cf6c79e75c4588e",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/orchestrator-source/common.mjs"
+    },
+    {
+      "path": "startup/live-materialization-1792644135936/orchestrator-source/relocation.mjs",
+      "bytes": 6288,
+      "sha256": "362656c7a991959218af9a2bf1d38a973a3a54a127700ddb144404d569b8b2ef",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/orchestrator-source/relocation.mjs"
+    },
+    {
+      "path": "startup/live-materialization-1792644135936/orchestrator-source/bootstrap-interruption.mjs",
+      "bytes": 8313,
+      "sha256": "2abc2af43f8cf261835635c4f36c9989a6abce8ee45c27a86edfa3a24e0c452c",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/orchestrator-source/bootstrap-interruption.mjs"
+    },
+    {
+      "path": "startup/live-materialization-1792644135936/orchestrator-source/live-materialization.mjs",
+      "bytes": 7657,
+      "sha256": "b8197296e2f8fd6f71744a2f0de2a4d2e2748d56f4b52bba11df4f4eef6cdc01",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/orchestrator-source/live-materialization.mjs"
+    },
+    {
+      "path": "startup/live-materialization-1792644135936/run-0-artifacts/packaged-report.json",
+      "bytes": 41818,
+      "sha256": "1b6a98a66168e7a03686c179f34fc41faa9af29fdc58281cef5ef62c6a3bf2c8",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json"
+    },
+    {
+      "path": "startup/live-materialization-1792644135936/run-0-artifacts/process-ledger.json",
+      "bytes": 4402,
+      "sha256": "343df09985774ff979a2bce8252e4f1a8f701cf675c6a95a3d2d10fb57083d3b",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/process-ledger.json"
+    },
+    {
+      "path": "startup/live-materialization-1792644135936/run-0-artifacts/canonical-after-stop.json",
+      "bytes": 572087,
+      "sha256": "ef0bcc02cc801122aa14204ef5a5b296aa4c22d389ce6d986a816faf33ef6973",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/canonical-after-stop.json"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/result.json",
+      "bytes": 13771,
+      "sha256": "d2d43d13201d5378cfb44bd4d73004283065f8a18063deb38224e50791f4919e",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/result.json"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/orchestrator-source/run.mjs",
+      "bytes": 4306,
+      "sha256": "1d4b3e0b86063393edfa4434b45b4f60bb64403471b6b4c16a9ec8dc6acbd8d0",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/orchestrator-source/run.mjs"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/orchestrator-source/common.mjs",
+      "bytes": 12871,
+      "sha256": "c6f42b50b9b6b5d4762ddcdfe6766a0db78c9d95eb24bf400cf6c79e75c4588e",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/orchestrator-source/common.mjs"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/orchestrator-source/relocation.mjs",
+      "bytes": 6288,
+      "sha256": "362656c7a991959218af9a2bf1d38a973a3a54a127700ddb144404d569b8b2ef",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/orchestrator-source/relocation.mjs"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/orchestrator-source/bootstrap-interruption.mjs",
+      "bytes": 8313,
+      "sha256": "2abc2af43f8cf261835635c4f36c9989a6abce8ee45c27a86edfa3a24e0c452c",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/orchestrator-source/bootstrap-interruption.mjs"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/orchestrator-source/live-materialization.mjs",
+      "bytes": 7657,
+      "sha256": "b8197296e2f8fd6f71744a2f0de2a4d2e2748d56f4b52bba11df4f4eef6cdc01",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/orchestrator-source/live-materialization.mjs"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json",
+      "bytes": 54602,
+      "sha256": "6612278f11f90c1c30a9e24ff7c058296842d24a2631a5c17a2da6673c730828",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/run-0-artifacts/process-ledger.json",
+      "bytes": 5970,
+      "sha256": "c39b6aad007747f1cadc4d8af6258f7bc2ffa8ff59c608a3eef1e42a6b58de1d",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/process-ledger.json"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/run-0-artifacts/bootstrap-postkill-before-restart-settlement.json",
+      "bytes": 1144,
+      "sha256": "7810a7bccb353044f25f24a8fe4703ebf2d0d29d8374ce243fb4a2ccc5095bf9",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/bootstrap-postkill-before-restart-settlement.json"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/run-0-artifacts/bootstrap-paused-stage.json",
+      "bytes": 518,
+      "sha256": "6be8e01be01d1f8711f03f824d3c4cec637aa0826e559bb3fa9b5b181017a8e7",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/bootstrap-paused-stage.json"
+    },
+    {
+      "path": "startup/bootstrap-interruption-1792644147274/run-0-artifacts/canonical-after-stop.json",
+      "bytes": 1677860,
+      "sha256": "083cbf0e85516893178f56e013ca0822adcd412ad4d24e296d38bbace3335060",
+      "original": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/canonical-after-stop.json"
+    },
+    {
+      "path": "proofs/receipt-candidate-v36-build-receipt.json",
+      "bytes": 375,
+      "sha256": "03d950e5d62c5981c7c73d9ad3e5bb97faff2086f667894f0b8a6679ebd135cf",
+      "original": "/tmp/lilka-performance-implementation-20261021/candidate-v36-build-receipt.json"
+    },
+    {
+      "path": "proofs/baselineReceipt-original-build-receipt.json",
+      "bytes": 374,
+      "sha256": "12d369dfbd57d904b090341ce70e459ba3c0147ffd769b1cf0ecd05a3e8d556c",
+      "original": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/original-build-receipt.json"
+    },
+    {
+      "path": "proofs/ci-desktop-ci-results.json",
+      "bytes": 1312548,
+      "sha256": "7167a750e392fde11be63c6090fb930024d949d8b5d9fb2f72f173d5ff085426",
+      "original": "/private/tmp/lilka-quality-h30JRI/artifacts/desktop-ci-results.json"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-20261022T044157Z.json",
+      "bytes": 2892,
+      "sha256": "c14856a16f1a16e43831e321e7ea57ff8b1d488a73823532a44ff474f36ca7d2",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-20261022T044157Z.json"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-20261022T045220Z.json",
+      "bytes": 6964,
+      "sha256": "2ae48bafe0df787bf76bf56875d1ea5fb3b467927e3fe2c0bda4584e08b524a6",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-20261022T045220Z.json"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-20261022T051814Z.json",
+      "bytes": 12678,
+      "sha256": "eabec4c437b3b7dc8a6d0acfcc3b73af791ad7b3d27dc7be71642fc62aec2abb",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-20261022T051814Z.json"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-20261022T053117Z.json",
+      "bytes": 12934,
+      "sha256": "5ac22fa60e449327b15bf8760bddfacbc80c8976cfc69ba3e1ed149c112ad4d0",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-20261022T053117Z.json"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-20261022T055413Z.json",
+      "bytes": 14810,
+      "sha256": "070b3d18d775d8b7a0fa87aa01e3a285cb7fcaa11c683aff111cf212a249a102",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-20261022T055413Z.json"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-controller-r2.log",
+      "bytes": 2526,
+      "sha256": "a44d3909be8091e2d54322c8168fcbf9a965570b2ad59160b47cf5ab7fa21398",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-controller-r2.log"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-controller-r3.log",
+      "bytes": 1347,
+      "sha256": "ad2bc0a081bc06ea551078dcb5ffc989e7ee1eabe5e967534d81b9f8c9950c60",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-controller-r3.log"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-controller-r4.log",
+      "bytes": 1347,
+      "sha256": "a2851c00b6aaf74128e190e8546205e96aa5a211cdd01028e9275cd44d4fc71e",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-controller-r4.log"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-controller-r5.log",
+      "bytes": 2621,
+      "sha256": "d367a61834aeba48c2ebf23e125ab00c72f69ac6855f0287c2f3454dd59ec16f",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-controller-r5.log"
+    },
+    {
+      "path": "controllers/final-pipeline-v36-controller.log",
+      "bytes": 2194,
+      "sha256": "5394f6bbebeb5fd6deb53ef210a702a73053a08112e8562dd6beb718c8725854",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-controller.log"
+    },
+    {
+      "path": "controllers/typecheck-build-v36-controller-r2.log",
+      "bytes": 696,
+      "sha256": "8cedf5cd5e4a109e246e16aa983cd81945d788b10addd19849d2b62f68b56f93",
+      "original": "/tmp/lilka-performance-implementation-20261021/typecheck-build-v36-controller-r2.log"
+    },
+    {
+      "path": "controllers/typecheck-build-v36-controller.log",
+      "bytes": 320,
+      "sha256": "c4bd86aacd17449915b7c80a56acd91019c981d13eb04cb2b65b2149cb49578f",
+      "original": "/tmp/lilka-performance-implementation-20261021/typecheck-build-v36-controller.log"
+    },
+    {
+      "path": "proofs/repeated-resource-comparison.json",
+      "bytes": 251052,
+      "sha256": "97eadea026716637f308835356db6a93e767a963d143209dcdcbbd49b8fdde49",
+      "original": "/tmp/lilka-performance-implementation-20261021/repeated-r02-v36-final/repeated-resource-comparison.json"
+    },
+    {
+      "path": "proofs/typecheck-v36-result.json",
+      "bytes": 333,
+      "sha256": "927511319b4624163af75540935fb321f8bb5c8f0c1c5e7eb921eccfd50819cb",
+      "original": "/tmp/lilka-performance-implementation-20261021/typecheck-v36-result.json"
+    },
+    {
+      "path": "proofs/typecheck-v36-final.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "original": "/tmp/lilka-performance-implementation-20261021/typecheck-v36-final.log"
+    },
+    {
+      "path": "proofs/typecheck-v36-r1-negative.log",
+      "bytes": 1013,
+      "sha256": "4927028ad8e1ccf9e56e271af7d0074de2d4db9cc7ee7f00ec2fec16dd64051e",
+      "original": "/tmp/lilka-performance-implementation-20261021/typecheck-v36-r1-negative.log"
+    },
+    {
+      "path": "analysis/aggregate-readonly.py",
+      "bytes": 8069,
+      "sha256": "b3f5533d4edc25e2140c324d866ba027c3d90921a57a868c4f281e8bcff53571",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/aggregate-readonly.py"
+    },
+    {
+      "path": "analysis/aggregate-verified-summary.json",
+      "bytes": 129878,
+      "sha256": "66d2033a7bbc33bb7a153d8476c54c5829f84374cbf02812bc472794316d71d0",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/aggregate-verified-summary.json"
+    },
+    {
+      "path": "analysis/r02-cpu-attribution.json",
+      "bytes": 161131,
+      "sha256": "e01a69f24966bb60f0ab9545b65d8b361b048f31cef25c6ba91ff61a14c498b0",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/r02-cpu-attribution.json"
+    },
+    {
+      "path": "analysis/soak-30m.json",
+      "bytes": 204753,
+      "sha256": "d6b89e44a4ed595a97daa303901f98809bd6ca3f2a9c6d3aea7794c2173537cb",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/soak-30m.json"
+    },
+    {
+      "path": "analysis/soak-30m.md",
+      "bytes": 5862,
+      "sha256": "5271e5e752b3288549194672f5645e044c821325b84b02c58172d2e11a3486bf",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/soak-30m.md"
+    },
+    {
+      "path": "analysis/soak-10m.json",
+      "bytes": 84648,
+      "sha256": "b1d18e26c9a122b6c54a9c286b7351e3c3d7a9076e6585441c68ed83ad16ab9f",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/soak-10m.json"
+    },
+    {
+      "path": "analysis/summarize-r02.py",
+      "bytes": 5213,
+      "sha256": "8ec633e3092a533476dd9634cd046843f520861b758bd4bf54df074cd4f8ad1c",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/summarize-r02.py"
+    },
+    {
+      "path": "analysis/soak-10m.md",
+      "bytes": 5136,
+      "sha256": "03b259f9fcec429092f035f48b3854dcac7376b45d92019ebd684ea2a023f6b6",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/soak-10m.md"
+    },
+    {
+      "path": "analysis/attribute-r02-cpu.py",
+      "bytes": 4889,
+      "sha256": "8c4c7d698015f9610ba187d47ac11608b24983d53fae3f3a2e6913408342c6cd",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/attribute-r02-cpu.py"
+    },
+    {
+      "path": "analysis/soak-60m.json",
+      "bytes": 381521,
+      "sha256": "cbc22b92f30120c4c8ea04ca966151b5af3e83241c59a1300f0d90ca76435841",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/soak-60m.json"
+    },
+    {
+      "path": "analysis/r02-cpu-attribution.md",
+      "bytes": 1328,
+      "sha256": "8a4752415fe3065eb6017fea7d0aaa0b65f72a77c7df0eda401383f288cd51b4",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/r02-cpu-attribution.md"
+    },
+    {
+      "path": "analysis/r02-independent-review.json",
+      "bytes": 52331,
+      "sha256": "87d14e4489d759b77f3f04fdb58e8c2096615ac0dc4059b589514f5127f33b89",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/r02-independent-review.json"
+    },
+    {
+      "path": "analysis/r02-analysis.md",
+      "bytes": 2458,
+      "sha256": "a7698f97ce80f46c639da2023f6db5deaaac6277acfad913683876c7cfe61bca",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/r02-analysis.md"
+    },
+    {
+      "path": "analysis/r02-analysis.json",
+      "bytes": 15769,
+      "sha256": "17b0649614d1af33998e0a768042f59c27d145eaf1df0db37cae5145c2955818",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/r02-analysis.json"
+    },
+    {
+      "path": "analysis/aggregate-verified-summary.md",
+      "bytes": 2316,
+      "sha256": "178ed9d5c5b562669f775efb28790d4f3ddccd4ac1b556559d76808cf53cedc3",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/aggregate-verified-summary.md"
+    },
+    {
+      "path": "analysis/soak-60m.md",
+      "bytes": 6830,
+      "sha256": "e81a0cb446832376a705a6a2a1d122374626254dab18ba525447a129039fbee6",
+      "original": "/tmp/lilka-performance-implementation-20261021/final-analysis-v36/soak-60m.md"
+    }
+  ],
+  "allCopiesSha256Matched": true
+}

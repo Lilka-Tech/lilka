@@ -39,6 +39,10 @@ export type UserSettingsUpdatePayload = {
   taskTitleRegenerateEvery?: number | null;
   resumeInterruptedTasks?: boolean;
   contextWindowCapTokens?: number | null;
+  transcriptionBackend?: 'whisper-local' | 'openai-compatible';
+  transcriptionProviderId?: string | null;
+  transcriptionModel?: string | null;
+  transcriptionCredentialId?: string | null;
   transcriptionWhisperModel?: string;
   transcriptionLanguage?: string | null;
 };
@@ -57,6 +61,10 @@ export class UserSettingsRepository {
   ) {}
 
   // ----- Settings -----
+
+  async findFirstIdentity(): Promise<Pick<UserSettingsEntity, 'id' | 'activeAccountId'> | null> {
+    return this.settingsRepo.findOne({ where: {}, select: { id: true, activeAccountId: true } });
+  }
 
   async findFirstWithPreferences(): Promise<(UserSettingsEntity & { modelPreferences: ModelPreferenceEntity[] }) | null> {
     this.logger.info('input={}');

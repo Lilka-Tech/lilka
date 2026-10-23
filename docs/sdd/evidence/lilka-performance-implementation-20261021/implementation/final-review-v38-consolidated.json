@@ -1,0 +1,74 @@
+{
+  "review": "independent final metadata/document readback V38",
+  "status": "passed-with-explicit-scope-limitations",
+  "evidence": {
+    "mainReport": "docs/sdd/lilka-performance-implementation-results-20261021.md",
+    "summary": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v38/summary.json",
+    "archiveAudit": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v38/archive-audit.json",
+    "attestation": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v38/current-input-attestation.json"
+  },
+  "verifiedCounts": {
+    "ciFiles": 209,
+    "ciTestsPassed": 1197,
+    "ciTestsFailed": 0,
+    "latestPackagedCampaigns": 35,
+    "attemptsIncludingHistoricalFailures": 41,
+    "historicalFailures": 6,
+    "archiveCopies": 945,
+    "archiveAuditChecks": 2139,
+    "archiveAuditErrors": 0,
+    "attestedSupportFiles": 2180
+  },
+  "checks": {
+    "currentAttestationPassed": true,
+    "sourceMatchesSummary": true,
+    "archiveCountsMatch": true,
+    "allMainReportRelativeLinksExist": true,
+    "fullPlanNotAccepted": true,
+    "actualCi209Files1197Pass0Fail": true,
+    "taskInventory36Unique": true
+  },
+  "mainReportLinks": [
+    {
+      "target": "evidence/lilka-performance-audit-20261021/issues.json",
+      "exists": true
+    },
+    {
+      "target": "evidence/lilka-performance-implementation-20261021/implementation/validation-harness-corrections-v32.json",
+      "exists": true
+    },
+    {
+      "target": "evidence/lilka-performance-implementation-20261021/implementation/final-runs-v38/summary.json",
+      "exists": true
+    },
+    {
+      "target": "evidence/lilka-performance-implementation-20261021/implementation/final-runs-v38/archive.json",
+      "exists": true
+    },
+    {
+      "target": "evidence/lilka-performance-implementation-20261021/implementation/implementation-status.json",
+      "exists": true
+    },
+    {
+      "target": "evidence/lilka-performance-implementation-20261021/implementation/closure-v38-review-and-acceptance.json",
+      "exists": true
+    },
+    {
+      "target": "lilka-performance-implementation-results-v36-preserved.md",
+      "exists": true
+    },
+    {
+      "target": "evidence/lilka-performance-implementation-20261021/implementation/residual-analysis-v36.json",
+      "exists": true
+    }
+  ],
+  "findings": [],
+  "scopeConclusions": [
+    "H01 is implemented and exercised for exact-port strict macOS outer-Seatbelt profile. Report explicitly distinguishes inherited Node probes and actual process lineage from individual engine denials, endpoint authentication and normal Chromium/native-platform acceptance.",
+    "V36 CPU/footprint observations, inconclusive RSS, startup +244.73ms and ACP full-first-turn +146.65ms remain historical and are not relabeled V38, TTFT, thermal or production acceptance.",
+    "Current source/bundle receipt and local validation do not imply installation into /Applications/Lilka.app or modification of personal data.",
+    "35 latest packaged reports were independently checksum/policy/cleanup reviewed earlier; final209-file CI and unchanged input attestation now complete the current local regression evidence.",
+    "Archive audit2139/0 is read back here, not reexecuted; this review does not independently hash all945 copies again."
+  ],
+  "execution": "Read-only JSON/Markdown/code provenance analysis only; no apps/tests/builds or input edits."
+}

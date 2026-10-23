@@ -24,7 +24,7 @@ describe('conversation lifecycle', () => {
     const update = new UpdateConversationUseCase(
       logger,
       {
-        findConversationById: async () => ({ id, archived: false, projectId: null, kind: 'agent' }),
+        findConversationMetadataById: async () => ({ id, archived: false, projectId: null, kind: 'agent' }),
         updateConversation,
       } as never,
       {} as never,
@@ -54,7 +54,7 @@ describe('conversation lifecycle', () => {
       };
       const moduleRef = { get: (token: { name: string }) => (token.name === 'ConversationGenerationRunService' ? run : warm) };
       const repo = {
-        findConversationById: async () => ({ id }),
+        findConversationMetadataById: async () => ({ id }),
         findSideChildren: async () => [],
         deleteConversation: async () => {
           events.push('delete');
@@ -91,7 +91,7 @@ describe('conversation lifecycle', () => {
             : { releaseForConversation: async () => {} },
     };
     const repo = {
-      findConversationById: async () => ({ id, projectId, kind: 'agent' }),
+      findConversationMetadataById: async () => ({ id, projectId, kind: 'agent' }),
       findSideChildren: async () => [],
       deleteConversation: async () => ({ id }),
     };
@@ -123,7 +123,7 @@ describe('conversation lifecycle', () => {
     const deletion = new DeleteConversationUseCase(
       logger,
       {
-        findConversationById: async () => ({ id, projectId, kind: 'agent', archived: true }),
+        findConversationMetadataById: async () => ({ id, projectId, kind: 'agent', archived: true }),
         findSideChildren: async () => [],
         deleteConversation: async () => ({ id }),
       } as never,
@@ -163,7 +163,7 @@ describe('conversation lifecycle', () => {
           : { releaseForConversation: async () => {} },
     };
     const repo = {
-      findConversationById: async (key: string) => ({ id: key, projectId: null, kind: 'agent', archived: true }),
+      findConversationMetadataById: async (key: string) => ({ id: key, projectId: null, kind: 'agent', archived: true }),
       findSideChildren: async (key: string) => sideChildrenByParent[key] ?? [],
       deleteConversation: async (key: string) => {
         deleted.push(key);
@@ -191,7 +191,7 @@ describe('conversation lifecycle', () => {
     };
     const repo = {
       // The deleted conversation is a side chat: it carries parentConversationId.
-      findConversationById: async () => ({
+      findConversationMetadataById: async () => ({
         id: childId,
         projectId: null,
         kind: 'agent',
@@ -230,7 +230,7 @@ describe('conversation lifecycle', () => {
           : { releaseForConversation: async () => {} },
     };
     const repo = {
-      findConversationById: async () => ({ id: rootId, projectId: null, kind: 'agent', archived: true, parentConversationId: null }),
+      findConversationMetadataById: async () => ({ id: rootId, projectId: null, kind: 'agent', archived: true, parentConversationId: null }),
       findSideChildren: async () => [],
       deleteConversation: async () => ({ id: rootId, parentConversationId: null, workspaceSelection: { version: 1, members: [] } }),
     };
@@ -253,7 +253,7 @@ it('clears ACP selections only when the conversation changes agents', async () =
   const updateConversation = mock(async (key: string, data: object) => ({ ...prior, id: key, ...data }));
   const update = new UpdateConversationUseCase(
     logger,
-    { findConversationById: async () => prior, updateConversation } as never,
+    { findConversationMetadataById: async () => prior, findLatestMessageId: async () => null, updateConversation } as never,
     { assertTarget: async () => {} } as never,
     transitions,
     queryUpdated,

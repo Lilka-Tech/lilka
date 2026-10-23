@@ -1,12 +1,12 @@
 import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
-import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
+import { groupModelsForPicker } from '@/client/lilka/utils/model-picker-groups';
+import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 
 const dialogBackdropStyle: CSSProperties = {
   position: 'fixed',
@@ -190,13 +190,21 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   }>;
   const modelGroups = useMemo(() => groupModelsForPicker(models, { lilkaFreeConfigured }), [models, lilkaFreeConfigured]);
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
-  const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
+  const acpProviders = (acpProvidersQuery.data ?? []) as Array<{
+    id: string;
+    name: string;
+    command: string;
+  }>;
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
       void utils.agentRouter.queryAgents.invalidate();
       if (scopeProjectId) {
-        void utils.agentRouter.queryAgentsByProject.invalidate({ projectId: scopeProjectId });
-        void utils.projectRouter.queryProjectById.invalidate({ id: scopeProjectId });
+        void utils.agentRouter.queryAgentsByProject.invalidate({
+          projectId: scopeProjectId,
+        });
+        void utils.projectRouter.queryProjectById.invalidate({
+          id: scopeProjectId,
+        });
         void utils.projectRouter.queryProjects.invalidate();
       }
       onCreated(agent.id, undefined);
@@ -220,7 +228,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
 
   useEffect(() => {
     if (!lilkaFreeConfigured || backendKind !== 'none' || selectedModelId) return;
-    const lilkaFreeModel = models.find((model) => model.provider?.name === ProviderName.LILKA_FREE);
+    const lilkaFreeModel = models.find(isLilkaFreeModel);
     if (!lilkaFreeModel) return;
     setBackendKind('model');
     setSelectedModelId(lilkaFreeModel.id);
@@ -407,7 +415,13 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
               </select>
             ) : null}
             {backendKind === 'acp' && !acpProvidersQuery.isLoading && acpProviders.length === 0 ? (
-              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  color: 'var(--lk-fg-3)',
+                  lineHeight: 1.45,
+                }}
+              >
                 {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
               </span>
             ) : null}

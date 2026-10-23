@@ -1,0 +1,91 @@
+/** Baseline proof: actual SQLite/service/tRPC/Fastify, transport source unchanged. */
+import { expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import Fastify from 'fastify';
+import { initTRPC } from '@trpc/server';
+import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify';
+import { DataSource } from 'typeorm';
+import { SqliteDriver } from 'typeorm/driver/sqlite/SqliteDriver';
+import type { Database } from 'sqlite3';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { ResponsePartBatchEntity } from '@/server/lilka/execution-traces/domain/entities/response-part-batch.entity';
+import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
+import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
+import { ConversationGenerationRunRepository } from '@/server/lilka/messages/domain/repositories/conversation-generation-run.repository';
+import type { ConversationGenerationRunEntity } from '@/server/lilka/messages/domain/entities/conversation-generation-run.entity';
+import type { UUID } from '@/server/shared/types/uuid';
+import { desktopStreamBudget, replayStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+
+function gate() { let release!: () => void; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; }
+/** Inert collaborators fail if the actual readReplayPage calls unrelated inference/memory paths. */
+function forbidden<T>(): T { return new Proxy({}, { get(target, key) { if (Object.hasOwn(target, key)) return Reflect.get(target, key); throw new Error(`UNEXPECTED_COLLABORATOR:${String(key)}`); } }) as T; }
+
+async function fixture() {
+  if (!process.env.LILKA_HARNESS_RUN_ID || !process.env.LILKA_DATA_DIR) throw Error('H01_REQUIRED');
+  const db = await new DataSource({ type: 'sqlite', database: join(process.env.LILKA_DATA_DIR, `transport-${randomUUID()}.sqlite`), entities: [ExecutionTraceEntity, TraceEventEntity, ExecutionModelCallEntity, ResponsePartBatchEntity], synchronize: true }).initialize();
+  const logger = { info() {}, debug() {}, warn() {}, error() {} };
+  const redaction = new TraceRedactionService();
+  const traceArgs = [logger, db.getRepository(ExecutionTraceEntity), db.getRepository(TraceEventEntity), forbidden(), forbidden(), forbidden(), forbidden(), redaction, undefined, db] as ConstructorParameters<typeof ExecutionTraceService>;
+  const traces = new ExecutionTraceService(...traceArgs);
+  const journal = new ExecutionJournalService(db.getRepository(ExecutionModelCallEntity), db.getRepository(ResponsePartBatchEntity), traces, redaction, db);
+  const runId = randomUUID() as UUID, conversationId = randomUUID() as UUID;
+  const trace = await db.getRepository(ExecutionTraceEntity).save({ generationRunId: runId, conversationId, projectId: randomUUID(), kind: 'conversation', status: 'running', schemaVersion: 2 });
+  const call = await journal.startModelCall({ executionId: trace.id, idempotencyKey: 'transport' });
+  const expected = Array.from({ length: 4 }, (_, index) => `${index}:` + String.fromCharCode(65 + index).repeat(19000));
+  for (let index = 0; index < expected.length; index++) await journal.appendPartBatch({ executionId: trace.id, modelCallId: call.id, parts: [{ partId: `p${index}`, partIndex: index, type: 'text-delta', occurredAt: new Date(), payload: { text: expected[index] } }] });
+  // Real file SQLite projection; no memory map supplies run ownership.
+  await db.query('CREATE TABLE transport_run(id TEXT PRIMARY KEY,conversationId TEXT,status TEXT)');
+  await db.query('INSERT INTO transport_run VALUES(?,?,?)', [runId, conversationId, 'running']);
+  const repo = Object.assign(forbidden<ConversationGenerationRunRepository>(), {
+    async findMetadataById(id: UUID) { const rows = await db.query('SELECT id,conversationId,status FROM transport_run WHERE id=?', [id]); return (rows[0] ?? null) as ConversationGenerationRunEntity | null; },
+  });
+  const runRepo = { findMetadataById: repo.findMetadataById } as ConversationGenerationRunRepository;
+  const args = [forbidden(), runRepo, forbidden(), forbidden(), logger, undefined, undefined, undefined, undefined, undefined, undefined, journal, db] as ConstructorParameters<typeof ConversationGenerationRunService>;
+  const service = new ConversationGenerationRunService(...args);
+  const fastify = Fastify();
+  const sent = gate(), sendRelease = gate(), heldStarted = gate(), held = gate(), pageDone = gate(), streamRelease = gate(), cancelStarted = gate(), cancelRelease = gate(), responseClosed = gate();
+  fastify.addHook('onRequest', async (_request, reply) => { reply.raw.once('close', responseClosed.release); });
+  let retainedResponse: Response | undefined;
+  fastify.addHook('onSend', async (_request, _reply, payload) => { if (payload instanceof Response) retainedResponse = payload; sent.release(); await sendRelease.promise; return payload; });
+  const t = initTRPC.create();
+  const router = t.router({
+    page: t.procedure.query(async () => { const result = await service.readReplayPage({ conversationId, runId }); pageDone.release(); return result; }),
+    held: t.procedure.query(async () => { heldStarted.release(); await held.promise; return 'HELD'; }),
+    // Regression: ordinary existing large API output is not subjected to replay preflight policy.
+    largeHistory: t.procedure.query(() => 'H'.repeat(2 * 1024 * 1024)),
+    stream: t.procedure.subscription(async function* () {
+      try { yield { text: 'SSE_CANONICAL_FIRST' }; await streamRelease.promise; yield { text: 'SSE_CANONICAL_FINAL' }; }
+      finally { cancelStarted.release(); await cancelRelease.promise; }
+    }),
+    streamError: t.procedure.subscription(async function* () { yield { text: 'BEFORE_STREAM_ERROR' }; throw new Error('EXPECTED_FIXTURE_STREAM_ERROR'); }),
+  });
+  await fastify.register(fastifyTRPCPlugin, { prefix: '/trpc', trpcOptions: { router } });
+  const address = await fastify.listen({ host: '127.0.0.1', port: 0 });
+  return { db, fastify, service, expected, address, sent, sendRelease, heldStarted, held, pageDone, streamRelease, cancelStarted, cancelRelease, responseClosed,
+    get retainedResponse() { return retainedResponse; },
+    async close() { held.release(); sendRelease.release(); streamRelease.release(); cancelRelease.release(); await fastify.close(); service.onModuleDestroy(); await db.destroy(); } };
+}
+
+
+test('PERF42 baseline proves real serialized Response remains retained after replay credit is released', async () => {
+  const baseline = replayStreamBudget.snapshot().usedBytes;
+  const f = await fixture();
+  try {
+    const request = fetch(`${f.address}/trpc/page`);
+    await f.sent.promise;
+    expect(f.retainedResponse).toBeInstanceOf(Response);
+    expect(f.retainedResponse!.body).not.toBeNull();
+    expect(f.retainedResponse!.bodyUsed).toBe(false);
+    expect(replayStreamBudget.snapshot().usedBytes).toBe(baseline);
+    f.sendRelease.release();
+    const response = await request;
+    const wire = await response.text();
+    for (const text of f.expected) expect(wire.includes(text)).toBe(true);
+    console.log(JSON.stringify({ finding: 'PERF42', phase: 'before-transport-fix', retainedSerializedResponse: true, replayCreditDelta: replayStreamBudget.snapshot().usedBytes - baseline, canonicalCharacters: f.expected.reduce((n, text) => n + text.length, 0), realSQLite: true, realFastifyTrpc: true }));
+  } finally { await f.close(); }
+});

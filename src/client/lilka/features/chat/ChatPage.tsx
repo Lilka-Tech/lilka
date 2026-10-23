@@ -1,6 +1,9 @@
+import { resolveLocalApiUrl } from '@/client/lilka/config';
+import { useSharedGenerationActivity } from '@/client/lilka/hooks/useSharedGenerationActivity';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { resolveLinkedConversation, shouldWaitForLinkedConversation } from './resolve-linked-conversation';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { isBuiltInChatAgent, resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
@@ -556,11 +559,26 @@ export function ChatPage({
       ) as unknown as ClientConversationListItem[],
     [projectScopedConversations],
   );
-  const typedAllConversations = (
+  const typedAllConversations = useMemo(() => (
     projectScope
       ? scopedChatConversations
       : (globalConversations as unknown as ClientConversationListItem[]).filter((conversation) => conversation.kind !== ConversationKind.AGENCY)
-  ) as ClientConversationListItem[];
+  ) as ClientConversationListItem[], [projectScope, scopedChatConversations, globalConversations]);
+  const linkedConversationQueryEnabled = Boolean(
+    activeConversationId && !typedAllConversations.some((conversation) => conversation.id === activeConversationId) && createdConversation?.id !== activeConversationId,
+  );
+  const linkedConversationQuery = trpc.conversationRouter.queryConversationById.useQuery(
+    { id: activeConversationId ?? '' },
+    { enabled: linkedConversationQueryEnabled, retry: false },
+  );
+  const linkedConversation = resolveLinkedConversation(activeConversationId, projectScope?.projectId, linkedConversationQuery.data);
+  const waitingForLinkedConversation = shouldWaitForLinkedConversation({
+    activeId: activeConversationId,
+    routeId: searchParams.get('conversation'),
+    enabled: linkedConversationQueryEnabled,
+    pending: linkedConversationQuery.isPending,
+    fetching: linkedConversationQuery.isFetching,
+  });
   const targetIdentity = useMemo(() => {
     const map = new Map<string, { name: string }>();
     for (const agent of agents) map.set(`agent:${agent.id}`, { name: agent.name });
@@ -573,33 +591,10 @@ export function ChatPage({
   const filteredConversations = typedAllConversations;
   const conversations = typedAllConversations;
   const conversationIds = useMemo(() => conversations.map((conversation) => conversation.id), [conversations]);
-  const [generatingConversationIds, setGeneratingConversationIds] = useState<Set<string>>(new Set());
+  const generatingConversationIds = useSharedGenerationActivity(conversationIds, isWorkspaceSurfaceActive);
 
   const unreadConversationIds = useUnreadCompletions(generatingConversationIds, activeConversationId, isWorkspaceSurfaceActive);
 
-  useEffect(() => {
-    let disposed = false;
-    let refreshing = false;
-    const refresh = async () => {
-      if (refreshing) return;
-      refreshing = true;
-      try {
-        const active = await trpcClient.messageRouter.queryActiveConversationGenerations.query({ conversationIds });
-        if (!disposed) setGeneratingConversationIds(new Set(active.conversationIds.map(String)));
-      } catch {
-        // A failed status read is not a terminal run event. Preserve the last
-        // confirmed state and reconcile on the next successful request.
-      } finally {
-        refreshing = false;
-      }
-    };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 1_500);
-    return () => {
-      disposed = true;
-      window.clearInterval(timer);
-    };
-  }, [conversationIds]);
 
   useEffect(() => {
     if (!activeConversationId || !projectScope) return;
@@ -664,7 +659,7 @@ export function ChatPage({
 
   // Auto-select the most recent conversation that already has content; otherwise open a draft.
   useEffect(() => {
-    if (openInLocalDraft) return;
+    if (openInLocalDraft || searchParams.has('conversation')) return;
     if (!activeConversationId && !isDraftOpen && conversations.length > 0) {
       const preferred = pickPreferredConversation(conversations);
       if (preferred) {
@@ -673,15 +668,16 @@ export function ChatPage({
       }
       setIsDraftOpen(true);
     }
-  }, [conversations, activeConversationId, isDraftOpen, openInLocalDraft, setActiveConversationId, setIsDraftOpen]);
+  }, [conversations, activeConversationId, isDraftOpen, openInLocalDraft, searchParams, setActiveConversationId, setIsDraftOpen]);
 
   // If the selected conversation disappears (deleted, filtered, or project changed), fall back.
   useEffect(() => {
     // A fresh project opening owns selection until its persisted conversation arrives.
     if (openInLocalDraft && projectScope && !searchParams.has('conversation')) return;
     if (isFetchingConversations || conversationsError) return;
-    if (!activeConversationId) return;
+    if (!activeConversationId || waitingForLinkedConversation) return;
 
+    if (linkedConversation) return;
     if (typedAllConversations.find((c) => c.id === activeConversationId) || createdConversation?.id === activeConversationId) return;
 
     const rawConversation = projectScope
@@ -708,6 +704,8 @@ export function ChatPage({
     globalConversations,
     conversationsError,
     typedAllConversations,
+    linkedConversation,
+    waitingForLinkedConversation,
     isFetchingConversations,
     navigate,
     projectScope,
@@ -723,7 +721,9 @@ export function ChatPage({
   }, [conversations, createdConversation]);
   const active = isDraftOpen
     ? null
-    : (typedAllConversations.find((c) => c.id === activeConversationId) ?? (createdConversation?.id === activeConversationId ? createdConversation : null));
+    : (typedAllConversations.find((c) => c.id === activeConversationId) ??
+      (createdConversation?.id === activeConversationId ? createdConversation : null) ??
+      (linkedConversation as unknown as ClientConversationListItem | null));
   const activeKind = active?.kind;
   const activeTargetId = active?.targetId;
   useEffect(() => {
@@ -1017,7 +1017,7 @@ export function ChatPage({
       groupByAgent: chatCategory === 'by-agent',
       header: sidebarHeader,
       renderThreadChildren: projectScope
-        ? (conversationId: string) => <ThreadAccessPanel conversationId={conversationId} onSelectParent={() => handleSelectConversation(conversationId)} />
+        ? (conversationId: string) => <ThreadAccessPanel conversationId={conversationId} onSelectConversation={handleSelectConversation} />
         : undefined,
     };
     if (conversationListPlacement === 'right' || conversationListPlacement === 'external') {
@@ -1594,6 +1594,7 @@ export function ActiveChatPane({
   });
   const {
     messages,
+    historyNavigation,
     contextCheckpoints,
     streaming,
     isGenerating,
@@ -1746,22 +1747,13 @@ export function ActiveChatPane({
         return;
       }
       if (action === 'export-json' || action === 'export-md') {
-        const snapshot: ClientConversationResponse = {
-          id: conversation.id,
-          title: conversation.title,
-          kind: conversation.kind,
-          surface: conversation.surface,
-          targetId: conversationTargetId ?? '',
-          targetName: typeof conversation.targetName === 'string' ? conversation.targetName : null,
-          pinned: conversation.pinned,
-          createdAt: conversation.createdAt,
-          updatedAt: conversation.updatedAt,
-          messages,
-          contextCheckpoints: [],
-          transitions: [],
-        };
-        if (action === 'export-json') exportConversationAsJson(snapshot as unknown as ConversationResponse);
-        else exportConversationAsMarkdown(snapshot as unknown as ConversationResponse);
+        const url = resolveLocalApiUrl(`/conversations/${encodeURIComponent(conversation.id)}/export?format=${action === 'export-json' ? 'json' : 'markdown'}`);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = '';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
         onToastSuccess(uiText('chat.export.started.54f35b'));
       }
     },
@@ -1837,6 +1829,7 @@ export function ActiveChatPane({
       conversation={conversation}
       conversationTargetId={conversationTargetId}
       resolvedTargetName={resolvedTargetName}
+      historyNavigation={historyNavigation}
       messages={
         messages.length === 0 && initialPrompt
           ? [
@@ -1903,6 +1896,7 @@ function ActiveChatPaneWithChanges({
   conversationTargetId,
   resolvedTargetName,
   messages,
+  historyNavigation,
   contextCheckpoints,
   streaming,
   error,
@@ -1946,6 +1940,7 @@ function ActiveChatPaneWithChanges({
   resolvedTargetName: string | null;
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — messages shape varies by source
   messages: any[];
+  historyNavigation: import('@/client/lilka/hooks/useConversationHistoryWindow').ConversationHistoryNavigation;
   contextCheckpoints: import('@/server/shared/types/message-generation.type').ConversationContextCheckpoint[];
   // biome-ignore lint/suspicious/noExplicitAny: internal passthrough — streaming state from useConversationStream
   streaming: any;
@@ -2029,6 +2024,7 @@ function ActiveChatPaneWithChanges({
           </p>
         )}
         <MessagesList
+          historyNavigation={historyNavigation}
           conversation={
             {
               id: conversation.id,
@@ -2042,6 +2038,7 @@ function ActiveChatPaneWithChanges({
               createdAt: conversation.createdAt,
               updatedAt: conversation.updatedAt,
               messages,
+              contextCheckpoints,
             } as unknown as ConversationResponse
           }
           streaming={streaming}

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
@@ -7,6 +7,7 @@ import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/u
 import type { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import type { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContract } from '../../domain/contracts/conversation.contract';
 
 @Injectable()
@@ -17,6 +18,7 @@ export class ConversationAdapter implements ConversationContract {
     private readonly createConversationUseCase: CreateConversationUseCase,
     private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,
     private readonly updateConversationUseCase: UpdateConversationUseCase,
+    @Optional() private readonly conversations?: ConversationRepository,
   ) {}
 
   async create(input: {
@@ -38,7 +40,7 @@ export class ConversationAdapter implements ConversationContract {
 
   async queryById(id: UUID): Promise<ConversationEntity> {
     this.logger.info(`id=${id}`);
-    const conversation = await this.queryConversationByIdUseCase.execute(id);
+    const conversation = this.conversations ? await this.conversations.findConversationMetadataById(id) : await this.queryConversationByIdUseCase.execute(id);
     this.logger.debug(`completed`);
     return conversation;
   }

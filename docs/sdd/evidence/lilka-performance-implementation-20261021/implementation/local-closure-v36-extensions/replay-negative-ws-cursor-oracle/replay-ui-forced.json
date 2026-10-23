@@ -1,0 +1,90 @@
+{
+  "status": "failed",
+  "scenario": "SC20-forced-renderer-partialbatch-and-retired-ABA",
+  "uiPartialBatchCursor": false,
+  "privateReactOrReducerMutation": false,
+  "transport": "actual Playwright websocket pass-through with bounded withholding and literal disconnect",
+  "abaScope": "original captured retired run/subscription envelope; IDs are not remapped",
+  "cases": [],
+  "rendererJournalRequests": 61,
+  "failure": "SC20_RENDERER_RECONNECT_GAP_NOT_OBSERVED",
+  "wire": {
+    "connections": 2,
+    "subscriptions": [
+      {
+        "connection": 1,
+        "id": 11,
+        "runId": "cc8a862f-36de-48dc-90e2-049b99975fc5",
+        "fromEventIndex": 0
+      },
+      {
+        "connection": 2,
+        "id": 11,
+        "runId": "cc8a862f-36de-48dc-90e2-049b99975fc5",
+        "fromEventIndex": 0
+      }
+    ],
+    "retired": [],
+    "frames": 1790,
+    "blockedFrames": 1401,
+    "blockedBytes": 387519,
+    "gaps": 1,
+    "captured": {
+      "packet": {
+        "id": 11,
+        "result": {
+          "type": "data",
+          "data": {
+            "type": "reasoning-delta",
+            "text": "SC20_REASON_A",
+            "journalSource": {
+              "streamKey": "66f0ed99-2377-4e7d-831d-b0affe328c19",
+              "sourceStart": 5,
+              "sourceEnd": 6,
+              "textStart": 11,
+              "textEnd": 24
+            },
+            "occurredAt": "2026-10-22T12:45:21.398Z",
+            "eventIndex": 7
+          }
+        }
+      },
+      "raw": "{\"id\":11,\"result\":{\"type\":\"data\",\"data\":{\"type\":\"reasoning-delta\",\"text\":\"SC20_REASON_A\",\"journalSource\":{\"streamKey\":\"66f0ed99-2377-4e7d-831d-b0affe328c19\",\"sourceStart\":5,\"sourceEnd\":6,\"textStart\":11,\"textEnd\":24},\"occurredAt\":\"2026-10-22T12:45:21.398Z\",\"eventIndex\":7}}}",
+      "source": {
+        "streamKey": "66f0ed99-2377-4e7d-831d-b0affe328c19",
+        "sourceStart": 5,
+        "sourceEnd": 6,
+        "textStart": 11,
+        "textEnd": 24
+      },
+      "eventIndex": 7,
+      "runId": "cc8a862f-36de-48dc-90e2-049b99975fc5",
+      "connection": 1,
+      "sha256": "c3659e98a2bd91e6dffac4361f7825bfaaca397b1cfbaba14968f480a5dce708"
+    },
+    "held": false,
+    "reconnects": 1,
+    "staleReplays": 0,
+    "ledger": [
+      {
+        "kind": "delivered-prefix",
+        "runId": "cc8a862f-36de-48dc-90e2-049b99975fc5",
+        "eventIndex": 7,
+        "source": {
+          "streamKey": "66f0ed99-2377-4e7d-831d-b0affe328c19",
+          "sourceStart": 5,
+          "sourceEnd": 6,
+          "textStart": 11,
+          "textEnd": 24
+        }
+      },
+      {
+        "kind": "actual-server-gap",
+        "connection": 2,
+        "runId": "cc8a862f-36de-48dc-90e2-049b99975fc5",
+        "eventIndex": 1032,
+        "baseEventIndex": 1033
+      }
+    ]
+  }
+}

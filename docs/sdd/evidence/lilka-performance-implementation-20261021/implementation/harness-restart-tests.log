@@ -1,0 +1,47 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/contracts/supervisor-close.test.ts:
+(pass) supervisor retains ownership after cleanup failure and permits a later cleanup retry [2954.89ms]
+(pass) ledger retains a discovered detached child after its launcher exits and cleanup removes only owned PIDs [648.08ms]
+(pass) stopOwned confirms exit, retains ledger and permits another incarnation before permanent close [991.65ms]
+(pass) failed stopOwned retains identities, refuses new launches, and a later retry can reopen spawning [3406.01ms]
+(pass) stopOwned includes a spawn already in flight before process registration [914.78ms]
+
+test/harness/desktop/contracts/isolation.test.ts:
+(pass) child environment has no inherited credentials and exclusive writable roots [93.47ms]
+(pass) OS policy allows loopback and denies external network and outside writes [454.18ms]
+(pass) supervisor rejects root override and closes an owned resistant child [673.95ms]
+(pass) known local-service port denial prevents even a connection to a live synthetic sentinel [451.39ms]
+
+test/harness/desktop/tests/contracts/runner-cleanup.test.ts:
+(pass) Harness cleanup failure paths without launching Electron > a browser close that never resolves reaches supervisor cleanup within a bounded deadline [21.25ms]
+(pass) Harness cleanup failure paths without launching Electron > rejected browser and supervisor cleanup retain both failure evidences [0.10ms]
+(pass) Harness cleanup failure paths without launching Electron > rejected supervisor setup still cleans the allocated environment and preserves error records [89.09ms]
+(pass) Harness cleanup failure paths without launching Electron > rejected platform setup still cleans the allocated environment and preserves error records [88.47ms]
+
+test/harness/desktop/tests/contracts/packaged-runner.test.ts:
+(pass) Packaged harness gates > new local defaults or missing OS port proof block bootstrap instead of reaching a real provider [0.24ms]
+(pass) Packaged harness gates > outer-Seatbelt-only is explicit, macOS-only and impossible without this run’s full proof [0.11ms]
+(pass) Packaged harness gates > rejects public endpoints, credentials and non-origin URLs [0.05ms]
+(pass) Packaged harness gates > build receipt detects dirty source and sidecar divergence, not just the asar [141.15ms]
+(pass) Packaged harness gates > missing build proof prevents launch and still invokes cleanup with a setup failure report [1.41ms]
+(pass) Packaged harness gates > a signaled app exit fails before any CDP attachment instead of waiting for the scenario deadline [48.38ms]
+(pass) Packaged harness gates > single-run or unavailable metrics never produce statistical pass [0.28ms]
+(pass) Packaged harness gates > repeated-run gate rejects regressions, preserves uncertainty and requires frozen budgets [4.33ms]
+(pass) Independent durable quality oracle > does not accept lost/duplicated/wrong-order or provisional assistant data [0.21ms]
+(pass) Independent durable quality oracle > reads a SQLite file independently and rejects a completed-looking duplicate [5.58ms]
+
+test/harness/desktop/tests/contracts/packaged-restart.test.ts:
+(pass) internal restart uses same private DB/build/environment, new CDP and owned endpoint; concurrent callers share one restart [95.37ms]
+(pass) restart rejects stop failure without accepting an unverified incarnation [54.02ms]
+(pass) restart rejects hash failure without accepting an unverified incarnation [64.38ms]
+(pass) restart rejects executable failure without accepting an unverified incarnation [59.50ms]
+(pass) restart rejects ownership failure without accepting an unverified incarnation [78.52ms]
+(pass) restart rejects environment failure without accepting an unverified incarnation [53.81ms]
+(pass) restart rejects database-symlink failure without accepting an unverified incarnation [56.62ms]
+(pass) restart support never admits preseeded data on first boot [55.10ms]
+
+ 31 pass
+ 0 fail
+ 158 expect() calls
+Ran 31 tests across 5 files. [11.85s]

@@ -16,6 +16,7 @@ import type { AgentEntity } from '../entities/agent.entity';
 import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 import { normalizeAgentCapabilityModes } from '../services/agent-capability-mode.policy';
+import { normalizeAgentIoProfile } from '../services/agent-io-profile.policy';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
   modelId?: string | null;
@@ -52,6 +53,8 @@ export class UpdateAgentUseCase {
 
   private async executeCoordinated(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
+    const ioProfile = normalizeAgentIoProfile(data.ioProfile);
+    if (ioProfile !== undefined) data = { ...data, ioProfile };
 
     const changesIdentity = [
       'name',

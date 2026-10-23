@@ -67,7 +67,7 @@ describe('native project assistant provisioning', () => {
       nativeIdentityMigration: true,
     });
     expect(f.permissions.size).toBe(CORE_SKILL_DEFINITIONS.length);
-    expect(f.query.execute).toHaveBeenCalledWith('Lilka Harness Engineer', null);
+    expect(f.query.execute).toHaveBeenCalledWith('Lilka Harness Engineer', undefined, true);
   });
 
   it('preserves edited native prompts and permissions', async () => {

@@ -1,0 +1,22 @@
+[
+  {
+    "path": "src/client/lilka/hooks/useConversationStream.ts",
+    "beforeSha256": "6086f23e02524ed37df393f4a14c4efa19eaccea9a3734acbf573a12349bf6a2",
+    "afterSha256": "22e731f5d9d1ca02b77fd8982c5a03279e0f16120444c82251b9607fd1a8dec0"
+  },
+  {
+    "path": "src/client/lilka/utils/stream-update-scheduler.ts",
+    "beforeSha256": "6b0cf43fc853d869f531cf770fa1ba9840cc11be073a45ff6d1886e37f685bc9",
+    "afterSha256": "b00d183af0e6a9976e6fd96769e30bdee2499c9f9f9ca1170fe41e788c796062"
+  },
+  {
+    "path": "src/client/lilka/utils/reasoningText.ts",
+    "beforeSha256": "9b0b521cb3ba9bfeebbc219e1c6c99536cc0317ff49574c9f52d1d23e1fd70cf",
+    "afterSha256": "2d93c3640d51a156adf9285c764067b24a004e6f87a07b5fd30ca025d4947c18"
+  },
+  {
+    "path": "src/client/lilka/utils/stream-event-state.ts",
+    "beforeSha256": "777474981f95d77cbd4b4a45836896174c087e212ec705432ba45f96378b3b59",
+    "afterSha256": "8f3e6f4290ea9e05ab0051c2a28fbbb56cc0c2f5959a86c5cb062d0f06808074"
+  }
+]

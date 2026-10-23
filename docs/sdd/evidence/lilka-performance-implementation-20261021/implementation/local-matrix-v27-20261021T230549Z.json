@@ -1,0 +1,145 @@
+{
+  "revision": "v27",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "paired-cancel",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v27-local-paired-cancel-20261021T230549Z.log",
+      "startedAtUtc": "2026-10-21T23:05:49.245409+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T23:05:59.969108+00:00",
+      "artifacts": "/private/tmp/lilka-quality-DZiZ90/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "inline-child-restart",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v27-local-inline-child-restart-20261021T230549Z.log",
+      "startedAtUtc": "2026-10-21T23:05:59.970362+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T23:06:17.695673+00:00",
+      "artifacts": "/private/tmp/lilka-quality-neRCk8/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 24,
+        "remaining": 0,
+        "stopAttempt": 3,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "native-session-download",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v27-local-native-session-download-20261021T230549Z.log",
+      "startedAtUtc": "2026-10-21T23:06:17.696373+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T23:06:26.029270+00:00",
+      "artifacts": "/private/tmp/lilka-quality-Rg5Itn/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "storage-pressure",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v27-local-storage-pressure-20261021T230549Z.log",
+      "startedAtUtc": "2026-10-21T23:06:26.029781+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T23:06:35.026617+00:00",
+      "artifacts": "/private/tmp/lilka-quality-0NYzAn/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 18,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "storage-physical-full",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v27-local-storage-physical-full-20261021T230549Z.log",
+      "startedAtUtc": "2026-10-21T23:06:35.027156+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T23:06:47.408290+00:00",
+      "artifacts": "/private/tmp/lilka-quality-yn5gL4/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 18,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "replay-intralot",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v27-local-replay-intralot-20261021T230549Z.log",
+      "startedAtUtc": "2026-10-21T23:06:47.408933+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T23:06:56.409219+00:00",
+      "artifacts": "/private/tmp/lilka-quality-YzrbGJ/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "acp-lifecycle",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v27-local-acp-lifecycle-20261021T230549Z.log",
+      "startedAtUtc": "2026-10-21T23:06:56.409808+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T23:09:06.465343+00:00",
+      "artifacts": "/private/tmp/lilka-quality-jInE6t/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 61,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "acp-native-pressure",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v27-local-acp-native-pressure-20261021T230549Z.log",
+      "startedAtUtc": "2026-10-21T23:09:06.467058+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-21T23:09:45.544851+00:00",
+      "artifacts": "/private/tmp/lilka-quality-1RgmSi/artifacts",
+      "status": "failed",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 17,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": {
+        "name": "Error",
+        "message": "Assistant content mismatch at turn 1"
+      }
+    }
+  ]
+}

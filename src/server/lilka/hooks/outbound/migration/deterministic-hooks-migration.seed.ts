@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { HookCondition } from '@/server/shared/hooks';
 import { HookActionEntity } from '../../domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../../domain/entities/hook-definition.entity';
@@ -37,7 +38,7 @@ export class DeterministicHooksMigrationSeed {
     await this.db.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
     if ((await this.db.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])).length) return;
     if (!(await this.db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='hook_definition_entity'")).length) return;
-    await this.db.transaction(async (manager) => {
+    await runSerializedTransaction(this.db, async (manager) => {
       const definitions = await manager.getRepository(HookDefinitionEntity).find({ relations: ['actions'] });
       for (const definition of definitions) {
         const native = definition.migrationSource?.kind.startsWith('lilkagent-') ?? false;

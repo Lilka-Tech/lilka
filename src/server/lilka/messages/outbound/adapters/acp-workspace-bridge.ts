@@ -1,3 +1,4 @@
+import {listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
 import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -47,6 +48,7 @@ export class AcpWorkspaceBridge {
   private server: Server | null = null;
   private readonly filteredTools: WorkspaceToolSchema[];
   private readonly resolveLiveTools?: (context: AcpWorkspaceExecutionContext) => Promise<DomainToolSet>;
+  private readonly onToolResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void;
   private readonly availableCount: number;
   private readonly initialToolNames?: string[];
   private executionContext: AcpWorkspaceExecutionContext = {};
@@ -76,8 +78,10 @@ export class AcpWorkspaceBridge {
       availableCount?: number;
       initialToolNames?: string[];
       attachedSkills?: AttachedSkillMetadata[];
+      onToolResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void;
     } = {},
   ) {
+    this.onToolResult = surfaceOptions.onToolResult;
     this.filteredTools = this.resolveFilteredTools();
     this.availableCount = surfaceOptions.availableCount ?? this.filteredTools.length;
     this.resolveLiveTools = surfaceOptions.resolveTools;
@@ -116,10 +120,7 @@ export class AcpWorkspaceBridge {
   async open(): Promise<AcpWorkspaceMcpConfig> {
     if (this.server) throw new Error('ACP workspace bridge is already open');
     this.server = createServer((request, response) => void this.handleRequest(request, response));
-    await new Promise<void>((resolve, reject) => {
-      this.server?.once('error', reject);
-      this.server?.listen(0, '127.0.0.1', () => resolve());
-    });
+    await listenOwnedLoopback(this.server, 'workspace');
     const address = this.server.address();
     if (!address || typeof address === 'string') throw new Error('ACP workspace bridge did not expose a TCP address');
 
@@ -209,6 +210,7 @@ export class AcpWorkspaceBridge {
           this.onToolExecuteEnd?.(executionContext.generationRunId ?? this.generationRunId);
         }
       } else result = await this.executePermittedTool(toolName, this.scopedArguments(parsed.arguments ?? {}, executionContext));
+      this.onToolResult?.(toolName, parsed.arguments ?? {}, result);
       this.respond(response, 200, { result });
     } catch (error) {
       this.respond(response, 400, {

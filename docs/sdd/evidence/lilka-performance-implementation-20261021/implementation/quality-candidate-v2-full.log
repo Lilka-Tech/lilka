@@ -1,0 +1,1614 @@
+{
+  "schemaVersion": 1,
+  "runId": "dee98fe7-4a7d-4d75-8a47-eea9cb2c6e00",
+  "status": "failed",
+  "clockDomain": "orchestrator-performance-now",
+  "startedAtUtc": "2026-10-21T12:52:37.038Z",
+  "phases": [
+    {
+      "phase": "preflight-complete",
+      "elapsedMs": 898.37525,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "app-spawned",
+      "elapsedMs": 986.737709,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "ui-backend-endpoint-ready",
+      "elapsedMs": 5460.047,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-ui-submit",
+      "elapsedMs": 6869.917792,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-durable-observed",
+      "elapsedMs": 7908.2297499999995,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-ui-submit",
+      "elapsedMs": 7991.043417,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-durable-observed",
+      "elapsedMs": 8369.982750000001,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-ui-submit",
+      "elapsedMs": 8408.84375,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-durable-observed",
+      "elapsedMs": 10589.312667,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-ui-submit",
+      "elapsedMs": 10610.587459,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-durable-observed",
+      "elapsedMs": 11281.009834,
+      "clockDomain": "orchestrator-performance-now"
+    }
+  ],
+  "samples": [
+    {
+      "elapsedMs": 986.680459,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.01,
+          "rssBytes": 32768
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 2015.292625,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.01,
+          "rssBytes": 32768
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 3029.8055419999996,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.24,
+          "rssBytes": 138477568
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 0.08,
+          "rssBytes": 59277312
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.04,
+          "rssBytes": 45137920
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 0.25,
+          "rssBytes": 357613568
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 4058.02625,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.26,
+          "rssBytes": 139198464
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 0.08,
+          "rssBytes": 59277312
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.04,
+          "rssBytes": 45400064
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 1.79,
+          "rssBytes": 576733184
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 5171.881084,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.57,
+          "rssBytes": 198492160
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 0.13,
+          "rssBytes": 93470720
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.06,
+          "rssBytes": 51838976
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 2.9,
+          "rssBytes": 701366272
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 0.34,
+          "rssBytes": 181846016
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 6275.004084,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.65,
+          "rssBytes": 200589312
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 0.23,
+          "rssBytes": 106790912
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.08,
+          "rssBytes": 51855360
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 3.09,
+          "rssBytes": 698433536
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 0.56,
+          "rssBytes": 221134848
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 7306.81775,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.71,
+          "rssBytes": 176898048
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 0.34,
+          "rssBytes": 111427584
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.1,
+          "rssBytes": 50249728
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 3.22,
+          "rssBytes": 527728640
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 0.73,
+          "rssBytes": 247873536
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 8320.966167,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.77,
+          "rssBytes": 171212800
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 0.53,
+          "rssBytes": 124289024
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.12,
+          "rssBytes": 50364416
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 3.55,
+          "rssBytes": 507215872
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 0.9,
+          "rssBytes": 261128192
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 9535.019375,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.8,
+          "rssBytes": 169132032
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 0.66,
+          "rssBytes": 109936640
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.13,
+          "rssBytes": 50380800
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 3.65,
+          "rssBytes": 510853120
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 1,
+          "rssBytes": 236126208
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 10512.591250000001,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.83,
+          "rssBytes": 170819584
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 0.94,
+          "rssBytes": 112230400
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.15,
+          "rssBytes": 50429952
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 3.96,
+          "rssBytes": 509427712
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 1.15,
+          "rssBytes": 229359616
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 11603.651125,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.89,
+          "rssBytes": 171278336
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.23,
+          "rssBytes": 118505472
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.17,
+          "rssBytes": 50479104
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.16,
+          "rssBytes": 511311872
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 1.62,
+          "rssBytes": 302317568
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 12628.976667,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.92,
+          "rssBytes": 174030848
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.36,
+          "rssBytes": 119177216
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.17,
+          "rssBytes": 50511872
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.19,
+          "rssBytes": 511426560
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.28,
+          "rssBytes": 418594816
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 13627.372084,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.93,
+          "rssBytes": 174080000
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.38,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.18,
+          "rssBytes": 50577408
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.22,
+          "rssBytes": 511426560
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.31,
+          "rssBytes": 418594816
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 14653.03,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.93,
+          "rssBytes": 174080000
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.38,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.19,
+          "rssBytes": 50577408
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.24,
+          "rssBytes": 511459328
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.34,
+          "rssBytes": 418627584
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 15660.794709000002,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.93,
+          "rssBytes": 174260224
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.39,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.19,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.25,
+          "rssBytes": 511459328
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.36,
+          "rssBytes": 418643968
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 16672.964209,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.94,
+          "rssBytes": 174309376
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.4,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.19,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.26,
+          "rssBytes": 511475712
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.38,
+          "rssBytes": 418660352
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 17699.676417000002,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.94,
+          "rssBytes": 174358528
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.41,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.19,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.28,
+          "rssBytes": 511492096
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.41,
+          "rssBytes": 418693120
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 18720.517167,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.94,
+          "rssBytes": 174358528
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.42,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.19,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.29,
+          "rssBytes": 512212992
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.43,
+          "rssBytes": 418693120
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 19746.761709000002,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.94,
+          "rssBytes": 174391296
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.43,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.2,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.4,
+          "rssBytes": 514424832
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.46,
+          "rssBytes": 418709504
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 20768.175667,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.94,
+          "rssBytes": 174440448
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.44,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.2,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.42,
+          "rssBytes": 514441216
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.48,
+          "rssBytes": 418709504
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 21780.417292000002,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.95,
+          "rssBytes": 174456832
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.45,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.2,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.43,
+          "rssBytes": 514457600
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.5,
+          "rssBytes": 418725888
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 22805.200084,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.95,
+          "rssBytes": 174522368
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.46,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.2,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.44,
+          "rssBytes": 514457600
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.53,
+          "rssBytes": 418725888
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 23810.66425,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.95,
+          "rssBytes": 174522368
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.47,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.2,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.45,
+          "rssBytes": 514473984
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.56,
+          "rssBytes": 418758656
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 24816.971959000002,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.95,
+          "rssBytes": 174587904
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.47,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.2,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.47,
+          "rssBytes": 514801664
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.58,
+          "rssBytes": 418758656
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 25843.109167000002,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.95,
+          "rssBytes": 174604288
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.48,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.2,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.48,
+          "rssBytes": 514801664
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.59,
+          "rssBytes": 418775040
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 26866.80525,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.96,
+          "rssBytes": 174637056
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.49,
+          "rssBytes": 113016832
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.49,
+          "rssBytes": 514818048
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.61,
+          "rssBytes": 418775040
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 27889.287417,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.96,
+          "rssBytes": 174637056
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.5,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.5,
+          "rssBytes": 514818048
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.62,
+          "rssBytes": 418791424
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 28911.853542,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.96,
+          "rssBytes": 174669824
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.5,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.51,
+          "rssBytes": 514818048
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.64,
+          "rssBytes": 418791424
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 29912.266875,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.96,
+          "rssBytes": 174899200
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.51,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.53,
+          "rssBytes": 514818048
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.65,
+          "rssBytes": 418807808
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 30944.033917,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.96,
+          "rssBytes": 174931968
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.52,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.54,
+          "rssBytes": 514818048
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.67,
+          "rssBytes": 418824192
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 31966.580417,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.96,
+          "rssBytes": 174931968
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.52,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50593792
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.55,
+          "rssBytes": 514818048
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.69,
+          "rssBytes": 418840576
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 32988.823417,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.98,
+          "rssBytes": 173916160
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.53,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50610176
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.56,
+          "rssBytes": 514785280
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.7,
+          "rssBytes": 418856960
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 34013.404792,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 0.99,
+          "rssBytes": 172998656
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.54,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50610176
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.57,
+          "rssBytes": 514801664
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.72,
+          "rssBytes": 418856960
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 35040.836125,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 1,
+          "rssBytes": 173080576
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.55,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50610176
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.59,
+          "rssBytes": 514801664
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.74,
+          "rssBytes": 418906112
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 36069.249959,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 1,
+          "rssBytes": 173080576
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.56,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.21,
+          "rssBytes": 50610176
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.6,
+          "rssBytes": 514818048
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.91,
+          "rssBytes": 357007360
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 37054.339584,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 1,
+          "rssBytes": 173146112
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.57,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.22,
+          "rssBytes": 50610176
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.61,
+          "rssBytes": 514818048
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.94,
+          "rssBytes": 357089280
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 38132.532292,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 1,
+          "rssBytes": 173146112
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.58,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.22,
+          "rssBytes": 50626560
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.62,
+          "rssBytes": 514818048
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 2.97,
+          "rssBytes": 357187584
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 39166.357209,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 1,
+          "rssBytes": 173129728
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.59,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.22,
+          "rssBytes": 50626560
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.64,
+          "rssBytes": 514834432
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 3,
+          "rssBytes": 357285888
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 40123.236417,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 1,
+          "rssBytes": 173178880
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.6,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.22,
+          "rssBytes": 50626560
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.65,
+          "rssBytes": 514834432
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 3.02,
+          "rssBytes": 357384192
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 41124.282459,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 44011,
+          "cpuSeconds": 1,
+          "rssBytes": 173211648
+        },
+        {
+          "pid": 44058,
+          "cpuSeconds": 1.61,
+          "rssBytes": 113049600
+        },
+        {
+          "pid": 44059,
+          "cpuSeconds": 0.22,
+          "rssBytes": 50626560
+        },
+        {
+          "pid": 44061,
+          "cpuSeconds": 4.66,
+          "rssBytes": 514834432
+        },
+        {
+          "pid": 44107,
+          "cpuSeconds": 3.04,
+          "rssBytes": 357498880
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    }
+  ],
+  "quality": null,
+  "performance": {
+    "status": "inconclusive",
+    "reason": "Local functional test only: Chromium inner sandbox disabled under verified inherited outer Seatbelt; not production-equivalent rendering/security/performance"
+  },
+  "capabilities": {
+    "physicalFootprint": "unsupported",
+    "nativePermissions": "not-tested",
+    "platformCoverage": "darwin",
+    "chromiumInnerSandbox": false,
+    "outerSeatbeltOnly": true,
+    "productionFlagsEquivalent": false
+  },
+  "build": {
+    "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+    "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+    "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+    "sourceFingerprint": "79df1ffba3a80f993d19d9c8902dcc610567a6fe3b28daabba67334408728651",
+    "appSha256": "3d6a15acfd290499ebe662f991a1e97d94905aa6c590fef2deda26397597c62f",
+    "serverSha256": "1cc855f67e7800ee8e60d16047e42d21910a4a9fb5effbf4113e86c7b87f1a8c"
+  },
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "dee98fe7-4a7d-4d75-8a47-eea9cb2c6e00",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "localServicePolicy": {
+    "blockedPorts": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "endpoints": [
+      {
+        "source": "src/server/lilka/providers/outbound/seed/providers.config.ts",
+        "origin": "http://localhost:1234",
+        "port": 1234
+      },
+      {
+        "source": "src/server/lilka/providers/outbound/seed/providers.config.ts",
+        "origin": "http://localhost:11434",
+        "port": 11434
+      },
+      {
+        "source": "src/server/lilka/knowledge-labs/domain/services/local-embedding-provider.service.ts",
+        "origin": "http://127.0.0.1:11434",
+        "port": 11434
+      },
+      {
+        "source": "src/server/shared/hooks/project-system-one-settings.schema.ts",
+        "origin": "http://127.0.0.1:1235",
+        "port": 1235
+      },
+      {
+        "source": "src/server/lilka/secrets/domain/services/remote-platform-session.service.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/lilka/tasks/outbound/adapters/http-cloud-platform.adapter.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/lilka/agencies/domain/use-cases/publish-agency-cloud-artifact.use-case.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:5173",
+        "port": 5173
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:5173",
+        "port": 5173
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:3000",
+        "port": 3000
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:3000",
+        "port": 3000
+      },
+      {
+        "source": "src/client/lilka/electron/desktop-runtime.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/client/lilka/electron/main.ts",
+        "origin": "http://127.0.0.1:3000",
+        "port": 3000
+      }
+    ],
+    "limitation": "Known defaults denied for fresh isolated data. This is not a general loopback endpoint allowlist; arbitrary local services are not declared isolated."
+  },
+  "appOutputTails": {
+    "stdout": "",
+    "stderr": "\nDevTools listening on ws://127.0.0.1:63210/devtools/browser/e0732b28-e672-4d3a-9241-6839c1b97631\n[44011:1021/095319.273102:ERROR:content/browser/network_service_instance_impl.cc:608] Network service crashed or was terminated, restarting service.\n[44011:1021/095319.316734:ERROR:content/browser/gpu/gpu_process_host.cc:996] GPU process exited unexpectedly: exit_code=15\n[44011:1021/095320.972556:ERROR:content/browser/gpu/gpu_process_host.cc:996] GPU process exited unexpectedly: exit_code=9\n[44011:1021/095321.024433:ERROR:content/browser/network_service_instance_impl.cc:608] Network service crashed or was terminated, restarting service.\n"
+  },
+  "backendOwnership": {
+    "host": "127.0.0.1",
+    "port": 63224,
+    "pid": 44061
+  },
+  "health": {
+    "product": "lilka",
+    "runtime": "desktop",
+    "version": "0.0.1",
+    "database": "ready",
+    "liveness": {
+      "activeGenerations": 0,
+      "eventLoopLagMs": 324
+    }
+  },
+  "error": {
+    "name": "TimeoutError",
+    "message": "waitForFunction: Timeout 30000ms exceeded."
+  },
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 17,
+    "remaining": 0
+  },
+  "elapsedMs": 44201.39225,
+  "processSummary": {
+    "status": "available",
+    "observedCpuSecondsLowerBound": 10.530000000000001,
+    "observedPeakSummedRssBytes": 1278803968,
+    "sampleCount": 40,
+    "missingOrErrorSamples": 0,
+    "caveat": "Polling can miss short-lived processes and between-sample peaks; summed RSS is not exclusive physical memory"
+  },
+  "artifacts": "/private/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-quality-qQi2YU/artifacts"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "replay-intralot",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v26-local-replay-intralot-20261021T222321Z.log",
+  "startedAtUtc": "2026-10-21T22:23:21.539324+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-21T22:23:32.460915+00:00",
+  "artifacts": "/private/tmp/lilka-quality-5sVnyG/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 13,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

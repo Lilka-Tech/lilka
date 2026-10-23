@@ -103,7 +103,7 @@ export function AgencyConversationExecutionPanel({
 
   const resolvedTaskId = activeTask?.id ?? linkedTaskId ?? null;
 
-  const taskQuery = trpc.taskRouter.queryTaskById.useQuery(
+  const taskQuery = trpc.taskRouter.queryTaskByIdMetadata.useQuery(
     { id: resolvedTaskId ?? '' },
     {
       enabled: Boolean(resolvedTaskId),
@@ -115,8 +115,8 @@ export function AgencyConversationExecutionPanel({
   const isCloudTask = isCloudExecutionTask(queryTask);
   const isTaskLoading = Boolean(resolvedTaskId) && taskQuery.isLoading && !taskQuery.data;
   const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
-    { taskId: queryTask?.id ?? '' },
-    { enabled: Boolean(queryTask?.id) && !isCloudTask },
+    { taskId: queryTask?.id ?? '', presentationOnly: true },
+    { enabled: Boolean(queryTask?.id) && !isCloudTask, gcTime: 0 },
   );
   const { lines: liveProgressLines, timelineTask } = useLiveTaskProgress<TaskLike>({
     taskId: resolvedTaskId,

@@ -1,0 +1,17 @@
+{
+  "group": "private-native-acp-sandbox-host",
+  "file": "test/harness/desktop/scenarios/native/acp-terminal-sandbox.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 3,
+  "failed": 0,
+  "durationMs": 1177,
+  "sourceSha256": "24615f0b3d55d4a5045be3c596eeeffb64fae91b1db414698a6bbfdc49d8d5c7",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "Executes the generated inner Seatbelt helper policy against private HOME, workspace and sentinels. A positive internal write/read canary is required before external denials; nesting the outer H01 policy prevents isolating that helper contract. Does not claim full application PTY acceptance.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-UjmQlq/artifacts"
+}

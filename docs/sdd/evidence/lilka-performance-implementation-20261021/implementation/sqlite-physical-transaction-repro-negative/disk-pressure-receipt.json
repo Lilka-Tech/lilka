@@ -1,0 +1,65 @@
+{
+  "kind": "owned-private-HFS-pressure",
+  "nonce": "4a786cd0-6169-4cf5-92fe-825e21564315",
+  "root": "/private/tmp/lilka-quality-ulF0T9/tmp/owned-disk-image-uDPGGe",
+  "imagePath": "/private/tmp/lilka-quality-ulF0T9/tmp/owned-disk-image-uDPGGe/fixture.dmg",
+  "mountpoint": "/private/tmp/lilka-quality-ulF0T9/data/disk-pressure-db-4a786cd0-6169-4cf5-92fe-825e21564315",
+  "imageMiB": 32,
+  "steps": [
+    "image-created"
+  ],
+  "attached": true,
+  "detached": false,
+  "imageMetadata": {
+    "inode": 287363298,
+    "bytes": 33554432
+  },
+  "attachOutcome": "attached",
+  "device": "/dev/disk4s1",
+  "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7",
+  "volumeMetadata": {
+    "filesystemType": "hfs",
+    "volumeName": "LilkaFixture-4a786cd0",
+    "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7",
+    "device": "/dev/disk4s1",
+    "mountpoint": "/private/tmp/lilka-quality-ulF0T9/data/disk-pressure-db-4a786cd0-6169-4cf5-92fe-825e21564315",
+    "totalBytes": 33513472
+  },
+  "initialCapacity": {
+    "totalBytes": 33513472,
+    "freeBytes": 32731136,
+    "blockBytes": 4096,
+    "device": "/dev/disk4s1",
+    "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7"
+  },
+  "runId": "2626f8fb-2135-4c2f-ab75-a2fe82a491db",
+  "databasePath": "/private/tmp/lilka-quality-ulF0T9/data/disk-pressure-db-4a786cd0-6169-4cf5-92fe-825e21564315/lilka.db",
+  "fill": {
+    "before": {
+      "totalBytes": 33513472,
+      "freeBytes": 32686080,
+      "blockBytes": 4096,
+      "device": "/dev/disk4s1",
+      "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7"
+    },
+    "after": {
+      "totalBytes": 33513472,
+      "freeBytes": 1048576,
+      "blockBytes": 4096,
+      "device": "/dev/disk4s1",
+      "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7"
+    },
+    "writtenBytes": 31637504,
+    "leaveFreeBytes": 1048576,
+    "enospcObserved": false,
+    "fillerPath": "/private/tmp/lilka-quality-ulF0T9/data/disk-pressure-db-4a786cd0-6169-4cf5-92fe-825e21564315/owned-filler-4a786cd0-6169-4cf5-92fe-825e21564315.bin",
+    "scope": "owned-image-only"
+  },
+  "releasedCapacity": {
+    "totalBytes": 33513472,
+    "freeBytes": 31666176,
+    "blockBytes": 4096,
+    "device": "/dev/disk4s1",
+    "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7"
+  }
+}

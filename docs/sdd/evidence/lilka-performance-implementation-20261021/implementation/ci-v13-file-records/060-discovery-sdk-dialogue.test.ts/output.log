@@ -1,0 +1,11 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts:
+(pass) actual SDK discovery ask_parent cap1 returns exact provenance tool result and submit ACK ends without another model request [230.22ms]
+(pass) actual SDK cancellation while waiting_parent settles durable question without resume, answer request or extra team [8.31ms]
+(pass) submit stops only on exact discovery operation and correlated successful ACK [0.13ms]
+
+ 3 pass
+ 0 fail
+ 28 expect() calls
+Ran 3 tests across 1 file. [561.00ms]

@@ -1,0 +1,74 @@
+bun test v1.4.2 (744846f84)
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/model-http/model-http.test.ts:
+(pass) desktop OpenAI-compatible HTTP protocol fixture > serves models and streams Unicode through the actual custom provider factory [33.88ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > executes fragmented tool arguments and validates the second request through SDK tools [7.81ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > supports non-streaming completions and two deliberate user turns [6.30ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > returns scripted provider errors without silently treating them as completed output [3.81ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > waits on a named barrier and resumes only when released [3.42ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > observes real client cancellation while the server is waiting [2.66ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > fails unexpected requests and refuses to claim scenario completion [1.44ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > closes blocked streams and releases its port idempotently [1.52ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/acp/fixture.test.ts:
+(pass) script is explicit and validated; no default success [0.15ms]
+(pass) actual stdio supports multiple sessions, two turns, tools and strict prompt oracle [94.33ms]
+(pass) separate control barrier permits actual cancel and bounded stderr [97.93ms]
+(pass) resistant descendant is owned, ignores TERM and exits through independent watchdog/control [123.61ms]
+(pass) watchdog ends TERM-resistant process without protocol cooperation [438.27ms]
+(pass) independent current-message envelope oracle validates user content strictly [90.98ms]
+(pass) explicit prompt-matched mode admits exact global turn order across new processes [147.27ms]
+(pass) rejected synthetic prompt diagnostics preserve bounded final envelope and digest [102.87ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/datasets/datasets.test.ts:
+(pass) desktop deterministic data and normal-API seed contracts > generates exact counts, ASCII bytes and reproducible manifests without personal data [2.25ms]
+(pass) desktop deterministic data and normal-API seed contracts > rejects impossible sizes before allocation [0.06ms]
+(pass) desktop deterministic data and normal-API seed contracts > seeds explicit HTTP and ACP agents with payloads accepted by actual DTO schemas [2.10ms]
+(pass) desktop deterministic data and normal-API seed contracts > rejects external fixture URLs before making any mutation [0.05ms]
+(pass) desktop deterministic data and normal-API seed contracts > passes skill files through the API and returns server-assigned IDs [0.33ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/datasets/stream-payloads.test.ts:
+(pass) F19 current reducer preserves independent golden at every two-chunk boundary [0.89ms]
+(pass) F19 payloads reproducible and final text matches oracle with/without reasoning [0.16ms]
+(pass) actual scheduler bounds commits but eagerly evaluated caller preparation still runs per event [0.58ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/data-regressions.test.ts:
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > preserves full package contents and project isolation in a real SQLite file [47.28ms]
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D01 indexes skillId in the file-backed database [14.00ms]
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D01 batches file hydration within SQLite bind limits [19.82ms]
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D02 scopes package reads in SQL [12.77ms]
+{"phase":"D03_reopen","durationMs":9.859292000000096,"queries":22,"selects":22,"writes":0,"transactions":0,"readDirectories":0,"comparedFiles":0,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":4.149582999999893,"queries":32,"selects":32,"writes":0,"transactions":0,"reconciliations":3,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D03 skips package content reads when durable revision and metadata are unchanged [109.02ms]
+{"phase":"D03_reopen","durationMs":8.690208000000439,"queries":22,"selects":22,"writes":0,"transactions":0,"readDirectories":0,"comparedFiles":0,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":3.355040999999801,"queries":32,"selects":32,"writes":0,"transactions":0,"reconciliations":3,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D04 reconciles once per scope without writing on no change [45.16ms]
+(pass) D01 existing-db lookup migration is idempotent and preserves files [14.29ms]
+(pass) D01 large IN batches preserve all files and missing/duplicate ID semantics [1823.62ms]
+(pass) D02 combines project/global/readOnly scopes without changing the full-package contract [19.55ms]
+(pass) D04 no-op suppression preserves external Markdown updates, outbox acknowledgement and single flight [26.05ms]
+(pass) D03 persistent marker survives adapter recreation and repairs missing/changed/corrupt files [17.18ms]
+(pass) nested serialized writer/transaction and parallel queue complete without deadlock [12.27ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/acp/diagnostic-buffer.test.ts:
+(pass) SC25 bounded tail retains latest lines after continuous stderr with no newline [1.82ms]
+(pass) SC25 valid Unicode survives every chunk split and retained byte boundary [0.57ms]
+(pass) SC25 second turn logs only new diagnostics and reports dropped unread bytes [0.05ms]
+(pass) SC25 tail does not retain oversized source buffers and invalid limits fail [0.16ms]
+(pass) SC25 ring wrap preserves byte order for many differently sized writes [3.89ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/acp-stderr.integration.test.ts:
+{"phase":"P02-real-stdio","receivedInitialBytes":1048576,"maxRetainedBytes":65536,"drains":[{"retainedBytes":65536,"discardedBytes":983040,"totalBytes":1048576},{"retainedBytes":13,"discardedBytes":0,"totalBytes":1048589}],"quietTurnNewWarnings":0,"rawDiagnosticsInWarn":false}
+(pass) P02 real ACP stdio diagnostic integration (no OS terminal capability claims) > bounds 1 MiB stderr and logs only incremental metadata across two noisy turns and a quiet turn [46.58ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/team-quality-smoke.test.ts:
+(pass) team scripted HTTP fixture enforces worker evidence before both syntheses [3.76ms]
+(pass) independent team SQLite oracle rejects incomplete delivery even with final text [11.14ms]
+(pass) matched HTTP dispatch accepts reordered concurrent requests and rejects phase, ambiguity and replay [8.54ms]
+(pass) parallel durable oracle rejects swapped worker inputs and distinct-run answers [16.69ms]
+
+ 46 pass
+ 0 fail
+ 2740 expect() calls
+Ran 46 tests across 8 files. [4.24s]
+Isolated test artifacts: /private/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-quality-dcBO27/artifacts

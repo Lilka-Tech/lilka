@@ -1,0 +1,225 @@
+{
+  "status": "passed",
+  "tier": "actual-packaged-private-normal-api",
+  "cases": [
+    {
+      "status": "passed",
+      "idleObservedMs": 1500,
+      "openingSpawnCount": 0,
+      "explicitSpawnCount": 2,
+      "readinessProbe": {
+        "pid": 17919,
+        "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+        "inferenceLane": "explicit-readiness-not-business",
+        "initialize": 1,
+        "sessionNew": 1,
+        "prompts": 1,
+        "exitObserved": true
+      },
+      "warmSpawnCount": 1,
+      "lifecycle": {
+        "initialize": 1,
+        "session/new": 1
+      },
+      "modeOptions": [
+        {
+          "value": "fixture",
+          "label": "Fixture"
+        }
+      ]
+    },
+    {
+      "id": "continuous-ui-three-turns",
+      "status": "passed",
+      "samePid": 17926,
+      "diagnosticRingExactCounters": "separate-real-adapter-contract-required"
+    },
+    {
+      "tier": "packaged-backend-normal-api",
+      "before": "2b25a8b0-f764-44ce-9ff9-13b3783e79e5",
+      "after": "c5dad431-5aa8-4dc6-a3fc-865e8caa1bbb",
+      "oldPid": 17926,
+      "newPid": 18128,
+      "requiresExitConfirmation": false,
+      "status": "passed",
+      "exitConfirmed": true
+    },
+    {
+      "status": "passed",
+      "id": "manual-A-does-not-authorize-B",
+      "observedMs": 1500,
+      "newProviderWork": 0
+    },
+    {
+      "status": "passed",
+      "tier": "packaged-backend-normal-api",
+      "warmSessionId": "248dd273-b41e-4404-8a1f-4b5019cad256",
+      "elapsedMs": 99121.598917,
+      "ownedAfterExpiry": {
+        "status": "available",
+        "processes": [
+          {
+            "pid": 17374,
+            "status": "available",
+            "startTime": "000000001792621413786836",
+            "cpuUserNs": 821307583,
+            "cpuSystemNs": 338322916,
+            "rssBytes": 204685312,
+            "physicalFootprintBytes": 53512064,
+            "cpuSeconds": 1.159630499
+          },
+          {
+            "pid": 17378,
+            "status": "available",
+            "startTime": "000000001792621413955993",
+            "cpuUserNs": 1031505625,
+            "cpuSystemNs": 688788958,
+            "rssBytes": 120602624,
+            "physicalFootprintBytes": 162481256,
+            "cpuSeconds": 1.720294583
+          },
+          {
+            "pid": 17379,
+            "status": "available",
+            "startTime": "000000001792621413958532",
+            "cpuUserNs": 164177500,
+            "cpuSystemNs": 205746291,
+            "rssBytes": 52166656,
+            "physicalFootprintBytes": 7930744,
+            "cpuSeconds": 0.369923791
+          },
+          {
+            "pid": 17380,
+            "status": "available",
+            "startTime": "000000001792621413995369",
+            "cpuUserNs": 5788185791,
+            "cpuSystemNs": 1052694750,
+            "rssBytes": 735461376,
+            "physicalFootprintBytes": 300483928,
+            "cpuSeconds": 6.840880541
+          },
+          {
+            "pid": 17428,
+            "status": "available",
+            "startTime": "000000001792621416134557",
+            "cpuUserNs": 1812755541,
+            "cpuSystemNs": 193011166,
+            "rssBytes": 227786752,
+            "physicalFootprintBytes": 101500464,
+            "cpuSeconds": 2.005766707
+          }
+        ],
+        "sharedRssCaveat": true,
+        "physicalFootprint": {
+          "status": "available",
+          "unit": "bytes",
+          "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+          "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+        },
+        "processErrors": []
+      },
+      "uiScope": "Backend TTL scope; explicit UI discovery is verified separately in the same campaign."
+    },
+    {
+      "status": "passed",
+      "kind": "warm4",
+      "capacity": "ACP_WARM_POOL_CAPACITY",
+      "actualLivingChildren": 4,
+      "idleWarmChildren": 0,
+      "activeInferenceChildren": 4,
+      "overflowSpawnCount": 0,
+      "readinessProbes": [
+        {
+          "pid": 20318,
+          "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+          "inferenceLane": "explicit-readiness-not-business",
+          "initialize": 1,
+          "sessionNew": 1,
+          "prompts": 1,
+          "exitObserved": true
+        },
+        {
+          "pid": 20343,
+          "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+          "inferenceLane": "explicit-readiness-not-business",
+          "initialize": 1,
+          "sessionNew": 1,
+          "prompts": 1,
+          "exitObserved": true
+        },
+        {
+          "pid": 20361,
+          "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+          "inferenceLane": "explicit-readiness-not-business",
+          "initialize": 1,
+          "sessionNew": 1,
+          "prompts": 1,
+          "exitObserved": true
+        },
+        {
+          "pid": 20389,
+          "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+          "inferenceLane": "explicit-readiness-not-business",
+          "initialize": 1,
+          "sessionNew": 1,
+          "prompts": 1,
+          "exitObserved": true
+        }
+      ],
+      "transientPeakInterpretation": "Readiness probe exists only while establishing each idle warm child; alive process cap observation excludes exited probes, never their work."
+    },
+    {
+      "status": "passed",
+      "kind": "direct8",
+      "capacity": "ACP_PROCESS_CAPACITY",
+      "actualLivingChildren": 8,
+      "idleWarmChildren": 4,
+      "activeInferenceChildren": 4,
+      "overflowSpawnCount": 0,
+      "readinessProbes": [
+        {
+          "pid": 20441,
+          "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+          "inferenceLane": "explicit-readiness-not-business",
+          "initialize": 1,
+          "sessionNew": 1,
+          "prompts": 1,
+          "exitObserved": true
+        },
+        {
+          "pid": 20455,
+          "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+          "inferenceLane": "explicit-readiness-not-business",
+          "initialize": 1,
+          "sessionNew": 1,
+          "prompts": 1,
+          "exitObserved": true
+        },
+        {
+          "pid": 20469,
+          "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+          "inferenceLane": "explicit-readiness-not-business",
+          "initialize": 1,
+          "sessionNew": 1,
+          "prompts": 1,
+          "exitObserved": true
+        },
+        {
+          "pid": 20486,
+          "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+          "inferenceLane": "explicit-readiness-not-business",
+          "initialize": 1,
+          "sessionNew": 1,
+          "prompts": 1,
+          "exitObserved": true
+        }
+      ],
+      "transientPeakInterpretation": "Readiness probe exists only while establishing each idle warm child; alive process cap observation excludes exited probes, never their work."
+    }
+  ],
+  "contractDependencies": [
+    "real-adapter-continuous-Unicode-tail",
+    "Nest-close-bridge-await-and-failure",
+    "TERM-resistant-grandchild-existing-owned-contract"
+  ]
+}

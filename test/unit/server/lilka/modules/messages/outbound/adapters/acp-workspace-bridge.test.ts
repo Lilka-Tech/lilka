@@ -15,11 +15,13 @@ const create = async (
   authorize?: () => Promise<void>,
   onStart?: (runId?: string) => void,
   hookSink?: any,
+  toolName = 'status',
+  onToolResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void,
 ) => {
-  const definition = { name: 'status', group: 'workspace', description: 'Service status', parametersSchema: schema };
+  const definition = { name: toolName, group: 'workspace', description: 'Service status', parametersSchema: schema };
   const registry = { get: () => definition, values: () => [{ ...definition, execute: effect }] } as any;
   const bridge = new AcpWorkspaceBridge(
-    ['status'],
+    [toolName],
     new WorkspaceToolDispatcher(createPinoLoggerMock() as any, registry),
     registry,
     {},
@@ -33,6 +35,8 @@ const create = async (
     'agent-1',
     'run-1',
     hookSink,
+    undefined,
+    { onToolResult },
   );
   bridges.push(bridge);
   const config = await bridge.open();
@@ -89,6 +93,30 @@ describe('ACP workspace direct tools', () => {
       await client.close();
       await transport.close();
     }
+  });
+  for (const provider of ['Cursor', 'Kiro']) {
+    it(`preserves ${provider} chat delivery metadata over the real MCP stdio boundary`, async () => {
+      const conversationMessage = { sourceConversationId: `${provider}-origin`, sourceConversationTitle: `${provider} chat`, targetConversationId: 'child-1', targetConversationTitle: 'Child', message: 'Hello child' };
+      let captured: any;
+      const fixture = await create({ type: 'object', properties: { conversationId: { type: 'string' }, message: { type: 'string' } }, required: ['conversationId', 'message'] }, async (args) => { captured = args; return { success: true, conversationMessage }; }, undefined, undefined, undefined, 'send_message_to_conversation');
+      fixture.bridge.setExecutionContext({ conversationId: conversationMessage.sourceConversationId });
+      const client = new Client({ name: provider.toLowerCase(), version: 'fixture' });
+      const transport = new StdioClientTransport({ command: fixture.config.command, args: fixture.config.args, env: fixture.env, stderr: 'pipe' });
+      try {
+        await client.connect(transport);
+        const response = await client.callTool({ name: 'send_message_to_conversation', arguments: { conversationId: 'child-1', message: 'Hello child' } });
+        expect(captured.__activeConversationId).toBe(conversationMessage.sourceConversationId);
+        expect(JSON.parse((response.content as any)[0].text)).toEqual({ success: true, conversationMessage });
+      } finally { await client.close(); await transport.close(); }
+    });
+  }
+  it('publishes the actual workspace result to the server observer before ACP can replace it', async () => {
+    const receipt = { conversationMessage: { sourceConversationId: 'origin', sourceConversationTitle: 'Origin', targetConversationId: 'target', targetConversationTitle: 'Target', message: 'Hello' } };
+    const seen: unknown[] = [];
+    const fixture = await create(undefined, async () => receipt, undefined, undefined, undefined, 'execute_tool', (name, args, result) => seen.push({ name, args, result }));
+    const args = { name: 'send_message_to_conversation', args: { conversationId: 'target', message: 'Hello' } };
+    expect((await fixture.call('execute_tool', args)).status).toBe(200);
+    expect(seen).toEqual([{ name: 'execute_tool', args, result: receipt }]);
   });
   it('lists actual named tools and rejects unauthenticated discovery', async () => {
     const fixture = await create();

@@ -89,7 +89,7 @@ export class ProjectRepositoryAdapter implements ProjectRepository {
 
   async clearAllEmojis(): Promise<void> {
     this.logger.info('input={}');
-    await this.repo.createQueryBuilder().update(ProjectEntity).set({ emoji: null }).execute();
+    await this.repo.createQueryBuilder().update(ProjectEntity).set({ emoji: null }).where('emoji IS NOT NULL').execute();
     this.logger.debug('completed');
   }
 

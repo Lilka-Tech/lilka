@@ -1,8 +1,10 @@
+import type { CustomModelRouterConfig } from '@/server/shared/types/custom-model-router';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import { ModelEntity } from '../entities/model.entity';
 
 export type ModelCreatePayload = {
   executionSequence?: ExecutionBackendEntry[] | null;
+  routerConfig?: CustomModelRouterConfig | null;
   providerId: string;
   name: string;
   interactionKind?: 'generative' | 'choice';
@@ -19,6 +21,7 @@ export type ModelCreatePayload = {
 
 export type ModelUpdatePayload = {
   executionSequence?: ExecutionBackendEntry[] | null;
+  routerConfig?: CustomModelRouterConfig | null;
   name?: string;
   interactionKind?: 'generative' | 'choice';
   pricePerMTokensIn?: number | null;

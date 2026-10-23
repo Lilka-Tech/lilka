@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { isRetiredBuiltinProvider } from '@/server/lilka/providers/domain/services/retired-builtin-providers';
 import { ModelEntity } from '../entities/model.entity';
 import { ModelsRepository } from '../repositories/models.repository';
 
@@ -19,6 +18,6 @@ export class QueryModelsByProviderUseCase {
 
     this.logger.info(`Found ${models.length} models for provider ${providerId}`);
 
-    return models.filter((model) => !isRetiredBuiltinProvider(model.provider?.name));
+    return models;
   }
 }

@@ -35,7 +35,7 @@ export class UpdateConversationUseCase {
     }
 
     const needsPrior = data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined || appendTransition !== undefined;
-    const prior = needsPrior ? await this.conversationRepository.findConversationById(id) : null;
+    const prior = needsPrior ? await this.conversationRepository.findConversationMetadataById(id) : null;
 
     if (data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined) {
       await this.targetScope.assertTarget({
@@ -48,6 +48,11 @@ export class UpdateConversationUseCase {
     if (prior) {
       let transitionLog = this.transitions.list(prior);
       const baseConversation = () => ({ ...prior, transitionLog });
+      let latestId: string | null | undefined;
+      const transitionAnchor = async () => {
+        if (latestId === undefined) latestId = await this.conversationRepository.findLatestMessageId(id);
+        return latestId;
+      };
 
       if (data.targetId !== undefined && data.targetId !== prior.targetId && prior.kind === ConversationKind.AGENT) {
         // ACP option IDs/values belong to the selected agent's backend. Keeping
@@ -56,12 +61,12 @@ export class UpdateConversationUseCase {
         const from = prior.targetName?.trim() || 'Previous agent';
         const to = (typeof data.targetName === 'string' ? data.targetName : prior.targetName)?.trim() || 'New agent';
         if (from !== to) {
-          transitionLog = this.transitions.append(baseConversation(), { kind: 'agent-switch', from, to }, prior.messages ?? []);
+          transitionLog = this.transitions.append(baseConversation(), { kind: 'agent-switch', from, to, afterMessageId: await transitionAnchor() }, []);
         }
       }
 
       if (appendTransition) {
-        transitionLog = this.transitions.append(baseConversation(), appendTransition, prior.messages ?? []);
+        transitionLog = this.transitions.append(baseConversation(), { ...appendTransition, afterMessageId: appendTransition.afterMessageId ?? await transitionAnchor() }, []);
       }
 
       if (transitionLog.length !== this.transitions.list(prior).length) {
@@ -69,7 +74,7 @@ export class UpdateConversationUseCase {
       }
     }
 
-    const updated = await this.conversationRepository.updateConversation(id, data);
+    const updated = await this.conversationRepository.updateConversation(id, data, { includeMessages: false });
 
     if (data.memoryExtractionStatus === MemoryExtractionStatus.COMPLETED && updated.projectId && this.autoIngest) {
       try {

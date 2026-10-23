@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/runner/error-diagnostic.test.ts:
+(pass) aggregate/cause preserve ordering without mutation, stack or arbitrary payload [0.30ms]
+(pass) cycles, depth, huge fields and aggregate arrays have global bounds [1.34ms]
+(pass) hostile getters/iterators are never invoked [0.07ms]
+(pass) actual failed scenario capture precedes cleanup and evidence failure never replaces source [0.83ms]
+
+ 4 pass
+ 0 fail
+ 19 expect() calls
+Ran 4 tests across 1 file. [19.00ms]

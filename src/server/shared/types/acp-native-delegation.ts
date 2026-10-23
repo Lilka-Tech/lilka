@@ -16,6 +16,7 @@ export function acpNativeDelegationSchemas(targetIds: string[]): {
 		properties: {
 			targetAgentId: { type: "string", enum: targetIds },
 			prompt: { type: "string", minLength: 1, maxLength: 12000 },
+      name: { type: "string", minLength: 1, maxLength: 120 },
 		},
 		required: ["targetAgentId", "prompt"],
 		additionalProperties: false,
@@ -23,16 +24,20 @@ export function acpNativeDelegationSchemas(targetIds: string[]): {
 	return {
 		spawn: {
 			...job,
-			properties: { ...job.properties, invocationId: invocation },
+			properties: { ...job.properties, invocationId: invocation, retryFailed: { type: 'boolean' } },
 			required: [...job.required!, "invocationId"],
 		},
 		team: {
 			type: "object",
 			properties: {
 				invocationId: invocation,
+        retryFailed: { type: 'boolean' },
+        leaderTargetAgentId: { type: "string", enum: targetIds },
+        leaderName: { type: "string", minLength: 1, maxLength: 120 },
+        objective: { type: "string", minLength: 1, maxLength: 12000 },
 				tasks: { type: "array", minItems: 1, maxItems: 3, items: job },
 			},
-			required: ["invocationId", "tasks"],
+			required: ["invocationId", "leaderTargetAgentId", "tasks"],
 			additionalProperties: false,
 		},
 		advisor: {

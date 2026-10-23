@@ -1,0 +1,16 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/dialogue-storage-budget.test.ts:
+(pass) global dialogue raw insert/update/upsert/replace/delete counters match both tables and never count context referenced body [18.67ms]
+(pass) full quota permits pre-reserved cancellation, zero/shrinking updates and deletions but rejects growth atomically [8.67ms]
+(pass) storage overflow and transaction rollback preserve prefix and independent run rows [5.77ms]
+(pass) warm ensure never rescans payload tables and reopen keeps exact accounting and limits [8.04ms]
+(pass) legacy rows are counted once at initialization and above-quota data can shrink or cancel without purge [10.49ms]
+(pass) invalid counter, missing trigger and invalid rows/limits fail closed [5.95ms]
+(pass) two file connections cannot exceed the shared quota and oversized identity bytes are charged [7.11ms]
+(pass) replace remains exact with recursive delete triggers and malformed row ledger refuses mutation [5.29ms]
+
+ 8 pass
+ 0 fail
+ 40 expect() calls
+Ran 8 tests across 1 file. [233.00ms]

@@ -1,0 +1,107 @@
+{
+  "runId": "11e5e1b4-bbb8-4748-9a72-c12be97b2e3d",
+  "ledger": [
+    {
+      "pid": 40047,
+      "ppid": 37026,
+      "pgid": 40047,
+      "startTime": "Thu Oct 22 04:45:14 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 40058,
+      "ppid": 37026,
+      "pgid": 40058,
+      "startTime": "Thu Oct 22 04:45:14 2026",
+      "rssKiB": 32,
+      "role": "electron-main"
+    },
+    {
+      "pid": 40063,
+      "ppid": 40058,
+      "pgid": 40058,
+      "startTime": "Thu Oct 22 04:45:15 2026",
+      "rssKiB": 800,
+      "role": "descendant"
+    },
+    {
+      "pid": 40064,
+      "ppid": 40058,
+      "pgid": 40058,
+      "startTime": "Thu Oct 22 04:45:15 2026",
+      "rssKiB": 384,
+      "role": "descendant"
+    },
+    {
+      "pid": 40066,
+      "ppid": 40058,
+      "pgid": 40066,
+      "startTime": "Thu Oct 22 04:45:15 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 40101,
+      "ppid": 40058,
+      "pgid": 40058,
+      "startTime": "Thu Oct 22 04:45:17 2026",
+      "rssKiB": 19968,
+      "role": "descendant"
+    },
+    {
+      "pid": 40116,
+      "ppid": 40066,
+      "pgid": 40066,
+      "startTime": "Thu Oct 22 04:45:18 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 40163,
+      "ppid": 40066,
+      "pgid": 40163,
+      "startTime": "Thu Oct 22 04:45:20 2026",
+      "rssKiB": 36608,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 40174,
+      "ppid": 40066,
+      "pgid": 40174,
+      "startTime": "Thu Oct 22 04:45:20 2026",
+      "rssKiB": 33696,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 42873,
+      "ppid": 40058,
+      "pgid": 40058,
+      "startTime": "Thu Oct 22 04:48:27 2026",
+      "rssKiB": 33248,
+      "role": "descendant"
+    },
+    {
+      "pid": 42874,
+      "ppid": 40058,
+      "pgid": 40058,
+      "startTime": "Thu Oct 22 04:48:27 2026",
+      "rssKiB": 31200,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-22T07:48:27.184Z",
+      "startedAtMonotonicMs": 389784.808459,
+      "pendingLaunches": 0,
+      "elapsedMs": 409.48154099995736,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

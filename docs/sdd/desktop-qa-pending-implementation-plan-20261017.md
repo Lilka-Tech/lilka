@@ -2,7 +2,7 @@
 
 Data de referência: 17 de outubro de 2026. Escopo: correções, requisitos e melhorias ainda abertos nos registros desta sessão de QA. Este é um plano; não inicia implementação, alteração de configuração ou publicação.
 
-As correções já registradas com reteste não são tarefas deste backlog. Office nativo e sua migração para Drive/Microsoft 365 Online permanecem adiados. Apple experimental, nome do app e remoção de arquivamento de chats/tarefas não devem ser reabertos. Nenhuma tarefa pode restaurar esses recursos por dependência acidental.
+As correções já registradas com reteste não são tarefas deste backlog. Office nativo e sua migração para Drive/Microsoft 365 Online permanecem adiados. Nome do app e remoção de arquivamento de chats/tarefas não devem ser reabertos. Nenhuma tarefa pode restaurar esses recursos por dependência acidental.
 
 ## Como usar o plano
 
@@ -149,7 +149,7 @@ As fases expressam dependências, não uma fila estritamente serial. BR-01/PKG-0
 
 **Validação de QA:** real usando executor disponível, verificando IDs filhos e resultados independentes, não send_task como substituto.
 
-**Gate de encerramento:** registrar a matriz por backend e uma decisão explícita de suporte. Bloquear uma capacidade incompatível encerra a correção de apresentação, mas não comprova nem encerra a implementação de subagents nesse backend. Para declarar execução suportada, comprovar equipe real, IDs pai/filhos, resultados independentes e encerramento; fixture determinística valida o contrato, e smoke LLM real valida a integração. Não converter uma engine ACP em modelId nativo nem usar Apple como alternativa. Se ACP ficar intencionalmente não suportado, registrar essa fronteira de produto e manter a expansão fora do que foi declarado entregue.
+**Gate de encerramento:** registrar a matriz por backend e uma decisão explícita de suporte. Bloquear uma capacidade incompatível encerra a correção de apresentação, mas não comprova nem encerra a implementação de subagents nesse backend. Para declarar execução suportada, comprovar equipe real, IDs pai/filhos, resultados independentes e encerramento; fixture determinística valida o contrato, e smoke LLM real valida a integração. Não converter uma engine ACP em modelId nativo. Se ACP ficar intencionalmente não suportado, registrar essa fronteira de produto e manter a expansão fora do que foi declarado entregue.
 
 
 ## Domínio 2 Agentes agências e workspaces

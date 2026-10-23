@@ -1,0 +1,98 @@
+[
+  {
+    "id": "M01",
+    "name": "Abertura completa",
+    "definition": "spawn→ready banco, ready UI e primeiro frame apresentados separadamente; fases import/migration/seeds/skills/listen. Monotônico por domínio.",
+    "evaluation": "p50 por 10+ execuções pareadas; p95 startup só com ≥30 execuções e incerteza; cold processo ≠ cold cache de disco."
+  },
+  {
+    "id": "M02",
+    "name": "CPU e custo visual idle",
+    "definition": "CPU seconds por PID/role e janela; percentual=CPU seconds/elapsed×100, 100% um core. Tempo de busy frames/RAF/contextos decorativos.",
+    "evaluation": "60 s visible/hidden/restore após settle, ≥3 repetições; hardware/viewport/DPR/refresh fixos; GPU-process CPU ≠ GPU utilization."
+  },
+  {
+    "id": "M03",
+    "name": "Memória de pico e retida",
+    "definition": "heap, RSS e footprint/PSS/private commit por processo em séries separadas; bytes lógicos de filas e objetos contados.",
+    "evaluation": "peak/steady/post-settle; não somar como RAM exclusiva. Heap pós-GC em checkpoint de diagnóstico, não durante gate de latência."
+  },
+  {
+    "id": "M04",
+    "name": "Latência de execução",
+    "definition": "submit UI→request fixture→primeiro chunk→commit UI/paint estimado→conclusão durável. Separar service time e queue wait.",
+    "evaluation": "clockDomain/offset/uncertainty; nunca subtrair performance.now de processos distintos. Não rotular commit como paint confirmado."
+  },
+  {
+    "id": "M05",
+    "name": "Atraso de eventos e throughput",
+    "definition": "eventId/sequence por estágio; enqueue→consume→durable commit; intervals entre deltas visíveis, events/s e bytes/s.",
+    "evaluation": "p50/p95 e p99 apenas com amostras suficientes (≥1.000 eventos quando reportado), agrupadas por run, sem misturar backlog e provider cadence."
+  },
+  {
+    "id": "M06",
+    "name": "Trabalho frontend",
+    "definition": "snapshot builds, JSON parses por revisão, bytes rescanned, commits/frames, long tasks >50 ms e duração, DOM nodes/rendered rows.",
+    "evaluation": "rodar Burst/think/Markdown e história longa; correlacionar trabalho por evento versus flush; profiler em execução diagnóstica separada."
+  },
+  {
+    "id": "M07",
+    "name": "Admissão e justiça",
+    "definition": "active/queued/suspended por desktop/time/provider; leases grant/release; tempo em fila por projeto; máximo filhos.",
+    "evaluation": "invariantes de caps e exclusividade exatas; roteiro finito com barreiras verifica progresso de todos; deadline de hang não é SLA de produção."
+  },
+  {
+    "id": "M08",
+    "name": "Backlog e durabilidade",
+    "definition": "bytes pending+inflight+queued, oldest age por estágio e global; spool/disco; watermark persistido e provisório.",
+    "evaluation": "teto configurado inclui todos os payloads/closures; oversize recebe referência/erro explícito; sem avanço de cursor além do aplicado e confirmado."
+  },
+  {
+    "id": "M09",
+    "name": "SQLite e serialização",
+    "definition": "queries reais, rows/bytes carregados, query plan, fila de escrita wait/duration, transações e bytes por update.",
+    "evaluation": "contagens correlacionadas à rota/phase; validar SEARCH via índice, não comparar string SQLite inteira; distinguir chamadas mock de SQL real."
+  },
+  {
+    "id": "M10",
+    "name": "Processos ACP",
+    "definition": "spawn/reuse/retry/pool, PID+startTime/exit, filhos/netos, retained/log stderr bytes e discard count.",
+    "evaluation": "zero PID/porta exclusiva após teardown; child.killed não prova exit; nenhuma identidade por nome/PID sem startTime."
+  },
+  {
+    "id": "M11",
+    "name": "Estabilidade longa",
+    "definition": "tendência robusta de heap/footprint e cardinalidade de handles/listeners/runs/guests por checkpoints após warmup.",
+    "evaluation": "10 min smoke, 30/60 min dedicado; regressão/IC por séries, não slope só primeiro/último nem RSS isolado como leak."
+  },
+  {
+    "id": "M12",
+    "name": "Qualidade e equivalência",
+    "definition": "hash do texto, sequência de eventos semânticos, tool/effect ledger, receipts, perguntas, terminal e estado SQLite comparados ao oráculo.",
+    "evaluation": "normalizar só IDs aleatórios e timestamps explicitamente livres; não normalizar ordem, erro, duplicação ou autorização. Tokens/usage fixture são sintéticos."
+  },
+  {
+    "id": "M13",
+    "name": "Scope e autorização",
+    "definition": "recursos/queries por scope; decisões de grant e revisão; revoke→próxima ação.",
+    "evaluation": "zero cross-project; cache inválido não autoriza; rechecagem na execução e negativos concorrentes obrigatórios."
+  },
+  {
+    "id": "M14",
+    "name": "Hermeticidade e integridade do job",
+    "definition": "tentativas de egress por app/backend/fixture/subprocesso; env allowlist; writes fora do root; executável/hash e recursos possuídos.",
+    "evaluation": "zero rede externa e zero dado real; tentativas inesperadas falham. Controle test-only não pode existir acessível em release normal."
+  },
+  {
+    "id": "M15",
+    "name": "Filesystem e background",
+    "definition": "stat/read/write e bytes por pacote/scope/watch/captura, número de raízes/handles e duração.",
+    "evaluation": "noop não reescreve pacotes/checkpoints; baseline pós-bootstrap por workload; fonte native não substituída por mock no gate nativo."
+  },
+  {
+    "id": "M16",
+    "name": "Reprodutibilidade e overhead",
+    "definition": "seed/hash/version do cenário, app/bundle/dependencies, OS/runtime/hardware/build/GPU flags e custo do sampler.",
+    "evaluation": "mesmo perfil entre baseline/candidate; sampler com falha não retorna 0; overhead do harness medido com e sem instrumentação."
+  }
+]

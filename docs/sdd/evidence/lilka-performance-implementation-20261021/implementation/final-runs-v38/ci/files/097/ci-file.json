@@ -1,0 +1,40 @@
+{
+  "group": "journal-replay-backpressure-restart",
+  "file": "test/unit/server/lilka/modules/execution-traces/domain/services/context-checkpoint.service.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 5,
+  "failed": 0,
+  "durationMs": 716,
+  "sourceSha256": "b5bdcd624c2ee9b3ae7f3cf86af09114f5a3a208bd258f7e6e101839dc2e74dc",
+  "isolation": {
+    "loopback": true,
+    "loopbackIPv6": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "arbitraryLoopbackDenied": [],
+    "loopbackAllowlist": {
+      "enforced": false,
+      "scope": "qualified legacy dynamic loopback profile"
+    },
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "4d5654d9-4b58-48f4-a6a3-c4564dd8efc8",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-ltMDUa/artifacts"
+}

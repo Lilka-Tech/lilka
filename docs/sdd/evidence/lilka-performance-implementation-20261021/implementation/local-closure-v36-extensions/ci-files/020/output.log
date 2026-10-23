@@ -1,0 +1,29 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/acp/fixture.test.ts:
+(pass) script is explicit and validated; no default success [0.40ms]
+(pass) actual stdio supports multiple sessions, two turns, tools and strict prompt oracle [114.07ms]
+(pass) separate control barrier permits actual cancel and bounded stderr [102.45ms]
+(pass) resistant descendant is owned, ignores TERM and exits through independent watchdog/control [138.31ms]
+(pass) watchdog ends TERM-resistant process without protocol cooperation [445.85ms]
+(pass) independent current-message envelope oracle validates user content strictly [101.93ms]
+(pass) explicit prompt-matched mode admits exact global turn order across new processes [169.80ms]
+(pass) rejected synthetic prompt diagnostics preserve bounded final envelope and digest [99.25ms]
+(pass) explicit H01 host ownership works without a global run id and rejects mismatched or escaped context [98.98ms]
+(pass) lifecycle errors and authentication replies follow the explicit wire script [99.89ms]
+(pass) real stdio human request is cancelled without emitting the forbidden suffix [100.07ms]
+(pass) native 2000 Unicode tool/result pairs are protocol events with no Lilka effects [145.09ms]
+(pass) ACP turn invokes the exact session-provided real MCP stdio tool, never synthetic tool metadata [182.00ms]
+(pass) readiness is exact opt-in, disposable lane separate from strict business turn sequence [101.47ms]
+(pass) no probe opt-in or modified exact readiness prompt receives no implicit successful reply [200.26ms]
+(pass) strict human cancellation requires exact wire result and real session/cancel in either order: wire-first [102.00ms]
+(pass) strict human cancellation requires exact wire result and real session/cancel in either order: session-cancel-first [103.86ms]
+(pass) strict human cancellation rejects incomplete or wrong proof: wrong-answer [109.13ms]
+(pass) strict human cancellation rejects incomplete or wrong proof: missing-session-cancel [204.14ms]
+(pass) strict human cancellation rejects incomplete or wrong proof: missing-wire [211.47ms]
+(pass) strict human cancellation rejects incomplete or wrong proof: normal-profile-cancel-wire [108.30ms]
+
+ 21 pass
+ 0 fail
+ 90 expect() calls
+Ran 21 tests across 1 file. [2.96s]

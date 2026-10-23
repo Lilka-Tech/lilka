@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/acp/mcp-call.test.ts:
+(pass) actual MCP stdio discovery/call result is validated and child transport closes [91.99ms]
+(pass) MCP fixture rejects missing server, egress, forged result and unbounded arguments [0.54ms]
+(pass) MCP script has no default-success expectation [0.06ms]
+(pass) actual MCP JSON-RPC rejection requires exact native code and message [75.21ms]
+(pass) opt-in assertion validates actual MCP catalog enum, positive control and exact schema rejection over stdio [133.91ms]
+
+ 5 pass
+ 0 fail
+ 20 expect() calls
+Ran 5 tests across 1 file. [355.00ms]

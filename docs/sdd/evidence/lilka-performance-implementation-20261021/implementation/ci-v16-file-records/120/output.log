@@ -1,0 +1,26 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/hooks/useConversationStream.optimistic.dom.test.tsx:
+(pass) renders the optimistic user bubble synchronously, before the active-run network guard resolves [110.56ms]
+(pass) ignores events and delayed recovery from a settled subscription after the next send [49.19ms]
+(pass) detaches hidden presentation without cancelling the run and reconciles its durable completion on return [24.93ms]
+(pass) keeps the complete answer visible across slow or failed transcript hydration without retaining generation activity [915.78ms]
+(pass) preserves the durable cancelled outcome when retaining a partial answer [12.36ms]
+(pass) preserves the durable error outcome when retaining a partial answer [12.58ms]
+(pass) surfaces transcript query failure instead of presenting an empty successful chat [1.92ms]
+(pass) real hook does not reparse finished tool outputs on text-only flushes and invalidates changed outputs [58.09ms]
+(pass) SC17/SC38 actual hook reconciles provisional text with a larger committed replay without duplicating its prefix [35.41ms]
+(pass) SC17/SC38 model long preview bounds all live forms, keeps pending action and hands over exactly once to durable identity [26.49ms]
+(pass) SC17/SC38 acp long preview bounds all live forms, keeps pending action and hands over exactly once to durable identity [24.74ms]
+(pass) resend recovers original projected user content instead of sending the page-budget placeholder [324.59ms]
+(pass) rejects oversized queued requests before storing or sending them [1.36ms]
+(pass) restores a restart interruption without hidden generation and resends only on explicit action [1004.96ms]
+(pass) A03 actual hook replays durable pages after ring gap, ignores out-of-order live narrative and keeps newer ACP controls [1136.17ms]
+(pass) A03 actual hook passes AbortSignal to tRPC replay and aborts pending RPC when hidden [1.90ms]
+(pass) A03 closed terminal replay settles from scoped canonical checkpoint metadata without an assistant [31.95ms]
+(pass) A03 closed replay refuses a terminal checkpoint belonging to another conversation [32.49ms]
+
+ 18 pass
+ 0 fail
+ 102 expect() calls
+Ran 18 tests across 1 file. [3.89s]

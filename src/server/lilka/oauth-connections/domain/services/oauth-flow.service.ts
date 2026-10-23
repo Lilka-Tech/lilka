@@ -1,3 +1,4 @@
+import {configuredOwnedLoopbackPort,listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
@@ -144,11 +145,13 @@ export class OAuthFlowService implements OnModuleDestroy {
   }
 
   private async startLoopbackServer(): Promise<{ port: number; server: Server }> {
-    for (const port of CALLBACK_PORTS) {
+    const ownedPort=configuredOwnedLoopbackPort('oauth');
+    for (const port of ownedPort===undefined?CALLBACK_PORTS:[ownedPort]) {
       try {
-        const server = await this.listenOnPort(port);
+        const server = await this.listenOnPort(port,ownedPort!==undefined);
         return { port, server };
       } catch (err) {
+        if(ownedPort!==undefined)throw err;
         this.logger.warn(`OAuth callback port ${port} unavailable: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
@@ -156,7 +159,8 @@ export class OAuthFlowService implements OnModuleDestroy {
     throw new Error(`OAuth callback ports unavailable: ${CALLBACK_PORTS.join(', ')}`);
   }
 
-  private listenOnPort(port: number): Promise<Server> {
+  private async listenOnPort(port: number,owned=false): Promise<Server> {
+    if(owned){const server=createServer((req,res)=>this.handleCallback(req,res));await listenOwnedLoopback(server,'oauth');return server;}
     return new Promise((resolve, reject) => {
       const server = createServer((req, res) => this.handleCallback(req, res));
       const onError = (err: Error) => {

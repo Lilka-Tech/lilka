@@ -4,12 +4,10 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Card } from '@/client/lilka/components/molecules/Card';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { nativeBackgroundCopy } from '@/client/lilka/features/appearance/native-background-copy';
-import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import {
-  type AppearanceBackgroundActivity,
   type AppearanceBackgroundDefinition,
   AppearanceBackgroundDefinitionSchema,
   type AppearanceBackgroundEffect,
@@ -130,11 +128,9 @@ export function BackgroundManager() {
     id: item.id,
     ...nativeBackgroundCopy(item),
     meta: `${EFFECT_LABELS[item.definition.effect] ?? item.definition.effect} · ${uiText('components.native.fc6624')}`,
-    iconNode: <BackgroundPreview definition={item.definition} activity="thinking" />,
     badges: (
       <>
         {activeId === item.id ? <Chip tone="ok">{uiText('components.active.4d5335')}</Chip> : null}
-        {item.definition.renderer === 'react-bits' ? <Chip tone="info">{uiText('appearance.react.bits.badge.9c5d43')}</Chip> : null}
       </>
     ),
     footer: (
@@ -169,42 +165,6 @@ export function BackgroundManager() {
         ariaLabel={uiText('console.available.backgrounds.d98009')}
       />
     </Card>
-  );
-}
-
-function BackgroundPreview({ definition }: { definition: AppearanceBackgroundDefinition; activity: AppearanceBackgroundActivity }) {
-  return (
-    <div
-      style={{
-        width: 54,
-        height: 42,
-        borderRadius: 8,
-        border: '1px solid var(--lk-border)',
-        overflow: 'hidden',
-        position: 'relative',
-        background: 'var(--lk-bg-2)',
-        flexShrink: 0,
-      }}
-    >
-      {/* Catalog thumbnails stay static: mounting every animated preset creates
-          multiple competing WebGL contexts before a background is selected. */}
-      {['dots', 'grid', 'lines', 'noise'].includes(definition.effect) ? (
-        <BackgroundCanvas definition={definition} activity="idle" />
-      ) : (
-        <div
-          data-background-preview={definition.effect}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            opacity: Math.max(0.35, definition.opacity),
-            background:
-              definition.effect === 'none'
-                ? 'transparent'
-                : `radial-gradient(ellipse at 25% 25%, ${definition.colors[0] ?? 'var(--lk-accent)'}, transparent 75%), radial-gradient(ellipse at 85% 85%, ${definition.colors[1] ?? 'var(--lk-accent-2)'}, transparent 75%)`,
-          }}
-        />
-      )}
-    </div>
   );
 }
 

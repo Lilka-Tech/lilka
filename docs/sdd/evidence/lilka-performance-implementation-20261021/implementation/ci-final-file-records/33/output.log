@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/execution-traces/domain/services/journal-durable-replay.test.ts:
+(pass) A03/A04 file SQLite durability > SC20/SC21 stable within-batch cursor reconnects after actual connection restart; provisional A commitAB has source offsets [179.57ms]
+(pass) A03/A04 file SQLite durability > SC18/SC21 durable pagination hands off to new commits without rerun, bounds each page and reports gaps [53.58ms]
+(pass) A03/A04 file SQLite durability > SC35 legacy parts without IDs retain stable identity mid-batch and reject invalid epoch/part cursors [14.44ms]
+(pass) A03/A04 file SQLite durability > SC20 source offsets reconcile the same provisional prefix across different durable batching [30.21ms]
+(pass) A03/A04 file SQLite durability > existing SQLite replay index migration is additive, idempotent and used for event lookup [9.72ms]
+(pass) A03/A04 file SQLite durability > SC19 real SQLite disk-full rolls back the attempted batch and preserves only confirmed prefix [15.45ms]
+
+ 6 pass
+ 0 fail
+ 31 expect() calls
+Ran 6 tests across 1 file. [636.00ms]

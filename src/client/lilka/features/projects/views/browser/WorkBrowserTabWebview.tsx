@@ -26,6 +26,7 @@ const hostStyle = (active: boolean): CSSProperties => ({
 
 export function WorkBrowserTabWebview({
   projectId,
+  protectionReason,
   tabId,
   active,
   url,
@@ -34,8 +35,10 @@ export function WorkBrowserTabWebview({
   onFaviconChange,
   onWebviewReady,
   onGuestDomReady,
+  onProtectionSnapshot,
 }: {
   projectId: string;
+  protectionReason?: string | null;
   tabId: string;
   active: boolean;
   url: string;
@@ -43,12 +46,13 @@ export function WorkBrowserTabWebview({
   onTitleChange: (tabId: string, title: string) => void;
   onFaviconChange?: (tabId: string, faviconUrl: string) => void;
   onWebviewReady?: (tabId: string, webview: ElectronWebviewElement | null) => void;
+  onProtectionSnapshot?: (state: import('@/client/lilka/electron/work-browser-guest-lifecycle').WorkBrowserGuestProtection) => void;
   onGuestDomReady?: (tabId: string, webview: ElectronWebviewElement) => void;
 }) {
   const webviewRef = useRef<ElectronWebviewElement | null>(null);
   const domReadyRef = useRef(false);
-  const callbacksRef = useRef({ onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady });
-  callbacksRef.current = { onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady };
+  const callbacksRef = useRef({ onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady, onProtectionSnapshot });
+  callbacksRef.current = { onUrlChange, onTitleChange, onFaviconChange, onGuestDomReady, onProtectionSnapshot };
   const attachWebview = useCallback((node: ElectronWebviewElement | null) => {
     domReadyRef.current = false;
     webviewRef.current = node;
@@ -98,6 +102,12 @@ export function WorkBrowserTabWebview({
 
     const onDomReady = () => {
       domReadyRef.current = true;
+      try {
+        const id = webview.getWebContentsId?.();
+        if (id) void window.electronAPI?.getWorkBrowserGuestProtection?.(id).then(state => {
+          if (state) callbacksRef.current.onProtectionSnapshot?.(state);
+        });
+      } catch { /* Unknown remains protected. */ }
       onTitleUpdated(new Event('dom-ready'));
       callbacksRef.current.onGuestDomReady?.(tabId, webview);
     };
@@ -119,7 +129,7 @@ export function WorkBrowserTabWebview({
   }, [tabId]);
 
   return (
-    <div style={hostStyle(active)} aria-hidden={!active}>
+    <div style={hostStyle(active)} aria-hidden={!active} data-guest-protection={protectionReason ?? 'clean'}>
       {createElement('webview', {
         ref: attachWebview,
         partition: getWorkBrowserPartition(projectId),

@@ -1,0 +1,17 @@
+{
+  "kind": "independent-readonly-selected-source-review",
+  "sourceFingerprint": "96cceda654e62c989b0cf4640bd4034b1011c4fdd77adb5a1892bbe81a7fe0f0",
+  "status": "no-new-material-correctness-blocker-found",
+  "actions": [],
+  "findings": [],
+  "reviewed": [
+    {"path":"src/client/lilka/hooks/conversation-journal-replay.ts","conclusion":"Single page in flight, abort on stop, explicit cursor regression/gap failure, durable drain through empty terminal page; no payload queue added."},
+    {"path":"src/client/lilka/hooks/useConversationStream.ts","conclusion":"Replay source reconciliation reset; bounded durable page reader; ACP/closed control snapshot fencing; canonical terminal verification before settling. Latest100 canonical lookup may conservatively retry if a completed run is no longer in that window; no evidence of that condition in the authorized normal single-run flow, so not reported as a reproduced defect."},
+    {"path":"src/client/lilka/features/chat/components/MessagesList/JournalTranscriptDetails.tsx","conclusion":"Owner/message/version/execution/watermark/taskInput identity checked; representation journal-redacted; cursor monotonic and pinned; page mounted only when opened, request aborted on close/scope change and resident lease released by unmount."},
+    {"path":"src/client/lilka/features/task-workflow/hooks/task-live-subscription.manager.ts","conclusion":"Execution epoch fence and intra-batch partIndex retained in reconnect subscription; no new contrary source change observed."},
+    {"path":"src/server/lilka/skills/domain/services/skill-mutation.service.ts","conclusion":"PERF58 independently reviewed: same-transaction revision capture, DB-before-FS ordering, exact snapshot binding and best-effort postcommit cache; no blocker found."}
+  ],
+  "evidenceBoundary": "Source review and existing component/packaged evidence only. No tests, apps, builds or measurements executed for this review. V34 pipeline acceptance is pending; earlier-version passes are not promoted to current full-plan acceptance.",
+  "remainingRequiredCurrentAcceptance": ["root-controlled matrix/local campaigns", "upgrade", "full CI197", "idle windows", "independent timed soaks", "repeated paired R02"],
+  "notBugs": ["Previously declared platform/native capability restrictions", "Logical credit budgets are not process RSS guarantees", "Explicit capacity failures preserve source and do not justify increasing caps silently"]
+}

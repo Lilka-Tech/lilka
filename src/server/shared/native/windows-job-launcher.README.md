@@ -1,0 +1,15 @@
+# Windows ACP Job ownership
+
+The provider starts suspended. The native helper creates a private unnamed Job with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, restricts inherited handles to stdin/stdout/stderr, assigns the suspended provider, and waits for the owning backend to authorize `ResumeThread`. Assignment failure terminates the suspended child and awaits its exit. No shell, `taskkill`, or post-start assignment is used.
+
+The separate local named pipe uses a current-user DACL, remote-client rejection, first-instance ownership, a random nonce, and `GetNamedPipeClientProcessId` matching the backend PID. The control protocol is bounded. Provider stdout remains ACP-only. Parent death/pipe loss/provider exit trigger job termination. The helper acknowledges `empty` only after the Job reports zero active processes and the direct provider handle is signaled. The backend requires that acknowledgement **and actual helper exit**; merely sending a signal or observing helper exit never releases the ownership charge. Cleanup retries retain authenticated late facts. Killing a stuck helper closes its sole Job handle as a failsafe but does not manufacture a successful cleanup proof.
+
+The direct-process budget counts at most eight provider jobs. Each running provider job adds one native helper process. This is explicit launcher overhead, not a claim that only eight OS processes exist or that descendants have a separate global count limit.
+
+Windows runtime builds invoke `src/infrastructure/tooling/build-windows-job.ts` and fail if the matching Windows SDK compiler cannot build the executable. Both build and runtime validate the actual PE COFF machine (x64/arm64); the staged receipt checks protocol, architecture and executable SHA-256. Missing or invalid helpers fail closed before provider spawn. The receipt is a build-integrity check, not a code-signing or separate-account boundary.
+
+Local deterministic contracts: `test/harness/desktop/scenarios/backend/windows-job-process.test.ts`. They exercise protocol ordering, bounded validation, cancellation before resume, unknown exit, shared termination, late-proof retry and PE/hash guards with explicit simulated transport. They do **not** execute Windows APIs.
+
+Native execution gate: `test/harness/desktop/scenarios/native/windows-job-native.test.ts`, run on a dedicated Windows host after the required native build. Its actual child/detached-grandchild/sentinel test is skipped on macOS; that skip is not native approval. No Windows SDK/headers or Windows execution host was available in this implementation environment. Therefore Windows compilation, actual assignment, nested-job compatibility, escape attempts including `CREATE_BREAKAWAY_FROM_JOB`, crash/parent death and packaged operation remain unverified native gates. The source implementation and fail-closed integration do not close those gates.
+
+Job Objects contain owned process lifetime. They do not provide deny-egress, personal-data filesystem isolation, GPU equivalence or the complete H01 Windows runner. Those separate OS enforcement capabilities still require implementation and negative proofs. No global harness policy was weakened.

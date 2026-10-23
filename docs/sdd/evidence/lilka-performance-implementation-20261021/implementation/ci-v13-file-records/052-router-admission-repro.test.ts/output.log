@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/router-admission-repro.test.ts:
+(pass) SC37 Router concrete candidates respect cap one without a composite-lease deadlock and preserve the final decision [33.32ms]
+(pass) SC37 every concrete candidate, generative judge and streaming synthesis owns the actual provider lease at cap one [14.79ms]
+(pass) SC37 cancel while a second concrete Router engine is queued never sends that engine, judge or synthesis [26.36ms]
+(pass) SC37 cancelling the composite response reader fences queued engines even without an external AbortSignal [24.14ms]
+(pass) SC37 real System1 closed decision and generative synthesis use concrete provider identities under global cap one [9.08ms]
+
+ 5 pass
+ 0 fail
+ 35 expect() calls
+Ran 5 tests across 1 file. [449.00ms]

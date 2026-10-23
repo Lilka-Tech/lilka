@@ -1,0 +1,17 @@
+{
+  "name": "storage-pressure",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v26-local-storage-pressure-20261021T221451Z.log",
+  "startedAtUtc": "2026-10-21T22:15:37.090046+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-21T22:15:47.696380+00:00",
+  "artifacts": "/private/tmp/lilka-quality-nHJARv/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 18,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

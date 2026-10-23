@@ -1,0 +1,114 @@
+{
+  "runId": "c4e89e67-fcab-4e3e-a70b-c9d0b65c49b7",
+  "ledger": [
+    {
+      "pid": 58924,
+      "ppid": 58901,
+      "pgid": 58924,
+      "startTime": "Wed Oct 21 12:38:24 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 58927,
+      "ppid": 58901,
+      "pgid": 58927,
+      "startTime": "Wed Oct 21 12:38:24 2026",
+      "rssKiB": 32,
+      "role": "electron-main"
+    },
+    {
+      "pid": 58931,
+      "ppid": 58927,
+      "pgid": 58927,
+      "startTime": "Wed Oct 21 12:38:24 2026",
+      "rssKiB": 58000,
+      "role": "descendant"
+    },
+    {
+      "pid": 58932,
+      "ppid": 58927,
+      "pgid": 58927,
+      "startTime": "Wed Oct 21 12:38:24 2026",
+      "rssKiB": 39392,
+      "role": "descendant"
+    },
+    {
+      "pid": 58934,
+      "ppid": 58927,
+      "pgid": 58934,
+      "startTime": "Wed Oct 21 12:38:24 2026",
+      "rssKiB": 384224,
+      "role": "descendant"
+    },
+    {
+      "pid": 58984,
+      "ppid": 58927,
+      "pgid": 58927,
+      "startTime": "Wed Oct 21 12:38:26 2026",
+      "rssKiB": 47824,
+      "role": "descendant"
+    },
+    {
+      "pid": 58992,
+      "ppid": 58934,
+      "pgid": 58934,
+      "startTime": "Wed Oct 21 12:38:27 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 58999,
+      "ppid": 58934,
+      "pgid": 58934,
+      "startTime": "Wed Oct 21 12:38:27 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 59004,
+      "ppid": 58934,
+      "pgid": 58934,
+      "startTime": "Wed Oct 21 12:38:28 2026",
+      "rssKiB": 2800,
+      "role": "descendant"
+    },
+    {
+      "pid": 59030,
+      "ppid": 58934,
+      "pgid": 58934,
+      "startTime": "Wed Oct 21 12:38:29 2026",
+      "rssKiB": 112,
+      "role": "descendant"
+    },
+    {
+      "pid": 59043,
+      "ppid": 58934,
+      "pgid": 59043,
+      "startTime": "Wed Oct 21 12:38:30 2026",
+      "rssKiB": 26080,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 59055,
+      "ppid": 58934,
+      "pgid": 59055,
+      "startTime": "Wed Oct 21 12:38:30 2026",
+      "rssKiB": 25776,
+      "role": "acp-fixture"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "startedAtUtc": "2026-10-21T15:39:03.165Z",
+      "startedAtMonotonicMs": 40122.692375,
+      "pendingLaunches": 0,
+      "elapsedMs": 409.3685420000038,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

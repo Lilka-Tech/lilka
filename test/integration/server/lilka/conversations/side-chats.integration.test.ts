@@ -1,3 +1,8 @@
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
+import { afterEach } from 'bun:test';
+const historyOwners: ContextSourceOwner[]=[];
+function historyOwner() { const owner=new ContextSourceOwner();historyOwners.push(owner);return owner; }
+afterEach(()=>{for(const owner of historyOwners.splice(0))owner.close();});
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -78,7 +83,7 @@ describe('side chats integration', () => {
     expect(child.sessionContext).toContain('first user message');
     expect(child.sessionContext).toContain('assistant reply');
     // Parent context stays hidden so the side chat begins with a fresh visible history.
-    const childMessages = await messages.findHistoryByConversationId(child.id);
+    const childMessages = await messages.findHistoryByConversationId(child.id, historyOwner());
     expect(childMessages).toEqual([]);
   });
 
@@ -97,12 +102,12 @@ describe('side chats integration', () => {
   it('keeps the side chat independent from later parent edits (snapshot semantics)', async () => {
     const parent = await seedParentWithMessages();
     const child = await createSideChat.execute({ parentConversationId: parent.id });
-    const childBefore = (await messages.findHistoryByConversationId(child.id)).length;
+    const childBefore = (await messages.findHistoryByConversationId(child.id, historyOwner())).length;
 
     // A new message on the parent must NOT reach the already-created child.
     await messages.createUserConversationMessage(parent.id, [{ type: 'text', text: 'later parent message' }]);
 
-    const childAfter = (await messages.findHistoryByConversationId(child.id)).length;
+    const childAfter = (await messages.findHistoryByConversationId(child.id, historyOwner())).length;
     expect(childAfter).toBe(childBefore);
   });
 

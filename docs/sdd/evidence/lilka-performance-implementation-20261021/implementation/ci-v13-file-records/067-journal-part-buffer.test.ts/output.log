@@ -1,0 +1,16 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/execution-traces/domain/services/journal-part-buffer.test.ts:
+(pass) JournalPartBuffer > queues tool progress without waiting for volume or final stream flush [0.83ms]
+(pass) JournalPartBuffer > SC19/SC22 awaits blocked storage with 2000 tool results and charges pending/inflight/input together [24.89ms]
+(pass) JournalPartBuffer > cancel unblocks capacity waits and storage failure cannot become durable success [1.43ms]
+(pass) JournalPartBuffer > coalesces token-sized chunks into bounded contiguous batches [0.49ms]
+(pass) JournalPartBuffer > coalesces consecutive reasoning deltas into a single buffered part [0.15ms]
+(pass) JournalPartBuffer > flushes by serialized byte quota before the part-count quota [0.10ms]
+(pass) JournalPartBuffer > bounds a single oversized UTF-8 tool result including its serialized part wrapper [0.24ms]
+(pass) JournalPartBuffer > flushes a confirmed prefix on cadence without waiting for terminal or a tool [150.19ms]
+
+ 8 pass
+ 0 fail
+ 25 expect() calls
+Ran 8 tests across 1 file. [191.00ms]

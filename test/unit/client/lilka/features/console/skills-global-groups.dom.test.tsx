@@ -11,10 +11,10 @@ mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({ skillGroupRouter: { querySkillGroups: { invalidate: async () => {} } } }),
     skillRouter: {
-      querySkills: {
+      querySkillCatalog: {
         useQuery: (input: unknown) => {
           skillQuery = input;
-          return { data: skills };
+          return { data: {items:skills,nextCursor:null} };
         },
       },
     },
@@ -55,7 +55,7 @@ it('lists skills globally by group and moves downloads into custom groups withou
   const root = createRoot(container);
   try {
     await act(async () => root.render(<SkillsLayout />));
-    expect(skillQuery).toEqual({});
+    expect(skillQuery).toEqual({cursor:null,limit:100,search:undefined});
     expect(container.querySelector('ul')?.textContent).toContain('System skill');
     expect(container.querySelector('ul')?.textContent).toContain('Downloaded skill');
     expect(container.querySelector('ul')?.textContent).toContain('Custom group · 0');

@@ -1,0 +1,199 @@
+{
+  "runId": "de9ef216-621f-4654-a38e-715854a079ac",
+  "ledger": [
+    {
+      "pid": 28014,
+      "ppid": 28003,
+      "pgid": 28014,
+      "startTime": "Thu Oct 22 01:20:40 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 28019,
+      "ppid": 28003,
+      "pgid": 28019,
+      "startTime": "Thu Oct 22 01:20:40 2026",
+      "rssKiB": 32,
+      "role": "electron-main"
+    },
+    {
+      "pid": 28026,
+      "ppid": 28019,
+      "pgid": 28019,
+      "startTime": "Thu Oct 22 01:20:40 2026",
+      "rssKiB": 56240,
+      "role": "descendant"
+    },
+    {
+      "pid": 28027,
+      "ppid": 28019,
+      "pgid": 28019,
+      "startTime": "Thu Oct 22 01:20:40 2026",
+      "rssKiB": 39296,
+      "role": "descendant"
+    },
+    {
+      "pid": 28028,
+      "ppid": 28019,
+      "pgid": 28028,
+      "startTime": "Thu Oct 22 01:20:40 2026",
+      "rssKiB": 91632,
+      "role": "descendant"
+    },
+    {
+      "pid": 28087,
+      "ppid": 28019,
+      "pgid": 28019,
+      "startTime": "Thu Oct 22 01:20:43 2026",
+      "rssKiB": 94656,
+      "role": "descendant"
+    },
+    {
+      "pid": 28139,
+      "ppid": 28003,
+      "pgid": 28139,
+      "startTime": "Thu Oct 22 01:20:45 2026",
+      "rssKiB": 3840,
+      "role": "electron-main"
+    },
+    {
+      "pid": 28144,
+      "ppid": 28139,
+      "pgid": 28139,
+      "startTime": "Thu Oct 22 01:20:45 2026",
+      "rssKiB": 992,
+      "role": "descendant"
+    },
+    {
+      "pid": 28145,
+      "ppid": 28139,
+      "pgid": 28139,
+      "startTime": "Thu Oct 22 01:20:45 2026",
+      "rssKiB": 896,
+      "role": "descendant"
+    },
+    {
+      "pid": 28147,
+      "ppid": 28139,
+      "pgid": 28147,
+      "startTime": "Thu Oct 22 01:20:45 2026",
+      "rssKiB": 69008,
+      "role": "descendant"
+    },
+    {
+      "pid": 28169,
+      "ppid": 28139,
+      "pgid": 28139,
+      "startTime": "Thu Oct 22 01:20:46 2026",
+      "rssKiB": 126192,
+      "role": "descendant"
+    },
+    {
+      "pid": 28182,
+      "ppid": 28139,
+      "pgid": 28139,
+      "startTime": "Thu Oct 22 01:20:47 2026",
+      "rssKiB": 1408,
+      "role": "descendant"
+    },
+    {
+      "pid": 28183,
+      "ppid": 28139,
+      "pgid": 28139,
+      "startTime": "Thu Oct 22 01:20:47 2026",
+      "rssKiB": 1184,
+      "role": "descendant"
+    },
+    {
+      "pid": 28220,
+      "ppid": 28003,
+      "pgid": 28220,
+      "startTime": "Thu Oct 22 01:20:48 2026",
+      "rssKiB": 3808,
+      "role": "electron-main"
+    },
+    {
+      "pid": 28225,
+      "ppid": 28220,
+      "pgid": 28220,
+      "startTime": "Thu Oct 22 01:20:48 2026",
+      "rssKiB": 1024,
+      "role": "descendant"
+    },
+    {
+      "pid": 28226,
+      "ppid": 28220,
+      "pgid": 28220,
+      "startTime": "Thu Oct 22 01:20:48 2026",
+      "rssKiB": 992,
+      "role": "descendant"
+    },
+    {
+      "pid": 28228,
+      "ppid": 28220,
+      "pgid": 28228,
+      "startTime": "Thu Oct 22 01:20:48 2026",
+      "rssKiB": 69296,
+      "role": "descendant"
+    },
+    {
+      "pid": 28256,
+      "ppid": 28220,
+      "pgid": 28220,
+      "startTime": "Thu Oct 22 01:20:50 2026",
+      "rssKiB": 103824,
+      "role": "descendant"
+    },
+    {
+      "pid": 28274,
+      "ppid": 28220,
+      "pgid": 28220,
+      "startTime": "Thu Oct 22 01:20:50 2026",
+      "rssKiB": 37888,
+      "role": "descendant"
+    },
+    {
+      "pid": 28275,
+      "ppid": 28220,
+      "pgid": 28220,
+      "startTime": "Thu Oct 22 01:20:50 2026",
+      "rssKiB": 43840,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGKILL",
+      "startedAtUtc": "2026-10-22T04:20:44.070Z",
+      "startedAtMonotonicMs": 4132.43525,
+      "pendingLaunches": 0,
+      "elapsedMs": 250.15408299999945,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    },
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-22T04:20:47.267Z",
+      "startedAtMonotonicMs": 7329.282583,
+      "pendingLaunches": 0,
+      "elapsedMs": 400.7371670000002,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    },
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-22T04:20:50.626Z",
+      "startedAtMonotonicMs": 10688.921083,
+      "pendingLaunches": 0,
+      "elapsedMs": 381.05766700000095,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

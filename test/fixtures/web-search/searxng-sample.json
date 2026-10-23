@@ -1,0 +1,23 @@
+{
+  "query": "lilka agents",
+  "number_of_results": 2,
+  "results": [
+    {
+      "title": "Example Documentation",
+      "url": "https://example.com/docs/agents",
+      "content": "Guide to building agents with tools and permissions.",
+      "engine": "google"
+    },
+    {
+      "title": "Second Result",
+      "url": "https://example.org/news",
+      "content": "Another snippet for testing.",
+      "engine": "bing"
+    },
+    {
+      "title": "Bad URL",
+      "url": "javascript:alert(1)",
+      "content": "Should be filtered out."
+    }
+  ]
+}

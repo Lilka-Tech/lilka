@@ -1,0 +1,20 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/outbound/adapters/acp-cooperative-cancel.test.ts:
+(pass) ACP cooperative active prompt cancellation > classifies raw stdout frame capacity as fatal local resource pressure [0.12ms]
+(pass) ACP cooperative active prompt cancellation > classifies aggregate setup failures without bypassing local resource pressure [0.04ms]
+(pass) ACP cooperative active prompt cancellation > uses the existing pending read and observes actual cancelled response before owned exit [32.45ms]
+(pass) ACP cooperative active prompt cancellation > fences a timed out reader before terminating a provider that ignores cancel [22.61ms]
+(pass) ACP cooperative active prompt cancellation > cooperatively cancels a suspended human prompt with real wire and same prompt acknowledgement (abort) [387.71ms]
+(pass) ACP cooperative active prompt cancellation > cooperatively cancels a suspended human prompt with real wire and same prompt acknowledgement (return) [145.99ms]
+(pass) ACP cooperative active prompt cancellation > retains four real inference leases until cancelled owned process cleanup actually settles [384.34ms]
+(pass) ACP cooperative active prompt cancellation > retries only owned cleanup after a transient termination failure without repeating cancellation [29.64ms]
+(pass) ACP cooperative active prompt cancellation > early consumer return cancels an active real prompt without requiring an aborted signal [142.11ms]
+(pass) ACP cooperative active prompt cancellation > reserves cancel ownership before dispatch and never cancels an unsent prompt on budget failure [141.81ms]
+(pass) ACP cooperative active prompt cancellation > retains writer credit after real exit until a held write callback actually settles [23.00ms]
+(pass) ACP cooperative active prompt cancellation > human consumer return arms escalation before a held human write callback and retains admission through actual exit [645.72ms]
+
+ 12 pass
+ 0 fail
+ 59 expect() calls
+Ran 12 tests across 1 file. [2.35s]

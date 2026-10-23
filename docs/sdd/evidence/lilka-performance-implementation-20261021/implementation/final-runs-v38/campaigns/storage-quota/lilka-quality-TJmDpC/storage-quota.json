@@ -1,0 +1,139 @@
+{
+  "status": "passed",
+  "scenario": "SC19",
+  "quotaBytes": 262144,
+  "initial": {
+    "streams": {
+      "aggregate": {
+        "usedBytes": 30360,
+        "peakBytes": 273734,
+        "maxBytes": 33554432
+      },
+      "transport": {
+        "usedBytes": 12544,
+        "peakBytes": 34370,
+        "maxBytes": 16777216,
+        "owners": 2,
+        "maxOwners": 1024,
+        "activeResultOwners": 1,
+        "connections": 1,
+        "maxConnections": 1024,
+        "liveConnectionMetadataBytes": 4096,
+        "queuedPackets": 0,
+        "acknowledgedWrites": 114,
+        "disposedWrites": 0
+      },
+      "contextSource": {
+        "usedBytes": 0,
+        "peakBytes": 6956,
+        "maxBytes": 33554432
+      },
+      "dialogue": {
+        "usedBytes": 0,
+        "peakBytes": 0,
+        "maxBytes": 8388608,
+        "liveScopes": 0,
+        "liveQuestions": 0
+      },
+      "channels": {
+        "usedBytes": 0,
+        "peakBytes": 0,
+        "maxBytes": 8388608
+      },
+      "conversationLive": {
+        "usedBytes": 17816,
+        "peakBytes": 17816,
+        "maxBytes": 4194304
+      },
+      "journal": {
+        "usedBytes": 0,
+        "peakBytes": 35316,
+        "maxBytes": 4194304
+      },
+      "replay": {
+        "usedBytes": 0,
+        "peakBytes": 918,
+        "maxBytes": 16777216
+      },
+      "runRetention": {
+        "usedBytes": 0,
+        "peakBytes": 198558,
+        "maxBytes": 33554432
+      },
+      "spoolBytes": 0,
+      "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+      "acpRawReader": {
+        "usedBytes": 0,
+        "peakBytes": 2470,
+        "maxBytes": 16777216
+      }
+    },
+    "observerRequest": {
+      "ownerId": "1133f88d-00bf-40ae-9586-a870fceda709",
+      "reservedBytesAtSnapshot": 4352,
+      "stage": "transport"
+    },
+    "backendProcessMemory": {
+      "runtime": "bun",
+      "pid": 68603,
+      "observedAt": "2026-10-23T01:12:14.989Z",
+      "status": "available",
+      "rss": 728727552,
+      "heapUsed": 174067337,
+      "heapTotal": 167996416,
+      "external": 52128599,
+      "arrayBuffers": 1145419,
+      "logicalPayloadAccounting": false
+    },
+    "dialogueStorage": {
+      "status": "available",
+      "logicalBytes": 0,
+      "logicalRows": 0,
+      "maxLogicalBytes": 67108864,
+      "maxLogicalRows": 100000,
+      "physicalFileQuota": false
+    },
+    "storage": {
+      "status": "available",
+      "logicalBytes": 79498,
+      "logicalRows": 54,
+      "maxLogicalBytes": 262144,
+      "maxLogicalRows": 1000000,
+      "physicalFileQuota": false
+    }
+  },
+  "terminal": {
+    "runId": "cbdf757c-df25-48da-89e1-ea517c8282a4",
+    "assistantId": "a8b70f08-6e78-4090-bb4e-e1399d6e2535",
+    "confirmedCharacters": 57386,
+    "committedBatches": [
+      {
+        "id": "d12fdce9-9b5a-4714-bda8-e332f7178605",
+        "digest": "a6c4553e5f6a2b37c586a19f1223e69484321a633f26a0e16bed029ff3a28468",
+        "executionId": "ed1c3e74-7460-4d1a-b884-b7085cf8a312",
+        "modelCallId": "48c3781a-0e1b-43e3-9291-4b439cb91ae1",
+        "partIndexStart": 0,
+        "partIndexEnd": 3
+      },
+      {
+        "id": "e713b4f7-b86a-45a7-a76e-81e65c0f0237",
+        "digest": "c92652c57e7efbb30162ed25c429602b9fe417d50616de19b83fdc092c49c8c0",
+        "executionId": "ed1c3e74-7460-4d1a-b884-b7085cf8a312",
+        "modelCallId": "48c3781a-0e1b-43e3-9291-4b439cb91ae1",
+        "partIndexStart": 4,
+        "partIndexEnd": 10
+      }
+    ],
+    "errorCode": "internal_error",
+    "noRedispatch": true,
+    "storage": {
+      "status": "available",
+      "logicalBytes": 219348,
+      "logicalRows": 69,
+      "maxLogicalBytes": 262144,
+      "maxLogicalRows": 1000000,
+      "physicalFileQuota": false
+    }
+  },
+  "uiObservedTerminal": true
+}

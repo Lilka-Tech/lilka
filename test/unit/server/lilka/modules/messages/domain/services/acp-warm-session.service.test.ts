@@ -69,7 +69,7 @@ describe('AcpWarmSessionService', () => {
     }
   });
 
-  it('reuses the correct standby ACP after a model and an ACP failure, and releases the whole group', async () => {
+  it('warms only the selected ACP and leaves fallback cold until actual dispatch', async () => {
     const discovery = { ok: true, configOptions: [], modes: null, availableCommands: [] };
     const agent = {
       id: agentId,
@@ -93,14 +93,12 @@ describe('AcpWarmSessionService', () => {
       const warm = await service.ensure(scope);
       expect(await service.acquireProvider(warm.warmSessionId, 'model', scope)).toBeUndefined();
       const primary = await service.acquireProvider(warm.warmSessionId, 'a', scope);
-      service.invalidate(primary!.warmSessionId, 'quota');
-      const standby = await service.acquireProvider(warm.warmSessionId, 'b', scope);
-      expect(standby?.connection).toEqual({ command: 'b' });
-      expect(openConnection).toHaveBeenCalledTimes(2);
-      service.releaseAcquire(standby!.warmSessionId);
+      expect(await service.acquireProvider(warm.warmSessionId, 'b', scope)).toBeUndefined();
+      expect(openConnection).toHaveBeenCalledTimes(1);
+      service.releaseAcquire(primary!.warmSessionId);
       await service.release(warm.warmSessionId);
-      expect(closeConnection).toHaveBeenCalledTimes(2);
-      expect(service.heartbeat(standby!.warmSessionId)).toBe(false);
+      expect(closeConnection).toHaveBeenCalledTimes(1);
+      expect(service.heartbeat(warm.warmSessionId)).toBe(false);
     } finally {
       service.onModuleDestroy();
     }

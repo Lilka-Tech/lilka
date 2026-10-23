@@ -239,6 +239,7 @@ export type ConversationStreamEvent =
     }
   | {
       type: 'closed-observation';
+      presentationOmitted?: false;
       id: string;
       proposalId: string;
       capability: { kind: string; id: string; transport?: string };
@@ -247,6 +248,13 @@ export type ConversationStreamEvent =
       value?: unknown;
       error?: string;
       evidence: string[];
+    }
+  | {
+      type: 'closed-observation';
+      presentationOmitted: true;
+      reason: string;
+      originalBytes: number;
+      detailReference: { endpoint: string; conversationId?: string; runId: string; observationIndex?: number };
     }
   | {
       type: 'closed-input-request';
@@ -303,7 +311,42 @@ export type DomainLanguageModelUsage = {
   effectiveContextWindow?: number;
 };
 
+/** Frozen conversation identities captured when an agent sends a message. */
+export type ConversationMessageProvenance = {
+  sourceConversationId: string;
+  sourceConversationTitle: string;
+  targetConversationId: string;
+  targetConversationTitle: string;
+  message: string;
+};
+
+/** Receipt of durable delivery, independent of the outcome of model inference. */
+export type SubagentDeliveryReceipt = {
+  operationId?: string;
+  attempt?: number;
+  attemptHistory?: Array<{ generationRunId: string; executionStatus: 'failed' | 'cancelled'; text: string; error?: string }>;
+  receiptId: string;
+  messageId: string;
+  sourceMessageId: string;
+  generationRunId: string;
+  subagentId: string;
+  conversationId: string;
+  deliveryStatus: 'received';
+  executionStatus: 'processing' | 'completed' | 'failed' | 'cancelled';
+  conversationMessage: ConversationMessageProvenance;
+  text: string;
+  error?: string;
+};
+
 export type DomainProviderMetadata = Record<string, unknown>;
+
+/** Explicit durable transcript source. Inline arrays remain the legacy representation. */
+export type JournalTranscriptReferencePart = {
+  type: 'journal-transcript-reference';
+  version: 1;
+  executionId: string;
+  throughSequence: number;
+} & ({ ownerKind: 'conversation' | 'inline-child' } | { ownerKind: 'task'; taskInputMessageId: string });
 
 export type StoredStreamPart = {
   type: string;
@@ -427,6 +470,8 @@ export type MessageStreamChunk = (
 };
 
 export type AssistantGenerationResult = {
+  /** Server-owned durable anchor saved atomically with a transcript reference. */
+  journalTranscriptAnchor?: { executionId: string; modelCallId: string };
   text: string;
   streamParts: StoredStreamPart[];
   usage?: DomainLanguageModelUsage;
@@ -436,6 +481,19 @@ export type AssistantGenerationResult = {
 
 export type SubagentGenerationResult = {
   text: string;
+  subagentId?: string;
+  conversationId?: string;
+  results?: SubagentGenerationResult[];
+  error?: string;
+  errorCode?: string;
+  cancelled?: boolean;
+  conversationMessage?: ConversationMessageProvenance;
+  receiptId?: string;
+  messageId?: string;
+  sourceMessageId?: string;
+  generationRunId?: string;
+  deliveryStatus?: 'received';
+  executionStatus?: SubagentDeliveryReceipt['executionStatus'];
   usage?: DomainLanguageModelUsage;
   finishReason?: string;
   providerMetadata?: DomainProviderMetadata;
@@ -460,7 +518,8 @@ export type AdvisorGenerationResult = {
     | 'ADVISOR_MAX_DEPTH'
     | 'ADVISOR_AMBIGUOUS'
     | 'ADVISOR_OUT_OF_SCOPE'
-    | 'ADVISOR_EMPTY_QUESTION' | 'ADVISOR_ANCESTRY_CYCLE';
+    | 'ADVISOR_EMPTY_QUESTION'
+    | 'ADVISOR_ANCESTRY_CYCLE';
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: tool executors are adapter-defined SDK boundary functions.
@@ -485,7 +544,7 @@ export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'su
  * `message_subagent` runs a turn on the child conversation and returns its reply. It is available to
  * the owning conversation (the parent), i.e. effective when granted — it is not depth-gated.
  */
-export const SUBAGENT_MESSAGE_TOOL_NAMES = ['message_subagent'] as const;
+export const SUBAGENT_MESSAGE_TOOL_NAMES = ['message_subagent', 'inspect_subagent_delivery'] as const;
 
 /** True when `name` addresses a persisted subagent (child conversation) by id. */
 export function isSubagentMessageToolName(name: string): boolean {
@@ -541,3 +600,19 @@ export function isSubagentToolAvailable(
   return true;
 }
 export const SKILL_ACCESS_TOOL_NAMES = ['search_skills', 'read_skill', 'execute_skill_script'] as const;
+
+/** Absolute in-memory observation cursor; durable journal source cursors remain separate. */
+export type ConversationGenerationTransportChunk = (
+  | MessageStreamChunk
+  | {
+      type: 'stream-resync-required';
+      runId: string;
+      conversationId?: string;
+      baseEventIndex: number;
+      nextEventIndex: number;
+      status: string;
+      pendingPrompts: unknown[];
+      closedInputRequest: unknown;
+      presentationDeferred: true;
+    }
+) & { eventIndex: number };

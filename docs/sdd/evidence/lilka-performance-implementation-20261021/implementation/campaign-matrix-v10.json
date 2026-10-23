@@ -1,0 +1,29 @@
+{
+  "revision": "v10",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "dialogue",
+      "modes": [
+        "--dialogue"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v10-dialogue.log",
+      "startedAtUtc": "2026-10-21T16:36:47.013948+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-21T16:37:27.327711+00:00",
+      "artifacts": "/private/tmp/lilka-quality-hEjeZc/artifacts",
+      "status": "failed",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": {
+        "name": "Error",
+        "message": "FIXTURE_EVENT_TIMEOUT"
+      }
+    }
+  ]
+}

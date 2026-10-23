@@ -1,3 +1,5 @@
+import { TransportResourceMiddleware } from './transport/transport-resource.middleware';
+import { wrapTransportTransformer } from './transport/http-frame-ledger';
 import { existsSync, mkdirSync } from 'node:fs';
 import * as path from 'node:path';
 import { ConsoleLogger, Module } from '@nestjs/common';
@@ -169,9 +171,10 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
 @Module({
   imports: [
     TRPCModule.forRoot({
+      transformer: wrapTransportTransformer(),
       context: DesktopTrpcContext,
       logger: trpcLogger,
-      globalMiddlewares: [SqliteQueryIsolationMiddleware],
+      globalMiddlewares: [TransportResourceMiddleware, SqliteQueryIsolationMiddleware],
       errorFormatter({ shape, error }) {
         const promptDirective = toPromptDirectiveError(error.cause);
         const localized = localizeServerError(shape.message);
@@ -194,6 +197,6 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [LilkaBootstrapOrchestrator, LilkaDeferredBootstrapLauncher, PostListenBootstrapRunner, DatabaseReadinessService, SqliteQueryIsolationMiddleware],
+  providers: [LilkaBootstrapOrchestrator, LilkaDeferredBootstrapLauncher, PostListenBootstrapRunner, DatabaseReadinessService, TransportResourceMiddleware, SqliteQueryIsolationMiddleware],
 })
 export class AppModule {}

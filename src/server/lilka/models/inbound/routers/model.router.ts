@@ -3,6 +3,7 @@ import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
+import { CustomModelRouterConfigSchema } from '@/server/shared/types/custom-model-router';
 import { ExecutionSequenceSchema } from '@/server/shared/types/execution-sequence';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import type { ModelEntity } from '../../domain/entities/model.entity';
@@ -64,7 +65,8 @@ export class ModelRouter {
     input: z.object({
       id: UuidSchema.optional(),
       name: z.string().trim().min(1),
-      executionSequence: ExecutionSequenceSchema.refine((entries) => entries.length > 0 && entries.length <= 50),
+      executionSequence: ExecutionSequenceSchema.refine((entries) => entries.length <= 50).optional(),
+      routerConfig: CustomModelRouterConfigSchema.nullable().optional(),
     }),
     output: ModelResponseSchema,
   })

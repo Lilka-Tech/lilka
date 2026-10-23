@@ -1,0 +1,3995 @@
+{
+  "identityWarnings": [],
+  "status": "missing-or-failed",
+  "purpose": "evidence provenance, not production/platform/performance acceptance",
+  "errors": [
+    {
+      "code": "SOAK_ACTUAL_ORACLES",
+      "context": {
+        "minutes": 60,
+        "issues": [
+          "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_11_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_12_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_13_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_14_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_15_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_16_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_17_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_18_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_19_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_20_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_21_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_22_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_23_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_24_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_25_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_26_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_27_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_28_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_29_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_30_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_31_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_32_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_33_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_34_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_35_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_36_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_37_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_38_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_39_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_40_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_41_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_42_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_43_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_44_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_45_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_46_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_47_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_48_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_49_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_50_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_51_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_52_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_53_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_54_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_55_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_56_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_57_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_58_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_59_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_60_OWNER_STAGE_NOT_IDLE",
+          "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE",
+          "CHECKPOINT_30_transport_NOT_IDLE_OR_UNAVAILABLE",
+          "CHECKPOINT_60_transport_NOT_IDLE_OR_UNAVAILABLE"
+        ]
+      }
+    },
+    {
+      "code": "SOAK_ACTUAL_ORACLES",
+      "context": {
+        "minutes": 30,
+        "issues": [
+          "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_11_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_12_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_13_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_14_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_15_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_16_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_17_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_18_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_19_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_20_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_21_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_22_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_23_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_24_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_25_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_26_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_27_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_28_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_29_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_30_OWNER_STAGE_NOT_IDLE",
+          "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE",
+          "CHECKPOINT_30_transport_NOT_IDLE_OR_UNAVAILABLE"
+        ]
+      }
+    },
+    {
+      "code": "SOAK_ACTUAL_ORACLES",
+      "context": {
+        "minutes": 10,
+        "issues": [
+          "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+          "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE"
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "code": "FONT_SHA_DECLARED",
+      "context": "inventory",
+      "passed": true
+    },
+    {
+      "code": "EXACT_V36_RECEIPT",
+      "context": "receipt",
+      "passed": true
+    },
+    {
+      "code": "EXACT_EXPECTED_NAMES",
+      "context": "locals",
+      "passed": true
+    },
+    {
+      "code": "COMPLETE_UNIQUE_CAMPAIGNS",
+      "context": "locals",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-vvPzDI/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-vvPzDI/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-vvPzDI/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-vvPzDI/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-vvPzDI/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-vvPzDI/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-vvPzDI/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-Eu6FS0/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-Eu6FS0/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-Eu6FS0/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-Eu6FS0/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-Eu6FS0/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-Eu6FS0/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-Eu6FS0/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-FA3H0U/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-FA3H0U/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-FA3H0U/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-FA3H0U/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-FA3H0U/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-FA3H0U/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-FA3H0U/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-rb5H73/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-rb5H73/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-rb5H73/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-rb5H73/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-rb5H73/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-rb5H73/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-rb5H73/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-gxY8fM/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-gxY8fM/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-gxY8fM/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-gxY8fM/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-gxY8fM/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-gxY8fM/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-gxY8fM/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-nhskC6/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-nhskC6/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-nhskC6/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-nhskC6/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-nhskC6/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-nhskC6/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-nhskC6/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-82LJmw/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-82LJmw/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-82LJmw/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-82LJmw/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-82LJmw/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-82LJmw/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-82LJmw/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-IXrzzt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-IXrzzt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-IXrzzt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-IXrzzt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-IXrzzt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-IXrzzt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-IXrzzt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-2bL0bm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-2bL0bm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-2bL0bm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-2bL0bm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-2bL0bm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-2bL0bm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-2bL0bm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-2RFGYt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-2RFGYt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-2RFGYt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-2RFGYt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-2RFGYt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-2RFGYt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-2RFGYt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-ofEThJ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-ofEThJ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-ofEThJ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-ofEThJ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-ofEThJ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-ofEThJ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-ofEThJ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-XXearN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-XXearN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-XXearN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-XXearN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-XXearN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-XXearN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-XXearN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-6wNYAd/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-6wNYAd/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-6wNYAd/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-6wNYAd/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-6wNYAd/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-6wNYAd/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-6wNYAd/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-U2BXH8/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-U2BXH8/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-U2BXH8/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-U2BXH8/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-U2BXH8/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-U2BXH8/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-U2BXH8/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-AvDQI7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-AvDQI7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-AvDQI7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-AvDQI7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-AvDQI7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-AvDQI7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-AvDQI7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-R1cIiV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-R1cIiV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-R1cIiV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-R1cIiV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-R1cIiV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-R1cIiV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-R1cIiV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-6FdCH7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-6FdCH7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-6FdCH7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-6FdCH7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-6FdCH7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-6FdCH7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-6FdCH7/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-AKpJyc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-AKpJyc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-AKpJyc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-AKpJyc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-AKpJyc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-AKpJyc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-AKpJyc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-NoTIdQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-NoTIdQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-NoTIdQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-NoTIdQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-NoTIdQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-NoTIdQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-NoTIdQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "UNIQUE_ACTUAL_RUNS",
+      "context": "locals",
+      "passed": true
+    },
+    {
+      "code": "EXACT_EXPECTED_NAMES",
+      "context": "matrix",
+      "passed": true
+    },
+    {
+      "code": "COMPLETE_UNIQUE_CAMPAIGNS",
+      "context": "matrix",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-0ZTEZD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-0ZTEZD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-0ZTEZD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-0ZTEZD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-0ZTEZD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-0ZTEZD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-0ZTEZD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-yqbRy2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-yqbRy2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-yqbRy2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-yqbRy2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-yqbRy2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-yqbRy2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-yqbRy2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-kHT7Lf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-kHT7Lf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-kHT7Lf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-kHT7Lf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-kHT7Lf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-kHT7Lf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-kHT7Lf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-cmr6Mt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-cmr6Mt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-cmr6Mt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-cmr6Mt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-cmr6Mt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-cmr6Mt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-cmr6Mt/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-xlvTUa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-xlvTUa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-xlvTUa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-xlvTUa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-xlvTUa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-xlvTUa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-xlvTUa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-DyrWDb/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-DyrWDb/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-DyrWDb/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-DyrWDb/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-DyrWDb/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-DyrWDb/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-DyrWDb/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-wMfmI4/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-wMfmI4/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-wMfmI4/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-wMfmI4/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-wMfmI4/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-wMfmI4/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-wMfmI4/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-8ilS1s/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-8ilS1s/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-8ilS1s/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-8ilS1s/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-8ilS1s/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-8ilS1s/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-8ilS1s/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-FNOz5x/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-FNOz5x/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-FNOz5x/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-FNOz5x/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-FNOz5x/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-FNOz5x/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-FNOz5x/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-Qjlovk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-Qjlovk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-Qjlovk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-Qjlovk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-Qjlovk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-Qjlovk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-Qjlovk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-zuyJRe/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-zuyJRe/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-zuyJRe/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-zuyJRe/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-zuyJRe/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-zuyJRe/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-zuyJRe/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-hunycf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-hunycf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-hunycf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-hunycf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-hunycf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-hunycf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-hunycf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-Ac8Lmv/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-qA9EuE/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-qA9EuE/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-qA9EuE/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-qA9EuE/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-qA9EuE/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-qA9EuE/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-qA9EuE/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-HnafL3/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-HnafL3/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-HnafL3/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-HnafL3/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-HnafL3/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-HnafL3/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-HnafL3/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-jRmGlV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-jRmGlV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-jRmGlV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-jRmGlV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-jRmGlV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-jRmGlV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-jRmGlV/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-5VSz5g/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-5VSz5g/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-5VSz5g/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-5VSz5g/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-5VSz5g/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-5VSz5g/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-5VSz5g/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "UNIQUE_ACTUAL_RUNS",
+      "context": "matrix",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-2nzfjc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-2nzfjc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-2nzfjc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-2nzfjc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-2nzfjc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-2nzfjc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-2nzfjc/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_ORIGINAL_UPGRADE",
+      "context": "upgrade",
+      "passed": true
+    },
+    {
+      "code": "UPGRADE_PINNED_IDENTITIES",
+      "context": "upgrade",
+      "passed": true
+    },
+    {
+      "code": "UPGRADE_CANONICAL_PRESERVED",
+      "context": "upgrade",
+      "passed": true
+    },
+    {
+      "code": "UPGRADE_ACTUAL_LANE",
+      "context": "upgrade",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_THREE_MODES",
+      "context": "startup",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_RESULT",
+      "context": "relocation",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ROOT_CLEANUP",
+      "context": "relocation",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ACTUAL_REPORTS_REQUIRED",
+      "context": "relocation",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ACTUAL_QUALITY",
+      "context": "relocation",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_STAGE_INVENTORY_ZERO",
+      "context": {
+        "mode": "relocation",
+        "stage": "stagesAfterRecovery"
+      },
+      "passed": true
+    },
+    {
+      "code": "STARTUP_STAGE_INVENTORY_ZERO",
+      "context": {
+        "mode": "relocation",
+        "stage": "stagesAfterSecondBoot"
+      },
+      "passed": true
+    },
+    {
+      "code": "STARTUP_PERSISTED_INFERENCE_ZERO",
+      "context": "relocation",
+      "passed": true
+    },
+    {
+      "code": "RELOCATION_ROOTS_AND_PACKAGE",
+      "context": "relocation",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_RESULT",
+      "context": "live-materialization",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ROOT_CLEANUP",
+      "context": "live-materialization",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ACTUAL_REPORTS_REQUIRED",
+      "context": "live-materialization",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ACTUAL_QUALITY",
+      "context": "live-materialization",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_STAGE_INVENTORY_ZERO",
+      "context": {
+        "mode": "live-materialization",
+        "stage": "stagesAfterRecovery"
+      },
+      "passed": true
+    },
+    {
+      "code": "STARTUP_STAGE_INVENTORY_ZERO",
+      "context": {
+        "mode": "live-materialization",
+        "stage": "stagesAfterSecondBoot"
+      },
+      "passed": true
+    },
+    {
+      "code": "STARTUP_PERSISTED_INFERENCE_ZERO",
+      "context": "live-materialization",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ACTUAL_BOUND_PARTIAL",
+      "context": "live-materialization",
+      "passed": true
+    },
+    {
+      "code": "LIVE_MATERIALIZATION_RECOVERY",
+      "context": "live-materialization",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_RESULT",
+      "context": "bootstrap-interruption",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ROOT_CLEANUP",
+      "context": "bootstrap-interruption",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ACTUAL_REPORTS_REQUIRED",
+      "context": "bootstrap-interruption",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ACTUAL_QUALITY",
+      "context": "bootstrap-interruption",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_STAGE_INVENTORY_ZERO",
+      "context": {
+        "mode": "bootstrap-interruption",
+        "stage": "stagesAfterRecovery"
+      },
+      "passed": true
+    },
+    {
+      "code": "STARTUP_STAGE_INVENTORY_ZERO",
+      "context": {
+        "mode": "bootstrap-interruption",
+        "stage": "stagesAfterSecondBoot"
+      },
+      "passed": true
+    },
+    {
+      "code": "STARTUP_PERSISTED_INFERENCE_ZERO",
+      "context": "bootstrap-interruption",
+      "passed": true
+    },
+    {
+      "code": "STARTUP_ACTUAL_BOUND_PARTIAL",
+      "context": "bootstrap-interruption",
+      "passed": true
+    },
+    {
+      "code": "LITERAL_BOOTSTRAP_RECOVERY",
+      "context": "bootstrap-interruption",
+      "passed": true
+    },
+    {
+      "code": "CI_PASSED",
+      "context": "ci",
+      "passed": true
+    },
+    {
+      "code": "CI_INPUTS_EXACT_UNCHANGED",
+      "context": "ci",
+      "passed": true
+    },
+    {
+      "code": "CI_199_REGISTERED_FILES",
+      "context": "ci",
+      "passed": true
+    },
+    {
+      "code": "THREE_INDEPENDENT_SOAKS",
+      "context": "soaks",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-cY3ABy/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-cY3ABy/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-cY3ABy/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-cY3ABy/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-cY3ABy/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-cY3ABy/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-cY3ABy/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_SOAK_FIXTURE_EVENTS",
+      "context": 60,
+      "passed": true
+    },
+    {
+      "code": "SOAK_ACTUAL_DURATION",
+      "context": 60,
+      "passed": true
+    },
+    {
+      "code": "SOAK_ACTUAL_ORACLES",
+      "context": {
+        "minutes": 60,
+        "issues": [
+          "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_11_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_12_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_13_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_14_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_15_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_16_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_17_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_18_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_19_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_20_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_21_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_22_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_23_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_24_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_25_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_26_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_27_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_28_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_29_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_30_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_31_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_32_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_33_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_34_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_35_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_36_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_37_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_38_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_39_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_40_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_41_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_42_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_43_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_44_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_45_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_46_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_47_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_48_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_49_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_50_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_51_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_52_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_53_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_54_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_55_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_56_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_57_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_58_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_59_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_60_OWNER_STAGE_NOT_IDLE",
+          "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE",
+          "CHECKPOINT_30_transport_NOT_IDLE_OR_UNAVAILABLE",
+          "CHECKPOINT_60_transport_NOT_IDLE_OR_UNAVAILABLE"
+        ]
+      },
+      "passed": false
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-kba2Xp/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-kba2Xp/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-kba2Xp/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-kba2Xp/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-kba2Xp/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-kba2Xp/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-kba2Xp/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_SOAK_FIXTURE_EVENTS",
+      "context": 30,
+      "passed": true
+    },
+    {
+      "code": "SOAK_ACTUAL_DURATION",
+      "context": 30,
+      "passed": true
+    },
+    {
+      "code": "SOAK_ACTUAL_ORACLES",
+      "context": {
+        "minutes": 30,
+        "issues": [
+          "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_11_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_12_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_13_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_14_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_15_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_16_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_17_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_18_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_19_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_20_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_21_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_22_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_23_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_24_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_25_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_26_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_27_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_28_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_29_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_30_OWNER_STAGE_NOT_IDLE",
+          "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE",
+          "CHECKPOINT_30_transport_NOT_IDLE_OR_UNAVAILABLE"
+        ]
+      },
+      "passed": false
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_SOAK_FIXTURE_EVENTS",
+      "context": 10,
+      "passed": true
+    },
+    {
+      "code": "SOAK_ACTUAL_DURATION",
+      "context": 10,
+      "passed": true
+    },
+    {
+      "code": "SOAK_ACTUAL_ORACLES",
+      "context": {
+        "minutes": 10,
+        "issues": [
+          "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+          "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+          "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE"
+        ]
+      },
+      "passed": false
+    },
+    {
+      "code": "SOAK_INDEPENDENT_RUN_IDS",
+      "context": "soaks",
+      "passed": true
+    },
+    {
+      "code": "R02_TWENTY_SAMPLES",
+      "context": "r02",
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 1,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 1,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 1,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 1,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 1,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 1,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 2,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 2,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 2,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 2,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 2,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 2,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 3,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 3,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 3,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 3,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 3,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 3,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 4,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 4,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 4,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 4,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 4,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 4,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 5,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 5,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 5,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 5,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 5,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 5,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 6,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 6,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 6,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 6,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 6,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 6,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 7,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 7,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 7,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 7,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 7,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 7,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 8,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 8,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 8,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 8,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 8,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 8,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 9,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 9,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 9,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 9,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 9,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 9,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "candidate",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 10,
+        "role": "candidate",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 10,
+        "role": "candidate",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 10,
+        "role": "candidate",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_ROLE",
+      "context": "baseline",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_REPORT_SUCCESS",
+      "context": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_CLEANUP_ZERO",
+      "context": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_sourceFingerprint",
+      "context": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_appSha256",
+      "context": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_serverSha256",
+      "context": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "EXACT_FONT_PROFILE",
+      "context": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "ACTUAL_RUN_ID",
+      "context": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_ACTUAL_IDLE_PROFILE",
+      "context": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_THREE_WINDOWS",
+      "context": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 10,
+        "role": "baseline",
+        "window": "visible"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 10,
+        "role": "baseline",
+        "window": "hidden"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_WINDOW_VALID",
+      "context": {
+        "pair": 10,
+        "role": "baseline",
+        "window": "restored"
+      },
+      "passed": true
+    },
+    {
+      "code": "R02_TEN_COMPLETE_PAIRS",
+      "context": "r02",
+      "passed": true
+    },
+    {
+      "code": "R02_UNIQUE_RUNS",
+      "context": "r02",
+      "passed": true
+    }
+  ],
+  "sources": {
+    "/private/tmp/lilka-performance-implementation-20261021/audit-inventory-v36-final-r2.json": {
+      "sha256": "740cff38937083cd2e67f077f59f6b703528b5f52229c1b00dec2146fb2bc7ef",
+      "bytes": 17248
+    },
+    "/private/tmp/lilka-performance-implementation-20261021/candidate-v36-build-receipt.json": {
+      "sha256": "03d950e5d62c5981c7c73d9ad3e5bb97faff2086f667894f0b8a6679ebd135cf",
+      "bytes": 375
+    },
+    "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/original-build-receipt.json": {
+      "sha256": "12d369dfbd57d904b090341ce70e459ba3c0147ffd769b1cf0ecd05a3e8d556c",
+      "bytes": 374
+    },
+    "/private/tmp/lilka-quality-vvPzDI/artifacts/packaged-report.json": {
+      "sha256": "3f7f8879f30e3fe466118bf99c1530003fd7539e99b1175e4c8f09c03d37ecc8",
+      "bytes": 51975
+    },
+    "/private/tmp/lilka-quality-Eu6FS0/artifacts/packaged-report.json": {
+      "sha256": "78f5e78cdd8b72772eca5a494ecde3fe15d11c188c25caabaf82bd9fd62314b0",
+      "bytes": 64189
+    },
+    "/private/tmp/lilka-quality-FA3H0U/artifacts/packaged-report.json": {
+      "sha256": "687fb1f1166ff299430d457fc4ba75a22a545ab1d3de443bb076c318bffd8a63",
+      "bytes": 28407
+    },
+    "/private/tmp/lilka-quality-rb5H73/artifacts/packaged-report.json": {
+      "sha256": "b7503ec548925b0adefa99e7f0ab4bbfa7c0a39a986198727f0eb918f38f768b",
+      "bytes": 34248
+    },
+    "/private/tmp/lilka-quality-gxY8fM/artifacts/packaged-report.json": {
+      "sha256": "a952e25232e40f047ce46ad5bfa96a26bc53522988e9d670c74e0493862b994d",
+      "bytes": 34967
+    },
+    "/private/tmp/lilka-quality-nhskC6/artifacts/packaged-report.json": {
+      "sha256": "0aad725216ec0a396e4fed4dad28bbeb4b25d62efb6af994bcdfa8a2d588febf",
+      "bytes": 25164
+    },
+    "/private/tmp/lilka-quality-82LJmw/artifacts/packaged-report.json": {
+      "sha256": "29aa65c966f6bb16bae124f024c555b542c9a5c87bcff2ad46683d58e64e8c81",
+      "bytes": 306676
+    },
+    "/private/tmp/lilka-quality-ZD3ZAZ/artifacts/packaged-report.json": {
+      "sha256": "ce2211da335f6da7c93105479fbf1b9eb11d251a25d61210c4664416f53a4d85",
+      "bytes": 179001
+    },
+    "/private/tmp/lilka-quality-IXrzzt/artifacts/packaged-report.json": {
+      "sha256": "fcf7a2fa9eb4d5322170065c88210d46aa44a9e9c467f81668287650fee8d312",
+      "bytes": 416562
+    },
+    "/private/tmp/lilka-quality-2bL0bm/artifacts/packaged-report.json": {
+      "sha256": "4952878347fcbf0f32af9016487e16eb984cbd44216a7849363baeebff30eada",
+      "bytes": 39778
+    },
+    "/private/tmp/lilka-quality-2RFGYt/artifacts/packaged-report.json": {
+      "sha256": "0fc0dec0f418d082b2766463a17b1950606c2066ccfab52b8f34bd8e8b99905f",
+      "bytes": 44239
+    },
+    "/private/tmp/lilka-quality-ofEThJ/artifacts/packaged-report.json": {
+      "sha256": "42400a5d74d4ebcd1427483c234f38e29ee763a3115907feb64b98f93659af20",
+      "bytes": 40515
+    },
+    "/private/tmp/lilka-quality-XXearN/artifacts/packaged-report.json": {
+      "sha256": "c8c5faa719b2a5d2dacc0e6ba3ef55b19db9e3de3a048efee5aca739e4018bee",
+      "bytes": 35063
+    },
+    "/private/tmp/lilka-quality-6wNYAd/artifacts/packaged-report.json": {
+      "sha256": "a16c3e9a08622ec1ff5d72599b9c4f0f5c8a93be05242142fcccb8936c65ce71",
+      "bytes": 31048
+    },
+    "/private/tmp/lilka-quality-U2BXH8/artifacts/packaged-report.json": {
+      "sha256": "9d28eff74b62aad73226b5d6e3b5466959a9a53b73bad62da0d7106aa9a3629b",
+      "bytes": 30698
+    },
+    "/private/tmp/lilka-quality-AvDQI7/artifacts/packaged-report.json": {
+      "sha256": "80fa101bea6206e411ac123cabc473b3240f2321b4605acc2479bfc16ab35a17",
+      "bytes": 28844
+    },
+    "/private/tmp/lilka-quality-R1cIiV/artifacts/packaged-report.json": {
+      "sha256": "6f98134187a94d8e0456591baee9675463ad1258ee542a348bd5224eb86e4fab",
+      "bytes": 58424
+    },
+    "/private/tmp/lilka-quality-6FdCH7/artifacts/packaged-report.json": {
+      "sha256": "6f3f2eed757f45e2e0e22c1a25ddbeb9922383b04b4c3191b95d2f2dbb355a00",
+      "bytes": 27080
+    },
+    "/private/tmp/lilka-quality-AKpJyc/artifacts/packaged-report.json": {
+      "sha256": "67aa5619ac415083638251da0a5291012ec11e6566ffcc18332a3943640728bc",
+      "bytes": 24703
+    },
+    "/private/tmp/lilka-quality-NoTIdQ/artifacts/packaged-report.json": {
+      "sha256": "49ac04132b65662bc602ad0882ce55a645ed7b8f543b52011188816e0a797c50",
+      "bytes": 31577
+    },
+    "/private/tmp/lilka-quality-0ZTEZD/artifacts/packaged-report.json": {
+      "sha256": "9b9e7d7b28fe818cc70d86fb89b53f76263e324e39f83872f390794d417e74d5",
+      "bytes": 106914
+    },
+    "/private/tmp/lilka-quality-yqbRy2/artifacts/packaged-report.json": {
+      "sha256": "3090ea88c9f5ade412f972e9c6a19683719aaeb2679ee69a19adda8d115ac6c0",
+      "bytes": 31543
+    },
+    "/private/tmp/lilka-quality-kHT7Lf/artifacts/packaged-report.json": {
+      "sha256": "ee5f14542c285259487660a8e85f00e36ff373d360931e159a8e2251122e8034",
+      "bytes": 26356
+    },
+    "/private/tmp/lilka-quality-cmr6Mt/artifacts/packaged-report.json": {
+      "sha256": "e0d2483ae5001d8954bcf75484468430fac2bdc2e88a71c4358a09f1369b29d8",
+      "bytes": 28142
+    },
+    "/private/tmp/lilka-quality-xlvTUa/artifacts/packaged-report.json": {
+      "sha256": "5bf3e1ecf3e850bf059a45864076222750e82f9597eb2362ee8a3478ae4d1dde",
+      "bytes": 26792
+    },
+    "/private/tmp/lilka-quality-DyrWDb/artifacts/packaged-report.json": {
+      "sha256": "d65bbb5f485917df670c1c10f863f9f4155f0d80e0d41aae17f4bb0fdc7c08f3",
+      "bytes": 26480
+    },
+    "/private/tmp/lilka-quality-wMfmI4/artifacts/packaged-report.json": {
+      "sha256": "774f657ec9edd4ca57219f2d46659339c3fd270a7d4d8e0fbac24c9acfe1dcc5",
+      "bytes": 129407
+    },
+    "/private/tmp/lilka-quality-8ilS1s/artifacts/packaged-report.json": {
+      "sha256": "c4c2215a10c11f13dbdda080710bb664eab007eb73bdeccb09e1b11694b47ce1",
+      "bytes": 23834
+    },
+    "/private/tmp/lilka-quality-FNOz5x/artifacts/packaged-report.json": {
+      "sha256": "c82be1c25e7aa1a1f51b88e1bdb60e90e18c3f57d01e7801ba661b5d24b38393",
+      "bytes": 26135
+    },
+    "/private/tmp/lilka-quality-Qjlovk/artifacts/packaged-report.json": {
+      "sha256": "f7f477b92bd8bf025227a9b2e8c75fac191e6a3d08edbb61741fc5efae93f03d",
+      "bytes": 31427
+    },
+    "/private/tmp/lilka-quality-zuyJRe/artifacts/packaged-report.json": {
+      "sha256": "bcdb29f81fc0f330df70adb529fcc2eb282e8b6451c0ba85c6329fc262112dee",
+      "bytes": 40805
+    },
+    "/private/tmp/lilka-quality-hunycf/artifacts/packaged-report.json": {
+      "sha256": "e9bad62984eadf443c442ab32d302bd103da99196bf369edf820713b417da29c",
+      "bytes": 61581
+    },
+    "/private/tmp/lilka-quality-Ac8Lmv/artifacts/packaged-report.json": {
+      "sha256": "395c42dd72b36c917fd63a1f780be21b948fb26dbb1c8edb1914a0dd144d6df9",
+      "bytes": 30927
+    },
+    "/private/tmp/lilka-quality-qA9EuE/artifacts/packaged-report.json": {
+      "sha256": "295baeb209b52e7e81ed638c929368d19d4872ba8d99b63c72ee4950858110e6",
+      "bytes": 159279
+    },
+    "/private/tmp/lilka-quality-HnafL3/artifacts/packaged-report.json": {
+      "sha256": "133edf651dcb94988872f230c865b6ecd16f9e793981c2e448387a9d63bf0f29",
+      "bytes": 233705
+    },
+    "/private/tmp/lilka-quality-jRmGlV/artifacts/packaged-report.json": {
+      "sha256": "db7e4b0720c10c9b144ec56651c3bbfb8dd9a4e055f2d6933172c1b5c2d0cc60",
+      "bytes": 318658
+    },
+    "/private/tmp/lilka-quality-5VSz5g/artifacts/packaged-report.json": {
+      "sha256": "bee411776d99744d1de30ef4d22e17fc1ced69271dededa09a68586c056392bd",
+      "bytes": 73452
+    },
+    "/private/tmp/lilka-quality-2nzfjc/artifacts/packaged-report.json": {
+      "sha256": "5f1f1426946a434e03096a20bc84c3c2f529cf04267269f56b37cb3d19217902",
+      "bytes": 45351
+    },
+    "/private/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/result.json": {
+      "sha256": "639338ccfd319f21e4c20e5a20d385b1f6e7955c6e816b208c03f4e53e37b985",
+      "bytes": 25149
+    },
+    "/private/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-0-artifacts/packaged-report.json": {
+      "sha256": "955671bdd8b032895907c4da94f6ebc5f14322aaf579c91755d0aac373b9b65c",
+      "bytes": 16073
+    },
+    "/private/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792644117595/run-1-artifacts/packaged-report.json": {
+      "sha256": "ca9445a0875fd8ec57780df33d651f2ff200936cd742641d73efc27a722ccacb",
+      "bytes": 51122
+    },
+    "/private/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/result.json": {
+      "sha256": "ee088ed5c0c170d990b64e3c339d3ff1f2e717a54c0eae587e4a81d7e1c37077",
+      "bytes": 13463
+    },
+    "/private/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/live-materialization-1792644135936/run-0-artifacts/packaged-report.json": {
+      "sha256": "1b6a98a66168e7a03686c179f34fc41faa9af29fdc58281cef5ef62c6a3bf2c8",
+      "bytes": 41818
+    },
+    "/private/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/result.json": {
+      "sha256": "d2d43d13201d5378cfb44bd4d73004283065f8a18063deb38224e50791f4919e",
+      "bytes": 13771
+    },
+    "/private/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json": {
+      "sha256": "6612278f11f90c1c30a9e24ff7c058296842d24a2631a5c17a2da6673c730828",
+      "bytes": 54602
+    },
+    "/private/tmp/lilka-quality-h30JRI/artifacts/desktop-ci-results.json": {
+      "sha256": "7167a750e392fde11be63c6090fb930024d949d8b5d9fb2f72f173d5ff085426",
+      "bytes": 1312548
+    },
+    "/tmp/lilka-performance-implementation-20261021/analyze-soak-r02.py": {
+      "sha256": "aa148e565a0eae82714c9a9c22b4a66a1432288cab1545cb415b19d859df1174",
+      "bytes": 20443
+    },
+    "/private/tmp/lilka-quality-cY3ABy/artifacts/packaged-report.json": {
+      "sha256": "da4dc0c786ca194cf99b61497aef83410322f4c5adb6a56a3122d1d5410f0b70",
+      "bytes": 3985064
+    },
+    "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-manifest.json": {
+      "sha256": "9d6b972a3f8662946fff7142c961bbd9cbf14c7640e5fd0c3da9c2fd74bcd5f4",
+      "bytes": 897843
+    },
+    "/private/tmp/lilka-quality-cY3ABy/artifacts/soak-fixture-events.json": {
+      "sha256": "1de86a56c7a88dfea570ab91d0f9215026aafaa03d6f69bd9e98da67e9afe4b9",
+      "bytes": 31518
+    },
+    "/private/tmp/lilka-quality-kba2Xp/artifacts/packaged-report.json": {
+      "sha256": "e24ca3e51105a43595f1fe6060855264f1fd4126e035987f7045f8f79a514145",
+      "bytes": 3410959
+    },
+    "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-manifest.json": {
+      "sha256": "06385b8e4e601aa1d9ba2c4759be5f1f5593fe7e919c78eecf77c1da6a6ca888",
+      "bytes": 455952
+    },
+    "/private/tmp/lilka-quality-kba2Xp/artifacts/soak-fixture-events.json": {
+      "sha256": "7f8cf985be78a179974692d374b13d8211671bc4d06e2c896039417efda716a2",
+      "bytes": 15678
+    },
+    "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json": {
+      "sha256": "6aeed3a7b84dbfc7f018c1d64e2a6157599204ed64bed8bdb760cceaf961b73e",
+      "bytes": 1605590
+    },
+    "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-manifest.json": {
+      "sha256": "fcf9817a3020026c9222bae06e61df56e9f0dbab160263a7291fbbf88fada355",
+      "bytes": 156695
+    },
+    "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-fixture-events.json": {
+      "sha256": "9b890ab231abdca9cbdd90f1b601d8de088f5c9f27ec8c2c5fa6805a7516395d",
+      "bytes": 5158
+    },
+    "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json": {
+      "sha256": "bbbe9ecdfe648c56e0126c5f152dde9e42edfabf2c0f575863938fa1b41a50e5",
+      "bytes": 396367
+    },
+    "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json": {
+      "sha256": "3b7a9fb9d7c25f2232064edbba8527455a14925454c2c81a1cbe69b786cebeb1",
+      "bytes": 397504
+    },
+    "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json": {
+      "sha256": "008ee52fb0457fde9b11a8b564d96fa8fec20f6fc39c369ae0a18f314dccb9fb",
+      "bytes": 395691
+    },
+    "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json": {
+      "sha256": "e52351a01373737596f746c5207f9b369c7a96f296c15845c890dcec28b4b990",
+      "bytes": 399432
+    },
+    "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json": {
+      "sha256": "9cb14f7e67960c39b3389128b298012f180d3e80f767c00d425e373dfec68912",
+      "bytes": 399362
+    },
+    "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json": {
+      "sha256": "b08814486d162dedcbb9c0cc825e559dac44460e02f80337d814ebc2da001b05",
+      "bytes": 395725
+    },
+    "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json": {
+      "sha256": "d71632a4b6ea1fc46c61feecda913e6629b9ab219d3c8c249d7c330197f2b58a",
+      "bytes": 397790
+    },
+    "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json": {
+      "sha256": "40f448c8312b5f194c9259ddbeb9e93081f19997f9815f7a7986f57226b5b00b",
+      "bytes": 398859
+    },
+    "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json": {
+      "sha256": "990b56a8f0f484f1a3a65280857822200dadadb6ee8fb26486e65f965b09ea7d",
+      "bytes": 398779
+    },
+    "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json": {
+      "sha256": "84695412e027a77ed87c29a225b6bb36bbf0cdbd1ae4efbab3dd9011ec09a643",
+      "bytes": 397892
+    },
+    "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json": {
+      "sha256": "7e38199442ca0dec7e28aa2d7f891dbd910d5fc8c1134a2146f93912de60f290",
+      "bytes": 395758
+    },
+    "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json": {
+      "sha256": "54276333dadccc62d825a964a841c1da4d3cb60bd2fac564c43b89b30ace47c0",
+      "bytes": 399104
+    },
+    "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json": {
+      "sha256": "795473fa80b21a2b330fde9d7e7bb20c5c70ddf315d6d665c1952721729a0334",
+      "bytes": 399315
+    },
+    "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json": {
+      "sha256": "3f2e772f5b0e0dcbadeeb895c21d6f767a94cd92eb13c6cc2e515a5c92ed1abe",
+      "bytes": 395721
+    },
+    "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json": {
+      "sha256": "2e51d1a45092b3b0f811d8aebbfb2ae8a38fc826e3b5f2652359bb306cc8d5d4",
+      "bytes": 395835
+    },
+    "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json": {
+      "sha256": "0ecd0350aa756b797481c9bf11cf95a0f68f6b0d21ead93619a52c018e83e818",
+      "bytes": 396820
+    },
+    "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json": {
+      "sha256": "1398335c3a9b80373ef76d6229ed6583586ca3415a2659a746d92eb94c53b5a9",
+      "bytes": 399525
+    },
+    "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json": {
+      "sha256": "ec35ccf1c0957ffbd9f03d60e57e4dd28bb0430009ecd98ca6782f12f933d5a4",
+      "bytes": 396143
+    },
+    "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json": {
+      "sha256": "56ec3cb070ab851ad5448d251856ce69d4c16bf2103911feb37288eae79c3f6f",
+      "bytes": 395739
+    },
+    "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json": {
+      "sha256": "aa7817bfb6a2e1892286f3aa8cbaecf09abc9590be55637d3817e1fa67485efd",
+      "bytes": 399915
+    }
+  },
+  "sourceCount": 79,
+  "negativeEvidencePolicy": "Read-only. No evidence files removed or replaced; negatives remain historical.",
+  "limitations": [
+    "Inventory proof pointers must match actual report schema; unknown/missing values fail.",
+    "No native Windows/Linux, normal Chromium sandbox, TCC, energy/GPU or statistical p95 acceptance inferred.",
+    "Report hashes attest observed evidence bytes, not live process state."
+  ]
+}

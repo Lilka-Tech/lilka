@@ -294,26 +294,37 @@ export class ConversationTools {
           },
           required: ['conversationId', 'message'],
         },
-        execute: async ({ conversationId, message, __activeProjectId }: { conversationId: string; message: string; __activeProjectId?: string | null }) => {
+        execute: async ({ conversationId, message, __activeProjectId, __activeConversationId }: { conversationId: string; message: string; __activeProjectId?: string | null; __activeConversationId?: string | null }) => {
           const projectId = this.activeProjectId(__activeProjectId);
           const prompt = message.trim();
           if (!prompt) throw new Error('Message must not be empty');
+          if (!__activeConversationId) throw new Error('There is no active conversation to send from');
+          const source = await this.conversationRepo.findOne({ where: { id: __activeConversationId as UUID, projectId } });
+          if (!source) throw new Error('Source conversation was not found in the active project');
           const conversation = await this.conversationRepo.findOne({ where: { id: conversationId as UUID, projectId } });
           if (!conversation) throw new Error(`Conversation ${conversationId} was not found in the active project`);
           if (!conversation.targetId) throw new Error(`Conversation ${conversationId} has no bound agent`);
 
           if (!this.moduleRef) throw new Error('Conversation generation is unavailable');
           const runs = this.moduleRef.get(ConversationGenerationRunService, { strict: false });
+          const conversationMessage = {
+            sourceConversationId: source.id,
+            sourceConversationTitle: source.title?.trim() || source.id,
+            targetConversationId: conversation.id,
+            targetConversationTitle: conversation.title?.trim() || conversation.id,
+            message: prompt,
+          };
           const run = await runs.start({
             conversationId: conversation.id as UUID,
             agentId: conversation.targetId,
             userPrompt: prompt,
+            conversationMessage,
             projectId: projectId as UUID,
             lifecycleTrigger: 'manual',
           });
           return WorkspaceToolResultHelper.build('conversation', 'message_sent', {
             id: conversation.id,
-            extra: { runId: run.runId, status: run.status, title: conversation.title },
+            extra: { runId: run.runId, status: run.status, title: conversation.title, conversationMessage },
           });
         },
       },

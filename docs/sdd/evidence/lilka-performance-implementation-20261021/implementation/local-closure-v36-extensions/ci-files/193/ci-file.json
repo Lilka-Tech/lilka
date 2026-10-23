@@ -1,0 +1,34 @@
+{
+  "group": "default-aggregate-crossstage",
+  "file": "test/integration/server/lilka/messages/inline-child-journal.integration.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 10,
+  "failed": 0,
+  "durationMs": 5057,
+  "sourceSha256": "0791e6c4d3bc96397c57a3a8d8757bd7aed85da618e165e256ae5bbcb0fccfb4",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "c1a030c8-31bf-4aad-ae51-2bf2d37a551b",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-xUWHD6/artifacts"
+}

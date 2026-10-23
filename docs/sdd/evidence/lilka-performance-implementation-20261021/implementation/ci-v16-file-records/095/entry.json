@@ -1,0 +1,33 @@
+{
+  "group": "filesystem-watchers",
+  "file": "test/unit/server/lilka/modules/filesystem-watcher/domain/services/persistent-watch-manager.service.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 7,
+  "failed": 0,
+  "durationMs": 471,
+  "sourceSha256": "5a421f5176407fa1df71f3024cfc44a2300d52b42d03edd4214d1e695a620e2d",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "a819b006-ed77-45d1-8010-15adcece41b9",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-DlEsir/artifacts"
+}

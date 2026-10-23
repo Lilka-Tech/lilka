@@ -11,10 +11,10 @@ export class QuerySkillByNameUseCase {
     private readonly skillRepository: SkillRepository,
   ) {}
 
-  async execute(name: string, projectId?: string | null): Promise<SkillEntity | null> {
+  async execute(name: string, projectId?: string | null, systemTemplate = false): Promise<SkillEntity | null> {
     this.logger.debug(`input=${JSON.stringify({ name })}`);
     try {
-      const skill = await this.skillRepository.findByName(name, projectId);
+      const skill = await this.skillRepository.findByName(name, projectId, systemTemplate);
       this.logger.debug(`completed`);
       return skill;
     } catch (error) {

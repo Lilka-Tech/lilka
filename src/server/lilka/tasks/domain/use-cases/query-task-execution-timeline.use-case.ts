@@ -16,14 +16,14 @@ export class QueryTaskExecutionTimelineUseCase {
     private readonly messageQuery: MessageQueryContract,
   ) {}
 
-  async execute(taskId: string): Promise<{ task: TaskEntity; messages: TaskExecutionMessage[]; events: TaskExecutionEvent[]; isLive: boolean } | null> {
+  async execute(taskId: string, presentationOnly = false): Promise<{ task: TaskEntity; messages: TaskExecutionMessage[]; events: TaskExecutionEvent[]; isLive: boolean } | null> {
     this.logger.debug(`input=${JSON.stringify({ taskId })}`);
-    const task = await this.taskRepository.findById(taskId);
+    const task = presentationOnly ? await this.taskRepository.findMetadataById(taskId) : await this.taskRepository.findById(taskId);
     if (!task) {
       this.logger.debug(`completed=${JSON.stringify({ found: false })}`);
       return null;
     }
-    const messages = await this.messageQuery.queryTaskHistory(taskId);
+    const messages = presentationOnly ? [] : await this.messageQuery.queryTaskHistory(taskId);
     const events = this.rebuildEvents(task);
     const result = {
       task,

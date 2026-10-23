@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/utils/stream-update-scheduler.test.ts:
+(pass) createStreamUpdateScheduler > commits the newest stream snapshot through the timer when animation frames are suspended [0.15ms]
+(pass) createStreamUpdateScheduler > cancels pending visual work when a stream settles [0.04ms]
+(pass) derives only the newest snapshot at flush and never evaluates cancelled work [0.48ms]
+(pass) an immediate value supersedes a pending reader and fallback flush runs once [0.03ms]
+
+ 4 pass
+ 0 fail
+ 13 expect() calls
+Ran 4 tests across 1 file. [13.00ms]

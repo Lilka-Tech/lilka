@@ -1,0 +1,16 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/electron/work-browser-bridge.test.ts:
+{"scope":"work-browser.bridge","projectId":"p-test","command":"list_tabs","ms":0}
+{"scope":"work-browser.bridge","projectId":"p-wmcp","command":"call_page_tool","ms":0}
+{"scope":"work-browser.bridge","projectId":"p-test","command":"open_tab","ms":0}
+{"scope":"work-browser.bridge","projectId":"p-missing","command":"navigate","ms":0}
+(pass) work-browser bridge > lists registered tabs for a project [0.51ms]
+(pass) work-browser bridge > requires confirm for sensitive WebMCP tools [0.10ms]
+(pass) work-browser bridge > accepts open_tab by notifying the renderer host [0.06ms]
+(pass) work-browser bridge > does not emit agent activity when the command fails [0.06ms]
+
+ 4 pass
+ 0 fail
+ 9 expect() calls
+Ran 4 tests across 1 file. [23.00ms]

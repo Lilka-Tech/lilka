@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/original-upgrade-oracle.test.ts:
+(pass) old-column oracle accepts additive schema but preserves exact old IDs and data [6.68ms]
+(pass) old-column oracle rejects migration data loss and duplication [4.16ms]
+(pass) upgrade full-original claim requires runner verified reference before any API mutation [0.41ms]
+(pass) old-column oracle rejects an extra migrated identity [4.52ms]
+(pass) old-column oracle rejects removed legacy column rather than comparing a smaller projection [4.37ms]
+
+ 5 pass
+ 0 fail
+ 8 expect() calls
+Ran 5 tests across 1 file. [38.00ms]

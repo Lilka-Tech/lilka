@@ -51,6 +51,7 @@ export namespace SkillDto {
   export const QuerySkillsInput = z
     .object({
       includeInvalid: z.boolean().optional(),
+      metadataOnly: z.boolean().optional(),
       projectId: z.uuid().optional(),
       includeGlobal: z.boolean().optional().default(true),
       includeReadOnly: z.boolean().optional().default(true),
@@ -175,3 +176,5 @@ export const SkillGroupUpdatePayloadSchema = z.object({
   icon: z.string().optional(),
 });
 export type SkillGroupUpdatePayload = z.infer<typeof SkillGroupUpdatePayloadSchema>;
+
+export const SkillCatalogPageInputSchema = z.object({cursor:z.string().uuid().nullish(),limit:z.number().int().min(1).max(200).default(100),search:z.string().max(200).optional(),projectId:z.string().uuid().optional(),includeGlobal:z.boolean().optional(),includeReadOnly:z.boolean().optional(),includeInvalid:z.boolean().optional()});

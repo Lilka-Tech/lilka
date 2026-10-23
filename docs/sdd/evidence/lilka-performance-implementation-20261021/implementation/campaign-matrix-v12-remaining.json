@@ -1,0 +1,75 @@
+{
+  "revision": "v12",
+  "status": "running",
+  "campaigns": [
+    {
+      "name": "fanout1",
+      "modes": [
+        "--fanout=1"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v12-fanout1.log",
+      "startedAtUtc": "2026-10-21T17:22:10.840701+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T17:22:21.538214+00:00",
+      "artifacts": "/private/tmp/lilka-quality-QUR1h6/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 18,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "fanout16",
+      "modes": [
+        "--fanout=16"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v12-fanout16.log",
+      "startedAtUtc": "2026-10-21T17:22:21.538842+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T17:22:31.718979+00:00",
+      "artifacts": "/private/tmp/lilka-quality-SQMk09/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 17,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "fanout40",
+      "modes": [
+        "--fanout=40"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v12-fanout40.log",
+      "startedAtUtc": "2026-10-21T17:22:31.719687+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-21T17:22:55.424033+00:00",
+      "artifacts": "/private/tmp/lilka-quality-ahZ993/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 20,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "two-teams40",
+      "modes": [
+        "--fanout=40",
+        "--two-teams"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v12-two-teams40.log",
+      "startedAtUtc": "2026-10-21T17:22:55.424959+00:00"
+    }
+  ]
+}

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
+import { CONTEXT_COMPRESSOR_IO_PROFILE_V1 } from '@/server/lilka/agents/outbound/seed/context-compressor-agent.seed';
 import { emptyDecisionGraphFallback, type LegacyDecisionGraph } from '@/server/shared/types/decision-graph-legacy';
-import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 
 const projectId = 'project-1';
-const choiceModel = { id: 'choice-local', name: 'Local decisions', interactionKind: 'choice', supportsTools: true };
+const generativeModel = { id: 'generative-local', name: 'Local generative', interactionKind: 'generative', supportsTools: true };
 const projectRepository = {
   findById: async (id: string) => ({ id, name: 'Test Project' }),
 } as never;
@@ -142,7 +142,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
       { execute: async () => [existing] } as never,
-      { execute: async () => [choiceModel] } as never,
+      { execute: async () => [generativeModel] } as never,
       { execute: async () => ({ id: 'unexpected' }) } as never,
       { execute: async () => ({ id: 'agency-1' }) } as never,
       { execute: async () => ({ id: 'step-1' }) } as never,
@@ -165,22 +165,38 @@ describe('ImportMarketplacePackageUseCase', () => {
       ...importInput({
         ...GENERAL_ASSISTANT_PACKAGE,
         semver: '2.0.0',
-        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, description: 'Updated', systemPrompt: 'New prompt', decisionGraph: emptyDecisionGraphFallback() },
+        agent: {
+          ...GENERAL_ASSISTANT_PACKAGE.agent,
+          description: 'Updated',
+          systemPrompt: 'New prompt',
+          ioProfile: CONTEXT_COMPRESSOR_IO_PROFILE_V1,
+          modelPolicy: {
+            requirements: {
+              supportsTools: false,
+              outputContract: { id: 'context-compression', version: 1 },
+            },
+          },
+        },
       }),
       source,
     });
 
     expect(result.agentId).toBe('agent-existing');
-    expect(updated).toMatchObject({ description: 'Updated', systemPrompt: 'New prompt', decisionGraph: emptyDecisionGraphFallback() });
+    expect(updated).toMatchObject({
+      description: 'Updated',
+      systemPrompt: 'New prompt',
+      ioProfile: CONTEXT_COMPRESSOR_IO_PROFILE_V1,
+      modelId: generativeModel.id,
+    });
   });
 
-  it('imports a marketplace agent package', async () => {
+  it('imports a marketplace agent package with ioProfile and modelPolicy', async () => {
     const createdAgents: Array<{ id: string; name: string }> = [];
     let createdInput: Record<string, unknown> | undefined;
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
       { execute: async () => createdAgents } as never,
-      { execute: async () => [choiceModel] } as never,
+      { execute: async () => [generativeModel] } as never,
       {
         execute: async (input) => {
           createdInput = input;
@@ -201,7 +217,16 @@ describe('ImportMarketplacePackageUseCase', () => {
     const result = await useCase.execute(
       importInput({
         ...GENERAL_ASSISTANT_PACKAGE,
-        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, decisionGraph: emptyDecisionGraphFallback() },
+        agent: {
+          ...GENERAL_ASSISTANT_PACKAGE.agent,
+          ioProfile: CONTEXT_COMPRESSOR_IO_PROFILE_V1,
+          modelPolicy: {
+            requirements: {
+              supportsTools: false,
+              outputContract: { id: 'context-compression', version: 1 },
+            },
+          },
+        },
       }),
     );
 
@@ -210,17 +235,17 @@ describe('ImportMarketplacePackageUseCase', () => {
     expect(result.agentId).toBe('agent-1');
     expect(createdAgents).toHaveLength(1);
     expect(createdAgents[0]?.name).toBe('General Assistant');
-    expect(createdInput?.decisionGraph).toEqual(emptyDecisionGraphFallback());
-    expect(createdInput?.modelId).toBe(choiceModel.id);
+    expect(createdInput?.ioProfile).toEqual(CONTEXT_COMPRESSOR_IO_PROFILE_V1);
+    expect(createdInput?.modelId).toBe(generativeModel.id);
   });
 
-  it('materializes a legacy multi-node decisionGraph and ignores a legacy decisionEngine field on import (Phase E read retrocompat)', async () => {
+  it('ignores legacy decisionGraph and decisionEngine fields on import (retrocompat)', async () => {
     const createdAgents: Array<{ id: string; name: string }> = [];
     let createdInput: Record<string, unknown> | undefined;
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
       { execute: async () => createdAgents } as never,
-      { execute: async () => [choiceModel] } as never,
+      { execute: async () => [generativeModel] } as never,
       {
         execute: async (input) => {
           createdInput = input;
@@ -238,8 +263,6 @@ describe('ImportMarketplacePackageUseCase', () => {
       projectRepository,
     );
 
-    // A pre-Phase-A package: a LEGACY multi-node graph (top-level choice/tool/terminal that the
-    // current schema rejects) plus the removed Workshop Engine metadata field.
     const legacyGraph: LegacyDecisionGraph = {
       version: 1,
       revision: 2,
@@ -266,12 +289,52 @@ describe('ImportMarketplacePackageUseCase', () => {
     );
 
     expect(result.success).toBe(true);
-    // The legacy graph is converted to a valid single-Decision graph; the engine field is ignored.
-    expect(DecisionGraphV1Schema.safeParse(createdInput?.decisionGraph).success).toBe(true);
+    expect(createdInput?.decisionGraph).toBeUndefined();
     expect(createdInput?.decisionEngine).toBeUndefined();
   });
 
-  it('rejects a System 1 package before writing when no choice model is available', async () => {
+  it.each([
+    {
+      label: 'unknown ioProfile property',
+      agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, ioProfile: { ...CONTEXT_COMPRESSOR_IO_PROFILE_V1, extra: 'unsupported' } },
+    },
+    {
+      label: 'tool.result response source without toolRef',
+      agent: {
+        ...GENERAL_ASSISTANT_PACKAGE.agent,
+        ioProfile: {
+          version: 1,
+          response: { source: { kind: 'tool.result' }, data: { op: 'path', path: '/summary' } },
+        },
+      },
+    },
+    {
+      label: 'literal secret inside ioProfile',
+      agent: {
+        ...GENERAL_ASSISTANT_PACKAGE.agent,
+        ioProfile: {
+          version: 1,
+          response: {
+            source: { kind: 'assistant.content' },
+            data: { op: 'literal', value: 'Bearer secret-token-value-1234567890' },
+          },
+        },
+      },
+    },
+    {
+      label: 'mismatched modelPolicy outputContract vs ioProfile outputContract',
+      agent: {
+        ...GENERAL_ASSISTANT_PACKAGE.agent,
+        ioProfile: CONTEXT_COMPRESSOR_IO_PROFILE_V1,
+        modelPolicy: {
+          requirements: {
+            supportsTools: false,
+            outputContract: { id: 'context-compression', version: 2 },
+          },
+        },
+      },
+    },
+  ])('rejects $label before writing', async ({ agent }) => {
     let writes = 0;
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
@@ -295,10 +358,10 @@ describe('ImportMarketplacePackageUseCase', () => {
       useCase.execute(
         importInput({
           ...GENERAL_ASSISTANT_PACKAGE,
-          agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, decisionGraph: emptyDecisionGraphFallback() },
+          agent,
         }),
       ),
-    ).rejects.toThrow('System 1');
+    ).rejects.toThrow();
     expect(writes).toBe(0);
   });
 

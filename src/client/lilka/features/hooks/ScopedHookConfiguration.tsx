@@ -5,7 +5,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ActionFailurePolicySchema, HookActionConfigSchema, HookConditionSchema, type HookEventName } from '@/server/shared/hooks';
 import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
-import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookDraft } from './HookActionEditor';
+import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookAgentOption, type HookDraft } from './HookActionEditor';
 import { parseHookCondition } from './hook-condition-helpers';
 import { eventsByFamily, findEvent, HOOK_EVENTS } from './hook-moments';
 import './scoped-hooks.css';
@@ -69,6 +69,7 @@ function useHookActionOptions(owner: HookOwner) {
           id: agent.id,
           name: agent.displayName ?? agent.name,
           engine: agent.executionSequence?.map((step) => String(step.name)).join(' → ') || String(agent.model?.name ?? '—'),
+          ...ioProfileHint(agent),
         })),
     [agents, projectId, owner.type, owner.id],
   );
@@ -101,6 +102,14 @@ function useHookActionOptions(owner: HookOwner) {
     tools: (mcp.tools ?? []).map((tool) => tool.name),
   }));
   return { projectId, agentOptions, agencyOptions, scriptOptions, toolOptions, mcpOptions };
+}
+
+/** Extracts the optional output contract reference from an agent's I/O profile, if present. */
+function ioProfileHint(agent: unknown): Pick<HookAgentOption, 'ioProfile'> {
+  const contract = (agent as { ioProfile?: { outputContract?: { id?: unknown; version?: unknown } } }).ioProfile?.outputContract;
+  return contract && typeof contract.id === 'string' && typeof contract.version === 'number'
+    ? { ioProfile: { outputContract: { id: contract.id, version: contract.version } } }
+    : {};
 }
 
 function projectIdForOwner(owner: HookOwner, agents: Array<{ id: string; scopeProjectId?: string | null }>): string | null {
@@ -338,7 +347,7 @@ type HookEventLaneProps = {
   label: string;
   help: string;
   definitions: SavedDefinition[];
-  agents: Array<{ id: string; name: string; engine: string }>;
+  agents: HookAgentOption[];
   agencies: Array<{ id: string; name: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
   tools: Array<{ id: string; name: string }>;

@@ -189,3 +189,46 @@ describe('ConversationCompactionService focus instruction', () => {
     expect(prompt).not.toContain('Focus for this compaction');
   });
 });
+
+describe('ConversationCompactionService hook output metadata', () => {
+  async function compactWith(compressionMeta?: Record<string, unknown>, compressionSummary: string | undefined = 'Verified agent summary') {
+    const appended: Array<Record<string, any>> = [];
+    const service = new ConversationCompactionService(
+      { estimateMessagesTokens: () => 20, estimateTextTokens: () => 10 } as any,
+      {
+        append: async (input: Record<string, unknown>) => {
+          appended.push(input);
+          return { id: 'checkpoint', ...input };
+        },
+      } as any,
+      createPinoLoggerMock() as any,
+    );
+    await service.compact({
+      conversationId: 'conversation-id' as any,
+      existingCheckpoint: null,
+      messages: [message('message-1', 'source')],
+      compressionSummary,
+      compressionMeta,
+      agentModel: null,
+      modelMetadata: { backend: 'model' },
+    });
+    return appended;
+  }
+
+  it('records validated compression output metadata on the checkpoint modelMetadata', async () => {
+    const [checkpoint] = await compactWith({ outputChars: 22, providerHint: 'agent' });
+    expect(checkpoint!.modelMetadata).toMatchObject({
+      backend: 'model',
+      compressionPromptVersion: 'conversation-compaction/v1',
+      compressionOutputMeta: { outputChars: 22, providerHint: 'agent' },
+    });
+    expect(checkpoint!.summary).toBe('Verified agent summary');
+  });
+
+  it('omits the metadata when absent, empty, or when the summary was generated locally instead of by the hook', async () => {
+    expect((await compactWith(undefined))[0]!.modelMetadata).not.toHaveProperty('compressionOutputMeta');
+    expect((await compactWith({}))[0]!.modelMetadata).not.toHaveProperty('compressionOutputMeta');
+    const generated = await compactWith({ outputChars: 1 }, '');
+    expect(generated.at(-1)!.modelMetadata).not.toHaveProperty('compressionOutputMeta');
+  });
+});

@@ -1,0 +1,175 @@
+{
+  "planVersion": "2.0",
+  "specVersion": "2.0",
+  "gate": "M1",
+  "m2Catalog": {
+    "recipes": ["A04", "A05", "A06", "A07", "A08"],
+    "status": "partial",
+    "notes": "Portable fixtures and output contract registry; runtime consumers (P08) not in scope."
+  },
+  "updatedAt": "2026-10-22",
+  "verification": {
+    "lastAutomatedBundle": {
+      "command": "bun test test/unit/server/shared/specialized-agents … (15 files)",
+      "result": "99 pass / 0 fail",
+      "wallSecondsApprox": 5.2
+    },
+    "e2eDesktopCompression": {
+      "command": "bunx playwright test --config test/e2e/lilka/agency/playwright.ui.config.ts tests/context-control-ui.e2e.test.ts",
+      "status": "pending"
+    }
+  },
+  "tasks": {
+    "P01-T01": {
+      "status": "done",
+      "evidence": [
+        "test/unit/server/shared/specialized-agents/context-compression.contract.test.ts",
+        "src/server/shared/specialized-agents/agent-io-profile.schema.ts"
+      ]
+    },
+    "P01-T03": {
+      "status": "done",
+      "evidence": ["src/server/lilka/messages/domain/services/compression-hook-selection.ts"]
+    },
+    "P01-T04": {
+      "status": "done",
+      "evidence": [
+        "src/server/lilka/agents/domain/entities/agent.entity.ts",
+        "src/server/lilka/agents/outbound/seed/agent-io-profile-migration.seed.ts"
+      ]
+    },
+    "P01-T05": {
+      "status": "done",
+      "evidence": [
+        "src/server/shared/specialized-agents/preflight.ts",
+        "src/server/lilka/agents/domain/use-cases/evaluate-specialized-agent-preflight.use-case.ts",
+        "src/server/lilka/agents/inbound/routers/agent.router.ts"
+      ]
+    },
+    "P02-T02": {
+      "status": "done",
+      "evidence": [
+        "src/server/lilka/tools/outbound/adapters/http-auth-binding-resolver.adapter.ts",
+        "test/integration/server/lilka/tools/http-tool-binding.integration.test.ts"
+      ]
+    },
+    "P03-T01": {
+      "status": "done",
+      "evidence": [
+        "src/server/shared/specialized-agents/materialize-agent-output.ts",
+        "src/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor.ts"
+      ]
+    },
+    "P04-T01": {
+      "status": "done",
+      "evidence": [
+        "src/server/lilka/hooks/domain/services/project-hook-defaults.service.ts",
+        "test/integration/server/lilka/hooks/legacy-hook-state-migration.integration.test.ts"
+      ]
+    },
+    "P04-T03": {
+      "status": "done",
+      "evidence": ["src/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case.ts"]
+    },
+    "P05-T01": {
+      "status": "done",
+      "evidence": [
+        "src/client/lilka/features/console/views/AgentsView/tabs/AgentIoProfileSection.tsx",
+        "src/client/lilka/features/console/views/AgentsView/tabs/ConfigTab.tsx",
+        "src/client/lilka/features/hooks/HookActionEditor.tsx",
+        "test/unit/client/lilka/features/console/views/AgentsView/config-tab-io-profile.dom.test.tsx"
+      ]
+    },
+    "P06-T01": {
+      "status": "done",
+      "evidence": ["src/client/lilka/features/console/views/MarketView/marketplace-publication-artifacts.ts"]
+    },
+    "P06-T02": {
+      "status": "done",
+      "evidence": [
+        "src/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case.ts",
+        "test/unit/server/lilka/modules/agencies/domain/use-cases/import-marketplace-package.use-case.test.ts"
+      ]
+    },
+    "P07-T01": {
+      "status": "partial",
+      "evidence": ["test/fixtures/agents/context-compressor-recipes-a01-a03.json"],
+      "notes": "Recipes validated as fixtures; marketplace install bundles remain incremental."
+    },
+    "P07-T04": {
+      "status": "partial",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "src/server/shared/specialized-agents/output-contracts.registry.ts",
+        "test/unit/server/shared/specialized-agents/specialized-agents-a04-a08.fixture.test.ts"
+      ],
+      "notes": "A04 manifest + document-summary/v1; manual/delegation runtime (P08) out of scope."
+    },
+    "P07-T05": {
+      "status": "partial",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "src/server/shared/specialized-agents/output-contracts.registry.ts",
+        "test/unit/server/shared/specialized-agents/specialized-agents-a04-a08.fixture.test.ts"
+      ],
+      "notes": "A05 document-extraction/v1; memory consumer (P08) not implemented."
+    },
+    "P07-T06": {
+      "status": "partial",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "src/server/shared/specialized-agents/output-contracts.registry.ts",
+        "test/unit/server/shared/specialized-agents/specialized-agents-a04-a08.fixture.test.ts"
+      ],
+      "notes": "A06 text-classification/v1; HTTP homologation and UI renderer pending."
+    },
+    "P07-T07": {
+      "status": "partial",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "src/server/shared/specialized-agents/output-contracts.registry.ts",
+        "test/unit/server/shared/specialized-agents/specialized-agents-a04-a08.fixture.test.ts"
+      ],
+      "notes": "A07 typed-decisions/v1; TypeSafe router unchanged."
+    },
+    "P07-T08": {
+      "status": "partial",
+      "evidence": [
+        "test/fixtures/agents/specialized-agents-a04-a08.json",
+        "src/server/shared/specialized-agents/output-contracts.registry.ts",
+        "test/unit/server/shared/specialized-agents/specialized-agents-a04-a08.fixture.test.ts"
+      ],
+      "notes": "A08 optimization-report/v1; read-only harness spy tests pending."
+    },
+    "P07-T09": {
+      "status": "done",
+      "evidence": [
+        "test/integration/server/lilka/messages/specialized-agents-m1-vertical.integration.test.ts",
+        "test/integration/server/lilka/hooks/specialized-agent-preflight.integration.test.ts",
+        "test/integration/server/lilka/projects/project-snapshot-comprehensive.integration.test.ts"
+      ],
+      "notes": "Desktop UI path: test/e2e/lilka/agency/tests/context-control-ui.e2e.test.ts (see verification.e2eDesktopCompression)."
+    },
+    "P08": {
+      "status": "not_started",
+      "notes": "Memory extractor and typed consumers (M2)."
+    },
+    "P10": {
+      "status": "partial",
+      "evidence": [
+        "docs/sdd/adr-specialized-agents-v2-m1.md",
+        "docs/sdd/http-tool-binding-and-compressor-recipes-baseline.md",
+        "docs/sdd/evidence/specialized-agents-v2-m1-gate/orchestration.md"
+      ]
+    }
+  },
+  "testCommands": [
+    "bun test test/unit/server/shared/specialized-agents",
+    "bun test test/integration/server/lilka/messages/specialized-agents-m1-vertical.integration.test.ts",
+    "bun test test/integration/server/lilka/hooks/specialized-agent-preflight.integration.test.ts",
+    "bun test test/integration/server/lilka/tools/http-tool-binding.integration.test.ts",
+    "bun test test/integration/server/lilka/hooks/legacy-hook-state-migration.integration.test.ts",
+    "bun test test/integration/server/lilka/projects/project-snapshot-comprehensive.integration.test.ts -t compression",
+    "bunx playwright test --config test/e2e/lilka/agency/playwright.ui.config.ts tests/context-control-ui.e2e.test.ts"
+  ]
+}

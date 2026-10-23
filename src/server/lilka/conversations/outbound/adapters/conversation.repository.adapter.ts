@@ -72,6 +72,17 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     return conversations.map((conversation) => this.orderByCreationDate(conversation));
   }
 
+  async findConversationMetadataById(id: UUID): Promise<ConversationEntity> {
+    const conversation = await this.repository.findOne({ where: { id } });
+    if (!conversation) throw new NotFoundException(`Conversation with id ${id} not found`);
+    return this.normalizeEnums(conversation);
+  }
+
+  async findLatestMessageId(id: UUID): Promise<UUID | null> {
+    const [row] = await this.repository.manager.query('SELECT id FROM message_entity WHERE conversationId=? ORDER BY createdAt DESC,id DESC LIMIT 1', [id]);
+    return (row?.id as UUID | undefined) ?? null;
+  }
+
   async findConversationById(id: UUID): Promise<ConversationEntity> {
     this.logger.info(`Finding conversation with id ${id}`);
 
@@ -112,21 +123,21 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     return this.orderByCreationDate(conversation);
   }
 
-  async updateConversation(id: UUID, data: DeepPartial<ConversationEntity>): Promise<ConversationEntity> {
+  async updateConversation(id: UUID, data: DeepPartial<ConversationEntity>, options: { includeMessages?: boolean } = {}): Promise<ConversationEntity> {
     this.logger.info(`Updating conversation with id ${id}`);
 
-    await this.findConversationById(id);
+    await this.findConversationMetadataById(id);
     await updateConversationState(this.repository, id, data);
 
     this.logger.info(`Conversation with id ${id} updated`);
 
-    return await this.findConversationById(id);
+    return options.includeMessages === false ? this.findConversationMetadataById(id) : this.findConversationById(id);
   }
 
-  async deleteConversation(id: UUID): Promise<ConversationEntity> {
+  async deleteConversation(id: UUID, options: { includeMessages?: boolean } = {}): Promise<ConversationEntity> {
     this.logger.info(`Deleting conversation with id ${id}`);
 
-    const conversation = await this.findConversationById(id);
+    const conversation = options.includeMessages === false ? await this.findConversationMetadataById(id) : await this.findConversationById(id);
     await runSerializedRepositoryWrite(this.repository, () => this.repository.delete(id));
 
     this.logger.info(`Conversation with id ${id} deleted`);

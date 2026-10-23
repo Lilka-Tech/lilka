@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/journal-prefix-review.test.ts:
+(pass) committed loader reads every attempt once in commit order, excludes compaction/foreign execution, preserves batch identity and rejects corruption [64.38ms]
+(pass) cancelled pending prefix waits for real inflight SQLite commit and keeps its byte lease until settlement [12.93ms]
+(pass) committed legacy narrative uses the existing normalization contract and replay page credit survives until callback completion [10.86ms]
+(pass) small confirmed prefixes from 129 legitimate model calls do not fail because of a resident map threshold [493.60ms]
+
+ 4 pass
+ 0 fail
+ 16 expect() calls
+Ran 4 tests across 1 file. [873.00ms]

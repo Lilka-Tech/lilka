@@ -29,6 +29,18 @@ export type ConversationGenerationRunUpsert = {
 
 export abstract class ConversationGenerationRunRepository {
   abstract claimClosedCheckpoint(id: UUID, expectedVersion: number, checkpoint: Record<string, unknown>): Promise<boolean>;
+  findClosedResumeById(id: UUID) {
+    return this.findById(id);
+  }
+  findMetadataById(id: UUID) {
+    return this.findById(id);
+  }
+  findLatestMetadataByConversationId(id: UUID) {
+    return this.findLatestByConversationId(id);
+  }
+  findActiveMetadataByConversationId(id: UUID) {
+    return this.findActiveByConversationId(id);
+  }
   abstract findById(id: UUID): Promise<ConversationGenerationRunEntity | null>;
   abstract findActiveByConversationId(conversationId: UUID): Promise<ConversationGenerationRunEntity | null>;
   abstract findLatestByConversationId(conversationId: UUID): Promise<ConversationGenerationRunEntity | null>;

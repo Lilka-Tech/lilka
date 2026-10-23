@@ -14,15 +14,19 @@ import {
 } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
+import { streamingMarkdownBlocks } from './streaming-markdown-blocks';
+import { ToolInputPresentationCache } from './tool-input-presentation-cache';
 import remarkGfm from 'remark-gfm';
 import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { ActionSurfaceDetails } from '@/client/lilka/components/molecules/ActionSurfaceDetails';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
+import { ConversationMessageLabel } from '@/client/lilka/components/molecules/ConversationMessageLabel';
 import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
+import { conversationMessageIdentity, sentConversationMessages } from '@/client/lilka/utils/conversation-message';
 import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
@@ -128,6 +132,7 @@ export interface AgentMsgProps {
   awaitingToolCallId?: string;
   progress?: ConversationProgress;
   conversationId?: string;
+  projectId?: string | null;
   agentId?: string;
   onA2uiUserMessage?: (text: string) => void;
 }
@@ -162,6 +167,7 @@ export const AgentMsg = memo(function AgentMsg({
   awaitingToolCallId,
   progress,
   conversationId,
+  projectId,
   agentId,
   onA2uiUserMessage,
 }: AgentMsgProps) {
@@ -201,8 +207,15 @@ export const AgentMsg = memo(function AgentMsg({
     }
   };
 
-  const toolInputKey = JSON.stringify(renderParts.flatMap((part) => (part.type === 'tool-call' ? [part.toolCall.input] : [])));
-  const presentationSecrets = useMemo(() => collectPresentationSecrets(toolInputKey), [toolInputKey]);
+  const toolPresentationCache = useRef(new ToolInputPresentationCache()).current;
+  const toolPresentationKeys = new Set<string>();
+  const presentationSecrets = [...new Set(renderParts.flatMap((part, index) => {
+    if (part.type !== 'tool-call') return [];
+    const key = part.toolCall.id ?? `${part.toolCall.name}:${index}`;
+    toolPresentationKeys.add(key);
+    return toolPresentationCache.read(key, part.toolCall.input);
+  }))].sort((a, b) => b.length - a.length);
+  toolPresentationCache.retain(toolPresentationKeys);
   const disclosureKeys = useMemo(
     () => (executionKey ? new Map(renderParts.map((part, index) => [part, `${executionKey}:${partDisclosureId(part, index)}`])) : undefined),
     [executionKey, renderParts],
@@ -236,8 +249,36 @@ export const AgentMsg = memo(function AgentMsg({
         />
       </ActivitySummaryContext.Provider>
     );
+  const sentMessageKeys = new Set<string>();
+  const sentMessages = renderParts.flatMap((part, index) => {
+    if (part.type !== 'tool-call') return [];
+    return sentConversationMessages(part.toolCall).flatMap((message) => {
+      const key = JSON.stringify([part.toolCall.id ?? index, conversationMessageIdentity(message)]);
+      if (sentMessageKeys.has(key)) return [];
+      sentMessageKeys.add(key);
+      return [{ ...message, key }];
+    });
+  });
   const content = (
     <>
+      {sentMessages.map((message) => (
+        <div
+          key={message.key}
+          style={{ marginBottom: 8, padding: '8px 12px', border: '1px solid var(--lk-border)', borderRadius: 8, overflowWrap: 'anywhere' }}
+        >
+          <div style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
+            <ConversationMessageLabel direction="outgoing" conversationId={message.targetConversationId} title={message.targetConversationTitle} projectId={projectId} />
+          </div>
+          <div style={{ whiteSpace: 'pre-wrap' }}>{message.message}</div>
+          {message.deliveryReceipt && (
+            <div style={{ marginTop: 6, fontSize: 12, color: 'var(--lk-fg-2)' }} data-testid="subagent-delivery-receipt" data-execution-status={message.deliveryReceipt.executionStatus}>
+              <div>{uiText('chat.delivery.received')} · {uiText(`chat.delivery.${message.deliveryReceipt.executionStatus}`)}</div>
+              {message.deliveryReceipt.text && <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{message.deliveryReceipt.text}</div>}
+              {message.deliveryReceipt.error && <div role="status" style={{ whiteSpace: 'pre-wrap', marginTop: 4, color: 'var(--lk-err)' }}>{message.deliveryReceipt.error}</div>}
+            </div>
+          )}
+        </div>
+      ))}
       <ConversationProgressContext.Provider value={progress}>
         <ToolPresentationSecretsContext.Provider value={presentationSecrets}>
           <ExecutionDisclosureKeysContext.Provider value={disclosureKeys}>
@@ -893,12 +934,6 @@ function CognitiveActivityPart({ activity }: { activity: CognitiveOperationActiv
   );
 }
 
-function splitAtLastNewline(text: string): [string, string] {
-  const lastNl = text.lastIndexOf('\n');
-  if (lastNl === -1) return ['', text];
-  return [text.slice(0, lastNl), text.slice(lastNl + 1)];
-}
-
 const MemoizedMarkdown = memo(function MemoizedMarkdown({ content, components }: { content: string; components: Components }) {
   const structured = parseOperationalResult(content);
   if (structured) return <OperationalResultView result={structured} />;
@@ -923,7 +958,7 @@ function ResponsePart({
   isStreaming?: boolean;
 }) {
   const displayText = stripInlineReasoningTags(text).trim();
-  const [completedText, activeLine] = useMemo(() => (isStreaming ? splitAtLastNewline(displayText) : [displayText, '']), [displayText, isStreaming]);
+  const blocks = useMemo(() => isStreaming ? streamingMarkdownBlocks(displayText) : null, [displayText, isStreaming]);
   if (!displayText) {
     return <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.response.has.no.visible.text.b15d0b')}</span>;
   }
@@ -941,12 +976,10 @@ function ResponsePart({
     >
       {isStreaming ? (
         <>
-          {completedText && <MemoizedMarkdown content={completedText} components={markdownComponents} />}
-          {activeLine && (
-            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-              {activeLine}
-            </ReactMarkdown>
-          )}
+          {blocks?.completed.map((content, index) => <MemoizedMarkdown key={index} content={content} components={markdownComponents} />)}
+          {blocks?.active && (blocks.active.length > 16_384
+            ? <div style={{ whiteSpace: 'pre-wrap' }} data-markdown-pending="large-active-region">{blocks.active}</div>
+            : <MemoizedMarkdown content={blocks.active} components={markdownComponents} />)}
         </>
       ) : (
         <MemoizedMarkdown content={displayText} components={markdownComponents} />

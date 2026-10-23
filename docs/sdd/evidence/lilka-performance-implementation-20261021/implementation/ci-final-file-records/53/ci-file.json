@@ -1,0 +1,33 @@
+{
+  "group": "filesystem-watchers",
+  "file": "test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 7,
+  "failed": 0,
+  "durationMs": 6669,
+  "sourceSha256": "38f14022175c8a11e0dd6b2c77bc911718c6ac0324bb1b3ee455f9707723d8c9",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "6e59ed31-f101-4ca7-95f6-af28b20fe553",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-bo7KT0/artifacts"
+}

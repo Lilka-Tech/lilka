@@ -1,6 +1,7 @@
 import type { StreamUiToolCall } from './stream-event-state';
 
 export type ConversationProgressPhase =
+  | 'cancelling'
   | 'submitting'
   | 'preparing'
   | 'waiting-provider'

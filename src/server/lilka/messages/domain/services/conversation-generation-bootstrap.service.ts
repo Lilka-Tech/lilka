@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE } from './conversation-orphan.helper';
+import { ConversationOrphanPrefixRecoveryService } from './conversation-orphan-prefix-recovery.service';
 
 @Injectable()
 export class ConversationGenerationBootstrapService {
@@ -12,6 +13,7 @@ export class ConversationGenerationBootstrapService {
     private readonly logger: PinoLogger,
     private readonly runRepo: ConversationGenerationRunRepository,
     @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly prefixRecovery?: ConversationOrphanPrefixRecoveryService,
   ) {}
 
   async runPostListenBootstrap(): Promise<void> {
@@ -21,6 +23,7 @@ export class ConversationGenerationBootstrapService {
     const orphaned = await this.runRepo.findByStatuses(['pending', 'running']);
     for (const run of orphaned) {
       try {
+        await this.prefixRecovery?.recover(run.id);
         const completedAt = new Date().toISOString();
         await this.runRepo.update(run.id, {
           status: 'error',

@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "checks": 2139,
+  "errors": [],
+  "rawFiles": 945,
+  "currentCampaigns": 35,
+  "scope": "Archive integrity and declared local proof only. Not execution or native/statistical acceptance."
+}

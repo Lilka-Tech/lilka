@@ -1,0 +1,20 @@
+{
+  "name": "startup-small",
+  "modes": [
+    "--startup-small"
+  ],
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v34-startup-small-20261022T034631Z.log",
+  "startedAtUtc": "2026-10-22T03:46:31.724971+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T03:47:09.394498+00:00",
+  "artifacts": "/private/tmp/lilka-quality-E0R7Jw/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 70,
+    "remaining": 0,
+    "stopAttempt": 9,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

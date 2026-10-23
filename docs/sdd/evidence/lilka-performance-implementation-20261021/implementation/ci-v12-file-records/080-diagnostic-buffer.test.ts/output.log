@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/acp/diagnostic-buffer.test.ts:
+(pass) SC25 bounded tail retains latest lines after continuous stderr with no newline [2.64ms]
+(pass) SC25 valid Unicode survives every chunk split and retained byte boundary [0.55ms]
+(pass) SC25 second turn logs only new diagnostics and reports dropped unread bytes [0.03ms]
+(pass) SC25 tail does not retain oversized source buffers and invalid limits fail [0.18ms]
+(pass) SC25 ring wrap preserves byte order for many differently sized writes [4.15ms]
+
+ 5 pass
+ 0 fail
+ 2431 expect() calls
+Ran 5 tests across 1 file. [21.00ms]

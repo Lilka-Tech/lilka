@@ -211,7 +211,6 @@ it('keeps local credentials when export only normalizes the root URL slash', asy
   expect(f.providers.get(providerId).credentials[0].apiKey).toBe('local-configured');
 });
 
-
 it('preserves locally configured URL authentication while matching the same portable endpoint', async () => {
   const f = fixture();
   f.snapshot.harness.providers[0].baseUrl = 'https://api.openai.com/v1?api_key=&region=us';
@@ -223,4 +222,44 @@ it('preserves locally configured URL authentication while matching the same port
   expect(f.mappings.get('provider:remote')).toBe(providerId);
   expect(f.providers.get(providerId).baseUrl).toBe('https://local-user:local-password@api.openai.com/v1?api_key=local-query-secret&region=us');
   expect(f.providers.get(providerId).credentials[0].apiKey).toBe('local-named-secret');
+});
+
+for (const providerName of ['custom-models', 'lilka-free']) {
+  it(`imports automatic Lilka Free from ${providerName} as a custom model without requiring a fixed sequence`, async () => {
+    const f = fixture();
+    f.snapshot.harness.providers[1].name = providerName;
+    f.snapshot.harness.models[0].name = 'Lilka Free';
+    delete f.snapshot.harness.models[0].executionSequence;
+    await f.useCase.execute(projectId, f.snapshot, { acpBindings: { [`acp-provider:${acpId}`]: localAcp } });
+    const imported = f.models.get(f.mappings.get(`model:${customId}`)!)!;
+    expect(imported.name).toBe('Lilka Free');
+    expect(imported.provider.name).toBe('custom-models');
+    expect(imported.executionSequence?.length ?? 0).toBe(0);
+    expect([...f.providers.values()].some((provider) => provider.name === 'lilka-free')).toBe(false);
+  });
+}
+
+it('imports router candidates, System 1 decision and synthesis with local identities and explicit blank keys', async () => {
+  const f = fixture();
+  delete f.snapshot.harness.models[0].executionSequence;
+  const judgeId = '00000000-0000-4000-8000-000000000099';
+  f.snapshot.harness.models.push({ ref: `model:${judgeId}`, providerRef: 'provider:remote', name: 'system1', interactionKind: 'choice' });
+  f.snapshot.harness.models[0].routerConfig = {
+    version: 1,
+    candidates: [{ type: 'model', id: modelId, credentialId: keyId }],
+    decisionModel: { type: 'model', id: judgeId },
+    synthesisModel: { type: 'model', id: modelId, credentialId: keyId },
+    mode: 'auto',
+    timeoutMs: 1000,
+    decisionTimeoutMs: 1000,
+    maxOutputTokens: 1000,
+    criteria: 'Correção',
+  };
+  await f.useCase.execute(projectId, f.snapshot, { acpBindings: { [`acp-provider:${acpId}`]: localAcp } });
+  const router = f.models.get(f.mappings.get(`model:${customId}`)!)!.routerConfig;
+  const localProvider = f.providers.get(f.mappings.get('provider:remote')!)!;
+  expect(router.candidates).toEqual([{ type: 'model', id: f.mappings.get(`model:${modelId}`), credentialId: localProvider.credentials[0].id }]);
+  expect(router.decisionModel).toEqual({ type: 'model', id: f.mappings.get(`model:${judgeId}`) });
+  expect(router.synthesisModel).toEqual(router.candidates[0]);
+  expect(localProvider.credentials[0].apiKey).toBe('');
 });

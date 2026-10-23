@@ -43,7 +43,10 @@ import { FileContentContract } from '../../domain/contracts/file-content.contrac
 import { KnowledgeContextContract } from '../../domain/contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../../domain/contracts/memory-context.contract';
 import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
-import { encodeCompressionHookResult, encodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
+import { encodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
+import { CONTEXT_COMPRESSION_CONTRACT_ID, encodeCompressionPayload, parseCompressionAgentOutput } from '@/server/shared/specialized-agents/context-compression.contract';
+import { materializeSpecializedAssistantOutput } from '@/server/shared/specialized-agents/materialize-agent-output';
+import { assertSpecializedAgentPreflight } from '@/server/shared/specialized-agents/preflight';
 import { HookContentStore } from '../../domain/services/hook-content-store';
 import { type EmittableLifecycleEvent, resolveEventName } from '../../domain/services/stable-agent-lifecycle';
 import { GenerateConversationStreamUseCase } from '../../domain/use-cases/generate-conversation-stream.use-case';
@@ -368,7 +371,7 @@ export class HookLifecycleActionExecutor {
     const reference = config.agent as { id: string };
     const target = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: reference.id as UUID });
     if (!target || (target.scopeProjectId && target.scopeProjectId !== scope.project)) throw new Error('HOOK_AGENT_NOT_FOUND');
-    if (config.engineSource !== 'conversation') await this.assertAgentEnginesAvailable(target);
+    await this.assertSpecializedAgentReady(target, config.engineSource === 'conversation' ? 'conversation' : 'agent', event);
     const path = event.actionPath ?? [scope.agent];
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
     const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
@@ -398,9 +401,10 @@ export class HookLifecycleActionExecutor {
     });
     try {
       const response = await this.readAgentResponse(stream);
+      const materialized = materializeSpecializedAssistantOutput(target.ioProfile, response);
       return {
         identity: { agentId: reference.id },
-        ...this.delegatedOutput(event, response),
+        ...this.delegatedOutput(event, materialized),
       };
     } finally {
       clearTimeout(timeout);
@@ -408,14 +412,35 @@ export class HookLifecycleActionExecutor {
     }
   }
 
-  private async assertAgentEnginesAvailable(agent: AgentEntity): Promise<void> {
-    for (const engine of agent.executionSequence ?? []) {
-      const exists =
-        engine.type === 'model'
-          ? await this.dataSource.getRepository(ModelEntity).exist({ where: { id: engine.id as UUID } })
-          : await this.dataSource.getRepository(AcpProviderEntity).exist({ where: { id: engine.id as UUID } });
-      if (!exists) throw new Error('HOOK_ENGINE_REFERENCE_UNAVAILABLE');
+  /** Local-only preflight (no network): agent + contract + engineSource + tools, before the child run starts. */
+  private async assertSpecializedAgentReady(target: AgentEntity, engineSource: 'agent' | 'conversation', event: EmittableLifecycleEvent): Promise<void> {
+    const sequence = target.executionSequence ?? [];
+    let unavailableEngineCount = 0;
+    if (engineSource === 'agent') {
+      for (const engine of sequence) {
+        const exists =
+          engine.type === 'model'
+            ? await this.dataSource.getRepository(ModelEntity).exist({ where: { id: engine.id as UUID } })
+            : await this.dataSource.getRepository(AcpProviderEntity).exist({ where: { id: engine.id as UUID } });
+        if (!exists) unavailableEngineCount += 1;
+      }
     }
+    const grantedToolRefs = target.ioProfile ? await this.grantedToolRefs(target.id) : [];
+    assertSpecializedAgentPreflight({
+      agent: { id: target.id, ioProfile: target.ioProfile, engineCount: sequence.length, unavailableEngineCount, grantedToolRefs },
+      consumer: {
+        engineSource,
+        ...(event.operationKind ? { operationKind: event.operationKind } : {}),
+        ...(event.operationKind === 'compression' ? { expectedContract: { id: CONTEXT_COMPRESSION_CONTRACT_ID, version: 1 } } : {}),
+      },
+    });
+  }
+
+  private async grantedToolRefs(agentId: string): Promise<string[]> {
+    const permissions = await this.dataSource
+      .getRepository(ToolCallPermissionEntity)
+      .find({ where: { agentId: agentId as UUID, kind: ToolCallPermissionKind.TOOL }, relations: { tool: true } });
+    return permissions.flatMap((permission) => [permission.tool?.ref, permission.tool?.runtimeName, permission.tool?.name]).filter((ref): ref is string => Boolean(ref));
   }
 
   private async executeAgency(
@@ -574,12 +599,14 @@ export class HookLifecycleActionExecutor {
   private contextOutput(event: EmittableLifecycleEvent, output: string): ActionExecutionResult {
     if (event.boundary !== 'context' || event.phase !== 'before' || !output.trim()) return {};
     if (event.operationKind === 'compression') {
+      const parsed = parseCompressionAgentOutput(output);
+      if (!parsed.ok) throw new Error('HOOK_COMPRESSION_OUTPUT_INVALID');
       return {
         effects: [
           {
             type: 'context.replace',
             target: 'messages',
-            contentRef: this.content.put(encodeCompressionHookResult(output.trim())),
+            contentRef: this.content.put(encodeCompressionPayload(parsed.summary, parsed.meta)),
           },
         ],
       };

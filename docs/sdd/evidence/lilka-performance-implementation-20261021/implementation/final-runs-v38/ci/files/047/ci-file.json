@@ -1,0 +1,40 @@
+{
+  "group": "backend-data-context-export",
+  "file": "test/harness/desktop/scenarios/backend/history-selected-capture.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 1,
+  "failed": 0,
+  "durationMs": 427,
+  "sourceSha256": "04f85a2581f4300da1efecd7b745f034b43960145aa2b9534b6c3764f91f9515",
+  "isolation": {
+    "loopback": true,
+    "loopbackIPv6": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "arbitraryLoopbackDenied": [],
+    "loopbackAllowlist": {
+      "enforced": false,
+      "scope": "qualified legacy dynamic loopback profile"
+    },
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "21934dfd-9c1f-41d5-ad67-ea535f1c7756",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-svuQZ9/artifacts"
+}

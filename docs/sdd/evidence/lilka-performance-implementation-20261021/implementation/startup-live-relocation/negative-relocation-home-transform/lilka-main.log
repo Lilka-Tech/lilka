@@ -1,0 +1,4 @@
+{"timestamp":"2026-10-22T04:08:32.799Z","message":"desktop-starting","version":"0.0.1","platform":"darwin","arch":"arm64"}
+{"timestamp":"2026-10-22T04:08:34.862Z","message":"desktop-server-ready","pid":20098,"owned":true}
+{"timestamp":"2026-10-22T04:08:36.627Z","message":"desktop-starting","version":"0.0.1","platform":"darwin","arch":"arm64"}
+{"timestamp":"2026-10-22T04:08:42.931Z","message":"desktop-server-exited","code":1,"signal":null,"logPath":"/private/tmp/lilka-quality-5QmmHH/data/logs/lilka-server.log"}

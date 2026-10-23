@@ -1,0 +1,32 @@
+{
+  "version": "V38",
+  "recordedAtUtc": "2026-10-23T01:41:46.861349+00:00",
+  "build": {
+    "schemaVersion": 1,
+    "sourceFingerprint": "7a6a785886eade989a5d6457db9de757ffa9ccfe8292f08c0965f29f85de39e7",
+    "appSha256": "0bbc0cbafe29ab1fd53bedbee3055583d27ca08dab0ee67d354712b09e5210e2",
+    "serverSha256": "7103f90e37ce0874ad6d90dd7a3dd3f721e7dbe25d71006861946b3c6a11c093",
+    "recordedAtUtc": "2026-10-23T01:05:54.224Z",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "globalTypecheck": "passed",
+  "fullCurrentCi": {
+    "files": 209,
+    "passed": 1197,
+    "failed": 0,
+    "inputsUnchanged": true,
+    "evidence": "final-runs-v38/ci/desktop-ci-results.json"
+  },
+  "strictPackagedCampaigns": 35,
+  "historicalFailedHarnessAttemptsPreserved": 6,
+  "allCurrentCampaignOwnedExitConfirmed": true,
+  "remainingOwnedProcesses": 0,
+  "allowlist": "121 exact TCP loopback ports per run, no wildcard; real positive IPv4/IPv6 and denied arbitrary live sentinels in inherited Node probe; actual app descendants use same policy",
+  "archive": "final-runs-v38/archive.json",
+  "archiveVerifiedCopies": 945,
+  "localImplementationAndFeasibleValidationComplete": true,
+  "globalPerformanceAccepted": false,
+  "installedAppUpdated": false,
+  "performance": "V36 measurements remain historical; ACP completion tradeoff accepted by user, immediate truthful feedback tested in V38; no new TTFT/thermal/statistical acceptance"
+}

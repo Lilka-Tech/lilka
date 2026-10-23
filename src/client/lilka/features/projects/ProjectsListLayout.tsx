@@ -18,6 +18,7 @@ import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
 import {
   type PersonalSettingsSection,
   type ProjectsHubView,
+  legacyVoiceSettingsPath,
   parsePersonalSettingsSection,
   parseProjectsHubView,
   projectsHubPath,
@@ -293,10 +294,16 @@ export function ProjectsListLayout() {
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const view = parseProjectsHubView(searchParams.get('view'));
+  const requestedView = parseProjectsHubView(searchParams.get('view'));
+  const legacyVoicePath = requestedView === 'settings' ? legacyVoiceSettingsPath(searchParams.get('section')) : null;
+  const view = legacyVoicePath ? 'console' : requestedView;
   const settingsSection = parsePersonalSettingsSection(searchParams.get('section'));
-  const consoleSectionParam = searchParams.get('section') ?? undefined;
+  const consoleSectionParam = legacyVoicePath ? 'transcription' : (searchParams.get('section') ?? undefined);
   const consoleSection: ConsoleSectionId | undefined = isConsoleSectionId(consoleSectionParam) ? consoleSectionParam : undefined;
+
+  useEffect(() => {
+    if (legacyVoicePath) navigate(legacyVoicePath, { replace: true });
+  }, [legacyVoicePath, navigate]);
 
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAuthEnabled || importStartedRef.current) return;

@@ -1,0 +1,46 @@
+{
+  "capturedAt": "2026-10-21T16:28:56.333816+00:00",
+  "status": "source-frozen-awaiting-integrated-typecheck-review",
+  "files": [
+    {
+      "path": "src/client/lilka/hooks/useConversationStream.ts",
+      "sha256": "64677488628d704414c965645d143520e82cc2774d166fa64e78a7f66e226c62"
+    },
+    {
+      "path": "src/client/lilka/hooks/conversation-journal-replay.ts",
+      "sha256": "5536c819171d5814a612d12343026f225bdea03fc340dedd8fdfbd0fa4609b3c"
+    },
+    {
+      "path": "src/client/lilka/utils/stream-event-state.ts",
+      "sha256": "c50b215ab8c24ad780bf73824e232d36a1824bf6a66cf26c8daf2a249cc5e0ca"
+    },
+    {
+      "path": "src/client/lilka/utils/stream-presentation-budget.ts",
+      "sha256": "438364535852e017719b8b5d7beacb8e305546c8dad0e1216b6f774e4a7c84a0"
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/MessagesList/MessagesList.tsx",
+      "sha256": "33c770e759734bdfa7eabfcd0efdeb8cec67acedda54b295634e24d01c37daa6"
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/ClosedExecutionDetails.tsx",
+      "sha256": "679e453be510da610d38eae32a24532ce8ae65bcc30720db62835b9866810268"
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/ClosedRunInput.tsx",
+      "sha256": "d8a5b62231454b95478a3420a5b97384d3e609e15a8f42fbb724dc5075267310"
+    }
+  ],
+  "tests": [
+    {
+      "artifact": "/private/tmp/lilka-quality-dvEKqQ/artifacts",
+      "passed": 18,
+      "assertions": 102
+    },
+    {
+      "artifact": "/private/tmp/lilka-quality-mBkebn/artifacts",
+      "passed": 5,
+      "assertions": 26
+    }
+  ]
+}

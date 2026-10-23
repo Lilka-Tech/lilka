@@ -1,0 +1,45 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts:
+(pass) actual SDK discovery ask_parent cap1 returns exact provenance tool result and submit ACK ends without another model request [262.51ms]
+(pass) actual SDK cancellation while waiting_parent settles durable question without resume, answer request or extra team [7.73ms]
+(pass) submit stops only on exact discovery operation and correlated successful ACK [0.19ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/dialogue-discovery-repro.test.ts:
+(pass) actual discovery ask_parent waits for parent and never dispatches an empty team [0.17ms]
+(pass) strict unexpected fixture diagnostics retain bounded synthetic request identity without accepting it [2.74ms]
+(pass) discovery rejects unknown operations and duplicate submissions without delegating a team [0.11ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/dialogue-team-quality-smoke.test.ts:
+(pass) SC14/17 independent durable oracle refuses wrong owner, question, run and answer [5.67ms]
+(pass) SC14/17 matched real HTTP fixture enforces durable exact question identity and resumed context without running the app [6.59ms]
+(pass) SC14/17 wrong question UUID cannot dispatch an otherwise identical answer prompt [4.79ms]
+(pass) SC14/17 fixture grants ask_parent explicitly through normal agent API before worker discovery [0.19ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/outbound/adapters/subagent-executor.adapter.test.ts:
+(pass) SubagentExecutorAdapter > keeps objective, task order and active execution scope when starting a team leader [0.23ms]
+(pass) SubagentExecutorAdapter > uses the authoritative execution project instead of the agent ownership project [0.21ms]
+(pass) SubagentExecutorAdapter > does not invent an active project from ownership when execution has no project [0.05ms]
+(pass) SubagentExecutorAdapter > omits conversation tools without authoritative context while preserving unrelated permissions [0.08ms]
+(pass) SubagentExecutorAdapter > preserves authoritative context through nested discovery and direct delegation [0.29ms]
+(pass) SubagentExecutorAdapter > reports an explicit failure when tool steps end without a final result [0.09ms]
+(pass) SubagentExecutorAdapter > routes a nested ask_advisor tool-call to the advisor executor at depth+1 and re-emits as subagent events [0.18ms]
+(pass) SubagentExecutorAdapter > ask_parent (subagent → parent dialogue) > processStream emits subagent-question and returns a pausedForParent signal [0.09ms]
+(pass) SubagentExecutorAdapter > ask_parent (subagent → parent dialogue) > processStream surfaces an inline error for a malformed ask_parent (empty question) and does not pause [0.05ms]
+(pass) SubagentExecutorAdapter > ask_parent (subagent → parent dialogue) > resolveParentAnswer enqueues on the coordinator, awaits the answer, and emits subagent-answer [0.12ms]
+(pass) SubagentExecutorAdapter > ask_parent (subagent → parent dialogue) > resolveParentAnswer falls back to best-judgement text when no coordinator/run is available [0.04ms]
+(pass) SubagentExecutorAdapter > ask_parent (subagent → parent dialogue) > resolveParentAnswer returns a graceful message when the parent cancels the question [0.04ms]
+(pass) SubagentExecutorAdapter > static properties > has MAX_DEPTH of 3
+(pass) SubagentExecutorAdapter > static properties > exposes SUBAGENT_TOOL_NAMES from shared constant
+(pass) SubagentExecutorAdapter > executeSubagentStream > yields subagent-error when depth exceeds MAX_DEPTH [0.40ms]
+(pass) SubagentExecutorAdapter > executeSubagentStream > yields subagent-start as first event when depth is valid [0.05ms]
+(pass) SubagentExecutorAdapter > leader coordination (Task 4: leader spawns workers concurrently + answers ask_parent) > spawns workers concurrently and completes when leader + workers finish and the queue is empty [1.39ms]
+(pass) SubagentExecutorAdapter > leader coordination (Task 4: leader spawns workers concurrently + answers ask_parent) > answers a worker ask_parent via a leader answer turn and submits it with accumulated context [0.51ms]
+(pass) SubagentExecutorAdapter > leader coordination (Task 4: leader spawns workers concurrently + answers ask_parent) > accumulates context across multiple answered questions [0.32ms]
+(pass) SubagentExecutorAdapter > leader coordination (Task 4: leader spawns workers concurrently + answers ask_parent) > cancels all pending questions on abort so no worker hangs [0.37ms]
+
+ 30 pass
+ 0 fail
+ 126 expect() calls
+Ran 30 tests across 4 files. [804.00ms]
+Isolated test artifacts: /private/tmp/lilka-quality-07H8ir/artifacts

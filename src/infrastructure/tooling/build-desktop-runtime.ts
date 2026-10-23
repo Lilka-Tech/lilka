@@ -91,6 +91,10 @@ function writeManifest(): void {
 }
 
 async function main(): Promise<void> {
+  if (process.platform === 'win32') {
+    const jobBuild = spawnSync(process.execPath, ['run', 'src/infrastructure/tooling/build-windows-job.ts'], { cwd: projectRoot, stdio: 'inherit' });
+    if (jobBuild.error || jobBuild.status !== 0) throw new Error('Required Windows Job launcher build failed', { cause: jobBuild.error });
+  }
   const nativeBuild = spawnSync(process.execPath, ['run', 'build:harness-fs'], { cwd: projectRoot, stdio: 'inherit' });
   if (nativeBuild.error) throw nativeBuild.error;
   if (nativeBuild.status !== 0) throw new Error('Harness native filesystem build failed');
@@ -177,6 +181,10 @@ const __lilkaRuntimeDirectory = __lilkaDirname(__lilkaRuntimeFilename);
   copyFileSync(process.execPath, path.join(outputRoot, 'bin', bunName));
   if (process.platform !== 'win32') chmodSync(path.join(outputRoot, 'bin', bunName), 0o755);
   copyPrunedNativeDependencies();
+  if (process.platform === 'win32') {
+    copy('output/native/windows-job/windows-job-launcher.exe', 'native/windows-job-launcher.exe');
+    copy('output/native/windows-job/windows-job-launcher.exe.json', 'native/windows-job-launcher.exe.json');
+  }
   copy('output/native/harness-fs/harness-fs.node', 'native/harness-fs.node');
   // Computer Use actuation addon. Present on every platform (macOS delivers real
   // PID/AX actuation; other OSes ship a stub the loader treats as unavailable).

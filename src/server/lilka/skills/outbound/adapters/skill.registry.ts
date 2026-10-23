@@ -1,3 +1,8 @@
+import { reviewSkillMaterializationSources } from '../../domain/services/skill-memory-source-guard';
+import {withSkillStartupPhase,recordSkillPackageOutcome} from '@/server/shared/helpers/skill-startup-observability';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { ensureSkillPackageRevisions, skillPackageRevision } from '../../domain/services/skill-package-revision';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { SkillFileSyncService } from '../../domain/services/skill-file-sync.service';
@@ -12,9 +17,29 @@ export class SkillsRegistry {
     private readonly querySkillsUseCase: QuerySkillsUseCase,
     private readonly createSkillFileUseCase: CreateSkillFileUseCase,
     @Optional() @Inject(SkillFileSyncService) private readonly fileSync?: SkillFileSyncService,
+    @Optional() @InjectDataSource() private readonly db?: DataSource,
   ) {}
 
   async runBootstrap() {
+    if(this.db && this.fileSync){
+      await withSkillStartupPhase(this.db,'skill-revisions',()=>ensureSkillPackageRevisions(this.db!));
+      let cursor='';
+      while(true){
+        const rows=await withSkillStartupPhase(this.db,'skill-catalog',()=>this.db!.query('SELECT s.id,s.name,s.originProjectId,s.originCapabilityId,s.installationOrigin,r.token revision,(SELECT COUNT(*) FROM skill_file_entity f WHERE f.skillId=s.id) fileCount FROM skill_entity s JOIN skill_package_revision r ON r.skillId=s.id WHERE s.id>? ORDER BY s.id LIMIT 200',[cursor]));
+        if(!rows.length)return;
+        const review=await withSkillStartupPhase(this.db,'skill-source-review',()=>reviewSkillMaterializationSources(this.db!,rows.map((row:{id:string})=>row.id)));
+        for(const metadata of rows){
+          if(!metadata.fileCount){
+            const [legacy]=await withSkillStartupPhase(this.db,'legacy-skills',()=>this.db!.query('SELECT promptTemplate FROM skill_entity WHERE id=?',[metadata.id]));
+            await this.migrateExistingSkills([{...metadata,promptTemplate:legacy?.promptTemplate,files:[]}] as any);
+            metadata.revision=await skillPackageRevision(this.db,metadata.id);
+          }
+          await withSkillStartupPhase(this.db,'skill-materialization',async()=>{try { const rebuilt=await this.fileSync!.syncIncrementalToFilesystem(metadata,review);recordSkillPackageOutcome(rebuilt?'rebuilt':'skipped'); } catch { recordSkillPackageOutcome('failed');this.logger.warn({skillId:metadata.id},'Skill package could not be materialized; review required'); }});
+          cursor=metadata.id;
+        }
+      }
+    }
+
     const [allSkills, migrateError] = await this.querySkillsUseCase.execute({ includeInvalid: true });
     if (migrateError || !allSkills) throw migrateError ?? new Error('Skill registry snapshot unavailable');
     this.logger.info('Initializing skills registry');

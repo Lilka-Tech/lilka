@@ -1,0 +1,320 @@
+{
+  "scenario": "C2-paired-cancel",
+  "status": "failed",
+  "engineCoverage": [
+    "HTTP",
+    "HTTP"
+  ],
+  "longAcp": "pending-normal-worker-engine-preflight",
+  "hierarchy": {
+    "cancelledTeam": {
+      "ids": [
+        "423683ec-0c61-4e64-9506-93c525784914",
+        "17536423-df11-4f6c-8f6b-d5a117f72f1b",
+        "63c6341a-d2a5-4c31-9b62-b5b4b9621928"
+      ],
+      "users": [
+        {
+          "id": "88973a47-2477-4c78-aecc-a4d7efad0686",
+          "generationRunId": "d3136882-b738-4881-b61e-b25da51497e1"
+        },
+        {
+          "id": "21f4c9aa-bfd5-4036-a65d-d4db65522e6c",
+          "generationRunId": "69f79f0d-04ec-45f0-946a-df0d9289d981"
+        },
+        {
+          "id": "116e05d0-1324-4038-90b8-422664351807",
+          "generationRunId": "8645faab-fc7d-4edf-8a15-bb1548979c7c"
+        }
+      ],
+      "receipts": [
+        {
+          "id": "9f689d60-a1bb-4185-b427-4308c69431e6",
+          "receipt": {
+            "receiptId": "8645faab-fc7d-4edf-8a15-bb1548979c7c",
+            "messageId": "116e05d0-1324-4038-90b8-422664351807",
+            "sourceMessageId": "9f689d60-a1bb-4185-b427-4308c69431e6",
+            "generationRunId": "8645faab-fc7d-4edf-8a15-bb1548979c7c",
+            "subagentId": "63c6341a-d2a5-4c31-9b62-b5b4b9621928",
+            "conversationId": "63c6341a-d2a5-4c31-9b62-b5b4b9621928",
+            "deliveryStatus": "received",
+            "executionStatus": "processing",
+            "conversationMessage": {
+              "sourceConversationId": "17536423-df11-4f6c-8f6b-d5a117f72f1b",
+              "sourceConversationTitle": "Fixture team leader",
+              "targetConversationId": "63c6341a-d2a5-4c31-9b62-b5b4b9621928",
+              "targetConversationTitle": "Fixture team worker",
+              "message": "PAIR_A_TASK"
+            },
+            "text": ""
+          }
+        },
+        {
+          "id": "28db2b78-11c9-4fb3-ac3c-b1925e4ab9c5",
+          "receipt": {
+            "receiptId": "69f79f0d-04ec-45f0-946a-df0d9289d981",
+            "messageId": "21f4c9aa-bfd5-4036-a65d-d4db65522e6c",
+            "sourceMessageId": "28db2b78-11c9-4fb3-ac3c-b1925e4ab9c5",
+            "generationRunId": "69f79f0d-04ec-45f0-946a-df0d9289d981",
+            "subagentId": "17536423-df11-4f6c-8f6b-d5a117f72f1b",
+            "conversationId": "17536423-df11-4f6c-8f6b-d5a117f72f1b",
+            "deliveryStatus": "received",
+            "executionStatus": "processing",
+            "conversationMessage": {
+              "sourceConversationId": "423683ec-0c61-4e64-9506-93c525784914",
+              "sourceConversationTitle": "Fixture team parent",
+              "targetConversationId": "17536423-df11-4f6c-8f6b-d5a117f72f1b",
+              "targetConversationTitle": "Fixture team leader",
+              "message": "## Objective\nPAIR_A_OBJECTIVE\n\n## Suggested Tasks\n1. PAIR_A_TASK"
+            },
+            "text": ""
+          }
+        }
+      ]
+    },
+    "otherTeam": {
+      "ids": [
+        "6701d939-e050-4278-8b48-d9983d313111",
+        "88789021-3e7a-4588-8e86-d787b6328c82",
+        "35663aa9-7d5b-416d-adcc-1ca412973773"
+      ],
+      "users": [
+        {
+          "id": "3568135e-a44a-4b8e-9871-a3461e5ddea8",
+          "generationRunId": "7d1d2b76-7c5f-4ada-82cf-7fe98b9812ca"
+        },
+        {
+          "id": "50bab7f5-f408-49a4-9e9a-dcfeb5738c97",
+          "generationRunId": "df716eca-6d3c-4830-a775-ac2fa6382c59"
+        },
+        {
+          "id": "ed01d5f6-eacd-47ab-950b-e5a035b03a20",
+          "generationRunId": "f1f16f2e-19f2-41cf-a0a6-cea0a0f562bd"
+        }
+      ],
+      "receipts": [
+        {
+          "id": "77429bb4-9c05-4a34-81f9-30556c5eaec8",
+          "receipt": {
+            "receiptId": "df716eca-6d3c-4830-a775-ac2fa6382c59",
+            "messageId": "50bab7f5-f408-49a4-9e9a-dcfeb5738c97",
+            "sourceMessageId": "77429bb4-9c05-4a34-81f9-30556c5eaec8",
+            "generationRunId": "df716eca-6d3c-4830-a775-ac2fa6382c59",
+            "subagentId": "88789021-3e7a-4588-8e86-d787b6328c82",
+            "conversationId": "88789021-3e7a-4588-8e86-d787b6328c82",
+            "deliveryStatus": "received",
+            "executionStatus": "processing",
+            "conversationMessage": {
+              "sourceConversationId": "6701d939-e050-4278-8b48-d9983d313111",
+              "sourceConversationTitle": "Fixture team parent",
+              "targetConversationId": "88789021-3e7a-4588-8e86-d787b6328c82",
+              "targetConversationTitle": "Fixture team leader",
+              "message": "## Objective\nPAIR_B_OBJECTIVE\n\n## Suggested Tasks\n1. PAIR_B_TASK"
+            },
+            "text": ""
+          }
+        },
+        {
+          "id": "c3e4443e-2d10-4b8a-95a7-bc8f7a818b0c",
+          "receipt": {
+            "receiptId": "f1f16f2e-19f2-41cf-a0a6-cea0a0f562bd",
+            "messageId": "ed01d5f6-eacd-47ab-950b-e5a035b03a20",
+            "sourceMessageId": "c3e4443e-2d10-4b8a-95a7-bc8f7a818b0c",
+            "generationRunId": "f1f16f2e-19f2-41cf-a0a6-cea0a0f562bd",
+            "subagentId": "35663aa9-7d5b-416d-adcc-1ca412973773",
+            "conversationId": "35663aa9-7d5b-416d-adcc-1ca412973773",
+            "deliveryStatus": "received",
+            "executionStatus": "processing",
+            "conversationMessage": {
+              "sourceConversationId": "88789021-3e7a-4588-8e86-d787b6328c82",
+              "sourceConversationTitle": "Fixture team leader",
+              "targetConversationId": "35663aa9-7d5b-416d-adcc-1ca412973773",
+              "targetConversationTitle": "Fixture team worker",
+              "message": "PAIR_B_TASK"
+            },
+            "text": ""
+          }
+        }
+      ]
+    }
+  },
+  "prefixDiagnostics": {
+    "expectedWorkerId": "63c6341a-d2a5-4c31-9b62-b5b4b9621928",
+    "expectedPrefix": "PAIR_CONFIRMED_PAIR_A_TASK",
+    "root": {
+      "runs": [
+        {
+          "id": "d3136882-b738-4881-b61e-b25da51497e1",
+          "status": "running",
+          "errorCode": null,
+          "canResend": 0
+        }
+      ],
+      "messages": [
+        {
+          "id": "88973a47-2477-4c78-aecc-a4d7efad0686",
+          "role": "user",
+          "generationRunId": "d3136882-b738-4881-b61e-b25da51497e1",
+          "lifecycleStatus": "completed",
+          "bytes": 13,
+          "sha256": "b89b730d4c99b7a1fb8d5678a779c4de9048c9d850e5c6216c6d1989589bdf71"
+        },
+        {
+          "id": "28db2b78-11c9-4fb3-ac3c-b1925e4ab9c5",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "batches": [
+        {
+          "id": "42b8670e-c43b-464d-91a9-b0d042650358",
+          "modelCallId": "a0971962-0677-4831-856a-cda081fcbcff",
+          "partIndexStart": 0,
+          "partIndexEnd": 5,
+          "digest": "c2fb61b4f377380965b1b71a9fff87df67bcc923698e1cd2e9f549e7494e45f0",
+          "actualDigest": "c2fb61b4f377380965b1b71a9fff87df67bcc923698e1cd2e9f549e7494e45f0"
+        }
+      ],
+      "tools": [
+        {
+          "type": "tool-call",
+          "partIndex": 5,
+          "id": "fixture-team-call",
+          "name": "execute_tool",
+          "inputSha256": "c177970f9dea9e3ba65ebbf3671dd04b8e044e5b6d6f427d25b876c3e36e1be7",
+          "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "toolCounts": {
+        "snapshots": 1,
+        "acks": 0
+      },
+      "parts": [
+        {
+          "partIndex": 0,
+          "type": "stream-event",
+          "eventType": "start",
+          "journalSource": {
+            "streamKey": "a0971962-0677-4831-856a-cda081fcbcff",
+            "sourceStart": 0,
+            "sourceEnd": 1
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 1,
+          "type": "stream-event",
+          "eventType": "start-step",
+          "journalSource": {
+            "streamKey": "a0971962-0677-4831-856a-cda081fcbcff",
+            "sourceStart": 1,
+            "sourceEnd": 2
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 2,
+          "type": "stream-event",
+          "eventType": "tool-input-start",
+          "journalSource": {
+            "streamKey": "a0971962-0677-4831-856a-cda081fcbcff",
+            "sourceStart": 2,
+            "sourceEnd": 3
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 3,
+          "type": "stream-event",
+          "eventType": "tool-input-delta",
+          "journalSource": {
+            "streamKey": "a0971962-0677-4831-856a-cda081fcbcff",
+            "sourceStart": 3,
+            "sourceEnd": 4
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 4,
+          "type": "stream-event",
+          "eventType": "tool-input-end",
+          "journalSource": {
+            "streamKey": "a0971962-0677-4831-856a-cda081fcbcff",
+            "sourceStart": 4,
+            "sourceEnd": 5
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 5,
+          "type": "tool-call",
+          "journalSource": {
+            "streamKey": "a0971962-0677-4831-856a-cda081fcbcff",
+            "sourceStart": 5,
+            "sourceEnd": 6
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    "leader": {
+      "runs": [],
+      "messages": [
+        {
+          "id": "21f4c9aa-bfd5-4036-a65d-d4db65522e6c",
+          "role": "user",
+          "generationRunId": "69f79f0d-04ec-45f0-946a-df0d9289d981",
+          "lifecycleStatus": "completed",
+          "bytes": 64,
+          "sha256": "fc3bb586851753aa7f828e4b3d1ff922c53e8765ca33099ecb8ee2b4dcc37a13"
+        },
+        {
+          "id": "9f689d60-a1bb-4185-b427-4308c69431e6",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "batches": [],
+      "tools": [],
+      "toolCounts": {
+        "snapshots": 0,
+        "acks": 0
+      },
+      "parts": []
+    },
+    "worker": {
+      "runs": [],
+      "messages": [
+        {
+          "id": "116e05d0-1324-4038-90b8-422664351807",
+          "role": "user",
+          "generationRunId": "8645faab-fc7d-4edf-8a15-bb1548979c7c",
+          "lifecycleStatus": "completed",
+          "bytes": 11,
+          "sha256": "19fbd7dfa15bc867458ea13e118507788a80327b764d0fd7b8e8d3591ad5fefa"
+        }
+      ],
+      "batches": [],
+      "tools": [],
+      "toolCounts": {
+        "snapshots": 0,
+        "acks": 0
+      },
+      "parts": []
+    },
+    "workerRootEvents": []
+  },
+  "failure": "PAIR_WORKER_PREFIX_NOT_COMMITTED"
+}

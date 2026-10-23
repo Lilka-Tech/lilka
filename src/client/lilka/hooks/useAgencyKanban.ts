@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useResidentPayloadLease } from './useResidentPayloadLease';
+import { retainPresentationQuery } from './presentation-query-residency';
+import { boundTaskCacheRow, boundTaskCacheRows } from '@/client/lilka/features/task-workflow/hooks/task-cache-presentation';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import {
   AGENCY_KANBAN_TASK_LIMIT,
@@ -48,15 +51,20 @@ export interface UseAgencyKanbanReturn {
 }
 
 export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOptions = {}): UseAgencyKanbanReturn {
+  const cacheAdmitted = useResidentPayloadLease(`agency:${agencyId}`, 2 * 1024 * 1024, true);
   const utils = trpc.useUtils();
   const { getAccessToken } = useAuth();
   const [cloudActionPending, setCloudActionPending] = useState(false);
 
   // --- Queries ---
-  const tasksQuery = trpc.taskRouter.queryTasksByAgency.useQuery(
+  const tasksQuery = trpc.taskRouter.queryTasksByAgencyMetadata.useQuery(
     { agencyId, limit: AGENCY_KANBAN_TASK_LIMIT },
-    { staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: false },
+    { enabled: cacheAdmitted, gcTime: 0, staleTime: AGENCY_KANBAN_STALE_TIME_MS, refetchInterval: false },
   );
+  useEffect(() => {
+    if (!cacheAdmitted) return;
+    return retainPresentationQuery(`agency-metadata:${agencyId}`, () => { void utils.taskRouter.queryTasksByAgencyMetadata.reset({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }); });
+  }, [agencyId, cacheAdmitted, utils]);
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
@@ -66,24 +74,24 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const retryMutation = trpc.taskRouter.retryTask.useMutation({
     onSuccess: (task) => {
       if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
-      void utils.taskRouter.queryTasksByAgency.invalidate({ agencyId });
+      void utils.taskRouter.queryTasksByAgencyMetadata.invalidate({ agencyId });
     },
   });
   const cancelMutation = trpc.taskRouter.cancelTask.useMutation({
     onSuccess: (task) => {
       if (task) upsertTaskCache(utils, agencyId, task as unknown as TaskLike);
-      void utils.taskRouter.queryTasksByAgency.invalidate({ agencyId });
+      void utils.taskRouter.queryTasksByAgencyMetadata.invalidate({ agencyId });
     },
   });
   const deleteMutation = trpc.taskRouter.deleteTask.useMutation({
     onSuccess: (task) => {
       if (task) {
-        utils.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
+        utils.taskRouter.queryTasksByAgencyMetadata.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
           const current = (old ?? []) as TaskLike[];
           return current.filter((currentTask) => currentTask.id !== task.id) as never;
         });
       }
-      void utils.taskRouter.queryTasksByAgency.invalidate({ agencyId });
+      void utils.taskRouter.queryTasksByAgencyMetadata.invalidate({ agencyId });
     },
   });
 
@@ -92,7 +100,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
     return all;
   }, [tasksQuery.data]);
 
-  const liveSyncEnabled = options.subscribeToVisibleTasks ?? false;
+  const liveSyncEnabled = cacheAdmitted && (options.subscribeToVisibleTasks ?? false);
   useAgencyTaskLiveSync(agencyId, liveSyncEnabled);
   useAgencyCloudTaskLiveSync(agencyId, liveSyncEnabled);
 
@@ -123,15 +131,16 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
 
   const isLoading = tasksQuery.isLoading || stepsQuery.isLoading || agentsQuery.isLoading || agencyQuery.isLoading;
 
-  const applyCloudTaskUpdate = (cloudTask: TaskLike) => {
+  const applyCloudTaskUpdate = (rawTask: TaskLike) => {
+    const cloudTask = boundTaskCacheRow(rawTask);
     upsertTaskCache(utils, agencyId, cloudTask);
-    utils.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
+    utils.taskRouter.queryTasksByAgencyMetadata.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
       const current = (old ?? []) as TaskLike[];
       const index = current.findIndex((task) => task.id === cloudTask.id);
-      if (index === -1) return [cloudTask, ...current].slice(0, AGENCY_KANBAN_TASK_LIMIT) as never;
+      if (index === -1) return boundTaskCacheRows([cloudTask, ...current]) as never;
       const next = [...current];
       next[index] = { ...next[index], ...cloudTask, executionVenue: 'cloud' };
-      return next as never;
+      return boundTaskCacheRows(next) as never;
     });
   };
 

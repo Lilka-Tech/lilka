@@ -1,19 +1,16 @@
+import { decodeCompressionHookPayload, encodeCompressionPayload } from '@/server/shared/specialized-agents/context-compression.contract';
+
 export type CompressionHookSelection = {
   systemPrompt?: string;
   taskPrompt?: string;
 };
 
 export function encodeCompressionHookResult(summary: string): string {
-  return JSON.stringify({ kind: 'compression-result', summary });
+  return encodeCompressionPayload(summary);
 }
 
 export function decodeCompressionHookResult(value: string): string | null {
-  try {
-    const parsed = JSON.parse(value) as Record<string, unknown>;
-    return parsed.kind === 'compression-result' && typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim() : null;
-  } catch {
-    return null;
-  }
+  return decodeCompressionHookPayload(value)?.summary ?? null;
 }
 
 export function encodeCompressionHookSelection(config: Record<string, unknown>): string {

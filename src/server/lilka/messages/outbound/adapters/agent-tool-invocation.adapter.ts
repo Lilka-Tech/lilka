@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -53,10 +54,28 @@ export class AgentToolInvocationAdapter {
       context?: string;
       subagentId?: string;
       message?: string;
+      operationId?: string;
+      retryFailed?: boolean;
+      receiptId?: string;
     };
     const depth = (params.executionContext?.currentDepth ?? 0) + 1;
     if (isSubagentMessageToolName(params.toolName)) {
-      return await this.messagePersistedSubagent(params, args.subagentId, args.message);
+      if (params.toolName === 'inspect_subagent_delivery') {
+        const caller = params.executionContext?.conversationId;
+        if (!this.subagentMessageDispatcher || !caller || !args.subagentId || !args.receiptId)
+          return { text: 'Error: inspection requires caller conversation, subagentId and receiptId.' };
+        try {
+          return await this.subagentMessageDispatcher.inspectDelivery({
+            callerConversationId: caller as UUID,
+            subagentId: args.subagentId as UUID,
+            receiptId: args.receiptId,
+            accountUserId: params.executionContext?.userProfileId as UUID | undefined,
+          });
+        } catch (error) {
+          return { text: `Error: ${error instanceof Error ? error.message : String(error)}` };
+        }
+      }
+      return await this.messagePersistedSubagent(params, args.subagentId, args.message, args.operationId, args.retryFailed);
     }
     if (params.toolName === 'ask_parent') {
       return await this.askParent(params, args.question, args.context);
@@ -119,6 +138,8 @@ export class AgentToolInvocationAdapter {
     params: AgentToolInvocationInput,
     subagentId: string | undefined,
     message: string | undefined,
+    operationId?: string,
+    retryFailed?: boolean,
   ): Promise<SubagentGenerationResult> {
     if (!this.subagentMessageDispatcher) {
       return {
@@ -146,10 +167,19 @@ export class AgentToolInvocationAdapter {
         callerConversationId: callerConversationId as UUID,
         subagentId: targetId as UUID,
         message: body,
+        operationId:
+          operationId ??
+          (params.executionContext?.generationRunId
+            ? `${params.executionContext.generationRunId}:message:${targetId}:${createHash('sha256').update(body).digest('hex')}`
+            : undefined),
+        retryFailed: retryFailed === true,
+        executionContext: params.executionContext
+          ? { ...params.executionContext, currentDepth: (params.executionContext.currentDepth ?? 0) + 1, parentAgentId: params.agent.id }
+          : undefined,
         abortSignal: params.abortSignal,
         accountUserId: params.executionContext?.userProfileId as UUID | undefined,
       });
-      return { text: result.text };
+      return result;
     } catch (error) {
       return {
         text: `Error: ${error instanceof Error ? error.message : String(error)}`,

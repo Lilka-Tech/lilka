@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "legacy-20261021-additive-index-projection",
+  "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+  "sourceManifestSha256": "13e9e14c1d6bce4c54924eb85313a33d0a977eee5c5624a47d62576037eb88c0",
+  "provenance": "Sealed original source bytes; no personal database; copied entity source hashes verified against original manifest.",
+  "scope": "Minimal migration projection only; not full schema compatibility. Packaged lane starts with a fresh private app DB and explicitly removes only these additive indexes after stop.",
+  "sources": [
+    {
+      "path": "src/server/lilka/skills/domain/entities/skill-file.entity.ts",
+      "sha256": "d00c716e6f0a3edd7d3c5120494ae0d2280d6da506b2ce36d6c77dfca63c7aee",
+      "snapshotFile": "source/skill-file.entity.ts.source"
+    },
+    {
+      "path": "src/server/lilka/messages/domain/entities/message.entity.ts",
+      "sha256": "ac1c4147b0d5925fd07f89c2531cdb8f76c82796f16f1983940133b8f4bffbf2",
+      "snapshotFile": "source/message.entity.ts.source"
+    },
+    {
+      "path": "src/server/lilka/execution-traces/domain/entities/response-part-batch.entity.ts",
+      "sha256": "0f1cd526704e5f792dcec9e0ee577b85a18d000c17fdc680c32e0e4747decef1",
+      "snapshotFile": "source/response-part-batch.entity.ts.source"
+    }
+  ],
+  "variants": [
+    {
+      "id": "original-index-layout",
+      "path": "original-index-layout.sql",
+      "sha256": "d89540651e98f3a3563a79c0d23dc6a6e7f72f338d01180a9a9dc1baf4859da8",
+      "expected": "migration-idempotent-data-preserved"
+    },
+    {
+      "id": "partial-index-upgrade",
+      "path": "partial-index-upgrade.sql",
+      "sha256": "129ebb5b271b852dbf87d6d4e78ecc5f74a089ec5dae385e7b7d10f745705f6b",
+      "expected": "migration-idempotent-data-preserved"
+    },
+    {
+      "id": "already-indexed",
+      "path": "already-indexed.sql",
+      "sha256": "486201b6caa1727cb25a47cce7bb71a4798ae8090461b543f37fe751b91ba604",
+      "expected": "migration-idempotent-data-preserved"
+    },
+    {
+      "id": "incompatible-missing-context-column",
+      "path": "incompatible-missing-context-column.sql",
+      "sha256": "69f22290617a389ae6a39efab1951d10884c601924f0561feebed32f98857881",
+      "expected": "migration-fails-explicitly"
+    }
+  ]
+}

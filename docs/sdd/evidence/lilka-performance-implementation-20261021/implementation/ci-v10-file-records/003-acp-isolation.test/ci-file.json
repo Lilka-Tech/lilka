@@ -1,0 +1,17 @@
+{
+  "group": "harness-contracts",
+  "file": "test/harness/desktop/tests/contracts/acp-isolation.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 1,
+  "failed": 0,
+  "durationMs": 849,
+  "sourceSha256": "13be936ae3decf80eae88e94143b87ca1a163531b6d6388072088a06376c4e36",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "These tests create their own H01 supervisor/policy or inspect host process ownership; nesting Seatbelt prevents proving the outer boundary.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-Iqc4nm/artifacts"
+}

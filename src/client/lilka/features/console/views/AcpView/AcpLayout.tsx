@@ -20,7 +20,6 @@ import { trpc } from '@/client/lilka/service';
 import { type AcpCatalogAgent } from './AcpCatalogGrid';
 import { AcpConnectionChip, providerConnectStatus } from './AcpConnectionChip';
 import { AcpEditorPanel, type AcpProvider, type PanelMode } from './AcpEditorPanel';
-import { AcpRegistryBindingsManager } from './AcpRegistryBindingsManager';
 
 function commandPreview(provider: AcpProvider): string {
   return [provider.command, ...(provider.args ?? [])].filter(Boolean).join(' ') || uiText('console.command.not.configured.d173b8');
@@ -302,9 +301,6 @@ export function AcpLayout() {
             }
           />
         )}
-        <div style={{ marginTop: 20, borderTop: '1px solid var(--lk-border)', paddingTop: 16 }}>
-          <AcpRegistryBindingsManager search={search} />
-        </div>
       </ContentShell>
     </WorkspaceShell>
   );

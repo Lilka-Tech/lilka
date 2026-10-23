@@ -410,7 +410,7 @@ export class CoreSkillsSeed {
   }
 
   private async upsertCoreSkill(definition: CoreSkillDefinition): Promise<void> {
-    const existing = await this.querySkillByNameUseCase.execute(definition.name, null);
+    const existing = await this.querySkillByNameUseCase.execute(definition.name, undefined, true);
     if (!existing) {
       this.logger.info(`Seeding skill: ${definition.name}`);
       const [, error] = await this.createSkillUseCase.execute({

@@ -1,0 +1,51 @@
+{
+  "runId": "ea0ac764-174a-453f-a501-5bc3ea0673e6",
+  "ledger": [
+    {
+      "pid": 94961,
+      "ppid": 93359,
+      "pgid": 94961,
+      "startTime": "Thu Oct 22 22:36:29 2026",
+      "rssKiB": 32,
+      "role": "ci-host-contract-file"
+    },
+    {
+      "pid": 94963,
+      "ppid": 94961,
+      "pgid": 94961,
+      "startTime": "Thu Oct 22 22:36:29 2026",
+      "rssKiB": 16976,
+      "role": "descendant"
+    },
+    {
+      "pid": 94965,
+      "ppid": 94963,
+      "pgid": 94961,
+      "startTime": "Thu Oct 22 22:36:29 2026",
+      "rssKiB": 36816,
+      "role": "descendant"
+    },
+    {
+      "pid": 94968,
+      "ppid": 94961,
+      "pgid": 94961,
+      "startTime": "Thu Oct 22 22:36:29 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-23T01:36:29.669Z",
+      "startedAtMonotonicMs": 35897.175166,
+      "pendingLaunches": 0,
+      "elapsedMs": 299.6212919999962,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

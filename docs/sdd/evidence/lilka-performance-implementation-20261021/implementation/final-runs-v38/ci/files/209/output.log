@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/integration/client/lilka/electron/work-browser-bridge-http.integration.test.ts:
+{"scope":"work-browser.bridge","projectId":"http-int","command":"list_tabs","ms":0}
+{"scope":"work-browser.bridge","projectId":"p-direct","command":"open_tab","ms":0}
+{"scope":"work-browser.bridge","projectId":"p-http","command":"open_tab","ms":0}
+(pass) work-browser bridge HTTP (integration) > accepts authenticated POST /work-browser and returns JSON results [6.64ms]
+(pass) work-browser bridge HTTP (integration) > rejects missing or invalid tokens [1.18ms]
+(pass) work-browser bridge HTTP (integration) > matches direct executeWorkBrowserCommand semantics over HTTP [0.97ms]
+
+ 3 pass
+ 0 fail
+ 8 expect() calls
+Ran 3 tests across 1 file. [30.00ms]

@@ -1,3 +1,4 @@
+import { listenOwnedLoopback } from '../../../shared/helpers/owned-loopback-endpoints';
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { CursorOverlay, OverlayPoint, OverlayState } from './cursor-overlay';
@@ -72,7 +73,7 @@ export type StartedBridge = {
  * Start the loopback bridge. Resolves with the bound host/port/token so the
  * caller can hand them to the server process via env vars.
  */
-export function startCursorOverlayBridge(overlay: OverlayLike, host = '127.0.0.1'): Promise<StartedBridge> {
+export async function startCursorOverlayBridge(overlay: OverlayLike, host = '127.0.0.1'): Promise<StartedBridge> {
   const token = randomBytes(24).toString('hex');
 
   const server: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
@@ -101,18 +102,8 @@ export function startCursorOverlayBridge(overlay: OverlayLike, host = '127.0.0.1
     });
   });
 
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    // Port 0 => OS assigns an ephemeral port.
-    server.listen(0, host, () => {
-      const address = server.address();
-      const port = typeof address === 'object' && address ? address.port : 0;
-      resolve({
-        host,
-        port,
-        token,
-        close: () => server.close(),
-      });
-    });
-  });
+  await listenOwnedLoopback(server, 'cursor-overlay', host);
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+  return { host, port, token, close: () => server.close() };
 }

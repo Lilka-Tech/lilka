@@ -1,0 +1,11 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/inline-child-restart.test.ts:
+(pass) restart fixture has exactly three HTTP requests and never releases a forbidden child tail [0.15ms]
+(pass) restart oracle rejects owner changes, duplicated assistants, provisional content and redispatch [1.23ms]
+(pass) every actor has its own trace and logical call, correlated to project and accepted user generation [0.20ms]
+
+ 3 pass
+ 0 fail
+ 26 expect() calls
+Ran 3 tests across 1 file. [34.00ms]

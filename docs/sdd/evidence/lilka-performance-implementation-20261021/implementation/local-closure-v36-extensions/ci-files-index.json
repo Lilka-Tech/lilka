@@ -1,0 +1,1416 @@
+[
+  {
+    "index": 1,
+    "file": "test/harness/desktop/contracts/isolation.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/001"
+  },
+  {
+    "index": 2,
+    "file": "test/harness/desktop/contracts/supervisor-close.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/002"
+  },
+  {
+    "index": 3,
+    "file": "test/harness/desktop/tests/contracts/acp-isolation.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/003"
+  },
+  {
+    "index": 4,
+    "file": "test/harness/desktop/tests/contracts/acp-process-ownership.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/004"
+  },
+  {
+    "index": 5,
+    "file": "test/harness/desktop/tests/contracts/immutable-reference.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/005"
+  },
+  {
+    "index": 6,
+    "file": "test/harness/desktop/tests/contracts/macro-readiness.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/006"
+  },
+  {
+    "index": 7,
+    "file": "test/harness/desktop/tests/contracts/native-resource-sampler.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/007"
+  },
+  {
+    "index": 8,
+    "file": "test/harness/desktop/tests/contracts/packaged-restart.test.ts",
+    "passed": 41,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/008"
+  },
+  {
+    "index": 9,
+    "file": "test/harness/desktop/tests/contracts/packaged-runner.test.ts",
+    "passed": 10,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/009"
+  },
+  {
+    "index": 10,
+    "file": "test/harness/desktop/tests/contracts/runner-cleanup.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/010"
+  },
+  {
+    "index": 11,
+    "file": "test/harness/desktop/tests/contracts/cancellation.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/011"
+  },
+  {
+    "index": 12,
+    "file": "test/harness/desktop/tests/contracts/linux-isolation-adapter.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/012"
+  },
+  {
+    "index": 13,
+    "file": "test/harness/desktop/runner/repeated-resource-comparison.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/013"
+  },
+  {
+    "index": 14,
+    "file": "test/harness/desktop/contracts/font-assets.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/014"
+  },
+  {
+    "index": 15,
+    "file": "test/harness/desktop/scenarios/ci-manifest.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/015"
+  },
+  {
+    "index": 16,
+    "file": "test/unit/server/lilka/bootstrap/lilka-bootstrap.orchestrator.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/016"
+  },
+  {
+    "index": 17,
+    "file": "test/unit/server/lilka/modules/skills/domain/services/skill-file-sync.service.test.ts",
+    "passed": 8,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/017"
+  },
+  {
+    "index": 18,
+    "file": "test/unit/server/lilka/modules/skills/outbound/adapters/skill.registry.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/018"
+  },
+  {
+    "index": 19,
+    "file": "test/unit/server/lilka/modules/skills/outbound/adapters/skill-filesystem.adapter.test.ts",
+    "passed": 12,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/019"
+  },
+  {
+    "index": 20,
+    "file": "test/harness/desktop/fixtures/acp/fixture.test.ts",
+    "passed": 21,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/020"
+  },
+  {
+    "index": 21,
+    "file": "test/harness/desktop/fixtures/browser-pages/browser-pages.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/021"
+  },
+  {
+    "index": 22,
+    "file": "test/harness/desktop/fixtures/datasets/datasets.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/022"
+  },
+  {
+    "index": 23,
+    "file": "test/harness/desktop/fixtures/datasets/stream-payloads.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/023"
+  },
+  {
+    "index": 24,
+    "file": "test/harness/desktop/fixtures/model-http/model-http.test.ts",
+    "passed": 8,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/024"
+  },
+  {
+    "index": 25,
+    "file": "test/harness/desktop/scenarios/idle-resources.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/025"
+  },
+  {
+    "index": 26,
+    "file": "test/harness/desktop/scenarios/queued-cancellation.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/026"
+  },
+  {
+    "index": 27,
+    "file": "test/harness/desktop/scenarios/soak.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/027"
+  },
+  {
+    "index": 28,
+    "file": "test/harness/desktop/scenarios/team-fanout.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/028"
+  },
+  {
+    "index": 29,
+    "file": "test/harness/desktop/scenarios/team-quality-smoke.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/029"
+  },
+  {
+    "index": 30,
+    "file": "test/harness/desktop/scenarios/workflow-router-quality.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/030"
+  },
+  {
+    "index": 31,
+    "file": "test/harness/desktop/scenarios/guest-download-context.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/031"
+  },
+  {
+    "index": 32,
+    "file": "test/harness/desktop/tests/contracts/quality-smoke-cli-modes.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/032"
+  },
+  {
+    "index": 33,
+    "file": "test/harness/desktop/scenarios/crash-matrix.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/033"
+  },
+  {
+    "index": 34,
+    "file": "test/harness/desktop/fixtures/crash-effect/crash-effect.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/034"
+  },
+  {
+    "index": 35,
+    "file": "test/harness/desktop/scenarios/bounded-replay.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/035"
+  },
+  {
+    "index": 36,
+    "file": "test/harness/desktop/scenarios/soak-acp.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/036"
+  },
+  {
+    "index": 37,
+    "file": "test/harness/desktop/scenarios/soak-team.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/037"
+  },
+  {
+    "index": 38,
+    "file": "test/harness/desktop/scenarios/resource-diagnostics.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/038"
+  },
+  {
+    "index": 39,
+    "file": "test/harness/desktop/scenarios/storage-quota.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/039"
+  },
+  {
+    "index": 40,
+    "file": "test/harness/desktop/fixtures/crash-effect/acp-effect.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/040"
+  },
+  {
+    "index": 41,
+    "file": "test/harness/desktop/scenarios/dialogue-interruptions.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/041"
+  },
+  {
+    "index": 42,
+    "file": "test/harness/desktop/scenarios/backend/appearance-background-activation-sql.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/042"
+  },
+  {
+    "index": 43,
+    "file": "test/harness/desktop/scenarios/backend/checkpoint-presentation-sql.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/043"
+  },
+  {
+    "index": 44,
+    "file": "test/harness/desktop/scenarios/backend/conversation-linked-task.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/044"
+  },
+  {
+    "index": 45,
+    "file": "test/harness/desktop/scenarios/backend/data-regressions.test.ts",
+    "passed": 12,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/045"
+  },
+  {
+    "index": 46,
+    "file": "test/harness/desktop/scenarios/backend/export-spool.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/046"
+  },
+  {
+    "index": 47,
+    "file": "test/harness/desktop/scenarios/backend/history-selected-capture.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/047"
+  },
+  {
+    "index": 48,
+    "file": "test/harness/desktop/scenarios/backend/history-sql.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/048"
+  },
+  {
+    "index": 49,
+    "file": "test/harness/desktop/scenarios/backend/original-upgrade-oracle.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/049"
+  },
+  {
+    "index": 50,
+    "file": "test/harness/desktop/scenarios/backend/prepare-context-sqlite.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/050"
+  },
+  {
+    "index": 51,
+    "file": "test/harness/desktop/scenarios/backend/schema-legacy-matrix.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/051"
+  },
+  {
+    "index": 52,
+    "file": "test/harness/desktop/scenarios/backend/skill-incremental-catalog.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/052"
+  },
+  {
+    "index": 53,
+    "file": "test/harness/desktop/scenarios/backend/task-metadata-sql.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/053"
+  },
+  {
+    "index": 54,
+    "file": "test/integration/server/lilka/skill-catalog-pagination.integration.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/054"
+  },
+  {
+    "index": 55,
+    "file": "test/unit/server/lilka/modules/messages/domain/use-cases/prepare-conversation-context.use-case.test.ts",
+    "passed": 15,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/055"
+  },
+  {
+    "index": 56,
+    "file": "test/harness/desktop/scenarios/backend/conversation-metadata-hotpaths.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/056"
+  },
+  {
+    "index": 57,
+    "file": "test/harness/desktop/scenarios/backend/closed-run-metadata-sql.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/057"
+  },
+  {
+    "index": 58,
+    "file": "test/harness/desktop/scenarios/backend/closed-execution-details-sql.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/058"
+  },
+  {
+    "index": 59,
+    "file": "test/harness/desktop/scenarios/backend/diagnostic-storage-budget.test.ts",
+    "passed": 11,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/059"
+  },
+  {
+    "index": 60,
+    "file": "test/harness/desktop/scenarios/backend/windows-job-process.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/060"
+  },
+  {
+    "index": 61,
+    "file": "test/unit/server/lilka/modules/messages/outbound/adapters/acp-cooperative-cancel.test.ts",
+    "passed": 12,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/061"
+  },
+  {
+    "index": 62,
+    "file": "test/harness/desktop/scenarios/backend/acp-bounded-reader.test.ts",
+    "passed": 8,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/062"
+  },
+  {
+    "index": 63,
+    "file": "test/unit/server/lilka/modules/messages/outbound/adapters/acp-stream.adapter.test.ts",
+    "passed": 67,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/063"
+  },
+  {
+    "index": 64,
+    "file": "test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/064"
+  },
+  {
+    "index": 65,
+    "file": "test/harness/desktop/scenarios/backend/message-journal-reference.test.ts",
+    "passed": 24,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/065"
+  },
+  {
+    "index": 66,
+    "file": "test/harness/desktop/scenarios/backend/canonical-transcript-migration.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/066"
+  },
+  {
+    "index": 67,
+    "file": "test/harness/desktop/scenarios/backend/journal-transcript-source.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/067"
+  },
+  {
+    "index": 68,
+    "file": "test/harness/desktop/scenarios/backend/orphan-journal-reference.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/068"
+  },
+  {
+    "index": 69,
+    "file": "test/harness/desktop/scenarios/backend/raw-orphan-pressure.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/069"
+  },
+  {
+    "index": 70,
+    "file": "test/harness/desktop/scenarios/startup-filesystem-variants.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/070"
+  },
+  {
+    "index": 71,
+    "file": "test/harness/desktop/scenarios/backend/memory-outbox-crash.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/071"
+  },
+  {
+    "index": 72,
+    "file": "test/harness/desktop/scenarios/backend/skill-startup-observability.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/072"
+  },
+  {
+    "index": 73,
+    "file": "test/harness/desktop/scenarios/memory-lifecycle.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/073"
+  },
+  {
+    "index": 74,
+    "file": "test/harness/desktop/scenarios/backend/startup-populated-cold.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/074"
+  },
+  {
+    "index": 75,
+    "file": "test/harness/desktop/scenarios/replay-ui-boundaries.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/075"
+  },
+  {
+    "index": 76,
+    "file": "test/harness/desktop/scenarios/agents/execution-admission.test.ts",
+    "passed": 12,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/076"
+  },
+  {
+    "index": 77,
+    "file": "test/harness/desktop/scenarios/agents/router-admission-repro.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/077"
+  },
+  {
+    "index": 78,
+    "file": "test/harness/desktop/scenarios/agents/router-scope-isolation.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/078"
+  },
+  {
+    "index": 79,
+    "file": "test/harness/desktop/scenarios/agents/team-budget-state.test.ts",
+    "passed": 13,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/079"
+  },
+  {
+    "index": 80,
+    "file": "test/integration/server/lilka/messages/acp-team-coordinator.integration.test.ts",
+    "passed": 17,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/080"
+  },
+  {
+    "index": 81,
+    "file": "test/integration/server/lilka/router-model-factory.integration.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/081"
+  },
+  {
+    "index": 82,
+    "file": "test/harness/desktop/scenarios/dialogue-team-quality-smoke.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/082"
+  },
+  {
+    "index": 83,
+    "file": "test/unit/server/lilka/modules/messages/domain/services/closed-execution-budget.test.ts",
+    "passed": 8,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/083"
+  },
+  {
+    "index": 84,
+    "file": "test/harness/desktop/scenarios/agents/conversation-live-window.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/084"
+  },
+  {
+    "index": 85,
+    "file": "test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/085"
+  },
+  {
+    "index": 86,
+    "file": "test/harness/desktop/scenarios/agents/dialogue-discovery-repro.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/086"
+  },
+  {
+    "index": 87,
+    "file": "test/harness/desktop/scenarios/agents/team-cancel-reopen-sdk.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/087"
+  },
+  {
+    "index": 88,
+    "file": "test/harness/desktop/scenarios/agents/dialogue-boot-recovery.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/088"
+  },
+  {
+    "index": 89,
+    "file": "test/harness/desktop/scenarios/agents/dialogue-global-budget.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/089"
+  },
+  {
+    "index": 90,
+    "file": "test/harness/desktop/scenarios/agents/local-resource-errors.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/090"
+  },
+  {
+    "index": 91,
+    "file": "test/harness/desktop/scenarios/agents/subagent-receipt-recovery.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/091"
+  },
+  {
+    "index": 92,
+    "file": "test/harness/desktop/scenarios/agents/admission-journal-boot.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/092"
+  },
+  {
+    "index": 93,
+    "file": "test/harness/desktop/scenarios/agents/receipts-pending-cas.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/093"
+  },
+  {
+    "index": 94,
+    "file": "test/harness/desktop/scenarios/backend/bounded-json-byte-length.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/094"
+  },
+  {
+    "index": 95,
+    "file": "test/unit/server/lilka/modules/execution-traces/domain/services/context-checkpoint.service.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/095"
+  },
+  {
+    "index": 96,
+    "file": "test/unit/server/lilka/modules/execution-traces/domain/services/execution-journal.service.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/096"
+  },
+  {
+    "index": 97,
+    "file": "test/unit/server/lilka/modules/execution-traces/domain/services/execution-trace.service.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/097"
+  },
+  {
+    "index": 98,
+    "file": "test/unit/server/lilka/modules/execution-traces/domain/services/journal-durable-replay.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/098"
+  },
+  {
+    "index": 99,
+    "file": "test/unit/server/lilka/modules/execution-traces/domain/services/journal-part-buffer.test.ts",
+    "passed": 8,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/099"
+  },
+  {
+    "index": 100,
+    "file": "test/unit/server/lilka/modules/execution-traces/domain/services/trace-redaction.service.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/100"
+  },
+  {
+    "index": 101,
+    "file": "test/unit/server/lilka/modules/messages/domain/services/bounded-event-channel.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/101"
+  },
+  {
+    "index": 102,
+    "file": "test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts",
+    "passed": 16,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/102"
+  },
+  {
+    "index": 103,
+    "file": "test/unit/server/lilka/modules/messages/domain/services/message-stream.service.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/103"
+  },
+  {
+    "index": 104,
+    "file": "test/unit/server/lilka/modules/messages/domain/use-cases/generate-conversation-stream.use-case.test.ts",
+    "passed": 24,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/104"
+  },
+  {
+    "index": 105,
+    "file": "test/unit/server/lilka/modules/messages/domain/use-cases/generate-task-step-message.use-case.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/105"
+  },
+  {
+    "index": 106,
+    "file": "test/unit/server/lilka/modules/messages/outbound/adapters/subagent-executor.adapter.test.ts",
+    "passed": 20,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/106"
+  },
+  {
+    "index": 107,
+    "file": "test/unit/server/shared/helpers/sqlite-write-coordinator.test.ts",
+    "passed": 15,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/107"
+  },
+  {
+    "index": 108,
+    "file": "test/unit/server/lilka/modules/execution-traces/domain/services/conversation-journal-replay.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/108"
+  },
+  {
+    "index": 109,
+    "file": "test/harness/desktop/scenarios/backend/journal-prefix-review.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/109"
+  },
+  {
+    "index": 110,
+    "file": "test/unit/server/lilka/modules/messages/domain/use-cases/generate-conversation-committed-prefix.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/110"
+  },
+  {
+    "index": 111,
+    "file": "test/harness/desktop/scenarios/backend/dialogue-storage-budget.test.ts",
+    "passed": 8,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/111"
+  },
+  {
+    "index": 112,
+    "file": "test/harness/desktop/scenarios/backend/skill-mutation-revision-cache.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/112"
+  },
+  {
+    "index": 113,
+    "file": "test/harness/desktop/scenarios/backend/project-emoji-cleanup.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/113"
+  },
+  {
+    "index": 114,
+    "file": "test/harness/desktop/scenarios/backend/skill-staging-ownership.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/114"
+  },
+  {
+    "index": 115,
+    "file": "test/harness/desktop/scenarios/acp-stderr.integration.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/115"
+  },
+  {
+    "index": 116,
+    "file": "test/harness/desktop/scenarios/acp/diagnostic-buffer.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/116"
+  },
+  {
+    "index": 117,
+    "file": "test/harness/desktop/scenarios/acp/process-budget.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/117"
+  },
+  {
+    "index": 118,
+    "file": "test/harness/desktop/scenarios/acp/setup-budget.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/118"
+  },
+  {
+    "index": 119,
+    "file": "test/harness/desktop/scenarios/acp/warm-budget.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/119"
+  },
+  {
+    "index": 120,
+    "file": "test/unit/server/lilka/modules/messages/domain/services/acp-warm-session.service.test.ts",
+    "passed": 12,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/120"
+  },
+  {
+    "index": 121,
+    "file": "test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-manager.adapter.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/121"
+  },
+  {
+    "index": 122,
+    "file": "test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-tree.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/122"
+  },
+  {
+    "index": 123,
+    "file": "test/unit/server/lilka/modules/filesystem-watcher/domain/services/persistent-watch-manager.service.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/123"
+  },
+  {
+    "index": 124,
+    "file": "test/unit/server/lilka/modules/filesystem-watcher/domain/use-cases/sync-watch-folder.use-case.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/124"
+  },
+  {
+    "index": 125,
+    "file": "test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/125"
+  },
+  {
+    "index": 126,
+    "file": "test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/native-watch-fixture.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/126"
+  },
+  {
+    "index": 127,
+    "file": "test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter.test.ts",
+    "passed": 8,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/127"
+  },
+  {
+    "index": 128,
+    "file": "test/unit/client/lilka/components/molecules/AgentMsg/streaming-blocks.test.tsx",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/128"
+  },
+  {
+    "index": 129,
+    "file": "test/unit/client/lilka/components/molecules/retained-lazy-surface.dom.test.tsx",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/129"
+  },
+  {
+    "index": 130,
+    "file": "test/unit/client/lilka/features/appearance/backgrounds.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/130"
+  },
+  {
+    "index": 131,
+    "file": "test/unit/client/lilka/features/appearance/static-backgrounds.dom.test.tsx",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/131"
+  },
+  {
+    "index": 132,
+    "file": "test/unit/client/lilka/features/chat/MessagesList.attachments.test.tsx",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/132"
+  },
+  {
+    "index": 133,
+    "file": "test/unit/client/lilka/features/chat/MessagesList.context-checkpoint.test.tsx",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/133"
+  },
+  {
+    "index": 134,
+    "file": "test/unit/client/lilka/features/chat/MessagesList.reload.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/134"
+  },
+  {
+    "index": 135,
+    "file": "test/unit/client/lilka/features/chat/message-durable-details.dom.test.tsx",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/135"
+  },
+  {
+    "index": 136,
+    "file": "test/unit/client/lilka/features/code/useMonacoEditor.visibility.dom.test.tsx",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/136"
+  },
+  {
+    "index": 137,
+    "file": "test/unit/client/lilka/features/projects/browser/WorkBrowserPanel.lifecycle.dom.test.tsx",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/137"
+  },
+  {
+    "index": 138,
+    "file": "test/unit/client/lilka/features/projects/browser/guest-budget.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/138"
+  },
+  {
+    "index": 139,
+    "file": "test/unit/client/lilka/features/projects/browser/guest-lifecycle.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/139"
+  },
+  {
+    "index": 140,
+    "file": "test/unit/client/lilka/features/task-workflow/hooks/task-live-subscription.manager.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/140"
+  },
+  {
+    "index": 141,
+    "file": "test/unit/client/lilka/features/task-workflow/hooks/task-progress-visual.store.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/141"
+  },
+  {
+    "index": 142,
+    "file": "test/unit/client/lilka/features/task-workflow/hooks/useLiveTaskProgress.dom.test.tsx",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/142"
+  },
+  {
+    "index": 143,
+    "file": "test/unit/client/lilka/features/task-workflow/hooks/useLiveTaskProgress.test.ts",
+    "passed": 21,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/143"
+  },
+  {
+    "index": 144,
+    "file": "test/unit/client/lilka/hooks/conversation-stream-errors.test.ts",
+    "passed": 20,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/144"
+  },
+  {
+    "index": 145,
+    "file": "test/unit/client/lilka/hooks/history-window.dom.test.tsx",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/145"
+  },
+  {
+    "index": 146,
+    "file": "test/unit/client/lilka/hooks/resident-payload-budget.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/146"
+  },
+  {
+    "index": 147,
+    "file": "test/unit/client/lilka/hooks/stream-source-reconciliation.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/147"
+  },
+  {
+    "index": 148,
+    "file": "test/unit/client/lilka/hooks/useConversationStream.optimistic.dom.test.tsx",
+    "passed": 18,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/148"
+  },
+  {
+    "index": 149,
+    "file": "test/unit/client/lilka/utils/reasoningText.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/149"
+  },
+  {
+    "index": 150,
+    "file": "test/unit/client/lilka/utils/stream-update-scheduler.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/150"
+  },
+  {
+    "index": 151,
+    "file": "test/unit/client/lilka/hooks/conversation-journal-replay.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/151"
+  },
+  {
+    "index": 152,
+    "file": "test/unit/client/lilka/features/chat/closed-execution-details.dom.test.tsx",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/152"
+  },
+  {
+    "index": 153,
+    "file": "test/unit/client/lilka/features/chat/journal-transcript-details.dom.test.tsx",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/153"
+  },
+  {
+    "index": 154,
+    "file": "test/harness/desktop/scenarios/frontend-ui-acceptance.test.ts",
+    "passed": 10,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/154"
+  },
+  {
+    "index": 155,
+    "file": "test/harness/desktop/scenarios/markdown-fragmented.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/155"
+  },
+  {
+    "index": 156,
+    "file": "test/harness/desktop/scenarios/catalog-scope.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/156"
+  },
+  {
+    "index": 157,
+    "file": "test/harness/desktop/scenarios/backend/default-aggregate-pressure.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/157"
+  },
+  {
+    "index": 158,
+    "file": "test/harness/desktop/scenarios/backend/durable-dialogue-1024.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/158"
+  },
+  {
+    "index": 159,
+    "file": "test/unit/server/lilka/modules/messages/domain/services/context-source-owner.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/159"
+  },
+  {
+    "index": 160,
+    "file": "test/harness/desktop/scenarios/backend/context-source-capacity.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/160"
+  },
+  {
+    "index": 161,
+    "file": "test/harness/desktop/scenarios/renderer-memory.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/161"
+  },
+  {
+    "index": 162,
+    "file": "test/harness/desktop/scenarios/acp-fixture-local-contracts.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/162"
+  },
+  {
+    "index": 163,
+    "file": "test/harness/desktop/scenarios/backend/acp-owned-lifecycle-local.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/163"
+  },
+  {
+    "index": 164,
+    "file": "test/harness/desktop/scenarios/agents/transport-owner.test.ts",
+    "passed": 10,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/164"
+  },
+  {
+    "index": 165,
+    "file": "test/harness/desktop/scenarios/agents/http-frame-ledger.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/165"
+  },
+  {
+    "index": 166,
+    "file": "test/harness/desktop/scenarios/agents/transport-replay-http.test.ts",
+    "passed": 13,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/166"
+  },
+  {
+    "index": 167,
+    "file": "test/harness/desktop/scenarios/agents/transport-ws.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/167"
+  },
+  {
+    "index": 168,
+    "file": "test/harness/desktop/scenarios/agents/backend-process-memory.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/168"
+  },
+  {
+    "index": 169,
+    "file": "test/harness/desktop/scenarios/agents/resource-error-engine.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/169"
+  },
+  {
+    "index": 170,
+    "file": "test/harness/desktop/scenarios/local-campaigns.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/170"
+  },
+  {
+    "index": 171,
+    "file": "test/harness/desktop/fixtures/sqlite-pressure/lock.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/171"
+  },
+  {
+    "index": 172,
+    "file": "test/harness/desktop/fixtures/datasets/history-offline.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/172"
+  },
+  {
+    "index": 173,
+    "file": "test/harness/desktop/scenarios/history-selection.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/173"
+  },
+  {
+    "index": 174,
+    "file": "test/harness/desktop/scenarios/frontend-local-campaigns.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/174"
+  },
+  {
+    "index": 175,
+    "file": "test/harness/desktop/fixtures/ignored-tree/ignored-tree.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/175"
+  },
+  {
+    "index": 176,
+    "file": "test/harness/desktop/scenarios/acp-native-pressure.test.ts",
+    "passed": 9,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/176"
+  },
+  {
+    "index": 177,
+    "file": "test/harness/desktop/fixtures/datasets/acp-local-seed.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/177"
+  },
+  {
+    "index": 178,
+    "file": "test/unit/client/lilka/hooks/acp-idle-discovery.dom.test.tsx",
+    "passed": 10,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/178"
+  },
+  {
+    "index": 179,
+    "file": "test/harness/desktop/fixtures/acp/mcp-call.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/179"
+  },
+  {
+    "index": 180,
+    "file": "test/harness/desktop/scenarios/long-mixed-details.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/180"
+  },
+  {
+    "index": 181,
+    "file": "test/harness/desktop/scenarios/dual-task-observers.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/181"
+  },
+  {
+    "index": 182,
+    "file": "test/harness/desktop/scenarios/workflow-branches.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/182"
+  },
+  {
+    "index": 183,
+    "file": "test/harness/desktop/scenarios/delegation-grants.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/183"
+  },
+  {
+    "index": 184,
+    "file": "test/harness/desktop/scenarios/storage-pressure.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/184"
+  },
+  {
+    "index": 185,
+    "file": "test/harness/desktop/scenarios/storage-physical-full.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/185"
+  },
+  {
+    "index": 186,
+    "file": "test/harness/desktop/scenarios/storage-error-observer.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/186"
+  },
+  {
+    "index": 187,
+    "file": "test/harness/desktop/scenarios/backend/physical-full-recovery.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/187"
+  },
+  {
+    "index": 188,
+    "file": "test/harness/desktop/scenarios/storage-backend-log-archive.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/188"
+  },
+  {
+    "index": 189,
+    "file": "test/harness/desktop/scenarios/backend/sqlite-full-transaction-state.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/189"
+  },
+  {
+    "index": 190,
+    "file": "test/harness/desktop/scenarios/agents/local-subscriptions-shutdown.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/190"
+  },
+  {
+    "index": 191,
+    "file": "test/harness/desktop/runner/error-diagnostic.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/191"
+  },
+  {
+    "index": 192,
+    "file": "test/harness/desktop/scenarios/inline-child-restart.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/192"
+  },
+  {
+    "index": 193,
+    "file": "test/integration/server/lilka/messages/inline-child-journal.integration.test.ts",
+    "passed": 10,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/193"
+  },
+  {
+    "index": 194,
+    "file": "test/harness/desktop/scenarios/native-session-download.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/194"
+  },
+  {
+    "index": 195,
+    "file": "test/harness/desktop/scenarios/replay-intralot.test.ts",
+    "passed": 2,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/195"
+  },
+  {
+    "index": 196,
+    "file": "test/harness/desktop/scenarios/team-boundaries.test.ts",
+    "passed": 6,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/196"
+  },
+  {
+    "index": 197,
+    "file": "test/harness/desktop/scenarios/agents/granted-dispatch-fence.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/197"
+  },
+  {
+    "index": 198,
+    "file": "test/harness/desktop/scenarios/acp-native-pressure-details.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/198"
+  },
+  {
+    "index": 199,
+    "file": "test/harness/desktop/contracts/owned-window-controller.test.ts",
+    "passed": 4,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/199"
+  },
+  {
+    "index": 200,
+    "file": "test/harness/desktop/fixtures/disk-pressure/disk-pressure.test.ts",
+    "passed": 5,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/200"
+  },
+  {
+    "index": 201,
+    "file": "test/harness/desktop/scenarios/backend/sqlite-physical-transaction-state.test.ts",
+    "passed": 1,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/201"
+  },
+  {
+    "index": 202,
+    "file": "test/harness/desktop/scenarios/native/acp-terminal-sandbox.test.ts",
+    "passed": 3,
+    "failed": 0,
+    "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/local-closure-v36-extensions/ci-files/202"
+  }
+]

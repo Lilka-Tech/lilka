@@ -1,0 +1,16 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/skills/domain/services/skill-file-sync.service.test.ts:
+(pass) SkillFileSyncService > uses the bootstrap snapshot without package repository reads and rechecks a real source-review marker [8.67ms]
+(pass) SkillFileSyncService > rejects stale, revoked or foreign supporting-source bindings before writing a bootstrap snapshot [9.99ms]
+(pass) SkillFileSyncService > rejects parent directory traversal in relative paths [0.15ms]
+(pass) SkillFileSyncService > rejects operating-system metadata files in relative paths [0.04ms]
+(pass) SkillFileSyncService > syncs prompt template and filesystem for a skill [0.20ms]
+(pass) SkillFileSyncService > filters operating-system metadata during filesystem sync [0.06ms]
+(pass) SkillFileSyncService > does not create SkillFile records for operating-system metadata during directory sync [0.13ms]
+(pass) SkillFileSyncService > creates the default skill files for a new skill [0.08ms]
+
+ 8 pass
+ 0 fail
+ 28 expect() calls
+Ran 8 tests across 1 file. [260.00ms]

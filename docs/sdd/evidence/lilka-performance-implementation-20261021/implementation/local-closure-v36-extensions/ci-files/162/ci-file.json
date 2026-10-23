@@ -1,0 +1,34 @@
+{
+  "group": "default-aggregate-crossstage",
+  "file": "test/harness/desktop/scenarios/acp-fixture-local-contracts.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 5,
+  "failed": 0,
+  "durationMs": 698,
+  "sourceSha256": "7fc9a74403bc636f4c4e164ef2f45a108f57df7fb4b106e861b51878c75299dd",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "c0be2c1a-de7b-4496-93ee-d9b3caa12604",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-SIFsJl/artifacts"
+}

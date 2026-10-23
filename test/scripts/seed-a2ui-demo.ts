@@ -1,3 +1,4 @@
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 /**
  * Seeds a persisted agent chat with a ready-made A2UI v0.9 example (for local dev review).
  * Run while `bun run start:dev` is up (uses the same DB as the Lilka server).
@@ -85,16 +86,18 @@ async function main() {
       projectId: project.id as UUID,
     }));
 
-  const history = await messages.findHistoryByConversationId(conversation.id as UUID);
-  const assistantDemo = history.find(
-    (message) => message.role === 'assistant' && message.streamParts?.some((part) => part.type === 'a2ui-message'),
-  );
+  const sourceOwner = new ContextSourceOwner();
+  let assistantDemoId: UUID | undefined;
+  try {
+    const history = await messages.findHistoryByConversationId(conversation.id as UUID, sourceOwner);
+    assistantDemoId = history.find(message => message.role === 'assistant' && message.streamParts?.some(part => part.type === 'a2ui-message'))?.id;
+  } finally { sourceOwner.close(); }
   const demoPayload = {
     text: 'Segue um cartão interativo gerado via A2UI (Markdown + superfície abaixo).',
     streamParts: demoStreamParts(),
   };
 
-  if (!assistantDemo) {
+  if (!assistantDemoId) {
     await messages.createUserConversationMessage(
       conversation.id as UUID,
       [{ type: 'text', text: 'Mostre um exemplo de interface A2UI.' }],
@@ -102,7 +105,7 @@ async function main() {
     );
     await messages.createAssistantConversationMessage(conversation.id as UUID, demoPayload, null);
   } else {
-    await messages.updateMessage(assistantDemo.id as UUID, demoPayload);
+    await messages.updateMessage(assistantDemoId, demoPayload);
   }
 
   const vitePort = process.env.LILKA_VITE_PORT ?? '5173';

@@ -118,6 +118,7 @@ const config = defineConfig(({ mode }) => {
       port: devServerPort,
       proxy: {
         '/trpc': {
+          ws: true,
           target: lilkaServer,
           changeOrigin: true,
           timeout: 0,

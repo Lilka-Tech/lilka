@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/subagent-receipt-recovery.test.ts:
+(pass) actual SQLite boot repairs two inline levels atomically on both sides without new messages or generation rows [36.70ms]
+(pass) preserves terminal copies and authoritative retry-attempt assistant without conflating receipt ID and current generation [11.19ms]
+(pass) cross-owner/mismatched source pairs remain untouched and explicitly counted skipped [15.22ms]
+(pass) second-copy failure rolls back source metadata and tool output; reopened connection can retry explicitly [14.45ms]
+(pass) standalone orphan run commits confirmed journal prefix before receipt recovery derives terminal outcome [25.94ms]
+(pass) legacy schema defers only captured orphan IDs until actual generation bootstrap migration, preserving newly accepted receipts [47.55ms]
+
+ 6 pass
+ 0 fail
+ 41 expect() calls
+Ran 6 tests across 1 file. [396.00ms]

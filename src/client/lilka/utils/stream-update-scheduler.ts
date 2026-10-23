@@ -1,5 +1,6 @@
 export type StreamUpdateScheduler<T> = {
   schedule: (value: T) => void;
+  scheduleLazy: (read: () => T) => void;
   cancel: () => void;
 };
 
@@ -27,6 +28,7 @@ export function createStreamUpdateScheduler<T>(commit: (value: T) => void, optio
   const fallbackDelayMs = options.fallbackDelayMs ?? 50;
 
   let latestValue: T | undefined;
+  let latestReader: (() => T) | undefined;
   let hasValue = false;
   let frameId: number | null = null;
   let fallbackId: FallbackTimer | null = null;
@@ -37,15 +39,27 @@ export function createStreamUpdateScheduler<T>(commit: (value: T) => void, optio
     frameId = null;
     fallbackId = null;
     if (!hasValue) return;
-    const value = latestValue as T;
+    const read = latestReader;
+    const pendingValue = latestValue;
+    latestReader = undefined;
     latestValue = undefined;
     hasValue = false;
+    const value = read ? read() : pendingValue as T;
     commit(value);
   };
 
   return {
     schedule(value) {
+      latestReader = undefined;
       latestValue = value;
+      hasValue = true;
+      if (frameId !== null || fallbackId !== null) return;
+      frameId = requestFrame(flush);
+      fallbackId = setFallback(flush, fallbackDelayMs);
+    },
+    scheduleLazy(read) {
+      latestValue = undefined;
+      latestReader = read;
       hasValue = true;
       if (frameId !== null || fallbackId !== null) return;
       frameId = requestFrame(flush);
@@ -57,6 +71,7 @@ export function createStreamUpdateScheduler<T>(commit: (value: T) => void, optio
       frameId = null;
       fallbackId = null;
       latestValue = undefined;
+      latestReader = undefined;
       hasValue = false;
     },
   };

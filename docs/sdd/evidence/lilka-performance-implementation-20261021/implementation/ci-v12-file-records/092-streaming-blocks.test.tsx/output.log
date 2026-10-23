@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/components/molecules/AgentMsg/streaming-blocks.test.tsx:
+(pass) SC11/SC12 independent completed blocks preserve GFM oracle and remain unchanged on appended lines [13.00ms]
+(pass) SC12 fences split at every frontier and retroactive Markdown keep one region until safe [0.10ms]
+(pass) SC11 immutable tool revision avoids stringify/secret parsing across token renders [0.88ms]
+(pass) SC11 serialized tool input is parsed once per input revision, retired inputs release immediately [0.85ms]
+
+ 4 pass
+ 0 fail
+ 20129 expect() calls
+Ran 4 tests across 1 file. [107.00ms]

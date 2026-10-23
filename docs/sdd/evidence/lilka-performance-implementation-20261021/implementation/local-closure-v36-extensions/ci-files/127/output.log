@@ -1,0 +1,16 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter.test.ts:
+(pass) NodeFsSyncWatchAdapter > yields the real changed absolute path instead of a bare boolean [153.13ms]
+(pass) NodeFsSyncWatchAdapter > dedupes multiple events for the same path within one debounce window [152.42ms]
+(pass) NodeFsSyncWatchAdapter > falls back to an empty array (refresh everything) when the filename is unknown [152.39ms]
+(pass) NodeFsSyncWatchAdapter > emits a full-refresh sentinel for .git changes while ignoring node_modules [152.43ms]
+(pass) NodeFsSyncWatchAdapter > starts a new empty batch after each yielded emission [303.43ms]
+(pass) NodeFsSyncWatchAdapter > closes watcher when subscription signal is aborted while waiting [1.28ms]
+(pass) NodeFsSyncWatchAdapter > shares identical roots and closes the OS stream immediately when a paused final observer aborts [154.97ms]
+(pass) NodeFsSyncWatchAdapter > bounded native bursts use the lossless full-refresh sentinel instead of retaining unlimited paths [154.45ms]
+
+ 8 pass
+ 0 fail
+ 18 expect() calls
+Ran 8 tests across 1 file. [1362.00ms]

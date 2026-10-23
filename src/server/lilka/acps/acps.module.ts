@@ -1,6 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
@@ -23,9 +22,10 @@ import { UpdateAcpProviderUseCase } from './domain/use-cases/update-acp-provider
 import { AcpRouter } from './inbound/routers/acp.router';
 import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.repository.adapter';
 import { AcpContextWindowMigrationSeed } from './outbound/seed/acp-context-window-migration.seed';
+import { RemoveProfileAcpBindingsSeed } from './outbound/seed/remove-profile-acp-bindings.seed';
 
 @Module({
-  imports: [AcpBindingsModule, TypeOrmModule.forFeature([AcpProviderEntity, AcpDelegationInvocationEntity]), ToolsModule, forwardRef(() => MessagesModule)],
+  imports: [TypeOrmModule.forFeature([AcpProviderEntity, AcpDelegationInvocationEntity]), ToolsModule, forwardRef(() => MessagesModule)],
   providers: [
     WorkspaceCommandSafetyService,
     AcpRouter,
@@ -42,6 +42,7 @@ import { AcpContextWindowMigrationSeed } from './outbound/seed/acp-context-windo
     LoginAcpProviderUseCase,
     TestAcpProviderUseCase,
     AcpContextWindowMigrationSeed,
+    RemoveProfileAcpBindingsSeed,
     AcpDelegationSchemaMigrationSeed,
     AcpDelegationReceiptsService,
   ],

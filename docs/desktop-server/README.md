@@ -62,7 +62,6 @@ Servidor local NestJS em `src/server/lilka/`. Expõe procedures tRPC ao cliente 
 | Providers | [providers.md](integrations/providers.md) |
 | Models | [models.md](integrations/models.md) |
 | ACPs | [acps.md](integrations/acps.md) |
-| Apple Intelligence | [apple-intelligence.md](integrations/apple-intelligence.md) |
 
 ## Plataforma e runtime
 

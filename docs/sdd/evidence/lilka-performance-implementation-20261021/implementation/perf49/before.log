@@ -1,0 +1,31 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/local-subscriptions-shutdown.test.ts:
+967 |     return this._server.address();
+968 |   }
+969 |   close(cb) {
+970 |     if (this._state === CLOSED) {
+971 |       if (cb)
+972 |           cb(Error("The server is not running"));
+                        ^
+error: The server is not running
+      at <anonymous> (ws:972:19)
+      at emit (node:events:97:22)
+      at <anonymous> (ws:975:44)
+(fail) real Nest/Fastify root and nested preClose hooks share one actual WS close and reach application shutdown exactly once [66.39ms]
+
+ 0 pass
+ 1 fail
+Ran 1 test across 1 file. [283.00ms]
+Isolated test artifacts: /private/tmp/lilka-quality-RZbqJz/artifacts
+44 |         if (live.length > 32 || live.reduce((sum, row) => sum + row.rssKiB, 0) > 2048 * 1024) reject(new Error('ISOLATED_SUITE_RESOURCE_BUDGET'));
+45 |       } catch (error) { reject(error); }
+46 |     }, 1000);
+47 |   });
+48 |   code = await Promise.race([new Promise((resolve,reject) => { child.once('close', resolve); child.once('error',reject); }), safety]);
+49 |   if (code !== 0) throw new Error(`ISOLATED_SUITE_FAILED:${code}`);
+                                 ^
+error: ISOLATED_SUITE_FAILED:1
+      at /Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/runner/run-isolated-tests.mjs:49:29
+
+Bun v1.4.2 (macOS arm64)

@@ -10,6 +10,7 @@ import { pickAgentAvatar, pickAgentColor } from '@/client/lilka/features/console
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface StepExecutionCardData {
+  presentationDeferred?: boolean;
   key: string;
   taskId: string;
   stepId: string;
@@ -469,6 +470,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
             title={data.taskLabel}
           >
             {data.taskLabel}
+            {data.presentationDeferred && <small style={{ display: 'block' }}>{uiText('chat.history.detail.open')}</small>}
           </span>
           {data.executionVenue === 'cloud' ? <CloudExecutionBadge /> : null}
         </button>
@@ -514,6 +516,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 12.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={data.taskLabel}>
               {data.taskLabel}
+            {data.presentationDeferred && <small style={{ display: 'block' }}>{uiText('chat.history.detail.open')}</small>}
             </div>
             <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {data.shortId} · {data.startedLabel}

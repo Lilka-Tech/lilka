@@ -1,0 +1,234 @@
+{
+  "revision": "v36",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "startup-small",
+      "modes": [
+        "--startup-small"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-startup-small-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:42:43.691457+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:43:18.685281+00:00",
+      "artifacts": "/private/tmp/lilka-quality-qA9EuE/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 70,
+        "remaining": 0,
+        "stopAttempt": 9,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "startup-representative",
+      "modes": [
+        "--startup-representative"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-startup-representative-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:43:18.686529+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:44:35.321036+00:00",
+      "artifacts": "/private/tmp/lilka-quality-HnafL3/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 69,
+        "remaining": 0,
+        "stopAttempt": 9,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "startup-large",
+      "modes": [
+        "--startup-large"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-startup-large-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:44:35.322507+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:46:39.622334+00:00",
+      "artifacts": "/private/tmp/lilka-quality-jRmGlV/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 70,
+        "remaining": 0,
+        "stopAttempt": 9,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "expanded",
+      "modes": [
+        "--static-backgrounds",
+        "--editor-retention",
+        "--guest-lifecycle",
+        "--team",
+        "--reconnect",
+        "--cancel-restart"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-expanded-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:46:39.623974+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:47:02.716605+00:00",
+      "artifacts": "/private/tmp/lilka-quality-oqFlsO/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 46,
+        "remaining": 0,
+        "stopAttempt": 2,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "dialogue-interruptions",
+      "modes": [
+        "--dialogue-interruptions"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-dialogue-interruptions-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:47:02.717537+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:47:18.711887+00:00",
+      "artifacts": "/private/tmp/lilka-quality-0ZTEZD/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 20,
+        "remaining": 0,
+        "stopAttempt": 2,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "storage-quota",
+      "modes": [
+        "--storage-quota"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-storage-quota-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:47:18.712667+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:47:28.274245+00:00",
+      "artifacts": "/private/tmp/lilka-quality-yqbRy2/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 11,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "dialogue",
+      "modes": [
+        "--dialogue"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-dialogue-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:47:28.274808+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:47:35.864815+00:00",
+      "artifacts": "/private/tmp/lilka-quality-kHT7Lf/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 11,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "workflow",
+      "modes": [
+        "--workflow"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-workflow-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:47:35.865404+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:47:44.462508+00:00",
+      "artifacts": "/private/tmp/lilka-quality-cmr6Mt/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 14,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "router",
+      "modes": [
+        "--router"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-router-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:47:44.463092+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:47:51.943516+00:00",
+      "artifacts": "/private/tmp/lilka-quality-xlvTUa/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "bounded-replay",
+      "modes": [
+        "--bounded-replay"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-bounded-replay-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:47:51.944068+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:48:00.617693+00:00",
+      "artifacts": "/private/tmp/lilka-quality-DyrWDb/artifacts",
+      "status": "quality-passed-performance-inconclusive",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": null
+    },
+    {
+      "name": "crash-matrix",
+      "modes": [
+        "--crash-matrix"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-crash-matrix-20261022T044243Z.log",
+      "startedAtUtc": "2026-10-22T04:48:00.618218+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-22T04:48:13.034306+00:00",
+      "artifacts": "/private/tmp/lilka-quality-mopjjI/artifacts",
+      "status": "failed",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 17,
+        "remaining": 0,
+        "stopAttempt": 2,
+        "signal": "SIGTERM"
+      },
+      "error": {
+        "name": "Error",
+        "message": "SC21_UNANCHORED_JOURNAL_TAIL"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "replay-intralot",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v26-local-replay-intralot-20261021T221451Z.log",
+  "startedAtUtc": "2026-10-21T22:16:01.949155+00:00",
+  "exitCode": 1,
+  "finishedAtUtc": "2026-10-21T22:16:43.350012+00:00",
+  "artifacts": "/private/tmp/lilka-quality-Tdunn2/artifacts",
+  "status": "failed",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 15,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": {
+    "name": "TimeoutError",
+    "message": "waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('INTRALOT_AINTRALOT_BINTRALOT_FINAL', { exact: true }).last() to be visible\u001b[22m\n"
+  }
+}

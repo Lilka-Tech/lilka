@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/fixtures/disk-pressure/disk-pressure.test.ts:
+(pass) rejects unapproved image sizes [0.07ms]
+(pass) 32MiB private HFS volume reaches actual ENOSPC and releases capacity before owned detach [1962.90ms]
+(pass) controlled reserve and pre-aborted fill stay inside the DB-only volume [1756.58ms]
+(pass) uncertain attach outcome keeps the cleanup fence closed even after repeated absent inventories [0.33ms]
+(pass) attach reconciliation waits for exact owned image and never authorizes another image device [0.14ms]
+
+ 5 pass
+ 0 fail
+ 38 expect() calls
+Ran 5 tests across 1 file. [3.73s]

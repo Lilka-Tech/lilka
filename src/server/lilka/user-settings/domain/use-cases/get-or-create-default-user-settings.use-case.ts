@@ -40,6 +40,10 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         existing.contextWindowCapTokens = null;
         needsSave = true;
       }
+      if (!existing.transcriptionBackend) {
+        existing.transcriptionBackend = 'whisper-local';
+        needsSave = true;
+      }
       if (!existing.transcriptionWhisperModel) {
         existing.transcriptionWhisperModel = 'base';
         needsSave = true;

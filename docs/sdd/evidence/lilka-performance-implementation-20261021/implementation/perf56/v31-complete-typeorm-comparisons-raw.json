@@ -1,0 +1,1005 @@
+{
+  "kind": "private-sqlite-keyset-descriptive",
+  "batches": 4002,
+  "rawResultBytes": 16392192,
+  "metadataOldMs": 1994.517542,
+  "metadataKeysetMs": 79.80133300000034,
+  "oldPlan": [
+    {
+      "id": 10,
+      "parent": 0,
+      "notused": 50,
+      "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"
+    },
+    {
+      "id": 19,
+      "parent": 0,
+      "notused": 50,
+      "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=? AND rowid>?)"
+    },
+    {
+      "id": 29,
+      "parent": 0,
+      "notused": 46,
+      "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+    },
+    {
+      "id": 50,
+      "parent": 0,
+      "notused": 0,
+      "detail": "USE TEMP B-TREE FOR ORDER BY"
+    }
+  ],
+  "newPlan": [
+    {
+      "id": 10,
+      "parent": 0,
+      "notused": 48,
+      "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"
+    },
+    {
+      "id": 22,
+      "parent": 0,
+      "notused": 46,
+      "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+    },
+    {
+      "id": 37,
+      "parent": 0,
+      "notused": 61,
+      "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+    }
+  ],
+  "bodyPlans": {
+    "old": [
+      {
+        "id": 10,
+        "parent": 0,
+        "notused": 50,
+        "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"
+      },
+      {
+        "id": 19,
+        "parent": 0,
+        "notused": 50,
+        "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=? AND rowid>?)"
+      },
+      {
+        "id": 29,
+        "parent": 0,
+        "notused": 46,
+        "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+      },
+      {
+        "id": 57,
+        "parent": 0,
+        "notused": 0,
+        "detail": "USE TEMP B-TREE FOR ORDER BY"
+      }
+    ],
+    "keyset": [
+      {
+        "id": 10,
+        "parent": 0,
+        "notused": 48,
+        "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"
+      },
+      {
+        "id": 22,
+        "parent": 0,
+        "notused": 61,
+        "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+      },
+      {
+        "id": 38,
+        "parent": 0,
+        "notused": 46,
+        "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+      }
+    ]
+  },
+  "bodySamples": [
+    {
+      "mode": "old",
+      "offset": 0,
+      "wallMs": 3.525375000001077,
+      "cpuMicroseconds": {
+        "user": 2608,
+        "system": 887
+      },
+      "returnedBodyBytes": 16724,
+      "processPeakMaxRss": 235056
+    },
+    {
+      "mode": "keyset",
+      "offset": 0,
+      "wallMs": 0.1214590000017779,
+      "cpuMicroseconds": {
+        "user": 100,
+        "system": 48
+      },
+      "returnedBodyBytes": 16724,
+      "processPeakMaxRss": 235056
+    },
+    {
+      "mode": "old",
+      "offset": 2000,
+      "wallMs": 2.574749999999767,
+      "cpuMicroseconds": {
+        "user": 2109,
+        "system": 483
+      },
+      "returnedBodyBytes": 16748,
+      "processPeakMaxRss": 235056
+    },
+    {
+      "mode": "keyset",
+      "offset": 2000,
+      "wallMs": 0.11666699999841512,
+      "cpuMicroseconds": {
+        "user": 95,
+        "system": 51
+      },
+      "returnedBodyBytes": 16748,
+      "processPeakMaxRss": 235056
+    },
+    {
+      "mode": "old",
+      "offset": 3998,
+      "wallMs": 1.525499999999738,
+      "cpuMicroseconds": {
+        "user": 1213,
+        "system": 301
+      },
+      "returnedBodyBytes": 16748,
+      "processPeakMaxRss": 235056
+    },
+    {
+      "mode": "keyset",
+      "offset": 3998,
+      "wallMs": 0.16970800000126474,
+      "cpuMicroseconds": {
+        "user": 130,
+        "system": 59
+      },
+      "returnedBodyBytes": 16748,
+      "processPeakMaxRss": 235056
+    }
+  ],
+  "actualTypeOrmTraversals": [
+    {
+      "version": "V30",
+      "parts": 4002,
+      "sha256": "000b06df38ae5c015c5750a324b08341f456f1627a1af4ce605646c72b961377",
+      "queryCount": 9006,
+      "wireBodyBytes": 16754154,
+      "wallMs": 699.2509580000001,
+      "cpuMicroseconds": {
+        "user": 539255,
+        "system": 404269
+      },
+      "processPeakMaxRss": 224560
+    },
+    {
+      "version": "V31",
+      "parts": 4002,
+      "sha256": "000b06df38ae5c015c5750a324b08341f456f1627a1af4ce605646c72b961377",
+      "queryCount": 1002,
+      "wireBodyBytes": 16754154,
+      "wallMs": 237.45724999999948,
+      "cpuMicroseconds": {
+        "user": 217370,
+        "system": 64219
+      },
+      "processPeakMaxRss": 230592
+    }
+  ],
+  "actualReaderSessionTraversals": [
+    {
+      "version": "before-four-query-fix",
+      "queryCount": 32023,
+      "queriesBySql": [
+        {
+          "count": 4002,
+          "wallMs": 7554.542943999933,
+          "sql": "SELECT 1 more FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE e.traceId=? AND e.sequence>=? AND e.sequence<=? AND c.phase<>'compaction' AND (e.sequence>? OR(e.sequence=? AND b.partIndexEnd>?)) LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            1,
+            4002,
+            1,
+            1,
+            0
+          ],
+          "plan": [
+            {
+              "id": 9,
+              "parent": 0,
+              "notused": 48,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"
+            },
+            {
+              "id": 21,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            },
+            {
+              "id": 36,
+              "parent": 0,
+              "notused": 60,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=?)"
+            }
+          ]
+        },
+        {
+          "count": 4001,
+          "wallMs": 4662.427482999992,
+          "sql": "SELECT b.partIndexStart,b.partIndexEnd FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE b.executionId=? AND e.sequence=? AND c.phase<>'compaction'",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            1
+          ],
+          "plan": [
+            {
+              "id": 8,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence=?)"
+            },
+            {
+              "id": 17,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            },
+            {
+              "id": 32,
+              "parent": 0,
+              "notused": 60,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=?)"
+            }
+          ]
+        },
+        {
+          "count": 1,
+          "wallMs": 3724.1262499999993,
+          "sql": "SELECT count(*) batches,coalesce(sum(length(CAST(b.canonicalBody AS BLOB))),0) bytes,\n    coalesce(sum(b.partIndexEnd-b.partIndexStart+1),0) parts,\n    coalesce(sum(CASE WHEN b.purged OR b.canonicalBody IS NULL THEN 1 ELSE 0 END),0) unavailable\n    FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId\n    JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId\n    WHERE b.executionId=? AND e.sequence<=? AND c.phase<>'compaction'",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            4002
+          ],
+          "plan": [
+            {
+              "id": 9,
+              "parent": 0,
+              "notused": 50,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"
+            },
+            {
+              "id": 18,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            },
+            {
+              "id": 33,
+              "parent": 0,
+              "notused": 60,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=?)"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 3406.8706730000313,
+          "sql": "SELECT 1 present FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId WHERE b.executionId=? AND e.sequence=? LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            4002
+          ],
+          "plan": [
+            {
+              "id": 6,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence=?)"
+            },
+            {
+              "id": 15,
+              "parent": 0,
+              "notused": 60,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=?)"
+            }
+          ]
+        },
+        {
+          "count": 4002,
+          "wallMs": 865.083325999989,
+          "sql": "SELECT substr(b.id,1,65) id,substr(b.modelCallId,1,65) modelCallId,b.partIndexStart,b.partIndexEnd,b.partCount,b.canonicalByteLength byteLength,substr(b.canonicalDigest,1,65) digest,b.purged,e.sequence,\n      CASE WHEN length(CAST(b.canonicalBody AS BLOB))<=65536 THEN b.canonicalBody ELSE NULL END body,\n      (SELECT prior.partIndexEnd FROM response_part_batch_entity prior CROSS JOIN trace_event_entity pe ON pe.id=prior.eventId AND pe.traceId=prior.executionId AND pe.modelCallId=prior.modelCallId WHERE prior.executionId=b.executionId AND prior.modelCallId=b.modelCallId AND prior.partIndexStart<b.partIndexStart AND prior.rowid<b.rowid AND pe.sequence<e.sequence ORDER BY prior.partIndexStart DESC LIMIT 1) previousEnd,\n      EXISTS(SELECT 1 FROM response_part_batch_entity duplicate CROSS JOIN trace_event_entity de ON de.id=duplicate.eventId AND de.traceId=duplicate.executionId AND de.modelCallId=duplicate.modelCallId WHERE duplicate.executionId=b.executionId AND duplicate.modelCallId=b.modelCallId AND duplicate.partIndexStart=b.partIndexStart AND duplicate.rowid<b.rowid AND de.sequence<e.sequence) duplicateStart\n      FROM trace_event_entity e CROSS JOIN response_part_batch_entity b ON b.eventId=e.id AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId\n      CROSS JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId\n      WHERE e.traceId=? AND e.sequence>=? AND e.sequence<=? AND c.phase<>'compaction' AND\n      (e.sequence>? OR (e.sequence=? AND b.partIndexEnd>?)) ORDER BY e.sequence,b.rowid LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            0,
+            4002,
+            0,
+            0,
+            9007199254740991
+          ],
+          "plan": [
+            {
+              "id": 10,
+              "parent": 0,
+              "notused": 48,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"
+            },
+            {
+              "id": 22,
+              "parent": 0,
+              "notused": 61,
+              "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+            },
+            {
+              "id": 40,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            },
+            {
+              "id": 74,
+              "parent": 0,
+              "notused": 0,
+              "detail": "CORRELATED SCALAR SUBQUERY 1"
+            },
+            {
+              "id": 82,
+              "parent": 74,
+              "notused": 50,
+              "detail": "SEARCH prior USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=? AND partIndexStart<?)"
+            },
+            {
+              "id": 93,
+              "parent": 74,
+              "notused": 46,
+              "detail": "SEARCH pe USING INDEX sqlite_autoindex_trace_event_entity_1 (id=?)"
+            },
+            {
+              "id": 114,
+              "parent": 0,
+              "notused": 0,
+              "detail": "CORRELATED SCALAR SUBQUERY 2"
+            },
+            {
+              "id": 121,
+              "parent": 114,
+              "notused": 49,
+              "detail": "SEARCH duplicate USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=? AND partIndexStart=? AND rowid<?)"
+            },
+            {
+              "id": 130,
+              "parent": 114,
+              "notused": 46,
+              "detail": "SEARCH de USING INDEX sqlite_autoindex_trace_event_entity_1 (id=?)"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 702.4294069999914,
+          "sql": "SELECT CASE WHEN coalesce(length(CAST(m.id AS BLOB)),0)<=256 THEN m.id ELSE NULL END id,CASE WHEN coalesce(length(CAST(m.role AS BLOB)),0)<=256 THEN m.role ELSE NULL END role,CASE WHEN coalesce(length(CAST(m.conversationId AS BLOB)),0)<=256 THEN m.conversationId ELSE NULL END conversationId,CASE WHEN coalesce(length(CAST(m.taskId AS BLOB)),0)<=256 THEN m.taskId ELSE NULL END taskId,CASE WHEN coalesce(length(CAST(m.stepId AS BLOB)),0)<=256 THEN m.stepId ELSE NULL END stepId,CASE WHEN coalesce(length(CAST(m.actorUserId AS BLOB)),0)<=256 THEN m.actorUserId ELSE NULL END actorUserId,CASE WHEN coalesce(length(CAST(m.generationRunId AS BLOB)),0)<=256 THEN m.generationRunId ELSE NULL END generationRunId,CASE WHEN coalesce(length(CAST(m.executionId AS BLOB)),0)<=256 THEN m.executionId ELSE NULL END executionId,CASE WHEN coalesce(length(CAST(m.modelCallId AS BLOB)),0)<=256 THEN m.modelCallId ELSE NULL END modelCallId,\n    CASE WHEN length(CAST(m.streamParts AS BLOB))<=2048 THEN m.streamParts ELSE NULL END parts,\n    length(CAST(m.streamParts AS BLOB)) sourceBytes,\n    CASE WHEN length(CAST(m.streamParts AS BLOB))<=2048 THEN CASE WHEN json_valid(m.streamParts) THEN EXISTS(SELECT 1 FROM json_each(m.streamParts) ref WHERE json_extract(ref.value,'$.type')='journal-transcript-reference') ELSE 0 END ELSE NULL END hasReference,\n    CASE WHEN coalesce(length(CAST(c.projectId AS BLOB)),0)<=256 THEN c.projectId ELSE NULL END conversationProjectId,CASE WHEN coalesce(length(CAST(t.projectId AS BLOB)),0)<=256 THEN t.projectId ELSE NULL END taskProjectId,\n    (coalesce(length(CAST(m.id AS BLOB)),0)>256 OR coalesce(length(CAST(m.role AS BLOB)),0)>256 OR coalesce(length(CAST(m.conversationId AS BLOB)),0)>256 OR coalesce(length(CAST(m.taskId AS BLOB)),0)>256 OR coalesce(length(CAST(m.stepId AS BLOB)),0)>256 OR coalesce(length(CAST(m.actorUserId AS BLOB)),0)>256 OR coalesce(length(CAST(m.generationRunId AS BLOB)),0)>256 OR coalesce(length(CAST(m.executionId AS BLOB)),0)>256 OR coalesce(length(CAST(m.modelCallId AS BLOB)),0)>256 OR coalesce(length(CAST(c.projectId AS BLOB)),0)>256 OR coalesce(length(CAST(t.projectId AS BLOB)),0)>256) metadataOversize\n    FROM message_entity m LEFT JOIN conversation_entity c ON c.id=m.conversationId LEFT JOIN task_entity t ON t.id=m.taskId WHERE m.id=?",
+          "parameters": [
+            "7bb9efdf-b9f1-48e3-9621-6d2e29f86dce"
+          ],
+          "plan": [
+            {
+              "id": 7,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH m USING INDEX sqlite_autoindex_message_entity_1 (id=?)"
+            },
+            {
+              "id": 14,
+              "parent": 0,
+              "notused": 47,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_conversation_entity_1 (id=?) LEFT-JOIN"
+            },
+            {
+              "id": 22,
+              "parent": 0,
+              "notused": 47,
+              "detail": "SEARCH t USING INDEX sqlite_autoindex_task_entity_1 (id=?) LEFT-JOIN"
+            },
+            {
+              "id": 129,
+              "parent": 0,
+              "notused": 0,
+              "detail": "CORRELATED SCALAR SUBQUERY 1"
+            },
+            {
+              "id": 133,
+              "parent": 129,
+              "notused": 0,
+              "detail": "SCAN ref VIRTUAL TABLE INDEX 1:"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 425.85161599998173,
+          "sql": "SELECT CASE WHEN coalesce(length(CAST(id AS BLOB)),0)<=256 THEN id ELSE NULL END id,CASE WHEN coalesce(length(CAST(kind AS BLOB)),0)<=256 THEN kind ELSE NULL END kind,CASE WHEN coalesce(length(CAST(conversationId AS BLOB)),0)<=256 THEN conversationId ELSE NULL END conversationId,CASE WHEN coalesce(length(CAST(taskId AS BLOB)),0)<=256 THEN taskId ELSE NULL END taskId,CASE WHEN coalesce(length(CAST(taskStepId AS BLOB)),0)<=256 THEN taskStepId ELSE NULL END taskStepId,CASE WHEN coalesce(length(CAST(generationRunId AS BLOB)),0)<=256 THEN generationRunId ELSE NULL END generationRunId,CASE WHEN coalesce(length(CAST(projectId AS BLOB)),0)<=256 THEN projectId ELSE NULL END projectId,CASE WHEN coalesce(length(CAST(principalId AS BLOB)),0)<=256 THEN principalId ELSE NULL END principalId,lastEventSequence,(coalesce(length(CAST(id AS BLOB)),0)>256 OR coalesce(length(CAST(kind AS BLOB)),0)>256 OR coalesce(length(CAST(conversationId AS BLOB)),0)>256 OR coalesce(length(CAST(taskId AS BLOB)),0)>256 OR coalesce(length(CAST(taskStepId AS BLOB)),0)>256 OR coalesce(length(CAST(generationRunId AS BLOB)),0)>256 OR coalesce(length(CAST(projectId AS BLOB)),0)>256 OR coalesce(length(CAST(principalId AS BLOB)),0)>256) metadataOversize FROM execution_trace_entity WHERE id=?",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894"
+          ],
+          "plan": [
+            {
+              "id": 3,
+              "parent": 0,
+              "notused": 39,
+              "detail": "SEARCH execution_trace_entity USING INDEX sqlite_autoindex_execution_trace_entity_1 (id=?)"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 300.95843099999456,
+          "sql": "SELECT 1 present FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId WHERE b.executionId=? AND b.modelCallId=? AND e.sequence<=? LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            "8d7a0b17-6cbf-4423-a88c-79e2063d7e4e",
+            4002
+          ],
+          "plan": [
+            {
+              "id": 6,
+              "parent": 0,
+              "notused": 50,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"
+            },
+            {
+              "id": 19,
+              "parent": 0,
+              "notused": 60,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=?)"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 289.68960400001833,
+          "sql": "SELECT CASE WHEN coalesce(length(CAST(id AS BLOB)),0)<=256 THEN id ELSE NULL END id,CASE WHEN coalesce(length(CAST(executionId AS BLOB)),0)<=256 THEN executionId ELSE NULL END executionId,substr(stepId,1,128) stepId,substr(idempotencyKey,1,513) key,substr(phase,1,64) phase FROM execution_model_call_entity WHERE id=?",
+          "parameters": [
+            "8d7a0b17-6cbf-4423-a88c-79e2063d7e4e"
+          ],
+          "plan": [
+            {
+              "id": 3,
+              "parent": 0,
+              "notused": 39,
+              "detail": "SEARCH execution_model_call_entity USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            }
+          ]
+        },
+        {
+          "count": 1,
+          "wallMs": 3.2498750000004293,
+          "sql": "SELECT count(*) n FROM response_part_batch_entity b LEFT JOIN trace_event_entity e ON e.id=b.eventId LEFT JOIN execution_model_call_entity c ON c.id=b.modelCallId WHERE b.executionId=? AND b.rowid<=? AND (c.id IS NULL OR c.phase<>'compaction') AND (e.id IS NULL OR e.traceId<>b.executionId OR e.sequence<=?) AND (e.id IS NULL OR e.traceId<>b.executionId OR e.modelCallId IS NOT b.modelCallId OR c.id IS NULL OR c.executionId<>b.executionId)",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            4002,
+            4002
+          ],
+          "plan": [
+            {
+              "id": 8,
+              "parent": 0,
+              "notused": 61,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=?)"
+            },
+            {
+              "id": 17,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_1 (id=?) LEFT-JOIN"
+            },
+            {
+              "id": 33,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?) LEFT-JOIN"
+            }
+          ]
+        },
+        {
+          "count": 1,
+          "wallMs": 0.9959170000001905,
+          "sql": "SELECT b.rowid boundaryRowid FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE b.executionId=? AND e.sequence=? AND c.phase<>'compaction' LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            4002
+          ],
+          "plan": [
+            {
+              "id": 9,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence=?)"
+            },
+            {
+              "id": 18,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            },
+            {
+              "id": 33,
+              "parent": 0,
+              "notused": 60,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=?)"
+            }
+          ]
+        }
+      ],
+      "parts": 4002,
+      "wireBodyBytes": 16754154,
+      "wallMs": 22143.228208,
+      "cpuMicroseconds": {
+        "user": 13652744,
+        "system": 9239111
+      },
+      "sha256": "000b06df38ae5c015c5750a324b08341f456f1627a1af4ce605646c72b961377",
+      "processPeakMaxRss": 235056
+    },
+    {
+      "version": "V31",
+      "queryCount": 32023,
+      "queriesBySql": [
+        {
+          "count": 4002,
+          "wallMs": 675.1968610000367,
+          "sql": "SELECT substr(b.id,1,65) id,substr(b.modelCallId,1,65) modelCallId,b.partIndexStart,b.partIndexEnd,b.partCount,b.canonicalByteLength byteLength,substr(b.canonicalDigest,1,65) digest,b.purged,e.sequence,\n      CASE WHEN length(CAST(b.canonicalBody AS BLOB))<=65536 THEN b.canonicalBody ELSE NULL END body,\n      (SELECT prior.partIndexEnd FROM response_part_batch_entity prior CROSS JOIN trace_event_entity pe ON pe.id=prior.eventId AND pe.traceId=prior.executionId AND pe.modelCallId=prior.modelCallId WHERE prior.executionId=b.executionId AND prior.modelCallId=b.modelCallId AND prior.partIndexStart<b.partIndexStart AND prior.rowid<b.rowid AND pe.sequence<e.sequence ORDER BY prior.partIndexStart DESC LIMIT 1) previousEnd,\n      EXISTS(SELECT 1 FROM response_part_batch_entity duplicate CROSS JOIN trace_event_entity de ON de.id=duplicate.eventId AND de.traceId=duplicate.executionId AND de.modelCallId=duplicate.modelCallId WHERE duplicate.executionId=b.executionId AND duplicate.modelCallId=b.modelCallId AND duplicate.partIndexStart=b.partIndexStart AND duplicate.rowid<b.rowid AND de.sequence<e.sequence) duplicateStart\n      FROM trace_event_entity e CROSS JOIN response_part_batch_entity b INDEXED BY IDX_response_part_batch_eventId ON b.eventId=e.id AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId\n      CROSS JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId\n      WHERE e.traceId=? AND e.sequence>=? AND e.sequence<=? AND c.phase<>'compaction' AND\n      (e.sequence>? OR (e.sequence=? AND b.partIndexEnd>?)) ORDER BY e.sequence,b.rowid LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            0,
+            4002,
+            0,
+            0,
+            9007199254740991
+          ],
+          "plan": [
+            {
+              "id": 10,
+              "parent": 0,
+              "notused": 48,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"
+            },
+            {
+              "id": 22,
+              "parent": 0,
+              "notused": 61,
+              "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+            },
+            {
+              "id": 40,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            },
+            {
+              "id": 74,
+              "parent": 0,
+              "notused": 0,
+              "detail": "CORRELATED SCALAR SUBQUERY 1"
+            },
+            {
+              "id": 82,
+              "parent": 74,
+              "notused": 50,
+              "detail": "SEARCH prior USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=? AND partIndexStart<?)"
+            },
+            {
+              "id": 93,
+              "parent": 74,
+              "notused": 46,
+              "detail": "SEARCH pe USING INDEX sqlite_autoindex_trace_event_entity_1 (id=?)"
+            },
+            {
+              "id": 114,
+              "parent": 0,
+              "notused": 0,
+              "detail": "CORRELATED SCALAR SUBQUERY 2"
+            },
+            {
+              "id": 121,
+              "parent": 114,
+              "notused": 49,
+              "detail": "SEARCH duplicate USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=? AND partIndexStart=? AND rowid<?)"
+            },
+            {
+              "id": 130,
+              "parent": 114,
+              "notused": 46,
+              "detail": "SEARCH de USING INDEX sqlite_autoindex_trace_event_entity_1 (id=?)"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 544.0034659999183,
+          "sql": "SELECT CASE WHEN coalesce(length(CAST(m.id AS BLOB)),0)<=256 THEN m.id ELSE NULL END id,CASE WHEN coalesce(length(CAST(m.role AS BLOB)),0)<=256 THEN m.role ELSE NULL END role,CASE WHEN coalesce(length(CAST(m.conversationId AS BLOB)),0)<=256 THEN m.conversationId ELSE NULL END conversationId,CASE WHEN coalesce(length(CAST(m.taskId AS BLOB)),0)<=256 THEN m.taskId ELSE NULL END taskId,CASE WHEN coalesce(length(CAST(m.stepId AS BLOB)),0)<=256 THEN m.stepId ELSE NULL END stepId,CASE WHEN coalesce(length(CAST(m.actorUserId AS BLOB)),0)<=256 THEN m.actorUserId ELSE NULL END actorUserId,CASE WHEN coalesce(length(CAST(m.generationRunId AS BLOB)),0)<=256 THEN m.generationRunId ELSE NULL END generationRunId,CASE WHEN coalesce(length(CAST(m.executionId AS BLOB)),0)<=256 THEN m.executionId ELSE NULL END executionId,CASE WHEN coalesce(length(CAST(m.modelCallId AS BLOB)),0)<=256 THEN m.modelCallId ELSE NULL END modelCallId,\n    CASE WHEN length(CAST(m.streamParts AS BLOB))<=2048 THEN m.streamParts ELSE NULL END parts,\n    length(CAST(m.streamParts AS BLOB)) sourceBytes,\n    CASE WHEN length(CAST(m.streamParts AS BLOB))<=2048 THEN CASE WHEN json_valid(m.streamParts) THEN EXISTS(SELECT 1 FROM json_each(m.streamParts) ref WHERE json_extract(ref.value,'$.type')='journal-transcript-reference') ELSE 0 END ELSE NULL END hasReference,\n    CASE WHEN coalesce(length(CAST(c.projectId AS BLOB)),0)<=256 THEN c.projectId ELSE NULL END conversationProjectId,CASE WHEN coalesce(length(CAST(t.projectId AS BLOB)),0)<=256 THEN t.projectId ELSE NULL END taskProjectId,\n    (coalesce(length(CAST(m.id AS BLOB)),0)>256 OR coalesce(length(CAST(m.role AS BLOB)),0)>256 OR coalesce(length(CAST(m.conversationId AS BLOB)),0)>256 OR coalesce(length(CAST(m.taskId AS BLOB)),0)>256 OR coalesce(length(CAST(m.stepId AS BLOB)),0)>256 OR coalesce(length(CAST(m.actorUserId AS BLOB)),0)>256 OR coalesce(length(CAST(m.generationRunId AS BLOB)),0)>256 OR coalesce(length(CAST(m.executionId AS BLOB)),0)>256 OR coalesce(length(CAST(m.modelCallId AS BLOB)),0)>256 OR coalesce(length(CAST(c.projectId AS BLOB)),0)>256 OR coalesce(length(CAST(t.projectId AS BLOB)),0)>256) metadataOversize\n    FROM message_entity m LEFT JOIN conversation_entity c ON c.id=m.conversationId LEFT JOIN task_entity t ON t.id=m.taskId WHERE m.id=?",
+          "parameters": [
+            "7bb9efdf-b9f1-48e3-9621-6d2e29f86dce"
+          ],
+          "plan": [
+            {
+              "id": 7,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH m USING INDEX sqlite_autoindex_message_entity_1 (id=?)"
+            },
+            {
+              "id": 14,
+              "parent": 0,
+              "notused": 47,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_conversation_entity_1 (id=?) LEFT-JOIN"
+            },
+            {
+              "id": 22,
+              "parent": 0,
+              "notused": 47,
+              "detail": "SEARCH t USING INDEX sqlite_autoindex_task_entity_1 (id=?) LEFT-JOIN"
+            },
+            {
+              "id": 129,
+              "parent": 0,
+              "notused": 0,
+              "detail": "CORRELATED SCALAR SUBQUERY 1"
+            },
+            {
+              "id": 133,
+              "parent": 129,
+              "notused": 0,
+              "detail": "SCAN ref VIRTUAL TABLE INDEX 1:"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 361.6012489999448,
+          "sql": "SELECT CASE WHEN coalesce(length(CAST(id AS BLOB)),0)<=256 THEN id ELSE NULL END id,CASE WHEN coalesce(length(CAST(kind AS BLOB)),0)<=256 THEN kind ELSE NULL END kind,CASE WHEN coalesce(length(CAST(conversationId AS BLOB)),0)<=256 THEN conversationId ELSE NULL END conversationId,CASE WHEN coalesce(length(CAST(taskId AS BLOB)),0)<=256 THEN taskId ELSE NULL END taskId,CASE WHEN coalesce(length(CAST(taskStepId AS BLOB)),0)<=256 THEN taskStepId ELSE NULL END taskStepId,CASE WHEN coalesce(length(CAST(generationRunId AS BLOB)),0)<=256 THEN generationRunId ELSE NULL END generationRunId,CASE WHEN coalesce(length(CAST(projectId AS BLOB)),0)<=256 THEN projectId ELSE NULL END projectId,CASE WHEN coalesce(length(CAST(principalId AS BLOB)),0)<=256 THEN principalId ELSE NULL END principalId,lastEventSequence,(coalesce(length(CAST(id AS BLOB)),0)>256 OR coalesce(length(CAST(kind AS BLOB)),0)>256 OR coalesce(length(CAST(conversationId AS BLOB)),0)>256 OR coalesce(length(CAST(taskId AS BLOB)),0)>256 OR coalesce(length(CAST(taskStepId AS BLOB)),0)>256 OR coalesce(length(CAST(generationRunId AS BLOB)),0)>256 OR coalesce(length(CAST(projectId AS BLOB)),0)>256 OR coalesce(length(CAST(principalId AS BLOB)),0)>256) metadataOversize FROM execution_trace_entity WHERE id=?",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894"
+          ],
+          "plan": [
+            {
+              "id": 3,
+              "parent": 0,
+              "notused": 39,
+              "detail": "SEARCH execution_trace_entity USING INDEX sqlite_autoindex_execution_trace_entity_1 (id=?)"
+            }
+          ]
+        },
+        {
+          "count": 4002,
+          "wallMs": 348.14570200006347,
+          "sql": "SELECT 1 more FROM trace_event_entity e CROSS JOIN response_part_batch_entity b INDEXED BY IDX_response_part_batch_eventId ON b.eventId=e.id AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId CROSS JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE e.traceId=? AND e.sequence>=? AND e.sequence<=? AND c.phase<>'compaction' AND (e.sequence>? OR(e.sequence=? AND b.partIndexEnd>?)) LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            1,
+            4002,
+            1,
+            1,
+            0
+          ],
+          "plan": [
+            {
+              "id": 9,
+              "parent": 0,
+              "notused": 48,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"
+            },
+            {
+              "id": 21,
+              "parent": 0,
+              "notused": 61,
+              "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+            },
+            {
+              "id": 39,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            }
+          ]
+        },
+        {
+          "count": 4001,
+          "wallMs": 288.4208490000092,
+          "sql": "SELECT b.partIndexStart,b.partIndexEnd FROM trace_event_entity e CROSS JOIN response_part_batch_entity b INDEXED BY IDX_response_part_batch_eventId ON b.eventId=e.id AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId CROSS JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE e.traceId=? AND e.sequence=? AND c.phase<>'compaction' LIMIT 2",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            1
+          ],
+          "plan": [
+            {
+              "id": 9,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence=?)"
+            },
+            {
+              "id": 18,
+              "parent": 0,
+              "notused": 61,
+              "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+            },
+            {
+              "id": 30,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 260.86410999995496,
+          "sql": "SELECT 1 present FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId WHERE b.executionId=? AND b.modelCallId=? AND e.sequence<=? LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            "8d7a0b17-6cbf-4423-a88c-79e2063d7e4e",
+            4002
+          ],
+          "plan": [
+            {
+              "id": 6,
+              "parent": 0,
+              "notused": 50,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"
+            },
+            {
+              "id": 19,
+              "parent": 0,
+              "notused": 60,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=?)"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 256.765838000003,
+          "sql": "SELECT CASE WHEN coalesce(length(CAST(id AS BLOB)),0)<=256 THEN id ELSE NULL END id,CASE WHEN coalesce(length(CAST(executionId AS BLOB)),0)<=256 THEN executionId ELSE NULL END executionId,substr(stepId,1,128) stepId,substr(idempotencyKey,1,513) key,substr(phase,1,64) phase FROM execution_model_call_entity WHERE id=?",
+          "parameters": [
+            "8d7a0b17-6cbf-4423-a88c-79e2063d7e4e"
+          ],
+          "plan": [
+            {
+              "id": 3,
+              "parent": 0,
+              "notused": 39,
+              "detail": "SEARCH execution_model_call_entity USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            }
+          ]
+        },
+        {
+          "count": 4003,
+          "wallMs": 256.5263969999651,
+          "sql": "SELECT 1 present FROM trace_event_entity e CROSS JOIN response_part_batch_entity b INDEXED BY IDX_response_part_batch_eventId ON b.eventId=e.id AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId WHERE e.traceId=? AND e.sequence=? LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            4002
+          ],
+          "plan": [
+            {
+              "id": 6,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence=?)"
+            },
+            {
+              "id": 15,
+              "parent": 0,
+              "notused": 61,
+              "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+            }
+          ]
+        },
+        {
+          "count": 1,
+          "wallMs": 9.475000000002183,
+          "sql": "SELECT count(*) batches,coalesce(sum(length(CAST(b.canonicalBody AS BLOB))),0) bytes,\n    coalesce(sum(b.partIndexEnd-b.partIndexStart+1),0) parts,\n    coalesce(sum(CASE WHEN b.purged OR b.canonicalBody IS NULL THEN 1 ELSE 0 END),0) unavailable\n    FROM trace_event_entity e CROSS JOIN response_part_batch_entity b INDEXED BY IDX_response_part_batch_eventId ON b.eventId=e.id AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId\n    CROSS JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId\n    WHERE e.traceId=? AND e.sequence<=? AND c.phase<>'compaction'",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            4002
+          ],
+          "plan": [
+            {
+              "id": 9,
+              "parent": 0,
+              "notused": 50,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"
+            },
+            {
+              "id": 19,
+              "parent": 0,
+              "notused": 61,
+              "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+            },
+            {
+              "id": 31,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            }
+          ]
+        },
+        {
+          "count": 1,
+          "wallMs": 3.5283329999983835,
+          "sql": "SELECT count(*) n FROM response_part_batch_entity b LEFT JOIN trace_event_entity e ON e.id=b.eventId LEFT JOIN execution_model_call_entity c ON c.id=b.modelCallId WHERE b.executionId=? AND b.rowid<=? AND (c.id IS NULL OR c.phase<>'compaction') AND (e.id IS NULL OR e.traceId<>b.executionId OR e.sequence<=?) AND (e.id IS NULL OR e.traceId<>b.executionId OR e.modelCallId IS NOT b.modelCallId OR c.id IS NULL OR c.executionId<>b.executionId)",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            4002,
+            4002
+          ],
+          "plan": [
+            {
+              "id": 8,
+              "parent": 0,
+              "notused": 61,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=?)"
+            },
+            {
+              "id": 17,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_1 (id=?) LEFT-JOIN"
+            },
+            {
+              "id": 33,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?) LEFT-JOIN"
+            }
+          ]
+        },
+        {
+          "count": 1,
+          "wallMs": 1.1518340000002354,
+          "sql": "SELECT b.rowid boundaryRowid FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE b.executionId=? AND e.sequence=? AND c.phase<>'compaction' LIMIT 1",
+          "parameters": [
+            "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+            4002
+          ],
+          "plan": [
+            {
+              "id": 9,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence=?)"
+            },
+            {
+              "id": 18,
+              "parent": 0,
+              "notused": 46,
+              "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+            },
+            {
+              "id": 33,
+              "parent": 0,
+              "notused": 60,
+              "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=?)"
+            }
+          ]
+        }
+      ],
+      "parts": 4002,
+      "wireBodyBytes": 16754154,
+      "wallMs": 3139.0885830000007,
+      "cpuMicroseconds": {
+        "user": 2424239,
+        "system": 1505340
+      },
+      "sha256": "000b06df38ae5c015c5750a324b08341f456f1627a1af4ce605646c72b961377",
+      "processPeakMaxRss": 235056
+    }
+  ],
+  "actualFactoryCapture": {
+    "wallMs": 214.8585000000021,
+    "cpuMicroseconds": {
+      "user": 176306,
+      "system": 65835
+    },
+    "queryCount": 1006,
+    "parts": 4002,
+    "metadataQueries": [
+      {
+        "sql": "SELECT CASE WHEN length(CAST(id AS BLOB))<=256 THEN id ELSE NULL END AS id,CASE WHEN length(CAST(projectId AS BLOB))<=256 THEN projectId ELSE NULL END AS projectId,CASE WHEN length(CAST(principalId AS BLOB))<=256 THEN principalId ELSE NULL END AS principalId,CASE WHEN length(CAST(conversationId AS BLOB))<=256 THEN conversationId ELSE NULL END AS conversationId,CASE WHEN length(CAST(generationRunId AS BLOB))<=256 THEN generationRunId ELSE NULL END AS generationRunId,CASE WHEN length(CAST(taskId AS BLOB))<=256 THEN taskId ELSE NULL END AS taskId FROM execution_trace_entity WHERE id=?",
+        "parameters": [
+          "a3f5ca41-c7da-4f36-afb1-0d7addeef894"
+        ],
+        "wallMs": 0.11758299999928568,
+        "plan": [
+          {
+            "id": 3,
+            "parent": 0,
+            "notused": 39,
+            "detail": "SEARCH execution_trace_entity USING INDEX sqlite_autoindex_execution_trace_entity_1 (id=?)"
+          }
+        ]
+      },
+      {
+        "sql": "SELECT CASE WHEN length(CAST(actorUserId AS BLOB))<=256 THEN actorUserId END actorUserId FROM message_entity WHERE conversationId=? AND generationRunId=? AND role='user' LIMIT 1",
+        "parameters": [
+          "99e5b490-89f6-4d71-baff-feba1a3936c6",
+          "9f9a0df5-fe0f-46d7-83f8-4a1bc38a2c88"
+        ],
+        "wallMs": 0.0852919999997539,
+        "plan": [
+          {
+            "id": 3,
+            "parent": 0,
+            "notused": 216,
+            "detail": "SCAN message_entity"
+          }
+        ]
+      },
+      {
+        "sql": "SELECT COALESCE(MAX(e.sequence),0) throughSequence,COALESCE(SUM(length(CAST(COALESCE(b.canonicalBody,b.body) AS BLOB))),0) bytes,COALESCE(SUM(b.partCount),0) parts,COUNT(*) batchCount,SUM(CASE WHEN b.canonicalBody IS NULL AND b.canonicalDigest IS NULL AND b.canonicalByteLength IS NULL THEN 1 ELSE 0 END) legacyBatches,SUM(CASE WHEN b.canonicalBody IS NULL OR b.canonicalDigest IS NULL OR b.canonicalByteLength IS NULL THEN 1 ELSE 0 END) missingCanonical,CASE WHEN length(CAST(MIN(e.occurredAt) AS BLOB))<=64 THEN MIN(e.occurredAt) END firstPartAt,CASE WHEN length(CAST(MAX(e.occurredAt) AS BLOB))<=64 THEN MAX(e.occurredAt) END lastPartAt FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE b.executionId=? AND c.phase<>'compaction' ",
+        "parameters": [
+          "a3f5ca41-c7da-4f36-afb1-0d7addeef894"
+        ],
+        "wallMs": 9.403249999999389,
+        "plan": [
+          {
+            "id": 9,
+            "parent": 0,
+            "notused": 61,
+            "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=?)"
+          },
+          {
+            "id": 16,
+            "parent": 0,
+            "notused": 46,
+            "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+          },
+          {
+            "id": 30,
+            "parent": 0,
+            "notused": 46,
+            "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_1 (id=?)"
+          }
+        ]
+      },
+      {
+        "sql": "SELECT CASE WHEN length(CAST(b.modelCallId AS BLOB))<=256 THEN b.modelCallId END modelCallId FROM response_part_batch_entity b JOIN trace_event_entity e ON e.id=b.eventId AND e.traceId=b.executionId AND e.modelCallId=b.modelCallId JOIN execution_model_call_entity c ON c.id=b.modelCallId AND c.executionId=b.executionId WHERE b.executionId=? AND e.sequence<=? AND c.phase<>'compaction'  ORDER BY e.sequence DESC LIMIT 1",
+        "parameters": [
+          "a3f5ca41-c7da-4f36-afb1-0d7addeef894",
+          4002
+        ],
+        "wallMs": 1.1262910000004922,
+        "plan": [
+          {
+            "id": 10,
+            "parent": 0,
+            "notused": 50,
+            "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"
+          },
+          {
+            "id": 19,
+            "parent": 0,
+            "notused": 46,
+            "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+          },
+          {
+            "id": 34,
+            "parent": 0,
+            "notused": 60,
+            "detail": "SEARCH b USING INDEX IDX_6d3740958d5cf98028b4be53c4 (executionId=? AND modelCallId=?)"
+          }
+        ]
+      }
+    ]
+  },
+  "rssScope": "process cumulative peak, includes fixture; not attributable query delta",
+  "fullBodyTraversalBeforeAfter": false,
+  "causalPerformanceGate": false
+}

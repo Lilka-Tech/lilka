@@ -1,0 +1,1617 @@
+{
+  "scenario": "A06-dialogue-interruptions",
+  "status": "passed",
+  "lanes": [
+    {
+      "lane": "cancel",
+      "status": "passed",
+      "questionId": "838bea9a-5e57-43c0-bf2f-711ce879d36d",
+      "parentId": "b9b631a6-3719-4dde-a5ff-c94ed592a920",
+      "leaderId": "2a9d668f-dd45-43cb-921c-233a66ec6993",
+      "workerId": "52532daf-1ede-4d32-99cb-32827811e507",
+      "runIds": [
+        "419545bf-487e-455f-abac-56e7cfdc6a84"
+      ],
+      "receiptIds": [
+        "ccec78fb-0588-4246-975c-2f1cd6d26dc8",
+        "8ca37c30-ba7a-477a-b531-0dcadb0063bf"
+      ],
+      "receiptOutcomes": [
+        "cancelled",
+        "cancelled"
+      ],
+      "outcome": {
+        "status": "cancelled",
+        "reason": "aborted"
+      },
+      "acceptedRequests": 4,
+      "upstreamClosed": true,
+      "noRedispatch": true,
+      "resources": {
+        "streams": {
+          "aggregate": {
+            "usedBytes": 27488,
+            "peakBytes": 1749900,
+            "maxBytes": 33554432
+          },
+          "transport": {
+            "usedBytes": 4352,
+            "peakBytes": 37888,
+            "maxBytes": 16777216,
+            "owners": 1,
+            "maxOwners": 1024,
+            "activeResultOwners": 0,
+            "connections": 0,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 0,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 167,
+            "disposedWrites": 0
+          },
+          "contextSource": {
+            "usedBytes": 0,
+            "peakBytes": 6948,
+            "maxBytes": 33554432
+          },
+          "dialogue": {
+            "usedBytes": 0,
+            "peakBytes": 3628,
+            "maxBytes": 8388608,
+            "liveScopes": 0,
+            "liveQuestions": 0
+          },
+          "channels": {
+            "usedBytes": 0,
+            "peakBytes": 848,
+            "maxBytes": 8388608
+          },
+          "conversationLive": {
+            "usedBytes": 23136,
+            "peakBytes": 23136,
+            "maxBytes": 4194304
+          },
+          "journal": {
+            "usedBytes": 0,
+            "peakBytes": 35316,
+            "maxBytes": 4194304
+          },
+          "replay": {
+            "usedBytes": 0,
+            "peakBytes": 1050624,
+            "maxBytes": 16777216
+          },
+          "runRetention": {
+            "usedBytes": 0,
+            "peakBytes": 721160,
+            "maxBytes": 33554432
+          },
+          "spoolBytes": 0,
+          "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+          "acpRawReader": {
+            "usedBytes": 0,
+            "peakBytes": 2470,
+            "maxBytes": 16777216
+          }
+        },
+        "observerRequest": {
+          "ownerId": "2cb824de-f22b-441d-872e-06b0d5807bcc",
+          "reservedBytesAtSnapshot": 4352,
+          "stage": "transport"
+        },
+        "backendProcessMemory": {
+          "runtime": "bun",
+          "pid": 45759,
+          "observedAt": "2026-10-22T04:47:12.168Z",
+          "status": "available",
+          "rss": 746176512,
+          "heapUsed": 177143618,
+          "heapTotal": 171307008,
+          "external": 54786183,
+          "arrayBuffers": 1570605,
+          "logicalPayloadAccounting": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 1053,
+          "logicalRows": 2,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        },
+        "storage": {
+          "status": "available",
+          "logicalBytes": 140598,
+          "logicalRows": 88,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        }
+      },
+      "foreground": {
+        "scope": "foreground-closed-quiet",
+        "action": "actual-about-blank-navigation",
+        "mountedResources": {
+          "streams": {
+            "aggregate": {
+              "usedBytes": 35680,
+              "peakBytes": 1749900,
+              "maxBytes": 33554432
+            },
+            "channels": {
+              "usedBytes": 0,
+              "peakBytes": 848,
+              "maxBytes": 8388608
+            },
+            "conversationLive": {
+              "usedBytes": 23136,
+              "peakBytes": 23136,
+              "maxBytes": 4194304
+            },
+            "journal": {
+              "usedBytes": 0,
+              "peakBytes": 35316,
+              "maxBytes": 4194304
+            },
+            "replay": {
+              "usedBytes": 0,
+              "peakBytes": 1050624,
+              "maxBytes": 16777216
+            },
+            "runRetention": {
+              "usedBytes": 0,
+              "peakBytes": 721160,
+              "maxBytes": 33554432
+            },
+            "dialogue": {
+              "usedBytes": 0,
+              "peakBytes": 3628,
+              "maxBytes": 8388608,
+              "liveScopes": 0,
+              "liveQuestions": 0
+            },
+            "contextSource": {
+              "usedBytes": 0,
+              "peakBytes": 6948,
+              "maxBytes": 33554432
+            },
+            "transport": {
+              "usedBytes": 12544,
+              "peakBytes": 37888,
+              "maxBytes": 16777216,
+              "owners": 2,
+              "maxOwners": 1024,
+              "activeResultOwners": 1,
+              "connections": 1,
+              "maxConnections": 1024,
+              "liveConnectionMetadataBytes": 4096,
+              "queuedPackets": 0,
+              "acknowledgedWrites": 166,
+              "disposedWrites": 0
+            },
+            "acpRawReader": {
+              "usedBytes": 0,
+              "peakBytes": 2470,
+              "maxBytes": 16777216
+            }
+          },
+          "observerRequest": {
+            "ownerId": "4893e1d8-0c5d-4bf7-a20e-5129e3d93095",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "storage": {
+            "status": "available",
+            "logicalBytes": 140598,
+            "logicalRows": 88,
+            "maxLogicalBytes": 268435456,
+            "maxLogicalRows": 1000000,
+            "physicalFileQuota": false
+          },
+          "dialogueStorage": {
+            "status": "available",
+            "logicalBytes": 1053,
+            "logicalRows": 2,
+            "maxLogicalBytes": 67108864,
+            "maxLogicalRows": 100000,
+            "physicalFileQuota": false
+          },
+          "backendProcessMemory": {
+            "status": "available",
+            "runtime": "bun",
+            "pid": 45759,
+            "observedAt": "2026-10-22T04:47:12.112Z",
+            "rss": 746160128,
+            "heapUsed": 177143618,
+            "heapTotal": 171270144,
+            "external": 54784356,
+            "arrayBuffers": 1568778,
+            "logicalPayloadAccounting": false
+          }
+        },
+        "physicalGcAsserted": false,
+        "nativeHeapZeroAsserted": false,
+        "lastDetachedResources": {
+          "streams": {
+            "aggregate": {
+              "usedBytes": 27488,
+              "peakBytes": 1749900,
+              "maxBytes": 33554432
+            },
+            "channels": {
+              "usedBytes": 0,
+              "peakBytes": 848,
+              "maxBytes": 8388608
+            },
+            "conversationLive": {
+              "usedBytes": 23136,
+              "peakBytes": 23136,
+              "maxBytes": 4194304
+            },
+            "journal": {
+              "usedBytes": 0,
+              "peakBytes": 35316,
+              "maxBytes": 4194304
+            },
+            "replay": {
+              "usedBytes": 0,
+              "peakBytes": 1050624,
+              "maxBytes": 16777216
+            },
+            "runRetention": {
+              "usedBytes": 0,
+              "peakBytes": 721160,
+              "maxBytes": 33554432
+            },
+            "dialogue": {
+              "usedBytes": 0,
+              "peakBytes": 3628,
+              "maxBytes": 8388608,
+              "liveScopes": 0,
+              "liveQuestions": 0
+            },
+            "contextSource": {
+              "usedBytes": 0,
+              "peakBytes": 6948,
+              "maxBytes": 33554432
+            },
+            "transport": {
+              "usedBytes": 4352,
+              "peakBytes": 37888,
+              "maxBytes": 16777216,
+              "owners": 1,
+              "maxOwners": 1024,
+              "activeResultOwners": 0,
+              "connections": 0,
+              "maxConnections": 1024,
+              "liveConnectionMetadataBytes": 0,
+              "queuedPackets": 0,
+              "acknowledgedWrites": 167,
+              "disposedWrites": 0
+            },
+            "acpRawReader": {
+              "usedBytes": 0,
+              "peakBytes": 2470,
+              "maxBytes": 16777216
+            }
+          },
+          "observerRequest": {
+            "ownerId": "2cb824de-f22b-441d-872e-06b0d5807bcc",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "storage": {
+            "status": "available",
+            "logicalBytes": 140598,
+            "logicalRows": 88,
+            "maxLogicalBytes": 268435456,
+            "maxLogicalRows": 1000000,
+            "physicalFileQuota": false
+          },
+          "dialogueStorage": {
+            "status": "available",
+            "logicalBytes": 1053,
+            "logicalRows": 2,
+            "maxLogicalBytes": 67108864,
+            "maxLogicalRows": 100000,
+            "physicalFileQuota": false
+          },
+          "backendProcessMemory": {
+            "status": "available",
+            "runtime": "bun",
+            "pid": 45759,
+            "observedAt": "2026-10-22T04:47:12.168Z",
+            "rss": 746176512,
+            "heapUsed": 177143618,
+            "heapTotal": 171307008,
+            "external": 54786183,
+            "arrayBuffers": 1570605,
+            "logicalPayloadAccounting": false
+          }
+        },
+        "restoredForNextLane": true,
+        "restoredUrl": "file:///Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar/dist/index.html#/projects/815bbab2-d9e0-4511-8900-4e90e3b2ae44/work?conversation=b9b631a6-3719-4dde-a5ff-c94ed592a920"
+      },
+      "events": [
+        {
+          "sequence": 0,
+          "type": "accepted",
+          "turnId": "parent-delegates",
+          "requestBytes": 4492
+        },
+        {
+          "sequence": 1,
+          "type": "chunk",
+          "turnId": "parent-delegates"
+        },
+        {
+          "sequence": 2,
+          "type": "completed",
+          "turnId": "parent-delegates"
+        },
+        {
+          "sequence": 3,
+          "type": "accepted",
+          "turnId": "leader-delegates",
+          "requestBytes": 4585
+        },
+        {
+          "sequence": 4,
+          "type": "chunk",
+          "turnId": "leader-delegates"
+        },
+        {
+          "sequence": 5,
+          "type": "completed",
+          "turnId": "leader-delegates"
+        },
+        {
+          "sequence": 6,
+          "type": "accepted",
+          "turnId": "worker-asks",
+          "requestBytes": 4481
+        },
+        {
+          "sequence": 7,
+          "type": "chunk",
+          "turnId": "worker-asks"
+        },
+        {
+          "sequence": 8,
+          "type": "completed",
+          "turnId": "worker-asks"
+        },
+        {
+          "sequence": 9,
+          "type": "accepted",
+          "turnId": "leader-answers",
+          "requestBytes": 5042
+        },
+        {
+          "sequence": 10,
+          "type": "chunk",
+          "turnId": "leader-answers"
+        },
+        {
+          "sequence": 11,
+          "type": "barrier",
+          "turnId": "leader-answers",
+          "detail": "a06-active-parent-answer-held"
+        },
+        {
+          "sequence": 12,
+          "type": "cancelled",
+          "turnId": "leader-answers"
+        }
+      ]
+    },
+    {
+      "lane": "restart",
+      "status": "passed",
+      "questionId": "0d73d4d4-2ad9-491b-9c2f-82a8b9f21f8d",
+      "parentId": "82cd0b77-de46-4053-8aea-021375b53e91",
+      "leaderId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+      "workerId": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+      "runIds": [
+        "56da445c-d9f1-44d8-8f83-51ec6ba4b88d"
+      ],
+      "receiptIds": [
+        "ea4e0d45-ef5e-4c64-804c-3474e1199f2c",
+        "df258711-870c-4302-9544-39ea22c8f531"
+      ],
+      "receiptOutcomes": [
+        "failed",
+        "failed"
+      ],
+      "outcome": {
+        "status": "cancelled",
+        "reason": "interrupted_restart"
+      },
+      "acceptedRequests": 4,
+      "upstreamClosed": true,
+      "noRedispatch": true,
+      "resources": {
+        "streams": {
+          "aggregate": {
+            "usedBytes": 4352,
+            "peakBytes": 1116800,
+            "maxBytes": 33554432
+          },
+          "transport": {
+            "usedBytes": 4352,
+            "peakBytes": 30208,
+            "maxBytes": 16777216,
+            "owners": 1,
+            "maxOwners": 1024,
+            "activeResultOwners": 0,
+            "connections": 0,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 0,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 13,
+            "disposedWrites": 0
+          },
+          "contextSource": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 33554432
+          },
+          "dialogue": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608,
+            "liveScopes": 0,
+            "liveQuestions": 0
+          },
+          "channels": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608
+          },
+          "conversationLive": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 4194304
+          },
+          "journal": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 4194304
+          },
+          "replay": {
+            "usedBytes": 0,
+            "peakBytes": 1050624,
+            "maxBytes": 16777216
+          },
+          "runRetention": {
+            "usedBytes": 0,
+            "peakBytes": 131328,
+            "maxBytes": 33554432
+          },
+          "spoolBytes": 0,
+          "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+          "acpRawReader": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 16777216
+          }
+        },
+        "observerRequest": {
+          "ownerId": "5411ce75-4cb2-407e-bbd6-0a914d8aa47e",
+          "reservedBytesAtSnapshot": 4352,
+          "stage": "transport"
+        },
+        "backendProcessMemory": {
+          "runtime": "bun",
+          "pid": 45983,
+          "observedAt": "2026-10-22T04:47:18.192Z",
+          "status": "available",
+          "rss": 564838400,
+          "heapUsed": 171033282,
+          "heapTotal": 180062208,
+          "external": 44473719,
+          "arrayBuffers": 64196,
+          "logicalPayloadAccounting": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 2108,
+          "logicalRows": 4,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        },
+        "storage": {
+          "status": "available",
+          "logicalBytes": 205794,
+          "logicalRows": 125,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        }
+      },
+      "foreground": {
+        "scope": "foreground-closed-quiet",
+        "action": "actual-about-blank-navigation",
+        "mountedResources": {
+          "streams": {
+            "aggregate": {
+              "usedBytes": 4352,
+              "peakBytes": 1116800,
+              "maxBytes": 33554432
+            },
+            "channels": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608
+            },
+            "conversationLive": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "journal": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "replay": {
+              "usedBytes": 0,
+              "peakBytes": 1050624,
+              "maxBytes": 16777216
+            },
+            "runRetention": {
+              "usedBytes": 0,
+              "peakBytes": 131328,
+              "maxBytes": 33554432
+            },
+            "dialogue": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608,
+              "liveScopes": 0,
+              "liveQuestions": 0
+            },
+            "contextSource": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 33554432
+            },
+            "transport": {
+              "usedBytes": 4352,
+              "peakBytes": 30208,
+              "maxBytes": 16777216,
+              "owners": 1,
+              "maxOwners": 1024,
+              "activeResultOwners": 0,
+              "connections": 0,
+              "maxConnections": 1024,
+              "liveConnectionMetadataBytes": 0,
+              "queuedPackets": 0,
+              "acknowledgedWrites": 12,
+              "disposedWrites": 0
+            },
+            "acpRawReader": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 16777216
+            }
+          },
+          "observerRequest": {
+            "ownerId": "8c2243a2-db35-4b59-aa9a-4f4d4f95a8e7",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "storage": {
+            "status": "available",
+            "logicalBytes": 205794,
+            "logicalRows": 125,
+            "maxLogicalBytes": 268435456,
+            "maxLogicalRows": 1000000,
+            "physicalFileQuota": false
+          },
+          "dialogueStorage": {
+            "status": "available",
+            "logicalBytes": 2108,
+            "logicalRows": 4,
+            "maxLogicalBytes": 67108864,
+            "maxLogicalRows": 100000,
+            "physicalFileQuota": false
+          },
+          "backendProcessMemory": {
+            "status": "available",
+            "runtime": "bun",
+            "pid": 45983,
+            "observedAt": "2026-10-22T04:47:18.137Z",
+            "rss": 564838400,
+            "heapUsed": 171033282,
+            "heapTotal": 180052992,
+            "external": 44471922,
+            "arrayBuffers": 62399,
+            "logicalPayloadAccounting": false
+          }
+        },
+        "physicalGcAsserted": false,
+        "nativeHeapZeroAsserted": false,
+        "lastDetachedResources": {
+          "streams": {
+            "aggregate": {
+              "usedBytes": 4352,
+              "peakBytes": 1116800,
+              "maxBytes": 33554432
+            },
+            "channels": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608
+            },
+            "conversationLive": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "journal": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "replay": {
+              "usedBytes": 0,
+              "peakBytes": 1050624,
+              "maxBytes": 16777216
+            },
+            "runRetention": {
+              "usedBytes": 0,
+              "peakBytes": 131328,
+              "maxBytes": 33554432
+            },
+            "dialogue": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608,
+              "liveScopes": 0,
+              "liveQuestions": 0
+            },
+            "contextSource": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 33554432
+            },
+            "transport": {
+              "usedBytes": 4352,
+              "peakBytes": 30208,
+              "maxBytes": 16777216,
+              "owners": 1,
+              "maxOwners": 1024,
+              "activeResultOwners": 0,
+              "connections": 0,
+              "maxConnections": 1024,
+              "liveConnectionMetadataBytes": 0,
+              "queuedPackets": 0,
+              "acknowledgedWrites": 13,
+              "disposedWrites": 0
+            },
+            "acpRawReader": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 16777216
+            }
+          },
+          "observerRequest": {
+            "ownerId": "5411ce75-4cb2-407e-bbd6-0a914d8aa47e",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "storage": {
+            "status": "available",
+            "logicalBytes": 205794,
+            "logicalRows": 125,
+            "maxLogicalBytes": 268435456,
+            "maxLogicalRows": 1000000,
+            "physicalFileQuota": false
+          },
+          "dialogueStorage": {
+            "status": "available",
+            "logicalBytes": 2108,
+            "logicalRows": 4,
+            "maxLogicalBytes": 67108864,
+            "maxLogicalRows": 100000,
+            "physicalFileQuota": false
+          },
+          "backendProcessMemory": {
+            "status": "available",
+            "runtime": "bun",
+            "pid": 45983,
+            "observedAt": "2026-10-22T04:47:18.192Z",
+            "rss": 564838400,
+            "heapUsed": 171033282,
+            "heapTotal": 180062208,
+            "external": 44473719,
+            "arrayBuffers": 64196,
+            "logicalPayloadAccounting": false
+          }
+        }
+      },
+      "events": [
+        {
+          "sequence": 0,
+          "type": "accepted",
+          "turnId": "parent-delegates",
+          "requestBytes": 4495
+        },
+        {
+          "sequence": 1,
+          "type": "chunk",
+          "turnId": "parent-delegates"
+        },
+        {
+          "sequence": 2,
+          "type": "completed",
+          "turnId": "parent-delegates"
+        },
+        {
+          "sequence": 3,
+          "type": "accepted",
+          "turnId": "leader-delegates",
+          "requestBytes": 4589
+        },
+        {
+          "sequence": 4,
+          "type": "chunk",
+          "turnId": "leader-delegates"
+        },
+        {
+          "sequence": 5,
+          "type": "completed",
+          "turnId": "leader-delegates"
+        },
+        {
+          "sequence": 6,
+          "type": "accepted",
+          "turnId": "worker-asks",
+          "requestBytes": 4484
+        },
+        {
+          "sequence": 7,
+          "type": "chunk",
+          "turnId": "worker-asks"
+        },
+        {
+          "sequence": 8,
+          "type": "completed",
+          "turnId": "worker-asks"
+        },
+        {
+          "sequence": 9,
+          "type": "accepted",
+          "turnId": "leader-answers",
+          "requestBytes": 5048
+        },
+        {
+          "sequence": 10,
+          "type": "chunk",
+          "turnId": "leader-answers"
+        },
+        {
+          "sequence": 11,
+          "type": "barrier",
+          "turnId": "leader-answers",
+          "detail": "a06-active-parent-answer-held"
+        },
+        {
+          "sequence": 12,
+          "type": "cancelled",
+          "turnId": "leader-answers"
+        },
+        {
+          "sequence": 13,
+          "type": "models"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "realUi": true,
+    "realSdkHttp": true,
+    "fileSqlite": true,
+    "realTools": true,
+    "realModels": false,
+    "realAcps": false
+  },
+  "attempt": {
+    "lane": "restart",
+    "before": {
+      "question": {
+        "questionId": "0d73d4d4-2ad9-491b-9c2f-82a8b9f21f8d",
+        "subagentId": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+        "runId": "ea4e0d45-ef5e-4c64-804c-3474e1199f2c",
+        "state": "pending",
+        "leaderId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+        "parentId": "82cd0b77-de46-4053-8aea-021375b53e91",
+        "projectId": "8873c703-1652-46a0-bc30-d52e2b5376ca",
+        "question": "DIALOGUE_WHICH_CONTRACT?_A06_restart",
+        "context": "DIALOGUE_SYNTHETIC_CONTEXT_A06_restart"
+      },
+      "dialogue": {
+        "questionId": "0d73d4d4-2ad9-491b-9c2f-82a8b9f21f8d",
+        "runId": "ea4e0d45-ef5e-4c64-804c-3474e1199f2c",
+        "subagentId": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+        "state": "pending",
+        "payload": "{\"runId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"subagentId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"questionId\":\"0d73d4d4-2ad9-491b-9c2f-82a8b9f21f8d\",\"depth\":2,\"question\":\"DIALOGUE_WHICH_CONTRACT?_A06_restart\",\"context\":\"DIALOGUE_SYNTHETIC_CONTEXT_A06_restart\"}",
+        "outcome": null
+      },
+      "conversations": [
+        {
+          "id": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "parentConversationId": null,
+          "projectId": "8873c703-1652-46a0-bc30-d52e2b5376ca",
+          "targetId": "fd950817-eadd-4b89-b046-4d7f88fc8339"
+        },
+        {
+          "id": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+          "parentConversationId": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "projectId": "8873c703-1652-46a0-bc30-d52e2b5376ca",
+          "targetId": "a0274ae8-909b-44b9-b303-5987f7421f03"
+        },
+        {
+          "id": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+          "parentConversationId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+          "projectId": "8873c703-1652-46a0-bc30-d52e2b5376ca",
+          "targetId": "0a7fa492-1e64-497f-9542-16db88abf745"
+        }
+      ],
+      "runs": [
+        {
+          "id": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "conversationId": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "status": "running",
+          "errorCode": null
+        }
+      ],
+      "messages": [
+        {
+          "id": "2cd88163-e1c4-4497-8a6a-ed06f58779bd",
+          "conversationId": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "role": "user",
+          "generationRunId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "lifecycleStatus": "completed",
+          "providerMetadata": null,
+          "content": "[{\"type\":\"text\",\"text\":\"DIALOGUE_PARENT_REQUEST_A06_restart\"}]"
+        },
+        {
+          "id": "4c3efa25-addc-4ac6-839e-c132aa3da634",
+          "conversationId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+          "role": "user",
+          "generationRunId": "ea4e0d45-ef5e-4c64-804c-3474e1199f2c",
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"conversationMessage\":{\"sourceConversationId\":\"82cd0b77-de46-4053-8aea-021375b53e91\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_restart\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_restart\"},\"subagentDelivery\":{\"receiptId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"messageId\":\"4c3efa25-addc-4ac6-839e-c132aa3da634\",\"sourceMessageId\":\"3d44f146-8c42-4469-befc-fd9e6c3c5c64\",\"generationRunId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"subagentId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"conversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"deliveryStatus\":\"received\",\"executionStatus\":\"processing\",\"conversationMessage\":{\"sourceConversationId\":\"82cd0b77-de46-4053-8aea-021375b53e91\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_restart\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_restart\"},\"text\":\"\"}}",
+          "content": "[{\"type\":\"text\",\"text\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_restart\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_restart\"}]"
+        },
+        {
+          "id": "3d44f146-8c42-4469-befc-fd9e6c3c5c64",
+          "conversationId": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"subagentDeliveryReceipt\":{\"receiptId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"messageId\":\"4c3efa25-addc-4ac6-839e-c132aa3da634\",\"sourceMessageId\":\"3d44f146-8c42-4469-befc-fd9e6c3c5c64\",\"generationRunId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"subagentId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"conversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"deliveryStatus\":\"received\",\"executionStatus\":\"processing\",\"conversationMessage\":{\"sourceConversationId\":\"82cd0b77-de46-4053-8aea-021375b53e91\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_restart\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_restart\"},\"text\":\"\"}}",
+          "content": "\"\""
+        },
+        {
+          "id": "5197ee49-8f1b-4e2e-b202-0b6ff5aea3c6",
+          "conversationId": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+          "role": "user",
+          "generationRunId": "df258711-870c-4302-9544-39ea22c8f531",
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"conversationMessage\":{\"sourceConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_restart\"},\"subagentDelivery\":{\"receiptId\":\"df258711-870c-4302-9544-39ea22c8f531\",\"messageId\":\"5197ee49-8f1b-4e2e-b202-0b6ff5aea3c6\",\"sourceMessageId\":\"8cc46496-a5d7-4a9d-8356-411cc8f3e68d\",\"generationRunId\":\"df258711-870c-4302-9544-39ea22c8f531\",\"subagentId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"conversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"deliveryStatus\":\"received\",\"executionStatus\":\"processing\",\"conversationMessage\":{\"sourceConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_restart\"},\"text\":\"\"}}",
+          "content": "[{\"type\":\"text\",\"text\":\"DIALOGUE_WORKER_TASK_A06_restart\"}]"
+        },
+        {
+          "id": "8cc46496-a5d7-4a9d-8356-411cc8f3e68d",
+          "conversationId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"subagentDeliveryReceipt\":{\"receiptId\":\"df258711-870c-4302-9544-39ea22c8f531\",\"messageId\":\"5197ee49-8f1b-4e2e-b202-0b6ff5aea3c6\",\"sourceMessageId\":\"8cc46496-a5d7-4a9d-8356-411cc8f3e68d\",\"generationRunId\":\"df258711-870c-4302-9544-39ea22c8f531\",\"subagentId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"conversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"deliveryStatus\":\"received\",\"executionStatus\":\"processing\",\"conversationMessage\":{\"sourceConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_restart\"},\"text\":\"\"}}",
+          "content": "\"\""
+        }
+      ],
+      "admissions": [
+        {
+          "requestId": "5dea7a01-df2a-4456-a9dd-b85c18756413",
+          "teamId": "4cc26271-8e32-49b3-a32e-72ad0b64bbd0",
+          "providerId": "54458790-50a2-4e20-9886-a1f8a74d9867",
+          "state": "suspended"
+        },
+        {
+          "requestId": "aee7e906-c48e-431c-a16a-9bdcf49fc68f",
+          "teamId": "e457859e-87d4-4f67-ba4f-2257a203a62f",
+          "providerId": "54458790-50a2-4e20-9886-a1f8a74d9867",
+          "state": "suspended"
+        },
+        {
+          "requestId": "5c140e19-4bca-41e8-ae52-7e9fa2de5b2f",
+          "teamId": "eb432322-a234-47c0-b7e4-3a07f9cd0e9c",
+          "providerId": "04e5b988-b83d-4647-bdb5-32f7f784995d",
+          "state": "suspended"
+        },
+        {
+          "requestId": "71f1a9e5-c958-498e-84e4-15b0ca595848",
+          "teamId": "8ba33cd9-8e86-4a20-ae6f-98d3645e5200",
+          "providerId": "04e5b988-b83d-4647-bdb5-32f7f784995d",
+          "state": "suspended"
+        },
+        {
+          "requestId": "d47ce7d1-959e-4b28-9bb1-751fe42394a6",
+          "teamId": "419545bf-487e-455f-abac-56e7cfdc6a84",
+          "providerId": "f1fcbeb2-efa1-48fd-88b1-f7b2c8fedc94",
+          "state": "suspended"
+        },
+        {
+          "requestId": "24e92dbd-84d1-4f1c-b282-711d8044764a",
+          "teamId": "419545bf-487e-455f-abac-56e7cfdc6a84",
+          "providerId": "f1fcbeb2-efa1-48fd-88b1-f7b2c8fedc94",
+          "state": "suspended"
+        },
+        {
+          "requestId": "72d735aa-e747-448d-8769-6c2832119ed3",
+          "teamId": "419545bf-487e-455f-abac-56e7cfdc6a84",
+          "providerId": "f1fcbeb2-efa1-48fd-88b1-f7b2c8fedc94",
+          "state": "suspended"
+        },
+        {
+          "requestId": "4bc9e5c3-d0f9-45ff-89f3-e27a29d854b2",
+          "teamId": "419545bf-487e-455f-abac-56e7cfdc6a84",
+          "providerId": "f1fcbeb2-efa1-48fd-88b1-f7b2c8fedc94",
+          "state": "suspended"
+        },
+        {
+          "requestId": "7bc9f0ec-5620-4df5-911c-1ce7ffc1da29",
+          "teamId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "providerId": "75d8efc5-0a97-46ed-9d90-c769637c77a1",
+          "state": "suspended"
+        },
+        {
+          "requestId": "5dcb23b9-a2a9-4549-be7d-ed3f3cfe23cf",
+          "teamId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "providerId": "75d8efc5-0a97-46ed-9d90-c769637c77a1",
+          "state": "suspended"
+        },
+        {
+          "requestId": "b5f0ae62-35c1-476c-99bc-f0cc93eeabda",
+          "teamId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "providerId": "75d8efc5-0a97-46ed-9d90-c769637c77a1",
+          "state": "suspended"
+        },
+        {
+          "requestId": "f708fcec-f212-4e42-80e9-97b9860c0bf8",
+          "teamId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "providerId": "75d8efc5-0a97-46ed-9d90-c769637c77a1",
+          "state": "running"
+        }
+      ],
+      "grants": [
+        {
+          "agentId": "0a7fa492-1e64-497f-9542-16db88abf745",
+          "toolId": "6a84db10-4422-4c86-a70f-213408fd90bd",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "0a7fa492-1e64-497f-9542-16db88abf745",
+          "toolId": "72c1d459-18f2-449f-aed8-f94b74c73c10",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "0a7fa492-1e64-497f-9542-16db88abf745",
+          "toolId": "d539d486-67ff-477c-a141-dbac6f29b4c7",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "0a7fa492-1e64-497f-9542-16db88abf745",
+          "toolId": "e8d3121d-b839-4dd3-b676-0a5329a3df94",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "a0274ae8-909b-44b9-b303-5987f7421f03",
+          "toolId": "6a84db10-4422-4c86-a70f-213408fd90bd",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "a0274ae8-909b-44b9-b303-5987f7421f03",
+          "toolId": "72c1d459-18f2-449f-aed8-f94b74c73c10",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "a0274ae8-909b-44b9-b303-5987f7421f03",
+          "toolId": "d539d486-67ff-477c-a141-dbac6f29b4c7",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "a0274ae8-909b-44b9-b303-5987f7421f03",
+          "toolId": "e8d3121d-b839-4dd3-b676-0a5329a3df94",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "fd950817-eadd-4b89-b046-4d7f88fc8339",
+          "toolId": "6a84db10-4422-4c86-a70f-213408fd90bd",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "fd950817-eadd-4b89-b046-4d7f88fc8339",
+          "toolId": "72c1d459-18f2-449f-aed8-f94b74c73c10",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "fd950817-eadd-4b89-b046-4d7f88fc8339",
+          "toolId": "d539d486-67ff-477c-a141-dbac6f29b4c7",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "fd950817-eadd-4b89-b046-4d7f88fc8339",
+          "toolId": "e8d3121d-b839-4dd3-b676-0a5329a3df94",
+          "name": "spawn_subagent"
+        }
+      ]
+    },
+    "after": {
+      "question": {
+        "questionId": "0d73d4d4-2ad9-491b-9c2f-82a8b9f21f8d",
+        "subagentId": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+        "runId": "ea4e0d45-ef5e-4c64-804c-3474e1199f2c",
+        "state": "pending",
+        "leaderId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+        "parentId": "82cd0b77-de46-4053-8aea-021375b53e91",
+        "projectId": "8873c703-1652-46a0-bc30-d52e2b5376ca",
+        "question": "DIALOGUE_WHICH_CONTRACT?_A06_restart",
+        "context": "DIALOGUE_SYNTHETIC_CONTEXT_A06_restart"
+      },
+      "dialogue": {
+        "questionId": "0d73d4d4-2ad9-491b-9c2f-82a8b9f21f8d",
+        "runId": "ea4e0d45-ef5e-4c64-804c-3474e1199f2c",
+        "subagentId": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+        "state": "cancelled",
+        "payload": "{\"runId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"subagentId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"questionId\":\"0d73d4d4-2ad9-491b-9c2f-82a8b9f21f8d\",\"depth\":2,\"question\":\"DIALOGUE_WHICH_CONTRACT?_A06_restart\",\"context\":\"DIALOGUE_SYNTHETIC_CONTEXT_A06_restart\"}",
+        "outcome": "{\"status\":\"cancelled\",\"reason\":\"interrupted_restart\"}"
+      },
+      "conversations": [
+        {
+          "id": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "parentConversationId": null,
+          "projectId": "8873c703-1652-46a0-bc30-d52e2b5376ca",
+          "targetId": "fd950817-eadd-4b89-b046-4d7f88fc8339"
+        },
+        {
+          "id": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+          "parentConversationId": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "projectId": "8873c703-1652-46a0-bc30-d52e2b5376ca",
+          "targetId": "a0274ae8-909b-44b9-b303-5987f7421f03"
+        },
+        {
+          "id": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+          "parentConversationId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+          "projectId": "8873c703-1652-46a0-bc30-d52e2b5376ca",
+          "targetId": "0a7fa492-1e64-497f-9542-16db88abf745"
+        }
+      ],
+      "runs": [
+        {
+          "id": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "conversationId": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "status": "error",
+          "errorCode": "runtime_restart"
+        }
+      ],
+      "messages": [
+        {
+          "id": "2cd88163-e1c4-4497-8a6a-ed06f58779bd",
+          "conversationId": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "role": "user",
+          "generationRunId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "lifecycleStatus": "completed",
+          "providerMetadata": null,
+          "content": "[{\"type\":\"text\",\"text\":\"DIALOGUE_PARENT_REQUEST_A06_restart\"}]"
+        },
+        {
+          "id": "4c3efa25-addc-4ac6-839e-c132aa3da634",
+          "conversationId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+          "role": "user",
+          "generationRunId": "ea4e0d45-ef5e-4c64-804c-3474e1199f2c",
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"conversationMessage\":{\"sourceConversationId\":\"82cd0b77-de46-4053-8aea-021375b53e91\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_restart\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_restart\"},\"subagentDelivery\":{\"receiptId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"messageId\":\"4c3efa25-addc-4ac6-839e-c132aa3da634\",\"sourceMessageId\":\"3d44f146-8c42-4469-befc-fd9e6c3c5c64\",\"generationRunId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"subagentId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"conversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"deliveryStatus\":\"received\",\"executionStatus\":\"failed\",\"conversationMessage\":{\"sourceConversationId\":\"82cd0b77-de46-4053-8aea-021375b53e91\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_restart\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_restart\"},\"text\":\"A06_ACTIVE_PARENT_PREFIX_DIALOGUE_PARENT_REQUEST_A06_restart\",\"error\":\"runtime_restart\"}}",
+          "content": "[{\"type\":\"text\",\"text\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_restart\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_restart\"}]"
+        },
+        {
+          "id": "3d44f146-8c42-4469-befc-fd9e6c3c5c64",
+          "conversationId": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"subagentDeliveryReceipt\":{\"receiptId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"messageId\":\"4c3efa25-addc-4ac6-839e-c132aa3da634\",\"sourceMessageId\":\"3d44f146-8c42-4469-befc-fd9e6c3c5c64\",\"generationRunId\":\"ea4e0d45-ef5e-4c64-804c-3474e1199f2c\",\"subagentId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"conversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"deliveryStatus\":\"received\",\"executionStatus\":\"failed\",\"conversationMessage\":{\"sourceConversationId\":\"82cd0b77-de46-4053-8aea-021375b53e91\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_restart\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_restart\"},\"text\":\"A06_ACTIVE_PARENT_PREFIX_DIALOGUE_PARENT_REQUEST_A06_restart\",\"error\":\"runtime_restart\"}}",
+          "content": "\"\""
+        },
+        {
+          "id": "5197ee49-8f1b-4e2e-b202-0b6ff5aea3c6",
+          "conversationId": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+          "role": "user",
+          "generationRunId": "df258711-870c-4302-9544-39ea22c8f531",
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"conversationMessage\":{\"sourceConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_restart\"},\"subagentDelivery\":{\"receiptId\":\"df258711-870c-4302-9544-39ea22c8f531\",\"messageId\":\"5197ee49-8f1b-4e2e-b202-0b6ff5aea3c6\",\"sourceMessageId\":\"8cc46496-a5d7-4a9d-8356-411cc8f3e68d\",\"generationRunId\":\"df258711-870c-4302-9544-39ea22c8f531\",\"subagentId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"conversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"deliveryStatus\":\"received\",\"executionStatus\":\"failed\",\"conversationMessage\":{\"sourceConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_restart\"},\"text\":\"\",\"error\":\"runtime_restart\"}}",
+          "content": "[{\"type\":\"text\",\"text\":\"DIALOGUE_WORKER_TASK_A06_restart\"}]"
+        },
+        {
+          "id": "8cc46496-a5d7-4a9d-8356-411cc8f3e68d",
+          "conversationId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"subagentDeliveryReceipt\":{\"receiptId\":\"df258711-870c-4302-9544-39ea22c8f531\",\"messageId\":\"5197ee49-8f1b-4e2e-b202-0b6ff5aea3c6\",\"sourceMessageId\":\"8cc46496-a5d7-4a9d-8356-411cc8f3e68d\",\"generationRunId\":\"df258711-870c-4302-9544-39ea22c8f531\",\"subagentId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"conversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"deliveryStatus\":\"received\",\"executionStatus\":\"failed\",\"conversationMessage\":{\"sourceConversationId\":\"e9fa452f-5f66-40ca-8dbc-5472163a76bd\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_restart\"},\"text\":\"\",\"error\":\"runtime_restart\"}}",
+          "content": "\"\""
+        },
+        {
+          "id": "a85d4dd5-272d-544b-9325-63e51adbd51a",
+          "conversationId": "e9fa452f-5f66-40ca-8dbc-5472163a76bd",
+          "role": "assistant",
+          "generationRunId": "ea4e0d45-ef5e-4c64-804c-3474e1199f2c",
+          "lifecycleStatus": "failed",
+          "providerMetadata": null,
+          "content": "\"A06_ACTIVE_PARENT_PREFIX_DIALOGUE_PARENT_REQUEST_A06_restart\""
+        },
+        {
+          "id": "bc6c3d7e-21d7-5699-8565-488521628c35",
+          "conversationId": "f0615e9c-bc49-42e3-bd3d-bbd0c35b56a6",
+          "role": "assistant",
+          "generationRunId": "df258711-870c-4302-9544-39ea22c8f531",
+          "lifecycleStatus": "failed",
+          "providerMetadata": null,
+          "content": "\"\""
+        },
+        {
+          "id": "341029bb-6720-5c89-9959-710d04c5abb9",
+          "conversationId": "82cd0b77-de46-4053-8aea-021375b53e91",
+          "role": "assistant",
+          "generationRunId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "lifecycleStatus": "failed",
+          "providerMetadata": null,
+          "content": "\"\""
+        }
+      ],
+      "admissions": [
+        {
+          "requestId": "5dea7a01-df2a-4456-a9dd-b85c18756413",
+          "teamId": "4cc26271-8e32-49b3-a32e-72ad0b64bbd0",
+          "providerId": "54458790-50a2-4e20-9886-a1f8a74d9867",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "aee7e906-c48e-431c-a16a-9bdcf49fc68f",
+          "teamId": "e457859e-87d4-4f67-ba4f-2257a203a62f",
+          "providerId": "54458790-50a2-4e20-9886-a1f8a74d9867",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "5c140e19-4bca-41e8-ae52-7e9fa2de5b2f",
+          "teamId": "eb432322-a234-47c0-b7e4-3a07f9cd0e9c",
+          "providerId": "04e5b988-b83d-4647-bdb5-32f7f784995d",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "71f1a9e5-c958-498e-84e4-15b0ca595848",
+          "teamId": "8ba33cd9-8e86-4a20-ae6f-98d3645e5200",
+          "providerId": "04e5b988-b83d-4647-bdb5-32f7f784995d",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "d47ce7d1-959e-4b28-9bb1-751fe42394a6",
+          "teamId": "419545bf-487e-455f-abac-56e7cfdc6a84",
+          "providerId": "f1fcbeb2-efa1-48fd-88b1-f7b2c8fedc94",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "24e92dbd-84d1-4f1c-b282-711d8044764a",
+          "teamId": "419545bf-487e-455f-abac-56e7cfdc6a84",
+          "providerId": "f1fcbeb2-efa1-48fd-88b1-f7b2c8fedc94",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "72d735aa-e747-448d-8769-6c2832119ed3",
+          "teamId": "419545bf-487e-455f-abac-56e7cfdc6a84",
+          "providerId": "f1fcbeb2-efa1-48fd-88b1-f7b2c8fedc94",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "4bc9e5c3-d0f9-45ff-89f3-e27a29d854b2",
+          "teamId": "419545bf-487e-455f-abac-56e7cfdc6a84",
+          "providerId": "f1fcbeb2-efa1-48fd-88b1-f7b2c8fedc94",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "7bc9f0ec-5620-4df5-911c-1ce7ffc1da29",
+          "teamId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "providerId": "75d8efc5-0a97-46ed-9d90-c769637c77a1",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "5dcb23b9-a2a9-4549-be7d-ed3f3cfe23cf",
+          "teamId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "providerId": "75d8efc5-0a97-46ed-9d90-c769637c77a1",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "b5f0ae62-35c1-476c-99bc-f0cc93eeabda",
+          "teamId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "providerId": "75d8efc5-0a97-46ed-9d90-c769637c77a1",
+          "state": "interrupted"
+        },
+        {
+          "requestId": "f708fcec-f212-4e42-80e9-97b9860c0bf8",
+          "teamId": "56da445c-d9f1-44d8-8f83-51ec6ba4b88d",
+          "providerId": "75d8efc5-0a97-46ed-9d90-c769637c77a1",
+          "state": "interrupted"
+        }
+      ],
+      "grants": [
+        {
+          "agentId": "0a7fa492-1e64-497f-9542-16db88abf745",
+          "toolId": "6a84db10-4422-4c86-a70f-213408fd90bd",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "0a7fa492-1e64-497f-9542-16db88abf745",
+          "toolId": "72c1d459-18f2-449f-aed8-f94b74c73c10",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "0a7fa492-1e64-497f-9542-16db88abf745",
+          "toolId": "d539d486-67ff-477c-a141-dbac6f29b4c7",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "0a7fa492-1e64-497f-9542-16db88abf745",
+          "toolId": "e8d3121d-b839-4dd3-b676-0a5329a3df94",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "a0274ae8-909b-44b9-b303-5987f7421f03",
+          "toolId": "6a84db10-4422-4c86-a70f-213408fd90bd",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "a0274ae8-909b-44b9-b303-5987f7421f03",
+          "toolId": "72c1d459-18f2-449f-aed8-f94b74c73c10",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "a0274ae8-909b-44b9-b303-5987f7421f03",
+          "toolId": "d539d486-67ff-477c-a141-dbac6f29b4c7",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "a0274ae8-909b-44b9-b303-5987f7421f03",
+          "toolId": "e8d3121d-b839-4dd3-b676-0a5329a3df94",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "fd950817-eadd-4b89-b046-4d7f88fc8339",
+          "toolId": "6a84db10-4422-4c86-a70f-213408fd90bd",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "fd950817-eadd-4b89-b046-4d7f88fc8339",
+          "toolId": "72c1d459-18f2-449f-aed8-f94b74c73c10",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "fd950817-eadd-4b89-b046-4d7f88fc8339",
+          "toolId": "d539d486-67ff-477c-a141-dbac6f29b4c7",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "fd950817-eadd-4b89-b046-4d7f88fc8339",
+          "toolId": "e8d3121d-b839-4dd3-b676-0a5329a3df94",
+          "name": "spawn_subagent"
+        }
+      ]
+    },
+    "rawGenerationDiagnostics": {
+      "phase": "post-detach-quiescence",
+      "value": {
+        "streams": {
+          "aggregate": {
+            "usedBytes": 4352,
+            "peakBytes": 1116800,
+            "maxBytes": 33554432
+          },
+          "channels": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608
+          },
+          "conversationLive": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 4194304
+          },
+          "journal": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 4194304
+          },
+          "replay": {
+            "usedBytes": 0,
+            "peakBytes": 1050624,
+            "maxBytes": 16777216
+          },
+          "runRetention": {
+            "usedBytes": 0,
+            "peakBytes": 131328,
+            "maxBytes": 33554432
+          },
+          "dialogue": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608,
+            "liveScopes": 0,
+            "liveQuestions": 0
+          },
+          "contextSource": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 33554432
+          },
+          "transport": {
+            "usedBytes": 4352,
+            "peakBytes": 30208,
+            "maxBytes": 16777216,
+            "owners": 1,
+            "maxOwners": 1024,
+            "activeResultOwners": 0,
+            "connections": 0,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 0,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 14,
+            "disposedWrites": 0
+          },
+          "acpRawReader": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 16777216
+          }
+        },
+        "observerRequest": {
+          "ownerId": "9d813dea-9c77-4fbf-8f59-5929d49e2ed8",
+          "reservedBytesAtSnapshot": 4352,
+          "stage": "transport"
+        },
+        "storage": {
+          "status": "available",
+          "logicalBytes": 205794,
+          "logicalRows": 125,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 2108,
+          "logicalRows": 4,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        },
+        "backendProcessMemory": {
+          "status": "available",
+          "runtime": "bun",
+          "pid": 45983,
+          "observedAt": "2026-10-22T04:47:18.193Z",
+          "rss": 564854784,
+          "heapUsed": 171033282,
+          "heapTotal": 180104192,
+          "external": 44475516,
+          "arrayBuffers": 65993,
+          "logicalPayloadAccounting": false
+        }
+      }
+    },
+    "foreground": {
+      "scope": "foreground-closed-quiet",
+      "action": "actual-about-blank-navigation",
+      "mountedResources": {
+        "streams": {
+          "aggregate": {
+            "usedBytes": 4352,
+            "peakBytes": 1116800,
+            "maxBytes": 33554432
+          },
+          "channels": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608
+          },
+          "conversationLive": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 4194304
+          },
+          "journal": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 4194304
+          },
+          "replay": {
+            "usedBytes": 0,
+            "peakBytes": 1050624,
+            "maxBytes": 16777216
+          },
+          "runRetention": {
+            "usedBytes": 0,
+            "peakBytes": 131328,
+            "maxBytes": 33554432
+          },
+          "dialogue": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608,
+            "liveScopes": 0,
+            "liveQuestions": 0
+          },
+          "contextSource": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 33554432
+          },
+          "transport": {
+            "usedBytes": 4352,
+            "peakBytes": 30208,
+            "maxBytes": 16777216,
+            "owners": 1,
+            "maxOwners": 1024,
+            "activeResultOwners": 0,
+            "connections": 0,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 0,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 12,
+            "disposedWrites": 0
+          },
+          "acpRawReader": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 16777216
+          }
+        },
+        "observerRequest": {
+          "ownerId": "8c2243a2-db35-4b59-aa9a-4f4d4f95a8e7",
+          "reservedBytesAtSnapshot": 4352,
+          "stage": "transport"
+        },
+        "storage": {
+          "status": "available",
+          "logicalBytes": 205794,
+          "logicalRows": 125,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 2108,
+          "logicalRows": 4,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        },
+        "backendProcessMemory": {
+          "status": "available",
+          "runtime": "bun",
+          "pid": 45983,
+          "observedAt": "2026-10-22T04:47:18.137Z",
+          "rss": 564838400,
+          "heapUsed": 171033282,
+          "heapTotal": 180052992,
+          "external": 44471922,
+          "arrayBuffers": 62399,
+          "logicalPayloadAccounting": false
+        }
+      },
+      "physicalGcAsserted": false,
+      "nativeHeapZeroAsserted": false,
+      "lastDetachedResources": {
+        "streams": {
+          "aggregate": {
+            "usedBytes": 4352,
+            "peakBytes": 1116800,
+            "maxBytes": 33554432
+          },
+          "channels": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608
+          },
+          "conversationLive": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 4194304
+          },
+          "journal": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 4194304
+          },
+          "replay": {
+            "usedBytes": 0,
+            "peakBytes": 1050624,
+            "maxBytes": 16777216
+          },
+          "runRetention": {
+            "usedBytes": 0,
+            "peakBytes": 131328,
+            "maxBytes": 33554432
+          },
+          "dialogue": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608,
+            "liveScopes": 0,
+            "liveQuestions": 0
+          },
+          "contextSource": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 33554432
+          },
+          "transport": {
+            "usedBytes": 4352,
+            "peakBytes": 30208,
+            "maxBytes": 16777216,
+            "owners": 1,
+            "maxOwners": 1024,
+            "activeResultOwners": 0,
+            "connections": 0,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 0,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 13,
+            "disposedWrites": 0
+          },
+          "acpRawReader": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 16777216
+          }
+        },
+        "observerRequest": {
+          "ownerId": "5411ce75-4cb2-407e-bbd6-0a914d8aa47e",
+          "reservedBytesAtSnapshot": 4352,
+          "stage": "transport"
+        },
+        "storage": {
+          "status": "available",
+          "logicalBytes": 205794,
+          "logicalRows": 125,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 2108,
+          "logicalRows": 4,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        },
+        "backendProcessMemory": {
+          "status": "available",
+          "runtime": "bun",
+          "pid": 45983,
+          "observedAt": "2026-10-22T04:47:18.192Z",
+          "rss": 564838400,
+          "heapUsed": 171033282,
+          "heapTotal": 180062208,
+          "external": 44473719,
+          "arrayBuffers": 64196,
+          "logicalPayloadAccounting": false
+        }
+      }
+    }
+  }
+}

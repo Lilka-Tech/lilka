@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { SubagentDialogueCoordinator } from "@/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service";
 import type { UUID } from "@/server/shared/types/uuid";
 
@@ -21,7 +21,7 @@ function enqueue(
 
 describe("SubagentDialogueCoordinator", () => {
 	it("resolves a question when the parent submits an answer", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const { questionId, promise } = enqueue(
 			coordinator,
 			"w1",
@@ -46,7 +46,7 @@ describe("SubagentDialogueCoordinator", () => {
 	});
 
 	it("serves questions in FIFO order across concurrent workers", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const q1 = enqueue(coordinator, "w1", "Q1");
 		const q2 = enqueue(coordinator, "w2", "Q2");
 		const q3 = enqueue(coordinator, "w3", "Q3");
@@ -79,7 +79,7 @@ describe("SubagentDialogueCoordinator", () => {
 	});
 
 	it("cancels all pending questions on cancelAll (parent generation cancelled)", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const q1 = enqueue(coordinator, "w1", "Q1");
 		const q2 = enqueue(coordinator, "w2", "Q2");
 
@@ -97,7 +97,7 @@ describe("SubagentDialogueCoordinator", () => {
 	});
 
 	it("cancels a single question when its abort signal fires", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const controller = new AbortController();
 		const { promise } = enqueue(coordinator, "w1", "Q1", controller.signal);
 
@@ -111,7 +111,7 @@ describe("SubagentDialogueCoordinator", () => {
 	});
 
 	it("fails a question with an error outcome (parent turn errored/timed out)", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const { questionId, promise } = enqueue(coordinator, "w1", "Q1");
 
 		coordinator.failQuestion(questionId, "parent turn exceeded max steps");
@@ -124,14 +124,14 @@ describe("SubagentDialogueCoordinator", () => {
 	});
 
 	it("waitForNext resolves immediately when a question is already queued", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const { questionId } = enqueue(coordinator, "w1", "Q1");
 		const next = await coordinator.waitForNext(runId);
 		expect(next?.questionId).toBe(questionId);
 	});
 
 	it("waitForNext resolves when a question is enqueued later", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const nextPromise = coordinator.waitForNext(runId);
 		// enqueue after the loop started waiting
 		const { questionId } = enqueue(coordinator, "w1", "Q-late");
@@ -141,7 +141,7 @@ describe("SubagentDialogueCoordinator", () => {
 	});
 
 	it("waitForNext resolves null when the abort signal fires with an empty queue", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const controller = new AbortController();
 		const nextPromise = coordinator.waitForNext(runId, controller.signal);
 		controller.abort();
@@ -149,7 +149,7 @@ describe("SubagentDialogueCoordinator", () => {
 	});
 
 	it("is idempotent: submitting/cancelling an already-settled question is a no-op", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const { questionId, promise } = enqueue(coordinator, "w1", "Q1");
 		coordinator.submitAnswer(questionId, "A1");
 		// Second settle must not throw or change the outcome.
@@ -162,7 +162,7 @@ describe("SubagentDialogueCoordinator", () => {
 	});
 
 	it("starts an idle parent turn and resolves a persisted subagent question (pai sem geração ativa)", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const parentConversationId = "33333333-3333-3333-3333-333333333333" as UUID;
 		const startedFor: string[] = [];
 
@@ -199,7 +199,7 @@ describe("SubagentDialogueCoordinator", () => {
 	});
 
 	it("does not start a second idle parent turn while one is already draining", async () => {
-		const coordinator = new SubagentDialogueCoordinator();
+		const coordinator = newCoordinator();
 		const parentConversationId = "44444444-4444-4444-4444-444444444444" as UUID;
 		let starts = 0;
 		coordinator.setIdleParentStarter(() => {
@@ -244,3 +244,11 @@ describe("SubagentDialogueCoordinator", () => {
 		});
 	});
 });
+
+const ownedCoordinators: SubagentDialogueCoordinator[] = [];
+function newCoordinator(...args: ConstructorParameters<typeof SubagentDialogueCoordinator>) {
+  const coordinator = new SubagentDialogueCoordinator(...args);
+  ownedCoordinators.push(coordinator);
+  return coordinator;
+}
+afterEach(async () => { await Promise.all(ownedCoordinators.splice(0).map(coordinator => coordinator.onModuleDestroy())); });

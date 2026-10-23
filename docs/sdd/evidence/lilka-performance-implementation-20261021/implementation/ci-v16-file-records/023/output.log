@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/workflow-router-quality.test.ts:
+(pass) SC36 strict workflow script binds real step identities and requires acknowledged routing tools [8.05ms]
+(pass) SC37 packaged Router script executes through actual SDK factory, concrete admission and strict judge/synthesis context [33.06ms]
+(pass) SC36 independent SQLite oracle rejects a routing request without its correlated successful runtime result [9.58ms]
+(pass) SC37 independent SQLite oracle requires four concrete admissions and one honest aggregate trace [6.55ms]
+(pass) SC36 selected output DIV requires exact terminal value and selected task route [91.52ms]
+
+ 5 pass
+ 0 fail
+ 25 expect() calls
+Ran 5 tests across 1 file. [482.00ms]

@@ -1,0 +1,87 @@
+{
+  "kind": "independent-final-document-and-coverage-review",
+  "reviewedAtUtc": "2026-10-22T12:32:27.056628+00:00",
+  "scope": "Read-only acceptance/source-contract review; only coverage plan SHA/anchors refreshed. No apps, tests, builds or product/harness edits.",
+  "plan": {
+    "path": "docs/sdd/lilka-performance-implementation-plan-20261021.md",
+    "sha256": "4fc9dc0db4f230b1262ff73829421da9b5314ad9afb89c4eecf52f0ff44f3fd4",
+    "matrixLines": [
+      1162,
+      1199
+    ],
+    "refreshAfterRootPlanAppendRequired": false,
+    "finalConsolidationLine": 1408
+  },
+  "coveragePath": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/scenario-coverage.json",
+  "quantities": {
+    "tasks": 36,
+    "scenarios": 38,
+    "variants": 168,
+    "fullScenarioPass": 0,
+    "fullVariantPass": 3,
+    "variantStatuses": {
+      "not-fully-verified-or-contract-qualified": 43,
+      "passed-current-v36-enumerated-scope": 112,
+      "current-components-passed-packaged-branch-not-verified": 10,
+      "passed-independent-actual-duration-and-required-oracles": 3
+    },
+    "localCampaigns": 20,
+    "matrixCampaigns": 17,
+    "actualStartupModes": 3,
+    "originalUpgrade": true,
+    "ciFiles": 199,
+    "ciPassedTests": 1135,
+    "ciFailures": 0,
+    "independentSoaksMinutes": [
+      10,
+      30,
+      60
+    ],
+    "r02Samples": 20,
+    "r02Pairs": 10,
+    "foregroundResourceSnapshots": 106
+  },
+  "confirmedUnimplementedAuthorizedProductFlows": [],
+  "newConfirmedProductBugs": [],
+  "conclusion": "No additional confirmed missing product mechanism or reproduced product defect follows from the remaining coverage qualifications. The final plan explicitly separates implemented local tasks from full SC/statistical/platform acceptance. Some feasible stronger acceptance probes remain unverified; they must not be called native-only or silently promoted to PASS.",
+  "feasibleLocalAcceptanceProbesNotFullyVerified": [
+    {
+      "scenario": "SC01",
+      "classification": "stronger workload/measurement variant, not demonstrated product bug",
+      "evidence": "test/harness/desktop/scenarios/startup-reopen.mjs:54-64",
+      "detail": "Current first process is fresh, then normal API seeds representative/large data before reopen. A populated first-process representative/large cold-materialization profile and CPU attribution by boot phase are not established by that lane. Existing startup faults do prove interrupted publication/bootstrap and dataRoot relocation.",
+      "mandatoryProductImplementationMissing": false
+    },
+    {
+      "scenario": "SC20",
+      "classification": "stronger UI interruption probe; protocol/hook semantics already tested, exact packaged trigger unverified",
+      "evidence": "test/harness/desktop/scenarios/replay-intralot.mjs:13-18",
+      "detail": "Driver explicitly declares uiPartialBatchCursor:false and abaUi pending-public-owner-contract. It proves real protocol intrabatch suffix plus final UI, while source/DOM components cover reconciliation and retired epoch. Forced renderer reconnect at each partial-batch/ABA boundary is not claimed.",
+      "mandatoryProductImplementationMissing": false
+    },
+    {
+      "scenario": "SC04",
+      "classification": "coverage attribution gap, not confirmed missing implementation",
+      "detail": "Current file-backed process SIGKILL/outbox recovery and memory source guards are proven components. The broader packaged lost-event/focus/scopes matrix is not individually mapped to a receipt; keep not-verified rather than inventing an absent feature.",
+      "mandatoryProductImplementationMissing": false
+    }
+  ],
+  "otherQualifications": {
+    "contracts": "No staged background Cancel, same-task dual inline panels, Skill shared grant/revoke ACL or ACP Router/worker participants should be invented to satisfy labels incompatible with actual product contracts.",
+    "exhaustiveBranches": "Combined role/depth rejection, enumerated GFM goldens, finite fairness schedules and sampled UI history pages do not prove every permutation. This is acceptance scope, not evidence of unimplemented core behavior.",
+    "measurement": "Startup/full ACP-turn latency regressions remain explicit. TTFT and phase attribution need dedicated spans; logical budgets are not RSS limits; foreground transport is nonquiet and unattributed. Follow-up backlog F01-F05 in final plan remains separate from completed local implementation tasks.",
+    "nativeProduction": "Windows/Linux compile/runtime, normal inner Chromium sandbox, TCC actual capture, PTY/GPU/energy/temperature and universal loopback isolation remain unaccepted configurations/capabilities."
+  },
+  "preservation": {
+    "previousCoverageSnapshot": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/scenario-coverage-before-v36-final.json",
+    "qualificationsPreserved": true,
+    "negativeEvidencePreserved": true,
+    "authoritativePlanStatusIssuesUnchanged": true,
+    "previousPlanSnapshot": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/plan-before-v36-final.md"
+  },
+  "references": [
+    "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/inventory.json",
+    "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-provenance-v36/audit-v36-final-r4.json",
+    "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/residual-analysis-v36.json"
+  ]
+}

@@ -1,0 +1,9 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/granted-dispatch-fence.test.ts:
+(pass) SC22 granted lease held before dispatch: abort fences provider and releases only after held owner settles [0.80ms]
+
+ 1 pass
+ 0 fail
+ 10 expect() calls
+Ran 1 test across 1 file. [20.00ms]

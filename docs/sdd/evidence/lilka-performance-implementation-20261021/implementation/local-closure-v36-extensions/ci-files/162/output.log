@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/acp-fixture-local-contracts.test.ts:
+(pass) watchdog extensions require a named bounded lifecycle profile [0.24ms]
+(pass) continuous producer awaits backpressure and preserves fragmented Unicode bytes [149.27ms]
+(pass) producer abort stops finite output without complete-success event [1.46ms]
+(pass) readiness completion awaits matching PID/nonce exit before accepting its disposable lane [1.96ms]
+(pass) capacity consumes public start runId and never mistakes database id for its cleanup owner [185.88ms]
+
+ 5 pass
+ 0 fail
+ 94 expect() calls
+Ran 5 tests across 1 file. [356.00ms]

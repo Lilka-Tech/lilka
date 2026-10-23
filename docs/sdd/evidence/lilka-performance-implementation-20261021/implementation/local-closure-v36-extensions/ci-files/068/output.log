@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/orphan-journal-reference.test.ts:
+(pass) boot RAW capture persists one stable referenced assistant and abandoned calls without redispatch [45.49ms]
+(pass) all-old journal preserves explicitly marked legacy-redacted inline recovery, never emits RAW reference [22.07ms]
+(pass) boot mixed canonical source rejects without redacted downgrade, fabricated terminal or dispatch [19.01ms]
+(pass) boot corrupt canonical source rejects without redacted downgrade, fabricated terminal or dispatch [19.18ms]
+
+ 4 pass
+ 0 fail
+ 27 expect() calls
+Ran 4 tests across 1 file. [378.00ms]

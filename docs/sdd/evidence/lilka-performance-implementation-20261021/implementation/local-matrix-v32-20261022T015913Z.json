@@ -1,0 +1,26 @@
+{
+  "revision": "v32",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "long-mixed-details",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v32-local-long-mixed-details-20261022T015913Z.log",
+      "startedAtUtc": "2026-10-22T01:59:13.863728+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-22T01:59:21.371172+00:00",
+      "artifacts": "/private/tmp/lilka-quality-3fU0yK/artifacts",
+      "status": "failed",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": {
+        "name": "TRPCClientError",
+        "message": "Cannot perform update query because update values are not defined. Call \"qb.set(...)\" method to specify updated values."
+      }
+    }
+  ]
+}

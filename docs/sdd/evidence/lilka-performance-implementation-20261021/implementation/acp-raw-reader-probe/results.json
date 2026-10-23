@@ -1,0 +1,48 @@
+[
+  {
+    "mode": "unterminated",
+    "rawBytes": 16777216,
+    "produced": true,
+    "readableLength": 0,
+    "paused": false,
+    "baseline": {
+      "rss": 20561920,
+      "heapTotal": 1206272,
+      "heapUsed": 688425,
+      "external": 221321,
+      "arrayBuffers": 0
+    },
+    "held": {
+      "rss": 58556416,
+      "heapTotal": 1478656,
+      "heapUsed": 18245769,
+      "external": 17494073,
+      "arrayBuffers": 65632
+    },
+    "lines": 1,
+    "maxLine": 16777216
+  },
+  {
+    "mode": "short-lines",
+    "rawBytes": 84224,
+    "produced": false,
+    "readableLength": 65536,
+    "paused": true,
+    "baseline": {
+      "rss": 75743232,
+      "heapTotal": 1494016,
+      "heapUsed": 18316160,
+      "external": 17548832,
+      "arrayBuffers": 131264
+    },
+    "held": {
+      "rss": 78020608,
+      "heapTotal": 1609728,
+      "heapUsed": 1895567,
+      "external": 1065727,
+      "arrayBuffers": 196896
+    },
+    "lines": 262144,
+    "maxLine": 63
+  }
+]

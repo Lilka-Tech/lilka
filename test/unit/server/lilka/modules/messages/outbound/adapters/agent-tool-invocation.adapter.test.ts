@@ -32,6 +32,13 @@ describe('AgentToolInvocationAdapter · message_subagent', () => {
       subagentId: string;
       message: string;
     }> = [];
+    const conversationMessage = {
+      sourceConversationId: 'parent-conv',
+      sourceConversationTitle: 'Parent',
+      targetConversationId: 'child-1',
+      targetConversationTitle: 'Child',
+      message: 'do the thing',
+    };
     const dispatcher: SubagentMessageDispatcherContract = {
       dispatch: async (input) => {
         calls.push({
@@ -39,7 +46,7 @@ describe('AgentToolInvocationAdapter · message_subagent', () => {
           subagentId: input.subagentId,
           message: input.message,
         });
-        return { text: 'child reply' };
+        return { text: 'child reply', conversationMessage };
       },
     } as SubagentMessageDispatcherContract;
 
@@ -55,7 +62,7 @@ describe('AgentToolInvocationAdapter · message_subagent', () => {
       }),
     );
 
-    expect(result).toEqual({ text: 'child reply' });
+    expect(result).toEqual({ text: 'child reply', conversationMessage });
     expect(calls).toEqual([
       {
         callerConversationId: 'parent-conv',
@@ -243,4 +250,50 @@ describe('AgentToolInvocationAdapter · ask_parent', () => {
     expect(noQuestion.result.text).toBe('Proceed using your best judgement.');
     expect(called).toBe(false);
   });
+});
+
+it('forwards logical delivery identities, explicit retries and preserved ancestry for model agent tools', async () => {
+  const calls: any[] = [];
+  const dispatcher = {
+    dispatch: async (input: any) => {
+      calls.push(input);
+      return { text: 'receipt' };
+    },
+    inspectDelivery: async (input: any) => ({ text: 'inspected', ...input }),
+  } as unknown as SubagentMessageDispatcherContract;
+  const adapter = new AgentToolInvocationAdapter(advisorExecutor, subagentExecutor, dispatcher);
+  const invoke = (input: Record<string, unknown>, generationRunId = 'turn-one') =>
+    drain(
+      adapter.invoke({
+        toolName: 'message_subagent',
+        input: { subagentId: 'child', message: 'Same message', ...input },
+        agent,
+        model,
+        userSettings,
+        executionContext: { conversationId: 'parent', generationRunId, currentDepth: 1, maxDepth: 3, ancestorDeniedEngines: [{ kind: 'model', id: 'denied' }] },
+      }),
+    );
+  await invoke({});
+  await invoke({});
+  await invoke({}, 'turn-two');
+  await invoke({ operationId: 'explicit-recovery', retryFailed: true });
+  expect(calls[0].operationId).toBe(calls[1].operationId);
+  expect(calls[2].operationId).not.toBe(calls[0].operationId);
+  expect(calls[3]).toMatchObject({
+    operationId: 'explicit-recovery',
+    retryFailed: true,
+    executionContext: { currentDepth: 2, maxDepth: 3, ancestorDeniedEngines: [{ kind: 'model', id: 'denied' }] },
+  });
+  const inspection = await drain(
+    adapter.invoke({
+      toolName: 'inspect_subagent_delivery',
+      input: { subagentId: 'child', receiptId: 'original' },
+      agent,
+      model,
+      userSettings,
+      executionContext: { conversationId: 'parent' },
+    }),
+  );
+  expect(inspection.result.text).toBe('inspected');
+  expect(calls).toHaveLength(4);
 });

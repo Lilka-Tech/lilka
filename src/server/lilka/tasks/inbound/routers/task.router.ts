@@ -28,6 +28,8 @@ import {
   TaskCommentResponseSchema,
   TaskExecutionTimelineResponseSchema,
   TaskListResponseSchema,
+  TaskMetadataListResponseSchema,
+  TaskMetadataResponseSchema, QueryTaskFieldRangeInputSchema, TaskFieldRangeSchema,
   TaskResponseSchema,
   type UpdateTaskInput,
 } from '@/server/lilka/tasks/inbound/dtos/task.dto';
@@ -87,6 +89,16 @@ export class TaskRouter {
     return toTaskListResponse(tasks);
   }
 
+  @Query({ input: QueryTaskByIdInput, output: TaskMetadataResponseSchema.nullable() })
+  async queryTaskByIdMetadata(@Input() data: { id: string }) {
+    const task = await this.queryTaskByIdUseCase.metadata(data.id);
+    return task ? { ...toTaskResponse(task), presentation: { detailAvailable: true as const, originalBytes: (task as { presentationOriginalBytes?: number }).presentationOriginalBytes ?? 0, taskId: task.id } } : null;
+  }
+  @Query({ input: QueryTaskFieldRangeInputSchema, output: TaskFieldRangeSchema })
+  async queryTaskFieldRange(@Input() data: { id: string; field: string; offset?: number; limitBytes?: number }) {
+    return this.queryTaskByIdUseCase.fieldRange(data.id, data.field, data.offset, data.limitBytes);
+  }
+
   @Query({
     input: QueryTaskByIdInput,
     output: TaskResponseSchema.nullable(),
@@ -102,9 +114,9 @@ export class TaskRouter {
     input: QueryTaskExecutionTimelineInput,
     output: TaskExecutionTimelineResponseSchema,
   })
-  async queryTaskExecutionTimeline(@Input() data: { taskId: string }) {
+  async queryTaskExecutionTimeline(@Input() data: { taskId: string; presentationOnly?: boolean }) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
-    const timeline = await this.queryTaskExecutionTimelineUseCase.execute(data.taskId);
+    const timeline = await this.queryTaskExecutionTimelineUseCase.execute(data.taskId, data.presentationOnly);
     this.logger.debug(`completed found=${Boolean(timeline)}`);
     return timeline ? toTaskExecutionTimelineResponse(timeline) : null;
   }
@@ -133,6 +145,12 @@ export class TaskRouter {
     },
   ) {
     return this.taskComments.append({ ...data, authorType: 'user', authorName: 'Human' });
+  }
+
+  @Query({ input: QueryTasksByAgencyInput, output: TaskMetadataListResponseSchema })
+  async queryTasksByAgencyMetadata(@Input() data: { agencyId: string; limit?: number }) {
+    const rows = await this.queryTasksByAgencyUseCase.metadata(data.agencyId, data.limit);
+    return rows.map(({ task, originalBytes }) => ({ ...toTaskListResponse([task])[0], presentation: { detailAvailable: true as const, originalBytes, taskId: task.id } }));
   }
 
   @Query({

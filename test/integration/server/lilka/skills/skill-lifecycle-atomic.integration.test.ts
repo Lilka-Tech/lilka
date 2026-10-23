@@ -132,7 +132,7 @@ describe('skills database and filesystem lifecycle', () => {
       { path: 'manifest.json', content: JSON.stringify({ name: 'Imported' }) },
     ];
     await expect(
-      service.withSnapshotFilesystem([{ nextName: 'projects/project-a/Imported', files }], () =>
+      service.withSnapshotFilesystem([{ projectId: 'project-a', name: 'Imported', nextName: 'projects/project-a/Imported', files }], () =>
         db.transaction(async (manager) => {
           await service.applySnapshotRecord({
             skillRepository: manager.getRepository(SkillEntity),
@@ -154,6 +154,7 @@ describe('skills database and filesystem lifecycle', () => {
   it('imports two snapshot skill packages in one transaction and restores both if the commit fails', async () => {
     const snapshot = (suffix: string) =>
       ['First', 'Second'].map((name) => ({
+        projectId: 'project-a', name,
         previousName: `projects/project-a/${name}`,
         nextName: `projects/project-a/${name}`,
         files: [{ path: 'SKILL.md', content: `# ${name} ${suffix}` }],

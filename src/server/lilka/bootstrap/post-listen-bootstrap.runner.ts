@@ -1,3 +1,4 @@
+import { SubagentDeliveryService } from '../messages/domain/services/subagent-delivery.service';
 import { Injectable, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { AgentTopologyRemovalMigrationSeed } from '../agents/outbound/seed/agent-topology-removal-migration.seed';
@@ -62,6 +63,7 @@ const POST_LISTEN_STEPS: Array<{ name: string; token: Type<unknown> }> = [
   { name: 'historyRetention', token: HistoryRetentionService },
   { name: 'historyDeletionWorker', token: HistoryDeletionWorkerService },
   { name: 'conversationGenerationBootstrap', token: ConversationGenerationBootstrapService },
+  { name: 'subagentReceiptRecovery', token: SubagentDeliveryService },
   { name: 'taskBootstrap', token: TaskBootstrapService },
   { name: 'taskExecutionRecovery', token: TaskExecutionRecoveryService },
 ];

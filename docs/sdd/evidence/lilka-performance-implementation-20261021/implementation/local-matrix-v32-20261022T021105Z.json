@@ -1,0 +1,26 @@
+{
+  "revision": "v32",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "long-mixed-details",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v32-local-long-mixed-details-20261022T021105Z.log",
+      "startedAtUtc": "2026-10-22T02:11:05.882578+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-22T02:11:18.011730+00:00",
+      "artifacts": "/private/tmp/lilka-quality-T6X1cU/artifacts",
+      "status": "failed",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 20,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": {
+        "name": "Error",
+        "message": "MIXED_DETAILS_RETAINED_AFTER_CLOSE"
+      }
+    }
+  ]
+}

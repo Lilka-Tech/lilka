@@ -1,0 +1,111 @@
+{
+  "scenario": "SC21",
+  "status": "failed",
+  "expectedRestarts": 6,
+  "completedRestarts": 2,
+  "cases": [
+    {
+      "point": 1,
+      "name": "accepted-before-content",
+      "conversationId": "c9651976-bfeb-4578-a44a-ec181966dcbd",
+      "uiAcknowledgement": "normal-observer",
+      "runId": "b6a37fb2-ed75-4d57-9a14-a6143473fcc1",
+      "status": "error",
+      "errorCode": "runtime_restart",
+      "messageId": null,
+      "journalIdentity": [],
+      "effectCount": 0,
+      "toolIntentCount": 0,
+      "toolResultCount": 0,
+      "effectOutcome": "no-tool-effect",
+      "reexecutions": 0,
+      "fixtureEvents": [
+        {
+          "sequence": 0,
+          "type": "accepted",
+          "turnId": "initial",
+          "requestBytes": 2843
+        },
+        {
+          "sequence": 1,
+          "type": "barrier",
+          "turnId": "initial",
+          "detail": "crash-point"
+        },
+        {
+          "sequence": 2,
+          "type": "cancelled",
+          "turnId": "initial"
+        },
+        {
+          "sequence": 3,
+          "type": "models"
+        }
+      ],
+      "effectStages": []
+    },
+    {
+      "point": 2,
+      "name": "prefix-journal-committed",
+      "conversationId": "800227d0-cdfd-42ea-9d25-d980be3d9e25",
+      "uiAcknowledgement": "normal-observer",
+      "runId": "0686ec8e-bb37-4b40-8542-cc38c4f64e2d",
+      "status": "error",
+      "errorCode": "runtime_restart",
+      "messageId": "bf69f32f-365f-5289-9e55-924cefc17e47",
+      "journalIdentity": [
+        {
+          "id": "1c3902b4-abfe-46d6-9dd4-503b0ef13e96",
+          "digest": "5d13de1ee4a2dea0be2d881112fdf6e9f00f90f4338bd7c982e2c1db7f082857",
+          "modelCallId": "cb129de7-2819-4b67-9dee-014c919c0ec7",
+          "partIndexStart": 0,
+          "partIndexEnd": 3
+        }
+      ],
+      "effectCount": 0,
+      "toolIntentCount": 0,
+      "toolResultCount": 0,
+      "effectOutcome": "no-tool-effect",
+      "reexecutions": 0,
+      "fixtureEvents": [
+        {
+          "sequence": 0,
+          "type": "accepted",
+          "turnId": "initial",
+          "requestBytes": 2843
+        },
+        {
+          "sequence": 1,
+          "type": "chunk",
+          "turnId": "initial"
+        },
+        {
+          "sequence": 2,
+          "type": "barrier",
+          "turnId": "initial",
+          "detail": "crash-point"
+        },
+        {
+          "sequence": 3,
+          "type": "cancelled",
+          "turnId": "initial"
+        },
+        {
+          "sequence": 4,
+          "type": "models"
+        }
+      ],
+      "effectStages": []
+    }
+  ],
+  "coverage": {
+    "realUi": true,
+    "realHttp": true,
+    "realRunShell": true,
+    "literalOwnedSigkill": true,
+    "fixturesOnly": true,
+    "journalMutation": false,
+    "privateDispatcher": false
+  },
+  "failure": "SC21_TOOL_SCRIPT_STAGE_PENDING"
+}

@@ -103,6 +103,8 @@ export const ConversationContextCheckpointSchema = z.object({
   id: z.string(),
   version: z.number().int().positive(),
   summary: z.string().min(1),
+  detailAvailable: z.boolean().optional(),
+  summaryCharacters: z.number().nonnegative().optional(),
   createdAt: z.coerce.date(),
   sourceMessageIds: z.array(z.string()),
   sourceMessageCount: z.number().int().nonnegative(),
@@ -215,6 +217,7 @@ export const ConversationListItemResponseSchema = z.object({
 export const ConversationResponseSchema = ConversationListItemResponseSchema.extend({
   messages: z.array(ConversationMessageSchema),
   contextCheckpoints: z.array(ConversationContextCheckpointSchema).default([]),
+  contextCheckpointCursor: z.number().nullable().optional(),
   transitions: z.array(ConversationTransitionSchema).default([]),
 });
 
@@ -243,3 +246,8 @@ export type ConversationListItemResponse = Omit<z.infer<typeof ConversationListI
 };
 export type ConversationListResponse = ConversationListItemResponse[];
 export type DeleteConversationResponse = z.infer<typeof DeleteConversationResponseSchema>;
+
+export const QueryConversationCheckpointPageSchema = z.object({ id: z.string(), beforeVersion: z.number().int().positive().optional(), limit: z.number().int().min(1).max(32).optional() });
+export const ConversationCheckpointPageSchema = z.object({ checkpoints: z.array(ConversationContextCheckpointSchema), nextVersion: z.number().nullable() });
+export const QueryConversationCheckpointRangeSchema = z.object({ id: z.string(), checkpointId: z.string(), field: z.enum(['summary','sourceReferences']), offset: z.number().int().nonnegative().optional(), limitBytes: z.number().int().min(4).max(16384).optional() });
+export const ConversationCheckpointRangeSchema = z.object({ field: z.enum(['summary','sourceReferences']), offset: z.number().int().nonnegative(), nextOffset: z.number().int().nonnegative().nullable(), totalCharacters: z.number().int().nonnegative(), text: z.string(), offsetUnit: z.literal('unicode-code-points') });

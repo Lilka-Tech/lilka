@@ -1,0 +1,123 @@
+{
+  "status": "passed",
+  "scenario": "team-boundaries",
+  "cases": [
+    {
+      "status": "passed",
+      "variant": "depth-limit",
+      "conversations": 3,
+      "rootTerminal": "completed",
+      "childTerminals": 2,
+      "requests": 6,
+      "depthBoundary": "sdk-unavailable-wrapper (empty worker tool surface); exact maxDepth isolation is a separate component contract"
+    },
+    {
+      "status": "passed",
+      "variant": "leader-unavailable",
+      "conversations": 2,
+      "rootTerminal": "completed",
+      "childTerminals": 1,
+      "requests": 3
+    }
+  ],
+  "resources": {
+    "streams": {
+      "aggregate": {
+        "usedBytes": 57612,
+        "peakBytes": 1676248,
+        "maxBytes": 33554432
+      },
+      "transport": {
+        "usedBytes": 12544,
+        "peakBytes": 34560,
+        "maxBytes": 16777216,
+        "owners": 2,
+        "maxOwners": 1024,
+        "activeResultOwners": 1,
+        "connections": 1,
+        "maxConnections": 1024,
+        "liveConnectionMetadataBytes": 4096,
+        "queuedPackets": 0,
+        "acknowledgedWrites": 188,
+        "disposedWrites": 0
+      },
+      "contextSource": {
+        "usedBytes": 0,
+        "peakBytes": 6948,
+        "maxBytes": 33554432
+      },
+      "dialogue": {
+        "usedBytes": 0,
+        "peakBytes": 0,
+        "maxBytes": 8388608,
+        "liveScopes": 0,
+        "liveQuestions": 0
+      },
+      "channels": {
+        "usedBytes": 0,
+        "peakBytes": 794,
+        "maxBytes": 8388608
+      },
+      "conversationLive": {
+        "usedBytes": 45068,
+        "peakBytes": 45068,
+        "maxBytes": 4194304
+      },
+      "journal": {
+        "usedBytes": 0,
+        "peakBytes": 43835,
+        "maxBytes": 4194304
+      },
+      "replay": {
+        "usedBytes": 0,
+        "peakBytes": 1050624,
+        "maxBytes": 16777216
+      },
+      "runRetention": {
+        "usedBytes": 0,
+        "peakBytes": 655728,
+        "maxBytes": 33554432
+      },
+      "spoolBytes": 0,
+      "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+      "acpRawReader": {
+        "usedBytes": 0,
+        "peakBytes": 2470,
+        "maxBytes": 16777216
+      }
+    },
+    "observerRequest": {
+      "ownerId": "3929a9fb-2b13-4d8e-8600-c1ee3977a256",
+      "reservedBytesAtSnapshot": 4352,
+      "stage": "transport"
+    },
+    "backendProcessMemory": {
+      "runtime": "bun",
+      "pid": 63355,
+      "observedAt": "2026-10-22T05:03:45.918Z",
+      "status": "available",
+      "rss": 842678272,
+      "heapUsed": 178178112,
+      "heapTotal": 173370368,
+      "external": 55699791,
+      "arrayBuffers": 2159562,
+      "logicalPayloadAccounting": false
+    },
+    "dialogueStorage": {
+      "status": "available",
+      "logicalBytes": 0,
+      "logicalRows": 0,
+      "maxLogicalBytes": 67108864,
+      "maxLogicalRows": 100000,
+      "physicalFileQuota": false
+    },
+    "storage": {
+      "status": "available",
+      "logicalBytes": 212560,
+      "logicalRows": 122,
+      "maxLogicalBytes": 268435456,
+      "maxLogicalRows": 1000000,
+      "physicalFileQuota": false
+    }
+  }
+}

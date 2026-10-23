@@ -3,7 +3,7 @@ import { ConversationTools } from '@/server/lilka/tools/outbound/tools/lilka/con
 
 function createConversationTools(
   conversation: { id: string; projectId: string; title: string } | null,
-  options: { candidates?: any[]; messages?: any[]; readMessages?: any[]; moduleRef?: any } = {},
+  options: { candidates?: any[]; messages?: any[]; readMessages?: any[]; moduleRef?: any; source?: any } = {},
 ) {
   const registeredTools = new Map<string, any>();
   const builder: any = {
@@ -15,7 +15,7 @@ function createConversationTools(
     getMany: mock(async () => options.candidates ?? []),
   };
   const conversationRepo = {
-    findOne: mock(async () => conversation),
+    findOne: mock(async (query: any) => query.where.id === 'source-1' ? options.source : conversation),
     update: mock(async () => ({ affected: 1 })),
     createQueryBuilder: mock(() => builder),
   };
@@ -38,11 +38,12 @@ describe('ConversationTools', () => {
     const conversation = { id: 'conversation-1', projectId: 'project-1', title: 'Target', targetId: 'agent-1' };
     const start = mock(async () => ({ runId: 'run-1', status: 'pending' }));
     const moduleRef = { get: mock(() => ({ start })) };
-    const { registeredTools, conversationRepo } = createConversationTools(conversation, { moduleRef });
+    const { registeredTools, conversationRepo } = createConversationTools(conversation, { moduleRef, source: { id: 'source-1', title: 'Sender' } });
 
     const result = await registeredTools.get('send_message_to_conversation').execute({
       conversationId: conversation.id,
       message: '  Please continue  ',
+      __activeConversationId: 'source-1',
       __activeProjectId: conversation.projectId,
     });
 
@@ -51,10 +52,22 @@ describe('ConversationTools', () => {
       conversationId: conversation.id,
       agentId: conversation.targetId,
       userPrompt: 'Please continue',
+      conversationMessage: { sourceConversationId: 'source-1', sourceConversationTitle: 'Sender', targetConversationId: conversation.id, targetConversationTitle: 'Target', message: 'Please continue' },
       projectId: conversation.projectId,
       lifecycleTrigger: 'manual',
     });
-    expect(result).toMatchObject({ success: true, entity: 'conversation', action: 'message_sent', id: conversation.id });
+    expect(result).toMatchObject({ success: true, entity: 'conversation', action: 'message_sent', id: conversation.id, conversationMessage: { sourceConversationTitle: 'Sender', targetConversationTitle: 'Target', message: 'Please continue' } });
+  });
+
+  it('rejects a missing source or a source outside the active project without starting a run', async () => {
+    const conversation = { id: 'conversation-1', projectId: 'project-1', title: 'Target', targetId: 'agent-1' };
+    const start = mock(async () => ({ runId: 'run-1', status: 'pending' }));
+    const { registeredTools, conversationRepo } = createConversationTools(conversation, { moduleRef: { get: () => ({ start }) } });
+    const execute = registeredTools.get('send_message_to_conversation').execute;
+    await expect(execute({ conversationId: conversation.id, message: 'hi', __activeProjectId: 'project-1' })).rejects.toThrow('There is no active conversation to send from');
+    await expect(execute({ conversationId: conversation.id, message: 'hi', __activeProjectId: 'project-1', __activeConversationId: 'source-1' })).rejects.toThrow('Source conversation was not found in the active project');
+    expect(conversationRepo.findOne).toHaveBeenCalledWith({ where: { id: 'source-1', projectId: 'project-1' } });
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('renames the active conversation without requiring its ID from the agent', async () => {

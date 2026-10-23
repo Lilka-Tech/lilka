@@ -1,0 +1,357 @@
+{
+  "schemaVersion": 1,
+  "reviewKind": "read-only completion wording and scope audit; no new runtime validation",
+  "reviewedAtUtc": "2026-10-22T12:32:50.328958+00:00",
+  "inputs": [
+    "scenario-coverage.json",
+    "implementation-status.json",
+    "../../../lilka-performance-implementation-results-20261021.md"
+  ],
+  "conclusion": {
+    "confirmedNewProductBug": false,
+    "enumeratedAuthorizedFunctionalCampaigns": "Current reports record completion of20locals+17matrix+3startup/upgrade/soaks andCI199/1135/0. This review does not rerun or independently promote each variant to fullScenarioPass.",
+    "unimplementedLocalMechanism": "H01 general loopback port allowlist is explicitly partial, not merely an external measurement/native-runtime gate. Current macOS harness broadly permits dynamic loopback while denying inventoried personal ports. This is a genuine containment implementation limit, not a proven product execution bug.",
+    "unverifiedDoesNotMeanUnimplemented": "ObservedScope entries mostly distinguish exhaustive schedules/grammar/race boundaries, metric collection, component-vs-packaged evidence and platform paths. Product-forbidden ACP router/team targets and nonexistent shared skill ACL are not missing authorized features.",
+    "globalPerformanceAccepted": false,
+    "unqualifiedLocalImplementationCompleteRecommended": false
+  },
+  "wordingFinding": {
+    "current": "A implementação local está concluída.",
+    "risk": "Can imply H01 universal allowlist and every SC branch are implemented/accepted, contrary to explicit current status. Adjacent qualifications reduce but do not eliminate this ambiguity.",
+    "recommendedExact": "As alterações de produto e as campanhas funcionais locais enumeradas foram concluídas e verificadas no perfil V36. O escopo integral do plano permanece qualificado: o harness H01 ainda não implementa uma allowlist geral de portas loopback; os gates nativos, as variantes não exercitadas e o aceite estatístico de performance continuam abertos."
+  },
+  "latency": {
+    "startupReadyDeltaMs": 244.73,
+    "acpFirstTurnCompleteVisibleDeltaMs": 146.65,
+    "notTtft": true,
+    "notCausalAttribution": true,
+    "gate": "Plan initial10% relative nonregression with calibrated absolute tolerance and95% interval is not established as accepted; positive diagnostic latency regressions remain explicit. Tenpairs are not p95/p99 acceptance.",
+    "sourceReviewed": "Normal completed ACP settle does not impose cancellation500ms grace; ownership scan/journal/ACK durability add work but no measured phase causality identifies either delta.",
+    "nextProfile": "Same font/build/config and independent AB/BA; phase spans process launch, DB/schema, stage scan, registry/defaults, listen/UIready; ACP admission, spawn/bridge,initialize,session/new,prompt write callback,first stdout, journal commit, renderer full expected text. Preserve cancellation/ownership/durability invariants."
+  },
+  "remainingCategories": {
+    "actualImplementationLimit": [
+      "H01 universal dynamic-loopback allowlist partial; Windows harness network/filesystem isolation unsupported. Linux launcher native runtime unvalidated and supervisor not accepted as full Linux H01."
+    ],
+    "nativeRuntimeOrPermissions": [
+      "Normal Chromium production sandbox flags",
+      "Windows/Linux native containment",
+      "TCC-selected-window pixels/AX, PTY and GPU/energy/thermal"
+    ],
+    "localVerificationNotExhaustive": [
+      "SC01 representative/large populated before first boot and per-phaseCPU",
+      "SC04 packaged lost-event/focus/multiscope combinations",
+      "SC07/28 same-source observer/focus/render-count combinations are partly components, not nonexistent UI twins",
+      "SC12 exhaustive malformed/parser grammar",
+      "SC13 role policy can reject before independent maxDepth",
+      "SC15 arbitrary nested fairness schedules",
+      "SC20 forced every partialbatch/ABA UI boundary",
+      "SC21 exact six crash points, not every before/afterACK permutation",
+      "SC22 granted-before-dispatch race component scope",
+      "SC30 native capture path",
+      "SC32 fixedcatalog/transport attribution analysis remains unresolved"
+    ],
+    "notMissingFeatures": [
+      "Skill shared grant/revoke ACL is not current product contract",
+      "ACP engine router candidates/team targets prohibited intentionally",
+      "Cross-renderer cache sharing not promised",
+      "UI staged background Cancel control not exposed"
+    ]
+  },
+  "resourceAndMemoryLimits": [
+    "106 actualforeground cycle/checkpoint transport observations retain raw owners; quietObserved=false. 30m extra connection/owner provenance unresolved, not proved leaked or legitimate.",
+    "DOM growth coincides with intentional new project/provider/agent fixtures each ACPcycle; global renderedcatalog/retaineddetachedobject census unavailable.",
+    "Logical payload caps32MiB are not all-processRSS; generic isolated largeRPC compatibility and bounded temporary sizing residual are explicitly separate.",
+    "No universal leak absence or zeroencoder allocation claim."
+  ],
+  "qualifiedVariantInventory": [
+    {
+      "scenarioId": "SC01",
+      "variants": [
+        {
+          "name": "fresh-small",
+          "observedScope": "Small fresh boot plus normal-API seeded representative/large reopen and per-phase SQL/FS diagnostics passed. Full populated representative/large dataset before first process boot and per-phase CPU are not verified by those seeded-reopen lanes."
+        },
+        {
+          "name": "fresh-representative-1028skills-8056files",
+          "observedScope": "Small fresh boot plus normal-API seeded representative/large reopen and per-phase SQL/FS diagnostics passed. Full populated representative/large dataset before first process boot and per-phase CPU are not verified by those seeded-reopen lanes."
+        },
+        {
+          "name": "fresh-large",
+          "observedScope": "Small fresh boot plus normal-API seeded representative/large reopen and per-phase SQL/FS diagnostics passed. Full populated representative/large dataset before first process boot and per-phase CPU are not verified by those seeded-reopen lanes."
+        },
+        {
+          "name": "phase-SQL-CPU-IO",
+          "observedScope": "Small fresh boot plus normal-API seeded representative/large reopen and per-phase SQL/FS diagnostics passed. Full populated representative/large dataset before first process boot and per-phase CPU are not verified by those seeded-reopen lanes."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC03",
+      "variants": [
+        {
+          "name": "two-projects-owners-grants",
+          "observedScope": "Public project/includeGlobal/readOnly/search/keyset/detail and real catalog UI passed. Product Skill catalog has no shared grant/revoke ACL; do not invent that feature from variant wording."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC04",
+      "variants": [
+        {
+          "name": "0-14-many-scopes",
+          "observedScope": "Actual SQLite memory/outbox fresh-process SIGKILL recovery and source guards have current CI evidence. Packaged lost-event/focus/scopes matrix is not independently verified by the catalog/startup lanes."
+        },
+        {
+          "name": "unchanged-changed-removed",
+          "observedScope": "Actual SQLite memory/outbox fresh-process SIGKILL recovery and source guards have current CI evidence. Packaged lost-event/focus/scopes matrix is not independently verified by the catalog/startup lanes."
+        },
+        {
+          "name": "lost-event-return-focus",
+          "observedScope": "Actual SQLite memory/outbox fresh-process SIGKILL recovery and source guards have current CI evidence. Packaged lost-event/focus/scopes matrix is not independently verified by the catalog/startup lanes."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC06",
+      "variants": [
+        {
+          "name": "unrelated-previews-unchanged",
+          "observedScope": "Static surfaces/no preview, keyboard Apply, disabled selected and abandon-before-Apply passed. There is no staged Cancel control. Unrelated preview features are outside this background-specific oracle."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC07",
+      "variants": [
+        {
+          "name": "empty-visible",
+          "observedScope": "Real hooks/managers verify sharing, empty/stable sets, stale in-flight teardown and epoch. Packaged dual panels are agency+task; not a direct all idle-generation/focus/render-count matrix."
+        },
+        {
+          "name": "idle-two-observers",
+          "observedScope": "Real hooks/managers verify sharing, empty/stable sets, stale in-flight teardown and epoch. Packaged dual panels are agency+task; not a direct all idle-generation/focus/render-count matrix."
+        },
+        {
+          "name": "hidden-return-focus",
+          "observedScope": "Real hooks/managers verify sharing, empty/stable sets, stale in-flight teardown and epoch. Packaged dual panels are agency+task; not a direct all idle-generation/focus/render-count matrix."
+        },
+        {
+          "name": "stable-no-render-listener-release",
+          "observedScope": "Real hooks/managers verify sharing, empty/stable sets, stale in-flight teardown and epoch. Packaged dual panels are agency+task; not a direct all idle-generation/focus/render-count matrix."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC08",
+      "variants": [
+        {
+          "name": "route-prefetch-first-navigation",
+          "observedScope": "Actual600line Monaco lazy open, native wheel/interior/stable viewport, hide/show dirty, native undo full-buffer exact and unchanged disk passed, including repeated cycles. First-navigation timing includes oracle, not confirmed paint or paired prefetch latency distribution."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC09",
+      "variants": [
+        {
+          "name": "active-download-audio-automation",
+          "observedScope": "Eligible cap/LRU/dirty/audio/restoration passed packaged. Real native Session complete/cancel download passed separate pinned Electron lane; packaged persistent-context CDP download control unsupported, not accepted as native product-download equivalent."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC11",
+      "variants": [
+        {
+          "name": "revision-cache-flush",
+          "observedScope": "Actual2000ACP-native results of4096B each preserve narrative/journal/ref/detail/export/restarts; these are provider-native events, not2000Lilkatool effect invocations. Logical capacity/storage negatives remain distinct."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC12",
+      "variants": [
+        {
+          "name": "think-all-boundaries",
+          "observedScope": "Fragmented two-case GFM golden, exact canonical Unicode/copy/selection passed; parser differential and malformed cases have component evidence. This is not an exhaustive packaged Markdown grammar proof."
+        },
+        {
+          "name": "malformed-markup-fallback",
+          "observedScope": "Fragmented two-case GFM golden, exact canonical Unicode/copy/selection passed; parser differential and malformed cases have component evidence. This is not an exhaustive packaged Markdown grammar proof."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC13",
+      "variants": [
+        {
+          "name": "depth-max-overlimit",
+          "observedScope": "Actual1/4/16/40 and role/depth-negative lane passed. Worker-spawn policy can reject before independent maxDepth; do not equate combined role/depth guard with every depth-policy branch."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC15",
+      "variants": [
+        {
+          "name": "nested-fanout",
+          "observedScope": "Two teams and cancel-one/other-progress passed. Finite-workload progress is not a proof of arbitrary scheduler fairness or all nested load schedules."
+        },
+        {
+          "name": "finite-fairness",
+          "observedScope": "Two teams and cancel-one/other-progress passed. Finite-workload progress is not a proof of arbitrary scheduler fairness or all nested load schedules."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC16",
+      "variants": [
+        {
+          "name": "concurrent-CAS",
+          "observedScope": "Real MCP grants/revoke/owner/engine-negative and concurrent worker durable updates passed. Pending receipt stale-CAS/concurrent closures/active fence and changed-owner rollback are component service+SQLite evidence, not a fabricated UI race."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC17",
+      "variants": [
+        {
+          "name": "error-answer-byte-ceiling",
+          "observedScope": "Large mixed valid ACPparent→MCP→HTTPteam, durable results/details and dialogue idempotency/provenance passed. Error/byte ceilings rely also on bounded component fixtures; preserve exact layer."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC20",
+      "variants": [
+        {
+          "name": "invalid-epoch-gap",
+          "observedScope": "Actual public intrabatch suffix/cursor plus final UI, provisional→committed reconciliation and epoch/ABA components passed. Forced UI reconnect at every partial-batch boundary/retired ABA is not independently demonstrated by public suffix API alone."
+        },
+        {
+          "name": "retired-epoch-ABA",
+          "observedScope": "Actual public intrabatch suffix/cursor plus final UI, provisional→committed reconciliation and epoch/ABA components passed. Forced UI reconnect at every partial-batch boundary/retired ABA is not independently demonstrated by public suffix API alone."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC21",
+      "variants": [
+        {
+          "name": "crash-before-accept",
+          "observedScope": "Six actual SIGKILL points and exact side-effect/confirmed-prefix/receipt oracles passed. Existing variant labels before/afterACK are not silently expanded beyond the six documented real boundaries; no hidden redispatch passed."
+        },
+        {
+          "name": "crash-after-ACK",
+          "observedScope": "Six actual SIGKILL points and exact side-effect/confirmed-prefix/receipt oracles passed. Existing variant labels before/afterACK are not silently expanded beyond the six documented real boundaries; no hidden redispatch passed."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC22",
+      "variants": [
+        {
+          "name": "granted-before-dispatch",
+          "observedScope": "Queued/running/waiting-parent/blocked-writer/postcancel effects have actual lanes. Granted-before-dispatch exact race is a controlled component fence test, not a fabricated packaged interception."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC27",
+      "variants": [
+        {
+          "name": "context-checkpoint-resume",
+          "observedScope": "Actual100/1000/10000 message seed, keyset/search/selection/detail/context capacity and journal exports passed. UI traverses bounded pages/search, not every historical page visually. Context/checkpoint resume semantics additionally use actual SQLite components."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC28",
+      "variants": [
+        {
+          "name": "two-observers-local",
+          "observedScope": "Same-task two-hook multiplexing is real DOM/component coverage; actual two visible panels are agency+task. Product does not expose two same-task inline panels. No shared-cache claim across distinct renderers; cloud fixture is component scope."
+        },
+        {
+          "name": "two-observers-cloud-fixture",
+          "observedScope": "Same-task two-hook multiplexing is real DOM/component coverage; actual two visible panels are agency+task. Product does not expose two same-task inline panels. No shared-cache claim across distinct renderers; cloud fixture is component scope."
+        },
+        {
+          "name": "source-epoch-change",
+          "observedScope": "Same-task two-hook multiplexing is real DOM/component coverage; actual two visible panels are agency+task. Product does not expose two same-task inline panels. No shared-cache claim across distinct renderers; cloud fixture is component scope."
+        },
+        {
+          "name": "frame-flush-terminal",
+          "observedScope": "Same-task two-hook multiplexing is real DOM/component coverage; actual two visible panels are agency+task. Product does not expose two same-task inline panels. No shared-cache claim across distinct renderers; cloud fixture is component scope."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC30",
+      "variants": [
+        {
+          "name": "denied-no-capture",
+          "observedScope": "Consent/denial/window/resolution guards are component-covered where registered. Actual TCC-approved selected-window pixels/AX path remains not verified on native lane."
+        },
+        {
+          "name": "selected-window-only",
+          "observedScope": "Consent/denial/window/resolution guards are component-covered where registered. Actual TCC-approved selected-window pixels/AX path remains not verified on native lane."
+        },
+        {
+          "name": "zero-thumbnails",
+          "observedScope": "Consent/denial/window/resolution guards are component-covered where registered. Actual TCC-approved selected-window pixels/AX path remains not verified on native lane."
+        },
+        {
+          "name": "resolution-time-budget",
+          "observedScope": "Consent/denial/window/resolution guards are component-covered where registered. Actual TCC-approved selected-window pixels/AX path remains not verified on native lane."
+        },
+        {
+          "name": "actual-pixels-AX",
+          "observedScope": "Consent/denial/window/resolution guards are component-covered where registered. Actual TCC-approved selected-window pixels/AX path remains not verified on native lane."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC33",
+      "variants": [
+        {
+          "name": "unknown-loopback-services",
+          "observedScope": "Actual mac Seatbelt egress/secret/home/privateUnix/ownership negatives passed. General localhost allowlist is not implemented; dynamic fixture/backend/CDP ports require broader loopback, inventoried personal service ports are denied. Windows network/FS harness remains unsupported."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC36",
+      "variants": [
+        {
+          "name": "concurrent-observers",
+          "observedScope": "Real workflow branches/tools/cancel, agency and dual visible panels passed. External/cloud executor equivalence is not inferred from HTTP/local fixtures."
+        },
+        {
+          "name": "cancel-admission-all-executors",
+          "observedScope": "Real workflow branches/tools/cancel, agency and dual visible panels passed. External/cloud executor equivalence is not inferred from HTTP/local fixtures."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC37",
+      "variants": [
+        {
+          "name": "mixed-ACP-engines",
+          "observedScope": "Router model schema allows HTTP model candidates only. ACPparticipant save rejection/0dispatch is the product-contract negative, not an unimplemented mixedRouter feature. Valid ACP→HTTP executionSequence/MCPteam belongs to other lanes."
+        }
+      ]
+    },
+    {
+      "scenarioId": "SC38",
+      "variants": [
+        {
+          "name": "long-team-ACP",
+          "observedScope": "Long mixed ACPparent→HTTPchildren, native large transcript refs/details and provisional handover/settle passed actual lanes plus components. ACPteam targets themselves are forbidden by native-engine contract; do not invent ACPworker feature.8/32MiB are resident logical budgets, not process RSS."
+        }
+      ]
+    }
+  ],
+  "recommendation": "Keep V36 source/harness frozen. Correct completion wording; retain H01 partial implementation as a concrete limitation and latency gates as unaccepted. No additional product change is justified solely by current unverified variant labels or un-attributed metrics. A separately authorized containment/profiling campaign would be required to close those scopes."
+}

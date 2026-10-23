@@ -1,0 +1,27 @@
+{
+  "scope": "harness only; no Electron launch",
+  "status": "implemented and contract validated",
+  "verification": {
+    "passed": 31,
+    "failed": 0,
+    "assertions": 158,
+    "seconds": 11.85,
+    "log": "harness-restart-tests.log"
+  },
+  "api": [
+    "supervisor.stopOwned() stops existing registered/observed PID identities, including in-flight spawn settlement; retains ledger; successful stop permits new spawn",
+    "close() permanently closes supervisor and retries failed cleanup without discarding ownership",
+    "context.restartApp() after firstready only; same private data+DB+env+source/asar/server/executable hashes; new CDP; owned endpoint health validation; returns page/client/endpoint",
+    "restartPhases and backendIncarnations retained; shared overall deadline; at most8 restarts"
+  ],
+  "coverage": [
+    "real own subprocess stop/restart, failed stop retry, spawn-vs-stop race",
+    "fake packaged/CDP sameDB recovery orchestration, stuck browser.close deadline, preseed firstboot reject, hash/executable/env/DBsymlink/unownedendpoint rejection"
+  ],
+  "limits": [
+    "Only registered/observed process descendants; hostile escape before observation not covered",
+    "Loopback fixture servers must stay in orchestrator, outside supervised app ownership",
+    "Controlled process stop is not a hard-crash injection",
+    "Tests use synthetic packaged files/CDP and independent real subprocesses, not a real Electron launch"
+  ]
+}

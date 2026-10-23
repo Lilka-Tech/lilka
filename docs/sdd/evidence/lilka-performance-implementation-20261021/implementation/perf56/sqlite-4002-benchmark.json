@@ -1,0 +1,172 @@
+{
+  "kind": "private-sqlite-keyset-descriptive",
+  "batches": 4002,
+  "rawResultBytes": 16392192,
+  "metadataOldMs": 1859.029667,
+  "metadataKeysetMs": 63.317625000000135,
+  "oldPlan": [
+    {
+      "id": 10,
+      "parent": 0,
+      "notused": 50,
+      "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"
+    },
+    {
+      "id": 19,
+      "parent": 0,
+      "notused": 50,
+      "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=? AND rowid>?)"
+    },
+    {
+      "id": 29,
+      "parent": 0,
+      "notused": 46,
+      "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+    },
+    {
+      "id": 50,
+      "parent": 0,
+      "notused": 0,
+      "detail": "USE TEMP B-TREE FOR ORDER BY"
+    }
+  ],
+  "newPlan": [
+    {
+      "id": 10,
+      "parent": 0,
+      "notused": 48,
+      "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"
+    },
+    {
+      "id": 22,
+      "parent": 0,
+      "notused": 46,
+      "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+    },
+    {
+      "id": 37,
+      "parent": 0,
+      "notused": 61,
+      "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+    }
+  ],
+  "bodyPlans": {
+    "old": [
+      {
+        "id": 10,
+        "parent": 0,
+        "notused": 50,
+        "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence<?)"
+      },
+      {
+        "id": 19,
+        "parent": 0,
+        "notused": 50,
+        "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=? AND rowid>?)"
+      },
+      {
+        "id": 29,
+        "parent": 0,
+        "notused": 46,
+        "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+      },
+      {
+        "id": 57,
+        "parent": 0,
+        "notused": 0,
+        "detail": "USE TEMP B-TREE FOR ORDER BY"
+      }
+    ],
+    "keyset": [
+      {
+        "id": 10,
+        "parent": 0,
+        "notused": 48,
+        "detail": "SEARCH e USING INDEX sqlite_autoindex_trace_event_entity_5 (traceId=? AND sequence>? AND sequence<?)"
+      },
+      {
+        "id": 22,
+        "parent": 0,
+        "notused": 61,
+        "detail": "SEARCH b USING INDEX IDX_response_part_batch_eventId (eventId=?)"
+      },
+      {
+        "id": 38,
+        "parent": 0,
+        "notused": 46,
+        "detail": "SEARCH c USING INDEX sqlite_autoindex_execution_model_call_entity_1 (id=?)"
+      }
+    ]
+  },
+  "bodySamples": [
+    {
+      "mode": "old",
+      "offset": 0,
+      "wallMs": 3.248916999999892,
+      "cpuMicroseconds": {
+        "user": 2444,
+        "system": 825
+      },
+      "returnedBodyBytes": 16724,
+      "processPeakMaxRss": 226304
+    },
+    {
+      "mode": "keyset",
+      "offset": 0,
+      "wallMs": 0.12908400000014808,
+      "cpuMicroseconds": {
+        "user": 121,
+        "system": 36
+      },
+      "returnedBodyBytes": 16724,
+      "processPeakMaxRss": 226304
+    },
+    {
+      "mode": "old",
+      "offset": 2000,
+      "wallMs": 2.3052090000001044,
+      "cpuMicroseconds": {
+        "user": 1834,
+        "system": 466
+      },
+      "returnedBodyBytes": 16748,
+      "processPeakMaxRss": 226304
+    },
+    {
+      "mode": "keyset",
+      "offset": 2000,
+      "wallMs": 0.15104199999950652,
+      "cpuMicroseconds": {
+        "user": 135,
+        "system": 42
+      },
+      "returnedBodyBytes": 16748,
+      "processPeakMaxRss": 226304
+    },
+    {
+      "mode": "old",
+      "offset": 3998,
+      "wallMs": 1.7312910000000556,
+      "cpuMicroseconds": {
+        "user": 2400,
+        "system": 835
+      },
+      "returnedBodyBytes": 16748,
+      "processPeakMaxRss": 226304
+    },
+    {
+      "mode": "keyset",
+      "offset": 3998,
+      "wallMs": 0.21479200000067067,
+      "cpuMicroseconds": {
+        "user": 222,
+        "system": 31
+      },
+      "returnedBodyBytes": 16748,
+      "processPeakMaxRss": 226304
+    }
+  ],
+  "rssScope": "process cumulative peak, includes fixture; not attributable query delta",
+  "fullBodyTraversalBeforeAfter": false,
+  "causalPerformanceGate": false
+}

@@ -1,3 +1,4 @@
+import {listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { buildSendTaskRouteCatalog, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
@@ -37,10 +38,7 @@ export class AcpOrchestrationBridge {
   async open(): Promise<AcpOrchestrationMcpConfig> {
     if (this.server) throw new Error('ACP orchestration bridge is already open');
     this.server = createServer((request, response) => void this.handleRequest(request, response));
-    await new Promise<void>((resolve, reject) => {
-      this.server?.once('error', reject);
-      this.server?.listen(0, '127.0.0.1', () => resolve());
-    });
+    await listenOwnedLoopback(this.server, 'orchestration');
     const address = this.server.address();
     if (!address || typeof address === 'string') throw new Error('ACP orchestration bridge did not expose a TCP address');
 

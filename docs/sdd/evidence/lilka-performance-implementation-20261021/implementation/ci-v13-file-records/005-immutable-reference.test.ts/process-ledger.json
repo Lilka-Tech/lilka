@@ -1,0 +1,27 @@
+{
+  "runId": "424dce8e-2c9c-48f7-992d-60055b26f1f6",
+  "ledger": [
+    {
+      "pid": 50082,
+      "ppid": 48738,
+      "pgid": 50082,
+      "startTime": "Wed Oct 21 14:31:51 2026",
+      "rssKiB": 32,
+      "role": "ci-host-contract-file"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-21T17:31:51.413Z",
+      "startedAtMonotonicMs": 20205.696958,
+      "pendingLaunches": 0,
+      "elapsedMs": 255.05737500000032,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

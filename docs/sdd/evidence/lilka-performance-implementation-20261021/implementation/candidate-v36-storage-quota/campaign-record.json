@@ -1,0 +1,20 @@
+{
+  "name": "storage-quota",
+  "modes": [
+    "--storage-quota"
+  ],
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-storage-quota-20261022T044243Z.log",
+  "startedAtUtc": "2026-10-22T04:47:18.712667+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T04:47:28.274245+00:00",
+  "artifacts": "/private/tmp/lilka-quality-yqbRy2/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 11,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

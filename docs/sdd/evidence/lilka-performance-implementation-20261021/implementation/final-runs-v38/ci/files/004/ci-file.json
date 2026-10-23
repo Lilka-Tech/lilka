@@ -1,0 +1,17 @@
+{
+  "group": "harness-contracts",
+  "file": "test/harness/desktop/tests/contracts/acp-process-ownership.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 1,
+  "failed": 0,
+  "durationMs": 1451,
+  "sourceSha256": "6a37fa8f8d5d37bc65f69231905af4160b4c7e48f1955aa367d7b5def5c5c19b",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "These tests create their own H01 supervisor/policy or inspect host process ownership; nesting Seatbelt prevents proving the outer boundary.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-e21x8b/artifacts"
+}

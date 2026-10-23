@@ -1,0 +1,20 @@
+{
+  "name": "dialogue-interruptions",
+  "modes": [
+    "--dialogue-interruptions"
+  ],
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-dialogue-interruptions-20261022T044243Z.log",
+  "startedAtUtc": "2026-10-22T04:47:02.717537+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T04:47:18.711887+00:00",
+  "artifacts": "/private/tmp/lilka-quality-0ZTEZD/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 20,
+    "remaining": 0,
+    "stopAttempt": 2,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

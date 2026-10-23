@@ -1,0 +1,11 @@
+{"status": "passed", "exitCode": 0, "startedAtUtc": "2026-10-22T04:41:08.554278+00:00", "finishedAtUtc": "2026-10-22T04:41:29.431681+00:00", "scope": "all configured src; no new exclusions or suppressions; test files executed separately", "log": "/tmp/lilka-performance-implementation-20261021/typecheck-v36-final.log"}
+{
+  "schemaVersion": 1,
+  "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+  "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+  "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+  "recordedAtUtc": "2026-10-22T04:41:39.405Z",
+  "platform": "darwin",
+  "arch": "arm64"
+}
+

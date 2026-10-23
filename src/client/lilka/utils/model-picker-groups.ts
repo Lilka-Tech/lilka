@@ -1,6 +1,6 @@
 import { providerDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { UI_LOCALE } from '@/client/lilka/i18n';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 
 export type ModelPickerItem = {
   id: string;
@@ -30,6 +30,7 @@ export function groupModelsForPicker(
   const exclude = options.excludeIds ?? new Set<string>();
   const filtered = models.filter((model) => {
     if (exclude.has(model.id)) return false;
+    if (isLilkaFreeModel(model) && !options.lilkaFreeConfigured) return false;
     if (options.filter && !options.filter(model)) return false;
     if (!query) return true;
     const haystack = `${model.name} ${model.provider?.name ?? ''}`.toLowerCase();
@@ -53,7 +54,7 @@ export function groupModelsForPicker(
   groups.sort((a, b) => collator.compare(a.displayName, b.displayName));
 
   if (options.lilkaFreeConfigured) {
-    const lilkaIndex = groups.findIndex((group) => group.providerName === ProviderName.LILKA_FREE);
+    const lilkaIndex = groups.findIndex((group) => group.models.some(isLilkaFreeModel));
     if (lilkaIndex > 0) {
       const [lilkaGroup] = groups.splice(lilkaIndex, 1);
       groups.unshift(lilkaGroup);

@@ -77,6 +77,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
       provider: { id: data.providerId } as ModelEntity['provider'],
       name: data.name,
       executionSequence: data.executionSequence,
+      routerConfig: data.routerConfig,
       interactionKind: data.interactionKind ?? 'generative',
       supportsTools: data.supportsTools ?? true,
       supportsStreaming: data.supportsStreaming ?? true,

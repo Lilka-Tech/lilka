@@ -1,0 +1,34 @@
+bun test v1.4.2 (744846f84)
+
+test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.test.ts:
+(pass) N01 / SC29 persistent watcher private fixtures > prunes 10k dependency entries before traversal, shares lexical roots, contains symlinks, rename/delete and close [2277.21ms]
+(pass) N01 / SC29 persistent watcher private fixtures > rejects a newly added file symlink whose target is outside the watched root in private H01 data [748.42ms]
+(pass) N01 / SC29 persistent watcher private fixtures > canonical symlink aliases and ancestor subscriptions share the same watcher; handoff narrows after release [574.76ms]
+(pass) N01 / SC29 persistent watcher private fixtures > filters file patterns before file watch registration and expands/shrinks the shared pattern union [464.52ms]
+(pass) N01 / SC29 persistent watcher private fixtures > explicit ignored root remains opt-in; release during lazy setup cannot resurrect handles [233.73ms]
+(pass) N01 / SC29 persistent watcher private fixtures > coalesces duplicate paths, bounds pending state and flushes the last burst without dropping files [261.82ms]
+(pass) N01 / SC29 persistent watcher private fixtures > scope rejects sibling prefixes and nested artifacts without rejecting explicit roots [0.05ms]
+
+test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter.test.ts:
+(pass) NodeFsSyncWatchAdapter > yields the real changed absolute path instead of a bare boolean [153.01ms]
+(pass) NodeFsSyncWatchAdapter > dedupes multiple events for the same path within one debounce window [153.17ms]
+(pass) NodeFsSyncWatchAdapter > falls back to an empty array (refresh everything) when the filename is unknown [151.62ms]
+(pass) NodeFsSyncWatchAdapter > emits a full-refresh sentinel for .git changes while ignoring node_modules [152.43ms]
+(pass) NodeFsSyncWatchAdapter > starts a new empty batch after each yielded emission [302.84ms]
+(pass) NodeFsSyncWatchAdapter > closes watcher when subscription signal is aborted while waiting [1.27ms]
+(pass) NodeFsSyncWatchAdapter > shares identical roots and closes the OS stream immediately when a paused final observer aborts [153.39ms]
+(pass) NodeFsSyncWatchAdapter > bounded native bursts use the lossless full-refresh sentinel instead of retaining unlimited paths [154.33ms]
+
+test/unit/server/lilka/modules/filesystem-watcher/domain/services/persistent-watch-manager.service.test.ts:
+(pass) PersistentWatchManagerService > registers a watch and acquires the folder [0.10ms]
+(pass) PersistentWatchManagerService > rejects registration when file pattern is invalid [0.14ms]
+(pass) PersistentWatchManagerService > rejects registration when file pattern is excessive [0.04ms]
+(pass) PersistentWatchManagerService > keeps the previous watch when an updated pattern is invalid [0.04ms]
+(pass) PersistentWatchManagerService > updates a watch and moves folder references when folder path changes [0.02ms]
+(pass) PersistentWatchManagerService > unregisters a watch and releases the folder [0.02ms]
+(pass) PersistentWatchManagerService > dispatches file events with folder, event-type, and pattern filtering [0.16ms]
+
+ 22 pass
+ 0 fail
+ 362 expect() calls
+Ran 22 tests across 3 files. [6.34s]

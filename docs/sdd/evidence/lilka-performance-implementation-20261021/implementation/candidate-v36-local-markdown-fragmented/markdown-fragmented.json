@@ -1,0 +1,237 @@
+{
+  "status": "passed",
+  "scenario": "markdown-fragmented",
+  "fixturesOnly": true,
+  "cases": [
+    {
+      "index": 0,
+      "durable": {
+        "assistantId": "9eb502c1-6e51-4a9a-bf0a-8b00ce211365",
+        "runId": "45f91772-891c-40cb-b015-0eee4b625192",
+        "characters": 195
+      },
+      "unclosed": false,
+      "dom": {
+        "chatTitles": [
+          {
+            "text": "GFM_GOLDEN",
+            "tag": "DIV",
+            "directBodyChild": true,
+            "weight": "650",
+            "blockTags": [
+              "DIV",
+              "P",
+              "UL",
+              "DIV",
+              "P",
+              "PRE"
+            ]
+          }
+        ],
+        "headings": [],
+        "listItems": [
+          "alpha item",
+          "beta item"
+        ],
+        "tableRows": [
+          [
+            "Name",
+            "Value"
+          ],
+          [
+            "unicode",
+            "π🙂漢字"
+          ]
+        ],
+        "links": [
+          {
+            "text": "fixture link",
+            "href": "https://fixture.invalid/golden"
+          }
+        ],
+        "code": [
+          "const value = \"π🙂漢字\";\n"
+        ]
+      },
+      "pasted": {
+        "exact": true,
+        "characters": 195
+      },
+      "fragmentCharacters": 193
+    },
+    {
+      "index": 1,
+      "durable": {
+        "assistantId": "eacf2181-ea2b-4301-9aaf-bd236d2fb24f",
+        "runId": "f968a5a3-6d3e-47a8-892f-f74097761c5a",
+        "characters": 43
+      },
+      "unclosed": true,
+      "dom": {
+        "chatTitles": [],
+        "headings": [],
+        "listItems": [],
+        "tableRows": [],
+        "links": [],
+        "code": [
+          "<literal> & untouched\n"
+        ]
+      },
+      "pasted": {
+        "exact": true,
+        "characters": 43
+      },
+      "fragmentCharacters": 43
+    }
+  ],
+  "selection": "normal-native-glyph-doubleclick",
+  "copy": "normal-copy-response-button-and-native-composer-paste",
+  "eventToPaintMeasured": false,
+  "lastDomObservation": {
+    "index": 1,
+    "durable": {
+      "assistantId": "eacf2181-ea2b-4301-9aaf-bd236d2fb24f",
+      "runId": "f968a5a3-6d3e-47a8-892f-f74097761c5a",
+      "characters": 43
+    },
+    "observedAt": "2026-10-22T04:54:06.485Z",
+    "actual": {
+      "chatTitles": [],
+      "headings": [],
+      "listItems": [],
+      "tableRows": [],
+      "links": [],
+      "code": [
+        {
+          "text": "<literal> & untouched\n",
+          "characters": 22,
+          "codePoints": [
+            60,
+            108,
+            105,
+            116,
+            101,
+            114,
+            97,
+            108,
+            62,
+            32,
+            38,
+            32,
+            117,
+            110,
+            116,
+            111,
+            117,
+            99,
+            104,
+            101,
+            100,
+            10
+          ],
+          "truncated": false
+        }
+      ],
+      "counts": {
+        "headings": 0,
+        "listItems": 0,
+        "tableRows": 0,
+        "links": 0,
+        "code": 1
+      }
+    }
+  },
+  "codeFontDiagnostic": {
+    "scope": "read-only-renderer-font-diagnostic",
+    "computed": {
+      "fontFamily": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, monospace",
+      "fontSize": "12px",
+      "fontWeight": "400",
+      "textCharacters": 23
+    },
+    "platform": {
+      "status": "available",
+      "fonts": [
+        {
+          "familyName": "蘋方-簡",
+          "postScriptName": "PingFangSC-Regular",
+          "isCustomFont": false,
+          "glyphCount": 2
+        },
+        {
+          "familyName": "JetBrains Mono",
+          "postScriptName": "JetBrainsMono-Regular",
+          "isCustomFont": false,
+          "glyphCount": 18
+        },
+        {
+          "familyName": "Apple Color Emoji",
+          "postScriptName": "AppleColorEmoji",
+          "isCustomFont": false,
+          "glyphCount": 1
+        }
+      ],
+      "truncated": false
+    }
+  },
+  "selectionGeometry": {
+    "geometry": {
+      "elementRect": {
+        "left": 48,
+        "top": 274.7890625,
+        "width": 824,
+        "height": 20.5390625
+      },
+      "textRects": [
+        {
+          "left": 48,
+          "top": 277.2890625,
+          "width": 167.109375,
+          "height": 15
+        }
+      ],
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "tag": "P"
+    },
+    "point": {
+      "position": {
+        "x": 83.5546875,
+        "y": 10
+      },
+      "absolute": {
+        "x": 131.5546875,
+        "y": 284.7890625
+      },
+      "lineCount": 1
+    },
+    "before": {
+      "visible": true,
+      "exactMessage": true,
+      "hitContained": true,
+      "hitTag": "P",
+      "activeTag": "BODY",
+      "activeIsSearch": false,
+      "nativeText": "",
+      "nativeCollapsed": true,
+      "anchorInMessage": false,
+      "activeMarkTexts": []
+    },
+    "after": {
+      "visible": true,
+      "exactMessage": true,
+      "hitContained": true,
+      "hitTag": "MARK",
+      "activeTag": "BODY",
+      "activeIsSearch": false,
+      "nativeText": "",
+      "nativeCollapsed": true,
+      "anchorInMessage": false,
+      "activeMarkTexts": [
+        "GFM_SELECTION_MARKER"
+      ]
+    }
+  }
+}

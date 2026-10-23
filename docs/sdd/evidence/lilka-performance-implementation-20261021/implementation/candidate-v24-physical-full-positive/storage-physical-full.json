@@ -1,0 +1,228 @@
+{
+  "scenario": "storage-physical-full",
+  "status": "passed",
+  "realProvider": false,
+  "realSqlite": true,
+  "beforeDurablePrefix": {
+    "messageCount": 1,
+    "assistantCount": 0,
+    "runCount": 1,
+    "batchCount": 1,
+    "assistants": [],
+    "runs": [
+      {
+        "id": "a0fd4a3e-5c9c-4e63-ba99-7691477a42c6",
+        "status": "running"
+      }
+    ],
+    "batches": [
+      {
+        "id": "2b668351-51e2-4c01-b0fc-0eb9d10b93e0",
+        "modelCallId": "6e90cfbd-59c9-49ce-a62a-133dfca1d959",
+        "partIndexStart": 0,
+        "partIndexEnd": 3,
+        "body": {
+          "bytes": 1250,
+          "sha256": "ce8a7ee5cc1de552237fa6d2befff4b3ab503add4ec003101448582e04e3b190"
+        },
+        "declaredDigestValueHashSha256": "484c6861df379625589cf698586bfbaaaae06f38faa906737c0654799edb493d"
+      }
+    ],
+    "omitted": {
+      "assistants": 0,
+      "runs": 0,
+      "batches": 0
+    },
+    "journal": {
+      "bytes": 30,
+      "sha256": "05623eb5bcf3e2c65168fe207d263d8b91669a927aba499018c7e720fc05fc64",
+      "committedBatches": 1
+    },
+    "predicates": {
+      "immutablePrefix": null,
+      "journalValid": true,
+      "prefixConfirmed": true,
+      "forbiddenFinalAbsent": true,
+      "oneAssistant": false,
+      "assistantFailed": false,
+      "canonicalEqualsJournal": false,
+      "oneRun": true,
+      "runError": false
+    }
+  },
+  "preallocationBefore": {
+    "sizes": {
+      "db": 2998272,
+      "-wal": 4198312,
+      "-shm": 32768
+    },
+    "journalMode": "wal",
+    "pageCount": 732,
+    "freelistCount": 0,
+    "pageSize": 4096
+  },
+  "checkpoint": {
+    "busy": 0,
+    "log": 0,
+    "checkpointed": 0
+  },
+  "preallocationAfter": {
+    "sizes": {
+      "db": 2998272,
+      "-wal": 0,
+      "-shm": 32768
+    },
+    "journalMode": "wal",
+    "pageCount": 732,
+    "freelistCount": 0,
+    "pageSize": 4096
+  },
+  "disk": {
+    "before": {
+      "totalBytes": 536829952,
+      "freeBytes": 519254016,
+      "blockBytes": 4096,
+      "device": "/dev/disk4s1",
+      "volumeUUID": "CABB2C06-968D-3B64-9146-3C2DFCA8D359"
+    },
+    "after": {
+      "totalBytes": 536829952,
+      "freeBytes": 1048576,
+      "blockBytes": 4096,
+      "device": "/dev/disk4s1",
+      "volumeUUID": "CABB2C06-968D-3B64-9146-3C2DFCA8D359"
+    },
+    "writtenBytes": 518205440,
+    "leaveFreeBytes": 1048576,
+    "enospcObserved": false,
+    "fillerPath": "/private/tmp/lilka-quality-ecAOoh/data/disk-pressure-db-027bc8b3-a457-42b5-877c-67097dc4f51a/owned-filler-027bc8b3-a457-42b5-877c-67097dc4f51a.bin",
+    "scope": "owned-image-only"
+  },
+  "native": {
+    "code": "SQLITE_FULL",
+    "conversationId": "df77208a-1854-4bc6-8693-e119ca388d64",
+    "lineDigest": "af8f6fac418994d67aad8b17bfd25dd220f583917cf3929a44551a4a49a81ddc",
+    "observedAt": "2026-10-21T21:17:24.570Z",
+    "sqliteEnumValue": 13,
+    "sqliteEnumValueIsObservedErrno": false,
+    "source": "actual-application-backend-log",
+    "correlatedIdentities": [
+      "df77208a-1854-4bc6-8693-e119ca388d64"
+    ],
+    "correlation": "same-log-record",
+    "observedAtUtc": "2026-10-21T21:17:24.570Z",
+    "lineDigestSha256": "af8f6fac418994d67aad8b17bfd25dd220f583917cf3929a44551a4a49a81ddc",
+    "logBytesReadSinceMark": 692,
+    "originalRecordBytes": 444,
+    "evidence": "physical-storage-full-log.json"
+  },
+  "lastPolledSnapshot": {
+    "messageCount": 2,
+    "assistantCount": 1,
+    "runCount": 1,
+    "batchCount": 5,
+    "assistants": [
+      {
+        "id": "991199de-dbcf-45cf-b928-cb6d9258ae88",
+        "lifecycleStatus": "failed",
+        "content": {
+          "bytes": 229732,
+          "sha256": "04a1759ec710a90aecf5a89ae8c0920a58bbeaee7b98ac3cae4b2d17b69db97f"
+        }
+      }
+    ],
+    "runs": [
+      {
+        "id": "a0fd4a3e-5c9c-4e63-ba99-7691477a42c6",
+        "status": "error"
+      }
+    ],
+    "batches": [
+      {
+        "id": "2b668351-51e2-4c01-b0fc-0eb9d10b93e0",
+        "modelCallId": "6e90cfbd-59c9-49ce-a62a-133dfca1d959",
+        "partIndexStart": 0,
+        "partIndexEnd": 3,
+        "body": {
+          "bytes": 1250,
+          "sha256": "ce8a7ee5cc1de552237fa6d2befff4b3ab503add4ec003101448582e04e3b190"
+        },
+        "declaredDigestValueHashSha256": "484c6861df379625589cf698586bfbaaaae06f38faa906737c0654799edb493d"
+      },
+      {
+        "id": "42db01f1-e412-4c55-87ce-3bafdd5a8f37",
+        "modelCallId": "6e90cfbd-59c9-49ce-a62a-133dfca1d959",
+        "partIndexStart": 4,
+        "partIndexEnd": 10,
+        "body": {
+          "bytes": 59655,
+          "sha256": "8f96ea905eb5aefc6f27f78faab1aa74024fd31c9b0803e46dc685fa0f4b1a0c"
+        },
+        "declaredDigestValueHashSha256": "de959db786b5d108753d9ff71f3f287f10493c0b429e66abb94522c086c79913"
+      },
+      {
+        "id": "8f41de3e-738c-4e1a-803a-3c60b09edcaf",
+        "modelCallId": "6e90cfbd-59c9-49ce-a62a-133dfca1d959",
+        "partIndexStart": 11,
+        "partIndexEnd": 17,
+        "body": {
+          "bytes": 59690,
+          "sha256": "6672c16934fed56c7a573837f51a3d2f3dc2ea1a07a2f340f7cb3cb7652ad7d7"
+        },
+        "declaredDigestValueHashSha256": "13e58eba258fd420693443758e057ce224ca8a2454fc735ef7a2c4942fdba8ab"
+      },
+      {
+        "id": "61ab2ae7-80b4-429d-8a7a-c12c4f5fa752",
+        "modelCallId": "6e90cfbd-59c9-49ce-a62a-133dfca1d959",
+        "partIndexStart": 18,
+        "partIndexEnd": 24,
+        "body": {
+          "bytes": 59704,
+          "sha256": "d4a12f2d9444903f03992153db70c3cb64efda62d610bd0688e47649c7af780b"
+        },
+        "declaredDigestValueHashSha256": "6833966c22b4b2be4b5cb7478802bc594982933bf52c5e56e7ca33b54654021e"
+      },
+      {
+        "id": "0d5e5396-32e3-48b7-8853-29328fb9a2ac",
+        "modelCallId": "6e90cfbd-59c9-49ce-a62a-133dfca1d959",
+        "partIndexStart": 25,
+        "partIndexEnd": 31,
+        "body": {
+          "bytes": 59704,
+          "sha256": "34da0b2a0f1d36a6b97f5b368c1187e7951a1e7674c606b55896cb327754a3a7"
+        },
+        "declaredDigestValueHashSha256": "3e3a484a8ee451dcc4492ef23828766824c557be9c1186b6174c1095a4160765"
+      }
+    ],
+    "omitted": {
+      "assistants": 0,
+      "runs": 0,
+      "batches": 0
+    },
+    "journal": {
+      "bytes": 229732,
+      "sha256": "04a1759ec710a90aecf5a89ae8c0920a58bbeaee7b98ac3cae4b2d17b69db97f",
+      "committedBatches": 5
+    },
+    "predicates": {
+      "immutablePrefix": true,
+      "journalValid": true,
+      "prefixConfirmed": true,
+      "forbiddenFinalAbsent": true,
+      "oneAssistant": true,
+      "assistantFailed": true,
+      "canonicalEqualsJournal": true,
+      "oneRun": true,
+      "runError": true
+    }
+  },
+  "lastPolledAt": "2026-10-21T21:17:24.671Z",
+  "canonical": {
+    "runId": "a0fd4a3e-5c9c-4e63-ba99-7691477a42c6",
+    "assistantId": "991199de-dbcf-45cf-b928-cb6d9258ae88",
+    "confirmedBytes": 229732,
+    "committedBatches": 5
+  },
+  "requests": 1,
+  "noPrivateFaultHook": true
+}

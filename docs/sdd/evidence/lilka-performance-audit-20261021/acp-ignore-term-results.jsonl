@@ -1,0 +1,3 @@
+{"stage":"after_manager_kill","pid":54065,"childKilled":true,"exited":false,"alive":true,"exitCode":null,"signalCode":null}
+{"stage":"after_second_manager_kill","pid":54065,"childKilled":true,"exited":false}
+{"stage":"fixture_cleanup","pid":54065,"alive":false,"exited":true,"signalCode":"SIGKILL"}

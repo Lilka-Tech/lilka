@@ -207,3 +207,42 @@ describe('TaskLiveSubscriptionManager lifecycle', () => {
     }
   });
 });
+
+it('SC28/SC38 resumes exact applied part inside one committed batch and ignores duplicate parts', () => {
+ const timers: Array<()=>void> = [];const oldSet=globalThis.setTimeout,oldClear=globalThis.clearTimeout;
+ globalThis.setTimeout=((callback:()=>void)=>{timers.push(callback);return timers.length as any;}) as any;globalThis.clearTimeout=(()=>{}) as any;
+ try{
+  const inputs:any[]=[];const handlers:any[]=[];const applied:number[]=[];
+  const client={messageRouter:{subscribeTaskMessageStream:{subscribe:(input:any,handler:any)=>{inputs.push(input);handlers.push(handler);return {unsubscribe(){}};}}}};
+  const manager=new TaskLiveSubscriptionManager(client as any);
+  const stop=manager.subscribeMessage('fixture-task',event=>{if(typeof event.partIndex==='number')applied.push(event.partIndex);});
+  handlers[0].onData({type:'text-delta',executionId:'epoch-a',sequence:7,partIndex:0,text:'A'});
+  handlers[0].onData({type:'text-delta',executionId:'epoch-a',sequence:7,partIndex:0,text:'A'});
+  handlers[0].onError();timers.shift()?.();
+  expect(inputs[1]).toMatchObject({executionId:'epoch-a',fromSequence:7,fromPartIndex:0});
+  handlers[1].onData({type:'text-delta',executionId:'epoch-a',sequence:7,partIndex:1,text:'B'});
+  handlers[1].onData({type:'text-delta',executionId:'epoch-a',sequence:7,partIndex:2,text:'C'});
+  expect(applied).toEqual([0,1,2]);
+  handlers[1].onData({type:'text-delta',executionId:'epoch-b',sequence:1,partIndex:0,text:'new epoch'});
+  handlers[1].onData({type:'text-delta',executionId:'epoch-a',sequence:99,partIndex:9,text:'stale'});
+  handlers[1].onData({type:'stream-terminal',executionId:'epoch-a',sequence:100,partIndex:0});
+  expect(applied).toEqual([0,1,2,0]);
+  handlers[1].onError();timers.shift()?.();
+  expect(inputs[2]).toMatchObject({executionId:'epoch-b',fromSequence:1,fromPartIndex:0});stop();
+ }finally{globalThis.setTimeout=oldSet;globalThis.clearTimeout=oldClear;}
+});
+
+it('structural epoch B replaces reader A and late A cannot roll back the next cursor', () => {
+ const inputs:any[]=[],messages:any[]=[],execution:any[]=[];let closed=0;
+ const client={taskRouter:{subscribeTaskExecutionEvents:{subscribe:(_i:any,h:any)=>{execution.push(h);return{unsubscribe(){}};}}},messageRouter:{subscribeTaskMessageStream:{subscribe:(i:any,h:any)=>{inputs.push(i);messages.push(h);return{unsubscribe(){closed++;}};}}}};
+ const manager=new TaskLiveSubscriptionManager(client as any);const applied:any[]=[];
+ const offM=manager.subscribeMessage('task',event=>applied.push(event));const offE=manager.subscribeExecution('task',event=>applied.push(event));
+ messages[0].onData({type:'text-delta',executionId:'A',sequence:9,partIndex:0,text:'A'});
+ execution[0].onData({type:'step-start',executionId:'B',sequence:1});
+ expect(closed).toBe(1);expect(inputs[1]).toMatchObject({executionId:'B',fromSequence:0});
+ messages[0].onData({type:'stream-terminal',executionId:'A',sequence:10,partIndex:0});
+ execution[0].onData({type:'done',executionId:'A',sequence:2});
+ messages[1].onData({type:'text-delta',executionId:'B',sequence:1,partIndex:0,text:'B'});
+ expect(applied.map(event=>event.executionId)).toEqual(['A','B','B']);
+ expect(closed).toBe(1);offM();offE();
+});

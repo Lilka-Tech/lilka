@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/datasets/datasets.test.ts:
+(pass) desktop deterministic data and normal-API seed contracts > generates exact counts, ASCII bytes and reproducible manifests without personal data [2.42ms]
+(pass) desktop deterministic data and normal-API seed contracts > rejects impossible sizes before allocation [0.06ms]
+(pass) desktop deterministic data and normal-API seed contracts > seeds explicit HTTP and ACP agents with payloads accepted by actual DTO schemas [2.65ms]
+(pass) desktop deterministic data and normal-API seed contracts > rejects external fixture URLs before making any mutation [0.06ms]
+(pass) desktop deterministic data and normal-API seed contracts > passes skill files through the API and returns server-assigned IDs [0.31ms]
+
+ 5 pass
+ 0 fail
+ 33 expect() calls
+Ran 5 tests across 1 file. [216.00ms]

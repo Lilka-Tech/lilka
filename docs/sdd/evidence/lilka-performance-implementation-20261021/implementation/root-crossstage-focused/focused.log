@@ -1,0 +1,3 @@
+PASSED test/harness/desktop/scenarios/backend/default-aggregate-pressure.test.ts (1 pass, 0 fail) 1086ms
+PASSED test/harness/desktop/scenarios/backend/durable-dialogue-1024.test.ts (1 pass, 0 fail) 4187ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/backend/default-aggregate-pressure.test.ts","passed":1,"failed":0,"artifacts":"/private/tmp/lilka-quality-rSFfmU/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/durable-dialogue-1024.test.ts","passed":1,"failed":0,"artifacts":"/private/tmp/lilka-quality-gFMlS5/artifacts"}]}

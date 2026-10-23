@@ -1,0 +1,15 @@
+{
+  "status": "failed",
+  "scope": "real UI submit/queue/cancel plus strict ACP lifecycle; no fabricated provider state",
+  "cases": [],
+  "currentCase": {
+    "kind": "success",
+    "seed": {
+      "projectId": "ad23583f-dba1-4f70-a7e7-d0569f87d990",
+      "conversationId": "bb886324-fd0d-4f67-a5ab-440e8e67a8e9",
+      "agentId": "5916419a-bc67-42f0-b298-41ffe85b3abb"
+    },
+    "stage": "navigation"
+  },
+  "failure": "waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^(Agent|Agente): V37 success$/ }) to be visible\u001b[22m\n"
+}

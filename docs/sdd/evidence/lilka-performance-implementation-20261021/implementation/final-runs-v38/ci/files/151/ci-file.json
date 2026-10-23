@@ -1,0 +1,40 @@
+{
+  "group": "frontend-performance",
+  "file": "test/unit/client/lilka/utils/reasoningText.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 9,
+  "failed": 0,
+  "durationMs": 438,
+  "sourceSha256": "3892ee759fccc02e91c4ab0a1ecf2c870dc61e81b2fdd8e5e83b2a7e705e5a0a",
+  "isolation": {
+    "loopback": true,
+    "loopbackIPv6": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "arbitraryLoopbackDenied": [],
+    "loopbackAllowlist": {
+      "enforced": false,
+      "scope": "qualified legacy dynamic loopback profile"
+    },
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "50f025c4-35cc-47ac-b39c-ce58c9ad5c45",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-MBqq5j/artifacts"
+}

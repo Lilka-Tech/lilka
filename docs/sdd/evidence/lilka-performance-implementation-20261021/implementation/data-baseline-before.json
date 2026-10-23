@@ -1,0 +1,94 @@
+{
+  "phase": "before-product-changes",
+  "started": "2026-10-21T11:53:54.826Z",
+  "runtime": {
+    "bun": "1.4.2",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "runId": "125755aa-cc5a-4c29-ade3-4f509d11042c",
+  "limitations": [
+    "Domain integration slices, not L2 packaged acceptance.",
+    "No timing SLA or speedup inferred from one run.",
+    "Known failing performance targets are baseline evidence, not passing gates."
+  ],
+  "data": {
+    "manifest": {
+      "version": 1,
+      "seed": "desktop-skills-v1",
+      "skillCount": 1028,
+      "totalFiles": 8056,
+      "contentCharacters": 45119058,
+      "contentBytes": 45119058,
+      "sha256": "52fb8f3df715637ee4baf2e3c30eace7fc6a6af4e0efe33d45242bfaf4847f84"
+    },
+    "databaseKind": "private SQLite file",
+    "schema": "production new-database initializeLilkaDataSource plus real skill-origin/scope migrations; domain integration slice, not packaged/full-app migration proof",
+    "indexes": [
+      {
+        "seq": 0,
+        "name": "sqlite_autoindex_skill_file_entity_1",
+        "unique": 1,
+        "origin": "pk",
+        "partial": 0
+      }
+    ],
+    "queryPlan": [
+      {
+        "id": 2,
+        "parent": 0,
+        "notused": 216,
+        "detail": "SCAN skill_file_entity"
+      }
+    ],
+    "D01_findAll": {
+      "durationMs": 8371.518041,
+      "queries": 1029,
+      "selects": 1029,
+      "writes": 0,
+      "transactions": 0
+    },
+    "semantic": {
+      "skillCount": 1028,
+      "fileCount": 8056,
+      "contentBytes": 45119058
+    },
+    "D02_projectOnly": {
+      "durationMs": 8421.447208000001,
+      "queries": 1029,
+      "selects": 1029,
+      "writes": 0,
+      "transactions": 0
+    },
+    "scopeSemantic": {
+      "actual": 514,
+      "expected": 514,
+      "crossProjectLeak": false
+    }
+  },
+  "small": {
+    "bootstrap": {
+      "durationMs": 11.580041999997775,
+      "queries": 31,
+      "selects": 31,
+      "writes": 0,
+      "transactions": 0,
+      "readDirectories": 10,
+      "comparedFiles": 100,
+      "skills": 10,
+      "files": 100
+    },
+    "idle": {
+      "durationMs": 7.459125000001222,
+      "queries": 95,
+      "selects": 41,
+      "writes": 18,
+      "transactions": 18,
+      "reconciliations": 6,
+      "scopes": 3,
+      "expectedTargetReconciliations": 3,
+      "expectedTargetNoopWrites": 0
+    }
+  },
+  "complete": true
+}

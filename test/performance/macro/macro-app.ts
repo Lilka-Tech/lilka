@@ -23,6 +23,7 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
+import { LocalBootstrapState } from '@/server/lilka/database/local-bootstrap-state.service';
 import { DesktopHealthController } from '@/server/lilka/desktop-health.controller';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
@@ -30,6 +31,7 @@ import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/to
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 
 @Injectable()
 class NoOpSeed {
@@ -68,9 +70,20 @@ export async function createMacroApp(modules: any[] = [], options: MacroAppOptio
       ...modules,
     ],
     // Mount the real desktop health route so HTTP/load benches hit a genuine
-    // 2xx endpoint (it depends only on DataSource + RuntimeLivenessService,
-    // both available from the TypeORM root and GlobalModule).
+    // Partial benchmark health explicitly supplies its readiness dependencies.
+    // It is not a measurement of packaged/deferred product bootstrap.
     controllers: [DesktopHealthController],
+    providers: [
+      DatabaseReadinessService,
+      {
+        provide: LocalBootstrapState,
+        useFactory: () => {
+          const state = new LocalBootstrapState();
+          state.markComplete();
+          return state;
+        },
+      },
+    ],
   });
 
   // Silence heavy bootstrap seeders unless a suite explicitly needs them.

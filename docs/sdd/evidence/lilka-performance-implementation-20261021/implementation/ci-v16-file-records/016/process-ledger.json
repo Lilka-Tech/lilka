@@ -1,0 +1,35 @@
+{
+  "runId": "423dc3d1-b18f-4eab-b908-1b1550f5d721",
+  "ledger": [
+    {
+      "pid": 2863,
+      "ppid": 1604,
+      "pgid": 2863,
+      "startTime": "Wed Oct 21 15:43:59 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 2865,
+      "ppid": 1604,
+      "pgid": 2865,
+      "startTime": "Wed Oct 21 15:43:59 2026",
+      "rssKiB": 32,
+      "role": "ci-isolated-file"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-21T18:43:59.283Z",
+      "startedAtMonotonicMs": 31428.495917,
+      "pendingLaunches": 0,
+      "elapsedMs": 230.43220799999835,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

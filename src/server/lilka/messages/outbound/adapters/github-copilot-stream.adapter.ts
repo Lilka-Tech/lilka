@@ -1,5 +1,9 @@
+import { admissionJournalFor } from '../../domain/services/admission-journal';
+import { DataSource } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { InferencePhaseAdmission } from '../../domain/services/execution-admission';
 import { approveAll, type CopilotSession, type Tool as CopilotTool, type SessionEvent } from '@github/copilot-sdk';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { ModelMessage, TextStreamPart, ToolSet } from 'ai';
 import { asSchema } from 'ai';
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
@@ -37,6 +41,7 @@ export class GitHubCopilotStreamAdapter {
   constructor(
     private readonly runtime: GitHubCopilotRuntimeService,
     private readonly connections: OAuthConnectionsRepository,
+    @Optional() @InjectDataSource() private readonly admissionDataSource?: DataSource,
   ) {}
 
   async *stream(input: {
@@ -48,7 +53,14 @@ export class GitHubCopilotStreamAdapter {
     workingDirectory?: string;
     abortSignal?: AbortSignal;
     onProviderRequest?: () => Promise<void> | void;
+    admissionTeamId?: string;
   }): AsyncGenerator<StreamChunk> {
+    const admission = new InferencePhaseAdmission({
+      team: input.admissionTeamId ?? 'github-copilot',
+      provider: 'github-copilot-account',
+      signal: input.abortSignal,
+      journal: admissionJournalFor(this.admissionDataSource),
+    });
     const client = this.runtime.createClient(input.workingDirectory);
     let session: CopilotSession | undefined;
     const queue = new AsyncChunkQueue();
@@ -59,7 +71,7 @@ export class GitHubCopilotStreamAdapter {
       await client.start();
       const auth = await client.getAuthStatus();
       if (!auth.isAuthenticated) throw new Error(auth.statusMessage || 'COPILOT_AUTH_REQUIRED: reconnect your GitHub Copilot account.');
-      const tools = this.toCopilotTools(input.tools, input.abortSignal);
+      const tools = this.toCopilotTools(input.tools, input.abortSignal, admission);
       session = await client.createSession({
         model: input.model,
         streaming: true,
@@ -156,7 +168,9 @@ export class GitHubCopilotStreamAdapter {
       const abort = () => void session?.abort().catch(() => undefined);
       input.abortSignal?.addEventListener('abort', abort, { once: true });
       try {
+        await admission.enter();
         await input.onProviderRequest?.();
+        input.abortSignal?.throwIfAborted();
         await session.send({ prompt: this.serializeMessages(input.messages) });
         while (true) {
           const next = await queue.next();
@@ -177,11 +191,15 @@ export class GitHubCopilotStreamAdapter {
       }
       throw error;
     } finally {
-      await this.runtime.stopClient(client);
+      try {
+        await admission.close();
+      } finally {
+        await this.runtime.stopClient(client);
+      }
     }
   }
 
-  private toCopilotTools(tools: ToolSet, abortSignal?: AbortSignal): CopilotTool[] {
+  private toCopilotTools(tools: ToolSet, abortSignal?: AbortSignal, admission?: InferencePhaseAdmission): CopilotTool[] {
     return Object.entries(tools).map(([name, tool]) => {
       const schema = asSchema(tool.inputSchema);
       return {
@@ -193,11 +211,16 @@ export class GitHubCopilotStreamAdapter {
         overridesBuiltInTool: true,
         handler: async (args, invocation) => {
           if (!tool.execute) throw new Error(`Tool ${name} is declaration-only.`);
-          return tool.execute(args, {
-            toolCallId: invocation.toolCallId,
-            messages: [],
-            abortSignal: abortSignal ?? new AbortController().signal,
-          });
+          await admission?.toolStarted(invocation.toolCallId);
+          try {
+            return await tool.execute(args, {
+              toolCallId: invocation.toolCallId,
+              messages: [],
+              abortSignal: abortSignal ?? new AbortController().signal,
+            });
+          } finally {
+            await admission?.toolFinished(invocation.toolCallId);
+          }
         },
       } as CopilotTool;
     });

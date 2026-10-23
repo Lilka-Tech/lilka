@@ -1,0 +1,48 @@
+{
+  "observedAtUtc": "2026-10-21T19:02:42.798779+00:00",
+  "source": "read-only ps restricted to current owned native resource sample PIDs; args discarded after extracting type",
+  "processes": [
+    {
+      "pid": 7849,
+      "nativeStartTime": "000000001792608481816088",
+      "psStartIdentity": "Wed Oct 21 15:48:01 2026",
+      "role": "electron-main",
+      "utilitySubtype": null
+    },
+    {
+      "pid": 7853,
+      "nativeStartTime": "000000001792608481991488",
+      "psStartIdentity": "Wed Oct 21 15:48:01 2026",
+      "role": "gpu-process",
+      "utilitySubtype": null
+    },
+    {
+      "pid": 7854,
+      "nativeStartTime": "000000001792608481993919",
+      "psStartIdentity": "Wed Oct 21 15:48:01 2026",
+      "role": "utility",
+      "utilitySubtype": "network.mojom.NetworkService"
+    },
+    {
+      "pid": 7856,
+      "nativeStartTime": "000000001792608482025611",
+      "psStartIdentity": "Wed Oct 21 15:48:02 2026",
+      "role": "backend-bun",
+      "utilitySubtype": null
+    },
+    {
+      "pid": 7881,
+      "nativeStartTime": "000000001792608484154933",
+      "psStartIdentity": "Wed Oct 21 15:48:04 2026",
+      "role": "renderer",
+      "utilitySubtype": null
+    },
+    {
+      "pid": 8100,
+      "nativeStartTime": "000000001792608491398752",
+      "psStartIdentity": "Wed Oct 21 15:48:11 2026",
+      "role": "utility",
+      "utilitySubtype": "audio.mojom.AudioService"
+    }
+  ]
+}

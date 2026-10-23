@@ -22,7 +22,7 @@ describe('useStreamEventHandler shared stream reducer', () => {
     expect(state.toolCalls[0]).toMatchObject({ id: 'tool-1', name: 'search', input: '{"q":"lilka"}', out: '{"ok":true}' });
   });
 
-  it('merges duplicate reasoning and tool events instead of appending duplicates', () => {
+  it('appends reasoning delta aliases while merging tools by identity', () => {
     const state = createStreamUiState();
     reduceStreamEventState(state, { type: 'reasoning-delta', text: 'a' });
     reduceStreamEventState(state, { type: 'reasoning-delta', textDelta: 'ab' });
@@ -31,7 +31,7 @@ describe('useStreamEventHandler shared stream reducer', () => {
     reduceStreamEventState(state, { type: 'tool-call', toolCallId: 'same', toolName: 'search', input: { q: 'second' } });
     reduceStreamEventState(state, { type: 'tool-result', toolCallId: 'same', toolName: 'search', output: 'ok' });
 
-    expect(state.reasoning).toBe('abc');
+    expect(state.reasoning).toBe('aababc');
     expect(state.parts.filter((part) => part.type === 'reasoning')).toHaveLength(1);
     expect(state.toolCalls).toHaveLength(1);
     expect(state.parts.filter((part) => part.type === 'tool-call')).toHaveLength(1);
@@ -48,4 +48,12 @@ describe('useStreamEventHandler shared stream reducer', () => {
     expect(state.text).toBe('before');
     expect(state.parts).toHaveLength(1);
   });
+});
+
+it('keeps legitimate repeated reasoning tokens instead of treating deltas as cumulative snapshots', () => {
+  const state = createStreamUiState();
+  reduceStreamEventState(state, { type: 'reasoning-delta', text: 'ha' });
+  reduceStreamEventState(state, { type: 'reasoning-delta', textDelta: 'ha' });
+  reduceStreamEventState(state, { type: 'reasoning-delta', delta: '!' });
+  expect(state.reasoning).toBe('haha!');
 });

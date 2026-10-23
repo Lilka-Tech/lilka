@@ -1,7 +1,11 @@
+import { installHttpOwnership } from './transport/install-http-ownership';
 import { writeFileSync } from 'node:fs';
+import { AppRouterHost } from 'nestjs-trpc';
 import { CreateNestAppHelper } from '@/server/shared/helpers/create-nest-app.helper';
 import { NestShutdownHelper } from '@/server/shared/helpers/nest-shutdown.helper';
 import { AppModule } from './app.module';
+import { attachLocalSubscriptions } from './transport/local-subscriptions';
+import { DesktopTrpcContext } from './user-settings/inbound/middlewares/desktop-trpc.context';
 
 let fatalExitStarted = false;
 
@@ -21,6 +25,7 @@ process.once('unhandledRejection', (error) => exitAfterFatalError('unhandledReje
 async function bootstrap() {
   const startedAt = performance.now();
   const app = await CreateNestAppHelper.create(AppModule);
+  installHttpOwnership(app.getHttpAdapter().getInstance());
   NestShutdownHelper.register(app);
 
   // The desktop runtime owns local project data (including traces and prompts).
@@ -29,6 +34,12 @@ async function bootstrap() {
   // decouples the client from any fixed port. 3000 remains the standalone
   // default for `bun run` outside the packaged app.
   const requestedPort = Number(process.env.PORT ?? 3000);
+  await app.init();
+  const subscriptions = attachLocalSubscriptions(app.getHttpServer(), app.get(AppRouterHost).appRouter, () => app.get(DesktopTrpcContext).create());
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('preClose', async () => subscriptions.close());
   await app.listen(requestedPort, '127.0.0.1');
   // Resolve the port the server actually bound to and publish it. The desktop
   // main process reads this endpoint file to point the renderer at the exact

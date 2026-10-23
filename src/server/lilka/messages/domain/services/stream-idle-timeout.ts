@@ -1,4 +1,12 @@
+import type { CustomModelRouterConfig } from '@/server/shared/types/custom-model-router';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+
+/** Buffered router rounds may legitimately be quiet until candidate evaluation completes. */
+export function routerStreamIdleTimeout(defaultTimeoutMs: number, config?: CustomModelRouterConfig | null): number {
+  if (!config) return defaultTimeoutMs;
+  const roundMs = config.timeoutMs + config.decisionTimeoutMs + (config.mode === 'select' ? 0 : config.timeoutMs);
+  return Math.max(defaultTimeoutMs, roundMs + 5000);
+}
 
 export type StreamIdlePhase = 'waiting_first_chunk' | 'waiting_next_chunk';
 

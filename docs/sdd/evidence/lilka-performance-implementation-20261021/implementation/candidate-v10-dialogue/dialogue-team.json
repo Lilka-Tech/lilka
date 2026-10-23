@@ -1,0 +1,17 @@
+{
+  "status": "failed",
+  "admission": {
+    "DESKTOP": "1",
+    "TEAM": "1",
+    "PROVIDER": "1"
+  },
+  "expectedHttpRequests": 7,
+  "barriers": [],
+  "durable": null,
+  "grantedTools": [
+    "spawn_subagent_team",
+    "spawn_subagent",
+    "ask_parent"
+  ],
+  "failure": "FIXTURE_EVENT_TIMEOUT"
+}

@@ -1,0 +1,36 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/hooks/useConversationStream.optimistic.dom.test.tsx:
+An update to Harness inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+(pass) renders the optimistic user bubble synchronously, before the active-run network guard resolves [139.03ms]
+(pass) ignores events and delayed recovery from a settled subscription after the next send [47.67ms]
+(pass) detaches hidden presentation without cancelling the run and reconciles its durable completion on return [25.25ms]
+(pass) keeps the complete answer visible across slow or failed transcript hydration without retaining generation activity [916.01ms]
+(pass) preserves the durable cancelled outcome when retaining a partial answer [12.56ms]
+(pass) preserves the durable error outcome when retaining a partial answer [12.46ms]
+(pass) surfaces transcript query failure instead of presenting an empty successful chat [1.37ms]
+(pass) real hook does not reparse finished tool outputs on text-only flushes and invalidates changed outputs [58.24ms]
+(pass) SC17/SC38 actual hook reconciles provisional text with a larger committed replay without duplicating its prefix [35.00ms]
+(pass) SC17/SC38 model long preview bounds all live forms, keeps pending action and hands over exactly once to durable identity [26.45ms]
+(pass) SC17/SC38 acp long preview bounds all live forms, keeps pending action and hands over exactly once to durable identity [23.91ms]
+(pass) resend recovers original projected user content instead of sending the page-budget placeholder [324.29ms]
+(pass) rejects oversized queued requests before storing or sending them [1.29ms]
+(pass) restores a restart interruption without hidden generation and resends only on explicit action [1004.71ms]
+(pass) A03 actual hook replays durable pages after ring gap, ignores out-of-order live narrative and keeps newer ACP controls [1136.87ms]
+(pass) A03 actual hook passes AbortSignal to tRPC replay and aborts pending RPC when hidden [1.46ms]
+(pass) A03 closed terminal replay settles from scoped canonical checkpoint metadata without an assistant [31.36ms]
+(pass) A03 closed replay refuses a terminal checkpoint belonging to another conversation [31.37ms]
+
+ 18 pass
+ 0 fail
+ 102 expect() calls
+Ran 18 tests across 1 file. [3.91s]

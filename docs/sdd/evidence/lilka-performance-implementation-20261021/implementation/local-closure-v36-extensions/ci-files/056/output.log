@@ -1,0 +1,9 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/conversation-metadata-hotpaths.test.ts:
+(pass) D05 1000x16KiB history is not selected by actual Router guards, touch or title; full updates and transition anchors retain messages [927.02ms]
+
+ 1 pass
+ 0 fail
+ 21 expect() calls
+Ran 1 test across 1 file. [1.61s]

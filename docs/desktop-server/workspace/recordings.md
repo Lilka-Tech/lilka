@@ -29,7 +29,6 @@ Persiste metadados de **gravações de tela/sessão** por projeto — paths de a
 | Módulo | Motivo |
 |--------|--------|
 | Projects | escopo `projectId` |
-| Apple Intelligence | transcrição opcional pós-gravação |
 | Client ProjectRecordingsSection | UI |
 
 ## 6. Arquivos-chave

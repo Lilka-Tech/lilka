@@ -1,11 +1,9 @@
-import { portableProviderBaseUrl } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { In, Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
-import { AcpRegistryBindingsService } from '@/server/lilka/acps/domain/services/acp-registry-bindings.service';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
@@ -50,6 +48,8 @@ import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
 import { buildHarnessRef, type HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
+import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
+import { portableProviderBaseUrl } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import {
@@ -111,7 +111,6 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() @InjectRepository(CustomToolApprovalEntity) private readonly customToolApprovals?: Repository<CustomToolApprovalEntity>,
     @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
     @Optional() @InjectRepository(AcpProviderEntity) private readonly acpProviders?: Repository<AcpProviderEntity>,
-    @Optional() private readonly registryBindings?: AcpRegistryBindingsService,
     @Optional() @InjectRepository(HookDefinitionEntity) private readonly projectHooks?: Repository<HookDefinitionEntity>,
     @Optional() @InjectRepository(HookActionEntity) private readonly projectHookActions?: Repository<HookActionEntity>,
     @Optional() @InjectRepository(HookMigrationDiagnosticEntity) private readonly hookDiagnostics?: Repository<HookMigrationDiagnosticEntity>,
@@ -380,7 +379,8 @@ export class ApplyProjectSnapshotUseCase {
         remoteRef: ref,
       });
     }
-    for (const item of snapshot.harness.providers) {
+    for (const sourceProvider of snapshot.harness.providers) {
+      const item = sourceProvider.name === 'lilka-free' ? { ...sourceProvider, name: 'custom-models' } : sourceProvider;
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
       const mapped = existingId ? await providersRepository?.findById(existingId) : null;
       // An origin mapping does not authorize sending an existing secret to a new endpoint.
@@ -492,9 +492,36 @@ export class ApplyProjectSnapshotUseCase {
     }
     // Allocate every model identity before wiring fallback steps so input order is irrelevant.
     for (const item of snapshot.harness.models) {
-      if (item.executionSequence === undefined) continue;
+      if (item.executionSequence === undefined && item.routerConfig === undefined) continue;
       await modelsRepository!.update(this.requiredMapping(ids, item.ref, 'custom model'), {
-        executionSequence: item.executionSequence === null ? null : this.importExecutionSequence(item.executionSequence, snapshot, ids, credentialIds),
+        executionSequence: item.executionSequence == null ? null : this.importExecutionSequence(item.executionSequence, snapshot, ids, credentialIds),
+        routerConfig: item.routerConfig
+          ? {
+              ...item.routerConfig,
+              candidates: this.importExecutionSequence(
+                item.routerConfig.candidates,
+                snapshot,
+                ids,
+                credentialIds,
+              ) as import('@/server/shared/types/custom-model-router').CustomModelRouterConfig['candidates'],
+              decisionModel: this.importExecutionSequence(
+                [item.routerConfig.decisionModel],
+                snapshot,
+                ids,
+                credentialIds,
+              )[0] as import('@/server/shared/types/custom-model-router').CustomModelRouterConfig['decisionModel'],
+              ...(item.routerConfig.synthesisModel
+                ? {
+                    synthesisModel: this.importExecutionSequence(
+                      [item.routerConfig.synthesisModel],
+                      snapshot,
+                      ids,
+                      credentialIds,
+                    )[0] as import('@/server/shared/types/custom-model-router').CustomModelRouterConfig['decisionModel'],
+                  }
+                : {}),
+            }
+          : null,
       });
     }
     for (const item of snapshot.harness.agents) {
@@ -527,6 +554,7 @@ export class ApplyProjectSnapshotUseCase {
         ...(item.injectProjectMemory !== undefined ? { injectProjectMemory: item.injectProjectMemory } : {}),
         ...(item.injectUserMemory !== undefined ? { injectUserMemory: item.injectUserMemory } : {}),
         ...(item.contextStrategy !== undefined ? { contextStrategy: item.contextStrategy } : {}),
+        ...(item.ioProfile !== undefined ? { ioProfile: item.ioProfile } : existingId ? { ioProfile: null } : {}),
         scopeType: AgentScopeType.PROJECT,
         scopeProjectId: projectId as UUID,
         temperature: item.temperature ?? null,
@@ -1228,6 +1256,9 @@ export class ApplyProjectSnapshotUseCase {
     const changes: Array<{
       previousName?: string;
       nextName: string;
+      projectId: string;
+      name: string;
+      skillId?: string;
       files: Array<{ path: string; content: string }>;
     }> = [];
     for (const item of snapshot.harness.skills) {
@@ -1255,6 +1286,7 @@ export class ApplyProjectSnapshotUseCase {
           }),
         );
       changes.push({
+        projectId, name, skillId: existing?.id,
         previousName: existing ? skillStorageKey(existing) : undefined,
         nextName: skillStorageKey({ name, originProjectId: projectId }),
         files: item.files,
@@ -1421,15 +1453,10 @@ export class ApplyProjectSnapshotUseCase {
   }
 
   async describeAcpBindings(projectId: string, requirements: Array<{ ref: string; name: string; registryId?: string }>) {
-    const profile = await this.registryBindings?.captureResolver();
     return Promise.all(
       requirements.map(async (requirement) => {
         const id = await this.refs.resolveMappedLocalId(projectId, requirement.ref);
-        const local = profile
-          ? await profile.resolve(id ? undefined : requirement.registryId, id)
-          : id
-            ? await this.acpProviders?.findOneBy({ id: id as UUID })
-            : null;
+        const local = id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
         return { ...requirement, localId: local?.id ?? null };
       }),
     );
@@ -1443,19 +1470,13 @@ export class ApplyProjectSnapshotUseCase {
       ),
     ]);
     for (const ref of Object.keys(selected)) if (!refs.has(ref)) throw new BadRequestException(`ACP local binding is not referenced by this import: ${ref}`);
-    const profile = await this.registryBindings?.captureResolver();
     const bindings = new Map<string, string>();
     for (const ref of refs) {
       const id = selected[ref] ?? (await this.refs.resolveMappedLocalId(projectId, ref));
-      const requirement = snapshot.harness.acpProviders?.find((item) => item.ref === ref);
-      const sourceRegistry =
-        [...snapshot.harness.agents, ...snapshot.harness.models]
-          .flatMap((owner) => owner.executionSequence ?? [])
-          .find((entry) => entry.type === 'acp' && snapshotExecutionBackendRef(entry) === ref)?.registryId ?? requirement?.registryId;
-      const local = profile ? await profile.resolve(id ? undefined : sourceRegistry, id) : id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
+      const local = id ? await this.acpProviders?.findOneBy({ id: id as UUID }) : null;
       if (!local)
         throw new BadRequestException(
-          `Configure no Perfil o mapeamento ACP para: ${snapshot.harness.acpProviders?.find((item) => item.ref === ref)?.name ?? ref}`,
+          `Selecione uma conexão ACP local para o projeto: ${snapshot.harness.acpProviders?.find((item) => item.ref === ref)?.name ?? ref}`,
         );
       bindings.set(ref, local.id);
     }
@@ -1545,18 +1566,45 @@ export class ApplyProjectSnapshotUseCase {
       for (const ref of agent.toolPermissionRefs) {
         if (!tools.has(ref)) throw new NotFoundException(`Snapshot internal tool permission ref is not portable: ${ref}`);
       }
+      if (agent.ioProfile?.response?.source.toolRef?.startsWith('tool:') && !tools.has(agent.ioProfile.response.source.toolRef)) {
+        throw new NotFoundException(`Snapshot agent ioProfile tool ref is missing: ${agent.ioProfile.response.source.toolRef}`);
+      }
+      for (const requirement of agent.ioProfile?.integrationRequirements ?? []) {
+        if (requirement.kind === 'tool' && requirement.ref.startsWith('tool:') && !tools.has(requirement.ref)) {
+          throw new NotFoundException(`Snapshot agent ioProfile tool requirement ref is missing: ${requirement.ref}`);
+        }
+        if (requirement.kind === 'model' && requirement.ref.startsWith('model:') && !models.has(requirement.ref)) {
+          throw new NotFoundException(`Snapshot agent ioProfile model requirement ref is missing: ${requirement.ref}`);
+        }
+      }
       for (const ref of agent.mcpRefs) if (!mcps.has(ref)) throw new NotFoundException(`Snapshot agent MCP ref is missing: ${ref}`);
       for (const ref of agent.skillRefs) if (!skills.has(ref)) throw new NotFoundException(`Snapshot agent skill ref is missing: ${ref}`);
     }
     for (const model of snapshot.harness.models) {
       if (!providers.has(model.providerRef)) throw new NotFoundException(`Snapshot model provider ref is missing: ${model.providerRef}`);
       const provider = snapshot.harness.providers.find((provider) => provider.ref === model.providerRef);
-      if (model.executionSequence?.length === 0 || (provider?.name === 'custom-models' && !model.executionSequence?.length)) {
+      if (
+        (model.executionSequence?.length === 0 || (provider?.name === 'custom-models' && !model.executionSequence?.length)) &&
+        !model.routerConfig &&
+        !isLilkaFreeModel({ name: model.name, provider })
+      ) {
         throw new BadRequestException('Um modelo personalizado precisa ter pelo menos uma etapa.');
       }
     }
     for (const owner of [...snapshot.harness.agents, ...snapshot.harness.models]) {
-      for (const entry of owner.executionSequence ?? []) {
+      const router = 'routerConfig' in owner ? owner.routerConfig : null;
+      if (router && owner.executionSequence?.length) throw new BadRequestException('Um router não pode definir uma sequência.');
+      if (
+        router &&
+        router.mode !== 'select' &&
+        !router.synthesisModel &&
+        snapshot.harness.models.find((model) => model.ref === snapshotExecutionBackendRef(router.decisionModel))?.interactionKind === 'choice'
+      )
+        throw new BadRequestException('Um decisor System 1 exige um modelo de síntese para mesclar respostas.');
+      for (const entry of [
+        ...(owner.executionSequence ?? []),
+        ...(router ? [...router.candidates, router.decisionModel, ...(router.synthesisModel ? [router.synthesisModel] : [])] : []),
+      ]) {
         const ref = snapshotExecutionBackendRef(entry);
         if (entry.type === 'acp') {
           if (entry.credentialId) throw new BadRequestException('Uma etapa ACP não pode selecionar uma chave de provedor.');
@@ -1566,11 +1614,13 @@ export class ApplyProjectSnapshotUseCase {
         if (!models.has(ref)) throw new NotFoundException(`Snapshot execution model ref is missing: ${ref}`);
         const target = snapshot.harness.models.find((model) => model.ref === ref);
         const targetProvider = snapshot.harness.providers.find((provider) => provider.ref === target?.providerRef);
+        if (router && targetProvider?.name === 'github-copilot-account') throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router.');
         if (
           'providerRef' in owner &&
           (!target ||
+            target.routerConfig != null ||
             target.executionSequence != null ||
-            target.interactionKind === 'choice' ||
+            (target.interactionKind === 'choice' && entry !== router?.decisionModel) ||
             ['custom-models', 'lilka-free'].includes(targetProvider?.name ?? ''))
         ) {
           throw new BadRequestException('Uma etapa de modelo personalizado exige um modelo generativo concreto.');
@@ -1581,9 +1631,10 @@ export class ApplyProjectSnapshotUseCase {
           throw new BadRequestException(`Snapshot execution credential metadata is missing: ${ref}`);
         }
         if (
+          target?.routerConfig != null ||
           target?.executionSequence != null ||
           target?.interactionKind === 'choice' ||
-          ['custom-models', 'lilka-free', 'openai-account', 'github-copilot-account', 'ollama', 'apple-intelligence'].includes(provider.name)
+          ['custom-models', 'lilka-free', 'openai-account', 'github-copilot-account', 'ollama'].includes(provider.name)
         ) {
           throw new BadRequestException('Selecione a chave em cada etapa concreta do modelo personalizado.');
         }

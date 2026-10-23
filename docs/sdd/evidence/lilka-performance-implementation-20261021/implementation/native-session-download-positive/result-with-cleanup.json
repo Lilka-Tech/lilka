@@ -1,0 +1,103 @@
+{
+  "status": "passed",
+  "artifacts": "/private/tmp/lilka-quality-FguLb2/artifacts",
+  "result": {
+    "status": "passed",
+    "scenario": "native-session-download",
+    "acceptanceScope": "separate-Electron-private-Session-with-production-lifecycle-source",
+    "notPackagedBundleSession": true,
+    "innerChromiumSandboxDisabled": true,
+    "productionPerformanceAccepted": false,
+    "productSourceSha256": "fa9fa610090a533da80068fb53761028b80c9b07d7513430ff24ea50cd8fce4e",
+    "executable": "/Users/caleul/Documents/Work/Projects/lilka/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron",
+    "events": [
+      {
+        "stage": "held",
+        "mode": "complete",
+        "downloads": 1,
+        "guestId": 3
+      },
+      {
+        "stage": "result",
+        "mode": "complete",
+        "state": "completed",
+        "downloads": 0,
+        "bytes": 65536,
+        "sha256": "db802e1032cb675119d45c097ec767985ecdffd272e2402ddab70b3e14fe539a"
+      },
+      {
+        "stage": "held",
+        "mode": "cancel",
+        "downloads": 1,
+        "guestId": 3
+      },
+      {
+        "stage": "result",
+        "mode": "cancel",
+        "state": "cancelled",
+        "downloads": 0
+      },
+      {
+        "stage": "passed",
+        "registryReleased": true
+      }
+    ],
+    "phases": [
+      {
+        "kind": "phase",
+        "phase": "boot"
+      },
+      {
+        "kind": "phase",
+        "phase": "ready"
+      }
+    ],
+    "oracle": {
+      "bytes": 65536,
+      "sha256": "db802e1032cb675119d45c097ec767985ecdffd272e2402ddab70b3e14fe539a",
+      "completed": true,
+      "cancelled": true,
+      "registryReleased": true
+    },
+    "stderrBytes": 182,
+    "fixture": {
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/A"
+        },
+        {
+          "method": "GET",
+          "path": "/tone.wav"
+        },
+        {
+          "method": "GET",
+          "path": "/download"
+        },
+        {
+          "method": "GET",
+          "path": "/A"
+        },
+        {
+          "method": "GET",
+          "path": "/tone.wav"
+        },
+        {
+          "method": "GET",
+          "path": "/download"
+        }
+      ],
+      "activeResponses": 0,
+      "sockets": 0,
+      "downloads": 0,
+      "closed": false
+    }
+  },
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 5,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  }
+}

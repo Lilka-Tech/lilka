@@ -15,7 +15,7 @@ export function HarnessSkillsContent() {
   const selectedId = params.get('skill');
   const [creating, setCreating] = useState(false);
   const skillsQuery = trpc.skillRouter.querySkills.useQuery(
-    { projectId, includeGlobal: false, includeReadOnly: true },
+    { metadataOnly: true, projectId, includeGlobal: false, includeReadOnly: true },
     { enabled: Boolean(projectId), staleTime: 10_000 },
   );
   const groupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();

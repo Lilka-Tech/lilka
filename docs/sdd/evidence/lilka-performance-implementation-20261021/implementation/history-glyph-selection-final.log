@@ -1,0 +1,2 @@
+PASSED test/harness/desktop/scenarios/history-selection.test.ts (3 pass, 0 fail) 335ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/history-selection.test.ts","passed":3,"failed":0,"artifacts":"/private/tmp/lilka-quality-Y75m6z/artifacts"}]}

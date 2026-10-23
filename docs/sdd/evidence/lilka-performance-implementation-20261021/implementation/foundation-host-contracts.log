@@ -1,0 +1,30 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/contracts/isolation.test.ts:
+(pass) child environment has no inherited credentials and exclusive writable roots [1.76ms]
+(pass) OS policy allows loopback and denies external network and outside writes [277.38ms]
+(pass) supervisor rejects root override and closes an owned resistant child [564.64ms]
+(pass) known local-service port denial prevents even a connection to a live synthetic sentinel [318.38ms]
+
+test/harness/desktop/tests/contracts/packaged-runner.test.ts:
+(pass) Packaged harness gates > new local defaults or missing OS port proof block bootstrap instead of reaching a real provider [0.28ms]
+(pass) Packaged harness gates > outer-Seatbelt-only is explicit, macOS-only and impossible without this run’s full proof [0.09ms]
+(pass) Packaged harness gates > rejects public endpoints, credentials and non-origin URLs [0.05ms]
+(pass) Packaged harness gates > build receipt detects dirty source and sidecar divergence, not just the asar [70.97ms]
+(pass) Packaged harness gates > missing build proof prevents launch and still invokes cleanup with a setup failure report [1.87ms]
+(pass) Packaged harness gates > a signaled app exit fails before any CDP attachment instead of waiting for the scenario deadline [54.13ms]
+(pass) Packaged harness gates > single-run or unavailable metrics never produce statistical pass [0.31ms]
+(pass) Packaged harness gates > repeated-run gate rejects regressions, preserves uncertainty and requires frozen budgets [3.55ms]
+(pass) Independent durable quality oracle > does not accept lost/duplicated/wrong-order or provisional assistant data [0.19ms]
+(pass) Independent durable quality oracle > reads a SQLite file independently and rejects a completed-looking duplicate [6.39ms]
+
+test/harness/desktop/tests/contracts/acp-isolation.test.ts:
+(pass) H01 OS supervisor launches real ACP without bypassing isolation [449.20ms]
+
+test/harness/desktop/tests/contracts/macro-readiness.test.ts:
+(pass) partial macro app resolves current health dependencies without a preload and stays in its private root [2066.36ms]
+
+ 16 pass
+ 0 fail
+ 63 expect() calls
+Ran 16 tests across 4 files. [3.83s]

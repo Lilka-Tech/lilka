@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/admission-journal-boot.test.ts:
+(pass) eager epoch boot interrupts only old queued/running/suspended states without any new inference record [26.39ms]
+(pass) current epoch active records are immutable across initialized peers, new DataSource and same-object reopen [4.30ms]
+(pass) boot update failure is atomic and cached; new connection can explicitly recover [5.40ms]
+(pass) real application DataSource initializer awaits old-epoch reconciliation before returning ready [24.99ms]
+(pass) factory refuses a reopened handle while the previous journal still owns a real pending SQLite operation [2.38ms]
+
+ 5 pass
+ 0 fail
+ 16 expect() calls
+Ran 5 tests across 1 file. [254.00ms]

@@ -32,9 +32,8 @@ A cobertura operacional e os IDs dos cenários ficam em [índice de evidências]
 
 ## Complemento solicitado pelo usuário
 
-- Nome do app relatado como `lilka.app`; esperado nome de exibição `lilka`, sem extensão. Investigação/correção em [Apple e identidade do app](apple-branding-followup.md).
+- Nome do app relatado como `lilka.app`; esperado nome de exibição `lilka`, sem extensão.
 - Screenshot fornecido mostra controle pequeno no canto superior esquerdo, próximo aos controles da janela. O usuário determinou remover arquivamento de chats e tarefas, incluindo frontend; dados históricos devem permanecer preservados e acessíveis. Implementação/aceitação em [complemento de arquivamento](user-followup-findings.md).
-- Apple Foundation foi um teste e deve sair caso integrado ao app. Não remover provedores genéricos ou credenciais pessoais por associação.
 - Word, PowerPoint e Excel entram na extensão da auditoria: [achados Office](office-files-findings.md). Prova de leitura/edição por UI e tools de agente será distinguida dos testes locais de bibliotecas.
 
 
@@ -42,4 +41,4 @@ A cobertura operacional e os IDs dos cenários ficam em [índice de evidências]
 
 O usuário encerrou a frente de Office nesta rodada. A direção do produto é substituir acesso nativo por controle no navegador e tools de serviços como Google Drive e Microsoft 365 Online. Esta decisão não autoriza, por si só, implementar agora a migração ou remover todos os módulos Office.
 
-Os resultados e problemas já identificados permanecem como evidência histórica. Não ampliar correções/testes nativos. Continuar somente nome do app, integração Apple Foundation e remoção de arquivamento de chats/tarefas.
+Os resultados e problemas já identificados permanecem como evidência histórica. Não ampliar correções/testes nativos. Continuar somente nome do app e remoção de arquivamento de chats/tarefas.

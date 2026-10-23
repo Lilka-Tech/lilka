@@ -1,0 +1,24 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/data-regressions.test.ts:
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > preserves full package contents and project isolation in a real SQLite file [70.81ms]
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D01 indexes skillId in the file-backed database [16.87ms]
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D01 batches file hydration within SQLite bind limits [13.91ms]
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D02 scopes package reads in SQL [12.52ms]
+{"phase":"D03_reopen","durationMs":10.293000000000006,"queries":3,"selects":3,"writes":0,"transactions":0,"readDirectories":0,"comparedFiles":0,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":5.365916000000084,"queries":32,"selects":32,"writes":0,"transactions":0,"reconciliations":3,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D03 skips package content reads when durable revision and metadata are unchanged [171.81ms]
+{"phase":"D03_reopen","durationMs":5.124374999999986,"queries":3,"selects":3,"writes":0,"transactions":0,"readDirectories":0,"comparedFiles":0,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":2.719957999999906,"queries":32,"selects":32,"writes":0,"transactions":0,"reconciliations":3,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D04 reconciles once per scope without writing on no change [66.62ms]
+(pass) D01 existing-db lookup migration is idempotent and preserves files [12.77ms]
+(pass) D01 large IN batches preserve all files and missing/duplicate ID semantics [1837.92ms]
+(pass) D02 combines project/global/readOnly scopes without changing the full-package contract [17.62ms]
+(pass) D04 no-op suppression preserves external Markdown updates, outbox acknowledgement and single flight [22.42ms]
+(pass) D03 persistent marker survives adapter recreation and repairs missing/changed/corrupt files [19.55ms]
+(pass) nested serialized writer/transaction and parallel queue complete without deadlock [12.34ms]
+
+ 12 pass
+ 0 fail
+ 44 expect() calls
+Ran 12 tests across 1 file. [2.96s]

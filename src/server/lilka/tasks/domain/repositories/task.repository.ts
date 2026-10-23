@@ -4,8 +4,11 @@ import type { TaskCreatePayload as TaskCreateData, TaskType, TaskUpdatePayload a
 export abstract class TaskRepository {
   abstract findAll(filter?: { type?: TaskType; status?: TaskEntity['status']; agencyId?: string; projectId?: string }): Promise<TaskEntity[]>;
   abstract findById(id: string): Promise<TaskEntity | null>;
+  abstract getStoredFieldRange(id: string, field: string, offset?: number, limitBytes?: number): Promise<{ field: string; offset: number; nextOffset: number | null; totalCharacters: number; text: string; offsetUnit: 'unicode-code-points' }>;
+  abstract findMetadataById(id: string): Promise<TaskEntity | null>;
   abstract findByStatus(status: TaskEntity['status']): Promise<TaskEntity[]>;
   abstract findByAgencyId(agencyId: string, limit?: number): Promise<TaskEntity[]>;
+  abstract findMetadataByAgencyWorkspace(agencyId: string, limit?: number): Promise<Array<{ task: TaskEntity; originalBytes: number }>>;
   abstract findByAgencyWorkspace(agencyId: string, projectId: string | null | undefined, limit?: number): Promise<TaskEntity[]>;
   abstract findByDependsOnTaskId(dependsOnTaskId: string, statuses?: TaskEntity['status'][]): Promise<TaskEntity[]>;
   abstract findBySpawnedByTaskId(spawnedByTaskId: string): Promise<TaskEntity[]>;

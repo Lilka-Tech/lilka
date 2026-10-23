@@ -62,3 +62,6 @@ graphify-out/
 src/client/lilka/dist-electron-dev/
 
 /src/infrastructure/native/computer-use/target/
+
+# Local immutable performance references contain complete application bundles.
+/dist-harness-baselines/

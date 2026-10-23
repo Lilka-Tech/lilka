@@ -3,11 +3,32 @@ import { CONTEXT_COMPRESSION_INPUT_PROMPT, CONTEXT_COMPRESSOR_AGENT_ID } from '@
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import type { AgentIoProfile } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 
 export { CONTEXT_COMPRESSION_INPUT_PROMPT, CONTEXT_COMPRESSOR_AGENT_ID } from '@/server/shared/constants/context-compressor.constants';
+
+/**
+ * Portable optional profile for recipes that emit the strict v1 envelope.
+ * The native seed does not persist it until agent ioProfile persistence lands.
+ */
+export const CONTEXT_COMPRESSOR_IO_PROFILE_V1 = {
+  version: 1,
+  inputSchema: {
+    type: 'object',
+    properties: { sourceText: { type: 'string', minLength: 1 } },
+    required: ['sourceText'],
+    additionalProperties: false,
+  },
+  outputContract: { id: 'context-compression', version: 1 },
+  response: {
+    source: { kind: 'assistant.content' },
+    decode: 'json',
+    data: { op: 'path', path: '/' },
+  },
+} as const satisfies AgentIoProfile;
 
 /** The Hook shows its full task prompt and borrows the engine of its conversation. */
 @Injectable()

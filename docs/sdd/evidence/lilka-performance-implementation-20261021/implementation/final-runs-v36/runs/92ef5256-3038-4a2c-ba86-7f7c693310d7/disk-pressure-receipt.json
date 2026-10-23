@@ -1,0 +1,70 @@
+{
+  "kind": "owned-private-HFS-pressure",
+  "nonce": "18e74b49-e882-403e-9aca-ce462a846153",
+  "root": "/private/tmp/lilka-quality-gxY8fM/tmp/owned-disk-image-GgKFX7",
+  "imagePath": "/private/tmp/lilka-quality-gxY8fM/tmp/owned-disk-image-GgKFX7/fixture.dmg",
+  "mountpoint": "/private/tmp/lilka-quality-gxY8fM/data/disk-pressure-db-18e74b49-e882-403e-9aca-ce462a846153",
+  "imageMiB": 512,
+  "steps": [
+    "image-created"
+  ],
+  "attached": true,
+  "detached": true,
+  "imageMetadata": {
+    "inode": 290642594,
+    "bytes": 536870912
+  },
+  "attachOutcome": "detached",
+  "device": "/dev/disk4s1",
+  "volumeUUID": "E1D6ECDE-A8A0-3D15-A608-48D335AE9177",
+  "volumeMetadata": {
+    "filesystemType": "hfs",
+    "volumeName": "LilkaFixture-18e74b49",
+    "volumeUUID": "E1D6ECDE-A8A0-3D15-A608-48D335AE9177",
+    "device": "/dev/disk4s1",
+    "mountpoint": "/private/tmp/lilka-quality-gxY8fM/data/disk-pressure-db-18e74b49-e882-403e-9aca-ce462a846153",
+    "totalBytes": 536829952
+  },
+  "initialCapacity": {
+    "totalBytes": 536829952,
+    "freeBytes": 524238848,
+    "blockBytes": 4096,
+    "device": "/dev/disk4s1",
+    "volumeUUID": "E1D6ECDE-A8A0-3D15-A608-48D335AE9177"
+  },
+  "runId": "92ef5256-3038-4a2c-ba86-7f7c693310d7",
+  "databasePath": "/private/tmp/lilka-quality-gxY8fM/data/disk-pressure-db-18e74b49-e882-403e-9aca-ce462a846153/lilka.db",
+  "fill": {
+    "before": {
+      "totalBytes": 536829952,
+      "freeBytes": 519270400,
+      "blockBytes": 4096,
+      "device": "/dev/disk4s1",
+      "volumeUUID": "E1D6ECDE-A8A0-3D15-A608-48D335AE9177"
+    },
+    "after": {
+      "totalBytes": 536829952,
+      "freeBytes": 1048576,
+      "blockBytes": 4096,
+      "device": "/dev/disk4s1",
+      "volumeUUID": "E1D6ECDE-A8A0-3D15-A608-48D335AE9177"
+    },
+    "writtenBytes": 518221824,
+    "leaveFreeBytes": 1048576,
+    "enospcObserved": false,
+    "fillerPath": "/private/tmp/lilka-quality-gxY8fM/data/disk-pressure-db-18e74b49-e882-403e-9aca-ce462a846153/owned-filler-18e74b49-e882-403e-9aca-ce462a846153.bin",
+    "scope": "owned-image-only"
+  },
+  "releasedCapacity": {
+    "totalBytes": 536829952,
+    "freeBytes": 518221824,
+    "blockBytes": 4096,
+    "device": "/dev/disk4s1",
+    "volumeUUID": "E1D6ECDE-A8A0-3D15-A608-48D335AE9177"
+  },
+  "stopProof": {
+    "runId": "92ef5256-3038-4a2c-ba86-7f7c693310d7",
+    "remainingOwned": 0
+  },
+  "imageRemoved": true
+}

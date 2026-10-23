@@ -9,6 +9,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
     parametersSchema: {
       type: 'object',
       properties: {
+        name: { type: 'string', minLength: 1, maxLength: 120, description: 'Descriptive name shown in the persisted child chat, sidebar and message links.' },
         prompt: {
           type: 'string',
           description: 'The specific task, context, expected output, and stopping condition for the subagent.',
@@ -30,6 +31,12 @@ export const SubagentTools: Record<string, ToolDefinition> = {
     parametersSchema: {
       type: 'object',
       properties: {
+        leaderName: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 120,
+          description: 'Descriptive name for the coordinating leader chat. Give each spawned worker its own descriptive name.',
+        },
         objective: {
           type: 'string',
           description: 'The overall outcome the team must accomplish and how success should be judged.',
@@ -67,7 +74,7 @@ export const SubagentTools: Record<string, ToolDefinition> = {
   message_subagent: {
     name: 'message_subagent',
     description:
-      'Send a message to one of YOUR persisted subagents (a child conversation you own) and get its reply. A subagent is a separate, durable conversation created from this one; address it by its id. The subagent runs a turn with your message as the prompt and returns its final response as this tool result. Scope is enforced: you can only message subagents that are direct children of THIS conversation. Use this to delegate or follow up with a long-lived subagent, as opposed to `spawn_subagent`, which runs an ephemeral in-process worker.',
+      'Send a message to a persisted direct child chat. A received delivery receipt proves the message was stored, independently of inference. executionStatus distinguishes processing, completed, failed or cancelled. If still processing, inspect the receipt; never resend because a reply is delayed. Repeated identical sends in one turn reuse their operation. Specify a new operationId for an intentional identical send; reuse a failed operationId with retryFailed=true to retry inference only when prior effects are safely ruled out. Names and conversation links are preserved.',
     group: 'ai',
     parametersSchema: {
       type: 'object',
@@ -76,12 +83,31 @@ export const SubagentTools: Record<string, ToolDefinition> = {
           type: 'string',
           description: 'The id of the subagent (child conversation) to message. It MUST be a direct child of the current conversation.',
         },
+        operationId: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 512,
+          description: 'Stable identity for one logical delivery; reuse during recovery and choose a new ID for a new intentional send.',
+        },
+        retryFailed: { type: 'boolean', description: 'Explicitly retry a failed/cancelled inference using the existing USER and receipt, only when safe.' },
         message: {
           type: 'string',
           description: 'The message/prompt to send to the subagent. Be specific about the task, context, and the expected form of the answer.',
         },
       },
       required: ['subagentId', 'message'],
+    },
+  },
+  inspect_subagent_delivery: {
+    name: 'inspect_subagent_delivery',
+    description:
+      'Read the durable delivery receipt of a direct child chat. Confirms receipt separately from completion or failure of inference. Never sends a message or retries execution.',
+    group: 'ai',
+    parametersSchema: {
+      type: 'object',
+      properties: { subagentId: { type: 'string' }, receiptId: { type: 'string' } },
+      required: ['subagentId', 'receiptId'],
+      additionalProperties: false,
     },
   },
   ask_parent: {

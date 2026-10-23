@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { MessageStreamService } from '@/server/lilka/messages/domain/services/message-stream.service';
+import { desktopStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function createJournal(pages: Array<Record<string, unknown>>) {
@@ -96,4 +97,25 @@ describe('MessageStreamService durable replay', () => {
       expect(listeners).toBe(0);
     }
   });
+});
+
+it('SC22 cancels an observer blocked in storage while keeping the uncancellable read charged until settlement', async () => {
+  let finishRead!: (value: any) => void;
+  const gate = new Promise<any>((resolve) => {
+    finishRead = resolve;
+  });
+  const baseline = desktopStreamBudget.snapshot().usedBytes;
+  const service = new MessageStreamService(createPinoLoggerMock() as any, { readTaskParts: () => gate } as any);
+  const abort = new AbortController();
+  const iterator = service.subscribeTask('task', abort.signal)[Symbol.asyncIterator]();
+  const next = iterator.next();
+  await Promise.resolve();
+  expect(desktopStreamBudget.snapshot().usedBytes).toBeGreaterThan(baseline);
+  abort.abort(new Error('fixture cancelled'));
+  expect((await next).done).toBe(true);
+  expect(desktopStreamBudget.snapshot().usedBytes).toBeGreaterThan(baseline);
+  finishRead({ executionId: null, events: [], watermark: 0, terminal: false, gap: false });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(desktopStreamBudget.snapshot().usedBytes).toBe(baseline);
 });

@@ -113,34 +113,36 @@ afterEach(async () => {
 const child = (id: string, parentConversationId: string) => ({ id, parentConversationId, title: id, messages: [], targetId: null });
 
 describe('side chat opening and parent isolation', () => {
-  it('automatically creates the first child on opening, once under StrictMode, and exposes creation progress', async () => {
-    await act(async () =>
-      root.render(
-        <StrictMode>
-          <SubagentsPanel parentConversationId="parent-a" parentAgentId="agent-a" visible />
-        </StrictMode>,
-      ),
-    );
-    expect(creations).toHaveLength(1);
-    expect(container.querySelector('[role="status"]')).not.toBeNull();
+  it('never creates a child when opening an empty or loading panel or navigating between parents', async () => {
+    const render = async (parentId: string, visible = true) => act(async () => root.render(
+      <StrictMode><SubagentsPanel parentConversationId={parentId} parentAgentId="agent-a" visible={visible} /></StrictMode>,
+    ));
+    await render('parent-a');
+    expect(creations).toHaveLength(0);
     expect(container.querySelector('textarea')).toBeNull();
-    await act(async () => creations[0].resolve(child('first-auto-child', 'parent-a')));
-    expect(container.querySelector('textarea')?.getAttribute('aria-label')).toBe('first-auto-child');
+    expect([...container.querySelectorAll('button')].some(button => button.textContent === 'New subagent')).toBe(true);
+    loadingParents.add('parent-b');
+    await render('parent-b');
+    expect(creations).toHaveLength(0);
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
+    loadingParents.delete('parent-b');
+    await render('parent-b');
+    await render('parent-a', false);
+    await render('parent-a');
+    expect(creations).toHaveLength(0);
+  });
+
+  it('creates exactly one child only after an explicit empty-panel action and exposes creation progress', async () => {
+    await act(async () => root.render(<StrictMode><SubagentsPanel parentConversationId="parent-a" parentAgentId="agent-a" visible /></StrictMode>));
+    expect(creations).toHaveLength(0);
+    const create = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'New subagent');
+    expect(create).toBeDefined();
+    await act(async () => create!.click());
     expect(creations).toHaveLength(1);
-    await act(async () =>
-      root.render(
-        <StrictMode>
-          <SubagentsPanel parentConversationId="parent-a" parentAgentId="agent-a" visible={false} />
-        </StrictMode>,
-      ),
-    );
-    await act(async () =>
-      root.render(
-        <StrictMode>
-          <SubagentsPanel parentConversationId="parent-a" parentAgentId="agent-a" visible />
-        </StrictMode>,
-      ),
-    );
+    expect(creations[0].parentId).toBe('parent-a');
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
+    await act(async () => creations[0].resolve(child('explicit-child', 'parent-a')));
+    expect(container.querySelector('textarea')?.getAttribute('aria-label')).toBe('explicit-child');
     expect(creations).toHaveLength(1);
   });
 

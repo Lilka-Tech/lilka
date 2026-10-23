@@ -1,0 +1,24 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/scenarios/backend/data-regressions.test.ts:
+(pass) D01 D02 D04 candidate acceptance; D03 remains baseline pending > preserves full package contents and project isolation in a real SQLite file [49.96ms]
+(pass) D01 D02 D04 candidate acceptance; D03 remains baseline pending > D01 indexes skillId in the file-backed database [14.90ms]
+(pass) D01 D02 D04 candidate acceptance; D03 remains baseline pending > D01 batches file hydration within SQLite bind limits [14.67ms]
+(pass) D01 D02 D04 candidate acceptance; D03 remains baseline pending > D02 scopes package reads in SQL [13.95ms]
+{"phase":"D03_reopen","durationMs":8.579041999999959,"queries":22,"selects":22,"writes":0,"transactions":0,"readDirectories":0,"comparedFiles":0,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":3.3354170000000067,"queries":32,"selects":32,"writes":0,"transactions":0,"reconciliations":3,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01 D02 D04 candidate acceptance; D03 remains baseline pending > D03 skips package content reads when durable revision and metadata are unchanged [111.84ms]
+{"phase":"D03_reopen","durationMs":6.236041999999998,"queries":22,"selects":22,"writes":0,"transactions":0,"readDirectories":0,"comparedFiles":0,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":3.652917000000002,"queries":32,"selects":32,"writes":0,"transactions":0,"reconciliations":3,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01 D02 D04 candidate acceptance; D03 remains baseline pending > D04 reconciles once per scope without writing on no change [39.89ms]
+(pass) D01 existing-db lookup migration is idempotent and preserves files [11.55ms]
+(pass) D01 large IN batches preserve all files and missing/duplicate ID semantics [1833.13ms]
+(pass) D02 combines project/global/readOnly scopes without changing the full-package contract [20.11ms]
+(pass) D04 no-op suppression preserves external Markdown updates, outbox acknowledgement and single flight [29.01ms]
+(pass) D03 persistent marker survives adapter recreation and repairs missing/changed/corrupt files [15.80ms]
+(pass) nested serialized writer/transaction and parallel queue complete without deadlock [10.69ms]
+
+ 12 pass
+ 0 fail
+ 44 expect() calls
+Ran 12 tests across 1 file. [2.79s]

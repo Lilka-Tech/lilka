@@ -1,0 +1,34 @@
+{
+  "group": "backend-data-context-export",
+  "file": "test/harness/desktop/scenarios/backend/raw-orphan-pressure.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 1,
+  "failed": 0,
+  "durationMs": 1058,
+  "sourceSha256": "4dfe90446046b5c1c8e28b692e076de3bdb80f78fc2818b2ec32447965a43ab2",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "93be4061-fe49-4b3c-8009-a93ce572439b",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-GmgaCu/artifacts"
+}

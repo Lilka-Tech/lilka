@@ -8,23 +8,11 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 import { ProviderEntity } from '../../domain/entities/provider.entity';
 
 /** Stable display name of the single virtual model exposed by the umbrella provider. */
-export const LILKA_FREE_MODEL_NAME = 'Lilka Free';
+export { LILKA_FREE_MODEL_NAME } from '@/server/shared/helpers/lilka-free-model';
 
-/**
- * Seeds the umbrella "Lilka Free" provider and its single virtual model. The
- * provider carries no real base URL or credentials — it is a routing facade
- * whose model resolves, per call, to whichever concrete free resource is
- * currently available (see FreeModelPoolService + LilkaFreeModelAdapter).
- *
- * `configurationRequired` is false so the virtual model is always resolvable;
- * the adapter itself reports a friendly error when the pool is empty.
- *
- * All writes go through {@link runSerializedTransaction}. Lilka uses a single
- * SQLite connection shared by every bootstrap migration/seed; issuing raw
- * `save()` writes here would interleave their implicit BEGIN/COMMIT with an
- * in-flight serialized transaction and crash the boot with
- * "cannot commit - no transaction is active". The seed is idempotent.
- */
+import { LILKA_FREE_MODEL_NAME } from '@/server/shared/helpers/lilka-free-model';
+
+/** Seeds the built-in custom model and migrates the legacy provider without changing model IDs. */
 @Injectable()
 export class LilkaFreeSeed implements OnApplicationBootstrap {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
@@ -36,6 +24,14 @@ export class LilkaFreeSeed implements OnApplicationBootstrap {
   async seed(): Promise<{ provider: ProviderEntity; model: ModelEntity }> {
     return runSerializedTransaction(this.dataSource, async (manager) => {
       const provider = await this.ensureProvider(manager);
+      const models = manager.getRepository(ModelEntity);
+      const legacy = await manager.getRepository(ProviderEntity).findOne({ where: { name: ProviderName.LILKA_FREE } });
+      if (legacy) {
+        // Reassign first to preserve model IDs and all agent references before the cascading delete.
+        const legacyModels = await models.find({ where: { provider: { id: legacy.id } } });
+        for (const model of legacyModels) await models.save({ ...model, provider });
+        await manager.getRepository(ProviderEntity).delete(legacy.id);
+      }
       const model = await this.ensureModel(manager, provider);
       return { provider, model };
     });
@@ -43,11 +39,11 @@ export class LilkaFreeSeed implements OnApplicationBootstrap {
 
   private async ensureProvider(manager: EntityManager): Promise<ProviderEntity> {
     const providers = manager.getRepository(ProviderEntity);
-    const existing = await providers.findOne({ where: { name: ProviderName.LILKA_FREE } });
+    const existing = await providers.findOne({ where: { name: 'custom-models' } });
     if (existing) {
       // Keep the facade converged even if an older row was seeded differently.
-      if (existing.billingMode !== ProviderBillingMode.FREE || existing.configurationRequired) {
-        existing.billingMode = ProviderBillingMode.FREE;
+      if (existing.billingMode !== ProviderBillingMode.UNKNOWN || existing.configurationRequired) {
+        existing.billingMode = ProviderBillingMode.UNKNOWN;
         existing.configurationRequired = false;
         return providers.save(existing);
       }
@@ -55,9 +51,9 @@ export class LilkaFreeSeed implements OnApplicationBootstrap {
     }
     return providers.save(
       providers.create({
-        name: ProviderName.LILKA_FREE,
+        name: 'custom-models',
         baseUrl: '',
-        billingMode: ProviderBillingMode.FREE,
+        billingMode: ProviderBillingMode.UNKNOWN,
         configurationRequired: false,
       }),
     );

@@ -1,0 +1,9 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/features/projects/browser/WorkBrowserPanel.lifecycle.dom.test.tsx:
+(pass) SC09/SC31 actual browser panel mounts only restored active first, retires clean guests, keeps protected identities and cleans host listener [96.77ms]
+
+ 1 pass
+ 0 fail
+ 17 expect() calls
+Ran 1 test across 1 file. [245.00ms]

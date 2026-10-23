@@ -1,0 +1,2041 @@
+{
+  "schemaVersion": 1,
+  "runId": "c7dae9bb-1a91-4721-808e-fecae2c523d1",
+  "status": "quality-passed-performance-inconclusive",
+  "clockDomain": "orchestrator-performance-now",
+  "startedAtUtc": "2026-10-22T04:53:37.811Z",
+  "phases": [
+    {
+      "phase": "preflight-complete",
+      "elapsedMs": 631.761625,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "app-spawned",
+      "elapsedMs": 859.272209,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "ui-backend-endpoint-ready",
+      "elapsedMs": 3203.079417,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-ui-submit",
+      "elapsedMs": 3699.764667,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-durable-observed",
+      "elapsedMs": 4829.412959,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-ui-submit",
+      "elapsedMs": 4835.401584,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-durable-observed",
+      "elapsedMs": 5384.40675,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-ui-submit",
+      "elapsedMs": 5424.11325,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-durable-observed",
+      "elapsedMs": 5868.381125000001,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-ui-submit",
+      "elapsedMs": 5875.273917,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-durable-observed",
+      "elapsedMs": 6237.88575,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-0-held",
+      "elapsedMs": 8494.760417,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-1-held",
+      "elapsedMs": 8709.022374999999,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-2-held",
+      "elapsedMs": 8890.084541999999,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-3-held",
+      "elapsedMs": 9125.22475,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-4-held",
+      "elapsedMs": 9292.653459,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-5-held",
+      "elapsedMs": 9391.061875,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-6-held",
+      "elapsedMs": 9439.640374999999,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-7-held",
+      "elapsedMs": 9518.906459,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-8-held",
+      "elapsedMs": 9598.567459,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-9-held",
+      "elapsedMs": 9687.534791999999,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-10-held",
+      "elapsedMs": 9748.688167,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-11-held",
+      "elapsedMs": 9835.65725,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-12-held",
+      "elapsedMs": 9905.419375,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-13-held",
+      "elapsedMs": 9997.880125,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-14-held",
+      "elapsedMs": 10060.830624999999,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-15-held",
+      "elapsedMs": 10136.946042,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-16-held",
+      "elapsedMs": 10217.690708999999,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-17-held",
+      "elapsedMs": 10313.577209,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-18-held",
+      "elapsedMs": 10371.145459,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-2x40-wave-19-held",
+      "elapsedMs": 10446.778792,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "quality-complete",
+      "elapsedMs": 10784.524042,
+      "clockDomain": "orchestrator-performance-now"
+    }
+  ],
+  "restartPhases": [],
+  "backendIncarnations": [
+    {
+      "index": 0,
+      "endpoint": "http://127.0.0.1:50505",
+      "host": "127.0.0.1",
+      "port": 50505,
+      "pid": 50896,
+      "electronPid": 50890,
+      "cdpPort": 50504,
+      "readyElapsedMs": 3204.169834,
+      "clockDomain": "orchestrator-performance-now",
+      "processIdentity": {
+        "pid": 50896,
+        "ppid": 50890,
+        "pgid": 50896,
+        "startTime": "Thu Oct 22 01:53:38 2026",
+        "rssKiB": 767696,
+        "role": "descendant"
+      },
+      "appOutputTails": {
+        "stdout": "",
+        "stderr": "\nDevTools listening on ws://127.0.0.1:50504/devtools/browser/237faec6-1ea9-4d21-a61f-44aec4de11ab\n[50890:1022/015348.705058:ERROR:content/browser/gpu/gpu_process_host.cc:996] GPU process exited unexpectedly: exit_code=15\n[50890:1022/015348.712205:ERROR:content/browser/network_service_instance_impl.cc:608] Network service crashed or was terminated, restarting service.\n"
+      }
+    }
+  ],
+  "samples": [
+    {
+      "elapsedMs": 859.169292,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 150042291,
+          "cpuSystemNs": 35589583,
+          "rssBytes": 129187840,
+          "physicalFootprintBytes": 37799496,
+          "cpuSeconds": 0.185631874
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 1687.5071670000002,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 158143208,
+          "cpuSystemNs": 42230291,
+          "rssBytes": 138625024,
+          "physicalFootprintBytes": 41043552,
+          "cpuSeconds": 0.200373499
+        },
+        {
+          "pid": 50894,
+          "status": "available",
+          "startTime": "000000001792644818599167",
+          "cpuUserNs": 50926375,
+          "cpuSystemNs": 20392291,
+          "rssBytes": 59375616,
+          "physicalFootprintBytes": 147358560,
+          "cpuSeconds": 0.071318666
+        },
+        {
+          "pid": 50895,
+          "status": "available",
+          "startTime": "000000001792644818600740",
+          "cpuUserNs": 24286625,
+          "cpuSystemNs": 12588333,
+          "rssBytes": 45056000,
+          "physicalFootprintBytes": 6620024,
+          "cpuSeconds": 0.036874958
+        },
+        {
+          "pid": 50896,
+          "status": "available",
+          "startTime": "000000001792644818628965",
+          "cpuUserNs": 1021838750,
+          "cpuSystemNs": 81492791,
+          "rssBytes": 541884416,
+          "physicalFootprintBytes": 207553496,
+          "cpuSeconds": 1.103331541
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 2696.591167,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 225907166,
+          "cpuSystemNs": 88263333,
+          "rssBytes": 159842304,
+          "physicalFootprintBytes": 44402416,
+          "cpuSeconds": 0.314170499
+        },
+        {
+          "pid": 50894,
+          "status": "available",
+          "startTime": "000000001792644818599167",
+          "cpuUserNs": 50941000,
+          "cpuSystemNs": 20430791,
+          "rssBytes": 59375616,
+          "physicalFootprintBytes": 12829536,
+          "cpuSeconds": 0.071371791
+        },
+        {
+          "pid": 50895,
+          "status": "available",
+          "startTime": "000000001792644818600740",
+          "cpuUserNs": 24749833,
+          "cpuSystemNs": 13099375,
+          "rssBytes": 45334528,
+          "physicalFootprintBytes": 6767480,
+          "cpuSeconds": 0.037849208
+        },
+        {
+          "pid": 50896,
+          "status": "available",
+          "startTime": "000000001792644818628965",
+          "cpuUserNs": 2336384500,
+          "cpuSystemNs": 395169541,
+          "rssBytes": 785088512,
+          "physicalFootprintBytes": 377455936,
+          "cpuSeconds": 2.731554041
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 3689.591709,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 367151500,
+          "cpuSystemNs": 163007916,
+          "rssBytes": 195248128,
+          "physicalFootprintBytes": 58787688,
+          "cpuSeconds": 0.530159416
+        },
+        {
+          "pid": 50894,
+          "status": "available",
+          "startTime": "000000001792644818599167",
+          "cpuUserNs": 117042500,
+          "cpuSystemNs": 66070458,
+          "rssBytes": 109002752,
+          "physicalFootprintBytes": 502629408,
+          "cpuSeconds": 0.183112958
+        },
+        {
+          "pid": 50895,
+          "status": "available",
+          "startTime": "000000001792644818600740",
+          "cpuUserNs": 40555541,
+          "cpuSystemNs": 38277708,
+          "rssBytes": 52903936,
+          "physicalFootprintBytes": 7930768,
+          "cpuSeconds": 0.078833249
+        },
+        {
+          "pid": 50896,
+          "status": "available",
+          "startTime": "000000001792644818628965",
+          "cpuUserNs": 2569291166,
+          "cpuSystemNs": 450447416,
+          "rssBytes": 795394048,
+          "physicalFootprintBytes": 255640920,
+          "cpuSeconds": 3.019738582
+        },
+        {
+          "pid": 50924,
+          "status": "available",
+          "startTime": "000000001792644820749635",
+          "cpuUserNs": 506689500,
+          "cpuSystemNs": 67188125,
+          "rssBytes": 254640128,
+          "physicalFootprintBytes": 148653520,
+          "cpuSeconds": 0.573877625
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 4721.033209,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 382228625,
+          "cpuSystemNs": 170600208,
+          "rssBytes": 196608000,
+          "physicalFootprintBytes": 59311976,
+          "cpuSeconds": 0.552828833
+        },
+        {
+          "pid": 50894,
+          "status": "available",
+          "startTime": "000000001792644818599167",
+          "cpuUserNs": 170600000,
+          "cpuSystemNs": 100601291,
+          "rssBytes": 118177792,
+          "physicalFootprintBytes": 641614928,
+          "cpuSeconds": 0.271201291
+        },
+        {
+          "pid": 50895,
+          "status": "available",
+          "startTime": "000000001792644818600740",
+          "cpuUserNs": 42481083,
+          "cpuSystemNs": 40643583,
+          "rssBytes": 52903936,
+          "physicalFootprintBytes": 7930768,
+          "cpuSeconds": 0.083124666
+        },
+        {
+          "pid": 50896,
+          "status": "available",
+          "startTime": "000000001792644818628965",
+          "cpuUserNs": 2673602541,
+          "cpuSystemNs": 468843916,
+          "rssBytes": 798261248,
+          "physicalFootprintBytes": 257721688,
+          "cpuSeconds": 3.142446457
+        },
+        {
+          "pid": 50924,
+          "status": "available",
+          "startTime": "000000001792644820749635",
+          "cpuUserNs": 556778500,
+          "cpuSystemNs": 71849250,
+          "rssBytes": 265666560,
+          "physicalFootprintBytes": 156026320,
+          "cpuSeconds": 0.62862775
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 5758.2681250000005,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 420260916,
+          "cpuSystemNs": 188087791,
+          "rssBytes": 196837376,
+          "physicalFootprintBytes": 59606888,
+          "cpuSeconds": 0.608348707
+        },
+        {
+          "pid": 50894,
+          "status": "available",
+          "startTime": "000000001792644818599167",
+          "cpuUserNs": 376709291,
+          "cpuSystemNs": 250320291,
+          "rssBytes": 130990080,
+          "physicalFootprintBytes": 803603536,
+          "cpuSeconds": 0.627029582
+        },
+        {
+          "pid": 50895,
+          "status": "available",
+          "startTime": "000000001792644818600740",
+          "cpuUserNs": 54384208,
+          "cpuSystemNs": 56471916,
+          "rssBytes": 52936704,
+          "physicalFootprintBytes": 7930768,
+          "cpuSeconds": 0.110856124
+        },
+        {
+          "pid": 50896,
+          "status": "available",
+          "startTime": "000000001792644818628965",
+          "cpuUserNs": 3016043583,
+          "cpuSystemNs": 517295291,
+          "rssBytes": 808452096,
+          "physicalFootprintBytes": 253920624,
+          "cpuSeconds": 3.533338874
+        },
+        {
+          "pid": 50924,
+          "status": "available",
+          "startTime": "000000001792644820749635",
+          "cpuUserNs": 784289541,
+          "cpuSystemNs": 91591875,
+          "rssBytes": 288669696,
+          "physicalFootprintBytes": 178406888,
+          "cpuSeconds": 0.875881416
+        },
+        {
+          "pid": 50977,
+          "status": "available",
+          "startTime": "000000001792644823390757",
+          "cpuUserNs": 29733666,
+          "cpuSystemNs": 21852458,
+          "rssBytes": 35815424,
+          "physicalFootprintBytes": 16646792,
+          "cpuSeconds": 0.051586124
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 6767.267917,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 492714500,
+          "cpuSystemNs": 227587583,
+          "rssBytes": 197279744,
+          "physicalFootprintBytes": 61032296,
+          "cpuSeconds": 0.720302083
+        },
+        {
+          "pid": 50894,
+          "status": "available",
+          "startTime": "000000001792644818599167",
+          "cpuUserNs": 618877083,
+          "cpuSystemNs": 422678875,
+          "rssBytes": 133103616,
+          "physicalFootprintBytes": 852739176,
+          "cpuSeconds": 1.041555958
+        },
+        {
+          "pid": 50895,
+          "status": "available",
+          "startTime": "000000001792644818600740",
+          "cpuUserNs": 73123333,
+          "cpuSystemNs": 82928291,
+          "rssBytes": 53149696,
+          "physicalFootprintBytes": 8029072,
+          "cpuSeconds": 0.156051624
+        },
+        {
+          "pid": 50896,
+          "status": "available",
+          "startTime": "000000001792644818628965",
+          "cpuUserNs": 3361524416,
+          "cpuSystemNs": 599165458,
+          "rssBytes": 811483136,
+          "physicalFootprintBytes": 252593520,
+          "cpuSeconds": 3.960689874
+        },
+        {
+          "pid": 50924,
+          "status": "available",
+          "startTime": "000000001792644820749635",
+          "cpuUserNs": 1241117125,
+          "cpuSystemNs": 131021875,
+          "rssBytes": 343588864,
+          "physicalFootprintBytes": 239076888,
+          "cpuSeconds": 1.372139
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 7798.745667,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 524967333,
+          "cpuSystemNs": 243283250,
+          "rssBytes": 197361664,
+          "physicalFootprintBytes": 61441896,
+          "cpuSeconds": 0.768250583
+        },
+        {
+          "pid": 50894,
+          "status": "available",
+          "startTime": "000000001792644818599167",
+          "cpuUserNs": 937941708,
+          "cpuSystemNs": 648677541,
+          "rssBytes": 134332416,
+          "physicalFootprintBytes": 859128936,
+          "cpuSeconds": 1.586619249
+        },
+        {
+          "pid": 50895,
+          "status": "available",
+          "startTime": "000000001792644818600740",
+          "cpuUserNs": 81025125,
+          "cpuSystemNs": 93212000,
+          "rssBytes": 53182464,
+          "physicalFootprintBytes": 8061840,
+          "cpuSeconds": 0.174237125
+        },
+        {
+          "pid": 50896,
+          "status": "available",
+          "startTime": "000000001792644818628965",
+          "cpuUserNs": 4455082333,
+          "cpuSystemNs": 903495541,
+          "rssBytes": 819445760,
+          "physicalFootprintBytes": 258704776,
+          "cpuSeconds": 5.358577874
+        },
+        {
+          "pid": 50924,
+          "status": "available",
+          "startTime": "000000001792644820749635",
+          "cpuUserNs": 1410123708,
+          "cpuSystemNs": 147259625,
+          "rssBytes": 344391680,
+          "physicalFootprintBytes": 239830552,
+          "cpuSeconds": 1.557383333
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 8820.377084,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 553506250,
+          "cpuSystemNs": 261921541,
+          "rssBytes": 198443008,
+          "physicalFootprintBytes": 61884264,
+          "cpuSeconds": 0.815427791
+        },
+        {
+          "pid": 50894,
+          "status": "available",
+          "startTime": "000000001792644818599167",
+          "cpuUserNs": 1283154833,
+          "cpuSystemNs": 871641458,
+          "rssBytes": 134758400,
+          "physicalFootprintBytes": 853197928,
+          "cpuSeconds": 2.154796291
+        },
+        {
+          "pid": 50895,
+          "status": "available",
+          "startTime": "000000001792644818600740",
+          "cpuUserNs": 82468291,
+          "cpuSystemNs": 95007833,
+          "rssBytes": 53182464,
+          "physicalFootprintBytes": 8061840,
+          "cpuSeconds": 0.177476124
+        },
+        {
+          "pid": 50896,
+          "status": "available",
+          "startTime": "000000001792644818628965",
+          "cpuUserNs": 5602598583,
+          "cpuSystemNs": 1175221666,
+          "rssBytes": 824197120,
+          "physicalFootprintBytes": 261555592,
+          "cpuSeconds": 6.777820249
+        },
+        {
+          "pid": 50924,
+          "status": "available",
+          "startTime": "000000001792644820749635",
+          "cpuUserNs": 1540326833,
+          "cpuSystemNs": 162087458,
+          "rssBytes": 344440832,
+          "physicalFootprintBytes": 239879704,
+          "cpuSeconds": 1.702414291
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 9825.675208999999,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 50890,
+          "status": "available",
+          "startTime": "000000001792644818444228",
+          "cpuUserNs": 570913958,
+          "cpuSystemNs": 272102583,
+          "rssBytes": 198524928,
+          "physicalFootprintBytes": 61966184,
+          "cpuSeconds": 0.843016541
+        },
+        {
+          "pid": 50894,
+          "status": "available",
+          "startTime": "000000001792644818599167",
+          "cpuUserNs": 1622420000,
+          "cpuSystemNs": 1085959666,
+          "rssBytes": 134955008,
+          "physicalFootprintBytes": 852837480,
+          "cpuSeconds": 2.708379666
+        },
+        {
+          "pid": 50895,
+          "status": "available",
+          "startTime": "000000001792644818600740",
+          "cpuUserNs": 84355791,
+          "cpuSystemNs": 97627875,
+          "rssBytes": 53182464,
+          "physicalFootprintBytes": 8061840,
+          "cpuSeconds": 0.181983666
+        },
+        {
+          "pid": 50896,
+          "status": "available",
+          "startTime": "000000001792644818628965",
+          "cpuUserNs": 6586722250,
+          "cpuSystemNs": 1486191666,
+          "rssBytes": 827473920,
+          "physicalFootprintBytes": 264488352,
+          "cpuSeconds": 8.072913916
+        },
+        {
+          "pid": 50924,
+          "status": "available",
+          "startTime": "000000001792644820749635",
+          "cpuUserNs": 1665641416,
+          "cpuSystemNs": 176821250,
+          "rssBytes": 344604672,
+          "physicalFootprintBytes": 240043544,
+          "cpuSeconds": 1.842462666
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    }
+  ],
+  "quality": {
+    "status": "passed",
+    "fixtureScope": {
+      "projectId": "cd68dcac-6c38-489a-bc40-180ac8afe6c6",
+      "workspace": "/private/tmp/lilka-quality-hunycf/workspaces/quality-smoke"
+    },
+    "coverage": {
+      "httpTurns": 2,
+      "acpTurns": 2,
+      "realBackend": true,
+      "sqliteFile": true,
+      "realProviderAdapter": true,
+      "tools": true,
+      "teams": true,
+      "nativeCapture": false,
+      "cloudAuth": false,
+      "fanout": 40
+    },
+    "session": {
+      "kind": "existing-local-account-storage-seam",
+      "validatesCloudAuth": false
+    },
+    "timings": {
+      "http": [
+        {
+          "turn": 1,
+          "submitToVisibleMs": 1127.1879169999997,
+          "submitToDurableObservedMs": 1129.6481669999998,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        },
+        {
+          "turn": 2,
+          "submitToVisibleMs": 547.1008339999998,
+          "submitToDurableObservedMs": 549.0048749999996,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        }
+      ],
+      "acp": [
+        {
+          "turn": 1,
+          "submitToVisibleMs": 441.58599999999933,
+          "submitToDurableObservedMs": 444.26679199999944,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        },
+        {
+          "turn": 2,
+          "submitToVisibleMs": 257.80866700000024,
+          "submitToDurableObservedMs": 362.6122089999999,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        }
+      ]
+    },
+    "durable": [
+      {
+        "conversationId": "45520009-1d8e-4960-912a-cd8117ae7202",
+        "users": 2,
+        "assistants": 2,
+        "completed": true
+      },
+      {
+        "conversationId": "451b9651-3b70-45ab-b5df-c958aa454e07",
+        "users": 2,
+        "assistants": 2,
+        "completed": true
+      }
+    ],
+    "fanout": {
+      "status": "passed",
+      "finalAdmission": {
+        "active": [],
+        "completed": [
+          "team1:worker-12",
+          "team1:worker-17",
+          "team2:worker-1",
+          "team2:worker-26",
+          "team1:worker-1",
+          "team1:worker-3",
+          "team2:worker-8",
+          "team2:worker-16",
+          "team1:worker-2",
+          "team1:worker-32",
+          "team2:worker-6",
+          "team2:worker-19",
+          "team1:worker-18",
+          "team1:worker-39",
+          "team2:worker-10",
+          "team2:worker-31",
+          "team1:worker-19",
+          "team1:worker-31",
+          "team2:worker-14",
+          "team2:worker-30",
+          "team1:worker-11",
+          "team1:worker-24",
+          "team2:worker-9",
+          "team2:worker-18",
+          "team1:worker-6",
+          "team1:worker-40",
+          "team2:worker-12",
+          "team2:worker-25",
+          "team1:worker-4",
+          "team1:worker-16",
+          "team2:worker-17",
+          "team2:worker-23",
+          "team1:worker-5",
+          "team1:worker-34",
+          "team2:worker-15",
+          "team2:worker-21",
+          "team1:worker-23",
+          "team1:worker-35",
+          "team2:worker-5",
+          "team2:worker-28",
+          "team1:worker-9",
+          "team1:worker-37",
+          "team2:worker-7",
+          "team2:worker-13",
+          "team1:worker-13",
+          "team1:worker-14",
+          "team2:worker-2",
+          "team2:worker-20",
+          "team1:worker-8",
+          "team1:worker-20",
+          "team2:worker-3",
+          "team2:worker-29",
+          "team1:worker-25",
+          "team1:worker-26",
+          "team2:worker-4",
+          "team2:worker-22",
+          "team1:worker-21",
+          "team1:worker-33",
+          "team2:worker-11",
+          "team2:worker-24",
+          "team1:worker-10",
+          "team1:worker-15",
+          "team2:worker-27",
+          "team2:worker-37",
+          "team1:worker-28",
+          "team1:worker-36",
+          "team2:worker-32",
+          "team2:worker-33",
+          "team1:worker-22",
+          "team1:worker-29",
+          "team2:worker-36",
+          "team2:worker-39",
+          "team1:worker-7",
+          "team1:worker-30",
+          "team2:worker-34",
+          "team2:worker-35",
+          "team1:worker-27",
+          "team1:worker-38",
+          "team2:worker-38",
+          "team2:worker-40"
+        ],
+        "peak": 4,
+        "providerPeak": 4,
+        "peakByTeam": {
+          "team1": 2,
+          "team2": 2
+        }
+      },
+      "fanout": 40,
+      "teams": 2,
+      "providerCap": 4,
+      "teamCap": 2,
+      "overlap": {
+        "active": [],
+        "completed": [
+          "team1:worker-12",
+          "team1:worker-17",
+          "team2:worker-1",
+          "team2:worker-26",
+          "team1:worker-1",
+          "team1:worker-3",
+          "team2:worker-8",
+          "team2:worker-16",
+          "team1:worker-2",
+          "team1:worker-32",
+          "team2:worker-6",
+          "team2:worker-19",
+          "team1:worker-18",
+          "team1:worker-39",
+          "team2:worker-10",
+          "team2:worker-31",
+          "team1:worker-19",
+          "team1:worker-31",
+          "team2:worker-14",
+          "team2:worker-30",
+          "team1:worker-11",
+          "team1:worker-24",
+          "team2:worker-9",
+          "team2:worker-18",
+          "team1:worker-6",
+          "team1:worker-40",
+          "team2:worker-12",
+          "team2:worker-25",
+          "team1:worker-4",
+          "team1:worker-16",
+          "team2:worker-17",
+          "team2:worker-23",
+          "team1:worker-5",
+          "team1:worker-34",
+          "team2:worker-15",
+          "team2:worker-21",
+          "team1:worker-23",
+          "team1:worker-35",
+          "team2:worker-5",
+          "team2:worker-28",
+          "team1:worker-9",
+          "team1:worker-37",
+          "team2:worker-7",
+          "team2:worker-13",
+          "team1:worker-13",
+          "team1:worker-14",
+          "team2:worker-2",
+          "team2:worker-20",
+          "team1:worker-8",
+          "team1:worker-20",
+          "team2:worker-3",
+          "team2:worker-29",
+          "team1:worker-25",
+          "team1:worker-26",
+          "team2:worker-4",
+          "team2:worker-22",
+          "team1:worker-21",
+          "team1:worker-33",
+          "team2:worker-11",
+          "team2:worker-24",
+          "team1:worker-10",
+          "team1:worker-15",
+          "team2:worker-27",
+          "team2:worker-37",
+          "team1:worker-28",
+          "team1:worker-36",
+          "team2:worker-32",
+          "team2:worker-33",
+          "team1:worker-22",
+          "team1:worker-29",
+          "team2:worker-36",
+          "team2:worker-39",
+          "team1:worker-7",
+          "team1:worker-30",
+          "team2:worker-34",
+          "team2:worker-35",
+          "team1:worker-27",
+          "team1:worker-38",
+          "team2:worker-38",
+          "team2:worker-40"
+        ],
+        "peak": 4,
+        "providerPeak": 4,
+        "peakByTeam": {
+          "team1": 2,
+          "team2": 2
+        },
+        "waves": [
+          {
+            "index": 0,
+            "turnIds": [
+              "team1:worker-12",
+              "team1:worker-17",
+              "team2:worker-1",
+              "team2:worker-26"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 40
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 40
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "turnIds": [
+              "team1:worker-1",
+              "team1:worker-3",
+              "team2:worker-8",
+              "team2:worker-16"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 38
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 38
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "turnIds": [
+              "team1:worker-2",
+              "team1:worker-32",
+              "team2:worker-6",
+              "team2:worker-19"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 36
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 36
+              }
+            ]
+          },
+          {
+            "index": 3,
+            "turnIds": [
+              "team1:worker-18",
+              "team1:worker-39",
+              "team2:worker-10",
+              "team2:worker-31"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 34
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 34
+              }
+            ]
+          },
+          {
+            "index": 4,
+            "turnIds": [
+              "team1:worker-19",
+              "team1:worker-31",
+              "team2:worker-14",
+              "team2:worker-30"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 32
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 32
+              }
+            ]
+          },
+          {
+            "index": 5,
+            "turnIds": [
+              "team1:worker-11",
+              "team1:worker-24",
+              "team2:worker-9",
+              "team2:worker-18"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 30
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 30
+              }
+            ]
+          },
+          {
+            "index": 6,
+            "turnIds": [
+              "team1:worker-6",
+              "team1:worker-40",
+              "team2:worker-12",
+              "team2:worker-25"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 28
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 28
+              }
+            ]
+          },
+          {
+            "index": 7,
+            "turnIds": [
+              "team1:worker-4",
+              "team1:worker-16",
+              "team2:worker-17",
+              "team2:worker-23"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 26
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 26
+              }
+            ]
+          },
+          {
+            "index": 8,
+            "turnIds": [
+              "team1:worker-5",
+              "team1:worker-34",
+              "team2:worker-15",
+              "team2:worker-21"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 24
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 24
+              }
+            ]
+          },
+          {
+            "index": 9,
+            "turnIds": [
+              "team1:worker-23",
+              "team1:worker-35",
+              "team2:worker-5",
+              "team2:worker-28"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 22
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 22
+              }
+            ]
+          },
+          {
+            "index": 10,
+            "turnIds": [
+              "team1:worker-9",
+              "team1:worker-37",
+              "team2:worker-7",
+              "team2:worker-13"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 20
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 20
+              }
+            ]
+          },
+          {
+            "index": 11,
+            "turnIds": [
+              "team1:worker-13",
+              "team1:worker-14",
+              "team2:worker-2",
+              "team2:worker-20"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 18
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 18
+              }
+            ]
+          },
+          {
+            "index": 12,
+            "turnIds": [
+              "team1:worker-8",
+              "team1:worker-20",
+              "team2:worker-3",
+              "team2:worker-29"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 16
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 16
+              }
+            ]
+          },
+          {
+            "index": 13,
+            "turnIds": [
+              "team1:worker-25",
+              "team1:worker-26",
+              "team2:worker-4",
+              "team2:worker-22"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 14
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 14
+              }
+            ]
+          },
+          {
+            "index": 14,
+            "turnIds": [
+              "team1:worker-21",
+              "team1:worker-33",
+              "team2:worker-11",
+              "team2:worker-24"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 12
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 12
+              }
+            ]
+          },
+          {
+            "index": 15,
+            "turnIds": [
+              "team1:worker-10",
+              "team1:worker-15",
+              "team2:worker-27",
+              "team2:worker-37"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 10
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 10
+              }
+            ]
+          },
+          {
+            "index": 16,
+            "turnIds": [
+              "team1:worker-28",
+              "team1:worker-36",
+              "team2:worker-32",
+              "team2:worker-33"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 8
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 8
+              }
+            ]
+          },
+          {
+            "index": 17,
+            "turnIds": [
+              "team1:worker-22",
+              "team1:worker-29",
+              "team2:worker-36",
+              "team2:worker-39"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 6
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 6
+              }
+            ]
+          },
+          {
+            "index": 18,
+            "turnIds": [
+              "team1:worker-7",
+              "team1:worker-30",
+              "team2:worker-34",
+              "team2:worker-35"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 4
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 4
+              }
+            ]
+          },
+          {
+            "index": 19,
+            "turnIds": [
+              "team1:worker-27",
+              "team1:worker-38",
+              "team2:worker-38",
+              "team2:worker-40"
+            ],
+            "teams": [
+              {
+                "namespace": "team1",
+                "admitted": 2,
+                "remainingBefore": 2
+              },
+              {
+                "namespace": "team2",
+                "admitted": 2,
+                "remainingBefore": 2
+              }
+            ]
+          }
+        ]
+      },
+      "admissions": [
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        },
+        {
+          "rootRuns": [
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9",
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795"
+          ],
+          "byProvider": {
+            "db57cead-8012-436b-98ab-4238f3c8747a": 4
+          },
+          "byTeam": {
+            "1bb0f69b-bbbf-499e-86d3-a08cab8dd5f9": 2,
+            "c2822a22-a59e-4a88-8bac-aa3d148d8795": 2
+          }
+        }
+      ],
+      "durable": [
+        {
+          "conversations": 42,
+          "completedResults": 42,
+          "completedReceipts": 41,
+          "parentId": "89793ecc-8479-4d52-a952-a21ad9f947d6",
+          "leaderId": "08cd53fb-5aba-4c02-8cca-7f1c834188c6",
+          "workerId": "0dc348d7-6543-43bb-8432-01d13779d963",
+          "workerIds": [
+            "0dc348d7-6543-43bb-8432-01d13779d963",
+            "09aa5b19-bf61-4e92-8b9a-fc2dcc88cee2",
+            "47522fb6-6c44-49f9-8dbf-8ed7d65714d5",
+            "76d245d6-16eb-45be-aa0e-b3993f4213c0",
+            "a9540d65-7e42-4ba7-b2e7-846163ff1a4f",
+            "e9563aaa-ac7f-4c76-a9a7-7c8f6ba10352",
+            "fca68438-3c0b-4858-834e-6b4283854825",
+            "c67130fe-4096-4bc3-83de-bdb2330345a1",
+            "64f82d32-1ac9-44eb-947a-2330393cca4d",
+            "6ebf23c4-5f6f-4315-a471-ba345094a5f8",
+            "515f88fd-7ed1-4e4c-8143-5948d8870015",
+            "9132be39-54cb-423f-9b05-18293be764d5",
+            "95b93d24-c751-4963-8693-07bf1f258d22",
+            "de83c2bf-cce7-4880-88be-de04ded428a5",
+            "1c7592a2-eade-4eb6-96a7-4cbb9acf0545",
+            "a8f5234d-0cb0-4010-8621-db9ee65c9b18",
+            "89eba983-1038-4de4-b6d1-bffe6e9ca596",
+            "81154fce-b068-4b3e-9dd8-d6d26ac05a1d",
+            "36fcfc2d-ccc7-4d34-b919-e67abbcac987",
+            "5ccf1b72-b4c2-4ff5-b6f1-91228d0b7342",
+            "0bd7ffce-27a6-49f3-9ae0-7f81d0537959",
+            "f8a14097-0c7f-4b5c-89a2-f19f006681eb",
+            "0969b26e-173d-46e2-81b8-6fe57908062f",
+            "5ccbb73a-c575-4caa-ac84-b3d9c5d28b2e",
+            "316a6104-18e6-4bd3-9643-e2ddee135813",
+            "aa6afc20-374d-4000-9798-f055bcdf09b0",
+            "67f52712-1b7f-499e-9d7a-4d7a3b8fa6ad",
+            "6e8a2abc-203c-4009-a3d0-dde7eab770e7",
+            "b35b179d-6078-4604-a361-1b44db749aa9",
+            "2f9de81d-57fd-4697-bd6e-3956fcbfcc1e",
+            "e9ec4ebd-decc-43d8-a1f6-c36cc2c8177c",
+            "cd3d7e2a-b617-4c6f-a297-bfaceca47b40",
+            "c7468ef4-bee2-4969-8c95-53e88a26dc70",
+            "0aead260-8efd-4adf-b1df-4dbdbf1ba5c3",
+            "d72d3384-f75c-4e92-ad47-27f540a75a15",
+            "7897ade4-62de-44dc-88cc-3525d564076d",
+            "bc503c46-e400-4c3c-8b67-c08d67ffe1f5",
+            "d14575de-2c76-448f-8896-e551f1db8a16",
+            "e481764b-9c1e-4722-a988-040584f03bf3",
+            "5b5f38e7-3493-47d5-bdeb-c200c746df09"
+          ]
+        },
+        {
+          "conversations": 42,
+          "completedResults": 42,
+          "completedReceipts": 41,
+          "parentId": "fe8c578d-1e0e-4454-b60d-c052fb8e64fd",
+          "leaderId": "984de71a-393a-4dec-99a9-a0405c38436f",
+          "workerId": "3be49a84-7b75-40bf-9ea6-a5467d216cba",
+          "workerIds": [
+            "3be49a84-7b75-40bf-9ea6-a5467d216cba",
+            "03e5ffe9-cbf7-4be8-9cec-c40d1e4911f9",
+            "c90a782d-ed41-4db9-9267-8b4c47ee4e30",
+            "edfb6dd8-db20-4c5b-b37c-b07ca90108fb",
+            "1cca7307-46ed-461b-9501-fc206544502b",
+            "a680db61-3e18-4e47-b793-c748dfb58829",
+            "08ecb926-586c-4c45-b9ae-7c1035f70dec",
+            "e84cee20-7c01-4ddc-b2af-932d578a10c2",
+            "a36f67df-0a12-4851-8e60-161c8bf05327",
+            "214c1cf6-537d-49f1-8638-a00237bf6552",
+            "06e66210-fcf3-4fc3-9ebe-b1115aa516e6",
+            "e4d219c1-bf72-4c71-aedd-26442736c76f",
+            "84478d15-6a34-482b-8f5e-6a7a8f3c5ba8",
+            "1e36e2a4-9881-4379-896e-26db1eed6863",
+            "8072265a-e8f9-4572-bb87-83ce79542064",
+            "b1390d5e-656d-4bbf-926b-7b3f2c61ba4b",
+            "eedddf56-de87-4eca-99b8-fc458743f6f4",
+            "27fb50c4-0be4-45f8-b943-60db8780d812",
+            "0f342301-bb97-41ed-a19c-b45a1e5dbf21",
+            "f90f4622-3f62-4ca9-970d-093892f51fac",
+            "7bcedcbf-cb2b-4b3b-bb11-8f8dc7af1be2",
+            "97d9cdec-e02d-4944-92d6-7fe63748943f",
+            "91819539-9ce6-469c-92cf-a4b93c60189f",
+            "b991be8d-5470-4322-8356-6300702dbcef",
+            "abee48db-3a5e-4eec-8264-d3e9d68035d8",
+            "4f7f6997-efaa-419c-8465-030c15936494",
+            "efb53923-8edf-4621-a94c-a61ef26cbc49",
+            "a6828c94-51ce-4d3f-9307-e72f35e3a92d",
+            "d93d2052-7669-4c29-b3f5-8fc4fbacc4b7",
+            "34c0ce3f-a603-4390-8741-097ec629fe6f",
+            "976e9e41-ae48-4591-91ff-1abf138c8048",
+            "e004e4b3-b738-4dcd-a45b-e338c8370742",
+            "ae396614-1375-431a-a97c-2edc6bd55474",
+            "6c8d6ee1-6e07-4ab8-8059-4fc0ef074a61",
+            "d66df883-1bc9-4a8b-8747-ea2a8f22a57b",
+            "394b173d-70c6-4e29-9187-7b2c66693a0b",
+            "974049b7-0696-4ef9-a40b-2e939e212abf",
+            "2c92de0f-634b-4c64-b239-23b8eb1880d8",
+            "703fff0c-fef7-49e0-b79b-e14d3a4b6b9d",
+            "63cf923d-29d6-4e34-b7eb-da70106234b7"
+          ]
+        }
+      ],
+      "expectedHttpRequests": 88,
+      "coverage": {
+        "uiToBackend": true,
+        "realHttpAdapter": true,
+        "independentSqliteOracle": true,
+        "exactWorkerResultsAndReceipts": true,
+        "sharedProvider": true,
+        "twoProjects": true,
+        "fairness": "both-backlogged-teams-progress-under-explicit-team-cap",
+        "subprocessWorkers": false,
+        "cancellation": false,
+        "restart": false
+      }
+    }
+  },
+  "performance": {
+    "status": "inconclusive",
+    "reason": "Local functional test only: Chromium inner sandbox disabled under verified inherited outer Seatbelt; not production-equivalent rendering/security/performance"
+  },
+  "capabilities": {
+    "physicalFootprint": "available",
+    "nativePermissions": "not-tested",
+    "platformCoverage": "darwin",
+    "chromiumInnerSandbox": false,
+    "outerSeatbeltOnly": true,
+    "productionFlagsEquivalent": false
+  },
+  "build": {
+    "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+    "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+    "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+    "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+    "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+    "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+    "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+  },
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [
+      {
+        "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+        "bytes": 303144,
+        "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+        "scope": "exact-font-file-read-only"
+      }
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "c7dae9bb-1a91-4721-808e-fecae2c523d1",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "localServicePolicy": {
+    "blockedPorts": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "endpoints": [
+      {
+        "source": "src/server/lilka/providers/outbound/seed/providers.config.ts",
+        "origin": "http://localhost:1234",
+        "port": 1234
+      },
+      {
+        "source": "src/server/lilka/providers/outbound/seed/providers.config.ts",
+        "origin": "http://localhost:11434",
+        "port": 11434
+      },
+      {
+        "source": "src/server/lilka/knowledge-labs/domain/services/local-embedding-provider.service.ts",
+        "origin": "http://127.0.0.1:11434",
+        "port": 11434
+      },
+      {
+        "source": "src/server/shared/hooks/project-system-one-settings.schema.ts",
+        "origin": "http://127.0.0.1:1235",
+        "port": 1235
+      },
+      {
+        "source": "src/server/lilka/secrets/domain/services/remote-platform-session.service.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/lilka/tasks/outbound/adapters/http-cloud-platform.adapter.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/lilka/agencies/domain/use-cases/publish-agency-cloud-artifact.use-case.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:5173",
+        "port": 5173
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:5173",
+        "port": 5173
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:3000",
+        "port": 3000
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:3000",
+        "port": 3000
+      },
+      {
+        "source": "src/client/lilka/electron/desktop-runtime.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/client/lilka/electron/main.ts",
+        "origin": "http://127.0.0.1:3000",
+        "port": 3000
+      }
+    ],
+    "limitation": "Known defaults denied for fresh isolated data. This is not a general loopback endpoint allowlist; arbitrary local services are not declared isolated."
+  },
+  "launchAttempts": 1,
+  "appOutputTails": {
+    "stdout": "",
+    "stderr": "\nDevTools listening on ws://127.0.0.1:50504/devtools/browser/237faec6-1ea9-4d21-a61f-44aec4de11ab\n[50890:1022/015348.705058:ERROR:content/browser/gpu/gpu_process_host.cc:996] GPU process exited unexpectedly: exit_code=15\n[50890:1022/015348.712205:ERROR:content/browser/network_service_instance_impl.cc:608] Network service crashed or was terminated, restarting service.\n"
+  },
+  "processSampling": {
+    "total": 10,
+    "missingOrError": 0,
+    "dropped": 0,
+    "peakSummedRssBytes": 1558740992,
+    "peakSummedFootprintBytes": 1427397400
+  },
+  "backendOwnership": {
+    "host": "127.0.0.1",
+    "port": 50505,
+    "pid": 50896
+  },
+  "health": {
+    "product": "lilka",
+    "runtime": "desktop",
+    "version": "0.0.1",
+    "database": "ready",
+    "liveness": {
+      "activeGenerations": 0,
+      "eventLoopLagMs": 35
+    }
+  },
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 13,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "attachmentDisposals": {
+    "tracked": 0,
+    "closed": 0,
+    "connectorRejected": 0,
+    "failed": 0,
+    "pending": 0,
+    "overflow": false,
+    "records": [],
+    "status": "settled"
+  },
+  "elapsedMs": 11229.279999999999,
+  "processSummary": {
+    "status": "available",
+    "observedCpuSecondsLowerBound": 13.700342578999997,
+    "observedPeakSummedRssBytes": 1558740992,
+    "observedPeakSummedFootprintBytes": 1427397400,
+    "sampleCount": 10,
+    "missingOrErrorSamples": 0,
+    "caveat": "Polling can miss short-lived processes and between-sample peaks; summed RSS is not exclusive physical memory",
+    "lifetime": {
+      "total": 10,
+      "missingOrError": 0,
+      "dropped": 0,
+      "peakSummedRssBytes": 1558740992,
+      "peakSummedFootprintBytes": 1427397400
+    },
+    "retainedWindow": {
+      "capacity": 1200,
+      "count": 10,
+      "fromElapsedMs": 859.169292,
+      "cpuLowerBoundWindowOnly": true
+    }
+  }
+}

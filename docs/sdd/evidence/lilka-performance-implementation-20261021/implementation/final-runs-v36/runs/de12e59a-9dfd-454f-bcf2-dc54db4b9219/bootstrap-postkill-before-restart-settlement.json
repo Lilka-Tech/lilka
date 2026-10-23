@@ -1,0 +1,38 @@
+{
+  "stage": {
+    "skillName": "owned-de12e59a-3",
+    "markdownSha256": "e9d0c0d770fae76217236932e4b63058d31321b0637fe24e0603da9980b5a0d5",
+    "manifestSha256": "59991ab35e90866f9445e1fc70b9c7bd354a4a0abf930a239f72947e5886bc2c",
+    "binding": "exact-seeded-SKILL.md-and-manifest-bytes",
+    "unboundStageIdentityHashes": [],
+    "omittedStageObservations": 0,
+    "pid": 39998,
+    "startTime": "Thu Oct 22 01:42:33 2026",
+    "partialFiles": 373,
+    "expectedCompleteFiles": 512,
+    "stage": "skills/.lilka-skill-Jaslh1",
+    "signal": "SIGSTOP"
+  },
+  "stopped": {
+    "status": "exit-confirmed",
+    "ownedCount": 12,
+    "remaining": 0,
+    "stopAttempt": 2,
+    "signal": "SIGKILL"
+  },
+  "partialFiles": 373,
+  "canonical": {
+    "project_entity": {
+      "count": 2,
+      "sha256": "8b6205e756b54ed4539e930c01281cfa4830e9f357769ef12daa364cea8f1155"
+    },
+    "skill_entity": {
+      "count": 19,
+      "sha256": "f1b8082d5dff1049205eb4a5703875579752d6e114079a504d9906a64ad986c9"
+    },
+    "skill_file_entity": {
+      "count": 2078,
+      "sha256": "bad7571623c4e5bf238ac344e288753f0593cb26334f31dbe6b4ec2a362bbc18"
+    }
+  }
+}

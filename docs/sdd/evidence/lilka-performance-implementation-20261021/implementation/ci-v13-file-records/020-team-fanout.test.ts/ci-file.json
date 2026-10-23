@@ -1,0 +1,33 @@
+{
+  "group": "fixtures",
+  "file": "test/harness/desktop/scenarios/team-fanout.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 9,
+  "failed": 0,
+  "durationMs": 1090,
+  "sourceSha256": "9120e58d13d6ae45b2167bb1e4f8f25d29307aad56677f7acfa3bc1c703bd927",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "01d33278-8d8d-4d97-bbdd-19e6787c0bf5",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-ZPi9Yn/artifacts"
+}

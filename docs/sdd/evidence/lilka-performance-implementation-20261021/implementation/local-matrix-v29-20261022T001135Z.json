@@ -1,0 +1,26 @@
+{
+  "revision": "v29",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "acp-native-pressure",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v29-local-acp-native-pressure-20261022T001135Z.log",
+      "startedAtUtc": "2026-10-22T00:11:35.737309+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-22T00:12:15.869586+00:00",
+      "artifacts": "/private/tmp/lilka-quality-1C86RZ/artifacts",
+      "status": "failed",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 18,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": {
+        "name": "Error",
+        "message": "Expected exactly 1 user/assistant turns; got 1/0"
+      }
+    }
+  ]
+}

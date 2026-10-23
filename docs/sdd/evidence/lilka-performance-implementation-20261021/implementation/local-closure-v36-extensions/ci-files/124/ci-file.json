@@ -1,0 +1,34 @@
+{
+  "group": "filesystem-watchers",
+  "file": "test/unit/server/lilka/modules/filesystem-watcher/domain/use-cases/sync-watch-folder.use-case.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 2,
+  "failed": 0,
+  "durationMs": 507,
+  "sourceSha256": "112605c49093f2b32ed5872c52c176b3d22891532875e816bdd6f7b314581bd5",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "570c867c-52b2-4933-ac89-deaa78f5360b",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-9bAEhv/artifacts"
+}

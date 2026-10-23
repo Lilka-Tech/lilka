@@ -1,0 +1,17 @@
+{
+  "group": "harness-contracts",
+  "file": "test/harness/desktop/runner/repeated-resource-comparison.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 7,
+  "failed": 0,
+  "durationMs": 344,
+  "sourceSha256": "ac8b30da1b8e48d3f567a28e774f91640bab0e6655db63fd7b3a2f38d94547cb",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "These tests create their own H01 supervisor/policy or inspect host process ownership; nesting Seatbelt prevents proving the outer boundary.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-TLSYY0/artifacts"
+}

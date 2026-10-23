@@ -267,3 +267,9 @@ describe('persisted workspaces', () => {
     expect(persistedWorkspaceProjectId({ type: 'text-delta', projectId: 'project-a', text: 'workspace persisted' })).toBeNull();
   });
 });
+
+it('preserves the localized step-name fallback after extracting the shared progress reducer', () => {
+  const result = applyAgencyExecutionEventToTask({id:'task'}, {type:'step-start',taskId:'task',stepId:'step'});
+  expect(typeof (result.stepExecutions as any[])[0].stepName).toBe('string');
+  expect((result.stepExecutions as any[])[0].stepName.length).toBeGreaterThan(0);
+});

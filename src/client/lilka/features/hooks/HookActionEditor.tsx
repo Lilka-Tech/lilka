@@ -3,6 +3,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import type { HookEventName } from '@/server/shared/hooks';
 import { AGENT_PROMPT_VARIABLES, resolveAgentPromptTemplate } from '@/server/shared/hooks/agent-prompt-template';
 import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
+import { CONTEXT_COMPRESSION_CONTRACT_ID } from '@/server/shared/specialized-agents/context-compression.contract';
 import { eventAcceptsEffects, type HookEffectGuide, isInertOutcome, resolveHookEffectGuide } from './hook-effect-guide';
 import { actionsForEvent, HOOK_EVENTS, type HookActionChoice } from './hook-moments';
 
@@ -43,6 +44,14 @@ function actionCreationChoice(action: HookActionEditorItem): HookCreationChoice 
 }
 const choiceLabel = (choice: HookCreationChoice): string => uiText(CREATION_CHOICE_KEY[choice]);
 const actionKindLabel = (kind: HookActionKind): string => uiText(ACTION_KIND_KEY[kind]);
+
+/** Agent choice offered to Hook actions. `ioProfile` hints are read-only and optional. */
+export interface HookAgentOption {
+  id: string;
+  name: string;
+  engine: string;
+  ioProfile?: { outputContract?: { id: string; version: number } };
+}
 
 export interface HookActionEditorItem {
   id: string;
@@ -151,7 +160,7 @@ export function HookActionEditor({
   initial?: HookDraft;
   diagnostics?: Record<string, string>;
   onChange?: (draft: HookDraft) => void;
-  agents?: Array<{ id: string; name: string; engine: string }>;
+  agents?: HookAgentOption[];
   agencies?: Array<{ id: string; name: string }>;
   scripts?: Array<{
     id: string;
@@ -289,7 +298,7 @@ function ActionEditorRow({
   action: HookActionEditorItem;
   index: number;
   diagnostics: Record<string, string>;
-  agents: Array<{ id: string; name: string; engine: string }>;
+  agents: HookAgentOption[];
   agencies: Array<{ id: string; name: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
   tools: Array<{ id: string; name: string }>;
@@ -347,7 +356,7 @@ function ActionKindFields({
   event,
   onUpdate,
 }: ActionFieldsProps & {
-  agents: Array<{ id: string; name: string; engine: string }>;
+  agents: HookAgentOption[];
   agencies: Array<{ id: string; name: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
   tools: Array<{ id: string; name: string }>;
@@ -453,9 +462,12 @@ function AgentActionFields({
   event,
   onUpdate,
 }: ActionFieldsProps & {
-  agents: Array<{ id: string; name: string; engine: string }>;
+  agents: HookAgentOption[];
   event: HookEventName;
 }) {
+  const isCompressionEvent = event === 'context_limit_reached' || event === 'context_compression_before';
+  const engineSource = action.engineSource ?? 'agent';
+  const selectedAgent = agents.find((agent) => agent.id === action.reference);
   return (
     <>
       <label>
@@ -469,7 +481,7 @@ function AgentActionFields({
           ))}
         </select>
       </label>
-      {(event === 'context_limit_reached' || event === 'context_compression_before') && (
+      {isCompressionEvent ? (
         <label>
           {uiText('hooks.editor.compressionEngine')}
           <select
@@ -481,7 +493,13 @@ function AgentActionFields({
             <option value="conversation">{uiText('hooks.editor.compressionEngine.conversation')}</option>
           </select>
         </label>
-      )}
+      ) : null}
+      {isCompressionEvent ? (
+        <output className="lk-hook-editor__help" data-engine-source={engineSource} aria-label={`${action.id} engine source`}>
+          {uiText('hooks.editor.engineSource.hint', { source: uiText(`hooks.editor.compressionEngine.${engineSource}`) })}
+        </output>
+      ) : null}
+      {selectedAgent ? <AgentIoHints agent={selectedAgent} actionId={action.id} compression={isCompressionEvent} /> : null}
       <label>
         {uiText('hooks.editor.promptTemplate')}
         <textarea
@@ -497,6 +515,23 @@ function AgentActionFields({
       <MemoryScopeField action={action} onUpdate={onUpdate} />
       <output aria-label={`${action.id} prompt preview`}>{redactProtectedEditorValue(previewAgentPrompt(action.promptTemplate ?? action.input, event))}</output>
     </>
+  );
+}
+
+/** Read-only hints from the selected agent's optional I/O profile. */
+function AgentIoHints({ agent, actionId, compression }: { agent: HookAgentOption; actionId: string; compression: boolean }) {
+  const contract = agent.ioProfile?.outputContract;
+  if (!contract) return null;
+  const mismatch = compression && contract.id !== CONTEXT_COMPRESSION_CONTRACT_ID;
+  return (
+    <section className="lk-hook-editor__io-hints" aria-label={`${actionId} agent io profile`} data-output-contract={contract.id}>
+      <p className="lk-hook-editor__help">{uiText('hooks.editor.ioProfile.outputContract', { id: contract.id, version: contract.version })}</p>
+      {mismatch ? (
+        <p role="alert" className="lk-hook-editor__effect-warning" data-output-contract-mismatch="true">
+          {uiText('hooks.editor.ioProfile.compressionMismatch', { expected: CONTEXT_COMPRESSION_CONTRACT_ID })}
+        </p>
+      ) : null}
+    </section>
   );
 }
 

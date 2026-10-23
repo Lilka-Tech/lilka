@@ -11,7 +11,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
-import { AcpRegistryBindingsService } from '@/server/lilka/acps/domain/services/acp-registry-bindings.service';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
@@ -381,7 +380,6 @@ describe.serial('project snapshot comprehensive integration', () => {
     });
     builder.overrideProvider(ProjectRepository).useClass(LateFailingProjectRepositoryAdapter);
     moduleRef = await builder.compile();
-    await moduleRef.get(AcpRegistryBindingsService).onModuleInit();
     dataSource = moduleRef.get(DataSource);
     applySnapshot = moduleRef.get(ApplyProjectSnapshotUseCase);
     buildSnapshot = moduleRef.get(BuildProjectSnapshotUseCase);
@@ -1194,11 +1192,27 @@ describe.serial('project snapshot comprehensive integration', () => {
     const source = await dataSource
       .getRepository(ProjectEntity)
       .save({ name: `Global compressor source ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const ioProfile = {
+      version: 1,
+      inputSchema: {
+        type: 'object',
+        properties: { sourceText: { type: 'string', minLength: 1 } },
+        required: ['sourceText'],
+        additionalProperties: false,
+      },
+      outputContract: { id: 'context-compression', version: 1 },
+      response: {
+        source: { kind: 'assistant.content' as const },
+        decode: 'json' as const,
+        data: { op: 'path' as const, path: '/' },
+      },
+    };
     const compressor = await dataSource.getRepository(AgentEntity).save({
       name: `Portable Compressor ${randomUUID()}`,
       type: AgentType.SYSTEM,
       scopeProjectId: null,
       systemPrompt: 'Preserve verified evidence and pending requests.',
+      ioProfile,
       toolCallPermissions: [],
     });
     const definition = await dataSource
@@ -1229,6 +1243,7 @@ describe.serial('project snapshot comprehensive integration', () => {
     const snapshot = await buildSnapshot.execute(source.id);
     const serialized = snapshot.harness.agents.find((agent) => agent.name === compressor.name)!;
     expect(serialized.systemPrompt).toBe(compressor.systemPrompt);
+    expect(serialized.ioProfile).toEqual(ioProfile);
     expect(snapshot.harness.hooks?.[0].actions[0]).toMatchObject({
       reference: { type: 'agent', ref: serialized.ref },
       config: { engineSource: 'conversation', inputTemplate: 'Produce only the handoff summary.' },
@@ -1240,6 +1255,7 @@ describe.serial('project snapshot comprehensive integration', () => {
     const imported = await dataSource.getRepository(AgentEntity).findOneByOrFail({ scopeProjectId: target.id });
     expect(imported.id).not.toBe(compressor.id);
     expect(imported.systemPrompt).toBe(compressor.systemPrompt);
+    expect(imported.ioProfile).toEqual(ioProfile);
     const hook = await dataSource
       .getRepository(HookDefinitionEntity)
       .findOneByOrFail({ ownerType: 'project', ownerId: target.id, event: 'context_limit_reached' });
@@ -1247,6 +1263,213 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(action.config).toMatchObject({ agent: { id: imported.id }, engineSource: 'conversation' });
     await dataSource.getRepository(AgentEntity).update(compressor.id, { scopeProjectId: target.id });
     await expect(buildSnapshot.execute(source.id)).rejects.toThrow('outside the exported project scope');
+  });
+
+  it('round-trips specialized agents with ioProfile, shared logical requirements, and compression hook engineSource across new, reused, and second-user projects without leaking canary secrets', async () => {
+    const projectRepo = dataSource.getRepository(ProjectEntity);
+    const providerRepo = dataSource.getRepository(ProviderEntity);
+    const modelRepo = dataSource.getRepository(ModelEntity);
+    const agentRepo = dataSource.getRepository(AgentEntity);
+    const toolRepo = dataSource.getRepository(ToolEntity);
+    const permRepo = dataSource.getRepository(ToolCallPermissionEntity);
+    const hookRepo = dataSource.getRepository(HookDefinitionEntity);
+    const actionRepo = dataSource.getRepository(HookActionEntity);
+
+    const source = await projectRepo.save({ name: `Specialized source ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    let httpTool = await toolRepo.findOneBy({ name: 'http_request', kind: 'builtin' });
+    if (!httpTool) {
+      httpTool = await toolRepo.save(
+        toolRepo.create({
+          name: 'http_request',
+          description: 'Execute HTTP requests',
+          source: 'system',
+          kind: 'builtin',
+          parametersSchema: { type: 'object', properties: {} },
+        }),
+      );
+    }
+
+    const provider = await providerRepo.save(
+      providerRepo.create({
+        name: `specialized-openai-${randomUUID()}`,
+        baseUrl: 'https://user:canary-url-pass@api.example.invalid/v1?api_key=canary-query-key',
+        apiKey: 'sk-canaryprovidersecret1234567890',
+        credentials: [{ id: randomUUID(), name: 'Compressor Slot', apiKey: 'sk-canaryslotsecret1234567890' }],
+      }),
+    );
+    const sharedModel = await modelRepo.save(
+      modelRepo.create({
+        provider,
+        name: 'gpt-4o-mini-specialized',
+        supportsTools: true,
+        supportsStreaming: true,
+      }),
+    );
+
+    const toolBackedIoProfile = {
+      version: 1,
+      inputSchema: {
+        type: 'object',
+        properties: { sourceText: { type: 'string', minLength: 1 } },
+        required: ['sourceText'],
+        additionalProperties: false,
+      },
+      outputContract: { id: 'context-compression', version: 1 },
+      response: {
+        source: { kind: 'tool.result' as const, toolRef: httpTool.id, match: 'same-run' as const, ambiguity: 'reject' as const },
+        decode: 'json' as const,
+        data: { op: 'path' as const, path: '/summary' },
+      },
+      integrationRequirements: [
+        { kind: 'tool' as const, ref: httpTool.id, description: 'Bound HTTP compression endpoint' },
+        { kind: 'model' as const, ref: sharedModel.id, description: 'Shared orchestrator model' },
+      ],
+    };
+
+    const envelopeIoProfile = {
+      version: 1,
+      outputContract: { id: 'context-compression', version: 1 },
+      response: {
+        source: { kind: 'assistant.content' as const },
+        decode: 'json' as const,
+        data: { op: 'path' as const, path: '/' },
+      },
+      integrationRequirements: [{ kind: 'model' as const, ref: sharedModel.id, description: 'Shared orchestrator model' }],
+    };
+
+    const primaryCompressor = await agentRepo.save(
+      agentRepo.create({
+        name: `HTTP Compressor ${randomUUID()}`,
+        type: AgentType.INTERNAL,
+        scopeProjectId: source.id,
+        systemPrompt: 'Compress via bound HTTP tool.',
+        model: sharedModel,
+        executionSequence: [{ type: 'model', id: sharedModel.id, credentialId: provider.credentials![0].id as any }],
+        ioProfile: toolBackedIoProfile,
+      }),
+    );
+    await permRepo.save(permRepo.create({ agentId: primaryCompressor.id, kind: 'tool' as never, toolId: httpTool.id }));
+
+    const secondaryCompressor = await agentRepo.save(
+      agentRepo.create({
+        name: `Envelope Compressor ${randomUUID()}`,
+        type: AgentType.INTERNAL,
+        scopeProjectId: source.id,
+        systemPrompt: 'Compress via v1 JSON envelope.',
+        model: sharedModel,
+        executionSequence: [{ type: 'model', id: sharedModel.id, credentialId: provider.credentials![0].id as any }],
+        ioProfile: envelopeIoProfile,
+      }),
+    );
+
+    await projectRepo.update(source.id, { linkedAgentIds: [primaryCompressor.id, secondaryCompressor.id] });
+
+    const hookDef = await hookRepo.save({
+      ownerType: 'project',
+      ownerId: source.id,
+      event: 'context_limit_reached',
+      resolution: 'compose',
+      enabled: true,
+      order: 100,
+      revision: 1,
+    });
+    const hookActionId = randomUUID();
+    await actionRepo.save({
+      id: hookActionId,
+      hookDefinitionId: hookDef.id,
+      kind: 'agent',
+      enabled: true,
+      order: 0,
+      revision: 1,
+      config: {
+        id: hookActionId,
+        kind: 'agent',
+        enabled: true,
+        order: 0,
+        condition: null,
+        agent: { type: 'agent', id: primaryCompressor.id },
+        engineSource: 'conversation',
+        inputTemplate: 'Compress context safely.',
+        memoryScope: 'none',
+        timeoutMs: 120000,
+      },
+      failurePolicy: { kind: 'stop' },
+    });
+
+    const snapshot = await buildSnapshot.execute(source.id);
+    const wire = JSON.stringify(snapshot);
+    for (const canary of ['canary-url-pass', 'canary-query-key', 'sk-canaryprovidersecret1234567890', 'sk-canaryslotsecret1234567890']) {
+      expect(wire).not.toContain(canary);
+    }
+
+    const exportedPrimary = snapshot.harness.agents.find((a) => a.name === primaryCompressor.name)!;
+    const exportedSecondary = snapshot.harness.agents.find((a) => a.name === secondaryCompressor.name)!;
+    expect(exportedPrimary.ioProfile?.response?.source.toolRef).toBe('tool:builtin/http_request');
+    expect(exportedPrimary.ioProfile?.integrationRequirements).toEqual([
+      { kind: 'tool', ref: 'tool:builtin/http_request', description: 'Bound HTTP compression endpoint' },
+      { kind: 'model', ref: exportedPrimary.modelRef!, description: 'Shared orchestrator model' },
+    ]);
+    expect(exportedSecondary.ioProfile?.integrationRequirements).toEqual([
+      { kind: 'model', ref: exportedPrimary.modelRef!, description: 'Shared orchestrator model' },
+    ]);
+
+    // 1. Apply to a brand new project
+    const newProject = await projectRepo.save({ name: `Specialized new target ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    await applySnapshot.execute(newProject.id, snapshot);
+
+    const importedAgentsNew = await agentRepo.find({ where: { scopeProjectId: newProject.id }, relations: ['model', 'model.provider'] });
+    expect(importedAgentsNew).toHaveLength(2);
+    const importedPrimary = importedAgentsNew.find((a) => a.name === primaryCompressor.name)!;
+    const importedSecondary = importedAgentsNew.find((a) => a.name === secondaryCompressor.name)!;
+    expect(importedPrimary.id).not.toBe(primaryCompressor.id);
+    expect(importedPrimary.model?.id).toBe(importedSecondary.model?.id);
+    expect(importedPrimary.ioProfile?.outputContract).toEqual({ id: 'context-compression', version: 1 });
+    expect(importedSecondary.ioProfile?.outputContract).toEqual({ id: 'context-compression', version: 1 });
+
+    const importedHook = await hookRepo.findOneByOrFail({ ownerType: 'project', ownerId: newProject.id, event: 'context_limit_reached' });
+    const importedAction = await actionRepo.findOneByOrFail({ hookDefinitionId: importedHook.id });
+    expect(importedAction.config).toMatchObject({
+      agent: { id: importedPrimary.id },
+      engineSource: 'conversation',
+      inputTemplate: 'Compress context safely.',
+    });
+
+    // 2. Re-apply to the reused project with updated engineSource and ioProfile (idempotent in-place update)
+    const updatedSnapshot = structuredClone(snapshot);
+    updatedSnapshot.harness.hooks![0].actions[0].config.engineSource = 'agent';
+    await applySnapshot.execute(newProject.id, updatedSnapshot);
+    expect(await agentRepo.countBy({ scopeProjectId: newProject.id })).toBe(2);
+    expect(await hookRepo.countBy({ ownerType: 'project', ownerId: newProject.id })).toBe(1);
+    const updatedAction = await actionRepo.findOneByOrFail({ hookDefinitionId: importedHook.id });
+    expect(updatedAction.config).toMatchObject({
+      agent: { id: importedPrimary.id },
+      engineSource: 'agent',
+    });
+
+    // 3. Apply to another user's clean project and verify bindings require local credential association
+    const otherUserProject = await projectRepo.save({ name: `Specialized other user ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    await applySnapshot.execute(otherUserProject.id, snapshot);
+    const otherUserAgents = await agentRepo.find({ where: { scopeProjectId: otherUserProject.id }, relations: ['model', 'model.provider'] });
+    expect(otherUserAgents).toHaveLength(2);
+    const otherUserProvider = otherUserAgents[0].model!.provider;
+    expect(otherUserProvider.configurationRequired).toBe(true);
+    expect(otherUserProvider.apiKey ?? '').toBe('');
+    expect(otherUserProvider.credentials?.every((c) => c.apiKey === '')).toBe(true);
+
+    // 4. Incompatible snapshot fails without partial activation
+    const incompatibleTarget = await projectRepo.save({ name: `Incompatible target ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const brokenSnapshot = structuredClone(snapshot);
+    brokenSnapshot.harness.agents[0].ioProfile = {
+      ...brokenSnapshot.harness.agents[0].ioProfile!,
+      response: {
+        source: { kind: 'tool.result', toolRef: 'tool:builtin/missing_tool', match: 'same-run', ambiguity: 'reject' },
+        decode: 'json',
+        data: { op: 'path', path: '/summary' },
+      },
+    };
+    await expect(applySnapshot.execute(incompatibleTarget.id, brokenSnapshot)).rejects.toThrow('ioProfile tool ref is missing');
+    expect(await agentRepo.countBy({ scopeProjectId: incompatibleTarget.id })).toBe(0);
+    expect(await hookRepo.countBy({ ownerType: 'project', ownerId: incompatibleTarget.id })).toBe(0);
   });
 
   it('imports real Project Hooks into a second installation project', async () => {
@@ -1444,7 +1667,6 @@ describe.serial('project snapshot comprehensive integration', () => {
     for (const secret of ['source-primary-private', 'source-y-private', 'source-z-private', 'source-acp-private', 'source-private-command', 'unrelated-local-private']) expect(wire).not.toContain(secret);
     const acpRef = exported.harness.acpProviders!.find((acp) => acp.name === sourceAcp.name)!.ref;
     const applyOptions = { acpBindings: { [acpRef]: destinationAcp.id } };
-    await moduleRef.get(AcpRegistryBindingsService).set('cursor', sourceAcp.id);
     await applySnapshot.execute(destination.id, exported, applyOptions);
     const importedAgents = await agentRepo.find({ where: { scopeProjectId: destination.id }, relations: ['model', 'model.provider'] });
     const importedRoute = importedAgents.find((agent) => agent.name === routeAgent.name)!.model!;
@@ -1458,8 +1680,7 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(importedProvider.apiKey ?? '').toBe('');
     const hydrated = await moduleRef.get(AgentRepository).findAgentById(importedAgents.find((agent) => agent.name === routeAgent.name)!.id);
     expect(hydrated.resolvedExecutionSequence).toHaveLength(3);
-    const executable = await moduleRef.get(AcpRegistryBindingsService).resolveAgent(hydrated);
-    expect(executable.resolvedExecutionSequence![2].id).toBe(destinationAcp.id);
+    expect(hydrated.resolvedExecutionSequence![2].id).toBe(destinationAcp.id);
     const blankStage = hydrated.resolvedExecutionSequence![0].entity;
     expect(blankStage.provider.configurationRequired).toBe(true);
     const transport = new AiPort({ info() {} } as any, { create: () => { throw new Error('network transport must not be created'); } } as any);
@@ -1480,7 +1701,6 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(JSON.stringify(reexported)).not.toContain('destination-configured-private');
     expect(reexported.harness.providers.find((item) => item.name === 'openai')!.credentials).toEqual(exported.harness.providers.find((item) => item.name === 'openai')!.credentials);
     expect((await providerRepo.findOneByOrFail({ id: unrelated.id })).apiKey).toBe('unrelated-local-private');
-    await moduleRef.get(AcpRegistryBindingsService).set('cursor', null);
   }, 30000);
 
 });

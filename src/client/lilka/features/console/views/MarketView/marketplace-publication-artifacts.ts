@@ -1,4 +1,26 @@
 import { t as uiText } from '@/client/lilka/i18n';
+import { redactProjectSnapshotText, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
+import { AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
+
+const CREDENTIAL_URL_USERINFO_PATTERN = /\b([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+:[^/@\s]+@/gi;
+
+function sanitizePublicationText(value: string): string {
+  return redactProjectSnapshotText(value).replace(CREDENTIAL_URL_USERINFO_PATTERN, '$1<redacted>@');
+}
+
+function sanitizePublicationValue(value: unknown): unknown {
+  const redacted = redactProjectSnapshotValue(value);
+  return stripCredentialUrlUserinfo(redacted);
+}
+
+function stripCredentialUrlUserinfo(value: unknown): unknown {
+  if (typeof value === 'string') return value.replace(CREDENTIAL_URL_USERINFO_PATTERN, '$1<redacted>@');
+  if (Array.isArray(value)) return value.map(stripCredentialUrlUserinfo);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, stripCredentialUrlUserinfo(v)]));
+  }
+  return value;
+}
 
 type SkillFile = { path: string; content: string };
 type ScriptListing = { name: string; description?: string; args?: Record<string, string> };
@@ -60,16 +82,29 @@ export function buildAgentPublication(agent: Record<string, unknown>, tools: Arr
     if (!tool || typeof tool.name !== 'string') throw new Error(uiText('marketplace.publication.missingTool'));
     return tool.name;
   });
+  const ioProfileRaw = agent.ioProfile;
+  const ioProfile = ioProfileRaw !== undefined && ioProfileRaw !== null ? AgentIoProfileSchema.parse(sanitizePublicationValue(ioProfileRaw)) : undefined;
+  const executionSequence = Array.isArray(agent.executionSequence) ? agent.executionSequence : [];
+  const sequenceKinds = executionSequence
+    .map((entry) => (entry && typeof entry === 'object' && 'kind' in entry ? String((entry as { kind: unknown }).kind) : null))
+    .filter((kind): kind is string => Boolean(kind));
   return {
     name: String(agent.name ?? ''),
-    description: String(agent.description ?? ''),
-    systemPrompt: agent.systemPrompt ?? null,
+    description: sanitizePublicationText(String(agent.description ?? '')),
+    systemPrompt: typeof agent.systemPrompt === 'string' ? sanitizePublicationText(agent.systemPrompt) : (agent.systemPrompt ?? null),
     temperature: agent.temperature ?? null,
     topP: agent.topP ?? null,
     presencePenalty: agent.presencePenalty ?? null,
     frequencyPenalty: agent.frequencyPenalty ?? null,
     toolRefs,
-    modelPolicy: { requirements: { supportsTools: toolRefs.length > 0 } },
+    ...(ioProfile ? { ioProfile } : {}),
+    modelPolicy: {
+      requirements: {
+        supportsTools: toolRefs.length > 0,
+        ...(sequenceKinds.length ? { executionKinds: sequenceKinds } : {}),
+        ...(ioProfile?.outputContract ? { outputContract: ioProfile.outputContract } : {}),
+      },
+    },
   };
 }
 

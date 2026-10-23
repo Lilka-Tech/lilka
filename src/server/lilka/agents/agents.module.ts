@@ -23,6 +23,7 @@ import { DeleteAgentUseCase } from './domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from './domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from './domain/use-cases/query-agents.use-case';
 import { QueryAgentsByIdsUseCase } from './domain/use-cases/query-agents-by-ids.use-case';
+import { EvaluateSpecializedAgentPreflightUseCase } from './domain/use-cases/evaluate-specialized-agent-preflight.use-case';
 import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentLilkaFreeDefaultService } from './domain/services/agent-lilka-free-default.service';
@@ -37,6 +38,7 @@ import { AgentLayaFilesystemToolsSeed } from './outbound/seed/agent-laya-filesys
 import { AgentTopologyRemovalMigrationSeed } from './outbound/seed/agent-topology-removal-migration.seed';
 import { RemoveSystemOneEngineMigrationSeed } from './outbound/seed/remove-system-one-engine-migration.seed';
 import { AgentSeed } from './outbound/seed/agents.seed';
+import { AgentIoProfileMigrationSeed } from './outbound/seed/agent-io-profile-migration.seed';
 import { ContextCompressorAgentSeed } from './outbound/seed/context-compressor-agent.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
 import { DecisionEngineRemovalMigrationSeed } from './outbound/seed/decision-engine-removal-migration.seed';
@@ -72,6 +74,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     UpdateAgentUseCase,
     DeleteAgentUseCase,
     CopyAgentToProjectUseCase,
+    EvaluateSpecializedAgentPreflightUseCase,
     ProjectLilkagentSeedService,
     LilkagentProjectsMigrationSeed,
     {
@@ -86,6 +89,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     DecisionEngineRemovalMigrationSeed,
     AdvisorToolsMigrationSeed,
     InjectionTogglesMigrationSeed,
+    AgentIoProfileMigrationSeed,
     GenerativeUiMigrationSeed,
     AgentCapabilityModeMigrationSeed,
     EntityEmojiRemovalSeed,

@@ -1,0 +1,24 @@
+{
+  "atUtc": "2026-10-22T01:08:57.855154+00:00",
+  "files": [
+    {
+      "relative": ".DS_Store",
+      "size": 6148,
+      "sha256": "cf57ccddfb8c737e16b3af25434be2a1e8933eecee3fda86cd67983d3bd985da",
+      "mtimeNs": 1792626716265171376,
+      "action": "quarantined-untracked-extra-not-in-pinned-source-manifest"
+    },
+    {
+      "relative": "src/.DS_Store",
+      "size": 6148,
+      "sha256": "1c6e154e52cab85e9a9639b79d25bec24cb073e6444f5f6a4d5a4013669cf853",
+      "mtimeNs": 1792626712473737624,
+      "action": "quarantined-untracked-extra-not-in-pinned-source-manifest"
+    }
+  ],
+  "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+  "firstRejectedArtifact": "/private/tmp/lilka-quality-RMJOQP/artifacts",
+  "missingPinnedFiles": 0,
+  "verifierChanged": false,
+  "interpretation": "Two Finder .DS_Store files, absent from pinned source manifest, were preserved outside immutable source. Original source/receipt/bundle pins remain required. Subsequent preflight passed; independent scenario failure is retained separately."
+}

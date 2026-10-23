@@ -1,0 +1,16 @@
+{
+  "status": "passed-focused-no-global-attestation",
+  "tests": 13,
+  "failed": 0,
+  "files": [
+    "test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts",
+    "test/harness/desktop/scenarios/backend/canonical-transcript-migration.test.ts",
+    "test/harness/desktop/scenarios/backend/history-sql.test.ts"
+  ],
+  "evidenceRoots": [
+    "/private/tmp/lilka-quality-TsSA2r/artifacts",
+    "/private/tmp/lilka-quality-hNWnSv/artifacts",
+    "/private/tmp/lilka-quality-wgQhKI/artifacts"
+  ],
+  "scope": "Actual file-SQLite with ORM and export spool; 2000native results/6001parts export, context ownership, atomic conversation/task canonical anchors/terminal state, rollback/retry, redaction, private columns and additive restart migration. Not actual packaged generation/soak acceptance."
+}

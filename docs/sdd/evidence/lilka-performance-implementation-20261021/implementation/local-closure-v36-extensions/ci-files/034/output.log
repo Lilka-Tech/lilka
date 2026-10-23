@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/crash-effect/crash-effect.test.ts:
+(pass) SC21 real private subprocess counter/control before-effect [62.42ms]
+(pass) SC21 real private subprocess counter/control after-effect [56.94ms]
+(pass) SC21 real private subprocess counter/control complete [61.00ms]
+(pass) SC21 literal private fixture SIGKILL leaves exact effect count before-effect [34.94ms]
+(pass) SC21 literal private fixture SIGKILL leaves exact effect count after-effect [34.29ms]
+
+ 5 pass
+ 0 fail
+ 30 expect() calls
+Ran 5 tests across 1 file. [271.00ms]

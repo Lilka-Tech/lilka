@@ -2,15 +2,29 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { selectChatAgent } from '../../chat/chat-agent-select';
 import { expect, test } from '../agency-fixture';
 import { textResponse } from '../helpers/fixture-builders';
 
 test.use({ actionTimeout: 15_000 });
 
+function agencyServerUrl() {
+  return readFileSync(resolve('test/e2e/lilka/agency/.server-url'), 'utf8').trim();
+}
+
 async function query<T>(procedure: string, input?: unknown): Promise<T> {
-  const server = readFileSync(resolve('test/e2e/lilka/agency/.server-url'), 'utf8').trim();
-  const response = await fetch(`${server}/trpc/${procedure}${input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`}`);
+  const response = await fetch(`${agencyServerUrl()}/trpc/${procedure}${input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`}`);
   expect(response.ok).toBe(true);
+  return (await response.json()).result.data;
+}
+
+async function mutate<T>(procedure: string, input: unknown): Promise<T> {
+  const response = await fetch(`${agencyServerUrl()}/trpc/${procedure}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  expect(response.ok, await response.clone().text()).toBe(true);
   return (await response.json()).result.data;
 }
 
@@ -53,13 +67,22 @@ test('chat reload retains history and manual compression executes the visible co
     await page.reload();
     await expect(prompt).toHaveValue('Preserve the QA request and verified answers. Return only a compact handoff summary.');
 
-    await page.goto(`/projects/${projectId}/work?agent=${agentId}`);
-    await page.getByRole('combobox', { name: /^Agent:/ }).selectOption(agentId);
+    const conversation = await mutate<{ id: string }>('conversationRouter.createConversation', {
+      title: 'Context UI compression thread',
+      kind: 'agent',
+      surface: 'chat',
+      targetId: agentId,
+      targetName: 'Context QA',
+      projectId,
+    });
+    await page.goto(`/projects/${projectId}/work?agent=${agentId}&conversation=${conversation.id}`);
+    await page.getByRole('textbox', { name: 'Message', exact: true }).waitFor({ state: 'visible', timeout: 30_000 });
+    await selectChatAgent(page, agentId);
     for (let index = 1; index <= 3; index++) {
       await agencyApi.registerFixture('Context QA', textResponse(`Verified answer ${index}`));
       await page.getByRole('textbox', { name: 'Message', exact: true }).fill(`QA context request ${index}`);
       await page.getByRole('button', { name: 'Send', exact: true }).click();
-      await expect(page.getByRole('article', { name: 'Assistant response' }).last()).toContainText(`Verified answer ${index}`);
+      await expect(page.getByRole('article', { name: 'Assistant response' }).last()).toContainText(`Verified answer ${index}`, { timeout: 60_000 });
       await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeEnabled();
     }
     const conversationUrl = page.url();

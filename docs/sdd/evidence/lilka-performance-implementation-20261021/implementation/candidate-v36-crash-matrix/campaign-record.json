@@ -1,0 +1,23 @@
+{
+  "name": "crash-matrix",
+  "modes": [
+    "--crash-matrix"
+  ],
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-crash-matrix-20261022T044243Z.log",
+  "startedAtUtc": "2026-10-22T04:48:00.618218+00:00",
+  "exitCode": 1,
+  "finishedAtUtc": "2026-10-22T04:48:13.034306+00:00",
+  "artifacts": "/private/tmp/lilka-quality-mopjjI/artifacts",
+  "status": "failed",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 17,
+    "remaining": 0,
+    "stopAttempt": 2,
+    "signal": "SIGTERM"
+  },
+  "error": {
+    "name": "Error",
+    "message": "SC21_UNANCHORED_JOURNAL_TAIL"
+  }
+}

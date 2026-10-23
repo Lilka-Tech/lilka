@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "scenarioId": "SC21",
+  "cases": [
+    {"point": 1, "lane": "http", "boundary": "accepted-before-content"},
+    {"point": 2, "lane": "http", "boundary": "prefix-journal-committed"},
+    {"point": 3, "lane": "acp-owned-script", "boundary": "tool-intent-before-effect", "effectCount": 0},
+    {"point": 4, "lane": "acp-owned-script", "boundary": "effect-before-tool-ack", "effectCount": 1},
+    {"point": 5, "lane": "acp-owned-script", "boundary": "tool-result-before-interruption", "effectCount": 1},
+    {"point": 6, "lane": "http", "boundary": "final-completed-before-ui-observation"}
+  ],
+  "literalOwnedSigkill": true,
+  "realProviderOrAcp": false,
+  "httpUnusedProvidersForAcpCases": false,
+  "nativePtyNestedSandboxAcceptance": "pending-external-compatible-runner",
+  "productOrOsSandboxRelaxation": false
+}

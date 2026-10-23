@@ -1,0 +1,59 @@
+{
+  "runId": "8562a9eb-7607-4da2-810a-97a30e627dec",
+  "ledger": [
+    {
+      "pid": 68286,
+      "ppid": 65104,
+      "pgid": 68286,
+      "startTime": "Thu Oct 22 10:03:22 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 68288,
+      "ppid": 65104,
+      "pgid": 68288,
+      "startTime": "Thu Oct 22 10:03:22 2026",
+      "rssKiB": 32,
+      "role": "ci-isolated-file"
+    },
+    {
+      "pid": 68303,
+      "ppid": 68288,
+      "pgid": 68303,
+      "startTime": "Thu Oct 22 10:03:22 2026",
+      "rssKiB": 24496,
+      "role": "descendant"
+    },
+    {
+      "pid": 68304,
+      "ppid": 68288,
+      "pgid": 68288,
+      "startTime": "Thu Oct 22 10:03:22 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 68314,
+      "ppid": 68288,
+      "pgid": 68314,
+      "startTime": "Thu Oct 22 10:03:23 2026",
+      "rssKiB": 6560,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-22T13:03:26.386Z",
+      "startedAtMonotonicMs": 99151.981333,
+      "pendingLaunches": 0,
+      "elapsedMs": 274.72354199999245,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

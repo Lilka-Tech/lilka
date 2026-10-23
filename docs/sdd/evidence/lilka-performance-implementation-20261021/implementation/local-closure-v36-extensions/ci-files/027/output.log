@@ -1,0 +1,15 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/soak.test.ts:
+(pass) checkpoint callback receives the minute identity needed by the real team fixture [0.36ms]
+(pass) SC32 plan enforces real 10/30/60 minute durations, named checkpoints and unique strict turns [0.32ms]
+(pass) SC32 strict fixture prefix rejects skipped, repeated, out-of-order and error requests [0.18ms]
+(pass) SC32 generated turns use real strict loopback HTTP transport without running the timed UI soak [8.98ms]
+(pass) SC32 abort cleanup and finally await one real close completion, including abort-before-attach [0.24ms]
+(pass) SC32 idle guard rejects unexpected request immediately and completion refuses aborted/short/missing checkpoints [0.12ms]
+(pass) SC32 supplemental ACP/team navigation is restored to exact main scope before editor or next cycle [0.18ms]
+
+ 7 pass
+ 0 fail
+ 60 expect() calls
+Ran 7 tests across 1 file. [38.00ms]

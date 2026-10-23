@@ -1,5 +1,6 @@
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
+import { ConversationMessageSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -147,6 +148,7 @@ export const ConversationGenerationRunSchema = z.object({
     })
     .optional(),
   activity: z.array(z.object({ kind: z.enum(['observation', 'effect']), ref: z.string() })).default([]),
+  closedTraceDeferred: z.boolean().optional(),
   closedTrace: z
     .array(
       z.object({
@@ -201,6 +203,7 @@ export const UpdateMessageInputSchema = MessageSchemas.update;
 export const SubscriptionConversationStreamInput = ConversationStreamInputSchema;
 export const SubscriptionConversationGenerationInput = ConversationGenerationSubscriptionSchema;
 export const SubscriptionTaskMessageStreamInput = z.object({
+  fromPartIndex: z.number().int().nonnegative().optional(),
   taskId: UuidSchema,
   executionId: UuidSchema.nullish(),
   fromSequence: z.number().int().nonnegative().optional(),
@@ -281,3 +284,90 @@ export type RespondAcpUserPromptInput = z.infer<typeof RespondAcpUserPromptInput
 export type RespondAcpUserPromptResponse = z.infer<typeof RespondAcpUserPromptResponseSchema>;
 export type SubmitA2uiActionInput = z.infer<typeof SubmitA2uiActionInputSchema>;
 export type SubmitA2uiActionResponse = z.infer<typeof SubmitA2uiActionResponseSchema>;
+
+export const ConversationHistoryCursorSchema = z.object({ createdAt: z.string().datetime(), id: UuidSchema });
+export const QueryConversationMessagesPageInputSchema = z.object({
+  conversationId: UuidSchema,
+  before: ConversationHistoryCursorSchema.optional(),
+  search: z.string().max(200).optional(),
+  limit: z.number().int().min(1).max(200).optional(),
+});
+export const QueryConversationMessageDetailInputSchema = z.object({ conversationId: UuidSchema, messageId: UuidSchema });
+const MessageJournalCursorInputSchema = z.object({ messageId: UuidSchema, afterSequence: z.number().int().nonnegative().optional(), afterPartIndex: z.number().int().nonnegative().optional() });
+export const QueryConversationMessageJournalPageSchema = MessageJournalCursorInputSchema.extend({ conversationId: UuidSchema });
+export const QueryTaskMessageJournalPageSchema = MessageJournalCursorInputSchema.extend({ taskId: UuidSchema });
+export const MessageJournalReferencePageSchema = z.object({
+  messageId: UuidSchema, ownerId: UuidSchema,
+  representation: z.enum(['canonical-raw','journal-redacted']),
+  source: z.discriminatedUnion('ownerKind', [
+    z.object({ type: z.literal('journal-transcript-reference'), version: z.literal(1), executionId: UuidSchema, throughSequence: z.number().int().nonnegative(), ownerKind: z.literal('conversation') }),
+    z.object({ type: z.literal('journal-transcript-reference'), version: z.literal(1), executionId: UuidSchema, throughSequence: z.number().int().nonnegative(), ownerKind: z.literal('inline-child') }),
+    z.object({ type: z.literal('journal-transcript-reference'), version: z.literal(1), executionId: UuidSchema, throughSequence: z.number().int().nonnegative(), ownerKind: z.literal('task'), taskInputMessageId: UuidSchema }),
+  ]),
+  parts: z.array(z.object({ sequence: z.number().int().nonnegative(), partIndex: z.number().int().nonnegative(), payload: z.record(z.string(), z.unknown()) })),
+  nextCursor: z.object({ afterSequence: z.number().int().nonnegative(), afterPartIndex: z.number().int().nonnegative() }).nullable(), done: z.boolean(),
+});
+// Detail is durable content, never a silently truncated UI projection.
+export const ConversationMessageDetailSchema = ConversationMessageSchema.extend({
+  input: z.string().nullable().optional(),
+  output: z.string().nullable().optional(),
+});
+export const PresentedConversationMessageSchema = ConversationMessageDetailSchema.extend({
+  presentation: z.object({ detailAvailable: z.literal(true), originalBytes: z.number().nonnegative(), reason: z.literal('page-budget') }).optional(),
+});
+export const ConversationMessagesPageSchema = z.object({
+  messages: PresentedConversationMessageSchema.array(),
+  nextCursor: ConversationHistoryCursorSchema.nullable(),
+});
+
+export const QueryConversationMessageContentRangeInputSchema = QueryConversationMessageDetailInputSchema.extend({
+  field: z.enum(['content', 'input', 'output', 'streamParts', 'providerMetadata']),
+  offset: z.number().int().nonnegative().optional(),
+  limitBytes: z.number().int().min(4).max(16384).optional(),
+});
+export const ConversationMessageContentRangeSchema = z.object({
+  field: z.enum(['content', 'input', 'output', 'streamParts', 'providerMetadata']),
+  offset: z.number().int().nonnegative(),
+  nextOffset: z.number().int().nonnegative().nullable(),
+  totalCharacters: z.number().int().nonnegative(),
+  text: z.string(),
+  offsetUnit: z.literal('unicode-code-points'),
+});
+
+export const QueryTaskMessagesPageInputSchema = QueryConversationMessagesPageInputSchema.omit({ conversationId: true }).extend({ taskId: UuidSchema });
+export const QueryTaskMessageDetailInputSchema = QueryConversationMessageDetailInputSchema.omit({ conversationId: true }).extend({ taskId: UuidSchema });
+export const QueryTaskMessageContentRangeInputSchema = QueryConversationMessageContentRangeInputSchema.omit({ conversationId: true }).extend({
+  taskId: UuidSchema,
+});
+
+export const QueryConversationGenerationReplayPageInputSchema = z.object({
+  conversationId: z.string().uuid(),
+  runId: z.string().uuid(),
+  executionId: z.string().uuid().optional(),
+  afterSequence: z.number().int().min(0).optional(),
+  afterPartIndex: z.number().int().min(0).optional(),
+});
+export const ConversationGenerationReplayPageSchema =
+  z.custom<Awaited<ReturnType<import('../../domain/services/conversation-generation-run.service').ConversationGenerationRunService['readReplayPage']>>>();
+
+export const GenerationResourceDiagnosticsSchema =
+  z.custom<Awaited<ReturnType<import('../../domain/services/conversation-generation-run.service').ConversationGenerationRunService['resourceDiagnostics']>>>();
+
+export const QueryConversationClosedExecutionDetailsSchema = z.object({
+  conversationId: z.string().uuid(),
+  runId: z.string().uuid(),
+  offset: z.number().int().min(0).optional(),
+  sourceVersion: z.string().max(256).optional(),
+});
+export const ConversationClosedExecutionDetailsSchema = z.object({
+  conversationId: z.string().uuid(),
+  runId: z.string().uuid(),
+  text: z.string(),
+  offset: z.number().int().min(0),
+  nextOffset: z.number().int().min(0).nullable(),
+  totalCharacters: z.number().int().min(0),
+  totalBytes: z.number().int().min(0),
+  sourceVersion: z.string(),
+  status: z.string(),
+  encoding: z.literal('utf8'),
+});

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
+import { StreamResourceBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
 
 describe('JournalPartBuffer', () => {
   it('queues tool progress without waiting for volume or final stream flush', async () => {
@@ -20,36 +21,73 @@ describe('JournalPartBuffer', () => {
     await buffer.flush();
     expect(batches).toHaveLength(1);
   });
-  it('never blocks the caller on write backpressure so the live stream is not stalled', async () => {
-    // A stuck/slow persistence write must not delay append(): the same async
-    // generator that appends here also yields the chunk to the UI, so blocking
-    // here makes tokens arrive in bursts ("text jumping").
-    let releaseWrite!: () => void;
-    const writeGate = new Promise<void>((resolve) => {
-      releaseWrite = resolve;
+  it('SC19/SC22 awaits blocked storage with 2000 tool results and charges pending/inflight/input together', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
     });
+    const budget = new StreamResourceBudget(64 * 1024);
+    const writes: any[] = [];
+    const buffer = new JournalPartBuffer(
+      {
+        appendPartBatch: async (batch: any) => {
+          await gate;
+          writes.push(batch);
+        },
+      } as any,
+      'execution',
+      'call',
+      16,
+      4096,
+      { budget },
+    );
+    let produced = 0;
+    const producer = (async () => {
+      for (let index = 0; index < 2000; index++) {
+        await buffer.append({ type: 'tool-result', toolCallId: `t${index}`, toolName: 'fixture', output: 'value' });
+        produced++;
+      }
+      await buffer.flush();
+    })();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(produced).toBeLessThan(30);
+    expect(buffer.snapshot().inFlightBatches).toBe(1);
+    expect(budget.snapshot().usedBytes).toBeLessThanOrEqual(64 * 1024);
+    release();
+    await producer;
+    expect(writes.flatMap((batch) => batch.parts)).toHaveLength(2000);
+    expect(budget.snapshot().usedBytes).toBe(0);
+  });
+
+  it('cancel unblocks capacity waits and storage failure cannot become durable success', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const abort = new AbortController();
     const buffer = new JournalPartBuffer(
       {
         appendPartBatch: async () => {
-          await writeGate; // never resolves until we release it
-          return null;
+          await gate;
+          throw new Error('SQLITE_FULL');
         },
-      } as never,
+      } as any,
       'execution',
       'call',
+      1,
+      4096,
+      { signal: abort.signal },
     );
-
-    // Append far more than the old queuedBatches>=4 backpressure cap. Each is a
-    // tool boundary, which forces an enqueueFlush per append.
-    const start = Date.now();
-    for (let index = 0; index < 50; index += 1) {
-      buffer.append({ type: 'tool-call', toolCallId: `tool-${index}`, toolName: 'noop', input: {} } as never);
-    }
-    // If append blocked on capacity this loop would hang; assert it returned promptly.
-    expect(Date.now() - start).toBeLessThan(1000);
-
-    releaseWrite();
-    await buffer.flush();
+    await buffer.append({ type: 'tool-result', toolCallId: 'first', toolName: 'fixture', output: 'x' });
+    await buffer.append({ type: 'tool-result', toolCallId: 'second', toolName: 'fixture', output: 'y' });
+    const blocked = buffer.append({ type: 'tool-result', toolCallId: 'third', toolName: 'fixture', output: 'z' });
+    abort.abort(new Error('fixture cancelled'));
+    await expect(blocked).rejects.toThrow('fixture cancelled');
+    expect(buffer.snapshot().durability).toBe('cancelled');
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(buffer.flush()).rejects.toThrow('SQLITE_FULL');
+    expect(buffer.snapshot().durability).toBe('failed');
   });
 
   it('coalesces token-sized chunks into bounded contiguous batches', async () => {
@@ -84,7 +122,11 @@ describe('JournalPartBuffer', () => {
 
     expect(writes).toHaveLength(1);
     expect(writes[0].parts).toHaveLength(1);
-    expect(writes[0].parts[0].payload).toEqual({ type: 'reasoning-delta', text: 'Need to inspect the MCP servers.' });
+    expect(writes[0].parts[0].payload).toMatchObject({
+      type: 'reasoning-delta',
+      text: 'Need to inspect the MCP servers.',
+      journalSource: { streamKey: 'call-1', sourceStart: 0, sourceEnd: 2 },
+    });
   });
 
   it('flushes by serialized byte quota before the part-count quota', async () => {
@@ -95,9 +137,9 @@ describe('JournalPartBuffer', () => {
         return null;
       },
     };
-    const buffer = new JournalPartBuffer(journal as never, 'execution-1', 'call-1', 100, 100);
-    await buffer.append({ type: 'text-delta', textDelta: 'a'.repeat(80) });
-    await buffer.append({ type: 'text-delta', textDelta: 'b'.repeat(80) });
+    const buffer = new JournalPartBuffer(journal as never, 'execution-1', 'call-1', 100, 1024);
+    await buffer.append({ type: 'text-delta', textDelta: 'a'.repeat(600) });
+    await buffer.append({ type: 'text-delta', textDelta: 'b'.repeat(600) });
     await buffer.flush();
 
     expect(writes).toHaveLength(2);
@@ -113,13 +155,27 @@ describe('JournalPartBuffer', () => {
       },
     };
     const buffer = new JournalPartBuffer(journal as never, 'execution-1', 'call-1');
-    await buffer.append({ type: 'tool-result', toolCallId: 'tool-1', toolName: 'large', output: '€'.repeat(120_000) });
-    await buffer.flush();
-
+    await expect(buffer.append({ type: 'tool-result', toolCallId: 'tool-1', toolName: 'large', output: '€'.repeat(120_000) })).rejects.toThrow(
+      'no silent truncation',
+    );
+    expect(writes).toHaveLength(0);
+    expect(buffer.snapshot().durability).toBe('failed');
+  });
+  it('flushes a confirmed prefix on cadence without waiting for terminal or a tool', async () => {
+    const writes: any[] = [];
+    const buffer = new JournalPartBuffer(
+      {
+        appendPartBatch: async (batch: any) => {
+          writes.push(batch);
+        },
+      } as any,
+      'execution',
+      'call',
+    );
+    await buffer.append({ type: 'reasoning-delta', text: 'slow provider prefix' });
+    await new Promise((resolve) => setTimeout(resolve, 150));
     expect(writes).toHaveLength(1);
-    const serialized = JSON.stringify(writes[0].parts);
-    expect(Buffer.byteLength(serialized)).toBeLessThanOrEqual(64 * 1024);
-    expect(serialized).toContain('"truncated":true');
-    expect(serialized).not.toContain('�');
+    expect(buffer.snapshot().durability).toBe('durable');
+    await buffer.flush();
   });
 });

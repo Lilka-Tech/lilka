@@ -58,7 +58,7 @@ describe('appearance backgrounds client contract', () => {
     expect(resolveBackgroundActivity(state([]))).toBe('pending');
   });
 
-  it('routes every supported effect through its explicit renderer', () => {
+  it('renders every supported legacy effect with static CSS', () => {
     expect(BACKGROUND_RENDERERS).toEqual({
       none: 'css',
       dots: 'css',
@@ -67,17 +67,17 @@ describe('appearance backgrounds client contract', () => {
       noise: 'css',
       'gradient-flow': 'css',
       aurora: 'css',
-      particles: 'canvas2d',
-      orb: 'canvas2d',
-      'rb-aurora': 'react-bits',
-      'rb-soft-aurora': 'react-bits',
-      'rb-particles': 'react-bits',
-      'rb-plasma': 'react-bits',
-      'rb-grainient': 'react-bits',
-      'rb-light-rays': 'react-bits',
-      'rb-waves': 'react-bits',
-      'rb-threads': 'react-bits',
-      'rb-ripple-grid': 'react-bits',
+      particles: 'css',
+      orb: 'css',
+      'rb-aurora': 'css',
+      'rb-soft-aurora': 'css',
+      'rb-particles': 'css',
+      'rb-plasma': 'css',
+      'rb-grainient': 'css',
+      'rb-light-rays': 'css',
+      'rb-waves': 'css',
+      'rb-threads': 'css',
+      'rb-ripple-grid': 'css',
     });
   });
 

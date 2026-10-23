@@ -13,6 +13,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { type AcpDiscoveryResult, type AcpLiveConnectionHandle, type AcpPermittedMcp, AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AgentCapabilityResolverService } from './agent-capability-resolver.service';
+import { AcpProcessManager } from '../../outbound/adapters/acp-process-manager.adapter';
 import { FreeResourceReadinessService, type ResourceReadiness } from './free-resource-readiness.service';
 
 export type AcpWarmSessionStatus = 'warming' | 'ready' | 'busy' | 'error';
@@ -54,14 +55,17 @@ type WarmSessionEntry = {
   error?: string;
   siblings?: UUID[];
   standbyPromise?: Promise<void>;
+  closePromise?: Promise<void>;
   automatic?: boolean;
 };
 
 @Injectable()
 export class AcpWarmSessionService implements OnModuleDestroy {
+  private static readonly MAX_SESSIONS = 4;
   private static readonly IDLE_TTL_MS = 90_000;
   private readonly sessions = new Map<UUID, WarmSessionEntry>();
   private readonly keyIndex = new Map<string, UUID>();
+  private shuttingDown = false;
   private readonly cleanupTimer: ReturnType<typeof setInterval>;
 
   constructor(
@@ -75,18 +79,25 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     @Optional() @Inject(ModuleRef) private readonly moduleRef?: ModuleRef,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
     @Optional() private readonly readiness?: FreeResourceReadinessService,
+    @Optional() private readonly processManager?: AcpProcessManager,
   ) {
-    this.cleanupTimer = setInterval(() => void this.pruneIdleSessions(), 30_000);
+    this.cleanupTimer = setInterval(() => void this.pruneIdleSessions().catch(error => this.logger.warn({ error: this.errorMessage(error) }, 'ACP idle cleanup failed')), 30_000);
+    this.cleanupTimer.unref?.();
   }
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
+    this.shuttingDown = true;
     clearInterval(this.cleanupTimer);
-    for (const sessionId of [...this.sessions.keys()]) {
-      void this.release(sessionId);
+    const results = await Promise.allSettled([...this.sessions.keys()].map(sessionId => this.release(sessionId, { force: true })));
+    for (const result of results) if (result.status === 'rejected') {
+      this.logger.warn({ error: this.errorMessage(result.reason) }, 'ACP shutdown cleanup failed');
+      // Do not reject this early Nest hook: the manager must still terminate all owned processes.
+      this.processManager?.recordShutdownCleanupFailure(result.reason);
     }
   }
 
   async ensure(input: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionSnapshot> {
+    if (this.shuttingDown) throw new ConflictException('ACP_WARM_SHUTTING_DOWN');
     await this.targetScope.assertAgentPrewarm(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
     if (agent.lilkaFreeRouting && this.readiness) {
@@ -98,23 +109,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     for (const [index, provider] of providers.entries()) {
       const result = await this.ensureOne(input, this.forProvider(agent, provider.id));
       if (!result.ok) continue;
-      const root = this.sessions.get(result.warmSessionId);
-      if (root && !root.standbyPromise && !root.siblings?.length) {
-        root.standbyPromise = (async () => {
-          for (const standby of providers.slice(index + 1)) {
-            if (this.sessions.get(root.warmSessionId) !== root) break;
-            const ready = await this.ensureOne(input, this.forProvider(agent, standby.id), standby.id);
-            if (!ready.ok) continue;
-            if (this.sessions.get(root.warmSessionId) === root) root.siblings = [ready.warmSessionId];
-            else await this.release(ready.warmSessionId);
-            break;
-          }
-        })()
-          .catch((error) => this.logger.warn(`ACP standby preparation failed: ${this.errorMessage(error)}`))
-          .finally(() => {
-            root.standbyPromise = undefined;
-          });
-      }
+      // Standby is speculative: only the explicitly requested primary is warmed.
       return result;
     }
     throw new Error('Nenhum ACP disponível para aquecimento. Confira autenticação, cota e modelos disponíveis.');
@@ -132,9 +127,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const conversationAcpOptions = agent.lilkaFreeRouting ? null : await this.resolveConversationAcpOptions(input.conversationId);
     const fingerprint = await this.buildFingerprint(agent, toolAfterPlan, input.projectId, conversationAcpOptions);
 
+    if (this.shuttingDown) throw new ConflictException('ACP_WARM_SHUTTING_DOWN');
     const existingId = this.keyIndex.get(key);
     if (existingId) {
       const existing = this.sessions.get(existingId);
+      if (existing?.releaseRequested) throw new ConflictException('ACP_WARM_SESSION_RELEASING');
       if (existing && existing.fingerprint === fingerprint) {
         existing.lastHeartbeatAt = Date.now();
         if (existing.status === 'warming' && existing.warmPromise) {
@@ -146,9 +143,17 @@ export class AcpWarmSessionService implements OnModuleDestroy {
           if (existing.discovery.ok) return this.toSnapshot(existing);
         }
       }
+      if (existing?.status === 'busy') throw new ConflictException('ACP_WARM_CONFIGURATION_BUSY');
       await this.release(existingId);
     }
 
+    if (this.sessions.size >= AcpWarmSessionService.MAX_SESSIONS) {
+      const idle = [...this.sessions.values()].filter(item => item.status === 'ready' || item.status === 'error').sort((a, b) => a.lastHeartbeatAt - b.lastHeartbeatAt)[0];
+      if (idle) await this.release(idle.warmSessionId);
+      // Recheck after async termination: concurrent initializers also reserve capacity.
+      if (this.sessions.size >= AcpWarmSessionService.MAX_SESSIONS) throw new ConflictException('ACP_WARM_POOL_CAPACITY');
+    }
+    if (this.shuttingDown) throw new ConflictException('ACP_WARM_SHUTTING_DOWN');
     const warmSessionId = randomUUID() as UUID;
     const entry: WarmSessionEntry = {
       warmSessionId,
@@ -210,7 +215,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const entry = this.requireEntry(warmSessionId);
     if (entry.key !== this.buildKey(scope) && entry.key !== `${this.buildKey(scope)}:${entry.providerId}`)
       throw new Error('ACP warm session does not belong to this execution scope');
-    if (entry.status !== 'ready' || !entry.connection) {
+    if (entry.releaseRequested || entry.status !== 'ready' || !entry.connection) {
       throw new Error(`ACP warm session ${warmSessionId} is not ready (status=${entry.status})`);
     }
     const agent = this.forProvider(await this.agentService.queryAgentById(scope.agentId), entry.providerId);
@@ -225,7 +230,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
     // Metadata reads above are asynchronous. Another request may have acquired
     // or released this entry while they were pending.
-    if (this.sessions.get(warmSessionId) !== entry || entry.status !== 'ready' || !entry.connection) throw new Error('ACP warm session is no longer available');
+    if (this.sessions.get(warmSessionId) !== entry || entry.releaseRequested || entry.status !== 'ready' || !entry.connection) throw new Error('ACP warm session is no longer available');
     entry.discovery = this.acpStream.toDiscoveryResult(entry.connection);
     if (!entry.discovery.ok) {
       this.invalidate(warmSessionId, entry.discovery.error ?? 'ACP connection closed');
@@ -256,7 +261,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     if (entry.status === 'busy' && entry.connection) {
       if (entry.releaseRequested) {
         entry.status = 'ready';
-        void this.release(warmSessionId);
+        void this.release(warmSessionId).catch(error => this.logger.warn({ error: this.errorMessage(error) }, 'ACP cleanup failed'));
         return;
       }
       entry.discovery = this.acpStream.toDiscoveryResult(entry.connection);
@@ -278,7 +283,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       const connection = entry.connection;
       entry.connection = null;
       if (connection) void this.acpStream.closeConnection(connection, { closeSession: true, killProcess: true }).catch(() => {});
-    } else void this.release(warmSessionId);
+    } else void this.release(warmSessionId).catch(error => this.logger.warn({ error: this.errorMessage(error) }, 'ACP cleanup failed'));
   }
 
   getSnapshot(warmSessionId: UUID): AcpWarmSessionSnapshot | null {
@@ -289,7 +294,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   heartbeat(warmSessionId: UUID): boolean {
     const entry = this.sessions.get(warmSessionId);
     if (!entry) return false;
-    entry.lastHeartbeatAt = Date.now();
+    // Observation does not renew the idle TTL. Only explicit ensure/acquire/use does.
     for (const id of entry.siblings ?? []) this.heartbeat(id);
     return true;
   }
@@ -310,7 +315,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   ): Promise<AcpWarmSessionSnapshot> {
     const entry = this.requireEntry(warmSessionId);
     if (entry.automatic) throw new ConflictException('Lilka Free usa configurações automáticas.');
-    if (entry.status !== 'ready' || !entry.connection) {
+    if (entry.releaseRequested || entry.status !== 'ready' || !entry.connection) {
       throw new ConflictException(`ACP warm session ${warmSessionId} is not ready (status=${entry.status}).`);
     }
     entry.lastHeartbeatAt = Date.now();
@@ -323,35 +328,33 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return this.toSnapshot(entry);
   }
 
-  async release(warmSessionId: UUID): Promise<void> {
+  async release(warmSessionId: UUID, options: { force?: boolean } = {}): Promise<void> {
     const entry = this.sessions.get(warmSessionId);
     if (!entry) return;
 
     // The renderer can release a prewarmed session while its connection is
     // already serving a prompt. Defer process termination until the borrower
     // returns it, otherwise the active turn fails mid-stream.
-    if (entry.status === 'busy') {
+    if (entry.status === 'busy' && !options.force) {
       entry.releaseRequested = true;
       this.logger.info(`Deferring release of busy ACP warm session warmSessionId="${warmSessionId}"`);
       return;
     }
 
-    for (const id of entry.siblings ?? []) await this.release(id);
-    this.sessions.delete(warmSessionId);
-    if (this.keyIndex.get(entry.key) === warmSessionId) {
-      this.keyIndex.delete(entry.key);
+    for (const id of entry.siblings ?? []) await this.release(id, options);
+    if (entry.status === 'warming' && entry.warmPromise) {
+      entry.releaseRequested = true;
+      await entry.warmPromise;
+      if (this.sessions.get(warmSessionId) !== entry) return;
     }
-
-    if (entry.connection) {
-      try {
-        await this.acpStream.closeConnection(entry.connection, {
-          closeSession: true,
-          killProcess: true,
-        });
-      } catch (error) {
-        this.logger.warn(`Failed to close ACP warm session ${warmSessionId}: ${this.errorMessage(error)}`);
-      }
-    }
+    if (entry.closePromise) return entry.closePromise;
+    entry.releaseRequested = true;
+    entry.closePromise = (async () => {
+      if (entry.connection) await this.acpStream.closeConnection(entry.connection, { closeSession: true, killProcess: true });
+      this.sessions.delete(warmSessionId);
+      if (this.keyIndex.get(entry.key) === warmSessionId) this.keyIndex.delete(entry.key);
+    })();
+    try { await entry.closePromise; } finally { entry.closePromise = undefined; }
   }
 
   private async warmSession(
@@ -400,7 +403,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
           acpEnv: provider.envData ? JSON.stringify(provider.envData) : null,
         });
       if (this.readiness) await this.readiness.checkAcp(agent, provider);
-      if (this.sessions.get(entry.warmSessionId) !== entry) throw new Error('ACP selection released during probe');
+      if (this.shuttingDown || this.sessions.get(entry.warmSessionId) !== entry) throw new Error('ACP selection released during probe');
       const connection = await open();
       // A selection may have been released while initialize/session-new was in flight.
       if (this.sessions.get(entry.warmSessionId) !== entry) {

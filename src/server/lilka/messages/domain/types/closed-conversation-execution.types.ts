@@ -1,12 +1,23 @@
 import type { ClosedExecutionInput, ClosedExecutionResult } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 import type { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import type { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
-import type { LocalAttachmentRef, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
+import type { ConversationMessageProvenance, LocalAttachmentRef, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import type { SubagentExecutionContext } from '../contracts/subagent-executor.contract';
 
 export type StartConversationGenerationInput = {
   conversationId?: UUID;
   userPrompt: string;
+  /** Server-owned attribution for messages sent by another conversation. */
+  conversationMessage?: ConversationMessageProvenance;
+  /** Runtime-only delivery recovery: reuse the validated incoming USER, never accepted from HTTP/model payloads. */
+  resumeUserMessageId?: UUID;
+  /** Reuse captured context and skip lifecycle effects for a validated failed delivery attempt. */
+  deliveryRecovery?: boolean;
+  /** Runtime callback after the incoming message and its attribution are durable, before inference. */
+  onUserMessagePersisted?: (input: { messageId: UUID; generationRunId: UUID }) => Promise<void> | void;
+  /** Runtime-owned ancestry for a persisted child; never accepted from a model or HTTP payload. */
+  subagentExecutionContext?: SubagentExecutionContext;
   agentId: UUID;
   title?: string;
   kind?: ConversationKind;

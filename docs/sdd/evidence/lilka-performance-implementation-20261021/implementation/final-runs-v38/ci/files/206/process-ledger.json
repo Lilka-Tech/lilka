@@ -1,0 +1,67 @@
+{
+  "runId": "bef7dd9b-ebd6-4396-995e-c6b181a6e846",
+  "ledger": [
+    {
+      "pid": 2962,
+      "ppid": 93359,
+      "pgid": 2962,
+      "startTime": "Thu Oct 22 22:41:12 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 2964,
+      "ppid": 93359,
+      "pgid": 2964,
+      "startTime": "Thu Oct 22 22:41:13 2026",
+      "rssKiB": 32,
+      "role": "ci-isolated-file"
+    },
+    {
+      "pid": 2968,
+      "ppid": 2964,
+      "pgid": 2968,
+      "startTime": "Thu Oct 22 22:41:13 2026",
+      "rssKiB": 15056,
+      "role": "descendant"
+    },
+    {
+      "pid": 2972,
+      "ppid": 2964,
+      "pgid": 2972,
+      "startTime": "Thu Oct 22 22:41:13 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 2978,
+      "ppid": 2964,
+      "pgid": 2978,
+      "startTime": "Thu Oct 22 22:41:13 2026",
+      "rssKiB": 17264,
+      "role": "descendant"
+    },
+    {
+      "pid": 2982,
+      "ppid": 2964,
+      "pgid": 2982,
+      "startTime": "Thu Oct 22 22:41:13 2026",
+      "rssKiB": 17232,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-23T01:41:14.196Z",
+      "startedAtMonotonicMs": 320566.59575,
+      "pendingLaunches": 0,
+      "elapsedMs": 370.21770800004015,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

@@ -1,0 +1,28 @@
+{
+  "name": "expanded",
+  "modes": [
+    "--static-backgrounds",
+    "--editor-retention",
+    "--guest-lifecycle",
+    "--team",
+    "--reconnect",
+    "--cancel-restart"
+  ],
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v34-expanded-20261022T035406Z.log",
+  "startedAtUtc": "2026-10-22T03:54:06.339169+00:00",
+  "exitCode": 1,
+  "finishedAtUtc": "2026-10-22T03:54:35.257237+00:00",
+  "artifacts": "/private/tmp/lilka-quality-ebMT92/artifacts",
+  "status": "failed",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 17,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": {
+    "name": "Error",
+    "message": "EDITOR_WHEEL_NOT_IN_MIDDLE"
+  }
+}

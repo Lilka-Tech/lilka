@@ -1,3 +1,4 @@
+import { findLocalResourceError } from '../../domain/services/local-resource-error';
 import { Injectable } from '@nestjs/common';
 import {
   type CallSettings,
@@ -23,7 +24,12 @@ import type {
 import type { GenerationMetrics } from '../../domain/services/generation-metrics';
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
-import { hasSuccessfulAdvisorTransfer, hasSuccessfulCorrelatedToolResult, hasSuccessfulTaskHandoff } from '../../domain/services/task-control-tool-result';
+import {
+  hasSuccessfulAdvisorTransfer,
+  hasSuccessfulCorrelatedToolResult,
+  hasSuccessfulTaskHandoff,
+  hasAcceptedDiscoverySubmission,
+} from '../../domain/services/task-control-tool-result';
 
 export type AiStreamState = {
   generationMetrics?: GenerationMetrics;
@@ -51,6 +57,7 @@ export type BuildStreamResultInput = {
   /** A coprocessor choice governs the first SDK step; caller constraints remain persistent. */
   initialToolChoiceOnly?: boolean;
   maxToolSteps?: number;
+  stopAfterAcceptedSubmit?: boolean;
   onProviderRequest?: () => Promise<void> | void;
   recoverFromContextBudget?: (
     error: AiContextBudgetExceededError,
@@ -128,18 +135,75 @@ export class AiStreamMapper {
       : undefined;
     const providerPrompt = this.prepareProviderPrompt(preparedInput);
     await preparedInput.onProviderRequest?.();
+    let resourceFailure: Error | undefined;
+    const guardedTools: ToolSet = { ...preparedInput.tools };
+    for (const [name, tool] of Object.entries(preparedInput.tools)) {
+      const execute = tool.execute;
+      if (!execute) continue;
+      guardedTools[name] = {
+        ...tool,
+        execute: async (input, options) => {
+          if (resourceFailure) throw resourceFailure;
+          try {
+            const result = await execute.call(tool, input, options);
+            const fatal = result && typeof result === 'object' && 'error' in result ? findLocalResourceError(result.error) : undefined;
+            if (fatal) {
+              resourceFailure = fatal;
+              throw fatal;
+            }
+            return result;
+          } catch (error) {
+            resourceFailure = findLocalResourceError(error) ?? resourceFailure;
+            throw error;
+          }
+        },
+      };
+    }
     return streamText({
       ...preparedInput.settings,
       model: preparedInput.model,
       ...(providerPrompt.providerOptions ?? {}),
       ...(providerPrompt.system ? { system: providerPrompt.system } : {}),
       messages: providerPrompt.messages,
-      tools: preparedInput.tools,
+      tools: guardedTools,
       stopWhen: [
+        () => {
+          if (resourceFailure) throw resourceFailure;
+          return false;
+        },
         hasSuccessfulAdvisorTransfer,
+        hasAcceptedDiscoverySubmission,
         stepCountIs(Math.min(MAX_AGENT_STREAM_STEPS, Math.max(1, preparedInput.maxToolSteps ?? MAX_AGENT_STREAM_STEPS))),
         ...(preparedInput.tools.send_task ? [hasSuccessfulTaskHandoff] : []),
         ...(contextStop ? [contextStop] : []),
+        ...(preparedInput.stopAfterAcceptedSubmit
+          ? [
+              ({
+                steps,
+              }: {
+                steps: Array<{
+                  toolCalls?: Array<{ toolName: string; toolCallId: string }>;
+                  toolResults?: Array<{ toolName: string; toolCallId: string; output: unknown }>;
+                }>;
+              }) => {
+                const last = steps.at(-1);
+                return Boolean(
+                  last?.toolCalls?.some(
+                    (call) =>
+                      call.toolName === 'submit_result' &&
+                      last.toolResults?.some(
+                        (result) =>
+                          result.toolName === call.toolName &&
+                          result.toolCallId === call.toolCallId &&
+                          result.output &&
+                          typeof result.output === 'object' &&
+                          (result.output as { accepted?: unknown }).accepted === true,
+                      ),
+                  ),
+                );
+              },
+            ]
+          : []),
       ],
       ...(preparedInput.toolChoice ? { toolChoice: preparedInput.toolChoice } : {}),
       ...(preparedInput.activeTools?.length ? { activeTools: preparedInput.activeTools } : {}),

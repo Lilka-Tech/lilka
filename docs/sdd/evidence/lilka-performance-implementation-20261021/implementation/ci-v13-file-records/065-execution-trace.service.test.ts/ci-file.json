@@ -1,0 +1,33 @@
+{
+  "group": "journal-replay-backpressure-restart",
+  "file": "test/unit/server/lilka/modules/execution-traces/domain/services/execution-trace.service.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 9,
+  "failed": 0,
+  "durationMs": 620,
+  "sourceSha256": "93ec1f487c4910ac303e7eabd525b836161cf50ea0fc4bc5d52ff764b888e4d3",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "955e3f8d-5a19-4cb7-ae24-e93fb36129fe",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-R0tRqi/artifacts"
+}

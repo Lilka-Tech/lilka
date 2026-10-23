@@ -4,7 +4,7 @@ import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-m
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
-const LOCAL_PROVIDER_NAMES = [ProviderName.LMSTUDIO, ProviderName.OLLAMA, ProviderName.LLAMACPP, ProviderName.VLLM, ProviderName.APPLE_INTELLIGENCE];
+const LOCAL_PROVIDER_NAMES = [ProviderName.LMSTUDIO, ProviderName.OLLAMA, ProviderName.LLAMACPP, ProviderName.VLLM];
 const METERED_PROVIDER_NAMES = Object.values(ProviderName).filter((name) => !LOCAL_PROVIDER_NAMES.includes(name));
 
 @Injectable()

@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/soak-team.test.ts:
+(pass) SC32 checkpoint names are unique, validated and traversal-free [0.17ms]
+(pass) SC32 inner and outer cleanup share a single awaited close and observable failure [0.21ms]
+(pass) parallel factory preserves strict four-worker script and uses checkpoint-specific workspace before normal seed [1.84ms]
+(pass) invalid checkpoint fails before fixture registration or app access [0.15ms]
+
+ 4 pass
+ 0 fail
+ 31 expect() calls
+Ran 4 tests across 1 file. [22.00ms]

@@ -1,4 +1,3 @@
-import { TranscriptionTab } from '@/client/lilka/features/console/views/SettingsView/tabs/TranscriptionTab';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -24,6 +23,7 @@ import { ConversationPresentationSettings } from './ConversationPresentationSett
 import {
   DEFAULT_PERSONAL_SETTINGS_SECTION,
   isPersonalSettingsSection,
+  legacyVoiceSettingsPath,
   PERSONAL_SETTINGS_SECTIONS,
   type PersonalSettingsSection,
   personalSettingsPath,
@@ -33,7 +33,7 @@ import {
 export function SettingsPage() {
   const { section } = useParams<{ section?: string }>();
   const resolved = isPersonalSettingsSection(section) ? section : DEFAULT_PERSONAL_SETTINGS_SECTION;
-  return <Navigate to={personalSettingsPath(resolved)} replace />;
+  return <Navigate to={legacyVoiceSettingsPath(section) ?? personalSettingsPath(resolved)} replace />;
 }
 
 /**
@@ -105,8 +105,6 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
       return <AppearanceSettings />;
     case 'notifications':
       return <NotificationSettings />;
-    case 'voice':
-      return <VoicePreferenceSettings />;
     case 'memory':
       return <PersonalMemorySettings />;
     case 'hooks':
@@ -528,19 +526,6 @@ function NotificationSettings() {
         </div>
       )}
       {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
-    </PersonalContent>
-  );
-}
-
-function VoicePreferenceSettings() {
-  return (
-    <PersonalContent
-      title={uiText('components.voice.0d1c9a')}
-      description={uiText('voice.model.installation')}
-      icon="Mic"
-      headerActions={<OwnershipChip owner="device" />}
-    >
-      <TranscriptionTab />
     </PersonalContent>
   );
 }

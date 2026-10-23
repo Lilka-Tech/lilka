@@ -51,6 +51,7 @@ const scope: UseAcpWarmSessionOptions = {
   conversationId: 'chat-1',
   agentId: 'agent',
   workspaceCwd: '/workspace',
+  warmOnMount: true,
 };
 const roots: ReturnType<typeof createRoot>[] = [];
 function mount() {
@@ -296,4 +297,37 @@ it('does not overwrite an option change with an earlier heartbeat snapshot', asy
   await act(async () => probe.read().patchDiscovery(updated));
   await act(async () => resolve({ ok: true, snapshot: ready('session-1') }));
   expect(probe.read().discovery?.configOptions).toEqual([]);
+});
+
+it('distinguishes a missing optional warm-session procedure from an unavailable ACP session', async () => {
+  ensure.mockImplementation(async () => {
+    throw Object.assign(new Error('No "mutation"-procedure on path "acpRouter.ensureWarmSession"'), { data: { code: 'NOT_FOUND' } });
+  });
+  const probe = mount();
+  await probe.render();
+  expect(probe.read().status).toBe('unsupported');
+  expect(probe.read().discovery).toBeNull();
+  expect(probe.read().warmSessionId).toBeNull();
+});
+
+it('keeps real provider/session, authorization, and transport failures visible as errors', async () => {
+  const failures = [
+    Object.assign(new Error('Session not found'), { data: { code: 'NOT_FOUND' } }),
+    Object.assign(new Error('Access denied'), { data: { code: 'FORBIDDEN' } }),
+    new Error('Network failed'),
+    Object.assign(new Error('No procedure found on path otherRouter.missing'), { data: { code: 'NOT_FOUND' } }),
+  ];
+  for (const failure of failures) {
+    ensure.mockImplementation(async () => { throw failure; });
+    const probe = mount();
+    await probe.render();
+    expect(probe.read().status).toBe('error');
+    expect(probe.read().discovery?.ok).toBe(false);
+    await probe.unmount();
+  }
+  ensure.mockImplementation(async () => ({ ...ready('failed-session'), ok: false, status: 'error' }));
+  const probe = mount();
+  await probe.render();
+  expect(probe.read().status).toBe('error');
+  expect(probe.read().discovery?.ok).toBe(false);
 });

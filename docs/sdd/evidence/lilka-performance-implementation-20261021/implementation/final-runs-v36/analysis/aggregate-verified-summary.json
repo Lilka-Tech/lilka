@@ -1,0 +1,3871 @@
+{
+  "scope": "Read-only independent V36 soak evidence; no source/test/harness changes or execution",
+  "runs": [
+    {
+      "durationMinutes": 10,
+      "artifactRoot": "/private/tmp/lilka-quality-kq8qGH/artifacts",
+      "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+      "originalAnalyzerStatus": "recorded-issue",
+      "originalIssues": [
+        "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+        "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE"
+      ],
+      "cycles": 10,
+      "mainHttpCounts": {
+        "accepted": 20,
+        "chunk": 20,
+        "completed": 20
+      },
+      "acpPromptCount": 20,
+      "checkpointTeams": [
+        {
+          "minute": 10,
+          "status": "consistent",
+          "requests": 8,
+          "durable": {
+            "conversations": 6,
+            "completedResults": 6,
+            "completedReceipts": 5,
+            "parentId": "cac50d3c-38e5-490e-acc9-4a411223b0a1",
+            "leaderId": "fd0d12b2-2143-47bd-8c93-aea7b3c60cfa",
+            "workerId": "d0611456-fce9-4bba-ac08-a540ee57d714",
+            "workerIds": [
+              "d0611456-fce9-4bba-ac08-a540ee57d714",
+              "f8fc5c62-6080-41e3-a53c-ab2e15962eb5",
+              "360b90c2-fb2b-47c7-91cc-2b1fce0c08df",
+              "3872ec28-f9c1-41bd-b3aa-eed28f2c9d1b"
+            ]
+          }
+        }
+      ],
+      "cleanup": {
+        "status": "observed-zero-owned",
+        "evidence": {
+          "status": "exit-confirmed",
+          "ownedCount": 239,
+          "remaining": 0,
+          "stopAttempt": 1,
+          "signal": "SIGTERM"
+        }
+      },
+      "fixedMountedBaselineCycles": 10,
+      "mountedPatterns": [
+        {
+          "usedBytes": 12544,
+          "owners": 2,
+          "activeResultOwners": 1,
+          "connections": 1,
+          "connectionMetadataBytes": 4096,
+          "queuedPackets": 0,
+          "observerBytes": 4352,
+          "count": 10
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 1,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 1
+        },
+        {
+          "cycle": 2,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 2
+        },
+        {
+          "cycle": 3,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 3
+        },
+        {
+          "cycle": 4,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 4
+        },
+        {
+          "cycle": 5,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 5
+        },
+        {
+          "cycle": 6,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 6
+        },
+        {
+          "cycle": 7,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 7
+        },
+        {
+          "cycle": 8,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 8
+        },
+        {
+          "cycle": 9,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 9
+        },
+        {
+          "cycle": 10,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 10
+        },
+        {
+          "checkpointMinute": 10,
+          "transport": {
+            "usedBytes": 16896,
+            "peakBytes": 38400,
+            "maxBytes": 16777216,
+            "owners": 3,
+            "maxOwners": 1024,
+            "activeResultOwners": 2,
+            "connections": 1,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 4096,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 1751,
+            "disposedWrites": 0
+          },
+          "observerBytes": 4352,
+          "fixedMountedAllowance": false
+        }
+      ],
+      "descriptiveMetrics": {
+        "summedRssMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1170.890625,
+          "maximum": 1636.71875,
+          "median": 1572.078125,
+          "first5Median": 1588.265625,
+          "last5Median": 1281.171875,
+          "lastMinusFirstMedian": -307.09375,
+          "olsSlopePerMinute": -30.960203388529017,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "summedPhysicalFootprintMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1306.3828964233398,
+          "maximum": 1677.4142150878906,
+          "median": 1355.4141235351562,
+          "first5Median": 1308.1314544677734,
+          "last5Median": 1633.5704650878906,
+          "lastMinusFirstMedian": 325.4390106201172,
+          "olsSlopePerMinute": 44.24999235825652,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.rssMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 458.671875,
+          "maximum": 743.046875,
+          "median": 740.25,
+          "first5Median": 740.890625,
+          "last5Median": 501.421875,
+          "lastMinusFirstMedian": -239.46875,
+          "olsSlopePerMinute": -31.598094683695418,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.heapUsedMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 140.0031967163086,
+          "maximum": 170.41848468780518,
+          "median": 141.8279480934143,
+          "first5Median": 141.78396224975586,
+          "last5Median": 141.87193393707275,
+          "lastMinusFirstMedian": 0.08797168731689453,
+          "olsSlopePerMinute": -2.585118271239902,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.heapTotalMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 163.3388671875,
+          "maximum": 167.0283203125,
+          "median": 165.06689453125,
+          "first5Median": 165.705078125,
+          "last5Median": 165.013671875,
+          "lastMinusFirstMedian": -0.69140625,
+          "olsSlopePerMinute": -0.16565313351837932,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.externalMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 30.39407253265381,
+          "maximum": 53.84752178192139,
+          "median": 32.14262628555298,
+          "first5Median": 31.830249786376953,
+          "last5Median": 32.370771408081055,
+          "lastMinusFirstMedian": 0.5405216217041016,
+          "olsSlopePerMinute": -1.903646283666541,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.arrayBuffersMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1.781148910522461,
+          "maximum": 2.427727699279785,
+          "median": 1.795750617980957,
+          "first5Median": 1.8402214050292969,
+          "last5Median": 1.793954849243164,
+          "lastMinusFirstMedian": -0.04626655578613281,
+          "olsSlopePerMinute": -0.03972827721475401,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.usedSizeMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 34.663978576660156,
+          "maximum": 43.268333435058594,
+          "median": 40.03294372558594,
+          "first5Median": 36.767879486083984,
+          "last5Median": 40.45764923095703,
+          "lastMinusFirstMedian": 3.689769744873047,
+          "olsSlopePerMinute": 0.49324074475010393,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.totalSizeMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 49.9375,
+          "maximum": 88.75,
+          "median": 53.5625,
+          "first5Median": 53.6875,
+          "last5Median": 53.4375,
+          "lastMinusFirstMedian": -0.25,
+          "olsSlopePerMinute": -1.6970423136185642,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.embedderHeapUsedSizeMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 4.207893371582031,
+          "maximum": 11.677940368652344,
+          "median": 6.920135498046875,
+          "first5Median": 6.262504577636719,
+          "last5Median": 6.9683990478515625,
+          "lastMinusFirstMedian": 0.7058944702148438,
+          "olsSlopePerMinute": 0.2382950758160245,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.backingStorageSizeMiB": {
+          "unit": "MiB",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 5.359749794006348,
+          "maximum": 9.190377235412598,
+          "median": 9.15159797668457,
+          "first5Median": 9.153735160827637,
+          "last5Median": 9.14985179901123,
+          "lastMinusFirstMedian": -0.00388336181640625,
+          "olsSlopePerMinute": 0.20577653265456827,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererDom.documents": {
+          "unit": "count",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1,
+          "maximum": 3,
+          "median": 3.0,
+          "first5Median": 2,
+          "last5Median": 3,
+          "lastMinusFirstMedian": 1,
+          "olsSlopePerMinute": 0.15741700447730658,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererDom.nodes": {
+          "unit": "count",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 645,
+          "maximum": 3491,
+          "median": 2574.0,
+          "first5Median": 1635,
+          "last5Median": 3147,
+          "lastMinusFirstMedian": 1512,
+          "olsSlopePerMinute": 301.7259871971131,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererDom.jsEventListeners": {
+          "unit": "count",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1026,
+          "maximum": 4506,
+          "median": 2760.5,
+          "first5Median": 1984,
+          "last5Median": 3156,
+          "lastMinusFirstMedian": 1172,
+          "olsSlopePerMinute": 260.61087429715985,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.aggregate.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 48224,
+          "maximum": 137544,
+          "median": 119704.0,
+          "first5Median": 83952,
+          "last5Median": 119728,
+          "lastMinusFirstMedian": 35776,
+          "olsSlopePerMinute": 7694.338207084454,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.transport.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 12544,
+          "maximum": 12544,
+          "median": 12544.0,
+          "first5Median": 12544,
+          "last5Median": 12544,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.contextSource.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.dialogue.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.channels.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.conversationLive.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 35680,
+          "maximum": 125000,
+          "median": 107160.0,
+          "first5Median": 71408,
+          "last5Median": 107184,
+          "lastMinusFirstMedian": 35776,
+          "olsSlopePerMinute": 7694.338207084454,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.journal.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.replay.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.runRetention.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.acpRawReader.usedBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "storage.logicalBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 157068,
+          "maximum": 864392,
+          "median": 510714.0,
+          "first5Median": 314244,
+          "last5Median": 707184,
+          "lastMinusFirstMedian": 392940,
+          "olsSlopePerMinute": 78752.802846336,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "storage.logicalRows": {
+          "unit": "rows",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 104,
+          "maximum": 572,
+          "median": 338.0,
+          "first5Median": 208,
+          "last5Median": 468,
+          "lastMinusFirstMedian": 260,
+          "olsSlopePerMinute": 52.107887148461565,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "dialogueStorage.logicalBytes": {
+          "unit": "bytes",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "dialogueStorage.logicalRows": {
+          "unit": "rows",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "cycleElapsedMs": {
+          "unit": "ms",
+          "samples": 10,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 5796.137999999977,
+          "maximum": 9175.200582999998,
+          "median": 6629.524958499962,
+          "first5Median": 6599.364291999998,
+          "last5Median": 6659.6856249999255,
+          "lastMinusFirstMedian": 60.32133299992711,
+          "olsSlopePerMinute": -125.06007922882948,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        }
+      },
+      "cpuIdentityMatchedIntervals": [
+        {
+          "cycle": 1,
+          "endOffsetMs": 9175.322499999998,
+          "observedProcessCount": 5,
+          "nextMatchedCpuSeconds": 9.542850166,
+          "nextIdentityCount": 5
+        },
+        {
+          "cycle": 2,
+          "endOffsetMs": 66610.262667,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.0240856680000014,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 3,
+          "endOffsetMs": 126223.75200000001,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.960180747999999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 4,
+          "endOffsetMs": 186448.859417,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.149705292999999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 5,
+          "endOffsetMs": 246696.956292,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.1760438770000015,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 6,
+          "endOffsetMs": 305817.144584,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.993700123000001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 7,
+          "endOffsetMs": 366695.918709,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.219105582999997,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 8,
+          "endOffsetMs": 426353.810584,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.0158908769999995,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 9,
+          "endOffsetMs": 486812.247125,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.154105457000001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 10,
+          "endOffsetMs": 546661.542542,
+          "observedProcessCount": 6
+        }
+      ],
+      "cpuLimit": "Matched persistent process cumulative CPU deltas only; excludes exited/unobserved processes and is not exclusive total-workload CPU.",
+      "resourceDrops": "No recorded fixture outcome failures; no dedicated universal dropped-payload counter is available. Exact canonical and checkpoint oracles passed; do not equate this to all-transport drop measurement."
+    },
+    {
+      "durationMinutes": 30,
+      "artifactRoot": "/private/tmp/lilka-quality-kba2Xp/artifacts",
+      "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+      "originalAnalyzerStatus": "recorded-issue",
+      "originalIssues": [
+        "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_11_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_12_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_13_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_14_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_15_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_16_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_17_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_18_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_19_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_20_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_21_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_22_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_23_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_24_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_25_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_26_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_27_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_28_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_29_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_30_OWNER_STAGE_NOT_IDLE",
+        "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE",
+        "CHECKPOINT_30_transport_NOT_IDLE_OR_UNAVAILABLE"
+      ],
+      "cycles": 30,
+      "mainHttpCounts": {
+        "accepted": 60,
+        "chunk": 60,
+        "completed": 60
+      },
+      "acpPromptCount": 60,
+      "checkpointTeams": [
+        {
+          "minute": 10,
+          "status": "consistent",
+          "requests": 8,
+          "durable": {
+            "conversations": 6,
+            "completedResults": 6,
+            "completedReceipts": 5,
+            "parentId": "e0f79bb1-5d39-4539-a0a8-709f460b3b59",
+            "leaderId": "924e0ff6-6501-4769-bb16-32d24e70b9eb",
+            "workerId": "077de924-f018-4c30-a7cb-0055f3d0aad7",
+            "workerIds": [
+              "077de924-f018-4c30-a7cb-0055f3d0aad7",
+              "4ed9f4b9-7f83-4a29-b5f7-ed5226ff5c56",
+              "0ad10f2b-ca82-4206-9a2d-d9b1dacb015c",
+              "a0dfc16a-7ffa-4e83-b342-27ae1836a162"
+            ]
+          }
+        },
+        {
+          "minute": 30,
+          "status": "consistent",
+          "requests": 8,
+          "durable": {
+            "conversations": 6,
+            "completedResults": 6,
+            "completedReceipts": 5,
+            "parentId": "61677a09-e290-4d28-99f1-d61109a44537",
+            "leaderId": "1c62d943-9c5a-429c-b848-fe6e32c568dd",
+            "workerId": "c17d001f-ddcb-4ec3-b6e5-d954433130be",
+            "workerIds": [
+              "c17d001f-ddcb-4ec3-b6e5-d954433130be",
+              "c4bdc96e-ee87-4b8c-a957-74174d3ec061",
+              "d4f59e00-a876-44ed-ad33-1f5db0224471",
+              "1e46fb64-71f0-4f1a-aca0-b7ce7271ea15"
+            ]
+          }
+        }
+      ],
+      "cleanup": {
+        "status": "observed-zero-owned",
+        "evidence": {
+          "status": "exit-confirmed",
+          "ownedCount": 701,
+          "remaining": 0,
+          "stopAttempt": 1,
+          "signal": "SIGTERM"
+        }
+      },
+      "fixedMountedBaselineCycles": 2,
+      "mountedPatterns": [
+        {
+          "usedBytes": 12544,
+          "owners": 2,
+          "activeResultOwners": 1,
+          "connections": 1,
+          "connectionMetadataBytes": 4096,
+          "queuedPackets": 0,
+          "observerBytes": 4352,
+          "count": 2
+        },
+        {
+          "usedBytes": 20736,
+          "owners": 3,
+          "activeResultOwners": 2,
+          "connections": 2,
+          "connectionMetadataBytes": 8192,
+          "queuedPackets": 0,
+          "observerBytes": 4352,
+          "count": 14
+        },
+        {
+          "usedBytes": 24832,
+          "owners": 4,
+          "activeResultOwners": 3,
+          "connections": 2,
+          "connectionMetadataBytes": 8192,
+          "queuedPackets": 0,
+          "observerBytes": 4352,
+          "count": 1
+        },
+        {
+          "usedBytes": 28928,
+          "owners": 4,
+          "activeResultOwners": 3,
+          "connections": 3,
+          "connectionMetadataBytes": 12288,
+          "queuedPackets": 0,
+          "observerBytes": 4352,
+          "count": 12
+        },
+        {
+          "usedBytes": 33280,
+          "owners": 5,
+          "activeResultOwners": 4,
+          "connections": 3,
+          "connectionMetadataBytes": 12288,
+          "queuedPackets": 0,
+          "observerBytes": 4352,
+          "count": 1
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 1,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 1
+        },
+        {
+          "cycle": 2,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 2
+        },
+        {
+          "cycle": 3,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 3
+        },
+        {
+          "cycle": 4,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 4
+        },
+        {
+          "cycle": 5,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 5
+        },
+        {
+          "cycle": 6,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 6
+        },
+        {
+          "cycle": 7,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 7
+        },
+        {
+          "cycle": 8,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 8
+        },
+        {
+          "cycle": 9,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 9
+        },
+        {
+          "cycle": 10,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 10
+        },
+        {
+          "cycle": 11,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 11
+        },
+        {
+          "cycle": 12,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 12
+        },
+        {
+          "cycle": 13,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 13
+        },
+        {
+          "cycle": 14,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 14
+        },
+        {
+          "cycle": 15,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 15
+        },
+        {
+          "cycle": 16,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 16
+        },
+        {
+          "cycle": 17,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 17
+        },
+        {
+          "cycle": 18,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 18
+        },
+        {
+          "cycle": 19,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 19
+        },
+        {
+          "cycle": 20,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 20
+        },
+        {
+          "cycle": 21,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 21
+        },
+        {
+          "cycle": 22,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 22
+        },
+        {
+          "cycle": 23,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 23
+        },
+        {
+          "cycle": 24,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 24
+        },
+        {
+          "cycle": 25,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 25
+        },
+        {
+          "cycle": 26,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 26
+        },
+        {
+          "cycle": 27,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 27
+        },
+        {
+          "cycle": 28,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 28
+        },
+        {
+          "cycle": 29,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 29
+        },
+        {
+          "cycle": 30,
+          "fixedMountedAllowance": false,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 30
+        },
+        {
+          "checkpointMinute": 10,
+          "transport": {
+            "usedBytes": 20736,
+            "peakBytes": 45949,
+            "maxBytes": 16777216,
+            "owners": 3,
+            "maxOwners": 1024,
+            "activeResultOwners": 2,
+            "connections": 2,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 8192,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 1730,
+            "disposedWrites": 0
+          },
+          "observerBytes": 4352,
+          "fixedMountedAllowance": false
+        },
+        {
+          "checkpointMinute": 30,
+          "transport": {
+            "usedBytes": 28928,
+            "peakBytes": 58624,
+            "maxBytes": 16777216,
+            "owners": 4,
+            "maxOwners": 1024,
+            "activeResultOwners": 3,
+            "connections": 3,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 12288,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 5028,
+            "disposedWrites": 0
+          },
+          "observerBytes": 4352,
+          "fixedMountedAllowance": false
+        }
+      ],
+      "descriptiveMetrics": {
+        "summedRssMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1424.671875,
+          "maximum": 1802.796875,
+          "median": 1723.046875,
+          "first5Median": 1612.515625,
+          "last5Median": 1801.46875,
+          "lastMinusFirstMedian": 188.953125,
+          "olsSlopePerMinute": 8.809611288827107,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "summedPhysicalFootprintMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1341.4454650878906,
+          "maximum": 1539.7269897460938,
+          "median": 1428.2191429138184,
+          "first5Median": 1369.445442199707,
+          "last5Median": 1529.8363418579102,
+          "lastMinusFirstMedian": 160.39089965820312,
+          "olsSlopePerMinute": 5.063297967818684,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.rssMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 756.15625,
+          "maximum": 778.234375,
+          "median": 773.890625,
+          "first5Median": 760.484375,
+          "last5Median": 778.0,
+          "lastMinusFirstMedian": 17.515625,
+          "olsSlopePerMinute": 0.7780228303790542,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.heapUsedMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 141.15767765045166,
+          "maximum": 170.25178718566895,
+          "median": 146.81234502792358,
+          "first5Median": 142.24744415283203,
+          "last5Median": 148.05755805969238,
+          "lastMinusFirstMedian": 5.810113906860352,
+          "olsSlopePerMinute": -0.07163652110634354,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.heapTotalMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 162.6630859375,
+          "maximum": 171.10546875,
+          "median": 166.244140625,
+          "first5Median": 164.1494140625,
+          "last5Median": 167.5693359375,
+          "lastMinusFirstMedian": 3.419921875,
+          "olsSlopePerMinute": 0.0793978215709794,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.externalMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 31.338274002075195,
+          "maximum": 53.625853538513184,
+          "median": 36.71698999404907,
+          "first5Median": 32.29887771606445,
+          "last5Median": 38.15269088745117,
+          "lastMinusFirstMedian": 5.853813171386719,
+          "olsSlopePerMinute": 0.0020933657549391574,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.arrayBuffersMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1.7401847839355469,
+          "maximum": 2.622852325439453,
+          "median": 1.8190264701843262,
+          "first5Median": 1.8528642654418945,
+          "last5Median": 1.8184852600097656,
+          "lastMinusFirstMedian": -0.034379005432128906,
+          "olsSlopePerMinute": -0.00517481439350732,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.usedSizeMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 24.758045196533203,
+          "maximum": 67.98026657104492,
+          "median": 40.33991622924805,
+          "first5Median": 37.230220794677734,
+          "last5Median": 40.531005859375,
+          "lastMinusFirstMedian": 3.3007850646972656,
+          "olsSlopePerMinute": 0.17579533716880844,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.totalSizeMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 49.4375,
+          "maximum": 111.59375,
+          "median": 55.234375,
+          "first5Median": 53.4375,
+          "last5Median": 59.953125,
+          "lastMinusFirstMedian": 6.515625,
+          "olsSlopePerMinute": -0.008921032311441764,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.embedderHeapUsedSizeMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 3.3483428955078125,
+          "maximum": 16.013832092285156,
+          "median": 8.159343719482422,
+          "first5Median": 5.263114929199219,
+          "last5Median": 11.473526000976562,
+          "lastMinusFirstMedian": 6.210411071777344,
+          "olsSlopePerMinute": 0.23257417183736095,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.backingStorageSizeMiB": {
+          "unit": "MiB",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 5.3492841720581055,
+          "maximum": 9.37375259399414,
+          "median": 9.152900218963623,
+          "first5Median": 9.147866249084473,
+          "last5Median": 9.15869140625,
+          "lastMinusFirstMedian": 0.010825157165527344,
+          "olsSlopePerMinute": 0.024875127413228202,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererDom.documents": {
+          "unit": "count",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1,
+          "maximum": 4,
+          "median": 3.0,
+          "first5Median": 3,
+          "last5Median": 3,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.001338600967956964,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererDom.nodes": {
+          "unit": "count",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 505,
+          "maximum": 6695,
+          "median": 3280.5,
+          "first5Median": 1558,
+          "last5Median": 6396,
+          "lastMinusFirstMedian": 4838,
+          "olsSlopePerMinute": 176.46561775101526,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererDom.jsEventListeners": {
+          "unit": "count",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 580,
+          "maximum": 7201,
+          "median": 3383.5,
+          "first5Median": 1700,
+          "last5Median": 6357,
+          "lastMinusFirstMedian": 4657,
+          "olsSlopePerMinute": 174.49537752848968,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.aggregate.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 48224,
+          "maximum": 145736,
+          "median": 136160.0,
+          "first5Median": 92144,
+          "last5Median": 136160,
+          "lastMinusFirstMedian": 44016,
+          "olsSlopePerMinute": 1450.4191109323742,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.transport.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 12544,
+          "maximum": 33280,
+          "median": 20736.0,
+          "first5Median": 20736,
+          "last5Median": 28928,
+          "lastMinusFirstMedian": 8192,
+          "olsSlopePerMinute": 526.078929558325,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.contextSource.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.dialogue.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.channels.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.conversationLive.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 35680,
+          "maximum": 125000,
+          "median": 107232.0,
+          "first5Median": 71408,
+          "last5Median": 107232,
+          "lastMinusFirstMedian": 35824,
+          "olsSlopePerMinute": 924.3401813740492,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.journal.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.replay.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.runRetention.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.acpRawReader.usedBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "storage.logicalBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 157068,
+          "maximum": 2594457,
+          "median": 1454467.0,
+          "first5Median": 314244,
+          "last5Median": 2437217,
+          "lastMinusFirstMedian": 2122973,
+          "olsSlopePerMinute": 85652.95009963233,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "storage.logicalRows": {
+          "unit": "rows",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 104,
+          "maximum": 1687,
+          "median": 933.0,
+          "first5Median": 208,
+          "last5Median": 1583,
+          "lastMinusFirstMedian": 1375,
+          "olsSlopePerMinute": 55.35262461597801,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "dialogueStorage.logicalBytes": {
+          "unit": "bytes",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "dialogueStorage.logicalRows": {
+          "unit": "rows",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "cycleElapsedMs": {
+          "unit": "ms",
+          "samples": 30,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 5432.20620799996,
+          "maximum": 7221.246832999983,
+          "median": 6238.678416500043,
+          "first5Median": 6822.971167000011,
+          "last5Median": 6152.009041999932,
+          "lastMinusFirstMedian": -670.9621250000782,
+          "olsSlopePerMinute": -14.842855616952228,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        }
+      },
+      "cpuIdentityMatchedIntervals": [
+        {
+          "cycle": 1,
+          "endOffsetMs": 6208.224792000001,
+          "observedProcessCount": 5,
+          "nextMatchedCpuSeconds": 7.6969537919999995,
+          "nextIdentityCount": 5
+        },
+        {
+          "cycle": 2,
+          "endOffsetMs": 66937.231417,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.973805624000001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 3,
+          "endOffsetMs": 125814.476083,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.6481267079999995,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 4,
+          "endOffsetMs": 186860.63954200002,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.483808376000001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 5,
+          "endOffsetMs": 247122.65254200003,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.065837665999998,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 6,
+          "endOffsetMs": 305764.89595800004,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.434938542000002,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 7,
+          "endOffsetMs": 367259.11925,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.925187001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 8,
+          "endOffsetMs": 426553.16091700003,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.817365457,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 9,
+          "endOffsetMs": 486236.41758300003,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.38018154,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 10,
+          "endOffsetMs": 546367.715042,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 8.369303250999996,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 11,
+          "endOffsetMs": 607191.932875,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 8.071036334000004,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 12,
+          "endOffsetMs": 665433.2725,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.009687793,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 13,
+          "endOffsetMs": 726696.855,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.1002154139999964,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 14,
+          "endOffsetMs": 786248.388958,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.287019668,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 15,
+          "endOffsetMs": 846832.341125,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.2874510420000025,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 16,
+          "endOffsetMs": 906331.116292,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.910259458999996,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 17,
+          "endOffsetMs": 965587.3858330001,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.067623958000009,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 18,
+          "endOffsetMs": 1026505.873042,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.044278705999999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 19,
+          "endOffsetMs": 1085609.776417,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.144440043999992,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 20,
+          "endOffsetMs": 1146699.572875,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.039830248000004,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 21,
+          "endOffsetMs": 1205566.2455,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.173829584999998,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 22,
+          "endOffsetMs": 1266682.4420420001,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.9959902479999965,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 23,
+          "endOffsetMs": 1326012.0050000001,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.157839294000011,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 24,
+          "endOffsetMs": 1386168.017875,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.34747562299999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 25,
+          "endOffsetMs": 1446243.584333,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.465704251999999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 26,
+          "endOffsetMs": 1505987.1205830001,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.031729000000012,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 27,
+          "endOffsetMs": 1566139.52725,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.410166247999991,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 28,
+          "endOffsetMs": 1626285.185958,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.168499960000002,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 29,
+          "endOffsetMs": 1686163.638417,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.21558870800001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 30,
+          "endOffsetMs": 1746213.333167,
+          "observedProcessCount": 6
+        }
+      ],
+      "cpuLimit": "Matched persistent process cumulative CPU deltas only; excludes exited/unobserved processes and is not exclusive total-workload CPU.",
+      "resourceDrops": "No recorded fixture outcome failures; no dedicated universal dropped-payload counter is available. Exact canonical and checkpoint oracles passed; do not equate this to all-transport drop measurement."
+    },
+    {
+      "durationMinutes": 60,
+      "artifactRoot": "/private/tmp/lilka-quality-cY3ABy/artifacts",
+      "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+      "originalAnalyzerStatus": "recorded-issue",
+      "originalIssues": [
+        "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_11_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_12_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_13_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_14_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_15_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_16_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_17_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_18_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_19_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_20_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_21_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_22_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_23_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_24_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_25_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_26_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_27_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_28_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_29_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_30_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_31_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_32_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_33_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_34_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_35_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_36_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_37_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_38_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_39_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_40_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_41_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_42_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_43_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_44_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_45_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_46_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_47_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_48_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_49_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_50_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_51_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_52_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_53_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_54_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_55_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_56_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_57_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_58_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_59_OWNER_STAGE_NOT_IDLE",
+        "CYCLE_60_OWNER_STAGE_NOT_IDLE",
+        "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE",
+        "CHECKPOINT_30_transport_NOT_IDLE_OR_UNAVAILABLE",
+        "CHECKPOINT_60_transport_NOT_IDLE_OR_UNAVAILABLE"
+      ],
+      "cycles": 60,
+      "mainHttpCounts": {
+        "accepted": 120,
+        "chunk": 120,
+        "completed": 120
+      },
+      "acpPromptCount": 120,
+      "checkpointTeams": [
+        {
+          "minute": 10,
+          "status": "consistent",
+          "requests": 8,
+          "durable": {
+            "conversations": 6,
+            "completedResults": 6,
+            "completedReceipts": 5,
+            "parentId": "4c456d9c-a094-4ea9-a566-823000183c00",
+            "leaderId": "7d53525a-5e99-4077-be51-245973e38bb7",
+            "workerId": "c51b1554-af40-4809-afd5-332f6b79784e",
+            "workerIds": [
+              "c51b1554-af40-4809-afd5-332f6b79784e",
+              "cf25613b-7b1d-47ec-80e0-0dd1af907e8e",
+              "e7ca7f96-6e7b-4223-a4ad-2a3d7e7f8211",
+              "4921bb2c-5a7a-41f6-a0fd-41b1d5581963"
+            ]
+          }
+        },
+        {
+          "minute": 30,
+          "status": "consistent",
+          "requests": 8,
+          "durable": {
+            "conversations": 6,
+            "completedResults": 6,
+            "completedReceipts": 5,
+            "parentId": "e6b3966c-53d2-4647-b220-c30a1b36c3f8",
+            "leaderId": "4b50b2eb-aee0-4b46-abc7-049ec8adbd6b",
+            "workerId": "8ce15b6f-3a72-4547-abfe-246919b1c5e4",
+            "workerIds": [
+              "8ce15b6f-3a72-4547-abfe-246919b1c5e4",
+              "a4349dd2-1fe9-48f1-8b0d-4ead18d2b161",
+              "837ed21a-7dab-4095-a9f1-9514850e9f20",
+              "ba8730fc-bcee-46cd-8bd9-333045305750"
+            ]
+          }
+        },
+        {
+          "minute": 60,
+          "status": "consistent",
+          "requests": 8,
+          "durable": {
+            "conversations": 6,
+            "completedResults": 6,
+            "completedReceipts": 5,
+            "parentId": "76ebb015-dcba-49e4-9792-846d93d5e9d1",
+            "leaderId": "34b62a90-a0f0-4719-b44a-98ceb14a02d9",
+            "workerId": "439c5010-25f1-4ee0-a1ab-78e672105f2c",
+            "workerIds": [
+              "439c5010-25f1-4ee0-a1ab-78e672105f2c",
+              "20c24cc8-2892-400a-8a8d-3797f07eada4",
+              "940f5519-f5b3-4ecf-b70a-7230aa216c52",
+              "0413ad9e-c87e-488e-a9c1-ef00c80d2774"
+            ]
+          }
+        }
+      ],
+      "cleanup": {
+        "status": "observed-zero-owned",
+        "evidence": {
+          "status": "exit-confirmed",
+          "ownedCount": 1300,
+          "remaining": 0,
+          "stopAttempt": 1,
+          "signal": "SIGTERM"
+        }
+      },
+      "fixedMountedBaselineCycles": 60,
+      "mountedPatterns": [
+        {
+          "usedBytes": 12544,
+          "owners": 2,
+          "activeResultOwners": 1,
+          "connections": 1,
+          "connectionMetadataBytes": 4096,
+          "queuedPackets": 0,
+          "observerBytes": 4352,
+          "count": 60
+        }
+      ],
+      "checks": [
+        {
+          "cycle": 1,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 1
+        },
+        {
+          "cycle": 2,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 2
+        },
+        {
+          "cycle": 3,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 3
+        },
+        {
+          "cycle": 4,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 4
+        },
+        {
+          "cycle": 5,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 5
+        },
+        {
+          "cycle": 6,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 6
+        },
+        {
+          "cycle": 7,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 7
+        },
+        {
+          "cycle": 8,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 8
+        },
+        {
+          "cycle": 9,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 9
+        },
+        {
+          "cycle": 10,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 10
+        },
+        {
+          "cycle": 11,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 11
+        },
+        {
+          "cycle": 12,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 12
+        },
+        {
+          "cycle": 13,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 13
+        },
+        {
+          "cycle": 14,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 14
+        },
+        {
+          "cycle": 15,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 15
+        },
+        {
+          "cycle": 16,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 16
+        },
+        {
+          "cycle": 17,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 17
+        },
+        {
+          "cycle": 18,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 18
+        },
+        {
+          "cycle": 19,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 19
+        },
+        {
+          "cycle": 20,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 20
+        },
+        {
+          "cycle": 21,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 21
+        },
+        {
+          "cycle": 22,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 22
+        },
+        {
+          "cycle": 23,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 23
+        },
+        {
+          "cycle": 24,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 24
+        },
+        {
+          "cycle": 25,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 25
+        },
+        {
+          "cycle": 26,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 26
+        },
+        {
+          "cycle": 27,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 27
+        },
+        {
+          "cycle": 28,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 28
+        },
+        {
+          "cycle": 29,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 29
+        },
+        {
+          "cycle": 30,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 30
+        },
+        {
+          "cycle": 31,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 31
+        },
+        {
+          "cycle": 32,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 32
+        },
+        {
+          "cycle": 33,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 33
+        },
+        {
+          "cycle": 34,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 34
+        },
+        {
+          "cycle": 35,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 35
+        },
+        {
+          "cycle": 36,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 36
+        },
+        {
+          "cycle": 37,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 37
+        },
+        {
+          "cycle": 38,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 38
+        },
+        {
+          "cycle": 39,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 39
+        },
+        {
+          "cycle": 40,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 40
+        },
+        {
+          "cycle": 41,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 41
+        },
+        {
+          "cycle": 42,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 42
+        },
+        {
+          "cycle": 43,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 43
+        },
+        {
+          "cycle": 44,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 44
+        },
+        {
+          "cycle": 45,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 45
+        },
+        {
+          "cycle": 46,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 46
+        },
+        {
+          "cycle": 47,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 47
+        },
+        {
+          "cycle": 48,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 48
+        },
+        {
+          "cycle": 49,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 49
+        },
+        {
+          "cycle": 50,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 50
+        },
+        {
+          "cycle": 51,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 51
+        },
+        {
+          "cycle": 52,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 52
+        },
+        {
+          "cycle": 53,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 53
+        },
+        {
+          "cycle": 54,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 54
+        },
+        {
+          "cycle": 55,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 55
+        },
+        {
+          "cycle": 56,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 56
+        },
+        {
+          "cycle": 57,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 57
+        },
+        {
+          "cycle": 58,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 58
+        },
+        {
+          "cycle": 59,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 59
+        },
+        {
+          "cycle": 60,
+          "fixedMountedAllowance": true,
+          "allTransientStagesZero": true,
+          "activeRuns": 0,
+          "canonicalHttpCompleted": true,
+          "canonicalAcpCompleted": true,
+          "routeCleanup": {
+            "guests": [],
+            "editors": 0,
+            "messageSelectionRoots": 0
+          },
+          "databaseConversationCount": 60
+        },
+        {
+          "checkpointMinute": 10,
+          "transport": {
+            "usedBytes": 12544,
+            "peakBytes": 37888,
+            "maxBytes": 16777216,
+            "owners": 2,
+            "maxOwners": 1024,
+            "activeResultOwners": 1,
+            "connections": 1,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 4096,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 1706,
+            "disposedWrites": 0
+          },
+          "observerBytes": 4352,
+          "fixedMountedAllowance": true
+        },
+        {
+          "checkpointMinute": 30,
+          "transport": {
+            "usedBytes": 12544,
+            "peakBytes": 42240,
+            "maxBytes": 16777216,
+            "owners": 2,
+            "maxOwners": 1024,
+            "activeResultOwners": 1,
+            "connections": 1,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 4096,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 4974,
+            "disposedWrites": 0
+          },
+          "observerBytes": 4352,
+          "fixedMountedAllowance": true
+        },
+        {
+          "checkpointMinute": 60,
+          "transport": {
+            "usedBytes": 12544,
+            "peakBytes": 42496,
+            "maxBytes": 16777216,
+            "owners": 2,
+            "maxOwners": 1024,
+            "activeResultOwners": 1,
+            "connections": 1,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 4096,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 10136,
+            "disposedWrites": 0
+          },
+          "observerBytes": 4352,
+          "fixedMountedAllowance": true
+        }
+      ],
+      "descriptiveMetrics": {
+        "summedRssMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1367.0625,
+          "maximum": 1863.953125,
+          "median": 1749.734375,
+          "first5Median": 1567.890625,
+          "last5Median": 1852.5625,
+          "lastMinusFirstMedian": 284.671875,
+          "olsSlopePerMinute": 5.112899570413826,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "summedPhysicalFootprintMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1324.7892837524414,
+          "maximum": 1580.3052291870117,
+          "median": 1466.9145011901855,
+          "first5Median": 1353.2579650878906,
+          "last5Median": 1538.1489791870117,
+          "lastMinusFirstMedian": 184.8910140991211,
+          "olsSlopePerMinute": 3.2144005779283447,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.rssMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 699.953125,
+          "maximum": 746.5,
+          "median": 736.46875,
+          "first5Median": 709.09375,
+          "last5Median": 746.390625,
+          "lastMinusFirstMedian": 37.296875,
+          "olsSlopePerMinute": 0.5683679767204958,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.heapUsedMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 139.38075923919678,
+          "maximum": 170.6722011566162,
+          "median": 148.56822681427002,
+          "first5Median": 142.99533367156982,
+          "last5Median": 149.970609664917,
+          "lastMinusFirstMedian": 6.975275993347168,
+          "olsSlopePerMinute": 0.05067249511149869,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.heapTotalMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 161.4013671875,
+          "maximum": 168.7392578125,
+          "median": 165.39794921875,
+          "first5Median": 161.484375,
+          "last5Median": 167.0224609375,
+          "lastMinusFirstMedian": 5.5380859375,
+          "olsSlopePerMinute": 0.09236549272209407,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.externalMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 29.991978645324707,
+          "maximum": 54.49327850341797,
+          "median": 38.71295928955078,
+          "first5Median": 33.09274482727051,
+          "last5Median": 39.875383377075195,
+          "lastMinusFirstMedian": 6.7826385498046875,
+          "olsSlopePerMinute": 0.06453320305290465,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "backendRuntime.arrayBuffersMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1.7696552276611328,
+          "maximum": 2.587766647338867,
+          "median": 1.8030366897583008,
+          "first5Median": 1.8338775634765625,
+          "last5Median": 1.801168441772461,
+          "lastMinusFirstMedian": -0.03270912170410156,
+          "olsSlopePerMinute": -0.001602339527343152,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.usedSizeMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 31.326404571533203,
+          "maximum": 73.54124450683594,
+          "median": 42.99230766296387,
+          "first5Median": 37.49338912963867,
+          "last5Median": 46.05455780029297,
+          "lastMinusFirstMedian": 8.561168670654297,
+          "olsSlopePerMinute": 0.09822840992977853,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.totalSizeMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 49.4375,
+          "maximum": 126.609375,
+          "median": 59.390625,
+          "first5Median": 51.1875,
+          "last5Median": 65.515625,
+          "lastMinusFirstMedian": 14.328125,
+          "olsSlopePerMinute": 0.1374275459351476,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.embedderHeapUsedSizeMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 3.4672622680664062,
+          "maximum": 24.50507354736328,
+          "median": 11.824474334716797,
+          "first5Median": 5.10601806640625,
+          "last5Median": 14.660942077636719,
+          "lastMinusFirstMedian": 9.554924011230469,
+          "olsSlopePerMinute": 0.15113049517806149,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererHeap.backingStorageSizeMiB": {
+          "unit": "MiB",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 5.355997085571289,
+          "maximum": 9.436712265014648,
+          "median": 9.166016101837158,
+          "first5Median": 9.150396347045898,
+          "last5Median": 9.162796020507812,
+          "lastMinusFirstMedian": 0.012399673461914062,
+          "olsSlopePerMinute": 0.006659299740613922,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererDom.documents": {
+          "unit": "count",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 1,
+          "maximum": 4,
+          "median": 3.0,
+          "first5Median": 3,
+          "last5Median": 3,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0005287528871635899,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererDom.nodes": {
+          "unit": "count",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 610,
+          "maximum": 11504,
+          "median": 4226.0,
+          "first5Median": 1488,
+          "last5Median": 9560,
+          "lastMinusFirstMedian": 8072,
+          "olsSlopePerMinute": 115.97856589978726,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "rendererDom.jsEventListeners": {
+          "unit": "count",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 855,
+          "maximum": 13529,
+          "median": 4915.5,
+          "first5Median": 1497,
+          "last5Median": 9318,
+          "lastMinusFirstMedian": 7821,
+          "olsSlopePerMinute": 113.88645248195188,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.aggregate.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 48224,
+          "maximum": 137544,
+          "median": 119776.0,
+          "first5Median": 83952,
+          "last5Median": 119776,
+          "lastMinusFirstMedian": 35824,
+          "olsSlopePerMinute": 192.0356660161493,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.transport.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 12544,
+          "maximum": 12544,
+          "median": 12544.0,
+          "first5Median": 12544,
+          "last5Median": 12544,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.contextSource.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.dialogue.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.channels.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.conversationLive.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 35680,
+          "maximum": 125000,
+          "median": 107232.0,
+          "first5Median": 71408,
+          "last5Median": 107232,
+          "lastMinusFirstMedian": 35824,
+          "olsSlopePerMinute": 192.0356660161493,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.journal.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.replay.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.runRetention.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "streams.acpRawReader.usedBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "storage.logicalBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 157068,
+          "maximum": 5110731,
+          "median": 2712604.0,
+          "first5Median": 314244,
+          "last5Median": 4953491,
+          "lastMinusFirstMedian": 4639247,
+          "olsSlopePerMinute": 84739.5089815172,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "storage.logicalRows": {
+          "unit": "rows",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 104,
+          "maximum": 3322,
+          "median": 1750.5,
+          "first5Median": 208,
+          "last5Median": 3218,
+          "lastMinusFirstMedian": 3010,
+          "olsSlopePerMinute": 54.909615571186436,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "dialogueStorage.logicalBytes": {
+          "unit": "bytes",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "dialogueStorage.logicalRows": {
+          "unit": "rows",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 0,
+          "maximum": 0,
+          "median": 0.0,
+          "first5Median": 0,
+          "last5Median": 0,
+          "lastMinusFirstMedian": 0,
+          "olsSlopePerMinute": 0.0,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        },
+        "cycleElapsedMs": {
+          "unit": "ms",
+          "samples": 60,
+          "missingSamples": 0,
+          "status": "descriptive-only",
+          "minimum": 4766.454207999981,
+          "maximum": 6810.559792,
+          "median": 5947.944375000196,
+          "first5Median": 6122.519666999986,
+          "last5Median": 6151.68995800009,
+          "lastMinusFirstMedian": 29.170291000104044,
+          "olsSlopePerMinute": 9.869618486642366,
+          "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+        }
+      },
+      "cpuIdentityMatchedIntervals": [
+        {
+          "cycle": 1,
+          "endOffsetMs": 6810.666167,
+          "observedProcessCount": 5,
+          "nextMatchedCpuSeconds": 7.802107332,
+          "nextIdentityCount": 5
+        },
+        {
+          "cycle": 2,
+          "endOffsetMs": 66260.839625,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.643634543000001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 3,
+          "endOffsetMs": 124994.32366699999,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.780793373999998,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 4,
+          "endOffsetMs": 185936.057917,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.756477501000001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 5,
+          "endOffsetMs": 246150.84866699998,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.0022321660000015,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 6,
+          "endOffsetMs": 306413.291959,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.7862157509999985,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 7,
+          "endOffsetMs": 365160.596459,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.4789975820000025,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 8,
+          "endOffsetMs": 425266.02845900005,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.557971709999999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 9,
+          "endOffsetMs": 485352.958209,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.475835706999998,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 10,
+          "endOffsetMs": 545287.073375,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 8.398612583000002,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 11,
+          "endOffsetMs": 606896.824584,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.829464624999997,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 12,
+          "endOffsetMs": 664804.844917,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.278983752000002,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 13,
+          "endOffsetMs": 725176.057292,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.950098414999999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 14,
+          "endOffsetMs": 785276.852042,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.599634875000001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 15,
+          "endOffsetMs": 845995.860417,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.766944540999997,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 16,
+          "endOffsetMs": 906431.8583750001,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.918900833999995,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 17,
+          "endOffsetMs": 965447.538417,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.963939834000004,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 18,
+          "endOffsetMs": 1025353.199375,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.5833718319999965,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 19,
+          "endOffsetMs": 1085835.193084,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.931199959,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 20,
+          "endOffsetMs": 1145768.736875,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.935769499999999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 21,
+          "endOffsetMs": 1205562.447542,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.279960415000003,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 22,
+          "endOffsetMs": 1266393.413042,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.878711459999998,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 23,
+          "endOffsetMs": 1325629.345625,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.773291625000002,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 24,
+          "endOffsetMs": 1385310.015292,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.933070249000004,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 25,
+          "endOffsetMs": 1445553.210792,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.840257082999995,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 26,
+          "endOffsetMs": 1505728.720209,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.000697626000001,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 27,
+          "endOffsetMs": 1565793.569084,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.313576500000004,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 28,
+          "endOffsetMs": 1625793.531417,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.969343000999988,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 29,
+          "endOffsetMs": 1685766.05975,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.178298332000013,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 30,
+          "endOffsetMs": 1746758.8275000001,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 8.752694376,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 31,
+          "endOffsetMs": 1807189.423209,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 8.158709459999994,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 32,
+          "endOffsetMs": 1865921.514292,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.8927875809999986,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 33,
+          "endOffsetMs": 1925961.623625,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.162049916000009,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 34,
+          "endOffsetMs": 1986324.914084,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.131031960999991,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 35,
+          "endOffsetMs": 2046106.629042,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.397772083000006,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 36,
+          "endOffsetMs": 2105870.395209,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.404093958000002,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 37,
+          "endOffsetMs": 2166020.039875,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.213238497999998,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 38,
+          "endOffsetMs": 2225937.056167,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.143879957999994,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 39,
+          "endOffsetMs": 2285507.5823749998,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 6.939912292000004,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 40,
+          "endOffsetMs": 2346217.0913339998,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.491026707999992,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 41,
+          "endOffsetMs": 2406090.107959,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.102570417000004,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 42,
+          "endOffsetMs": 2466098.6122089997,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.440099877000002,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 43,
+          "endOffsetMs": 2526071.9292499996,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.335801664000007,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 44,
+          "endOffsetMs": 2585847.4261249998,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.308573293999988,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 45,
+          "endOffsetMs": 2646041.9706249996,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.477455290999987,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 46,
+          "endOffsetMs": 2706315.074875,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.428307126000006,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 47,
+          "endOffsetMs": 2766151.807625,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.507812374000006,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 48,
+          "endOffsetMs": 2826378.0117499996,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.569672666999999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 49,
+          "endOffsetMs": 2886313.2317919997,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.527417124999997,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 50,
+          "endOffsetMs": 2945602.8164589996,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.401098500999991,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 51,
+          "endOffsetMs": 3006072.8696669997,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.503691499000042,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 52,
+          "endOffsetMs": 3066118.4644589997,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.507478000999953,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 53,
+          "endOffsetMs": 3125863.440792,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.410435416000043,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 54,
+          "endOffsetMs": 3186253.231125,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.558757123999986,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 55,
+          "endOffsetMs": 3246056.690834,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.42806758499999,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 56,
+          "endOffsetMs": 3306111.5859169997,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.502818706000006,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 57,
+          "endOffsetMs": 3366222.310667,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.5995499170000045,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 58,
+          "endOffsetMs": 3425740.0949999997,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.440076333,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 59,
+          "endOffsetMs": 3486158.93925,
+          "observedProcessCount": 6,
+          "nextMatchedCpuSeconds": 7.742354084999976,
+          "nextIdentityCount": 6
+        },
+        {
+          "cycle": 60,
+          "endOffsetMs": 3546758.206959,
+          "observedProcessCount": 6
+        }
+      ],
+      "cpuLimit": "Matched persistent process cumulative CPU deltas only; excludes exited/unobserved processes and is not exclusive total-workload CPU.",
+      "resourceDrops": "No recorded fixture outcome failures; no dedicated universal dropped-payload counter is available. Exact canonical and checkpoint oracles passed; do not equate this to all-transport drop measurement."
+    }
+  ],
+  "aggregate": {
+    "cycles": 100,
+    "httpAccepted": 200,
+    "httpCompleted": 200,
+    "acpPrompts": 200,
+    "checkpointTeams": 6,
+    "checkpointTeamRequests": 48,
+    "fixedMountedBaselineCycles": 72,
+    "extraForegroundOwnerCycles": 28
+  },
+  "conclusion": "Functional/canonical/checkpoint evidence is consistent. Original analyzer records mounted transport issues. Fixed single-connection/single-standing-owner baseline explains 10m and60m only;30m has unresolved additional connections/owners. R02/leak/performance acceptance is not established by this review.",
+  "sourceReviewedBackendConclusion": {
+    "reference": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-review-v36-backend.json",
+    "retainedPayload": "Stage/global logical credits and durable journal/replay ownership contracts remain implemented; sampled seven transient stages are zero after work. This does not prove physical memory absence of leaks.",
+    "transport": "4096 owner base and4096 WS connection base are source-defined; queuedPackets0 plus byte decomposition alone does not identify additional owner provenance.",
+    "restart": "Completed2k transcript real reopens and stoppedDB raw orphan are separate evidence scopes; active cancel/restart and SC21 are distinct campaigns.",
+    "residual": "Two synchronous count-only encoders remain inferred bounded temporary allocation; not retained leak, not universally zero encoding. Prior review documents conservative ~12MiB temporary ceiling, unmeasured and unimplemented optimization."
+  },
+  "pending": [
+    "30m extra foreground connections/standing result owners require provenance or controlled detach evidence; cannot subtract arbitrary owners.",
+    "DOM nodes/listeners increase in each independent run; later route ownership roots0 does not prove detached DOM garbage collection. No retained-object/heap attribution captured.",
+    "RSS/footprint and startup/latency trends require separate R02 paired analysis; no causal improvement or leak-free declaration.",
+    "OS native process polling omits exited processes/intermediate peaks; logical stages are not physical RAM."
+  ],
+  "workloadConfounders": {
+    "sourceTrace": [
+      "test/harness/desktop/scenarios/soak-acp.mjs:48 seedQualitySmoke once per cycle in unique workspace",
+      "test/harness/desktop/fixtures/datasets/seed-api.ts:43 creates project;79/106 creates HTTP/ACP agents",
+      "test/harness/desktop/runner/quality-smoke-cli.mjs:327-334 observes generation/native/CDP after ACP",
+      "test/harness/desktop/scenarios/soak.mjs:241-242 restores main scope AFTER onCycle observation"
+    ],
+    "knownGrowth": "One new ACP fixture project per cycle plus providers/models and two agents. Main-project conversation count grows one per cycle. Checkpoint teams add their own durable fixtures.",
+    "notMeasured": "Global project/agent counts and rendered catalog row counts are not recorded in the existing manifest; no exact DOM-node attribution or retained-detached-object census.",
+    "interpretation": "Observed DOM increase is confounded by an intentionally growing catalog and pre-teardown timing. This is not evidence sufficient to prove or disprove detached-object leaks.",
+    "transport": "30m extra WS/standing-owner provenance remains unresolved despite byte decomposition; no arbitrary multi-owner subtraction."
+  }
+}

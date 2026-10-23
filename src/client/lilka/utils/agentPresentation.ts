@@ -1,5 +1,6 @@
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 
 // These agents are grouped as system by name in case a legacy row predates the SYSTEM type migration.
 const LILKA_ASSISTANT_NAMES = new Set([
@@ -15,7 +16,13 @@ const SYSTEM_AGENT_NAMES = new Set<string>();
 export type AgentSidebarGroupId = 'user' | 'acp' | 'system';
 
 export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'type' | 'acpCommand' | 'acpProvider' | 'model' | 'displayName'> & {
-  executionSequence?: Array<{ type: string; id: string; name: string; command?: string; provider?: { id: string; name: string } | null }>;
+  executionSequence?: Array<{
+    type: string;
+    id: string;
+    name: string;
+    command?: string;
+    provider?: { id: string; name: string } | null;
+  }>;
 };
 
 export function getAgentListLabel(agent: Pick<AgentResponse, 'name' | 'displayName'>): string {
@@ -58,10 +65,20 @@ export function shouldExposeAcpOptionsInChat(agent: Parameters<typeof isAcpAgent
 
 export function getPrimaryAcpProvider(agent: {
   acpProvider?: { id: string; name: string; command: string } | null;
-  executionSequence?: Array<{ type: string; id: string; name: string; command?: string }> | null;
+  executionSequence?: Array<{
+    type: string;
+    id: string;
+    name: string;
+    command?: string;
+  }> | null;
 }): { id: string; name: string; command: string } | null {
   const sequenceProvider = agent.executionSequence?.find((entry) => entry.type === 'acp' && entry.command);
-  if (sequenceProvider?.command) return { id: sequenceProvider.id, name: sequenceProvider.name, command: sequenceProvider.command };
+  if (sequenceProvider?.command)
+    return {
+      id: sequenceProvider.id,
+      name: sequenceProvider.name,
+      command: sequenceProvider.command,
+    };
   return agent.acpProvider ?? null;
 }
 
@@ -172,12 +189,15 @@ export function describeAgentCopy(report?: AgentResponse['copyReport']): string 
 
 /** Prepare ACP backends even when a model or the Lilka Free facade runs first. */
 export function shouldWarmAcpInChat(
-  agent: Parameters<typeof getPrimaryAcpProvider>[0] & { model?: { provider?: { name?: string } | null } | null; fallbackAcpProviderIds?: string[] | null },
+  agent: Parameters<typeof getPrimaryAcpProvider>[0] & {
+    model?: { name?: string; provider?: { name?: string } | null } | null;
+    fallbackAcpProviderIds?: string[] | null;
+  },
 ): boolean {
   return Boolean(
     getPrimaryAcpProvider(agent) ||
       agent.fallbackAcpProviderIds?.length ||
-      agent.model?.provider?.name === 'lilka-free' ||
-      agent.executionSequence?.some((entry) => entry.type === 'model' && (entry as { provider?: { name?: string } }).provider?.name === 'lilka-free'),
+      isLilkaFreeModel(agent.model) ||
+      agent.executionSequence?.some((entry) => entry.type === 'model' && isLilkaFreeModel(entry as { name?: string; provider?: { name?: string } })),
   );
 }

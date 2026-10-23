@@ -35,11 +35,14 @@ import {
   portableProviderBaseUrl,
   portableStreamParts,
   redactProjectSnapshotText,
+  redactProjectSnapshotValue,
   sanitizeHarnessPortableValue,
 } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { type AgentIoProfile, AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
+import { routerModelEntries } from '@/server/shared/types/custom-model-router';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectWorkspaceSnapshotRepository } from '../repositories/project-workspace-snapshot.repository';
@@ -146,7 +149,7 @@ export class BuildProjectSnapshotUseCase {
     const knownModelIds = new Set(models.map((model) => model.id));
     // Include every concrete stage rather than exporting only the facade selected by the agent.
     const dependencyIds = unique(
-      models.flatMap((model) => (model.executionSequence ?? []).flatMap((entry) => (entry.type === 'model' && !knownModelIds.has(entry.id) ? [entry.id] : []))),
+      models.flatMap((model) => modelDependencies(model).flatMap((entry) => (entry.type === 'model' && !knownModelIds.has(entry.id) ? [entry.id] : []))),
     );
     if (dependencyIds.length) {
       const dependencies = this.modelsRepository ? await this.modelsRepository.findByIds(dependencyIds) : [];
@@ -155,14 +158,16 @@ export class BuildProjectSnapshotUseCase {
       models.push(...dependencies);
     }
     for (const model of models) {
-      for (const entry of model.executionSequence ?? []) {
+      for (const entry of modelDependencies(model)) {
         if (entry.type !== 'model') continue;
         const target = models.find((candidate) => candidate.id === entry.id);
+        if (model.routerConfig && target?.provider.name === 'github-copilot-account') throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router.');
         if (
           !target ||
+          target.routerConfig ||
           target.executionSequence?.length ||
           ['custom-models', 'lilka-free'].includes(target.provider.name) ||
-          target.interactionKind === 'choice'
+          (target.interactionKind === 'choice' && entry !== model.routerConfig?.decisionModel)
         ) {
           throw new BadRequestException(`Custom model stage must reference a concrete generative model: ${entry.id}`);
         }
@@ -173,7 +178,7 @@ export class BuildProjectSnapshotUseCase {
     }
     const acpRefs = new Map<string, string>();
     const acpProviders: Array<{ ref: string; name: string; registryId?: string }> = [];
-    const allEntries = [...agents.flatMap((agent) => agent.executionSequence ?? []), ...models.flatMap((model) => model.executionSequence ?? [])];
+    const allEntries = [...agents.flatMap((agent) => agent.executionSequence ?? []), ...models.flatMap((model) => modelDependencies(model))];
     for (const entry of allEntries) {
       if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
       const provider =
@@ -307,6 +312,7 @@ export class BuildProjectSnapshotUseCase {
           presencePenalty: agent.presencePenalty ?? null,
           frequencyPenalty: agent.frequencyPenalty ?? null,
           reasoningEffort: agent.reasoningEffort ?? null,
+          ...(agent.ioProfile ? { ioProfile: this.serializeAgentIoProfile(agent.ioProfile, toolRefs, modelRefs) } : {}),
           executionSequence: agent.executionSequence?.length
             ? agent.executionSequence.map((entry) =>
                 entry.type === 'acp'
@@ -530,6 +536,28 @@ export class BuildProjectSnapshotUseCase {
           })),
         })),
         models: models.map((model) => ({
+          ...(model.routerConfig
+            ? {
+                routerConfig: {
+                  ...model.routerConfig,
+                  candidates: model.routerConfig.candidates.map((entry) => ({ ...entry, ...portableCredential(entry), ref: modelRefs.get(entry.id)! })),
+                  decisionModel: {
+                    ...model.routerConfig.decisionModel,
+                    ...portableCredential(model.routerConfig.decisionModel),
+                    ref: modelRefs.get(model.routerConfig.decisionModel.id)!,
+                  },
+                  ...(model.routerConfig.synthesisModel
+                    ? {
+                        synthesisModel: {
+                          ...model.routerConfig.synthesisModel,
+                          ...portableCredential(model.routerConfig.synthesisModel),
+                          ref: modelRefs.get(model.routerConfig.synthesisModel.id)!,
+                        },
+                      }
+                    : {}),
+                },
+              }
+            : {}),
           ...(model.executionSequence?.length
             ? {
                 executionSequence: model.executionSequence.map((entry) => ({
@@ -806,6 +834,9 @@ export class BuildProjectSnapshotUseCase {
               delete config.order;
               delete config.condition;
               if (referenceKey) delete config[referenceKey];
+              if (row.migrationSource?.kind?.startsWith('lilkagent-compression') && action.kind === 'agent' && config.engineSource === undefined) {
+                config.engineSource = 'conversation';
+              }
               return {
                 ref: actionRefs.get(action.id)!,
                 kind: action.kind,
@@ -824,6 +855,29 @@ export class BuildProjectSnapshotUseCase {
         };
       }),
     );
+  }
+
+  private serializeAgentIoProfile(
+    ioProfile: AgentIoProfile,
+    toolRefs: ReadonlyMap<string, string>,
+    modelRefs: ReadonlyMap<string, string>,
+  ): AgentIoProfile {
+    const cloned = structuredClone(ioProfile);
+    if (cloned.response?.source.toolRef && toolRefs.has(cloned.response.source.toolRef)) {
+      cloned.response.source.toolRef = toolRefs.get(cloned.response.source.toolRef)!;
+    }
+    if (cloned.integrationRequirements?.length) {
+      cloned.integrationRequirements = cloned.integrationRequirements.map((requirement) => {
+        if (requirement.kind === 'tool' && toolRefs.has(requirement.ref)) {
+          return { ...requirement, ref: toolRefs.get(requirement.ref)! };
+        }
+        if (requirement.kind === 'model' && modelRefs.has(requirement.ref)) {
+          return { ...requirement, ref: modelRefs.get(requirement.ref)! };
+        }
+        return requirement;
+      });
+    }
+    return AgentIoProfileSchema.parse(redactProjectSnapshotValue(cloned));
   }
 
   private async portableRefs(projectId: string, type: HarnessRefType, items: readonly { id: string }[]): Promise<Map<string, string>> {
@@ -916,3 +970,10 @@ function localFilename(value: string): string {
 
 /** Per-trace ceiling for exported execution content to keep packages bounded. */
 const MAX_PORTABLE_TRACE_CONTENT_BYTES = 256 * 1024;
+
+function modelDependencies(model: {
+  executionSequence?: import('@/server/shared/types/execution-sequence').ExecutionBackendEntry[] | null;
+  routerConfig?: import('@/server/shared/types/custom-model-router').CustomModelRouterConfig | null;
+}) {
+  return [...(model.executionSequence ?? []), ...routerModelEntries(model.routerConfig)];
+}

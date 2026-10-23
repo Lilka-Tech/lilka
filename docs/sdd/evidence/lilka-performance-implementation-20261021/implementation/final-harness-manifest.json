@@ -1,0 +1,25 @@
+{
+  "sourceFingerprint": "79df1ffba3a80f993d19d9c8902dcc610567a6fe3b28daabba67334408728651",
+  "files": [
+    {
+      "path": "test/harness/desktop/scenarios/editor-retention.mjs",
+      "sha256": "e8e7a3eef577e02e8bc36bbb89388a5c4f0eae3b1ab757f66272a18a73dc52dc"
+    },
+    {
+      "path": "test/harness/desktop/scenarios/team-quality-smoke.mjs",
+      "sha256": "6afc7614d2bf17c011eb689d81e98ece6cfb71c326acd36ae85c2a68d87ec400"
+    },
+    {
+      "path": "test/harness/desktop/scenarios/team-quality-smoke.test.ts",
+      "sha256": "9b9179cce1bea939a2ec86c8f2bdb8956fe3afa0cc896b853e250b83064c1550"
+    },
+    {
+      "path": "test/harness/desktop/runner/packaged-runner.mjs",
+      "sha256": "deedb2434db4becb9b4b6ec19776eb4f8d621b4e00ee5325f855ea42cf38aa95"
+    },
+    {
+      "path": "test/harness/desktop/runner/quality-smoke-cli.mjs",
+      "sha256": "2c5b06ed824d661855ff14ed76ed5d1a68e9d952016a677386d493a3b6936c70"
+    }
+  ]
+}

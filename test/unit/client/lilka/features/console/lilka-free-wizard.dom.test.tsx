@@ -11,11 +11,28 @@ Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 const openSite = mock(() => {});
-mock.module('@/client/lilka/lib/electron', () => ({ openExternalUrl: openSite }));
+mock.module('@/client/lilka/lib/electron', () => ({
+  openExternalUrl: openSite,
+}));
 const apiKeys = [
-  { provider: 'openrouter', displayName: 'OpenRouter', keyCreationUrl: 'https://openrouter.ai/keys', configured: false },
-  { provider: 'groq', displayName: 'Groq', keyCreationUrl: 'https://console.groq.com/keys', configured: true },
-  { provider: 'nvidia-nim', displayName: 'NVIDIA NIM', keyCreationUrl: 'https://build.nvidia.com', configured: false },
+  {
+    provider: 'openrouter',
+    displayName: 'OpenRouter',
+    keyCreationUrl: 'https://openrouter.ai/keys',
+    configured: false,
+  },
+  {
+    provider: 'groq',
+    displayName: 'Groq',
+    keyCreationUrl: 'https://console.groq.com/keys',
+    configured: true,
+  },
+  {
+    provider: 'nvidia-nim',
+    displayName: 'NVIDIA NIM',
+    keyCreationUrl: 'https://build.nvidia.com',
+    configured: false,
+  },
 ];
 const report = () => ({
   acps: [{ registryId: 'kilo', installed: true, healthy: true, loginStarted: false }],
@@ -24,7 +41,10 @@ const report = () => ({
 });
 const loginAll = mock(async (): Promise<any> => report());
 const applyKey = mock(async (_input: any): Promise<any> => ({ configured: true }));
-const initOAuth = mock(async () => ({ authUrl: 'https://github.com/login', externalBrowserOpened: false }));
+const initOAuth = mock(async () => ({
+  authUrl: 'https://github.com/login',
+  externalBrowserOpened: false,
+}));
 const completeOAuth = mock(async () => ({}));
 const install = mock(async () => ({ id: 'kilo', healthy: true, error: null }));
 const invalidate = mock(async () => {});
@@ -55,7 +75,11 @@ mock.module('@/client/lilka/service', () => ({
     freeSetupRouter: {
       describeFreeSetup: {
         useQuery: () => ({
-          data: { apiKeys, acps: [{ registryId: 'kilo', name: 'Kilo' }], oauth: [{ provider: 'github-copilot', displayName: 'Copilot' }] },
+          data: {
+            apiKeys,
+            acps: [{ registryId: 'kilo', name: 'Kilo' }],
+            oauth: [{ provider: 'github-copilot', displayName: 'Copilot' }],
+          },
           isLoading: false,
           isError: false,
         }),
@@ -69,7 +93,7 @@ mock.module('@/client/lilka/service', () => ({
   },
 }));
 const { createRoot } = await import('react-dom/client');
-const { LilkaFreeSetupDialog } = await import('@/client/lilka/features/console/views/AiView/LilkaFreeWizard');
+const { LilkaFreeSetupDialog, LilkaFreeWizard } = await import('@/client/lilka/features/console/views/AiView/LilkaFreeWizard');
 const { setUiLanguage } = await import('@/client/lilka/i18n');
 let root: ReturnType<typeof createRoot>;
 const close = mock(() => {});
@@ -139,7 +163,10 @@ it('attempts native ACP connections before opening the first API key site and op
   expect(document.querySelectorAll('input[type="password"]')).toHaveLength(1);
   await typeKey('  synthetic-key  ');
   await submit();
-  expect(applyKey).toHaveBeenCalledWith({ provider: 'openrouter', apiKey: 'synthetic-key' });
+  expect(applyKey).toHaveBeenCalledWith({
+    provider: 'openrouter',
+    apiKey: 'synthetic-key',
+  });
   expect(openSite.mock.calls).toEqual([['https://openrouter.ai/keys'], ['https://build.nvidia.com']]);
   expect(input().value).toBe('');
   await click('Skip');
@@ -171,12 +198,18 @@ it('lets users replace an existing key individually without installing agents or
   expect(openSite.mock.calls).toEqual([['https://console.groq.com/keys']]);
   await typeKey('replacement');
   await submit();
-  expect(applyKey).toHaveBeenCalledWith({ provider: 'groq', apiKey: 'replacement' });
+  expect(applyKey).toHaveBeenCalledWith({
+    provider: 'groq',
+    apiKey: 'replacement',
+  });
   expect(input()).toBeNull();
   expect(button('Connect agents and sign in')).toBeDefined();
 });
 it('does not require a failed optional OAuth connection to finish adding API keys', async () => {
-  loginAll.mockImplementationOnce(async () => ({ ...report(), oauth: { provider: 'github-copilot', connected: false } }));
+  loginAll.mockImplementationOnce(async () => ({
+    ...report(),
+    oauth: { provider: 'github-copilot', connected: false },
+  }));
   completeOAuth.mockImplementationOnce(async () => {
     throw new Error('OAuth expired');
   });
@@ -206,7 +239,15 @@ it('reports an incomplete setup when all connections fail and all keys are skipp
   apiKeys[1].configured = false;
   loginAll.mockImplementationOnce(async () => ({
     ...report(),
-    acps: [{ registryId: 'kilo', installed: false, healthy: false, installError: 'Install failed', loginStarted: false }],
+    acps: [
+      {
+        registryId: 'kilo',
+        installed: false,
+        healthy: false,
+        installError: 'Install failed',
+        loginStarted: false,
+      },
+    ],
     oauth: { provider: 'github-copilot', connected: false },
   }));
   try {
@@ -229,4 +270,26 @@ it('lets the user close the modal while native browser logins remain in progress
   await act(async () => window.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape' })));
   expect(close).toHaveBeenCalledTimes(1);
   await act(async () => pending.resolve(report()));
+});
+
+it('hides the setup card after a free resource has been configured', async () => {
+  await act(async () => root.render(<LilkaFreeWizard />));
+  expect(document.body.textContent).not.toContain('Lilka Free');
+  expect(document.querySelector('button')).toBeNull();
+});
+
+it('shows setup before configuration and removes it when a key becomes configured', async () => {
+  const previous = apiKeys.map((entry) => entry.configured);
+  try {
+    for (const entry of apiKeys) entry.configured = false;
+    await act(async () => root.render(<LilkaFreeWizard />));
+    expect(document.body.textContent).toContain('Set up Lilka Free');
+    apiKeys[0]!.configured = true;
+    await act(async () => root.render(<LilkaFreeWizard />));
+    expect(document.querySelector('button')).toBeNull();
+  } finally {
+    apiKeys.forEach((entry, index) => {
+      entry.configured = previous[index]!;
+    });
+  }
 });

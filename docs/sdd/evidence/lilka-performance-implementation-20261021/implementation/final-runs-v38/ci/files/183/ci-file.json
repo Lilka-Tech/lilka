@@ -1,0 +1,40 @@
+{
+  "group": "default-aggregate-crossstage",
+  "file": "test/harness/desktop/scenarios/dual-task-observers.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 2,
+  "failed": 0,
+  "durationMs": 447,
+  "sourceSha256": "a9219c8eb8425ecf78d898032cc6a69c862924701cb3ce49a0141fd785b5e839",
+  "isolation": {
+    "loopback": true,
+    "loopbackIPv6": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "arbitraryLoopbackDenied": [],
+    "loopbackAllowlist": {
+      "enforced": false,
+      "scope": "qualified legacy dynamic loopback profile"
+    },
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "badc0971-9c1d-42dd-962a-17f85f1e4205",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-M4oBY8/artifacts"
+}

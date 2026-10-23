@@ -1,0 +1,59 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/domain/services/closed-execution-budget.test.ts:
+(pass) caps closed loop configuration before effects and rejects oversized resumed trace before cloning [0.85ms]
+(pass) oversized error is an explicit bounded diagnostic with original byte count and digest [1.18ms]
+(pass) bounds invocation fanout before further effects and releases aggregate execution budget [0.15ms]
+(pass) accepted oversized effect fails explicitly, preserves its fingerprint and dispatches no next effect [0.46ms]
+(pass) retains shared closed state once per owner until explicit lifecycle release [0.07ms]
+(pass) transfers already charged result into lifecycle owner without releasing it at executor return [0.10ms]
+(pass) rejects oversized input-request schema before suspension or any effect [1.12ms]
+(pass) does not dispatch another decision once the resumed trace has no entry capacity [1.29ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/domain/services/resumable-agent-executor.service.test.ts:
+(pass) ClosedAgentExecutorService > coordinates decision, effect, observation and DONE without a generative invocation [0.29ms]
+(pass) ClosedAgentExecutorService > suspends with a typed input request before any effect [0.08ms]
+(pass) ClosedAgentExecutorService > rejects unbounded loops before any decision or effect (S1OA-20) [0.08ms]
+(pass) ClosedAgentExecutorService > preserves a provider failure as a typed operational result rather than a generation error (S1OA-24) [0.07ms]
+(pass) ClosedAgentExecutorService > rejects direct or indirect generative invocation accounting [0.05ms]
+(pass) ClosedAgentExecutorService > stops deterministically on step, effect and no-progress budgets [0.11ms]
+(pass) ClosedAgentExecutorService > stops on cancellation and timeout with inspectable partial state [5.83ms]
+(pass) ClosedAgentExecutorService > records failed effects as observations and never marks their fingerprint completed [0.13ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/domain/services/conversation-generation-run.service.test.ts:
+(pass) ConversationGenerationRunService > timestamps actual publication once and preserves the same observed time on replay [6.88ms]
+(pass) ConversationGenerationRunService > keeps generation running when an observer unsubscribes [5.80ms]
+(pass) ConversationGenerationRunService > aborts the run only through explicit cancellation [0.25ms]
+(pass) ConversationGenerationRunService > cancels pending subagent questions on the dialogue coordinator when a live run is cancelled [0.12ms]
+(pass) ConversationGenerationRunService > replays only events after the requested event index [5.76ms]
+(pass) ConversationGenerationRunService > continues from replay into live events without duplicating the replay boundary [0.14ms]
+(pass) ConversationGenerationRunService > rejects a second active run for the same conversation [0.17ms]
+(pass) ConversationGenerationRunService > returns active generation ids for the sidebar in one query [5.75ms]
+(pass) ConversationGenerationRunService > persists run status transitions in the repository [5.80ms]
+(pass) ConversationGenerationRunService > exposes the latest persisted interruption after a runtime restart [0.42ms]
+(pass) ConversationGenerationRunService > cancels a persisted active run when memory no longer has it [0.20ms]
+(pass) ConversationGenerationRunService > reconciles persisted active runs missing from memory when querying active generation [0.08ms]
+(pass) ConversationGenerationRunService > cancels via conversationId when stale runId is unknown but an active run exists in memory [0.14ms]
+(pass) ConversationGenerationRunService > defers subscription completion until execute finishes after cancellation [11.35ms]
+(pass) ConversationGenerationRunService > persists interruptionTimeoutMs when generation fails with stream idle timeout [5.96ms]
+(pass) does not classify a live run as restarted while its terminal error is being persisted [6.04ms]
+(pass) serializes nullable persisted history fields into the public response contract [1.46ms]
+(pass) serializes completed persisted runs with nullable error fields through the public contract after restart [0.48ms]
+(pass) deserializes legacy runs with generative defaults for closed execution metadata [0.06ms]
+(pass) round-trips waiting closed execution metadata and cancels the persisted waiting run [0.09ms]
+(pass) persists a closed execution checkpoint, validates input, resumes the same executor, and records an ordered zero-generative trace [25.42ms]
+(pass) keeps a persisted waiting checkpoint recoverable after restart without falsely resuming it [3.58ms]
+(pass) cancels a live closed run while it is waiting without deadlocking or allowing a later resume [5.98ms]
+(pass) self-heals when terminal persistence fails so a new send is not permanently blocked [11.49ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/closed-run-metadata-sql.test.ts:
+(pass) actual TypeORM run metadata never hydrates legacy closed trace/observations and keeps pending input schema [51.73ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/closed-execution-details-sql.test.ts:
+(pass) real SQLite closed detail pages preserve Unicode and reject foreign ownership, changed cursor and oversized legacy body [8.88ms]
+
+ 42 pass
+ 0 fail
+ 158 expect() calls
+Ran 42 tests across 5 files. [971.00ms]
+Isolated test artifacts: /private/tmp/lilka-quality-2GVvgu/artifacts

@@ -1,0 +1,10 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/contracts/font-assets.test.ts:
+(pass) font allowlist validates magic, exact regular identity, limits and CLI before spawn [4.83ms]
+(pass) actual Seatbelt literal font read does not expose sibling HOME or .env [430.57ms]
+
+ 2 pass
+ 0 fail
+ 11 expect() calls
+Ran 2 tests across 1 file. [454.00ms]

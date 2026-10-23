@@ -2,7 +2,6 @@ import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOptionsBar';
-import { AcpRegistryBindingsManager } from '@/client/lilka/features/console/views/AcpView/AcpRegistryBindingsManager';
 
 // Real ACP-native discovery payload as returned by a ready warm session.
 const readyDiscovery = {
@@ -63,7 +62,6 @@ function Harness() {
         </section>
         <section data-testid="connected-accounts">
           <h2>Connected accounts</h2>
-          <AcpRegistryBindingsManager />
         </section>
       </div>
     </MemoryRouter>

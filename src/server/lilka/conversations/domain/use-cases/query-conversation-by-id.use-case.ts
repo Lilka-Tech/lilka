@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
-import { compactStreamPartsForRead } from '@/server/lilka/messages/domain/services/stream-part-coalescence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationLinkedTaskService } from '../services/conversation-linked-task.service';
@@ -18,50 +17,24 @@ export class QueryConversationByIdUseCase {
     private readonly transitions: ConversationTransitionService,
   ) {}
 
+  checkpointPage(id: string, beforeVersion?: number, limit?: number) { return this.contextCheckpoints.presentationPage(id, beforeVersion, limit); }
+  checkpointRange(id: string, checkpointId: string, field: 'summary' | 'sourceReferences', offset?: number, limitBytes?: number) { return this.contextCheckpoints.presentationRange(id, checkpointId, field, offset, limitBytes); }
   async execute(id: UUID) {
     this.logger.info(`Querying conversation with id ${id}`);
 
-    const conversation = await this.conversationRepository.findConversationById(id);
-    for (const message of conversation.messages ?? []) {
-      if (message.streamParts?.length) {
-        message.streamParts = compactStreamPartsForRead(message.streamParts);
-      }
-      // Surface the stable author id under the portable `authorId` name for the client.
-      (message as { authorId?: string | null }).authorId = message.actorUserId ?? null;
-    }
+    const conversation = await this.conversationRepository.findConversationMetadataById(id);
     const resolved = await this.conversationLinkedTaskService.ensureLinkedTask(conversation);
-    const contextCheckpoints = (await this.contextCheckpoints.findByOwner('conversation', id))
-      .filter((checkpoint) => checkpoint.status === 'completed' && Boolean(checkpoint.summary?.trim()))
-      .map((checkpoint) => {
-        const metadata = checkpoint.modelMetadata ?? {};
-        const backend = metadata.backend === 'acp' ? ('acp' as const) : ('model' as const);
-        const sourceMessageIds = checkpoint.sourceReferences.flatMap((reference) =>
-          reference.startsWith('message:') ? [reference.slice('message:'.length)] : [],
-        );
-        return {
-          id: checkpoint.id,
-          version: checkpoint.version,
-          summary: checkpoint.summary as string,
-          createdAt: checkpoint.createdAt,
-          sourceMessageIds,
-          sourceMessageCount: sourceMessageIds.length,
-          coveredUntilMessageId: sourceMessageIds.at(-1) ?? null,
-          tokensBefore: checkpoint.tokensBefore,
-          summaryTokens: checkpoint.summaryTokens,
-          retainedTokens: checkpoint.retainedTokens,
-          tokensAfter: checkpoint.tokensAfter,
-          fallbackUsed: checkpoint.reason.includes('fallback'),
-          backend,
-          continuity: backend === 'acp' ? ('not_retransmitted' as const) : ('replaced' as const),
-        };
-      });
+    const checkpointPage = await this.contextCheckpoints.presentationPage(id);
+    const contextCheckpoints = checkpointPage.checkpoints;
 
     this.logger.info(`Conversation with id ${id} found`);
 
     const { transitionLog: _transitionLog, ...response } = resolved;
     return {
       ...response,
+      messages: [],
       contextCheckpoints,
+      contextCheckpointCursor: checkpointPage.nextVersion,
       transitions: this.transitions.list(resolved),
     };
   }

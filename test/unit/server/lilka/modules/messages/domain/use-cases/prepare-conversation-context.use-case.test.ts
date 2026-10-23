@@ -1,3 +1,4 @@
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { describe, expect, it, mock } from 'bun:test';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
 import { PrepareConversationContextUseCase } from '@/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case';
@@ -9,13 +10,13 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     const content = new HookContentStore();
     let selected = false;
     const compact = mock(async () => ({ id: 'checkpoint', summary: 'selected summary' }));
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       { estimateMessagesTokens: () => 100, boundWithExclusions: () => ({ history: [], excluded: [{ id: 'old' }] }) } as any,
       {
         findHistoryByConversationId: async () => [{ id: 'old' }, { id: 'new-1' }, { id: 'new-2' }],
         markMessagesExcludedFromContext: async () => undefined,
       } as any,
-      { findActive: async () => null } as any,
+      { findActiveBounded: async () => null } as any,
       { compact } as any,
       { getModelInstanceAsync: async () => ({}) } as any,
       createPinoLoggerMock() as any,
@@ -44,7 +45,7 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     const resolveModel = mock(async () => {
       throw new Error('must not call the model twice');
     });
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       { estimateMessagesTokens: () => 100 } as any,
       {
         findHistoryByConversationId: async () => [
@@ -55,7 +56,7 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
         ],
         markMessagesExcludedFromContext: async () => undefined,
       } as any,
-      { findActive: async () => ({ id: 'previous', summary: 'previous decisions', sourceReferences: [] }) } as any,
+      { findActiveBounded: async () => ({ id: 'previous', summary: 'previous decisions', sourceReferences: [] }) } as any,
       { compact } as any,
       { getModelInstanceAsync: resolveModel } as any,
       createPinoLoggerMock() as any,
@@ -85,17 +86,49 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     expect(compact.mock.calls[0]?.[0].compressionSummary).toBe('agent handoff summary');
   });
 
+  it('does not apply a delegated summary that fails consumer validation', async () => {
+    const content = new HookContentStore();
+    const compact = mock(async () => ({ id: 'checkpoint-new', summary: 'should not apply' }));
+    const service = new TestPrepareContext(
+      { estimateMessagesTokens: () => 100 } as any,
+      {
+        findHistoryByConversationId: async () => [{ id: 'old-user', role: 'user', content: 'tiny' }],
+        markMessagesExcludedFromContext: async () => undefined,
+      } as any,
+      { findActiveBounded: async () => ({ id: 'previous', summary: 'keep me', sourceReferences: [] }) } as any,
+      { compact } as any,
+      { getModelInstanceAsync: async () => ({}) } as any,
+      createPinoLoggerMock() as any,
+      {
+        execute: async (event: any, state: Record<string, any>) => {
+          if (event.boundary !== 'context' || event.phase !== 'before') return state;
+          const oversized = 'x'.repeat(200);
+          return { context: { messages: content.put(JSON.stringify({ kind: 'compression-result', summary: oversized })) } };
+        },
+      } as any,
+      content,
+    );
+    const checkpoint = await service.compactNow({
+      conversationId: 'conversation-id' as any,
+      projectId: 'project-id' as any,
+      backend: 'model',
+      model: { id: 'model', name: 'Model' } as any,
+    });
+    expect(checkpoint).toMatchObject({ id: 'previous', summary: 'keep me' });
+    expect(compact).not.toHaveBeenCalled();
+  });
+
   it('manually compacts eligible history while retaining the latest complete turn for model and ACP conversations', async () => {
     const history = ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map((id) => ({ id, content: id }));
     const compacted: string[][] = [];
     const exclusions: string[][] = [];
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       {} as any,
       {
         findHistoryByConversationId: async () => history,
         markMessagesExcludedFromContext: async (ids: string[]) => exclusions.push(ids),
       } as any,
-      { findActive: async () => null } as any,
+      { findActiveBounded: async () => null } as any,
       {
         compact: async (input: any) => {
           compacted.push(input.messages.map((message: any) => message.id));
@@ -122,7 +155,7 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
   it('forwards the manual focus instruction to compaction and omits it on the automatic path', async () => {
     const history = ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map((id) => ({ id, content: id }));
     const focusValues: Array<string | undefined> = [];
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       {
         boundWithExclusions: () => ({
           history: [{ id: 'latest-assistant', content: 'latest-assistant' }],
@@ -133,7 +166,7 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
         findHistoryByConversationId: async () => history,
         markMessagesExcludedFromContext: async () => undefined,
       } as any,
-      { findActive: async () => null } as any,
+      { findActiveBounded: async () => null } as any,
       {
         compact: async (input: any) => {
           focusValues.push(input.focusInstruction);
@@ -150,14 +183,14 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       model: { id: 'model', name: 'Model' } as any,
       focusInstruction: 'Foque na fase de testes de smoke',
     });
-    await service.execute({
+    await service.execute(completeHistoryFixture({
       conversationId: 'conversation-id' as any,
       strategy: AgentContextStrategy.COMPACTION,
       history: [{ id: 'latest-assistant', content: 'latest-assistant' }] as any,
       currentPrompt: [{ type: 'text', text: 'continue' }],
       backend: 'model',
       model: { id: 'model', name: 'Model', contextWindow: 1000 } as any,
-    });
+    }));
 
     expect(focusValues[0]).toBe('Foque na fase de testes de smoke');
     expect(focusValues[1]).toBeUndefined();
@@ -166,37 +199,37 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     const compact = mock(async () => {
       throw new Error('must not compact');
     });
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       { boundWithExclusions: () => ({ history: [], excluded: [] }), boundByCount: () => ({ history: [], excluded: [] }) } as never,
       { markMessagesExcludedFromContext: async () => undefined } as never,
-      { findActive: async () => null } as never,
+      { findActiveBounded: async () => null } as never,
       { compact } as never,
       {} as never,
       { info() {}, warn() {} } as never,
       { resolve: async () => ({ enabled: false }) } as never,
     );
-    await service.execute({
+    await service.execute(completeHistoryFixture({
       conversationId: crypto.randomUUID() as never,
       strategy: AgentContextStrategy.COMPACTION,
       history: [],
       currentPrompt: [],
       backend: 'model',
       model: { contextWindow: 1000 } as never,
-    });
+    }));
     expect(compact).not.toHaveBeenCalled();
   });
   it('sends only the bounded tail for sliding window and excludes old messages without deleting them', async () => {
     const old = { id: 'message-1', content: 'old message' } as any;
     const recent = { id: 'message-2', content: 'recent message' } as any;
     const exclusions: Array<{ ids: string[]; reason: string }> = [];
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       {
         boundWithExclusions: () => ({ history: [recent], excluded: [old] }),
       } as any,
       {
         markMessagesExcludedFromContext: async (ids: string[], reason: string) => exclusions.push({ ids, reason }),
       } as any,
-      { findActive: async () => null } as any,
+      { findActiveBounded: async () => null } as any,
       {
         compact: async () => {
           throw new Error('sliding window must not compact');
@@ -206,13 +239,13 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       createPinoLoggerMock() as any,
     );
 
-    const result = await service.execute({
+    const result = await service.execute(completeHistoryFixture({
       conversationId: 'conversation-id' as any,
       strategy: AgentContextStrategy.SLIDING_WINDOW,
       history: [old, recent],
       currentPrompt: [{ type: 'text', text: 'continue' }],
       model: { id: 'model-1', name: 'Qwen' } as any,
-    });
+    }));
 
     expect(result).toEqual({ history: [recent] });
     expect(exclusions).toEqual([{ ids: ['message-1'], reason: AgentContextStrategy.SLIDING_WINDOW }]);
@@ -223,14 +256,14 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     const recent = { id: 'message-2', content: 'recent message' } as any;
     const exclusions: Array<{ ids: string[]; reason: string }> = [];
     let compactedMessages: any[] = [];
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       {
         boundWithExclusions: () => ({ history: [recent], excluded: [old] }),
       } as any,
       {
         markMessagesExcludedFromContext: async (ids: string[], reason: string) => exclusions.push({ ids, reason }),
       } as any,
-      { findActive: async () => null } as any,
+      { findActiveBounded: async () => null } as any,
       {
         compact: async (input: any) => {
           compactedMessages = input.messages;
@@ -241,13 +274,13 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       createPinoLoggerMock() as any,
     );
 
-    const result = await service.execute({
+    const result = await service.execute(completeHistoryFixture({
       conversationId: 'conversation-id' as any,
       strategy: AgentContextStrategy.COMPACTION,
       history: [old, recent],
       currentPrompt: [{ type: 'text', text: 'continue' }],
       model: { id: 'model-1', name: 'Qwen' } as any,
-    });
+    }));
 
     expect(result.history).toEqual([recent]);
     expect(result.conversationContext).toContain('durable summary');
@@ -257,13 +290,13 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
 
   it('uses the active append-only checkpoint as the effective conversation summary', async () => {
     const history = [{ id: 'message-2', content: 'recent message' }] as any[];
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       {
         boundWithExclusions: () => ({ history, excluded: [] }),
       } as any,
       { markMessagesExcludedFromContext: async () => undefined } as any,
       {
-        findActive: async () => ({
+        findActiveBounded: async () => ({
           id: 'checkpoint-2',
           ownerType: 'conversation',
           ownerId: 'conversation-id',
@@ -276,13 +309,13 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       createPinoLoggerMock() as any,
     );
 
-    const result = await service.execute({
+    const result = await service.execute(completeHistoryFixture({
       conversationId: 'conversation-id' as any,
       strategy: AgentContextStrategy.COMPACTION,
       history: history as any,
       currentPrompt: [{ type: 'text', text: 'continue' }],
       model: { id: 'model-1', name: 'Qwen' } as any,
-    });
+    }));
 
     expect(result.history).toEqual(history);
     expect(result.conversationContext).toContain('authoritative checkpoint summary');
@@ -292,12 +325,12 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     const old = { id: 'message-1', content: 'old message' } as any;
     const recent = { id: 'message-2', content: 'recent message' } as any;
     let modelResolutionAttempted = false;
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       {
         boundByCount: () => ({ history: [recent], excluded: [old] }),
       } as any,
       { markMessagesExcludedFromContext: async () => undefined } as any,
-      { findActive: async () => null } as any,
+      { findActiveBounded: async () => null } as any,
       {
         compact: async (input: any) => ({
           id: 'checkpoint-acp',
@@ -314,13 +347,13 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       createPinoLoggerMock() as any,
     );
 
-    const result = await service.execute({
+    const result = await service.execute(completeHistoryFixture({
       conversationId: 'conversation-id' as any,
       strategy: AgentContextStrategy.COMPACTION,
       history: [old, recent],
       currentPrompt: [{ type: 'text', text: 'continue' }],
       backend: 'acp',
-    });
+    }));
 
     expect(result.history).toEqual([old, recent]);
     expect(result.conversationContext).toBeUndefined();
@@ -332,12 +365,12 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     const previouslyExcluded = { id: 'message-1', content: 'old', contextExcluded: true, contextExclusionReason: AgentContextStrategy.SLIDING_WINDOW } as any;
     const recent = { id: 'message-2', content: 'recent', contextExcluded: false } as any;
     let compacted: any[] = [];
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       {
         boundWithExclusions: (input: any) => ({ history: [recent], excluded: [input.history[0]] }),
       } as any,
       { markMessagesExcludedFromContext: async () => undefined } as any,
-      { findActive: async () => null } as any,
+      { findActiveBounded: async () => null } as any,
       {
         compact: async (input: any) => {
           compacted = input.messages;
@@ -348,7 +381,7 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       createPinoLoggerMock() as any,
     );
 
-    await service.execute({
+    await service.execute(completeHistoryFixture({
       conversationId: 'conversation-id' as any,
       strategy: AgentContextStrategy.COMPACTION,
       history: [recent],
@@ -356,7 +389,7 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       currentPrompt: [{ type: 'text', text: 'continue' }],
       backend: 'model',
       model: { id: 'model-1', name: 'Qwen' } as any,
-    });
+    }));
 
     expect(compacted).toEqual([previouslyExcluded]);
   });
@@ -370,11 +403,11 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
     } as any;
     const canonical = { id: 'message-new', content: 'corrected instruction' } as any;
     let existingCheckpoint: unknown = 'not-called';
-    const service = new PrepareConversationContextUseCase(
+    const service = new TestPrepareContext(
       { boundWithExclusions: () => ({ history: [], excluded: [canonical] }) } as any,
       { markMessagesExcludedFromContext: async () => undefined } as any,
       {
-        findActive: async () => ({ id: 'stale-checkpoint', summary: 'stale summary', sourceReferences: ['message:message-old'] }),
+        findActiveBounded: async () => ({ id: 'stale-checkpoint', summary: 'stale summary', sourceReferences: ['message:message-old'] }),
       } as any,
       {
         compact: async (input: any) => {
@@ -386,14 +419,14 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       createPinoLoggerMock() as any,
     );
 
-    const result = await service.execute({
+    const result = await service.execute(completeHistoryFixture({
       conversationId: 'conversation-id' as any,
       strategy: AgentContextStrategy.COMPACTION,
       history: [canonical],
       durableHistory: [superseded, canonical],
       currentPrompt: [{ type: 'text', text: 'continue' }],
       model: { id: 'model-1', name: 'Qwen' } as any,
-    });
+    }));
 
     expect(existingCheckpoint).toBeNull();
     expect(result.conversationContext).toContain('corrected summary');
@@ -404,10 +437,10 @@ describe('manual compaction feedback', () => {
   it('reports no_op with the existing checkpoint and leaves the latest turn intact', async () => {
     const checkpoint = { id: 'existing', reason: 'conversation-context-window-fallback', sourceReferences: [], summary: 'prior summary' };
     let writes = 0;
-    const service = new PrepareConversationContextUseCase({} as any, {
+    const service = new TestPrepareContext({} as any, {
       findHistoryByConversationId: async () => [{ id: 'user-latest' }, { id: 'assistant-latest' }],
       markMessagesExcludedFromContext: async () => { writes += 1; },
-    } as any, { findActive: async () => checkpoint } as any, {} as any, {} as any, createPinoLoggerMock() as any);
+    } as any, { findActiveBounded: async () => checkpoint } as any, {} as any, {} as any, createPinoLoggerMock() as any);
     expect(await service.compactNowResult({ conversationId: 'conversation' as any, backend: 'model' })).toEqual({ status: 'no_op', strategy: null, checkpoint });
     expect(writes).toBe(0);
   });
@@ -419,10 +452,10 @@ describe('manual compaction feedback', () => {
     const content = new HookContentStore();
     const checkpoint = { id: 'new-checkpoint', reason, modelCallId, summary: 'summary', sourceReferences: [] };
     const excluded: string[][] = [];
-    const service = new PrepareConversationContextUseCase({ estimateMessagesTokens: () => 100 } as any, {
+    const service = new TestPrepareContext({ estimateMessagesTokens: () => 100 } as any, {
       findHistoryByConversationId: async () => ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map(id => ({ id, content: id })),
       markMessagesExcludedFromContext: async (ids: string[]) => { excluded.push(ids); },
-    } as any, { findActive: async () => null } as any, { compact: async () => checkpoint } as any, {} as any, createPinoLoggerMock() as any, {
+    } as any, { findActiveBounded: async () => null } as any, { compact: async () => checkpoint } as any, {} as any, createPinoLoggerMock() as any, {
       execute: async (event: any, state: any) => event.boundary === 'context' && event.phase === 'before'
         ? { context: { messages: content.put(JSON.stringify({ kind: 'compression-result', summary: 'summary' })) } } : state,
     } as any, content);
@@ -430,3 +463,15 @@ describe('manual compaction feedback', () => {
     expect(excluded).toEqual([['old-user', 'old-assistant']]);
   });
 });
+
+// These unit cases already supply the complete durable fixture in memory.
+// File-SQLite lazy lookup/projection is exercised by history-sql.test.ts.
+function completeHistoryFixture<T extends { history: unknown[]; durableHistory?: unknown[] }>(input:T) { return {...input,contextOwner: new ContextSourceOwner(),durableHistory:input.durableHistory??input.history}; }
+
+class TestPrepareContext extends PrepareConversationContextUseCase {
+ constructor(...args: ConstructorParameters<typeof PrepareConversationContextUseCase>) {
+  const checkpoint = args[2] as any;
+  checkpoint.findActiveIdentity ??= checkpoint.findActiveBounded;
+  super(...args);
+ }
+}

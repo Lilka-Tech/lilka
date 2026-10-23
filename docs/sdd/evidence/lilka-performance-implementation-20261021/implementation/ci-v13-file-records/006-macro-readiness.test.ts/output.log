@@ -1,0 +1,9 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/tests/contracts/macro-readiness.test.ts:
+(pass) partial macro app resolves current health dependencies without a preload and stays in its private root [3531.57ms]
+
+ 1 pass
+ 0 fail
+ 2 expect() calls
+Ran 1 test across 1 file. [3.54s]

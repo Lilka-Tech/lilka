@@ -1,7 +1,6 @@
 import { CloneLocalProjectUseCase } from './domain/use-cases/clone-local-project.use-case';
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { AcpProviderEntity } from '../acps/domain/entities/acp-provider.entity';
 import { AgencyModule } from '../agencies/agencies.module';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
@@ -98,7 +97,6 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
 @Module({
   imports: [
     forwardRef(() => HooksModule),
-    AcpBindingsModule,
     TypeOrmModule.forFeature([
       AcpProviderEntity,
       ProjectEntity,

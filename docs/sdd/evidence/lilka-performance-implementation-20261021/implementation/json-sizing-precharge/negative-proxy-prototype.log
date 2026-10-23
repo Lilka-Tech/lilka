@@ -1,0 +1,41 @@
+FAILED test/harness/desktop/scenarios/backend/bounded-json-byte-length.test.ts (4 pass, 1 fail) 605ms
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/bounded-json-byte-length.test.ts:
+(pass) exact DTO encoding size preserves Unicode, escapes, codecs, class data, aliases and JSON omission [25.44ms]
+19 |  const codec={toJSON(){invoked++;return 'expanded';}};
+20 |  const prototype=Object.create(Array.prototype);Object.defineProperty(prototype,'0',{get(){invoked++;return 'bad';}});const sparse=Array(1);Object.setPrototypeOf(sparse,prototype);
+21 |  const date=new Date();Object.defineProperty(date,'toISOString',{value(){invoked++;return 'expanded';}});
+22 |  const proxy=new Proxy({},{ownKeys(){invoked++;return [];},getPrototypeOf(){invoked++;return Object.prototype;}});
+23 |  const protoProxy=Object.create(proxy);
+24 |  for(const value of [accessor,codec,sparse,date,proxy,protoProxy])expect(()=>boundedJsonByteLength(value)).toThrow();expect(invoked).toBe(0);
+                                                                                                                                          ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 2
+
+      at <anonymous> (/Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/bounded-json-byte-length.test.ts:24:134)
+(fail) accessors and custom codecs never execute; shape/overflow is explicit without serializing [0.66ms]
+(pass) channel, window, transcript and journal reject oversize before any JSON encoding and preserve credits [1.44ms]
+(pass) unchanged exact channel cap accepts boundary and rejects one encoded byte more [0.15ms]
+(pass) reasoning coalescence preserves split surrogate JSON length and owns the joined batch until writer settles [0.43ms]
+
+ 4 pass
+ 1 fail
+ 89 expect() calls
+Ran 5 tests across 1 file. [45.00ms]
+ 179 |       }
+180 |     }, 250);
+181 |     code = await Promise.race([finished, budget]);
+182 |     const counts = testCounts(output);
+183 |     if (code !== 0 || counts.passed === 0 || counts.failed !== 0)
+184 |       throw new Error(`CI_TEST_FAILED:exit=${code},passed=${counts.passed},failed=${counts.failed}`);
+                      ^
+error: CI_TEST_FAILED:exit=1,passed=4,failed=1
+      at runFile (/private/tmp/lilka-performance-implementation-20261021/run-focused-root.mjs:184:17)
+
+PASSED test/unit/server/lilka/modules/messages/domain/services/bounded-event-channel.test.ts (5 pass, 0 fail) 360ms
+PASSED test/unit/server/lilka/modules/execution-traces/domain/services/journal-part-buffer.test.ts (8 pass, 0 fail) 493ms
+PASSED test/harness/desktop/scenarios/backend/default-aggregate-pressure.test.ts (1 pass, 0 fail) 588ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"failed","file":"test/harness/desktop/scenarios/backend/bounded-json-byte-length.test.ts","passed":4,"failed":1,"error":"CI_TEST_FAILED:exit=1,passed=4,failed=1","artifacts":"/private/tmp/lilka-quality-d7pcNJ/artifacts"},{"status":"passed","file":"test/unit/server/lilka/modules/messages/domain/services/bounded-event-channel.test.ts","passed":5,"failed":0,"artifacts":"/private/tmp/lilka-quality-S90r5L/artifacts"},{"status":"passed","file":"test/unit/server/lilka/modules/execution-traces/domain/services/journal-part-buffer.test.ts","passed":8,"failed":0,"artifacts":"/private/tmp/lilka-quality-2W5R5b/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/default-aggregate-pressure.test.ts","passed":1,"failed":0,"artifacts":"/private/tmp/lilka-quality-Olmg8i/artifacts"}]}

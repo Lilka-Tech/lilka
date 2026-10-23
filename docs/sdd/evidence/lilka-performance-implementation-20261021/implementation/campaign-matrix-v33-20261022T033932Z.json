@@ -1,0 +1,29 @@
+{
+  "revision": "v33",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "startup-small",
+      "modes": [
+        "--startup-small"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v33-startup-small-20261022T033932Z.log",
+      "startedAtUtc": "2026-10-22T03:39:32.500661+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-22T03:40:15.386028+00:00",
+      "artifacts": "/private/tmp/lilka-quality-qGQLDa/artifacts",
+      "status": "failed",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 21,
+        "remaining": 0,
+        "stopAttempt": 2,
+        "signal": "SIGTERM"
+      },
+      "error": {
+        "name": "Error",
+        "message": "STARTUP_UNCHANGED_MATERIALIZATION_READ_CONTENT"
+      }
+    }
+  ]
+}

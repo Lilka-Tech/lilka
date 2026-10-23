@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 
-type JournalAppend = (chunk: MessageStreamChunk) => void | Promise<void>;
+type JournalAppend = (chunk: MessageStreamChunk) => void | Promise<void | MessageStreamChunk> | MessageStreamChunk;
 
 const storage = new AsyncLocalStorage<{ append: JournalAppend }>();
 
@@ -30,7 +30,7 @@ export const workBrowserStreamJournal = {
     }
   },
 
-  emitBridgeCommand(detail: WorkBrowserBridgeJournalDetail): void {
+  async emitBridgeCommand(detail: WorkBrowserBridgeJournalDetail): Promise<void> {
     const ctx = storage.getStore();
     if (!ctx) return;
     const chunk: MessageStreamChunk = {
@@ -38,6 +38,6 @@ export const workBrowserStreamJournal = {
       eventType: 'work-browser-command',
       ...detail,
     };
-    void ctx.append(chunk);
+    await ctx.append(chunk);
   },
 };

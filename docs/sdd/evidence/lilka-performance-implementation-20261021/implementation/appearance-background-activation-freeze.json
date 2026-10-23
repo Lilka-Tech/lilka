@@ -1,0 +1,19 @@
+{
+  "capturedAt": "2026-10-21T15:17:32.207106+00:00",
+  "decision": "Preserve immediate unique index; serialize transaction and externally visible reads instead of invalid single CASE UPDATE.",
+  "test": {
+    "passed": 1,
+    "assertions": 14,
+    "artifact": "/private/tmp/lilka-quality-bWHoi4/artifacts"
+  },
+  "files": [
+    {
+      "path": "src/server/lilka/appearance-backgrounds/domain/repositories/appearance-background.repository.ts",
+      "sha256": "a5b779e4c24d84ad9f0bd50238a95a26da0b95ab6b9b24ecb396100e0ae0a482"
+    },
+    {
+      "path": "test/harness/desktop/scenarios/backend/appearance-background-activation-sql.test.ts",
+      "sha256": "c10674830d4f582cae451ae089552985139fac2012060d7b05320a9a38e6b98c"
+    }
+  ]
+}

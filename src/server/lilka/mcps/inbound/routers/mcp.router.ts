@@ -1,11 +1,11 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
+import { z } from 'zod';
 import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { McpConnectionContract } from '../../domain/contracts/mcp-connection.contract';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
-import { z } from 'zod';
-import { McpSecurityPolicyService } from '../../domain/services/mcp-security-policy.service';
 import { McpLiveEventService } from '../../domain/services/mcp-live-event.service';
+import { McpSecurityPolicyService } from '../../domain/services/mcp-security-policy.service';
 import { ConnectMcpUseCase } from '../../domain/use-cases/connect-mcp.use-case';
 import { CreateMcpUseCase } from '../../domain/use-cases/create-mcp.use-case';
 import { DeleteMcpUseCase } from '../../domain/use-cases/delete-mcp.use-case';
@@ -19,6 +19,7 @@ import {
   CreateMcpSchema,
   DeleteMcpSchema,
   DisconnectMcpSchema,
+  McpCatalogResponseSchema,
   McpListResponseSchema,
   McpResponseSchema,
   QueryMcpByIdSchema,
@@ -49,6 +50,25 @@ export class McpRouter {
 
   private withConnectionStatus(mcp: McpEntity) {
     return { ...mcp, connectionStatus: this.connection.isConnected(mcp.id) ? ('connected' as const) : ('disconnected' as const) };
+  }
+
+  @Query({ output: McpCatalogResponseSchema })
+  async queryMcpCatalog() {
+    return this.catalogSnapshot();
+  }
+
+  @Subscription({ output: McpCatalogResponseSchema })
+  async *subscribeMcpCatalog(@Options() options: ProcedureOptions) {
+    const changes = this.liveEvents.subscribe(options.signal);
+    yield await this.catalogSnapshot();
+    for await (const _ of changes) yield await this.catalogSnapshot();
+  }
+
+  private async catalogSnapshot() {
+    return (await this.queryMcpsUseCase.executeCatalog()).map((mcp) => ({
+      ...mcp,
+      connectionStatus: this.connection.isConnected(mcp.id) ? ('connected' as const) : ('disconnected' as const),
+    }));
   }
 
   @Query({

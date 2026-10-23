@@ -10,6 +10,7 @@ import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/d
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
+import { routerModelEntries } from '@/server/shared/types/custom-model-router';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../../domain/entities/agent.entity';
@@ -272,7 +273,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
     ]);
 
     // Custom models are deliberately a single level so no recursive resolution can change order.
-    const customEntries = models.flatMap((model) => model.executionSequence ?? []);
+    const customEntries = models.flatMap((model) => [...(model.executionSequence ?? []), ...routerModelEntries(model.routerConfig)]);
     const nestedModelIds = customEntries.filter((entry) => entry.type === 'model').map((entry) => entry.id);
     const nestedAcpIds = customEntries.filter((entry) => entry.type === 'acp').map((entry) => entry.id);
     const [nestedModels, nestedAcps] = await Promise.all([
@@ -286,13 +287,21 @@ export class AgentRepositoryAdapter implements AgentRepository {
     ]);
     const modelById = new Map([...models, ...nestedModels].map((m) => [m.id, m]));
     const acpById = new Map([...acpProviders, ...nestedAcps].map((p) => [p.id, p]));
+    for (const model of models) {
+      if (model.routerConfig)
+        model.routerParticipants = [...new Set(routerModelEntries(model.routerConfig).map((entry) => entry.id))].flatMap((id) => {
+          const participant = modelById.get(id);
+          return participant ? [participant] : [];
+        });
+    }
 
     for (const agent of agents) {
       const resolved: ResolvedExecutionEntry[] = [];
       for (const selected of agent.executionSequence ?? []) {
         const custom = selected.type === 'model' ? modelById.get(selected.id) : undefined;
-        const entries = custom?.executionSequence ?? [selected];
-        if (custom?.executionSequence && selected.credentialId) throw new NotFoundException('Selecione a chave em cada etapa do modelo personalizado.');
+        const entries = custom?.routerConfig ? [selected] : (custom?.executionSequence ?? [selected]);
+        if ((custom?.executionSequence || custom?.routerConfig) && selected.credentialId)
+          throw new NotFoundException('Selecione a chave em cada etapa do modelo personalizado.');
         for (const entry of entries) {
           if (entry.type === 'model') {
             const entity = modelById.get(entry.id);

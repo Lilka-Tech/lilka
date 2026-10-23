@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CLOSED_EXECUTION_LIMITS, ClosedExecutionBudget, ClosedExecutionCapacityError, closedDiagnosticMessage } from './closed-execution-budget';
 
 export type ActionCapability = {
   kind: string;
@@ -93,6 +94,9 @@ type Decision = {
 
 export type ClosedExecutionInput = {
   runId: string;
+  /** Internal lifecycle owner transfers charged result state into the live run. */
+  retentionOwner?: object;
+  retainedContext?: unknown;
   effectivePolicyHash: string;
   signal: AbortSignal;
   /** Set only by the composition root when an explicit generation route exists. */
@@ -130,11 +134,46 @@ export type ClosedExecutionInput = {
 @Injectable()
 export class ClosedAgentExecutorService {
   async execute(input: ClosedExecutionInput): Promise<ClosedExecutionResult> {
+    const budget = new ClosedExecutionBudget();
+    try {
+      const result = await this.executeBounded(input, budget);
+      if (input.retentionOwner) budget.transfer(input.retentionOwner);
+      return result;
+    } catch (error) {
+      if (!(error instanceof ClosedExecutionCapacityError)) throw error;
+      return {
+        status: 'failed',
+        stopReason: error.code,
+        effectivePolicyHash: input.effectivePolicyHash,
+        capabilitySetHash: '',
+        observations: [],
+        completedEffectFingerprints: [],
+        steps: 0,
+        effects: 0,
+        generativeInvocations: 0,
+        trace: [],
+      };
+    } finally {
+      budget.close();
+    }
+  }
+  private async executeBounded(input: ClosedExecutionInput, budget: ClosedExecutionBudget): Promise<ClosedExecutionResult> {
     const started = Date.now();
+    if (input.retainedContext) budget.retain(input.retainedContext);
     const initial = input.initialState;
-    const observations: ClosedObservation[] = structuredClone(initialValue(initial, 'observations', []));
-    const completed = new Set<string>(initialValue(initial, 'completedEffectFingerprints', []));
-    const trace: ClosedExecutionTraceEntry[] = structuredClone(initialValue(initial, 'trace', []));
+    if (
+      initial &&
+      (![initial.steps, initial.effects].every((value) => Number.isSafeInteger(value) && value >= 0) ||
+        initial.steps > CLOSED_EXECUTION_LIMITS.steps ||
+        initial.effects > CLOSED_EXECUTION_LIMITS.effects)
+    )
+      throw new ClosedExecutionCapacityError();
+    const observations: ClosedObservation[] = budget.array(
+      initialValue(initial, 'observations', []),
+      CLOSED_EXECUTION_LIMITS.steps + CLOSED_EXECUTION_LIMITS.effects,
+    );
+    const completed = new Set<string>(budget.array(initialValue(initial, 'completedEffectFingerprints', []), CLOSED_EXECUTION_LIMITS.effects));
+    const trace: ClosedExecutionTraceEntry[] = budget.array(initialValue(initial, 'trace', []), CLOSED_EXECUTION_LIMITS.traceEntries);
     const decisionState: DecisionState = {
       capabilitySetHash: '',
       steps: initialValue(initial, 'steps', 0),
@@ -146,16 +185,44 @@ export class ClosedAgentExecutorService {
       repeats: 0,
     };
     let activeOperation: NonNullable<ClosedExecutionResult['failedOperation']> = { operation: 'loop' };
-    const finish = (status: ClosedExecutionResult['status'], stopReason: string, inputRequest?: ClosedExecutionResult['inputRequest']): ClosedExecutionResult =>
-      finishExecution(input, decisionState, effectState, observations, completed, trace, activeOperation, status, stopReason, inputRequest);
+    const finish = (
+      status: ClosedExecutionResult['status'],
+      stopReason: string,
+      inputRequest?: ClosedExecutionResult['inputRequest'],
+    ): ClosedExecutionResult => {
+      if (inputRequest) budget.retain(inputRequest);
+      return finishExecution(
+        input,
+        decisionState,
+        effectState,
+        observations,
+        completed,
+        trace,
+        activeOperation,
+        status,
+        closedDiagnosticMessage(stopReason),
+        inputRequest,
+      );
+    };
 
-    if (!validExecutionLimits(input.limits)) return finish('failed', 'unbounded_loop');
+    if (!validExecutionLimits(input.limits))
+      return finish(
+        'failed',
+        (Number.isFinite(input.limits.maxSteps) && input.limits.maxSteps > CLOSED_EXECUTION_LIMITS.steps) ||
+          (Number.isFinite(input.limits.maxEffects) && input.limits.maxEffects > CLOSED_EXECUTION_LIMITS.effects) ||
+          (Number.isFinite(input.limits.maxNoProgress) && input.limits.maxNoProgress > CLOSED_EXECUTION_LIMITS.noProgress)
+          ? 'CLOSED_EXECUTION_LIMIT_EXCEEDED'
+          : 'unbounded_loop',
+      );
 
     try {
       while (decisionState.steps < input.limits.maxSteps) {
+        if (trace.length >= CLOSED_EXECUTION_LIMITS.traceEntries) return finish('failed', 'CLOSED_EXECUTION_CAPACITY_EXCEEDED');
         activeOperation = { operation: 'loop' };
         const iteration = await performDecision(input, observations, trace, decisionState, started);
         if ('stop' in iteration) return finish(iteration.stop.status, iteration.stop.reason);
+        const selected = iteration.proposals.find((proposal) => proposal.id === iteration.decision.proposalId);
+        if (selected) activeOperation = { operation: selected.operation, capability: selected.capability };
         const outcome = await processDecision(input, iteration, observations, completed, trace, effectState, started);
         if ('continue' in outcome) continue;
         if (outcome.activeOperation) activeOperation = outcome.activeOperation;
@@ -184,16 +251,31 @@ function handleExecutionFailure(
   error: unknown,
   finish: (status: ClosedExecutionResult['status'], reason: string) => ClosedExecutionResult,
 ): ClosedExecutionResult {
-  if (!state.decisionRecorded) for (const invocation of input.failedInvocationTrace?.() ?? []) trace.push({ ...invocation, sequence: trace.length + 1 });
+  if (error instanceof ClosedExecutionCapacityError) return finish('failed', error.code);
+  const failed = input.failedInvocationTrace?.() ?? [];
+  if (failed.length > CLOSED_EXECUTION_LIMITS.invocations) return finish('failed', 'CLOSED_EXECUTION_CAPACITY_EXCEEDED');
+  if (!state.decisionRecorded) {
+    try {
+      for (const invocation of failed) trace.push({ ...invocation, sequence: trace.length + 1 });
+    } catch (failure) {
+      if (failure instanceof ClosedExecutionCapacityError) return finish('failed', failure.code);
+      throw failure;
+    }
+  }
   if (input.signal.aborted) return finish('partial', 'cancelled');
   if (error instanceof ClosedExecutionTimeoutError) return finish('partial', 'timeout');
-  const reason = error instanceof Error ? error.message : 'closed_execution_failed';
-  trace.push({
-    sequence: trace.length + 1,
-    kind: 'stop',
-    durationMs: Date.now() - started,
-    outcome: reason,
-  });
+  const reason = closedDiagnosticMessage(error);
+  try {
+    trace.push({
+      sequence: trace.length + 1,
+      kind: 'stop',
+      durationMs: Date.now() - started,
+      outcome: reason,
+    });
+  } catch (failure) {
+    if (failure instanceof ClosedExecutionCapacityError) return finish('failed', failure.code);
+    throw failure;
+  }
   return finish('failed', reason);
 }
 
@@ -357,9 +439,10 @@ async function executeProposal(
     input.signal,
   );
   state.effects += 1;
+  // Preserve accepted effect identity even if its output cannot fit retained state.
+  if (effect.ok) completed.add(guard.fingerprint);
   recordEffect(trace, observations, proposal, resolved.arguments, values, guard.fingerprint, effect, effectStarted);
   if (!effect.ok) return { status: 'partial', reason: effect.error };
-  completed.add(guard.fingerprint);
   return null;
 }
 
@@ -367,16 +450,20 @@ function validExecutionLimits(limits: ClosedExecutionInput['limits']): boolean {
   return (
     Number.isSafeInteger(limits.maxSteps) &&
     limits.maxSteps >= 1 &&
+    limits.maxSteps <= CLOSED_EXECUTION_LIMITS.steps &&
     Number.isSafeInteger(limits.maxEffects) &&
     limits.maxEffects >= 0 &&
+    limits.maxEffects <= CLOSED_EXECUTION_LIMITS.effects &&
     Number.isSafeInteger(limits.maxNoProgress) &&
     limits.maxNoProgress >= 0 &&
+    limits.maxNoProgress <= CLOSED_EXECUTION_LIMITS.noProgress &&
     Number.isFinite(limits.timeoutMs) &&
     limits.timeoutMs > 0
   );
 }
 
 function recordDecisionTrace(trace: ClosedExecutionTraceEntry[], decision: Decision, started: number): void {
+  if ((decision.invocations?.length ?? 0) > CLOSED_EXECUTION_LIMITS.invocations) throw new ClosedExecutionCapacityError();
   if (decision.invocations?.length) {
     for (const invocation of decision.invocations) trace.push({ ...invocation, sequence: trace.length + 1 });
     return;

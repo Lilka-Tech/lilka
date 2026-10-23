@@ -1,0 +1,18 @@
+bun test v1.4.2 (744846f84)
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/skill-incremental-catalog.test.ts:
+(pass) D02 D03 metadata scope, stable pages, warm bootstrap avoids content hydration and raw writers invalidate revision [120.56ms]
+(pass) D03 initialization before source tables can be retried on the same datasource [5.67ms]
+(pass) D03 warm revision cache cannot bypass revoked source review or malformed bindings [59.23ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/prepare-context-sqlite.test.ts:
+(pass) D05 actual Prepare + SQLite lazily reads canonical history only without a valid checkpoint and includes incoming once [17.27ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/history-selected-capture.test.ts:
+(pass) N02 selected macOS window enumerates zero thumbnails and captures only selected identity [0.34ms]
+
+ 5 pass
+ 0 fail
+ 56 expect() calls
+Ran 5 tests across 3 files. [595.00ms]
+Isolated test artifacts: /private/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-quality-nTHtPV/artifacts

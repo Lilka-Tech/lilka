@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/tests/contracts/quality-smoke-cli-modes.test.ts:
+(pass) dedicated quality CLI campaigns > accepts dedicated workflow, Router and explicit crash matrix [0.21ms]
+(pass) dedicated quality CLI campaigns > strict loopback composes with dedicated modes and keeps duplicate rejection [0.06ms]
+(pass) dedicated quality CLI campaigns > rejects mixed campaigns, duplicates, missing sandbox and malformed arguments [0.16ms]
+(pass) dedicated quality CLI campaigns > programmatic calls reject before creating environment [0.97ms]
+
+ 4 pass
+ 0 fail
+ 34 expect() calls
+Ran 4 tests across 1 file. [34.00ms]

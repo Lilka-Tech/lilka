@@ -1,0 +1,544 @@
+{
+  "stage": "normal-api-seed-complete-before-any-reopen",
+  "counterSemantics": {
+    "packagesRebuilt": "syncIncremental true/full-sync-or-cache-refresh path, not proof of physical content writes",
+    "physicalContentWrites": "fsContentWrites"
+  },
+  "fixtureLimit": 16,
+  "totalFixtureIds": 1028,
+  "omittedFixtureIds": 1012,
+  "fixtures": [
+    {
+      "skillId": "4f8e7543-96ae-46d5-9b65-ba1fb851859e",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "371dc760983af7ce6ce4766a04641e31"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "371dc760983af7ce6ce4766a04641e31",
+        "sourceRevisionPresent": true,
+        "revision": "1d509eb3e0ff7410d8d0e1ef23a54312e1dab6089fca050c55aca120f9458a88",
+        "statsBytes": 990,
+        "statsSha256": "a30500e8ff7b801c0d0ab419c49a40c5ce62dabe4fce2821a5a86bef422e6d17"
+      }
+    },
+    {
+      "skillId": "23beaaa0-8c08-49a9-aa3e-24eea2874ec0",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "478b03a834a80f7086ed80f482546b0d"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "478b03a834a80f7086ed80f482546b0d",
+        "sourceRevisionPresent": true,
+        "revision": "7eee5d83a0ae72b22c919b81fae57d03e3f3b43da75ddf1bbd557a5228a02881",
+        "statsBytes": 990,
+        "statsSha256": "4a5306b4c61671d2df27769b14de19764e9acccf6a19eb77451a872bd540d36c"
+      }
+    },
+    {
+      "skillId": "04621076-a69f-4bb8-a63d-413b627e6376",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "2ddc3271b0c8f44573e967fc587cad99"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "2ddc3271b0c8f44573e967fc587cad99",
+        "sourceRevisionPresent": true,
+        "revision": "3800e4752239d78402fbed34cf1bec878c46d6364f81f0d643fb56b8d9f885fc",
+        "statsBytes": 990,
+        "statsSha256": "47404b911a2379992d14fcc291aca9ed073f3d464c525722f540425229fbf091"
+      }
+    },
+    {
+      "skillId": "efd7f934-55c0-48d3-90ed-c21a951b1b2c",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "00ba143860b45c570e564686c31bffc4"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "00ba143860b45c570e564686c31bffc4",
+        "sourceRevisionPresent": true,
+        "revision": "d830b73d714a80d6c9de4670864e989c85d526f9763e9f821a0289c5c55f07eb",
+        "statsBytes": 990,
+        "statsSha256": "e4b6175d1339c96c73e6fb8981ea0ca1f79083cd304db9ea3e410f25e1be6ad8"
+      }
+    },
+    {
+      "skillId": "05839cff-4f40-4ecb-93de-7805a3e1b57e",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "9a20df4519a6c1b0180a0ab6767998b1"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "9a20df4519a6c1b0180a0ab6767998b1",
+        "sourceRevisionPresent": true,
+        "revision": "53c0f35fdf7b2aeb65962624054eb99d279c7afe92aa5493865e3f13f18135e4",
+        "statsBytes": 990,
+        "statsSha256": "498c3742f0f1f5f3ad5b27c1f51994bd0b24435b28fa39b1318e81cc85814939"
+      }
+    },
+    {
+      "skillId": "2a5431c8-92e3-4974-802c-c061d2a59d3d",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "178c1c6c8fec195ffe6eb1b7ceecb8a4"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "178c1c6c8fec195ffe6eb1b7ceecb8a4",
+        "sourceRevisionPresent": true,
+        "revision": "c91e02604ee71fdde6c7e98515cd0bc0cbb1e1ebde0333471175d26fe1bfd43e",
+        "statsBytes": 990,
+        "statsSha256": "f81ca3a9eb4e100097b05bcf5e0718f291620d008bdfbe1d412ed87f97d75813"
+      }
+    },
+    {
+      "skillId": "9785dcf1-e345-484b-8823-ef099424612e",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "4b3bd601a8c0145f72dd2825364fef59"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "4b3bd601a8c0145f72dd2825364fef59",
+        "sourceRevisionPresent": true,
+        "revision": "f5a69a348c3ce2a2cf271d00b88371e12f69b2b6d7b4a4ec7a8d84d586ff0e93",
+        "statsBytes": 990,
+        "statsSha256": "1dda77536140b3cebec76754279017e699efc16fc23fb8455b0a492db25eef10"
+      }
+    },
+    {
+      "skillId": "5496ef22-7a71-4a16-8eb5-3080f7911925",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "325efcc231d2f557f92334d060d49942"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "325efcc231d2f557f92334d060d49942",
+        "sourceRevisionPresent": true,
+        "revision": "b32e77180b2138b66c19d6991b77ec40157b3e788f3838a60c6dab2bfd6ba063",
+        "statsBytes": 990,
+        "statsSha256": "b56af06c4821d59528e25ae64651925f056b1aa6294026958404e528a51b1ab8"
+      }
+    },
+    {
+      "skillId": "9dbecca3-5f1b-4f7f-83e2-1f8546ae92cd",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "fdbaa9e5b5e7ad5b5d49cb3106468dc3"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "fdbaa9e5b5e7ad5b5d49cb3106468dc3",
+        "sourceRevisionPresent": true,
+        "revision": "084124102e96681c0e4fa37d89c0e860ea10444b74ecf049593f1a5d0b42361d",
+        "statsBytes": 990,
+        "statsSha256": "ee10f8838745ca217ab7c253f415d5b3b094798e859602b874d5f09be71f1f7b"
+      }
+    },
+    {
+      "skillId": "3d5abfeb-4b5f-4c7f-922e-01c3949720cc",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "00366edf92fecd5f41882e29bf25362e"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "00366edf92fecd5f41882e29bf25362e",
+        "sourceRevisionPresent": true,
+        "revision": "b5b97c3f144ae1285464922fa2aa2fba7379dba8809d455e529a46fbd958be55",
+        "statsBytes": 990,
+        "statsSha256": "2dea05ee8fdc5b82d47424553439700e57b96edb17f6043c7807644f366b9f0e"
+      }
+    },
+    {
+      "skillId": "d42f2064-34e3-4f04-b7cc-5fb8a30f9615",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "9db64d5dffd84507e9025311aec4ebae"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "9db64d5dffd84507e9025311aec4ebae",
+        "sourceRevisionPresent": true,
+        "revision": "c985342fabf366c57cf94a30fc3315422665da1880acfdf17858331716807481",
+        "statsBytes": 990,
+        "statsSha256": "67e25dc30117f9f46ef7faa3397867d50bca847c42692562201db6a666bd21db"
+      }
+    },
+    {
+      "skillId": "601f97c7-9c13-47ac-8b2b-7078babac777",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "72e7574d99e3e85f1efe9e21c9634024"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "72e7574d99e3e85f1efe9e21c9634024",
+        "sourceRevisionPresent": true,
+        "revision": "7dbd5569c9eba7f199e0888af70d975b549c04a7b3abb63733c2aeab7043f110",
+        "statsBytes": 990,
+        "statsSha256": "d30dbe515789a370933f6c3830b93ce06666ee8cd82ac0ca0de2eacf4fb00bb6"
+      }
+    },
+    {
+      "skillId": "97abb835-279d-4c85-991e-ccd9f7494423",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "9aea032d931d47fab2b5953bc7ddb022"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "9aea032d931d47fab2b5953bc7ddb022",
+        "sourceRevisionPresent": true,
+        "revision": "2af09bc8c9b656e722028a860b4bebc93cd7564b6b5d4476a1719aba361adf41",
+        "statsBytes": 990,
+        "statsSha256": "4d20ae1683ec07625457ff3df13a2ddf60ac221b2e4c24808e7fab2dae1c2fcf"
+      }
+    },
+    {
+      "skillId": "e71f56f8-a0f8-403c-a9ee-957747301798",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "d11852e62e5fe6f08b0e80719a7471c7"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "d11852e62e5fe6f08b0e80719a7471c7",
+        "sourceRevisionPresent": true,
+        "revision": "c37445bf6a15a5fe82ef7952ac25883b8cc97652246db01500e7582daeae02a4",
+        "statsBytes": 990,
+        "statsSha256": "8f7371e87bf0a44efd27cffc738dd0fe6be8c8c82ec92ab4b6ba750200b28095"
+      }
+    },
+    {
+      "skillId": "f148683c-ae96-4cc8-b1cd-e45c51f767df",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "1ee1a51feb36431365a320e3723ee9a2"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "1ee1a51feb36431365a320e3723ee9a2",
+        "sourceRevisionPresent": true,
+        "revision": "97b157307d275b4b2adb03cb14e1c0d9c8e24b1da979472f57506781ddb745d1",
+        "statsBytes": 990,
+        "statsSha256": "00eff03b2c8067293b667814692544534f367343d7d3e121091618f7f992eae6"
+      }
+    },
+    {
+      "skillId": "10948863-4c0d-4de4-8123-bcdb17d9cf5c",
+      "revision": {
+        "tokenCharacters": 32,
+        "token": "b780ea4f1b77868c91c6059872601c5f"
+      },
+      "cache": {
+        "status": "present",
+        "bytes": 1304,
+        "version": 1,
+        "sourceRevision": "b780ea4f1b77868c91c6059872601c5f",
+        "sourceRevisionPresent": true,
+        "revision": "c465d431533863c79838397dd9d5c39064984df516ace36abb9dcce2d5316cc3",
+        "statsBytes": 990,
+        "statsSha256": "0f8eb0e4a9b07e55b69d7d9309ae581c4fa968b31cdf81b8281a1a70a6a39727"
+      }
+    }
+  ],
+  "boot": {
+    "available": true,
+    "bootId": "075054e1-8849-4ff3-a772-ab8bb1af8518",
+    "clockDomain": "process-performance-now",
+    "sqlClassification": "conservative-skill-content-projection",
+    "sqlCoverage": "typeorm-query-runner; native-connect-pragmas-excluded",
+    "contentByteCoverage": "known-column-aliases-only",
+    "phases": [
+      {
+        "phase": "bootstrap-pre-listen",
+        "invocations": 1,
+        "active": 0,
+        "firstStartedAtMs": 1168.868167,
+        "lastEndedAtMs": 1267.129334,
+        "elapsedMs": 98.26116699999989,
+        "failed": 0,
+        "sqlStatements": 363,
+        "sqlInFlight": 0,
+        "sqlFailed": 0,
+        "sqlRows": 263,
+        "contentSelects": 84,
+        "metadataSelects": 13,
+        "contentBytes": 431139,
+        "contentUnknownRows": 22,
+        "countersSaturated": false,
+        "fsContentReads": 20,
+        "fsContentReadBytes": 62180,
+        "fsContentWrites": 20,
+        "fsContentWriteBytes": 62180,
+        "fsCacheReads": 0,
+        "fsCacheWrites": 10,
+        "fsMetadataOperations": 138,
+        "fsInFlight": 0,
+        "fsFailed": 21,
+        "packagesSkipped": 0,
+        "packagesRebuilt": 0,
+        "packagesFailed": 0,
+        "instrumentationFailed": 0
+      },
+      {
+        "phase": "bootstrap-deferred",
+        "invocations": 1,
+        "active": 0,
+        "firstStartedAtMs": 1273.271209,
+        "lastEndedAtMs": 1902.564084,
+        "elapsedMs": 629.2928750000001,
+        "failed": 0,
+        "sqlStatements": 5425,
+        "sqlInFlight": 0,
+        "sqlFailed": 0,
+        "sqlRows": 4206,
+        "contentSelects": 53,
+        "metadataSelects": 1,
+        "contentBytes": 121966,
+        "contentUnknownRows": 595,
+        "countersSaturated": false,
+        "fsContentReads": 0,
+        "fsContentReadBytes": 0,
+        "fsContentWrites": 0,
+        "fsContentWriteBytes": 0,
+        "fsCacheReads": 0,
+        "fsCacheWrites": 0,
+        "fsMetadataOperations": 0,
+        "fsInFlight": 0,
+        "fsFailed": 0,
+        "packagesSkipped": 0,
+        "packagesRebuilt": 0,
+        "packagesFailed": 0,
+        "instrumentationFailed": 0
+      },
+      {
+        "phase": "database-initialize",
+        "invocations": 1,
+        "active": 0,
+        "firstStartedAtMs": 886.238667,
+        "lastEndedAtMs": 1025.636,
+        "elapsedMs": 139.397333,
+        "failed": 0,
+        "sqlStatements": 281,
+        "sqlInFlight": 0,
+        "sqlFailed": 0,
+        "sqlRows": 0,
+        "contentSelects": 2,
+        "metadataSelects": 0,
+        "contentBytes": 0,
+        "contentUnknownRows": 0,
+        "countersSaturated": false,
+        "fsContentReads": 0,
+        "fsContentReadBytes": 0,
+        "fsContentWrites": 0,
+        "fsContentWriteBytes": 0,
+        "fsCacheReads": 0,
+        "fsCacheWrites": 0,
+        "fsMetadataOperations": 0,
+        "fsInFlight": 0,
+        "fsFailed": 0,
+        "packagesSkipped": 0,
+        "packagesRebuilt": 0,
+        "packagesFailed": 0,
+        "instrumentationFailed": 0
+      },
+      {
+        "phase": "database-migrations",
+        "invocations": 1,
+        "active": 0,
+        "firstStartedAtMs": 1025.660167,
+        "lastEndedAtMs": 1038.402417,
+        "elapsedMs": 12.742250000000013,
+        "failed": 0,
+        "sqlStatements": 112,
+        "sqlInFlight": 0,
+        "sqlFailed": 0,
+        "sqlRows": 208,
+        "contentSelects": 0,
+        "metadataSelects": 1,
+        "contentBytes": 0,
+        "contentUnknownRows": 0,
+        "countersSaturated": false,
+        "fsContentReads": 0,
+        "fsContentReadBytes": 0,
+        "fsContentWrites": 0,
+        "fsContentWriteBytes": 0,
+        "fsCacheReads": 0,
+        "fsCacheWrites": 0,
+        "fsMetadataOperations": 0,
+        "fsInFlight": 0,
+        "fsFailed": 0,
+        "packagesSkipped": 0,
+        "packagesRebuilt": 0,
+        "packagesFailed": 0,
+        "instrumentationFailed": 0
+      },
+      {
+        "phase": "skill-revisions",
+        "invocations": 1,
+        "active": 0,
+        "firstStartedAtMs": 1407.025334,
+        "lastEndedAtMs": 1407.0605,
+        "elapsedMs": 0.03516600000011749,
+        "failed": 0,
+        "sqlStatements": 0,
+        "sqlInFlight": 0,
+        "sqlFailed": 0,
+        "sqlRows": 0,
+        "contentSelects": 0,
+        "metadataSelects": 0,
+        "contentBytes": 0,
+        "contentUnknownRows": 0,
+        "countersSaturated": false,
+        "fsContentReads": 0,
+        "fsContentReadBytes": 0,
+        "fsContentWrites": 0,
+        "fsContentWriteBytes": 0,
+        "fsCacheReads": 0,
+        "fsCacheWrites": 0,
+        "fsMetadataOperations": 0,
+        "fsInFlight": 0,
+        "fsFailed": 0,
+        "packagesSkipped": 0,
+        "packagesRebuilt": 0,
+        "packagesFailed": 0,
+        "instrumentationFailed": 0
+      },
+      {
+        "phase": "skill-catalog",
+        "invocations": 2,
+        "active": 0,
+        "firstStartedAtMs": 1407.0665,
+        "lastEndedAtMs": 1429.819,
+        "elapsedMs": 0.1796670000001086,
+        "failed": 0,
+        "sqlStatements": 2,
+        "sqlInFlight": 0,
+        "sqlFailed": 0,
+        "sqlRows": 10,
+        "contentSelects": 0,
+        "metadataSelects": 2,
+        "contentBytes": 0,
+        "contentUnknownRows": 0,
+        "countersSaturated": false,
+        "fsContentReads": 0,
+        "fsContentReadBytes": 0,
+        "fsContentWrites": 0,
+        "fsContentWriteBytes": 0,
+        "fsCacheReads": 0,
+        "fsCacheWrites": 0,
+        "fsMetadataOperations": 0,
+        "fsInFlight": 0,
+        "fsFailed": 0,
+        "packagesSkipped": 0,
+        "packagesRebuilt": 0,
+        "packagesFailed": 0,
+        "instrumentationFailed": 0
+      },
+      {
+        "phase": "skill-source-review",
+        "invocations": 1,
+        "active": 0,
+        "firstStartedAtMs": 1407.167792,
+        "lastEndedAtMs": 1407.300709,
+        "elapsedMs": 0.13291700000013407,
+        "failed": 0,
+        "sqlStatements": 1,
+        "sqlInFlight": 0,
+        "sqlFailed": 0,
+        "sqlRows": 0,
+        "contentSelects": 0,
+        "metadataSelects": 0,
+        "contentBytes": 0,
+        "contentUnknownRows": 0,
+        "countersSaturated": false,
+        "fsContentReads": 0,
+        "fsContentReadBytes": 0,
+        "fsContentWrites": 0,
+        "fsContentWriteBytes": 0,
+        "fsCacheReads": 0,
+        "fsCacheWrites": 0,
+        "fsMetadataOperations": 0,
+        "fsInFlight": 0,
+        "fsFailed": 0,
+        "packagesSkipped": 0,
+        "packagesRebuilt": 0,
+        "packagesFailed": 0,
+        "instrumentationFailed": 0
+      },
+      {
+        "phase": "skill-materialization",
+        "invocations": 10,
+        "active": 0,
+        "firstStartedAtMs": 1407.302959,
+        "lastEndedAtMs": 1429.7345,
+        "elapsedMs": 22.39354199999957,
+        "failed": 0,
+        "sqlStatements": 70,
+        "sqlInFlight": 0,
+        "sqlFailed": 0,
+        "sqlRows": 70,
+        "contentSelects": 30,
+        "metadataSelects": 0,
+        "contentBytes": 121966,
+        "contentUnknownRows": 10,
+        "countersSaturated": false,
+        "fsContentReads": 30,
+        "fsContentReadBytes": 93270,
+        "fsContentWrites": 10,
+        "fsContentWriteBytes": 31090,
+        "fsCacheReads": 10,
+        "fsCacheWrites": 10,
+        "fsMetadataOperations": 260,
+        "fsInFlight": 0,
+        "fsFailed": 30,
+        "packagesSkipped": 0,
+        "packagesRebuilt": 10,
+        "packagesFailed": 0,
+        "instrumentationFailed": 0
+      }
+    ]
+  },
+  "packageContentReadByDiagnostic": false,
+  "cacheWrittenByDiagnostic": false
+}

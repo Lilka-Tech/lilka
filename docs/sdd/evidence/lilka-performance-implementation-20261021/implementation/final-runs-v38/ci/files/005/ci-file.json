@@ -1,0 +1,17 @@
+{
+  "group": "harness-contracts",
+  "file": "test/harness/desktop/tests/contracts/immutable-reference.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 9,
+  "failed": 0,
+  "durationMs": 633,
+  "sourceSha256": "2e49c512f9b1536f0978540471504002e8e9eca4c554f5fd275b0fb36e70d779",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "These tests create their own H01 supervisor/policy or inspect host process ownership; nesting Seatbelt prevents proving the outer boundary.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-wQz8tK/artifacts"
+}

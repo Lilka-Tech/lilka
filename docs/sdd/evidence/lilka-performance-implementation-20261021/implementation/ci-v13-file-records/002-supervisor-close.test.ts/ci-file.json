@@ -1,0 +1,17 @@
+{
+  "group": "harness-contracts",
+  "file": "test/harness/desktop/contracts/supervisor-close.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 6,
+  "failed": 0,
+  "durationMs": 11376,
+  "sourceSha256": "eeef321e01cdc4ec98dd7e7562c202af75771e8fb4f97925645fefaacda40472",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "These tests create their own H01 supervisor/policy or inspect host process ownership; nesting Seatbelt prevents proving the outer boundary.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-FObZz7/artifacts"
+}

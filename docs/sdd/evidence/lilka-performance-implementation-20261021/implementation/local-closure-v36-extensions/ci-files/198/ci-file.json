@@ -1,0 +1,34 @@
+{
+  "group": "default-aggregate-crossstage",
+  "file": "test/harness/desktop/scenarios/acp-native-pressure-details.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 1,
+  "failed": 0,
+  "durationMs": 530,
+  "sourceSha256": "745b10a26edfe0b0d3e5a5ab7115082d969f95d85cacbe3f7ee300afcb0e8120",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "22a2310a-b528-4113-a551-8a0952fce6bd",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-HrQdTC/artifacts"
+}

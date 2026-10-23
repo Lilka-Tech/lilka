@@ -35,7 +35,7 @@ export class SubmitA2uiActionUseCase {
 
   async execute(raw: SubmitA2uiActionInput): Promise<SubmitA2uiActionResult> {
     const input = SubmitA2uiActionInputSchema.parse(raw);
-    const conversation = await this.conversations.findConversationById(input.conversationId as UUID);
+    const conversation = await this.conversations.findConversationMetadataById(input.conversationId as UUID);
     if (!conversation) throw new BadRequestException('Conversation not found');
     await this.agents.queryAgentById(input.agentId);
 

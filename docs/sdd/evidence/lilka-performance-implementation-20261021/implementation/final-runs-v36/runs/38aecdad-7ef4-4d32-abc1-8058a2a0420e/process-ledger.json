@@ -1,0 +1,123 @@
+{
+  "runId": "38aecdad-7ef4-4d32-abc1-8058a2a0420e",
+  "ledger": [
+    {
+      "pid": 77769,
+      "ppid": 37026,
+      "pgid": 77769,
+      "startTime": "Thu Oct 22 05:24:14 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 77772,
+      "ppid": 37026,
+      "pgid": 77772,
+      "startTime": "Thu Oct 22 05:24:15 2026",
+      "rssKiB": 32,
+      "role": "electron-main"
+    },
+    {
+      "pid": 77778,
+      "ppid": 77772,
+      "pgid": 77772,
+      "startTime": "Thu Oct 22 05:24:15 2026",
+      "rssKiB": 21264,
+      "role": "descendant"
+    },
+    {
+      "pid": 77779,
+      "ppid": 77772,
+      "pgid": 77772,
+      "startTime": "Thu Oct 22 05:24:15 2026",
+      "rssKiB": 6496,
+      "role": "descendant"
+    },
+    {
+      "pid": 77781,
+      "ppid": 77772,
+      "pgid": 77781,
+      "startTime": "Thu Oct 22 05:24:15 2026",
+      "rssKiB": 83552,
+      "role": "descendant"
+    },
+    {
+      "pid": 77822,
+      "ppid": 77772,
+      "pgid": 77772,
+      "startTime": "Thu Oct 22 05:24:17 2026",
+      "rssKiB": 73328,
+      "role": "descendant"
+    },
+    {
+      "pid": 77846,
+      "ppid": 77781,
+      "pgid": 77781,
+      "startTime": "Thu Oct 22 05:24:18 2026",
+      "rssKiB": 176,
+      "role": "descendant"
+    },
+    {
+      "pid": 77852,
+      "ppid": 77781,
+      "pgid": 77781,
+      "startTime": "Thu Oct 22 05:24:18 2026",
+      "rssKiB": 0,
+      "role": "descendant"
+    },
+    {
+      "pid": 77869,
+      "ppid": 77781,
+      "pgid": 77781,
+      "startTime": "Thu Oct 22 05:24:19 2026",
+      "rssKiB": 1248,
+      "role": "descendant"
+    },
+    {
+      "pid": 77893,
+      "ppid": 77781,
+      "pgid": 77893,
+      "startTime": "Thu Oct 22 05:24:20 2026",
+      "rssKiB": 35648,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 77903,
+      "ppid": 77781,
+      "pgid": 77903,
+      "startTime": "Thu Oct 22 05:24:20 2026",
+      "rssKiB": 34016,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 80629,
+      "ppid": 77772,
+      "pgid": 77772,
+      "startTime": "Thu Oct 22 05:27:26 2026",
+      "rssKiB": 32144,
+      "role": "descendant"
+    },
+    {
+      "pid": 80630,
+      "ppid": 77772,
+      "pgid": 77772,
+      "startTime": "Thu Oct 22 05:27:26 2026",
+      "rssKiB": 43792,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-22T08:27:26.818Z",
+      "startedAtMonotonicMs": 2729162.211625,
+      "pendingLaunches": 0,
+      "elapsedMs": 408.48995900014415,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

@@ -1,3 +1,7 @@
+import { ConversationOrphanPrefixRecoveryService } from './domain/services/conversation-orphan-prefix-recovery.service';
+import { MessageJournalReferenceService } from './domain/services/message-journal-reference.service';
+import { JournalTranscriptSourceService } from './domain/services/journal-transcript-source.service';
+import { ConversationExportController } from './inbound/routers/conversation-export.controller';
 import { IdleSkillReviewService } from "@/server/lilka/hooks/domain/services/idle-skill-review.service";
 import { forwardRef, Module } from "@nestjs/common";
 import { getRepositoryToken, TypeOrmModule } from "@nestjs/typeorm";
@@ -5,7 +9,6 @@ import { DataSource, type Repository } from "typeorm";
 import { A2uiActionAuthorizationService } from "@/server/lilka/a2ui/domain/services/a2ui-action-authorization.service";
 import { A2uiMessageValidationService } from "@/server/lilka/a2ui/domain/services/a2ui-message-validation.service";
 import { SubmitA2uiActionUseCase } from "@/server/lilka/a2ui/domain/use-cases/submit-a2ui-action.use-case";
-import { AcpBindingsModule } from "@/server/lilka/acps/acp-bindings.module";
 import { AcpProviderEntity } from "@/server/lilka/acps/domain/entities/acp-provider.entity";
 import { AgencyCoreModule } from "@/server/lilka/agencies/agencies-core.module";
 import { AgentsModule } from "@/server/lilka/agents/agents.module";
@@ -91,6 +94,9 @@ import {
 import { StreamIdlePauseTracker } from "./domain/services/stream-idle-pause-tracker.service";
 import { SubagentDialogueCoordinator } from "./domain/services/subagent-dialogue-coordinator.service";
 import { SubagentMessageDispatcherService } from "./domain/services/subagent-message-dispatcher.service";
+import { PersistedSubagentService } from "./domain/services/persisted-subagent.service";
+import { SubagentDeliveryService } from './domain/services/subagent-delivery.service';
+import { AcpTeamCoordinatorService } from './domain/services/acp-team-coordinator.service';
 import { ToolSetBuilderService } from "./domain/services/tool-set-builder.service";
 import { UserPromptParserService } from "./domain/services/user-prompt-parser.service";
 import { GenerateConversationStreamUseCase } from "./domain/use-cases/generate-conversation-stream.use-case";
@@ -127,8 +133,8 @@ import { MessageAuthorshipMigrationSeed } from "./outbound/seed/message-authorsh
 import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-redactor.service";
 
 @Module({
+  controllers: [ConversationExportController],
 	imports: [
-		AcpBindingsModule,
 		TypeOrmModule.forFeature([
 			MessageEntity,
 			ConversationCompactionEntity,
@@ -238,6 +244,9 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 		AcpUserPromptCoordinator,
 		SubagentDialogueCoordinator,
 		SubagentMessageDispatcherService,
+		PersistedSubagentService,
+    SubagentDeliveryService,
+    AcpTeamCoordinatorService,
 		{
 			provide: SubagentMessageDispatcherContract,
 			useExisting: SubagentMessageDispatcherService,
@@ -255,6 +264,9 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 			inject: [getRepositoryToken(ProjectEntity)],
 		},
 		{ provide: ProjectRepository, useClass: ProjectRepositoryAdapter },
+		ConversationOrphanPrefixRecoveryService,
+		MessageJournalReferenceService,
+		JournalTranscriptSourceService,
 		ConversationGenerationBootstrapService,
 		ConversationGenerationSubscribeGuardService,
 		ConversationHistoryWindowService,
@@ -300,6 +312,8 @@ import { AiStreamLogRedactorService } from "./outbound/services/ai-stream-log-re
 		{ provide: AdvisorExecutorContract, useClass: AdvisorExecutorAdapter },
 	],
 	exports: [
+		MessageJournalReferenceService,
+		JournalTranscriptSourceService,
 		StableAgentLifecycle,
 		GenerateTaskStepMessageUseCase,
 		MessageQueryService,

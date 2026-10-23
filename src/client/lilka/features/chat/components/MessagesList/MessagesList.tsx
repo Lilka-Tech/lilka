@@ -1,4 +1,5 @@
-import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef } from 'react';
+import {JournalTranscriptDetails} from './JournalTranscriptDetails';
+import { type CSSProperties, Fragment, type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { type AcpUserPromptAnswer, AcpUserPromptCard, type AcpUserPromptOutcome } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
@@ -11,25 +12,31 @@ import {
   type ResponseCommentWrapper,
 } from '@/client/lilka/components/molecules/AgentMsg';
 import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
+import { ConversationMessageLabel } from '@/client/lilka/components/molecules/ConversationMessageLabel';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import { conversationTransitionAriaLabel, conversationTransitionLabel } from '@/client/lilka/features/chat/conversation-transition-label';
+import { readHistoryScroll, saveHistoryScroll } from '@/client/lilka/hooks/history-window-position';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { parseActionSurfaceActivity } from '@/client/lilka/utils/action-surface-activity';
 import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
+import { parseConversationMessage } from '@/client/lilka/utils/conversation-message';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationTransition } from '@/server/shared/types/conversation-transition.type';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
+import { ConversationCheckpointHistory } from './ConversationCheckpointHistory';
+import { MessageDurableDetails } from './MessageDurableDetails';
 import { MessageSelectableSegment, MessageSelectionLayer } from './MessageSelectionLayer';
 
 export interface MessagesListProps {
   conversation: ConversationResponse;
+  historyNavigation?: import('@/client/lilka/hooks/useConversationHistoryWindow').ConversationHistoryNavigation;
   /** Live streaming state from `useConversationStream`. `null` when idle. */
   streaming: ConversationStreamingState | null;
   /** Optional ordered list of step names for agencies (used by `AgencyFlowInline`). */
@@ -127,7 +134,7 @@ export function semanticMessageContent(
  * label. Documented as a gap; a single top-of-thread strip is the defensible
  * minimum until that metadata lands.
  */
-export function MessagesList({ conversation, streaming, agencySteps, onRespondToAcpUserPrompt, onEditUserMessage }: MessagesListProps) {
+export function MessagesList({ conversation, historyNavigation, streaming, agencySteps, onRespondToAcpUserPrompt, onEditUserMessage }: MessagesListProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
@@ -135,6 +142,17 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
     [streaming?.text, streaming?.toolCalls.length, streamingPartsCount, streamingAgencyStepsCount, conversation.messages.length],
     conversation.id,
   );
+
+  useEffect(() => {
+    const node = containerRef.current;
+    const key = historyNavigation?.pageKey;
+    if (!node || !key || historyNavigation?.isLoading) return;
+    const previous = readHistoryScroll(key);
+    if (previous !== undefined) node.scrollTop = previous;
+    const save = () => saveHistoryScroll(key, node.scrollTop);
+    node.addEventListener('scroll', save, { passive: true });
+    return () => { node.removeEventListener('scroll', save); };
+  }, [historyNavigation?.pageKey, historyNavigation?.isLoading, conversation.messages.length, containerRef]);
 
   const assistantEntry = useMemo(
     () =>
@@ -276,6 +294,12 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
     <div className="lk-conversation-reading">
       <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label={uiText('chat.conversation.messages.0c3607')}>
         <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
+          <ConversationCheckpointHistory id={conversation.id} />
+          {historyNavigation && <nav aria-label={uiText('chat.history.navigation')} style={{ display: 'flex', gap: 12 }}>
+            <input aria-label={uiText('chat.history.search')} maxLength={200} value={historyNavigation.search} onChange={event => historyNavigation.setSearch(event.target.value)} />
+            <button type="button" disabled={!historyNavigation.older || historyNavigation.isLoading} onClick={() => historyNavigation.older?.()}>{uiText('chat.history.older')}</button>
+            <button type="button" disabled={!historyNavigation.newer || historyNavigation.isLoading} onClick={() => historyNavigation.newer?.()}>{uiText('chat.history.newer')}</button>
+          </nav>}
           {showAgencyFlow && (
             <AgencyFlowInline
               agencyName={conversation.targetName ?? uiText('components.agency.0a20ba')}
@@ -291,12 +315,18 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
             const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
             let messageNode: ReactNode = null;
             if (msg.role === 'user') {
+              const correspondence = parseConversationMessage(msg.providerMetadata?.conversationMessage);
               const visibleContent = semanticMessageContent(msg.content, msg.attachments);
               const hasVisibleBody = typeof visibleContent === 'string' ? visibleContent.trim().length > 0 : visibleContent.length > 0;
               const editableText = typeof visibleContent === 'string' ? visibleContent : messageContentToText(msg.content);
               messageNode = (
                 // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                 <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {correspondence && (
+                    <div style={{ alignSelf: 'flex-end', fontSize: 12, color: 'var(--lk-fg-2)' }}>
+                      <ConversationMessageLabel direction="incoming" conversationId={correspondence.sourceConversationId} title={correspondence.sourceConversationTitle} projectId={conversation.projectId} />
+                    </div>
+                  )}
                   {hasVisibleBody && (
                     <UserMsg
                       text={visibleContent}
@@ -362,6 +392,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                           groupByAgent={conversation.kind === 'agency'}
                           hideIdentity={conversation.kind !== 'agency'}
                           conversationId={conversation.id}
+                          projectId={conversation.projectId}
                           agentId={conversation.targetId ?? undefined}
                         />
                       </MessageCommentContext.Provider>
@@ -378,6 +409,8 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                   <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} degraded />
                 ))}
                 {messageNode}
+                <JournalTranscriptDetails ownerId={conversation.id} messageId={msg.id} parts={msg.streamParts} />
+                {'presentation' in msg && Boolean(msg.presentation) && <MessageDurableDetails conversationId={conversation.id} messageId={msg.id} originalBytes={(msg.presentation as { originalBytes: number }).originalBytes} />}
                 {checkpointEvents.map((checkpoint) => (
                   <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} />
                 ))}
@@ -390,6 +423,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
             <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} degraded />
           ))}
 
+          {streaming?.recoveringFromJournal && <p role="status">{uiText('chat.history.loading')}</p>}
           {streaming && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <AgentMsg
@@ -409,6 +443,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 awaitingToolCallId={streaming.acpUserPrompt?.toolCallId}
                 awaitingUserPrompt={streaming.acpUserPrompt?.status === 'pending' || streaming.acpUserPrompt?.status === 'submitting'}
                 conversationId={conversation.id}
+                projectId={conversation.projectId}
                 agentId={conversation.targetId ?? undefined}
               />
               {streaming.acpUserPrompt ? (

@@ -1,0 +1,34 @@
+{
+  "group": "ci-runner-contract",
+  "file": "test/unit/server/lilka/modules/skills/outbound/adapters/skill-filesystem.adapter.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 12,
+  "failed": 0,
+  "durationMs": 647,
+  "sourceSha256": "a22a388ac50e63ae4f69ea5cd9accdb9e7658a13a341c2d66ddb5914c616ea7b",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "7cf4aa2f-c46a-4fd6-a848-49037710d2fd",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-DFEVnS/artifacts"
+}

@@ -6,7 +6,6 @@ const LOCAL_PROVIDERS = new Set<string>([
   ProviderName.LMSTUDIO,
   ProviderName.LLAMACPP,
   ProviderName.VLLM,
-  ProviderName.APPLE_INTELLIGENCE,
   'laya-local',
 ]);
 const UNAUTHENTICATED_PROVIDERS = new Set([

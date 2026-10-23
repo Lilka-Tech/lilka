@@ -1,3 +1,5 @@
+import { EXPLORER_TAB_KEY, type CodeWorkspaceChange } from './editor-surface-contract';
+export { EXPLORER_TAB_KEY, type CodeWorkspaceChange } from './editor-surface-contract';
 import { isCodeEditorShortcutTargetBlocked, resolveEditorShortcutAction, useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
 import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
 import {
@@ -55,7 +57,6 @@ const containerStyle: CSSProperties = {
 
 const MAX_AUTOMATIC_TEXT_BYTES = 10 * 1024 * 1024;
 
-export const EXPLORER_TAB_KEY = '__explorer__';
 
 function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
@@ -76,12 +77,10 @@ function tabDisplayName(path: string): string {
 
 type LargeTextFile = { path: string; sizeBytes: number };
 
-export interface CodeWorkspaceChange {
-  version: number;
-  changedPaths: string[];
-}
+
 
 interface CodeEditorAreaProps {
+  surfaceActive?: boolean;
   workspaceChange?: CodeWorkspaceChange | null;
   auxiliaryTabs?: ReactNode;
   trailingTabs?: ReactNode;
@@ -105,6 +104,7 @@ interface CodeEditorAreaProps {
  * intact; only the shared tab chrome and AI-spec decoration are applied here.
  */
 export function CodeEditorArea({
+  surfaceActive = true,
   workspaceChange = null,
   auxiliaryTabs,
   trailingTabs,
@@ -279,11 +279,12 @@ export function CodeEditorArea({
     getContent,
     replaceFileContent,
   } = useMonacoEditor({
+    active: surfaceActive,
     onContentChange,
   });
 
   useEffect(() => {
-    if (!activeFilePath) return;
+    if (!surfaceActive || !activeFilePath) return;
     if (!activeIsMonaco) return;
     const file = openFiles.find((f) => f.path === activeFilePath);
     if (!file) return;
@@ -318,10 +319,10 @@ export function CodeEditorArea({
       .catch((error) => {
         console.error('Failed to read file:', error);
       });
-  }, [activeFilePath, activeIsMonaco, getContent, monacoOpen, openFiles, resolveFilesystemPath, workspaceBoundaryRoot]);
+  }, [surfaceActive, activeFilePath, activeIsMonaco, getContent, monacoOpen, openFiles, resolveFilesystemPath, workspaceBoundaryRoot]);
 
   useEffect(() => {
-    if (!observedWorkspaceChange) return;
+    if (!surfaceActive || !observedWorkspaceChange) return;
     if (processedWorkspaceChangeRef.current === observedWorkspaceChange) return;
     processedWorkspaceChangeRef.current = observedWorkspaceChange;
     const changedPaths = new Set(observedWorkspaceChange.changedPaths);
@@ -356,6 +357,7 @@ export function CodeEditorArea({
         });
     }
   }, [
+    surfaceActive,
     activeFilePath,
     isMonacoPath,
     markChangedOnDisk,

@@ -1,3 +1,4 @@
+import type { JournalTranscriptRetention } from '../services/journal-transcript-retention';
 import type { ToolSet } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -14,12 +15,15 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
+import type { SubagentExecutionContext } from './subagent-executor.contract';
 
 /** Runtime-owned child execution controls; never populated from model output. */
 export type ChildExecutionOptions = {
   depth: number;
   maxDepth: number;
   maxToolSteps: number;
+  /** Scoped coordinators finish when their submit_result tool acknowledges a valid synthesis. */
+  stopAfterAcceptedSubmit?: boolean;
   maxOutputTokens?: number;
   role: 'advisor' | 'worker' | 'team-leader';
   parentAgentId: string;
@@ -47,6 +51,8 @@ export abstract class AiContract {
     onProviderRequest?: () => void | Promise<void>;
   }): Promise<{ fields: Record<string, unknown>; usage?: DomainLanguageModelUsage }>;
   abstract generateStream(data: {
+    transcriptRetention?: JournalTranscriptRetention;
+    resolveJournalTranscript?: () => Promise<import('@/server/shared/types/message-generation.type').StoredStreamPart[]>;
     agent: AgentEntity;
     userSettings: UserSettingsEntity;
     parsedPrompt: ParsedUserPrompt[];
@@ -117,5 +123,6 @@ export abstract class AiContract {
     /** Stable execution trace propagated across runtime boundaries. */
     traceId?: string;
     childExecution?: ChildExecutionOptions;
+    subagentExecutionContext?: SubagentExecutionContext;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;
 }

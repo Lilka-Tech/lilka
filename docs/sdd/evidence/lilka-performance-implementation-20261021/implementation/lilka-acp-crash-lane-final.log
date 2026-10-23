@@ -1,0 +1,27 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/crash-effect/acp-effect.test.ts:
+(pass) SC21 actual stdio owned effect before-effect preserves tool order and cancellation without PTY [155.68ms]
+(pass) SC21 actual stdio owned effect after-effect preserves tool order and cancellation without PTY [152.68ms]
+(pass) SC21 actual stdio owned effect complete preserves tool order and cancellation without PTY [165.70ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/acp/fixture.test.ts:
+(pass) script is explicit and validated; no default success [0.14ms]
+(pass) actual stdio supports multiple sessions, two turns, tools and strict prompt oracle [87.33ms]
+(pass) separate control barrier permits actual cancel and bounded stderr [91.29ms]
+(pass) resistant descendant is owned, ignores TERM and exits through independent watchdog/control [117.13ms]
+(pass) watchdog ends TERM-resistant process without protocol cooperation [441.61ms]
+(pass) independent current-message envelope oracle validates user content strictly [85.01ms]
+(pass) explicit prompt-matched mode admits exact global turn order across new processes [136.05ms]
+(pass) rejected synthetic prompt diagnostics preserve bounded final envelope and digest [86.55ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/crash-matrix.test.ts:
+(pass) SC21 golden matrix explicitly separates HTTP boundaries from ACP owned-effect boundaries [0.14ms]
+(pass) SC21 prefix and terminal oracle rejects changed digest, hidden redispatch and duplicate side effects [0.53ms]
+(pass) SC21 ACP recovery oracle rejects global re-admission and second prompt independently of HTTP fixtures [0.12ms]
+
+ 14 pass
+ 0 fail
+ 81 expect() calls
+Ran 14 tests across 3 files. [1.55s]
+Isolated test artifacts: /private/tmp/lilka-quality-Gyu6Xj/artifacts

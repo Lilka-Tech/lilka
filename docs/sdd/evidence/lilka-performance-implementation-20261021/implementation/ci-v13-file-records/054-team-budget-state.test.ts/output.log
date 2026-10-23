@@ -1,0 +1,21 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/team-budget-state.test.ts:
+(pass) SC16 SC35 normalized legacy team migrates and concurrent worker updates survive restart [14.20ms]
+(pass) SC17 SC22 aggregate dialogue rejects oversized questions/answers and cancelled questions never return [0.67ms]
+(pass) SC21 durable dialogue preserves provenance and restart never requeues pending/cancelled questions [5.45ms]
+(pass) SC22 reconstructed dialogue bytes have an aggregate ceiling without implicit summarization [0.17ms]
+(pass) SC14 durable idle-parent wake starts only after the question is committed and visible [1.69ms]
+(pass) SC21 SC36 admission grants and suspended provider phases are durable and old epochs never resume [7.42ms]
+(pass) SC17 SC21 dialogue quantity and reconstructed bytes cannot reset across coordinator restart [2.99ms]
+(pass) SC36 admission reserves before slow journal I/O and exposes durable write failure [9.22ms]
+(pass) SC35 normalized targeted update does not hydrate 1000 unrelated large worker payloads [69.76ms]
+(pass) SC21 admission metadata retention prunes only inactive bounded rows [9.32ms]
+(pass) SC15 cancellation settles before blocked journal while ownership remains reserved [2.93ms]
+(pass) SC21 durable dialogue terminal identities cannot reopen and large failure reasons cannot bypass quota [4.66ms]
+(pass) SC21 cancellation remains durably recordable at the accepted dialogue byte ceiling [1.72ms]
+
+ 13 pass
+ 0 fail
+ 73 expect() calls
+Ran 13 tests across 1 file. [370.00ms]

@@ -1,0 +1,24 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts:
+(pass) A03/U08 durable orphan conversation prefix > file restart while held restores only committed prefix once, with stable identity across repeated/concurrent recovery and no provider API [36.97ms]
+(pass) A03/U08 durable orphan conversation prefix > paged committed batches preserve text ordering and journal identity without duplication [29.40ms]
+(pass) A03/U08 durable orphan conversation prefix > canonical assistant already persisted before runtime death is preserved [10.47ms]
+(pass) A03/U08 durable orphan conversation prefix > recovery purged failure leaves no fabricated message or terminal claim and permits explicit retry [12.85ms]
+(pass) A03/U08 durable orphan conversation prefix > recovery digest failure leaves no fabricated message or terminal claim and permits explicit retry [11.15ms]
+(pass) A03/U08 durable orphan conversation prefix > recovery oversize failure leaves no fabricated message or terminal claim and permits explicit retry [11.23ms]
+(pass) A03/U08 durable orphan conversation prefix > recovery gap failure leaves no fabricated message or terminal claim and permits explicit retry [10.27ms]
+(pass) A03/U08 durable orphan conversation prefix > recovery storage failure leaves no fabricated message or terminal claim and permits explicit retry [10.00ms]
+(pass) A03/U08 durable orphan conversation prefix > bootstrap and persisted-error subscription repair use the same idempotent recovery [9.52ms]
+(pass) A03/U08 durable orphan conversation prefix > recovery releases shared retention reservations after success and failure [0.04ms]
+(pass) two independent SQLite connections race recovery without duplicating the canonical prefix [30.83ms]
+(pass) fallback calls retain separate journal stream identities while materializing ordered text [10.82ms]
+(pass) real journal buffer commits held prefix and discards uncommitted tail before connection restart [12.63ms]
+(pass) over-budget recovery fails explicitly, retains canonical journal and never retries a model [176.24ms]
+(pass) restart recovery preserves 129 legitimate calls [181.05ms]
+(pass) restart recovery preserves legacy textDelta [9.24ms]
+
+ 16 pass
+ 0 fail
+ 70 expect() calls
+Ran 16 tests across 1 file. [1033.00ms]

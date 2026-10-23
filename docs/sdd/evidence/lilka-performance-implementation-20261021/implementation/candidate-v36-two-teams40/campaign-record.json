@@ -1,0 +1,21 @@
+{
+  "name": "two-teams40",
+  "modes": [
+    "--fanout=40",
+    "--two-teams"
+  ],
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-two-teams40-20261022T045220Z.log",
+  "startedAtUtc": "2026-10-22T04:53:37.673891+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T04:53:49.129284+00:00",
+  "artifacts": "/private/tmp/lilka-quality-hunycf/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 13,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

@@ -1,0 +1,18 @@
+bun test v1.4.2 (744846f84)
+
+../../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/data-regressions.test.ts:
+(pass) D01-D04 baseline defect reproductions (not fixed acceptance) > preserves full package contents and project isolation in a real SQLite file [40.20ms]
+(pass) D01-D04 baseline defect reproductions (not fixed acceptance) > baseline D01 reproduces a full scan rather than an indexed skillId lookup [12.16ms]
+(pass) D01-D04 baseline defect reproductions (not fixed acceptance) > baseline D01 reproduces one content query per skill [14.02ms]
+(pass) D01-D04 baseline defect reproductions (not fixed acceptance) > baseline D02 reproduces scope filtering after global SQL materialization [11.11ms]
+{"phase":"D03_reopen","durationMs":11.771749999999997,"queries":31,"selects":31,"writes":0,"transactions":0,"readDirectories":10,"comparedFiles":100,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":7.314000000000078,"queries":95,"selects":41,"writes":18,"transactions":18,"reconciliations":6,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01-D04 baseline defect reproductions (not fixed acceptance) > baseline D03 reproduces full file-content comparisons on unchanged warm bootstrap [69.68ms]
+{"phase":"D03_reopen","durationMs":8.311417000000006,"queries":31,"selects":31,"writes":0,"transactions":0,"readDirectories":10,"comparedFiles":100,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":6.555834000000004,"queries":95,"selects":41,"writes":18,"transactions":18,"reconciliations":6,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01-D04 baseline defect reproductions (not fixed acceptance) > baseline D04 reproduces duplicate reconciliations and noop writes [46.54ms]
+
+ 6 pass
+ 0 fail
+ 12 expect() calls
+Ran 6 tests across 1 file. [675.00ms]

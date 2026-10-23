@@ -344,7 +344,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
   const syncedAgentIdRef = useRef(agent.id);
 
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery({
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true,
     includeInvalid: showInvalid,
     ...(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : {}),
     includeGlobal: true,

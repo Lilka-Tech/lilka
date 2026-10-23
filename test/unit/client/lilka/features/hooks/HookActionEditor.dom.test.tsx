@@ -340,3 +340,68 @@ it('keeps deterministic conditions editable without a System 1 prelude surface',
     expect(container.querySelectorAll('optgroup')).toHaveLength(0);
   });
 });
+
+const compressionAgentDraft = (engineSource?: 'agent' | 'conversation', reference = 'compressor'): HookDraft => ({
+  ...emptyHookDraft(),
+  event: 'context_compression_before',
+  actions: [
+    {
+      id: 'cmp-1',
+      kind: 'agent',
+      enabled: true,
+      order: 1,
+      reference,
+      input: '',
+      failurePolicy: 'stop',
+      ...(engineSource ? { engineSource } : {}),
+    },
+  ],
+});
+
+it('shows the engine source for compression agent Hooks and updates it', async () => {
+  let value!: HookDraft;
+  await render(
+    async (container, change) => {
+      const hint = () => container.querySelector('[aria-label="cmp-1 engine source"]');
+      expect(hint()?.getAttribute('data-engine-source')).toBe('conversation');
+      expect(hint()?.textContent).toContain('Conversation agent engine');
+      await change('cmp-1 compression engine', 'agent');
+      expect(value.actions[0].engineSource).toBe('agent');
+      expect(hint()?.getAttribute('data-engine-source')).toBe('agent');
+    },
+    {
+      initial: compressionAgentDraft('conversation'),
+      agents: [{ id: 'compressor', name: 'Compressor', engine: '—' }],
+      onChange: (draft) => {
+        value = draft;
+      },
+    },
+  );
+});
+it('does not show engine source outside compression events', async () =>
+  render(async (container) => expect(container.querySelector('[aria-label="cmp-1 engine source"]')).toBeNull(), {
+    initial: { ...compressionAgentDraft('agent'), event: 'user_message_before' },
+  }));
+it('shows the output contract hint for the selected agent', async () =>
+  render(
+    async (container) => {
+      const group = container.querySelector('[aria-label="cmp-1 agent io profile"]');
+      expect(group?.getAttribute('data-output-contract')).toBe('context-compression');
+      expect(group?.textContent).toContain('Output contract: context-compression (v1)');
+      expect(container.querySelector('[data-output-contract-mismatch]')).toBeNull();
+    },
+    {
+      initial: compressionAgentDraft('agent'),
+      agents: [{ id: 'compressor', name: 'Compressor', engine: '—', ioProfile: { outputContract: { id: 'context-compression', version: 1 } } }],
+    },
+  ));
+it('warns when a compression Hook agent declares another output contract', async () =>
+  render(async (container) => expect(container.querySelector('[data-output-contract-mismatch="true"]')?.textContent).toContain('"context-compression"'), {
+    initial: compressionAgentDraft('agent'),
+    agents: [{ id: 'compressor', name: 'Compressor', engine: '—', ioProfile: { outputContract: { id: 'other', version: 2 } } }],
+  }));
+it('omits io hints when the agent has no I/O profile', async () =>
+  render(async (container) => expect(container.querySelector('[aria-label="cmp-1 agent io profile"]')).toBeNull(), {
+    initial: compressionAgentDraft('agent'),
+    agents: [{ id: 'compressor', name: 'Compressor', engine: '—' }],
+  }));

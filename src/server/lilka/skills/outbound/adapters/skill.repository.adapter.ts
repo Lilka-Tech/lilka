@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeleteResult, In, IsNull, Repository } from 'typeorm';
+import { DeleteResult, Equal, In, IsNull, Not, Or, Repository } from 'typeorm';
 import z from 'zod';
 import { SkillEntity } from '../../domain/entities/skill.entity';
 import { SkillFileEntity } from '../../domain/entities/skill-file.entity';
-import { SkillRepository, SkillWithFiles } from '../../domain/repositories/skill.repository';
+import { type SkillQueryScope, SkillRepository, SkillWithFiles } from '../../domain/repositories/skill.repository';
 import { SkillFilePathPolicy } from '../../domain/services/skill-file-path.policy';
 import { SkillDto, type SkillUpdateData } from '../../domain/types/skill.types';
 
@@ -25,13 +25,32 @@ export class SkillRepositoryAdapter implements SkillRepository {
     return Object.assign(skill, { files: SkillFilePathPolicy.filterSkillFiles(files) });
   }
 
-  private hydrateFilesForMany(skills: SkillEntity[]): Promise<SkillWithFiles[]> {
-    return Promise.all(skills.map((skill) => this.hydrateFiles(skill)));
+  private async hydrateFilesForMany(skills: SkillEntity[]): Promise<SkillWithFiles[]> {
+    const filesBySkill = new Map<string, SkillFileEntity[]>();
+    // Stay below conservative SQLite parameter limits, independent of package count.
+    const batchSize = 500;
+    for (let offset = 0; offset < skills.length; offset += batchSize) {
+      const ids = skills.slice(offset, offset + batchSize).map((skill) => skill.id);
+      const files = await this.fileRepo.find({ where: { skill: { id: In(ids) } } });
+      for (const file of files) {
+        const entries = filesBySkill.get(file.skillId) ?? [];
+        entries.push(file);
+        filesBySkill.set(file.skillId, entries);
+      }
+    }
+    return skills.map((skill) => Object.assign(skill, { files: SkillFilePathPolicy.filterSkillFiles(filesBySkill.get(skill.id) ?? []) }));
   }
 
-  async findAll(): Promise<SkillWithFiles[]> {
+  async findAll(options: SkillQueryScope = {}): Promise<SkillWithFiles[]> {
     this.logger.info('input={}');
-    const skills = await this.repo.find({ relations: ['group'] });
+    const scope = options.projectId
+      ? [
+          { originProjectId: options.projectId },
+          ...((options.includeGlobal ?? true) && options.includeReadOnly !== false ? [{ originProjectId: Or(IsNull(), Equal('')) }] : []),
+        ]
+      : [{ ...(options.includeGlobal === false || options.includeReadOnly === false ? { originProjectId: Not(Or(IsNull(), Equal(''))) } : {}) }];
+    const where = scope.map((entry) => ({ ...entry, ...(options.includeReadOnly === false ? { originCapabilityId: Or(IsNull(), Equal('')) } : {}) }));
+    const skills = await this.repo.find({ where, relations: ['group'] });
     const result = await this.hydrateFilesForMany(skills);
     this.logger.debug('completed');
     return result;
@@ -64,10 +83,14 @@ export class SkillRepositoryAdapter implements SkillRepository {
     return this.hydrateFilesForMany(skills);
   }
 
-  async findByName(name: string, projectId?: string | null): Promise<SkillWithFiles | null> {
+  async findByName(name: string, projectId?: string | null, systemTemplate = false): Promise<SkillWithFiles | null> {
     this.logger.debug(`input=${name}`);
     const skill = await this.repo.findOne({
-      where: { name, ...(projectId !== undefined ? { originProjectId: projectId ?? IsNull() } : {}) },
+      where: {
+        name,
+        ...(projectId !== undefined ? { originProjectId: projectId ?? IsNull() } : {}),
+        ...(systemTemplate ? { installationOrigin: 'system' as const, clonedFromSkillId: IsNull(), originCapabilityId: IsNull() } : {}),
+      },
       relations: ['group'],
     });
     const result = skill ? await this.hydrateFiles(skill) : null;

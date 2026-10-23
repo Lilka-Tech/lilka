@@ -1,10 +1,9 @@
-import { expect, it, mock } from 'bun:test';
+import { expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 
-mock.module('@/client/lilka/features/appearance/backgrounds/BackgroundCanvas', () => ({ BackgroundCanvas: () => null }));
 
-it('previews without applying, requires explicit apply, and restores or discards only the draft', async () => {
+it('edits a draft without previews, requires apply, and restores or discards only the draft', async () => {
   const window = new Window();
   Object.assign(globalThis, {
     window,
@@ -40,19 +39,20 @@ it('previews without applying, requires explicit apply, and restores or discards
       font.dispatchEvent(new window.Event('change', { bubbles: true }));
     });
     expect(active!.preference.fontSize).toBe(13.5);
-    expect(host.querySelector('[aria-label="Conversation readability preview"]')!.getAttribute('style')).toContain('--lk-chat-font-size: 18px');
+    expect(host.querySelector('[aria-label="Conversation readability preview"]')).toBeNull();
+    expect(host.querySelector('canvas,[data-background-renderer]')).toBeNull();
     expect(localStorage.length).toBe(0);
     await act(async () => button('Apply preferences').click());
     expect(active!.preference.fontSize).toBe(18);
-    await act(async () => button('Restore defaults in preview').click());
+    await act(async () => button('Restore defaults').click());
     expect(active!.preference.fontSize).toBe(18);
     expect(font.value).toBe('13.5');
-    await act(async () => button('Discard preview').click());
+    await act(async () => button('Discard changes').click());
     expect(font.value).toBe('18');
-    await act(async () => button('Restore defaults in preview').click());
+    await act(async () => button('Restore defaults').click());
     await act(async () => button('Apply preferences').click());
     expect(active!.preference.fontSize).toBe(13.5);
-    expect(host.textContent).toContain('Example error:');
+    expect(host.textContent).not.toContain('Example error:');
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.close();

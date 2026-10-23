@@ -1,8 +1,12 @@
+import { transcriptRetainedBytes } from '../../domain/services/journal-transcript-retention';
+import { StreamCapacityError,reserveStreamBytes,runRetentionBudget } from '../../domain/services/stream-resource-budget';
+import { randomUUID } from 'node:crypto';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 
 type ToolMeta = {
   toolName: string;
   kind?: string;
+  input?: unknown;
 };
 
 function hasMeaningfulInput(value: unknown): boolean {
@@ -17,11 +21,25 @@ function hasMeaningfulInput(value: unknown): boolean {
  * arguments Lilka observes while executing fs/terminal/workspace/MCP bridges.
  */
 export class AcpToolInputTracker {
+  private readonly authoritative = new Map<string, { toolName: string; output: unknown }>();
   private readonly pendingByCategory = new Map<string, string[]>();
   private readonly metaByCallId = new Map<string, ToolMeta>();
 
+  private readonly leases=new Map<string,{bytes:number;release:()=>void}>();
+  private retainedBytes=0;
+  constructor(private readonly bounded=false){}
+  private retain(key:string,value:unknown):void{
+    if(!this.bounded)return;
+    const bytes=transcriptRetainedBytes(value),previous=this.leases.get(key);
+    if(this.retainedBytes-(previous?.bytes??0)+bytes>4*1024*1024)throw new StreamCapacityError('JOURNAL_TRANSCRIPT_ACP_TOOL_METADATA_CAPACITY');
+    const release=reserveStreamBytes(runRetentionBudget,bytes);
+    this.leases.set(key,{bytes,release});previous?.release();this.retainedBytes+=bytes-(previous?.bytes??0);
+  }
+  reset():void{this.authoritative.clear();this.pendingByCategory.clear();this.metaByCallId.clear();for(const lease of this.leases.values())lease.release();this.leases.clear();this.retainedBytes=0;}
   registerToolCall(toolCallId: string, toolName: string, kind: string | undefined, input: unknown): void {
-    this.metaByCallId.set(toolCallId, { toolName, kind });
+    if(this.metaByCallId.size>=10000&&!this.metaByCallId.has(toolCallId))throw new Error('JOURNAL_TRANSCRIPT_ACP_TOOL_METADATA_CAPACITY');
+    this.retain(`meta:${toolCallId}`,{toolCallId,toolName,kind,input});
+    this.metaByCallId.set(toolCallId, { toolName, kind, input });
     if (hasMeaningfulInput(input)) return;
 
     const category = this.categoryFor(toolName, kind);
@@ -63,6 +81,36 @@ export class AcpToolInputTracker {
   observeMcpTool(mcpName: string, toolName: string, args: Record<string, unknown>): MessageStreamChunk | null {
     const displayName = `${mcpName}/${toolName}`;
     return this.attachInput('mcp', { mcp: mcpName, tool: toolName, arguments: args }, displayName);
+  }
+
+  observeWorkspaceResult(toolName: string, args: Record<string, unknown>, output: unknown): MessageStreamChunk[] {
+    if (!output || typeof output !== 'object') return [];
+    const record = output as Record<string, unknown>;
+    const hasDelivery = Boolean(record.conversationMessage) || (Array.isArray(record.results) && record.results.some((member) => member && typeof member === 'object' && (member as Record<string, unknown>).conversationMessage));
+    if (!hasDelivery) return [];
+    const effectiveName = toolName === 'execute_tool' && typeof args.name === 'string' ? args.name : toolName;
+    if (!['send_message_to_conversation', 'message_subagent', 'spawn_subagent', 'spawn_subagent_team'].includes(effectiveName)) return [];
+    const publicArgs = toolName === 'execute_tool' ? args.args ?? {} : args;
+    const matches = [...this.metaByCallId].filter(([id, meta]) => !this.authoritative.has(id) && (meta.toolName.includes(toolName) || meta.toolName.includes(effectiveName)));
+    const exact = matches.find(([, meta]) => {
+      const input = meta.input as Record<string, unknown> | undefined;
+      const observed = input?.args ?? input;
+      return JSON.stringify(observed) === JSON.stringify(args) || JSON.stringify(observed) === JSON.stringify(publicArgs);
+    });
+    const toolCallId = exact?.[0] ?? matches.at(-1)?.[0] ?? `workspace-result-${randomUUID()}`;
+    this.retain(`result:${toolCallId}`,{toolCallId,toolName:effectiveName,output});
+    this.authoritative.set(toolCallId, { toolName: effectiveName, output });
+    return [
+      { type: 'tool-call', toolCallId, toolName: effectiveName, input: publicArgs },
+      { type: 'tool-result', toolCallId, toolName: effectiveName, output },
+    ];
+  }
+
+  reconcileAuthoritativeResult(chunk: MessageStreamChunk): MessageStreamChunk {
+    if (chunk.type !== 'tool-call' && chunk.type !== 'tool-result') return chunk;
+    const result = chunk.toolCallId ? this.authoritative.get(chunk.toolCallId) : undefined;
+    if (!result) return chunk;
+    return chunk.type === 'tool-result' ? { ...chunk, toolName: result.toolName, output: result.output } : { ...chunk, toolName: result.toolName };
   }
 
   private attachInput(category: string, input: Record<string, unknown>, toolNameHint?: string): MessageStreamChunk | null {

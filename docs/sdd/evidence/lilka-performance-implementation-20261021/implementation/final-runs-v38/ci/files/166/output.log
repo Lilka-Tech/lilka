@@ -1,0 +1,18 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/transport-owner.test.ts:
+(pass) page lease transfers without a gap and remains until handler AND transport settle [0.32ms]
+(pass) disconnect does not release retained page until actual late operation settles [0.31ms]
+(pass) global capacity failure happens before encoding or ownership transfer; caller retains its original lease [0.36ms]
+(pass) encoding preflight never invokes getters/toJSON and bounds cycles without stringify [0.33ms]
+(pass) simultaneous stage reservations use REAL aggregate, not an override budget [0.04ms]
+(pass) observer reports current owner only while aggregate remains truthful, no subtraction of other live owners [0.04ms]
+(pass) tiny preflight fits real remaining1KiB, scratch grows by depth instead of fixed4MiB [0.05ms]
+(pass) sparse array holes are bounded before stringify; class/Date/Buffer/Map/Set default JSON compatibility remains [0.12ms]
+(pass) batch observer is explicitly unavailable; isolated observer never discounts a second owner [0.08ms]
+(pass) retired FIFO payload owner cleanup cannot erase a later cached-object association [0.07ms]
+
+ 10 pass
+ 0 fail
+ 37 expect() calls
+Ran 10 tests across 1 file. [23.00ms]

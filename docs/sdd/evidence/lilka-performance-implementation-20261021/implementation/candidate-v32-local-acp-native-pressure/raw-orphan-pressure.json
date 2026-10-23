@@ -1,0 +1,338 @@
+{
+  "status": "passed",
+  "lane": "explicit-stopped-database-raw-prefix-fixture",
+  "literalSigkill": false,
+  "expected": {
+    "parts": 6003,
+    "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+    "results": 2000,
+    "resultUtf8Bytes": 4096,
+    "ledgerSha256": "79118f876fcfa1dd81ae435b683fe032d4daaa4c56723e6a571d3942ec84a078",
+    "conversationId": "7d175157-c6f3-49c9-b7b5-1180a3a6fa95",
+    "projectId": "a0e84ffe-c5f8-4a50-9378-534ce5680e81",
+    "agentId": "d8b23da4-b269-4a96-8e52-6aaa9eaf7e86",
+    "principalId": "b1f2cdec-06d3-4c72-bcf7-6f82046b1e88",
+    "generationRunId": "d20e1366-e696-4593-bb19-65fd3a5ff659",
+    "messageId": "17a83253-247f-5134-84d3-133a7074ef94",
+    "userId": "c992ca16-9a4f-45d9-9b9b-08f115b01279",
+    "executionId": "66346b3b-8248-4434-87c8-20c6f368bf62",
+    "callId": "6e1b88fe-b7da-457e-ac8c-cb7e3a849a46",
+    "batches": 376,
+    "source": {
+      "type": "journal-transcript-reference",
+      "version": 1,
+      "executionId": "66346b3b-8248-4434-87c8-20c6f368bf62",
+      "throughSequence": 376,
+      "ownerKind": "conversation"
+    },
+    "assistantBeforeBoot": 0,
+    "fixtureId": "raw-orphan-2000x4096-v1"
+  },
+  "boots": [
+    {
+      "boot": 1,
+      "state": {
+        "users": [
+          {
+            "id": "c992ca16-9a4f-45d9-9b9b-08f115b01279",
+            "conversationId": "7d175157-c6f3-49c9-b7b5-1180a3a6fa95",
+            "generationRunId": "d20e1366-e696-4593-bb19-65fd3a5ff659",
+            "actorUserId": "b1f2cdec-06d3-4c72-bcf7-6f82046b1e88"
+          }
+        ],
+        "run": [
+          {
+            "id": "d20e1366-e696-4593-bb19-65fd3a5ff659",
+            "status": "error",
+            "errorCode": "runtime_restart",
+            "canResend": 1
+          }
+        ],
+        "assistant": [
+          {
+            "id": "17a83253-247f-5134-84d3-133a7074ef94",
+            "conversationId": "7d175157-c6f3-49c9-b7b5-1180a3a6fa95",
+            "generationRunId": "d20e1366-e696-4593-bb19-65fd3a5ff659",
+            "executionId": "66346b3b-8248-4434-87c8-20c6f368bf62",
+            "modelCallId": "6e1b88fe-b7da-457e-ac8c-cb7e3a849a46",
+            "actorUserId": "b1f2cdec-06d3-4c72-bcf7-6f82046b1e88",
+            "lifecycleStatus": "failed",
+            "content": "\"PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL\"",
+            "streamParts": "[{\"type\":\"journal-transcript-reference\",\"version\":1,\"executionId\":\"66346b3b-8248-4434-87c8-20c6f368bf62\",\"throughSequence\":376,\"ownerKind\":\"conversation\"}]"
+          }
+        ],
+        "trace": [
+          {
+            "id": "66346b3b-8248-4434-87c8-20c6f368bf62",
+            "status": "failed",
+            "generationRunId": "d20e1366-e696-4593-bb19-65fd3a5ff659",
+            "projectId": "a0e84ffe-c5f8-4a50-9378-534ce5680e81",
+            "principalId": "b1f2cdec-06d3-4c72-bcf7-6f82046b1e88"
+          }
+        ],
+        "call": [
+          {
+            "id": "6e1b88fe-b7da-457e-ac8c-cb7e3a849a46",
+            "executionId": "66346b3b-8248-4434-87c8-20c6f368bf62",
+            "status": "abandoned"
+          }
+        ]
+      },
+      "journal": {
+        "batches": 376,
+        "parts": 6003,
+        "canonicalBytes": 9263426,
+        "modelCalls": 1,
+        "ledgerSha256": "79118f876fcfa1dd81ae435b683fe032d4daaa4c56723e6a571d3942ec84a078",
+        "text": "PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL",
+        "counts": {
+          "parts": 6003,
+          "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+          "logicalNativeCalls": 2000,
+          "nativeResults": 2000,
+          "reasoningUnicode": true,
+          "lilkaEffects": 0,
+          "profile": "required-4k",
+          "resultUtf8Bytes": 4096,
+          "totalResultUtf8Bytes": 8192000
+        },
+        "pageLimit": 1,
+        "maxBatchBytes": 65536
+      },
+      "details": {
+        "narrativeVisible": true,
+        "representation": "journal-redacted",
+        "reference": {
+          "type": "journal-transcript-reference",
+          "version": 1,
+          "executionId": "66346b3b-8248-4434-87c8-20c6f368bf62",
+          "throughSequence": 376,
+          "ownerKind": "conversation"
+        },
+        "pages": [
+          {
+            "partCount": 13,
+            "cursor": null,
+            "nextCursor": {
+              "afterSequence": 1,
+              "afterPartIndex": 12
+            },
+            "domBytes": 15012,
+            "sha256": "9d61ca42f159e20093037015f1347225e560bd3e3936db40510ca2a746c0e041"
+          },
+          {
+            "partCount": 3,
+            "cursor": {
+              "afterSequence": 1,
+              "afterPartIndex": 12
+            },
+            "nextCursor": {
+              "afterSequence": 1,
+              "afterPartIndex": 15
+            },
+            "domBytes": 4759,
+            "sha256": "7e7b680d305a41a394d00aec809cb10bf954923a5ad5574a93a17ee96b584ce8"
+          },
+          {
+            "partCount": 9,
+            "cursor": {
+              "afterSequence": 1,
+              "afterPartIndex": 15
+            },
+            "nextCursor": {
+              "afterSequence": 2,
+              "afterPartIndex": 24
+            },
+            "domBytes": 14273,
+            "sha256": "36383c029ed5de50063c54d582d9b3676cd0fb849ebc15424ac8b644867bb6b5"
+          }
+        ],
+        "closedDomReleased": true
+      },
+      "exports": {
+        "representation": "public-redacted-export",
+        "rawEqualityScope": "This synthetic fixture contains no credential/secret fields; equality with private canonical parts is asserted only for this fixture, not for secret-bearing exports.",
+        "browserSessionRequest": true,
+        "json": {
+          "parts": 6003,
+          "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+          "logicalNativeCalls": 2000,
+          "nativeResults": 2000,
+          "reasoningUnicode": true,
+          "lilkaEffects": 0,
+          "profile": "required-4k",
+          "resultUtf8Bytes": 4096,
+          "totalResultUtf8Bytes": 8192000,
+          "bytes": 8852203,
+          "sha256": "d2995167f23075aa458ee4eb8a5859f21330c9635609aa2776a62a85860388e8"
+        },
+        "markdown": {
+          "parts": 6003,
+          "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+          "logicalNativeCalls": 2000,
+          "nativeResults": 2000,
+          "reasoningUnicode": true,
+          "lilkaEffects": 0,
+          "profile": "required-4k",
+          "resultUtf8Bytes": 4096,
+          "totalResultUtf8Bytes": 8192000,
+          "bytes": 8880103,
+          "sha256": "a53ecd21904571469218775a6245a19641105fabdb378c65cdbd7c9d10fd8799"
+        }
+      }
+    },
+    {
+      "boot": 2,
+      "state": {
+        "users": [
+          {
+            "id": "c992ca16-9a4f-45d9-9b9b-08f115b01279",
+            "conversationId": "7d175157-c6f3-49c9-b7b5-1180a3a6fa95",
+            "generationRunId": "d20e1366-e696-4593-bb19-65fd3a5ff659",
+            "actorUserId": "b1f2cdec-06d3-4c72-bcf7-6f82046b1e88"
+          }
+        ],
+        "run": [
+          {
+            "id": "d20e1366-e696-4593-bb19-65fd3a5ff659",
+            "status": "error",
+            "errorCode": "runtime_restart",
+            "canResend": 1
+          }
+        ],
+        "assistant": [
+          {
+            "id": "17a83253-247f-5134-84d3-133a7074ef94",
+            "conversationId": "7d175157-c6f3-49c9-b7b5-1180a3a6fa95",
+            "generationRunId": "d20e1366-e696-4593-bb19-65fd3a5ff659",
+            "executionId": "66346b3b-8248-4434-87c8-20c6f368bf62",
+            "modelCallId": "6e1b88fe-b7da-457e-ac8c-cb7e3a849a46",
+            "actorUserId": "b1f2cdec-06d3-4c72-bcf7-6f82046b1e88",
+            "lifecycleStatus": "failed",
+            "content": "\"PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL\"",
+            "streamParts": "[{\"type\":\"journal-transcript-reference\",\"version\":1,\"executionId\":\"66346b3b-8248-4434-87c8-20c6f368bf62\",\"throughSequence\":376,\"ownerKind\":\"conversation\"}]"
+          }
+        ],
+        "trace": [
+          {
+            "id": "66346b3b-8248-4434-87c8-20c6f368bf62",
+            "status": "failed",
+            "generationRunId": "d20e1366-e696-4593-bb19-65fd3a5ff659",
+            "projectId": "a0e84ffe-c5f8-4a50-9378-534ce5680e81",
+            "principalId": "b1f2cdec-06d3-4c72-bcf7-6f82046b1e88"
+          }
+        ],
+        "call": [
+          {
+            "id": "6e1b88fe-b7da-457e-ac8c-cb7e3a849a46",
+            "executionId": "66346b3b-8248-4434-87c8-20c6f368bf62",
+            "status": "abandoned"
+          }
+        ]
+      },
+      "journal": {
+        "batches": 376,
+        "parts": 6003,
+        "canonicalBytes": 9263426,
+        "modelCalls": 1,
+        "ledgerSha256": "79118f876fcfa1dd81ae435b683fe032d4daaa4c56723e6a571d3942ec84a078",
+        "text": "PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL",
+        "counts": {
+          "parts": 6003,
+          "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+          "logicalNativeCalls": 2000,
+          "nativeResults": 2000,
+          "reasoningUnicode": true,
+          "lilkaEffects": 0,
+          "profile": "required-4k",
+          "resultUtf8Bytes": 4096,
+          "totalResultUtf8Bytes": 8192000
+        },
+        "pageLimit": 1,
+        "maxBatchBytes": 65536
+      },
+      "details": {
+        "narrativeVisible": true,
+        "representation": "journal-redacted",
+        "reference": {
+          "type": "journal-transcript-reference",
+          "version": 1,
+          "executionId": "66346b3b-8248-4434-87c8-20c6f368bf62",
+          "throughSequence": 376,
+          "ownerKind": "conversation"
+        },
+        "pages": [
+          {
+            "partCount": 13,
+            "cursor": null,
+            "nextCursor": {
+              "afterSequence": 1,
+              "afterPartIndex": 12
+            },
+            "domBytes": 15012,
+            "sha256": "9d61ca42f159e20093037015f1347225e560bd3e3936db40510ca2a746c0e041"
+          },
+          {
+            "partCount": 3,
+            "cursor": {
+              "afterSequence": 1,
+              "afterPartIndex": 12
+            },
+            "nextCursor": {
+              "afterSequence": 1,
+              "afterPartIndex": 15
+            },
+            "domBytes": 4759,
+            "sha256": "7e7b680d305a41a394d00aec809cb10bf954923a5ad5574a93a17ee96b584ce8"
+          },
+          {
+            "partCount": 9,
+            "cursor": {
+              "afterSequence": 1,
+              "afterPartIndex": 15
+            },
+            "nextCursor": {
+              "afterSequence": 2,
+              "afterPartIndex": 24
+            },
+            "domBytes": 14273,
+            "sha256": "36383c029ed5de50063c54d582d9b3676cd0fb849ebc15424ac8b644867bb6b5"
+          }
+        ],
+        "closedDomReleased": true
+      },
+      "exports": {
+        "representation": "public-redacted-export",
+        "rawEqualityScope": "This synthetic fixture contains no credential/secret fields; equality with private canonical parts is asserted only for this fixture, not for secret-bearing exports.",
+        "browserSessionRequest": true,
+        "json": {
+          "parts": 6003,
+          "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+          "logicalNativeCalls": 2000,
+          "nativeResults": 2000,
+          "reasoningUnicode": true,
+          "lilkaEffects": 0,
+          "profile": "required-4k",
+          "resultUtf8Bytes": 4096,
+          "totalResultUtf8Bytes": 8192000,
+          "bytes": 8852203,
+          "sha256": "d2995167f23075aa458ee4eb8a5859f21330c9635609aa2776a62a85860388e8"
+        },
+        "markdown": {
+          "parts": 6003,
+          "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+          "logicalNativeCalls": 2000,
+          "nativeResults": 2000,
+          "reasoningUnicode": true,
+          "lilkaEffects": 0,
+          "profile": "required-4k",
+          "resultUtf8Bytes": 4096,
+          "totalResultUtf8Bytes": 8192000,
+          "bytes": 8880103,
+          "sha256": "a53ecd21904571469218775a6245a19641105fabdb378c65cdbd7c9d10fd8799"
+        }
+      }
+    }
+  ],
+  "providerDispatches": 0
+}

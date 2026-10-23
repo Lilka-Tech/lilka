@@ -1,0 +1,55 @@
+bun test v1.4.2 (744846f84)
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/data-regressions.test.ts:
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > preserves full package contents and project isolation in a real SQLite file [49.19ms]
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D01 indexes skillId in the file-backed database [13.54ms]
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D01 batches file hydration within SQLite bind limits [15.77ms]
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D02 scopes package reads in SQL [13.55ms]
+{"phase":"D03_reopen","durationMs":5.837582999999995,"queries":3,"selects":3,"writes":0,"transactions":0,"readDirectories":0,"comparedFiles":0,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":3.508375000000001,"queries":32,"selects":32,"writes":0,"transactions":0,"reconciliations":3,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D03 skips package content reads when durable revision and metadata are unchanged [102.03ms]
+{"phase":"D03_reopen","durationMs":6.451874999999973,"queries":3,"selects":3,"writes":0,"transactions":0,"readDirectories":0,"comparedFiles":0,"skills":10,"files":100}
+{"phase":"D04_unchangedTick","durationMs":2.8218330000000833,"queries":32,"selects":32,"writes":0,"transactions":0,"reconciliations":3,"scopes":3,"expectedTargetReconciliations":3,"expectedTargetNoopWrites":0}
+(pass) D01 D02 D04 regressions; D03 disk-cache partial acceptance > D04 reconciles once per scope without writing on no change [67.19ms]
+(pass) D01 existing-db lookup migration is idempotent and preserves files [11.62ms]
+(pass) D01 large IN batches preserve all files and missing/duplicate ID semantics [1883.67ms]
+(pass) D02 combines project/global/readOnly scopes without changing the full-package contract [16.97ms]
+(pass) D04 no-op suppression preserves external Markdown updates, outbox acknowledgement and single flight [27.12ms]
+(pass) D03 persistent marker survives adapter recreation and repairs missing/changed/corrupt files [17.04ms]
+(pass) nested serialized writer/transaction and parallel queue complete without deadlock [11.41ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/skill-incremental-catalog.test.ts:
+(pass) D02 D03 metadata scope, stable pages, warm bootstrap avoids content hydration and raw writers invalidate revision [75.17ms]
+(pass) D03 initialization before source tables can be retried on the same datasource [5.20ms]
+(pass) D03 warm revision cache cannot bypass revoked source review or malformed bindings [52.83ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/history-sql.test.ts:
+(pass) D05 SQL count, stable tied-date pages, excluded context and bounded durable detail [362.47ms]
+(pass) D05 full history export streams all durable rows with redaction and releases abandoned download capacity [431.10ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/export-spool.test.ts:
+(pass) D05 export freezes one accepted database pass and redacts cross-field secrets from the immutable spool [1.92ms]
+(pass) D05 prepass abandonment stops new rows and retains export capacity through cleanup [0.38ms]
+(pass) D05 closing an export before generator startup releases capacity without creating a spool [0.19ms]
+(pass) D05 per-request and shared spool quotas reserve before writes and release on cleanup [3.68ms]
+(pass) D05 orphan pruning requires a known nonce manifest and a dead fixture owner; live owners remain intact [4.51ms]
+(pass) D05 spool rejects symlink roots and unknown nonce ownership without deleting target data [1.84ms]
+(pass) D05 failed ownership cleanup retains quota and prevents accepting new export work [1.39ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/conversation-linked-task.test.ts:
+(pass) linked task scans bounded projections across pages, prioritizes exact before prefix and never hydrates giant outputs [201.41ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/acp/setup-budget.test.ts:
+(pass) P04 setup retry stops at attempt and total deadline budgets; cancellation fences waiting [9.10ms]
+(pass) P04 terminal setup error is never retried and successful session has no leftover deadline [16.18ms]
+(pass) P04 noncooperative setup times out, opens circuit and cleans late success instead of leaking [7.17ms]
+(pass) P04 retained cleanup is single flight, bounded by the operation deadline and refuses new wait chains [13.99ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/acp/warm-budget.test.ts:
+(pass) P01 no standby, concurrent same scope reuses, pool cap rejects busy and close failure retains ownership [16.22ms]
+
+ 30 pass
+ 0 fail
+ 262 expect() calls
+Ran 30 tests across 7 files. [4.31s]
+Isolated test artifacts: /private/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-quality-z2xJNH/artifacts

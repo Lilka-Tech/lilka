@@ -1,0 +1,434 @@
+{
+  "receipt": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/proofs/receipt-candidate-v36-build-receipt.json",
+  "baselineReceipt": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/proofs/baselineReceipt-original-build-receipt.json",
+  "fontSha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+  "expectedLocals": [
+    "paired-cancel",
+    "inline-child-restart",
+    "native-session-download",
+    "storage-pressure",
+    "storage-physical-full",
+    "replay-intralot",
+    "acp-lifecycle",
+    "acp-policy",
+    "acp-native-pressure",
+    "history100",
+    "history1000",
+    "history10000",
+    "long-mixed-details",
+    "dual-task-observers",
+    "workflow-branch",
+    "delegation-grants",
+    "watcher-ui",
+    "team-boundaries",
+    "catalog-scope",
+    "markdown-fragmented"
+  ],
+  "expectedMatrix": [
+    "dialogue-interruptions",
+    "storage-quota",
+    "dialogue",
+    "workflow",
+    "router",
+    "bounded-replay",
+    "crash-matrix",
+    "fanout1",
+    "fanout4",
+    "fanout16",
+    "fanout40",
+    "two-teams40",
+    "queued-cancel",
+    "startup-small",
+    "startup-representative",
+    "startup-large",
+    "expanded"
+  ],
+  "locals": [
+    {
+      "name": "paired-cancel",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/23aaa27a-683d-4cd7-a1e5-7c276307bc81/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "inline-child-restart",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/5d9556ff-1c5f-4d70-ae19-2e79a064ac29/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "native-session-download",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/fdda46ed-f0ad-47df-8fc2-3e6a5c6bd210/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "storage-pressure",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/6b1c25cb-2160-46ce-b356-de29278f7a7e/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "storage-physical-full",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/92ef5256-3038-4a2c-ba86-7f7c693310d7/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "replay-intralot",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/d49e5bb0-b192-4bd8-aa0a-e2bd0f73cd28/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "acp-lifecycle",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/aa928e1d-7feb-42e0-84d8-b2be40396536/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "acp-policy",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/979e261e-6e44-43b1-afbe-86c760eba3a5/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "acp-native-pressure",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/7dabc52a-8087-4917-94ee-1d12d0e98ee5/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "history100",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/27e9eea2-acb8-46f1-9d00-d48154178e34/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "history1000",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/627f2a34-851e-412b-9a41-016ed57b680c/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "history10000",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/04023364-1cb4-4d84-a497-3d17a0659a4d/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "long-mixed-details",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/7e8c3050-cb98-4436-9880-fc0ab15ae42b/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "dual-task-observers",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/6871e103-db51-48e6-b6b6-c520cbfd0f0e/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "workflow-branch",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/b86db23b-3838-4e4a-baac-bcb2a3f68477/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "delegation-grants",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/781ed83b-e94d-4f45-a861-f4c3164a6619/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "watcher-ui",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/85bc6ee0-3f4f-430f-8172-9187352ab83f/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "team-boundaries",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/5eb54e9d-b3dd-41d1-8ee6-a7a2e3ac3dbf/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "catalog-scope",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/7a911bc9-6b27-4510-93c5-7ad16a356def/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    },
+    {
+      "name": "markdown-fragmented",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/82a27d84-0bcd-487a-b708-d261200d068a/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/local-matrix-v36-20261022T045358Z.json"
+    }
+  ],
+  "matrix": [
+    {
+      "name": "dialogue-interruptions",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/904d8416-95d4-4ff0-a15c-94d289efd310/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T044243Z.json"
+    },
+    {
+      "name": "storage-quota",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/808dbd4a-5097-4680-abaa-5f23d184f758/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T044243Z.json"
+    },
+    {
+      "name": "dialogue",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/9b0e9333-dbbc-4a01-9d3b-8f1e2a000108/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T044243Z.json"
+    },
+    {
+      "name": "workflow",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/ef8d4db1-b044-4033-914a-c43c8cfd2165/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T044243Z.json"
+    },
+    {
+      "name": "router",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/c6ac8d5d-7a2e-4f42-9a92-6005f5bc7e59/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T044243Z.json"
+    },
+    {
+      "name": "bounded-replay",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/3c5abcbf-69ff-48a2-b13f-467b1be3e1e0/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T044243Z.json"
+    },
+    {
+      "name": "crash-matrix",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/0fb029cc-69fc-4e0d-a2f5-48cdebd7b433/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T045220Z.json"
+    },
+    {
+      "name": "fanout1",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/75234a07-3f9a-4b5a-94b6-2d1baa9ee07d/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T045220Z.json"
+    },
+    {
+      "name": "fanout4",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/7d95491b-c9b1-4eb0-9826-9250ad41e1b1/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T045220Z.json"
+    },
+    {
+      "name": "fanout16",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/ffac89c8-3044-4644-83d7-7be6685e626c/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T045220Z.json"
+    },
+    {
+      "name": "fanout40",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/fb2bc961-287c-4ae4-81a0-797b9c61bc4a/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T045220Z.json"
+    },
+    {
+      "name": "two-teams40",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/c7dae9bb-1a91-4721-808e-fecae2c523d1/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T045220Z.json"
+    },
+    {
+      "name": "queued-cancel",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/108d20cc-9978-43c8-9804-c82fa9c23a69/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T045220Z.json"
+    },
+    {
+      "name": "startup-small",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/3d8791b6-847e-4292-bfa5-830dbf69e3be/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T044243Z.json"
+    },
+    {
+      "name": "startup-representative",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/a56fea45-7d0e-4b34-8ed9-24cf51f7f171/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T044243Z.json"
+    },
+    {
+      "name": "startup-large",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/f4428f5c-e20c-4773-b75d-96749f6a8b95/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T044243Z.json"
+    },
+    {
+      "name": "expanded",
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/11e80ba2-fcfe-414b-b0b3-5e462c2a9cf8/packaged-report.json",
+      "controller": "/tmp/lilka-performance-implementation-20261021/campaign-matrix-v36-20261022T055336Z.json"
+    }
+  ],
+  "startup": [
+    {
+      "name": "relocation",
+      "result": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/startup/relocation-1792644117595/result.json",
+      "reports": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/startup/relocation-1792644117595/run-0-artifacts/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/startup/relocation-1792644117595/run-1-artifacts/packaged-report.json"
+      ]
+    },
+    {
+      "name": "live-materialization",
+      "result": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/startup/live-materialization-1792644135936/result.json",
+      "reports": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/startup/live-materialization-1792644135936/run-0-artifacts/packaged-report.json"
+      ]
+    },
+    {
+      "name": "bootstrap-interruption",
+      "result": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/startup/bootstrap-interruption-1792644147274/result.json",
+      "reports": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/startup/bootstrap-interruption-1792644147274/run-0-artifacts/packaged-report.json"
+      ]
+    }
+  ],
+  "soaks": [
+    {
+      "minutes": 60,
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/df1e9953-a433-432d-864e-1ce76e4082a0/packaged-report.json",
+      "manifest": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-manifest.json",
+      "fixtureRecords": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/df1e9953-a433-432d-864e-1ce76e4082a0/soak-fixture-events.json"
+    },
+    {
+      "minutes": 30,
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/packaged-report.json",
+      "manifest": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-manifest.json",
+      "fixtureRecords": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/0a31af4a-c525-485f-9eaf-57a1b0fa079d/soak-fixture-events.json"
+    },
+    {
+      "minutes": 10,
+      "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/packaged-report.json",
+      "manifest": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-manifest.json",
+      "fixtureRecords": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/5e34f29c-b888-4f9e-8aa5-61c8d271605f/soak-fixture-events.json"
+    }
+  ],
+  "r02": {
+    "samples": [
+      {
+        "pair": 1,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/80e6ddcd-ea76-4b0b-9e8f-e7a996ee157f/packaged-report.json"
+      },
+      {
+        "pair": 1,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/11e5e1b4-bbb8-4748-9a72-c12be97b2e3d/packaged-report.json"
+      },
+      {
+        "pair": 2,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/55a24ee6-9168-4ad3-b4bb-2c66f25abc3e/packaged-report.json"
+      },
+      {
+        "pair": 2,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/804423ff-c961-4458-8a32-f17a21cb607f/packaged-report.json"
+      },
+      {
+        "pair": 3,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/348442a1-04c2-4d09-8c15-8758467d941c/packaged-report.json"
+      },
+      {
+        "pair": 3,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/7aefc9a8-4493-4fe3-bb92-7963b3ceb1a4/packaged-report.json"
+      },
+      {
+        "pair": 4,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/18f874c9-9c6c-4511-a93e-79b66eb06bb1/packaged-report.json"
+      },
+      {
+        "pair": 4,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/f0ff6d86-b4c3-4825-b86f-2113b3522b42/packaged-report.json"
+      },
+      {
+        "pair": 5,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/3283a6d4-be31-414d-bf34-73a3eb4b2469/packaged-report.json"
+      },
+      {
+        "pair": 5,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/f85f056e-c1ae-4915-890f-cb2ea0e05dd8/packaged-report.json"
+      },
+      {
+        "pair": 6,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/77e36dac-a3e4-4bcd-94a7-433439ee8203/packaged-report.json"
+      },
+      {
+        "pair": 6,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/a6ed58c4-98ab-47b4-aff0-c216d2f70bcf/packaged-report.json"
+      },
+      {
+        "pair": 7,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/a4c0a9ae-7015-4844-8858-34fffae0cb65/packaged-report.json"
+      },
+      {
+        "pair": 7,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/38aecdad-7ef4-4d32-abc1-8058a2a0420e/packaged-report.json"
+      },
+      {
+        "pair": 8,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/d19bddcc-24cd-4123-8865-bdaa180ce839/packaged-report.json"
+      },
+      {
+        "pair": 8,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/a2239782-bde8-4971-ad07-ebd5ec0240f1/packaged-report.json"
+      },
+      {
+        "pair": 9,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/9c74e12a-f264-44cf-96db-c7f408524e69/packaged-report.json"
+      },
+      {
+        "pair": 9,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/70b3be7d-4c1c-4e27-8384-f8ea1558c99e/packaged-report.json"
+      },
+      {
+        "pair": 10,
+        "role": "candidate",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/a4ecfe0f-d1d9-4eda-8093-4d7b752f02cf/packaged-report.json"
+      },
+      {
+        "pair": 10,
+        "role": "baseline",
+        "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/8cb2c14c-b531-4b01-85f5-bc0ca1668d44/packaged-report.json"
+      }
+    ],
+    "comparison": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/proofs/repeated-resource-comparison.json"
+  },
+  "ci": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/proofs/ci-desktop-ci-results.json",
+  "upgrade": {
+    "report": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/runs/cb0b9427-8c51-4ef6-83ab-874a4fa8d9b2/packaged-report.json"
+  },
+  "_inventoryMetadata": {
+    "status": "inventory-complete-await-independent-audit",
+    "missing": [],
+    "excludedEvidence": [
+      {
+        "path": "/private/tmp/lilka-quality-mopjjI/artifacts/packaged-report.json",
+        "reason": "missing/nonPASS/cleanup/build/font mismatch"
+      },
+      {
+        "path": "/private/tmp/lilka-quality-VB4HP0/artifacts/packaged-report.json",
+        "reason": "missing/nonPASS/cleanup/build/font mismatch"
+      },
+      {
+        "path": "/private/tmp/lilka-quality-xZNndC/artifacts/packaged-report.json",
+        "reason": "missing/nonPASS/cleanup/build/font mismatch"
+      },
+      {
+        "path": "/private/tmp/lilka-quality-mEM4bu/artifacts/packaged-report.json",
+        "reason": "missing/nonPASS/cleanup/build/font mismatch"
+      },
+      {
+        "path": "/private/tmp/lilka-quality-WNanrw/artifacts/packaged-report.json",
+        "reason": "missing/nonPASS/cleanup/build/font mismatch"
+      },
+      {
+        "path": "/private/tmp/lilka-quality-VB4HP0/artifacts/packaged-report.json",
+        "reason": "missing/nonPASS/cleanup/build/font mismatch"
+      },
+      {
+        "path": "/private/tmp/lilka-quality-kkW9CD/artifacts/packaged-report.json",
+        "reason": "missing/nonPASS/cleanup/build/font mismatch"
+      },
+      {
+        "path": "/private/tmp/lilka-quality-mopjjI/artifacts/packaged-report.json",
+        "reason": "missing/nonPASS/cleanup/build/font mismatch"
+      }
+    ],
+    "selection": "latest valid matching-source/app/server/font actual report per required unique campaign; original failures never modified or removed",
+    "scope": "path inventory only; no full acceptance inferred"
+  },
+  "_archive": {
+    "sourceInventory": "/tmp/lilka-performance-implementation-20261021/audit-inventory-v36-final-r2.json",
+    "copyHashVerified": true,
+    "runFromRepositoryRoot": true,
+    "reports": 65
+  }
+}

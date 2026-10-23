@@ -1,0 +1,26 @@
+{
+  "revision": "v30",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "acp-native-pressure",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v30-local-acp-native-pressure-20261022T002417Z.log",
+      "startedAtUtc": "2026-10-22T00:24:17.971082+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-22T00:25:46.934030+00:00",
+      "artifacts": "/private/tmp/lilka-quality-HAIfqd/artifacts",
+      "status": "failed",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": {
+        "name": "Error",
+        "message": "TRANSPORT_RESOURCES_NOT_SETTLED"
+      }
+    }
+  ]
+}

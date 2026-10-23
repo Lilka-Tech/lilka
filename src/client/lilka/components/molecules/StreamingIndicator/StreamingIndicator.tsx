@@ -1,4 +1,5 @@
 import { useContext, useMemo } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { useDebouncedValue } from '@/client/lilka/hooks/useDebounce';
@@ -28,7 +29,7 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
   const progress = useContext(ConversationProgressContext);
   const factualPhase = progress?.phase ?? fallbackPhase;
   const phase: StreamingPhase =
-    factualPhase === 'preparing' || factualPhase === 'submitting' || factualPhase === 'waiting-provider'
+    factualPhase === 'cancelling' || factualPhase === 'preparing' || factualPhase === 'submitting' || factualPhase === 'waiting-provider'
       ? 'connecting'
       : factualPhase === 'finalizing'
         ? 'generating'
@@ -42,7 +43,17 @@ export function StreamingIndicator({ phase: fallbackPhase = 'generating', toolNa
   const phrases = useMemo(() => resolveStreamingStatusPhrases(debouncedPhase, undefined, debouncedToolName), [debouncedPhase, debouncedToolName]);
   const phrase = useActivityPhrase(phrases, progress?.runId ?? progress?.startedAt);
   // The single line is the only indicator, so it must never render empty.
-  const visiblePhrase = phrase || phrases[0] || '';
+  const factualLabels: Partial<Record<NonNullable<typeof progress>['phase'], string>> = {
+    cancelling: uiText('chat.progress.stopping'),
+    submitting: uiText('chat.progress.sending'),
+    preparing: uiText('chat.progress.preparingModel'),
+    'waiting-provider': uiText('chat.progress.waitingProvider'),
+    generating: uiText('chat.progress.generating'),
+    finalizing: uiText('chat.progress.finalizing'),
+  };
+  const factualLabel = progress ? factualLabels[progress.phase] : fallbackPhase === 'connecting' ? uiText('chat.progress.sending') : undefined;
+  // Submission/preparation labels bypass the decorative debounce and rotation.
+  const visiblePhrase = factualLabel ?? (phrase || phrases[0] || '');
 
   return (
     <div role="status" aria-live="polite" aria-atomic="true" style={{ padding: '8px 12px', fontSize: 12, overflowWrap: 'anywhere', minWidth: 0 }}>

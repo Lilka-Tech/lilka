@@ -1,0 +1,16 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/model-http/model-http.test.ts:
+(pass) desktop OpenAI-compatible HTTP protocol fixture > serves models and streams Unicode through the actual custom provider factory [31.45ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > executes fragmented tool arguments and validates the second request through SDK tools [7.16ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > supports non-streaming completions and two deliberate user turns [6.03ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > returns scripted provider errors without silently treating them as completed output [4.12ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > waits on a named barrier and resumes only when released [3.26ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > observes real client cancellation while the server is waiting [2.32ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > fails unexpected requests and refuses to claim scenario completion [1.42ms]
+(pass) desktop OpenAI-compatible HTTP protocol fixture > closes blocked streams and releases its port idempotently [1.52ms]
+
+ 8 pass
+ 0 fail
+ 16 expect() calls
+Ran 8 tests across 1 file. [244.00ms]

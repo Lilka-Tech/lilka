@@ -33,11 +33,29 @@ const dialogStyle: CSSProperties = {
   boxShadow: 'var(--lk-sh-pop)',
   outline: 'none',
 };
-const cardStyle: CSSProperties = { padding: 12, border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-sm)', display: 'grid', gap: 10 };
+const cardStyle: CSSProperties = {
+  padding: 12,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 'var(--lk-r-sm)',
+  display: 'grid',
+  gap: 10,
+};
 
-type ApiKeyStep = { provider: string; displayName: string; keyCreationUrl: string; configured?: boolean };
+type ApiKeyStep = {
+  provider: string;
+  displayName: string;
+  keyCreationUrl: string;
+  configured?: boolean;
+};
 type LoginReport = {
-  acps: Array<{ registryId: string; installed: boolean; healthy?: boolean; loginStarted: boolean; installError?: string; loginError?: string }>;
+  acps: Array<{
+    registryId: string;
+    installed: boolean;
+    healthy?: boolean;
+    loginStarted: boolean;
+    installError?: string;
+    loginError?: string;
+  }>;
   apiKeySites: ApiKeyStep[];
   oauth: { provider: string; connected: boolean };
 };
@@ -45,10 +63,20 @@ type LoginReport = {
 export function LilkaFreeWizard() {
   const [open, setOpen] = useState(false);
   const setup = trpc.freeSetupRouter.describeFreeSetup.useQuery();
-  const configured = Boolean(setup.data?.apiKeys.some((step) => step.configured) || setup.data?.oauth.some((step) => step.connected) || setup.data?.acps.some((step) => step.healthy));
+  const configured = Boolean(
+    setup.data?.apiKeys.some((step) => step.configured) || setup.data?.oauth.some((step) => step.connected) || setup.data?.acps.some((step) => step.healthy),
+  );
+  if (setup.isLoading || configured) return null;
   return (
     <>
-      <div style={{ ...cardStyle, display: 'flex', alignItems: 'center', background: 'var(--lk-accent-soft)' }}>
+      <div
+        style={{
+          ...cardStyle,
+          display: 'flex',
+          alignItems: 'center',
+          background: 'var(--lk-accent-soft)',
+        }}
+      >
         <Icon name="Model" size="sm" aria-hidden />
         <div style={{ flex: 1 }}>
           <strong>{uiText('lilkaFree.name')}</strong>
@@ -193,7 +221,13 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
               ...current,
               acps: current.acps.map((agent) =>
                 agent.registryId === registryId
-                  ? { registryId, installed: true, healthy: result.healthy, loginStarted: false, loginError: result.error ?? undefined }
+                  ? {
+                      registryId,
+                      installed: true,
+                      healthy: result.healthy,
+                      loginStarted: false,
+                      loginError: result.error ?? undefined,
+                    }
                   : agent,
               ),
             }
@@ -212,7 +246,15 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
   return createPortal(
     <div style={overlayStyle}>
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={dialogStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 16, borderBottom: '1px solid var(--lk-divider)' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            padding: 16,
+            borderBottom: '1px solid var(--lk-divider)',
+          }}
+        >
           <h2 id={titleId} style={{ margin: 0, flex: 1, fontSize: 16 }}>
             {uiText('lilkaFree.setup')}
           </h2>
@@ -256,7 +298,13 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                   <div style={cardStyle}>
                     {report.acps.map((agent) => (
                       <div key={agent.registryId} style={{ display: 'grid', gap: 4 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
                           <span style={{ flex: 1 }}>{setup.data?.acps.find((step) => step.registryId === agent.registryId)?.name ?? agent.registryId}</span>
                           <Chip tone={agent.healthy ? 'ok' : 'default'}>
                             {uiText(agent.healthy ? 'components.connected.ef40db' : 'lilkaFree.loginPending')}

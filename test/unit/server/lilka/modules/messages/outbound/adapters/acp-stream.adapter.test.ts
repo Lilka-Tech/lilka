@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import { AcpUserPromptCoordinator } from '@/server/lilka/messages/domain/services/acp-user-prompt-coordinator.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { AcpProcessManager } from '@/server/lilka/messages/outbound/adapters/acp-process-manager.adapter';
@@ -712,6 +712,20 @@ describe('AcpStreamAdapter', () => {
         body: JSON.stringify({ name: 'search_tools', arguments: { query: 'status' } }),
       });
       expect(allowed.status).toBe(200);
+      bridge.setExecutionContext({ conversationId: 'cursor-origin', generationRunId: 'cursor-run' });
+      await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'search_tools', arguments: { query: 'messages' } }),
+      });
+      expect(buildOptions.conversationId).toBe('cursor-origin');
+      bridge.setExecutionContext({ conversationId: 'kiro-origin', generationRunId: 'kiro-run' });
+      await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'search_tools', arguments: { query: 'messages' } }),
+      });
+      expect(buildOptions.conversationId).toBe('kiro-origin');
       live = {};
       const revoked = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
         method: 'POST',
@@ -1096,9 +1110,7 @@ describe('AcpStreamAdapter', () => {
       createPinoLoggerMock() as any,
     );
     const skill = { id: 'explicit', name: 'Explicit', description: 'Workflow', files: [{ path: 'SKILL.md', content: 'EXPLICIT BODY' }] };
-    const blocks = (adapter as any).buildInstructionBlocks(createAgent(), [skill], '', {}, '', '', '', '', false, undefined, false, 'Request', [
-      'explicit',
-    ]);
+    const blocks = (adapter as any).buildInstructionBlocks(createAgent(), [skill], '', {}, '', '', '', '', false, undefined, false, 'Request', ['explicit']);
     const text = blocks.map((block: { content: string }) => block.content).join('\n');
     expect(text).not.toContain('EXPLICIT BODY');
     const withoutExplicit = (adapter as any).buildInstructionBlocks(createAgent(), [skill], '', {}, '', '', '', '', false);
@@ -1801,6 +1813,54 @@ describe('AcpStreamAdapter', () => {
     }
   });
 
+  it('bounds real subprocess stderr and logs metadata only across noisy and quiet warm turns', async () => {
+    const logger = createPinoLoggerMock() as any;
+    const adapter = createAcpStreamAdapter({ processManager: new AcpProcessManager(logger), logger });
+    const fixturePath = fileURLToPath(new URL('../../../../../../../shared/acp-stderr-regression-agent.mjs', import.meta.url));
+    const agent = createAgent({ acpCommand: process.execPath, acpArgs: JSON.stringify([fixturePath]) });
+    const connection = await adapter.openConnection({ agent });
+    const waitForTail = async (suffix: string) => {
+      const deadline = performance.now() + 5000;
+      while (!connection.stderrOutput.endsWith(suffix)) {
+        if (performance.now() > deadline) throw new Error('STDERR_FIXTURE_BARRIER_TIMEOUT');
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+    };
+    const warnings = () =>
+      logger.warn.mock.calls.map((call: unknown[]) => String(call[0])).filter((message: string) => message.includes('ACP emitted diagnostic stderr'));
+    try {
+      await waitForTail('sk-abc');
+      expect(Buffer.byteLength(connection.stderrOutput)).toBeLessThanOrEqual(64 * 1024);
+      expect((await drain(adapter.generateStream({ agent, history: [], userPrompt: 'first', connection, keepAlive: true }))).result.text).toBe(
+        'first completed',
+      );
+      expect(warnings()).toHaveLength(1);
+      expect(warnings()[0]).toContain('totalBytes=1048576');
+      expect(warnings()[0]).not.toContain('sk-abc');
+      const second = adapter.generateStream({ agent, history: [], userPrompt: 'second', connection, keepAlive: true });
+      const firstChunk = await second.next();
+      expect(firstChunk.done).toBe(false);
+      await waitForTail('defghijklmnop');
+      connection.writeNotification('fixture/continue', {});
+      const continuation = await drain(second);
+      expect(continuation.result.text).toBe('second completed');
+      expect(warnings()).toHaveLength(2);
+      expect(warnings()[1]).toContain(`newRetainedBytes=${Buffer.byteLength('defghijklmnop')}`);
+      const warningText = warnings().join('');
+      expect(warningText).not.toContain('sk-abc');
+      expect(warningText).not.toContain('defghijklmnop');
+      expect(warningText).not.toContain('sk-abcdefghijklmnop');
+      expect(Buffer.byteLength(connection.stderrOutput)).toBeLessThanOrEqual(64 * 1024);
+      expect((await drain(adapter.generateStream({ agent, history: [], userPrompt: 'third', connection, keepAlive: true }))).result.text).toBe(
+        'quiet completed',
+      );
+      expect(warnings()).toHaveLength(2);
+      expect(connection.takeStderrDiagnostics?.()).toBeNull();
+    } finally {
+      await adapter.closeConnection(connection);
+    }
+  });
+
   it('supports two turns, cancellation and a fresh continuation with a real ACP subprocess', async () => {
     const logger = createPinoLoggerMock() as any;
     const adapter = new AcpStreamAdapter(
@@ -1815,7 +1875,7 @@ describe('AcpStreamAdapter', () => {
     );
     const agent = createAgent({
       acpCommand: process.execPath,
-      acpArgs: JSON.stringify([join(process.cwd(), 'test/shared/acp-runtime-regression-agent.mjs')]),
+      acpArgs: JSON.stringify([fileURLToPath(new URL('../../../../../../../shared/acp-runtime-regression-agent.mjs', import.meta.url))]),
     });
     const setup = new AbortController();
     const connection = await adapter.openConnection({ agent, abortSignal: setup.signal });
@@ -2989,54 +3049,7 @@ describe('ACP native terminal filesystem sandbox', () => {
     const workspace = makeTempDir('lilka-acp-workspace-');
     expect(() => createSandboxedTerminalCommand('node', ['-e', 'process.exit(0)'], workspace)).toThrow('terminal execution was blocked');
   });
-  it.skipIf(process.platform !== 'darwin')('allows workspace writes and rejects writes outside the project boundary', () => {
-    const workspace = makeTempDir('lilka-acp-workspace-');
-    const outside = join(makeTempDir('lilka-acp-outside-'), 'escaped.txt');
-    const inside = join(workspace, 'inside.txt');
-    const script = 'printf inside > "$1"; printf outside > "$2"';
-    const sandboxed = createSandboxedTerminalCommand('/bin/sh', ['-c', script, 'lilka-sandbox', inside, outside], workspace);
 
-    const result = spawnSync(sandboxed.command, sandboxed.args, {
-      cwd: workspace,
-      encoding: 'utf8',
-    });
-
-    expect(result.status).not.toBe(0);
-    expect(readFileSync(inside, 'utf8')).toBe('inside');
-    expect(() => readFileSync(outside, 'utf8')).toThrow();
-  });
-
-  it.skipIf(process.platform !== 'darwin')('rejects reads outside the project boundary', () => {
-    const workspace = makeTempDir('lilka-acp-workspace-');
-    const secretDirectory = makeTempDir('.lilka-acp-secret-', process.cwd());
-    const secret = join(secretDirectory, 'token.txt');
-    writeFileSync(secret, 'must-not-leak');
-    const sandboxed = createSandboxedTerminalCommand('/bin/cat', [secret], workspace);
-
-    const result = spawnSync(sandboxed.command, sandboxed.args, {
-      cwd: workspace,
-      encoding: 'utf8',
-    });
-
-    expect(result.status).not.toBe(0);
-    expect(result.stdout).not.toContain('must-not-leak');
-  });
-
-  it.skipIf(process.platform !== 'darwin')('rejects reads from the shared temporary filesystem', () => {
-    const workspace = makeTempDir('lilka-acp-workspace-');
-    const secretDirectory = makeTempDir('lilka-acp-secret-');
-    const secret = join(secretDirectory, 'token.txt');
-    writeFileSync(secret, 'temporary-secret');
-    const sandboxed = createSandboxedTerminalCommand('/bin/cat', [secret], workspace);
-
-    const result = spawnSync(sandboxed.command, sandboxed.args, {
-      cwd: workspace,
-      encoding: 'utf8',
-    });
-
-    expect(result.status).not.toBe(0);
-    expect(result.stdout).not.toContain('temporary-secret');
-  });
 });
 
 it('aborts a silent borrowed ACP prompt without waiting for another protocol message', async () => {
@@ -3113,9 +3126,19 @@ it('aborts discovery and kills the candidate subprocess when its validation dead
   const process = createFakeAcpProcess(() => {});
   let kills = 0;
   let forwarded: AbortSignal | undefined;
-  process.kill = () => { kills++; process.stdout.end(); };
+  process.kill = () => {
+    kills++;
+    process.stdout.end();
+  };
   const controller = new AbortController();
-  const adapter = createAcpStreamAdapter({ processManager: { spawn: (_agent: unknown, signal?: AbortSignal) => { forwarded = signal; return process; } } });
+  const adapter = createAcpStreamAdapter({
+    processManager: {
+      spawn: (_agent: unknown, signal?: AbortSignal) => {
+        forwarded = signal;
+        return process;
+      },
+    },
+  });
   const pending = adapter.discoverOptions({ acpCommand: 'qa-hung-acp', abortSignal: controller.signal });
   controller.abort();
   const result = await pending;

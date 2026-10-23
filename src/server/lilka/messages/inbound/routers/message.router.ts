@@ -1,24 +1,38 @@
-import { z } from 'zod';
-
-import { BadRequestException } from '@nestjs/common';
+import { QueryConversationClosedExecutionDetailsSchema, ConversationClosedExecutionDetailsSchema, QueryConversationMessageJournalPageSchema, QueryTaskMessageJournalPageSchema, MessageJournalReferencePageSchema } from '../dtos/message.dto';
+import { BadRequestException, NotFoundException, Optional } from '@nestjs/common';
+import { MessageJournalReferenceService } from '../../domain/services/message-journal-reference.service';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
+import { z } from 'zod';
+import { SubmitA2uiActionUseCase } from '@/server/lilka/a2ui/domain/use-cases/submit-a2ui-action.use-case';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
-import { diagnoseExecutor } from '../../domain/services/executor-readiness';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
+import { MessagesRepository } from '../../domain/repositories/messages.repository';
 import { AgentContract } from '../../domain/contracts/agent.contract';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { resolveAgentExecutionEntries } from '../../domain/services/agent-execution-sequence';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
+import { diagnoseExecutor } from '../../domain/services/executor-readiness';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
 import { PrepareConversationContextUseCase } from '../../domain/use-cases/prepare-conversation-context.use-case';
-import { SubmitA2uiActionUseCase } from '@/server/lilka/a2ui/domain/use-cases/submit-a2ui-action.use-case';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
 import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-stream.mapper';
 import {
+  GenerationResourceDiagnosticsSchema,
+  QueryConversationGenerationReplayPageInputSchema,
+  ConversationGenerationReplayPageSchema,
+  QueryTaskMessagesPageInputSchema,
+  QueryTaskMessageDetailInputSchema,
+  QueryTaskMessageContentRangeInputSchema,
+  QueryConversationMessageContentRangeInputSchema,
+  ConversationMessageContentRangeSchema,
+  QueryConversationMessagesPageInputSchema,
+  QueryConversationMessageDetailInputSchema,
+  ConversationMessagesPageSchema,
+  ConversationMessageDetailSchema,
   type ActiveConversationGenerationsInput,
   ActiveConversationGenerationsInputSchema,
   ActiveConversationGenerationsResponseSchema,
@@ -44,12 +58,12 @@ import {
   type RespondAcpUserPromptInput,
   RespondAcpUserPromptInputSchema,
   RespondAcpUserPromptResponseSchema,
-  SubmitA2uiActionInputSchema,
-  SubmitA2uiActionResponseSchema,
-  type SubmitA2uiActionInput,
   type ResumeClosedExecutionInput,
   ResumeClosedExecutionInputSchema,
   StartConversationGenerationResponseSchema,
+  type SubmitA2uiActionInput,
+  SubmitA2uiActionInputSchema,
+  SubmitA2uiActionResponseSchema,
   SubscriptionConversationGenerationInput,
   SubscriptionConversationStreamInput,
   type SubscriptionTaskMessageStream,
@@ -85,12 +99,83 @@ export class MessageRouter {
     private readonly prepareConversationContext: PrepareConversationContextUseCase,
     private readonly submitA2uiActionUseCase: SubmitA2uiActionUseCase,
     readonly _conversations: ConversationRepository,
+    private readonly messages: MessagesRepository,
+    @Optional() private readonly messageJournal?: MessageJournalReferenceService,
   ) {}
 
-  @Query({ input: z.object({ agentId: z.string().uuid(), projectId: z.string().uuid().optional() }), output: z.object({ status: z.enum(['configured', 'unavailable']), source: z.literal('configuration'), checkedAt: z.number(), tested: z.literal(false), resources: z.array(z.object({ id: z.string(), kind: z.enum(['model', 'acp']), status: z.enum(['configured', 'template']), reason: z.enum(['command-missing', 'credential-missing', 'endpoint-missing']).optional() })) }) })
+  @Query({ input: QueryConversationMessageJournalPageSchema, output: MessageJournalReferencePageSchema })
+  queryConversationMessageJournalPage(@Input() input: z.infer<typeof QueryConversationMessageJournalPageSchema>) {
+    if (!this.messageJournal) throw new NotFoundException('Message journal unavailable');
+    return this.messageJournal.page(input);
+  }
+
+  @Query({ input: QueryTaskMessageJournalPageSchema, output: MessageJournalReferencePageSchema })
+  queryTaskMessageJournalPage(@Input() input: z.infer<typeof QueryTaskMessageJournalPageSchema>) {
+    if (!this.messageJournal) throw new NotFoundException('Message journal unavailable');
+    return this.messageJournal.page(input);
+  }
+
+  @Query({ input: QueryTaskMessagesPageInputSchema, output: ConversationMessagesPageSchema })
+  async queryTaskMessagesPage(@Input() input: z.infer<typeof QueryTaskMessagesPageInputSchema>) {
+    const page = await this.messages.findHistoryPageByTaskId(input.taskId, input);
+    return { ...page, messages: page.messages.map((message) => ({ ...message, authorId: message.actorUserId ?? null })) };
+  }
+  @Query({ input: QueryTaskMessageDetailInputSchema, output: ConversationMessageDetailSchema })
+  async queryTaskMessageDetail(@Input() input: z.infer<typeof QueryTaskMessageDetailInputSchema>) {
+    const message = await this.messages.findBoundedTaskDetail(input.taskId, input.messageId);
+    return { ...message, authorId: message.actorUserId ?? null };
+  }
+  @Query({ input: QueryTaskMessageContentRangeInputSchema, output: ConversationMessageContentRangeSchema })
+  async queryTaskMessageContentRange(@Input() input: z.infer<typeof QueryTaskMessageContentRangeInputSchema>) {
+    return this.messages.getTaskStoredFieldRange(input.taskId, input.messageId, input.field, input.offset, input.limitBytes);
+  }
+
+  @Query({ input: QueryConversationMessageContentRangeInputSchema, output: ConversationMessageContentRangeSchema })
+  async queryConversationMessageContentRange(@Input() input: z.infer<typeof QueryConversationMessageContentRangeInputSchema>) {
+    await this._conversations.findConversationMetadataById(input.conversationId);
+    return this.messages.getStoredFieldRange(input.conversationId, input.messageId, input.field, input.offset, input.limitBytes);
+  }
+
+  @Query({ input: QueryConversationMessagesPageInputSchema, output: ConversationMessagesPageSchema })
+  async queryConversationMessagesPage(@Input() input: z.infer<typeof QueryConversationMessagesPageInputSchema>) {
+    await this._conversations.findConversationMetadataById(input.conversationId);
+    const page = await this.messages.findHistoryPageByConversationId(input.conversationId, input);
+    return { ...page, messages: page.messages.map((message) => ({ ...message, authorId: message.actorUserId ?? null })) };
+  }
+
+  @Query({ input: QueryConversationMessageDetailInputSchema, output: ConversationMessageDetailSchema })
+  async queryConversationMessageDetail(@Input() input: z.infer<typeof QueryConversationMessageDetailInputSchema>) {
+    await this._conversations.findConversationMetadataById(input.conversationId);
+    const message = await this.messages.findBoundedDetail(input.conversationId, input.messageId);
+    if (message.conversationId !== input.conversationId) throw new NotFoundException('MESSAGE_NOT_IN_CONVERSATION');
+    return { ...message, authorId: message.actorUserId ?? null };
+  }
+
+  @Query({
+    input: z.object({ agentId: z.string().uuid(), projectId: z.string().uuid().optional() }),
+    output: z.object({
+      status: z.enum(['configured', 'unavailable']),
+      source: z.literal('configuration'),
+      checkedAt: z.number(),
+      tested: z.literal(false),
+      resources: z.array(
+        z.object({
+          id: z.string(),
+          kind: z.enum(['model', 'acp']),
+          status: z.enum(['configured', 'template']),
+          reason: z.enum(['command-missing', 'credential-missing', 'endpoint-missing', 'model-missing', 'router-invalid']).optional(),
+        }),
+      ),
+    }),
+  })
   async queryExecutorReadiness(@Input() data: { agentId: string; projectId?: string }) {
-    try { const agent = await this.agents.queryAgentById(data.agentId); assertAgentProjectScope(agent, data.projectId); return diagnoseExecutor(agent); }
-    catch { return { status: 'unavailable' as const, source: 'configuration' as const, checkedAt: Date.now(), tested: false as const, resources: [] }; }
+    try {
+      const agent = await this.agents.queryAgentById(data.agentId);
+      assertAgentProjectScope(agent, data.projectId);
+      return diagnoseExecutor(agent);
+    } catch {
+      return { status: 'unavailable' as const, source: 'configuration' as const, checkedAt: Date.now(), tested: false as const, resources: [] };
+    }
   }
 
   @Mutation({
@@ -103,12 +188,17 @@ export class MessageRouter {
       throw new BadRequestException('agentId is required to start an assistant reply');
     }
     // Existing conversations own their project context even if the renderer is still loading it.
-    const conversation = data.conversationId ? await this._conversations.findConversationById(data.conversationId) : null;
-    if (conversation && data.projectId !== undefined && conversation.projectId !== data.projectId) throw new BadRequestException('Conversation project conflicts with the requested project');
+    const conversation = data.conversationId ? await this._conversations.findConversationMetadataById(data.conversationId) : null;
+    if (conversation && data.projectId !== undefined && conversation.projectId !== data.projectId)
+      throw new BadRequestException('Conversation project conflicts with the requested project');
     const projectId = data.projectId ?? conversation?.projectId ?? undefined;
     // Re-resolve at the dispatch boundary; catalog readiness may have gone stale.
     const diagnostic = await this.queryExecutorReadiness({ agentId: data.agentId, projectId });
-    if (diagnostic.status === 'unavailable') throw new BadRequestException({ code: 'EXECUTOR_UNAVAILABLE', message: 'No usable executor is configured. Open AI providers or ACP connections, configure a backend, and retry. Your draft is preserved.' });
+    if (diagnostic.status === 'unavailable')
+      throw new BadRequestException({
+        code: 'EXECUTOR_UNAVAILABLE',
+        message: 'No usable executor is configured. Open AI providers or ACP connections, configure a backend, and retry. Your draft is preserved.',
+      });
     const attachments = (data.attachments ?? []).flatMap((attachment) => {
       if (!attachment.path) return [];
       return [{ path: attachment.path }];
@@ -123,6 +213,29 @@ export class MessageRouter {
     });
     this.logger.debug(`completed runId=${run.runId}`);
     return run;
+  }
+
+  @Query({ output: GenerationResourceDiagnosticsSchema })
+  queryGenerationResourceDiagnostics() {
+    return this.conversationGenerationRuns.resourceDiagnostics();
+  }
+
+  @Query({ input: QueryConversationClosedExecutionDetailsSchema, output: ConversationClosedExecutionDetailsSchema })
+  queryConversationClosedExecutionDetails(@Input() input: { conversationId: string; runId: string; offset?: number; sourceVersion?: string }) {
+    return this.conversationGenerationRuns.queryClosedDetails(input);
+  }
+
+  @Query({ input: QueryConversationGenerationReplayPageInputSchema, output: ConversationGenerationReplayPageSchema })
+  queryConversationGenerationReplayPage(
+    @Input() input: {
+      conversationId: import('@/server/shared/types/uuid').UUID;
+      runId: import('@/server/shared/types/uuid').UUID;
+      executionId?: string;
+      afterSequence?: number;
+      afterPartIndex?: number;
+    },
+  ) {
+    return this.conversationGenerationRuns.readReplayPage(input);
   }
 
   @Subscription({
@@ -186,10 +299,14 @@ export class MessageRouter {
 
   @Mutation({
     input: CompactConversationContextInputSchema,
-    output: z.object({ status: z.enum(['no_op', 'completed']), strategy: z.enum(['llm', 'fallback', 'hook']).nullable(), checkpoint: ConversationContextCheckpointSchema.nullable() }),
+    output: z.object({
+      status: z.enum(['no_op', 'completed']),
+      strategy: z.enum(['llm', 'fallback', 'hook']).nullable(),
+      checkpoint: ConversationContextCheckpointSchema.nullable(),
+    }),
   })
   async compactConversationContextNow(@Input() data: CompactConversationContextInput) {
-    const conversation = await this._conversations.findConversationById(data.conversationId);
+    const conversation = await this._conversations.findConversationMetadataById(data.conversationId);
     if (!conversation.targetId) throw new BadRequestException('Conversation has no agent configured');
     const agent = await this.agents.queryAgentById(conversation.targetId);
     const backend = resolveAgentExecutionEntries(agent)[0]?.type === 'acp' ? 'acp' : 'model';
@@ -270,6 +387,7 @@ export class MessageRouter {
     for await (const event of this.messageStream.subscribeTask(data.taskId, options.signal, {
       executionId: data.executionId,
       fromSequence: data.fromSequence,
+      fromPartIndex: data.fromPartIndex,
     })) {
       yield toTaskMessageStreamEvent(event);
     }
@@ -284,5 +402,4 @@ export class MessageRouter {
     const hasGithubMcp = await this.agentCapabilityResolver.hasGithubPrCapableMcp(data.agentId);
     return { hasGithubMcp };
   }
-
 }

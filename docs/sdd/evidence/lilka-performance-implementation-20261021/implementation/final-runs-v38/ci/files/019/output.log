@@ -1,0 +1,20 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/skills/outbound/adapters/skill-filesystem.adapter.test.ts:
+(pass) SkillFilesystemAdapter > reuses identical packages, replaces changed or extra files, and rejects symlinks [14.61ms]
+(pass) SkillFilesystemAdapter > isolates runtime skill files under the data override and preserves the default [2.39ms]
+(pass) SkillFilesystemAdapter > does not read operating-system metadata as skill files [1.45ms]
+(pass) SkillFilesystemAdapter > rejects escaping skill names before removing any directory [1.00ms]
+(pass) SkillFilesystemAdapter > validates every file before replacing a skill directory [1.20ms]
+(pass) SkillFilesystemAdapter > restores the directory when rename database commit fails [2.35ms]
+(pass) SkillFilesystemAdapter > restores the directory when delete database commit fails [1.85ms]
+(pass) SkillFilesystemAdapter > restores the directory when replace database commit fails [2.75ms]
+(pass) SkillFilesystemAdapter > publishes a rename only after staging and preserves a conflicting target [3.15ms]
+(pass) SkillFilesystemAdapter > serializes concurrent writes so rollback cannot erase a later change [5.32ms]
+(pass) SkillFilesystemAdapter > retains the backup and diagnosis when restoring the old directory also fails [2.94ms]
+(pass) SkillFilesystemAdapter > resolves broken symlinks in skillsDir when syncing a skill [2.41ms]
+
+ 12 pass
+ 0 fail
+ 34 expect() calls
+Ran 12 tests across 1 file. [143.00ms]

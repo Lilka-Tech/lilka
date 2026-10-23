@@ -78,10 +78,10 @@ describe("QueryModelsUseCase", () => {
 	});
 });
 
-it("excludes retired Apple models from selection and preserves generic Apfel models", async () => {
+it("preserves generic local and custom provider models without mutating repository results", async () => {
 	const models = [
-		{ id: "retired", provider: { name: "apple-intelligence" } },
-		{ id: "custom", provider: { name: "My Apfel" } },
+		{ id: "local", provider: { name: "lmstudio" } },
+		{ id: "custom", provider: { name: "Custom local gateway" } },
 	];
 	const useCase = new QueryModelsUseCase(
 		loggerMock as any,
@@ -90,6 +90,7 @@ it("excludes retired Apple models from selection and preserves generic Apfel mod
 		{} as any,
 	);
 	expect((await useCase.execute()).map((model) => model.id)).toEqual([
+		"local",
 		"custom",
 	]);
 	expect(models).toHaveLength(2);

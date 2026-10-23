@@ -1,0 +1,16 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/domain/services/closed-execution-budget.test.ts:
+(pass) caps closed loop configuration before effects and rejects oversized resumed trace before cloning [0.81ms]
+(pass) oversized error is an explicit bounded diagnostic with original byte count and digest [1.12ms]
+(pass) bounds invocation fanout before further effects and releases aggregate execution budget [0.15ms]
+(pass) accepted oversized effect fails explicitly, preserves its fingerprint and dispatches no next effect [0.47ms]
+(pass) retains shared closed state once per owner until explicit lifecycle release [0.07ms]
+(pass) transfers already charged result into lifecycle owner without releasing it at executor return [0.10ms]
+(pass) rejects oversized input-request schema before suspension or any effect [1.09ms]
+(pass) does not dispatch another decision once the resumed trace has no entry capacity [1.29ms]
+
+ 8 pass
+ 0 fail
+ 34 expect() calls
+Ran 8 tests across 1 file. [75.00ms]

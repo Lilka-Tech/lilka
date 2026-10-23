@@ -1,0 +1,49 @@
+{
+  "scenario": "C3-intralot",
+  "status": "passed",
+  "uiPartialBatchCursor": false,
+  "protocolCursor": true,
+  "abaUi": "pending-public-owner-contract",
+  "longHistory": "pending-next-module",
+  "dualTaskObservers": "pending-product-surface-map",
+  "uiStructure": {
+    "assistantCount": 1,
+    "visible": true,
+    "visibleParts": [
+      true,
+      true,
+      true
+    ],
+    "blocks": [
+      {
+        "kind": "text",
+        "text": "INTRALOT_A"
+      },
+      {
+        "kind": "reasoning",
+        "text": "INTRALOT_REASONING"
+      },
+      {
+        "kind": "text",
+        "text": "INTRALOT_BINTRALOT_FINAL"
+      }
+    ]
+  },
+  "acceptanceScope": "public-partIndex-cursor-and-actual-ui-final",
+  "cursor": {
+    "executionId": "a8fa58c5-a8ce-49ec-83e7-dae2cd6908b7",
+    "afterSequence": 6,
+    "afterPartIndex": 0
+  },
+  "suffixIds": [
+    "a8fa58c5-a8ce-49ec-83e7-dae2cd6908b7:6:1",
+    "a8fa58c5-a8ce-49ec-83e7-dae2cd6908b7:6:2",
+    "a8fa58c5-a8ce-49ec-83e7-dae2cd6908b7:6:3",
+    "a8fa58c5-a8ce-49ec-83e7-dae2cd6908b7:6:4",
+    "a8fa58c5-a8ce-49ec-83e7-dae2cd6908b7:6:5",
+    "a8fa58c5-a8ce-49ec-83e7-dae2cd6908b7:6:6",
+    "a8fa58c5-a8ce-49ec-83e7-dae2cd6908b7:6:7"
+  ],
+  "invalidEpochRejected": true,
+  "dispatches": 1
+}

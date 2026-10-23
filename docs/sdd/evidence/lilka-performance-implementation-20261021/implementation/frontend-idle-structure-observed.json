@@ -1,0 +1,14 @@
+{
+  "classification": "structural_mechanism_observed_not_Electron_performance",
+  "note": "Conservative TypeScript static import/re-export graph; ignores dynamic import calls and runtime import elision. Not packaged asset/paint proof.",
+  "before": {
+    "sourceModules": 376,
+    "monacoImporters": [
+      "src/client/lilka/features/code/hooks/useMonacoEditor.ts"
+    ]
+  },
+  "candidate": {
+    "sourceModules": 356,
+    "monacoImporters": []
+  }
+}

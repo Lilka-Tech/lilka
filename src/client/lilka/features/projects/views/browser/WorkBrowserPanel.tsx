@@ -13,6 +13,8 @@ import { resolveWorkBrowserTabFavicon } from './workBrowserFavicon';
 import { createDefaultWorkBrowserTabs, createWorkBrowserTab, readWorkBrowserTabs, type WorkBrowserTab, writeWorkBrowserTabs } from './workBrowserTabsStorage';
 import { workSidePanelToolbarStyle } from './workSidePanelToolbarStyle';
 
+import { guestProtectionReason, residentGuestIds, type GuestProtection } from './workBrowserGuestBudget';
+
 const DEFAULT_START_URL = 'https://www.google.com';
 
 /** Width persistence key for the inverted-laterality Browser surface right panel (Fase 4). */
@@ -88,6 +90,26 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
   const webviewsRef = useRef(new Map<string, ElectronWebviewElement | null>());
   const [agentHighlightTabId, setAgentHighlightTabId] = useState<string | null>(null);
   const agentHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [guestProtection, setGuestProtection] = useState<Map<string, GuestProtection>>(new Map());
+  const [residentIds, setResidentIds] = useState<string[]>([]);
+  useEffect(() => {
+    setResidentIds(previous => {
+      const next = residentGuestIds(previous, activeTabId, new Set(tabsSnapshot.map(tab => tab.id)), guestProtection);
+      return next.length === previous.length && next.every((id, i) => id === previous[i]) ? previous : next;
+    });
+  }, [activeTabId, tabsSnapshot, guestProtection]);
+  useEffect(() => {
+    const accept = (state: import('@/client/lilka/electron/work-browser-guest-lifecycle').WorkBrowserGuestProtection) => {
+      for (const [tabId, guest] of webviewsRef.current) {
+        try {
+          if (guest?.getWebContentsId?.() !== state.webContentsId) continue;
+          setGuestProtection(previous => (previous.get(tabId)?.revision ?? -1) > state.revision ? previous : new Map(previous).set(tabId, state));
+        } catch { /* Guest detached; no authority to discard. */ }
+      }
+    };
+    return window.electronAPI?.onWorkBrowserGuestProtection?.(accept);
+  }, []);
 
   const activeTab = useMemo(() => tabsSnapshot.find((tab) => tab.id === activeTabId) ?? tabsSnapshot[0] ?? null, [activeTabId, tabsSnapshot]);
 
@@ -215,6 +237,8 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
   const handleCloseTab = useCallback(
     (event: MouseEvent, tabId: string) => {
       event.stopPropagation();
+      const protection = guestProtectionReason(guestProtection.get(tabId));
+      if (residentIds.includes(tabId) && protection && !window.confirm(uiText('projects.work.browser.close.protected', { value0: protection }))) return;
       setTabsSnapshot((current) => {
         if (current.length <= 1) return current;
         const index = current.findIndex((tab) => tab.id === tabId);
@@ -229,7 +253,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
         return next;
       });
     },
-    [activeTabId, persistTabs],
+    [activeTabId, persistTabs, guestProtection, residentIds],
   );
 
   const syncTabRegistry = useCallback(
@@ -283,6 +307,12 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
 
   const handleWebviewReady = useCallback(
     (tabId: string, webview: ElectronWebviewElement | null) => {
+      setGuestProtection(previous => {
+        if (!previous.has(tabId)) return previous;
+        const next = new Map(previous);
+        next.delete(tabId);
+        return next;
+      });
       if (webview) {
         webviewsRef.current.set(tabId, webview);
       } else {
@@ -454,10 +484,11 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
 
   const webviewHost = (
     <div style={webviewHostStyle}>
-      {tabsSnapshot.map((tab) => (
+      {tabsSnapshot.filter(tab => residentIds.includes(tab.id)).map((tab) => (
         <WorkBrowserTabWebview
           key={tab.id}
           projectId={scopedProjectId}
+          protectionReason={guestProtectionReason(guestProtection.get(tab.id))}
           tabId={tab.id}
           active={activeTab?.id === tab.id}
           url={tab.url}
@@ -465,6 +496,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
           onTitleChange={handleTitleChange}
           onFaviconChange={handleFaviconChange}
           onWebviewReady={handleWebviewReady}
+          onProtectionSnapshot={state => setGuestProtection(previous => (previous.get(tab.id)?.revision ?? -1) > state.revision ? previous : new Map(previous).set(tab.id, state))}
           onGuestDomReady={handleGuestDomReady}
         />
       ))}

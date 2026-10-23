@@ -1,3 +1,4 @@
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -18,6 +19,21 @@ import {
   sanitizeHarnessPortableValue,
   sanitizeHarnessText,
 } from '@/server/shared/helpers/project-snapshot-security.helper';
+
+/** Legacy in-memory callers are already hydrated. Bound further serialization
+ * without constructing an unreserved full JSON copy. Production uses withMessages. */
+function measureExistingPortableMessages(value: unknown): number {
+  let bytes = 0, nodes = 0;
+  const visit = (entry: unknown): void => {
+    if (++nodes > 100000 || bytes > 8 * 1024 * 1024) throw new Error('CONTEXT_SOURCE_CAPACITY');
+    if (typeof entry === 'string') { bytes += Buffer.byteLength(entry) * 6 + 2; return; }
+    if (entry === null || typeof entry !== 'object' || entry instanceof Date) { bytes += 64; return; }
+    if (Array.isArray(entry)) { for (const item of entry) visit(item); return; }
+    for (const key in entry) if (Object.prototype.hasOwnProperty.call(entry, key)) { visit(key); visit((entry as Record<string, unknown>)[key]); }
+  };
+  visit(value);
+  return bytes;
+}
 
 /** Upper bound on trace execution events copied into a single portable `trace`
  * event. Keeps the immutable journal file bounded regardless of trace size. */
@@ -300,11 +316,13 @@ export class HarnessCheckpointService {
     targetRef?: string | null;
     targetName?: string | null;
     pinned?: boolean;
-    messages: Pick<MessageEntity, 'id' | 'role' | 'content' | 'input' | 'output' | 'streamParts' | 'createdAt'>[];
+    messages?: Pick<MessageEntity, 'id' | 'role' | 'content' | 'input' | 'output' | 'streamParts' | 'createdAt'>[];
+    withMessages?: (consume: (messages: Pick<MessageEntity, 'id' | 'role' | 'content' | 'input' | 'output' | 'streamParts' | 'createdAt'>[]) => Promise<void>) => Promise<void>;
     occurredAt?: Date;
   }): Promise<void> {
     try {
       if (!(await this.sharingEnabled(input.projectId))) return;
+      const consume = async (sourceMessages: NonNullable<typeof input.messages>): Promise<void> => {
       const occurredAt = input.occurredAt ?? new Date();
       const conversationRef = await this.refs.getOrCreateHarnessRef(input.projectId, 'conversation', input.conversationId);
       // A conversation is now a single mutable file holding its complete state:
@@ -316,7 +334,7 @@ export class HarnessCheckpointService {
       // rejects the event — a rejection here would silently drop the whole
       // conversation from the shared package.
       const messages = await Promise.all(
-        input.messages.map(async (message) => ({
+        sourceMessages.map(async (message) => ({
           ref: await this.refs.getOrCreateHarnessRef(input.projectId, 'message', message.id),
           role: message.role,
           content: portableMessageContent(message.content),
@@ -345,6 +363,15 @@ export class HarnessCheckpointService {
           messages,
         },
       });
+      };
+      if (input.withMessages) await input.withMessages(consume);
+      else {
+        const owner = new ContextSourceOwner();
+        try {
+          const messages = input.messages ?? [];
+          await owner.hydrate(async () => ({ rows: messages.length, bytes: measureExistingPortableMessages(messages) }), async () => consume(messages));
+        } finally { owner.close(); }
+      }
     } catch (error) {
       this.logger.warn(`conversationId="${input.conversationId}" harness checkpoint failed: ${error instanceof Error ? error.message : String(error)}`);
     }

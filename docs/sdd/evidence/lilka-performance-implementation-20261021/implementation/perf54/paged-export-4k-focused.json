@@ -1,0 +1,24 @@
+{
+  "status": "passed-focused-no-global-attestation",
+  "tests": 13,
+  "failed": 0,
+  "consumerTests": 9,
+  "migrationTests": 2,
+  "legacyHistoryTests": 2,
+  "fixture": {
+    "nativeResults": 2000,
+    "outputUtf8BytesEach": 4096,
+    "parts": 6001,
+    "persistedCanonicalBytes": "asserted >8MiB in actual fileSQLite"
+  },
+  "sourceConsumers": {
+    "context": "full source requires SQL inventory and ContextSourceOwner capacity before decode/provider",
+    "export": "each pinned page held through actual private spool writes; no full transcript array, two-pass secret collection/redaction before public body"
+  },
+  "evidenceRoots": [
+    "/private/tmp/lilka-quality-0YKXJ9/artifacts",
+    "/private/tmp/lilka-quality-fb0b0p/artifacts",
+    "/private/tmp/lilka-quality-PVSzn6/artifacts"
+  ],
+  "packagedGenerationAccepted": false
+}

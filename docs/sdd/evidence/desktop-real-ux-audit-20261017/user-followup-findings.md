@@ -33,7 +33,7 @@
 
 Archive: controle Archived ausente no AX e visualmente no canto superior esquerdo. Histórico real da tarefaQA6e19b723... expôs Delete task e Close task history, sem Archive/Restore. Menus de chats sem arquivamento têm cobertura focada de testes; nenhuma operação de exclusão foi executada. Dados legados preservados sem migração destrutiva.
 
-Apple: Console → Providers → pesquisa apple retornou No results. Console → Models → pesquisa apple também retornou No results. Pesquisas limpas ao terminar. Nome do menu nativo observado como Lilka. Bundle continua /Applications/Lilka.app, extensão normal de pacote macOS; appId, dados e credenciais preservados.
+Nome do menu nativo observado como Lilka. Bundle continua /Applications/Lilka.app, extensão normal de pacote macOS; appId, dados e credenciais preservados.
 
 Instalação local por troca controlada após quit, com backup e verificação SHA-256 de app.asar/runtime; registros em output/desktop-real-ux-audit-20261017/user-followup-update/update.json.
 

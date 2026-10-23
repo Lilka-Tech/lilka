@@ -1,0 +1,1207 @@
+{
+  "status": "passed",
+  "scope": "fast-three-cycle-real-native-editor-and-guest-functional-diagnostic-not-soak",
+  "output": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/editor-guest-three-cycles-1792646997210",
+  "runId": "4d7fec40-da49-4a1e-8f5c-9c25b6ff2102",
+  "quality": {
+    "status": "passed",
+    "cycles": [
+      {
+        "cycle": 1,
+        "editor": {
+          "status": "passed",
+          "lazyInitialMount": true,
+          "retainedOnHide": true,
+          "unsavedContentRetained": true,
+          "undoPreserved": true,
+          "diskUnchanged": true,
+          "engine": "packaged-real-Monaco",
+          "observerCpuMeasured": false,
+          "scroll": {
+            "source": "native-wheel-and-public-view-lines",
+            "before": [
+              558,
+              559,
+              560,
+              561,
+              562,
+              563,
+              564,
+              565,
+              566,
+              567,
+              568,
+              569,
+              570,
+              571,
+              572,
+              573,
+              574,
+              575,
+              576,
+              577,
+              578,
+              579,
+              580,
+              581,
+              582,
+              583,
+              584,
+              585,
+              586,
+              587,
+              588,
+              589,
+              590,
+              591,
+              592,
+              593,
+              594,
+              595,
+              596
+            ],
+            "after": [
+              558,
+              559,
+              560,
+              561,
+              562,
+              563,
+              564,
+              565,
+              566,
+              567,
+              568,
+              569,
+              570,
+              571,
+              572,
+              573,
+              574,
+              575,
+              576,
+              577,
+              578,
+              579,
+              580,
+              581,
+              582,
+              583,
+              584,
+              585,
+              586,
+              587,
+              588,
+              589,
+              590,
+              591,
+              592,
+              593,
+              594,
+              595,
+              596
+            ],
+            "retained": true
+          },
+          "fixtureLines": 601,
+          "firstNavigationObservedMs": 1330.754417,
+          "latencyScope": "files-click-through-visible-native-editor-includes-oracle-not-paint"
+        },
+        "browser": {
+          "status": "passed",
+          "statusScope": "core-guest-lifecycle",
+          "requiredGates": {
+            "nativeDownloadCompletion": "not-requested"
+          },
+          "coveredTraits": [
+            "active-only-restoration",
+            "clean-resident-cap",
+            "dirty-retention",
+            "hash-navigation",
+            "surface-hide",
+            "route-cleanup"
+          ],
+          "restorationActiveOnly": true,
+          "cleanResidentCap": 3,
+          "dirtyGuestRetained": true,
+          "hashNavigationRepetitions": 3,
+          "hiddenSurfaceRepetitions": 3,
+          "fullHashRouteCleanupRepetitions": 3,
+          "download": {
+            "status": "not-requested"
+          },
+          "audio": {
+            "status": "not-requested"
+          },
+          "cleanup": {
+            "domGuests": 0,
+            "mainRegistryOldIds": 0
+          },
+          "observations": [
+            {
+              "label": "restore-active-C-only",
+              "rows": [
+                {
+                  "id": 2,
+                  "url": "http://127.0.0.1:60803/C",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "select-A",
+              "rows": [
+                {
+                  "id": 3,
+                  "url": "http://127.0.0.1:60803/A",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 2,
+                  "url": "http://127.0.0.1:60803/C",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-B",
+              "rows": [
+                {
+                  "id": 3,
+                  "url": "http://127.0.0.1:60803/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 4,
+                  "url": "http://127.0.0.1:60803/B",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 2,
+                  "url": "http://127.0.0.1:60803/C",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-D",
+              "rows": [
+                {
+                  "id": 3,
+                  "url": "http://127.0.0.1:60803/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 4,
+                  "url": "http://127.0.0.1:60803/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 5,
+                  "url": "http://127.0.0.1:60803/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "select-C",
+              "rows": [
+                {
+                  "id": 4,
+                  "url": "http://127.0.0.1:60803/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 6,
+                  "url": "http://127.0.0.1:60803/C",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 5,
+                  "url": "http://127.0.0.1:60803/D",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-A",
+              "rows": [
+                {
+                  "id": 7,
+                  "url": "http://127.0.0.1:60803/A",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 4,
+                  "url": "http://127.0.0.1:60803/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 6,
+                  "url": "http://127.0.0.1:60803/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 5,
+                  "url": "http://127.0.0.1:60803/D",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-B",
+              "rows": [
+                {
+                  "id": 7,
+                  "url": "http://127.0.0.1:60803/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 4,
+                  "url": "http://127.0.0.1:60803/B",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 6,
+                  "url": "http://127.0.0.1:60803/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 5,
+                  "url": "http://127.0.0.1:60803/D",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-D",
+              "rows": [
+                {
+                  "id": 7,
+                  "url": "http://127.0.0.1:60803/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 4,
+                  "url": "http://127.0.0.1:60803/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 6,
+                  "url": "http://127.0.0.1:60803/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 5,
+                  "url": "http://127.0.0.1:60803/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "dirty-C-retained-with-three-clean",
+              "rows": [
+                {
+                  "id": 7,
+                  "url": "http://127.0.0.1:60803/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 4,
+                  "url": "http://127.0.0.1:60803/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 6,
+                  "url": "http://127.0.0.1:60803/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 5,
+                  "url": "http://127.0.0.1:60803/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "route-cycle-0",
+              "rows": [
+                {
+                  "id": 8,
+                  "url": "http://127.0.0.1:60803/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "route-cycle-1",
+              "rows": [
+                {
+                  "id": 9,
+                  "url": "http://127.0.0.1:60803/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "route-cycle-2",
+              "rows": [
+                {
+                  "id": 10,
+                  "url": "http://127.0.0.1:60803/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            }
+          ]
+        },
+        "residency": {
+          "editors": 0,
+          "guests": 0
+        }
+      },
+      {
+        "cycle": 2,
+        "editor": {
+          "status": "passed",
+          "lazyInitialMount": true,
+          "retainedOnHide": true,
+          "unsavedContentRetained": true,
+          "undoPreserved": true,
+          "diskUnchanged": true,
+          "engine": "packaged-real-Monaco",
+          "observerCpuMeasured": false,
+          "scroll": {
+            "source": "native-wheel-and-public-view-lines",
+            "before": [
+              558,
+              559,
+              560,
+              561,
+              562,
+              563,
+              564,
+              565,
+              566,
+              567,
+              568,
+              569,
+              570,
+              571,
+              572,
+              573,
+              574,
+              575,
+              576,
+              577,
+              578,
+              579,
+              580,
+              581,
+              582,
+              583,
+              584,
+              585,
+              586,
+              587,
+              588,
+              589,
+              590,
+              591,
+              592,
+              593,
+              594,
+              595,
+              596
+            ],
+            "after": [
+              558,
+              559,
+              560,
+              561,
+              562,
+              563,
+              564,
+              565,
+              566,
+              567,
+              568,
+              569,
+              570,
+              571,
+              572,
+              573,
+              574,
+              575,
+              576,
+              577,
+              578,
+              579,
+              580,
+              581,
+              582,
+              583,
+              584,
+              585,
+              586,
+              587,
+              588,
+              589,
+              590,
+              591,
+              592,
+              593,
+              594,
+              595,
+              596
+            ],
+            "retained": true
+          },
+          "fixtureLines": 601,
+          "firstNavigationObservedMs": 416.87283300000126,
+          "latencyScope": "files-click-through-visible-native-editor-includes-oracle-not-paint"
+        },
+        "browser": {
+          "status": "passed",
+          "statusScope": "core-guest-lifecycle",
+          "requiredGates": {
+            "nativeDownloadCompletion": "not-requested"
+          },
+          "coveredTraits": [
+            "active-only-restoration",
+            "clean-resident-cap",
+            "dirty-retention",
+            "hash-navigation",
+            "surface-hide",
+            "route-cleanup"
+          ],
+          "restorationActiveOnly": true,
+          "cleanResidentCap": 3,
+          "dirtyGuestRetained": true,
+          "hashNavigationRepetitions": 3,
+          "hiddenSurfaceRepetitions": 3,
+          "fullHashRouteCleanupRepetitions": 3,
+          "download": {
+            "status": "not-requested"
+          },
+          "audio": {
+            "status": "not-requested"
+          },
+          "cleanup": {
+            "domGuests": 0,
+            "mainRegistryOldIds": 0
+          },
+          "observations": [
+            {
+              "label": "restore-active-C-only",
+              "rows": [
+                {
+                  "id": 11,
+                  "url": "http://127.0.0.1:60817/C",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "select-A",
+              "rows": [
+                {
+                  "id": 12,
+                  "url": "http://127.0.0.1:60817/A",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 11,
+                  "url": "http://127.0.0.1:60817/C",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-B",
+              "rows": [
+                {
+                  "id": 12,
+                  "url": "http://127.0.0.1:60817/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 13,
+                  "url": "http://127.0.0.1:60817/B",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 11,
+                  "url": "http://127.0.0.1:60817/C",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-D",
+              "rows": [
+                {
+                  "id": 12,
+                  "url": "http://127.0.0.1:60817/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 13,
+                  "url": "http://127.0.0.1:60817/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 14,
+                  "url": "http://127.0.0.1:60817/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "select-C",
+              "rows": [
+                {
+                  "id": 13,
+                  "url": "http://127.0.0.1:60817/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 15,
+                  "url": "http://127.0.0.1:60817/C",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 14,
+                  "url": "http://127.0.0.1:60817/D",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-A",
+              "rows": [
+                {
+                  "id": 16,
+                  "url": "http://127.0.0.1:60817/A",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 13,
+                  "url": "http://127.0.0.1:60817/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 15,
+                  "url": "http://127.0.0.1:60817/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 14,
+                  "url": "http://127.0.0.1:60817/D",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-B",
+              "rows": [
+                {
+                  "id": 16,
+                  "url": "http://127.0.0.1:60817/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 13,
+                  "url": "http://127.0.0.1:60817/B",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 15,
+                  "url": "http://127.0.0.1:60817/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 14,
+                  "url": "http://127.0.0.1:60817/D",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-D",
+              "rows": [
+                {
+                  "id": 16,
+                  "url": "http://127.0.0.1:60817/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 13,
+                  "url": "http://127.0.0.1:60817/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 15,
+                  "url": "http://127.0.0.1:60817/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 14,
+                  "url": "http://127.0.0.1:60817/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "dirty-C-retained-with-three-clean",
+              "rows": [
+                {
+                  "id": 16,
+                  "url": "http://127.0.0.1:60817/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 13,
+                  "url": "http://127.0.0.1:60817/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 15,
+                  "url": "http://127.0.0.1:60817/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 14,
+                  "url": "http://127.0.0.1:60817/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "route-cycle-0",
+              "rows": [
+                {
+                  "id": 17,
+                  "url": "http://127.0.0.1:60817/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "route-cycle-1",
+              "rows": [
+                {
+                  "id": 18,
+                  "url": "http://127.0.0.1:60817/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "route-cycle-2",
+              "rows": [
+                {
+                  "id": 19,
+                  "url": "http://127.0.0.1:60817/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            }
+          ]
+        },
+        "residency": {
+          "editors": 0,
+          "guests": 0
+        }
+      },
+      {
+        "cycle": 3,
+        "editor": {
+          "status": "passed",
+          "lazyInitialMount": true,
+          "retainedOnHide": true,
+          "unsavedContentRetained": true,
+          "undoPreserved": true,
+          "diskUnchanged": true,
+          "engine": "packaged-real-Monaco",
+          "observerCpuMeasured": false,
+          "scroll": {
+            "source": "native-wheel-and-public-view-lines",
+            "before": [
+              558,
+              559,
+              560,
+              561,
+              562,
+              563,
+              564,
+              565,
+              566,
+              567,
+              568,
+              569,
+              570,
+              571,
+              572,
+              573,
+              574,
+              575,
+              576,
+              577,
+              578,
+              579,
+              580,
+              581,
+              582,
+              583,
+              584,
+              585,
+              586,
+              587,
+              588,
+              589,
+              590,
+              591,
+              592,
+              593,
+              594,
+              595,
+              596
+            ],
+            "after": [
+              558,
+              559,
+              560,
+              561,
+              562,
+              563,
+              564,
+              565,
+              566,
+              567,
+              568,
+              569,
+              570,
+              571,
+              572,
+              573,
+              574,
+              575,
+              576,
+              577,
+              578,
+              579,
+              580,
+              581,
+              582,
+              583,
+              584,
+              585,
+              586,
+              587,
+              588,
+              589,
+              590,
+              591,
+              592,
+              593,
+              594,
+              595,
+              596
+            ],
+            "retained": true
+          },
+          "fixtureLines": 601,
+          "firstNavigationObservedMs": 432.6119170000002,
+          "latencyScope": "files-click-through-visible-native-editor-includes-oracle-not-paint"
+        },
+        "browser": {
+          "status": "passed",
+          "statusScope": "core-guest-lifecycle",
+          "requiredGates": {
+            "nativeDownloadCompletion": "not-requested"
+          },
+          "coveredTraits": [
+            "active-only-restoration",
+            "clean-resident-cap",
+            "dirty-retention",
+            "hash-navigation",
+            "surface-hide",
+            "route-cleanup"
+          ],
+          "restorationActiveOnly": true,
+          "cleanResidentCap": 3,
+          "dirtyGuestRetained": true,
+          "hashNavigationRepetitions": 3,
+          "hiddenSurfaceRepetitions": 3,
+          "fullHashRouteCleanupRepetitions": 3,
+          "download": {
+            "status": "not-requested"
+          },
+          "audio": {
+            "status": "not-requested"
+          },
+          "cleanup": {
+            "domGuests": 0,
+            "mainRegistryOldIds": 0
+          },
+          "observations": [
+            {
+              "label": "restore-active-C-only",
+              "rows": [
+                {
+                  "id": 20,
+                  "url": "http://127.0.0.1:60837/C",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "select-A",
+              "rows": [
+                {
+                  "id": 21,
+                  "url": "http://127.0.0.1:60837/A",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 20,
+                  "url": "http://127.0.0.1:60837/C",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-B",
+              "rows": [
+                {
+                  "id": 21,
+                  "url": "http://127.0.0.1:60837/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 22,
+                  "url": "http://127.0.0.1:60837/B",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 20,
+                  "url": "http://127.0.0.1:60837/C",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-D",
+              "rows": [
+                {
+                  "id": 21,
+                  "url": "http://127.0.0.1:60837/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 22,
+                  "url": "http://127.0.0.1:60837/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 23,
+                  "url": "http://127.0.0.1:60837/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "select-C",
+              "rows": [
+                {
+                  "id": 22,
+                  "url": "http://127.0.0.1:60837/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 24,
+                  "url": "http://127.0.0.1:60837/C",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 23,
+                  "url": "http://127.0.0.1:60837/D",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-A",
+              "rows": [
+                {
+                  "id": 25,
+                  "url": "http://127.0.0.1:60837/A",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 22,
+                  "url": "http://127.0.0.1:60837/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 24,
+                  "url": "http://127.0.0.1:60837/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 23,
+                  "url": "http://127.0.0.1:60837/D",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-B",
+              "rows": [
+                {
+                  "id": 25,
+                  "url": "http://127.0.0.1:60837/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 22,
+                  "url": "http://127.0.0.1:60837/B",
+                  "protection": "clean",
+                  "visible": true
+                },
+                {
+                  "id": 24,
+                  "url": "http://127.0.0.1:60837/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 23,
+                  "url": "http://127.0.0.1:60837/D",
+                  "protection": "clean",
+                  "visible": false
+                }
+              ]
+            },
+            {
+              "label": "select-D",
+              "rows": [
+                {
+                  "id": 25,
+                  "url": "http://127.0.0.1:60837/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 22,
+                  "url": "http://127.0.0.1:60837/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 24,
+                  "url": "http://127.0.0.1:60837/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 23,
+                  "url": "http://127.0.0.1:60837/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "dirty-C-retained-with-three-clean",
+              "rows": [
+                {
+                  "id": 25,
+                  "url": "http://127.0.0.1:60837/A",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 22,
+                  "url": "http://127.0.0.1:60837/B",
+                  "protection": "clean",
+                  "visible": false
+                },
+                {
+                  "id": 24,
+                  "url": "http://127.0.0.1:60837/C",
+                  "protection": "unsaved-form",
+                  "visible": false
+                },
+                {
+                  "id": 23,
+                  "url": "http://127.0.0.1:60837/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "route-cycle-0",
+              "rows": [
+                {
+                  "id": 26,
+                  "url": "http://127.0.0.1:60837/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "route-cycle-1",
+              "rows": [
+                {
+                  "id": 27,
+                  "url": "http://127.0.0.1:60837/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            },
+            {
+              "label": "route-cycle-2",
+              "rows": [
+                {
+                  "id": 28,
+                  "url": "http://127.0.0.1:60837/D",
+                  "protection": "clean",
+                  "visible": true
+                }
+              ]
+            }
+          ]
+        },
+        "residency": {
+          "editors": 0,
+          "guests": 0
+        }
+      }
+    ],
+    "fixtureScope": {
+      "projectId": "2172d820-43c3-4e37-bd89-97f15a04bca9",
+      "workspace": "/private/tmp/lilka-quality-6N6lAM/workspaces/editor-three-cycles"
+    },
+    "inference": {
+      "counts": {
+        "conversation_generation_run_entity": {
+          "present": true,
+          "rows": 0
+        },
+        "execution_model_call_entity": {
+          "present": true,
+          "rows": 0
+        },
+        "acp_delegation_invocation": {
+          "present": true,
+          "rows": 0
+        }
+      },
+      "providerFixturesConfigured": false,
+      "scope": "persisted inference rows at observation; not universal dispatch or network-attempt interception"
+    },
+    "providersConfigured": false,
+    "noModelConfiguredByLane": true,
+    "noAcpConfiguredByLane": true,
+    "networkDispatchMeasured": false,
+    "scope": "native editor/guest repeated lifecycle, not HTTP/ACP/one-minute cadence soak"
+  },
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 59,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "roots": [
+    {
+      "root": "/private/tmp/lilka-quality-6N6lAM",
+      "cleanupVerified": true,
+      "dataCleanupPerformed": true
+    }
+  ]
+}

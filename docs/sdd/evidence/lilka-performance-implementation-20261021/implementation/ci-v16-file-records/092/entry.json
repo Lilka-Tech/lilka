@@ -1,0 +1,33 @@
+{
+  "group": "acp-budgets-diagnostics",
+  "file": "test/unit/server/lilka/modules/messages/domain/services/acp-warm-session.service.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 12,
+  "failed": 0,
+  "durationMs": 690,
+  "sourceSha256": "44344bc5fc8b2107f45e2d6f38f11b5f1a2da7184ae6a0c6e307ab6c2605bbe4",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "e4b6f7ea-4d70-4768-978e-ceea6b9813f4",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-ej2ghy/artifacts"
+}

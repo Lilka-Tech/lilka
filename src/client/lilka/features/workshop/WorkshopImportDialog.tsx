@@ -167,7 +167,7 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: resourceType === 'agents', staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: resourceType === 'agencies', staleTime: 30_000 });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery(
-    { includeGlobal: true, includeReadOnly: true },
+    { metadataOnly: true, includeGlobal: true, includeReadOnly: true },
     { enabled: resourceType === 'agents', staleTime: 30_000 },
   );
 

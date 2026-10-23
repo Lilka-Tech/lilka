@@ -1,0 +1,46 @@
+bun test v1.4.2 (744846f84)
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/features/task-workflow/hooks/task-progress-visual.store.test.ts:
+(pass) SC28 two observers share transport and one visual flush for a 1000-event burst [6.29ms]
+(pass) SC28 terminal flushes latest data immediately, retains status across late chunks and clears on new execution [0.18ms]
+(pass) SC28 task switch/unmount discards pending visual work without cancelling the task [0.08ms]
+(pass) SC28 timeline merge is shared and explicit reset clears all observers [0.22ms]
+(pass) SC28 repeated event IDs are not appended twice after text coalescence [0.04ms]
+(pass) SC28 a durable terminal timeline latches status while late message chunks still flush [0.05ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/features/task-workflow/hooks/useLiveTaskProgress.test.ts:
+(pass) useLiveTaskProgress orchestration helpers > marks live progress as running on step start [0.10ms]
+(pass) useLiveTaskProgress orchestration helpers > accumulates progress events into live lines [0.06ms]
+(pass) useLiveTaskProgress orchestration helpers > marks live progress as completed without appending a synthetic line [0.02ms]
+(pass) useLiveTaskProgress orchestration helpers > marks live progress as errored and preserves the error line [0.03ms]
+(pass) useLiveTaskProgress orchestration helpers > merges timeline events and message stream parts [0.08ms]
+(pass) useLiveTaskProgress orchestration helpers > hydrates live progress from message stream parts when no events exist [0.02ms]
+(pass) useLiveTaskProgress orchestration helpers > marks task-updated events as running progress
+(pass) useLiveTaskProgress orchestration helpers > merges timeline and live lines without dropping streamed text [0.03ms]
+(pass) useLiveTaskProgress orchestration helpers > bounds coalesced live text by UTF-8 bytes [0.99ms]
+(pass) applyAgencyExecutionEventToTask > advances stepId and records the running step on step-start [0.12ms]
+(pass) applyAgencyExecutionEventToTask > leaves stepId untouched on step-done [0.03ms]
+(pass) applyAgencyExecutionEventToTask > replaces the task wholesale on task-updated, discarding any prior optimistic stepId [0.01ms]
+(pass) mergeAgencyKanbanTasksWithExecutionEvent > bootstraps a task from step-start when it is missing from the kanban cache [0.07ms]
+(pass) mergeAgencyKanbanTasksWithExecutionEvent > inserts task-updated payloads when the task is not cached yet [0.01ms]
+(pass) mergeAgencyKanbanTasksWithExecutionEvent > keeps the list unchanged for non-bootstrap events when the task is missing
+(pass) mergeAgencyKanbanTasksWithExecutionEvent > updates an existing cached task in place [0.02ms]
+(pass) replay reconciliation > deduplicates a rebuilt timeline step and its live transport UUID [0.03ms]
+(pass) replay reconciliation > keeps simultaneous branches and attempts distinct [0.04ms]
+(pass) replay reconciliation > does not stop an execution on a retryable step failure [0.02ms]
+(pass) persisted workspaces > invalidates only the project identified by persisted task metadata [0.04ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/features/task-workflow/hooks/task-live-subscription.manager.test.ts:
+(pass) task-live-subscription.manager helpers > detects live task statuses [0.02ms]
+(pass) task-live-subscription.manager helpers > detects terminal execution events [0.02ms]
+(pass) task-live-subscription.manager helpers > separates message flush markers from the structural terminal [0.02ms]
+(pass) TaskLiveSubscriptionManager lifecycle > cancels execution, message and agency retry timers during teardown [0.58ms]
+(pass) TaskLiveSubscriptionManager lifecycle > keeps the terminal tail and reopens the journal channel on retry [0.25ms]
+(pass) TaskLiveSubscriptionManager lifecycle > recovers explicitly from a durable gap using the server recovery cursor [301.19ms]
+(pass) TaskLiveSubscriptionManager lifecycle > stops probing a terminal epoch after five backoff attempts and still reopens on retry [0.20ms]
+
+ 33 pass
+ 0 fail
+ 103 expect() calls
+Ran 33 tests across 3 files. [402.00ms]
+Isolated test artifacts: /private/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-quality-c2307Q/artifacts

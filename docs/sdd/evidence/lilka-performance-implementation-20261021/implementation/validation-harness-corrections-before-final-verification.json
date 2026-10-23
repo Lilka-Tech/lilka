@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "scope": "Validation infrastructure corrections, separate from confirmed product performance defects",
+  "items": [
+    {
+      "id": "HARNESS-V32-01",
+      "problem": "Legacy canonical hash oracle ignored additive nullable columns in migration005",
+      "evidence": "desktop-ci-results-v31-r1-negative.json",
+      "cause": "SELECT* includes three new private canonical columns; the previous expected hash represented the old column shape",
+      "correction": "Independent expected appends exactly absent canonicalBody/canonicalDigest/canonicalByteLengthNULL, preserving every old field; strict corruption/backfill negatives and reopen idempotence remain",
+      "verification": "schema-legacy-005-final.log:9passed0failed",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-02",
+      "problem": "Native watcher test mixed ADD and CHANGE when counting per-alias ADD receipts",
+      "evidence": "desktop-ci-results-v32-r1-negative.json",
+      "cause": "Adapter explicitly permits both event types; original failing four event types were not recorded, so their classification remains unknown",
+      "correction": "Require exact ADDperalias, verify separate explicit CHANGEwrite, preserve ignored/outside path, dedup and closed handler guards",
+      "verification": "watcher-native-event-oracles-final.log:7passed0failed; independentpeer; actuallaterfixture2ADD+2CHANGE",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-03",
+      "problem": "Finder metadata inserted extra files into immutable original source reference",
+      "evidence": "baseline-reference-metadata-recovery-v31.json",
+      "cause": "Source/.DS_Store and source/src/.DS_Store were absent from pinned manifest; preflight correctly rejected them",
+      "correction": "Preserve extra files outside reference with SHA256, byte size and mtime record; retain all original source/receipt/bundle hash requirements unchanged",
+      "verification": "native-window-v31/original/packaged-report.json:fullpreflightaccepted;15owned0remaining",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-04",
+      "problem": "Strict basic ACP fixture rejected original app connection readiness message before business turns",
+      "evidence": "native-window-v31/negative-baseline-readiness/fixture-records.json",
+      "cause": "Pinned original app performs exact connection test during setup",
+      "correction": "Existing exact readiness DSL max1 enabled only for immutable baseline, separate from two strict business turns; candidate has no probe opt-in",
+      "verification": "native-window-v31/m02-baseline-readiness-final.log:7passed; bothpackagedprobespassed",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-05",
+      "problem": "Renderer CDP Browser window domain unavailable; old hidden observation had no real native proof",
+      "evidence": "native-window-v31/README.md",
+      "cause": "Electron renderer CDP does not supply the Browser control domain used by the prior idle helper",
+      "correction": "Owned-main Node inspector controller with loopback listenerPID/start/exe/window identity checks; native min/restore observed separately from DOMvisibility",
+      "verification": "SDK7owned0remaining; original15/0; candidate17/0. These1secondprobes prove mechanism only; full60secondwindows remain separate",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-06",
+      "problem": "Native history selection double-click hit the center of a wide paragraph outside its text glyphs",
+      "evidence": "candidate-v32-local-history100/packaged-report.json negative; candidate-v32-local-history100-abHTWi/history-ui-100.json retake if suffix archived",
+      "cause": "Actualparagraph left48,width824 →center460; textglyphleft48,width145.9296875 →right193.9296875. Old center is outside text.",
+      "correction": "Tabblur search, scroll then read-only Range glyph measurement, validate same-element hit target, perform positioned native Playwright doubleclick. No browser Selection or React state injection.",
+      "verification": "Native packaged100/1000/10000 abHTWi/A5q5i8/obxkBH passed exact source-backed mark and Comment button;102/1002/10002 persistedrows and strict one model fixture dispatch. Cleanup0 each. Three focused geometry contracts passed; independentpeer.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-07",
+      "problem": "Long mixed and large paired-team fixtures attempt CREATE-only contextWindow via UPDATE",
+      "evidence": "candidate-v32-local-long-mixed-details/packaged-report.json; pairedlargebranchsource",
+      "cause": "UpdateModelSchema strips contextWindow; updateData becomes empty and TypeORM rejects. ModelCreate supports the field.",
+      "correction": "Optional positive safeinteger context in fixture CREATE with default32768 unchanged; longmixed262144 and largepaired131072 choose upfront. No productAPIchange.",
+      "verification": "ACPseed5+mixed2focusedpassed; teamseed5focusedpassed. Packaged longmixedAn7tzXPASS with4strictHTTPcalls andactualACP/MCP. ProductV32unchanged.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-08",
+      "problem": "MCP negative tool attempts expected runtime error after actual advertised schema already excluded target",
+      "correction": "ActualAJVbridge rejects Invalid tool arguments before runtime. Negative target exclusion now proves actual live schemaSHA, valid control and invalid target-only enum before exactwireerror; no negative dispatch. Revokedonlyworker1 retains permittedleader+worker0; restorepositive2workers.",
+      "verification": "longmixedAn7tzX and grants4dnOfHPASS; focusednegativeenumcontracts+independentpeer",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-09",
+      "problem": "Native details close was checked before native onToggle and React unmount committed",
+      "correction": "Bounded deadline requires nativeclosed AND scopedpreDOMdetached; hidden-but-retainedpre still fails. Does not assert physicalGC.",
+      "verification": "mixedAn7tzXPASS both192KB worker outputs paged16KiB; focusednegative-retainedDOM+actualDurableDOM",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-10",
+      "problem": "Workflow validation referenced undefined providerId",
+      "correction": "Use seeded.providerId directly, preserve exact SQL provider admission guard and foreignprovider negative.",
+      "verification": "workflow nVXDABPASS;2focusedtests and scopedstaticcheck oldfails/newpasses",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V32-11",
+      "problem": "Team boundary expected inner tool permission denial when SDK wrapper was absent; receiptcards counted as canonical; error turn used as completed dependency",
+      "correction": "Exact73B SDKunavailable-wrapper response and advertisedemptytools prove predispatch refusal; strict receiptprovenance/ownership separates receipts from unique canonical. Rootfinal errorphase dependency must follow completedrootdelegation and validate actualchild401 toolresult; no assumption that HTTPerror is completedturn.",
+      "verification": "Actualpackaged UJ6O14 bothdepth-limit6turns andleader401→parentfinal3turnsPASS;16owned0remaining. Exactcanonical/receipt/trace/call/owner assertions preserved; focused6PASS 7fWXoB andindependentpeer.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V33-12",
+      "problem": "Previously omitted skill-file-sync unit recognized two obsolete separate sqlite_master queries; current combinedINquery returned empty mocked schema, bypassing intended source-revocation oracle. Expected3actual1 stopped test before negative path.",
+      "correction": "Use actualSQLite :memory: review/binding tables with productionguard, forbid package repositoryreads; assert unrelatedreviewmarker permits and targetmarker blocks; deleted/hashchanged/foreignprincipal/project/missing binding prevents filesystemwrite. No productchange and no incidentalquerycount.",
+      "verification": "V33r1negative195files1084pass1fail preserved; corrected unit8PASS0 dTKT8U; fullCI195r2 ISmCLr1086PASS0; independentpeer",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V33-13",
+      "problem": "Fragmented Markdown expected h1 but actual chat renderer deliberately renders titleDIV; JSON.stringify also compared property insertion order",
+      "correction": "Require actual titleDIV exacttext/directbodyparent/fontweight and exact block order. Use deep object equality while retaining ordered arrays.",
+      "verification": "5focusedPASS UHi90x; actual WwxKKJ and TUH9M0 both2strictturns15owned0remaining. No productrenderchange.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V33-14",
+      "problem": "Catalog UI queried project inventory before external API fixture seeds and retained earlier query cache",
+      "correction": "Normal page.reload after all public API seeds; no React/query-cache mutation seam. Keep all API keyset/scope/detail/delete and actual UI exact-card assertions.",
+      "verification": "Negative3gmuVx retained; actualoX3ojV13owned0remaining.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V33-15",
+      "problem": "Native packaged font fallback used LastResort because inherited user font file was outside isolated read boundary",
+      "correction": "Optional <=4 exact canonical regular font files/32MiB with fontmagic, streamed SHA and identity recheck. Literal read data+metadata only; ancestor metadata. No HOME or font directory allowance. Both baseline/candidate explicitly identical profile.",
+      "verification": "2focusedPASS11assert actualSeatbeltfileallowed/personalneighbor+.envdenied. ActualTUH9M0 nativeJetBrainsMono18glyphs/PingFang2/AppleEmoji1 and noLastResort; asset303144B SHA662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V33-16",
+      "problem": "Runner lacked explicit recovery after deliberately killing newly launched backend during bootstrap",
+      "correction": "Single-use recoverFailedLaunch only after priorready and observed subsequent-childSIGKILL, same ownedroot/env/regularDB/build receipts, nonaborted signal, stopOwned0. All launchattempts count toward9ceiling, including failed launches.",
+      "verification": "31focusedPASS No3F9R; independentroot/frontendpeer; actual literal-bootstrap lane pending; public mutation crash explicitly separate.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V34-17",
+      "problem": "Monaco recycled DOM order differs from visual order; one native wheel event moves about50px; first movement can still be smooth-scroll intermediate state.",
+      "evidence": [
+        "candidate-v34-expanded-gnMfTv/editor-viewport-failure.json",
+        "candidate-v34-expanded-ebMT92/editor-viewport-failure.json",
+        "candidate-v34-expanded-V2oXS2/editor-viewport-failure.json"
+      ],
+      "correction": "Read bounded public rendered geometry, clip to actual scrollcontainer and sort by visual top; reject invalid/duplicate geometry. At most16 actual native wheel events within20s, require real movement and strict interior viewport, then two stable samples before hide/restore. Exact before/after viewport, dirty buffer, native undo and disk equality remain. Abort checked during reads/settlement.",
+      "verification": "6focusedPASS pEz6M5; independentbackend/rootpeer; actual expandedFI7H1c46owned0remaining passed with final frozen helper. Intermediate V2oXS2 overlapped a harness edit and focused tests, retained as superseded negative diagnostic; final clean retake separate. No product source change.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V34-18",
+      "problem": "Dialogue interruption demanded zero transport request owners while foreground subscriptions remained mounted. Failed captures had12544B=observer4352+connection4096+requestbase4096, noqueuedpackets and all dialogue/run stages0.",
+      "evidence": [
+        "candidate-v34-dialogue-interruptions-yUfxPF/dialogue-interruptions.json",
+        "candidate-v34-dialogue-interruptions-IhYmIz/dialogue-interruptions.json"
+      ],
+      "correction": "Record mounted caps separately; retain canonical/provider quiescence checks. Navigate foreground to about:blank before unchanged strict transport/dialogue settlement plus zero connections. Restore captured full appURL through normal navigation before next lane. No forcedGC/nativeheapzero claim.",
+      "verification": "4focusedPASS TQWuzN; independentdesktoppeer. ActualIhYmIz cancel+SIGKILLrestart passed24owned0remaining,0additionaltransportowners/connections afterdetach; stable durable question/receipts and0redispatch.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V34-19",
+      "problem": "Relocation fixture transformed default HOME project path into ordinary target workspace, then bootstrap tried creating another default HOME with same name.",
+      "evidence": "startup-live-relocation/negative-relocation-home-transform: server log Project with name unknown already exists; A8owned0 and B stopOwned confirmed, private roots removed only afterzeroownership.",
+      "correction": "Explicit counterpart transform source HOME→target HOME for exact HOME project only. Other A-owned workspace project paths map into B-owned workspaces. Preserve every other field/row and source actualDB/backup/rawSHA/publication hashes unchanged.",
+      "verification": "Actual V35 and V36 relocation passed full canonical equality except explicit HOME/workspace path transform; V36 relocation1792644117595 allrootscleanup0.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V35-20",
+      "problem": "New-launch SIGKILL during literal bootstrap did not settle the in-flight CDP connector within recovery lane deadline; runner observed failure only after global teardown, preventing narrow same-run recovery.",
+      "evidence": "startup-live-relocation/negative-v35-bootstrap-attachment: BOOT_FAILED_LAUNCH_DID_NOT_SETTLE and BOOT_RESTART_SETTLEMENT_UNCONFIRMED;12owned0remaining.",
+      "correction": "Bound each CDP connection attempt, observe the exact launched child exit during connection and page readiness, dispose late connector results and report disposal failure/uncertainty separately. Keep global abort, one-recovery, fixed-root/env/build/regularDB and9launch ceiling guards unchanged. Persist stage/afterkill proof before awaiting interrupted launch.",
+      "verification": "Final41focusedPASS, independentpeerACK; actualV36 bootstrap1792644147274 interrupted partial373/512, failedSIGKILLlaunch settled, recovery+secondboot exact2048publishedfiles, staging0, cleanup26/0. Core guards preserved.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V36-21",
+      "problem": "SC21 accepted-before-content snapshot had zero batches; two metadata stream-events committed before SIGKILL and were rejected as unanchored because oracle used only batch IDs as model-call anchors.",
+      "evidence": "V36 actual crash-matrix mopjjI SC21_UNANCHORED_JOURNAL_TAIL; before.batches empty, after start/start-step; cleanup17/0; negative preserved.",
+      "correction": "Durable model-call immutable identities captured in same readonly SQLite transaction as runs/messages/batches; exactcallset and owner/executionbinding before/after; no newcall, exactconfirmedprefix, strictmetadata tail and no content/effect/redispatch enforced.",
+      "verification": "26focusedPASS0 +independentpeerACK; actual V36 crash-matrix lilka-quality-wMfmI4 PASS6literalSIGKILLpoints, reexecutions0, cleanup0.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V36-22",
+      "problem": "Repeated editor filename broad accessible-name regex can select persisted Close tab control before explorer file, causing second-cycle no visible editor.",
+      "evidence": "soak10 kkW9CD failed cycle2 after1successfulcycle; screenshot explorer only; cleanup39/0. Source/HappyDOM demonstrates ambiguous match.",
+      "correction": "Exact public explorer button title, visible and unique target; bounded beforeclickcandidate diagnostic. No change to nativeeditor/undo/scroll/disk assertions.",
+      "verification": "Focused7then8PASS, peerACK; actual expandedVB4HP0 confirmed uniqueOpen target but exposed separate wheel settlement failure; freshmulticyclesoak pending.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V36-23",
+      "problem": "Wheel loop reinjected native input when viewport was already inside required range but smooth scroll had not settled after100ms, restarting animation until16actionceiling.",
+      "evidence": "ActualexpandedVB4HP0: exactOpenfile1; action3interior559..597; actions16 stillmoving524..562; strictEDITOR_WHEEL_NOT_IN_MIDDLE,cleanup12/0.",
+      "correction": "Afteractualmovement reaches strictinterior, observe without injecting additionalwheel untiltwoequalpublicviewport samples, global20s/16actions/abortremainstrict.",
+      "verification": "8focusedPASS+independentpeerACK; actualexpandedNCgK0H PASSallU01/U03/guest/team/reconnect/cancelrestart with newstrictselector+settlement; cleanup44/0. Freshmulticycle10/30/60soaks pending.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V36-24",
+      "problem": "Repeatedcycle restores activeeditor tab when Files is reactivated; exactfileexplorerbutton remains hidden, so harness incorrectly waits for a tree while editor is alreadyopen.",
+      "evidence": "Freshsoak10 WNanrw failedcycle2 exactfiletitlevisible timeout aftercycle1PASS; actualscreenshot Monacoalreadyopen; cleanup43/0.",
+      "correction": "PublicReviewPanelViewToggle Filesactivation→data-active=true fence→sameFilesaction explicitnavigateRoot, thenexactuniquefile; WorkSpace hides standaloneExplorer tab. Preserve all nativeeditor/retentionassertions.",
+      "verification": "9focusedPASS includingrealReviewPanelViewToggle restoredtabin3initialstates; independentpeerACK. Fast3actualcycles andfreshsoaks pending.",
+      "productionBugProven": false
+    },
+    {
+      "id": "HARNESS-V36-25",
+      "problem": "Undo oracle incorrectly equates an early clippedviewport after MetaEnd with fulloriginalbuffer; latercorrectnativeundo can show anotherendpointviewport while sourcecontent may beunchanged.",
+      "evidence": "Actualsoak10 mEM4bu failedcycle6 after5PASS, EDITOR_UNDO_DID_NOT_RESTORE_EXACT_ORIGINAL; finalvisible563..599 noHARNESSUNSAVED, nativefocused, beforeendpointnotpersisted. This is insufficient toprovefullbuffer correctness orcorruption. Cleanup134/0.",
+      "correction": "NativeSelectAll/Copy fullbuffer AFTERnativeUndo, paste intoemptyownedcomposer andexactcompare fixtureinclnewline. Freshuniquesentinel is copied/pasted/verified BEFOREeditorcopy torejectstaleclipboard; composerfinallycleared/noSend. Independentstrictscrollhide/dirty/diskchecks unchanged; beforeendpointdiagnostic preserved.",
+      "verification": "10focusedPASS+peerACK; actualfast6cycles1792648375082 allfullbufferexact+emptyDOMresidency andcleanup118/0. FullCIretake/fresh10/30/60soaks/R02 pending.",
+      "productionBugProven": false
+    }
+  ]
+}

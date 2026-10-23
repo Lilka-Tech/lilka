@@ -1,0 +1,38 @@
+$ bun test/scripts/run-bounded-command.mjs bun test/performance/macro/server-macro.bench.ts "--boots=3" "--http-iterations=100" "--usecase-iterations=100"
+307 |         return this.lookupComponentInParentModules(dependencyContext, moduleRef, wrapper, resolutionContext, keyOrIndex);
+308 |     }
+309 |     async lookupComponentInParentModules(dependencyContext, moduleRef, wrapper, resolutionContext = { contextId: constants_2.STATIC_CONTEXT }, keyOrIndex) {
+310 |         const instanceWrapper = await this.lookupComponentInImports(moduleRef, dependencyContext.name, wrapper, new Set(), resolutionContext, keyOrIndex);
+311 |         if ((0, shared_utils_1.isNil)(instanceWrapper)) {
+312 |             throw new unknown_dependencies_exception_1.UnknownDependenciesException(wrapper.name, dependencyContext, moduleRef, { id: wrapper.id });
+                        ^
+error: Nest can't resolve dependencies of the DesktopHealthController (?, RuntimeLivenessService, LocalBootstrapState). Please make sure that the argument DatabaseReadinessService at index [0] is available in the RootTestModule module.
+
+Potential solutions:
+- Is RootTestModule a valid NestJS module?
+- If DatabaseReadinessService is a provider, is it part of the current RootTestModule?
+- If DatabaseReadinessService is exported from a separate @Module, is that module imported within RootTestModule?
+  @Module({
+    imports: [ /* the Module containing DatabaseReadinessService */ ]
+  })
+
+For more common dependency resolution issues, see: https://docs.nestjs.com/faq/common-errors
+      type: "DesktopHealthController",
+   context: {
+  index: 0,
+  dependencies: [
+    [class DatabaseReadinessService], [class RuntimeLivenessService], [class LocalBootstrapState]
+  ],
+  name: [class DatabaseReadinessService],
+},
+  metadata: {
+  id: "9f9e74ae3f7de272bb5b4",
+},
+ moduleRef: {
+  id: "c334607e6b538faf0d575",
+},
+
+      at lookupComponentInParentModules (/Users/caleul/Documents/Work/Projects/lilka/node_modules/@nestjs/core/injector/injector.js:312:19)
+
+Bun v1.4.2 (macOS arm64)
+error: script "test:bounded" exited with code 1

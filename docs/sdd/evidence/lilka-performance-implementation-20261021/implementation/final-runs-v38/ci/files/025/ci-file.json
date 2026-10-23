@@ -1,0 +1,40 @@
+{
+  "group": "fixtures",
+  "file": "test/harness/desktop/scenarios/idle-resources.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 7,
+  "failed": 0,
+  "durationMs": 14495,
+  "sourceSha256": "99dec452d60812fdb8c02f918633f66b585fda3633ce9d94e07ac354f1b20185",
+  "isolation": {
+    "loopback": true,
+    "loopbackIPv6": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "arbitraryLoopbackDenied": [],
+    "loopbackAllowlist": {
+      "enforced": false,
+      "scope": "qualified legacy dynamic loopback profile"
+    },
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "ed97a763-86db-4396-8d9e-2ed81ab7f9f1",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-e3kCqN/artifacts"
+}

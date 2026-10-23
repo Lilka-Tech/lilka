@@ -1,3 +1,4 @@
+import { ProviderEntity } from '../providers/domain/entities/provider.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IdentityLinkEntity } from './domain/entities/identity-link.entity';
@@ -25,7 +26,7 @@ import { UserSettingsRecoveryMigrationSeed } from './outbound/seed/user-settings
 import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-schema-migration.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserSettingsEntity, ModelPreferenceEntity, IdentityLinkEntity])],
+  imports: [TypeOrmModule.forFeature([UserSettingsEntity, ModelPreferenceEntity, IdentityLinkEntity, ProviderEntity])],
   providers: [
     UserSettingsRepository,
     IdentityLinkRepository,

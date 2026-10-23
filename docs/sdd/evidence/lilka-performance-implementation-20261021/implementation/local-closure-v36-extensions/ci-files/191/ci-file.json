@@ -1,0 +1,34 @@
+{
+  "group": "default-aggregate-crossstage",
+  "file": "test/harness/desktop/runner/error-diagnostic.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 4,
+  "failed": 0,
+  "durationMs": 411,
+  "sourceSha256": "37f969bdc63f7028fefa3d9ee1fb8f8d211e2957253ef2fe01f5c0fec103b4e4",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "d4493494-f1d5-492d-9ef0-6f514650e6e1",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-FxjrEl/artifacts"
+}

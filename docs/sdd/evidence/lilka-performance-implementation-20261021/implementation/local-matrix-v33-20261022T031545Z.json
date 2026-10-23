@@ -1,0 +1,26 @@
+{
+  "revision": "v33",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "markdown-fragmented",
+      "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v33-local-markdown-fragmented-20261022T031545Z.log",
+      "startedAtUtc": "2026-10-22T03:15:45.500328+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-22T03:16:13.570861+00:00",
+      "artifacts": "/private/tmp/lilka-quality-TJls6g/artifacts",
+      "status": "failed",
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 14,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "error": {
+        "name": "Error",
+        "message": "GFM_FINAL_DOM_GOLDEN_MISMATCH"
+      }
+    }
+  ]
+}

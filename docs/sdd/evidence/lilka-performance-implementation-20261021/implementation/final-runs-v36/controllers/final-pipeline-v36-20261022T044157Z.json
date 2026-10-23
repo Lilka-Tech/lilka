@@ -1,0 +1,67 @@
+{
+  "revision": "v36",
+  "status": "failed",
+  "orderReason": "Current candidate requires globalTSC/build receipt before entry. Actual functionals plus three real startup fault modes precede final frozen fullCI; fullCI remains mandatory before idle/soaks/R02 timing.",
+  "steps": [
+    {
+      "name": "startup-relocation",
+      "args": [
+        "bun",
+        "--no-env-file",
+        "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/run.mjs",
+        "--execute-owned-startup",
+        "--mode=relocation",
+        "--font-asset=/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+        "--receipt=/tmp/lilka-performance-implementation-20261021/candidate-v36-build-receipt.json"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-startup-relocation-20261022T044157Z.log",
+      "startedAtUtc": "2026-10-22T04:41:57.307447+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:42:15.893893+00:00"
+    },
+    {
+      "name": "startup-live-materialization",
+      "args": [
+        "bun",
+        "--no-env-file",
+        "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/run.mjs",
+        "--execute-owned-startup",
+        "--mode=live-materialization",
+        "--font-asset=/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+        "--receipt=/tmp/lilka-performance-implementation-20261021/candidate-v36-build-receipt.json"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-startup-live-materialization-20261022T044157Z.log",
+      "startedAtUtc": "2026-10-22T04:42:15.894230+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:42:27.227298+00:00"
+    },
+    {
+      "name": "startup-bootstrap-interruption",
+      "args": [
+        "bun",
+        "--no-env-file",
+        "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/run.mjs",
+        "--execute-owned-startup",
+        "--mode=bootstrap-interruption",
+        "--font-asset=/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+        "--receipt=/tmp/lilka-performance-implementation-20261021/candidate-v36-build-receipt.json"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-startup-bootstrap-interruption-20261022T044157Z.log",
+      "startedAtUtc": "2026-10-22T04:42:27.227623+00:00",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-22T04:42:43.651022+00:00"
+    },
+    {
+      "name": "matrix",
+      "args": [
+        "python3",
+        "/tmp/lilka-performance-implementation-20261021/run-candidate-v14-campaigns.py",
+        "v36"
+      ],
+      "log": "/tmp/lilka-performance-implementation-20261021/final-pipeline-v36-matrix-20261022T044157Z.log",
+      "startedAtUtc": "2026-10-22T04:42:43.651339+00:00",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-22T04:48:13.038734+00:00"
+    }
+  ]
+}

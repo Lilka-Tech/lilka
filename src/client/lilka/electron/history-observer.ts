@@ -1,10 +1,11 @@
+import { historyCapturePorts, selectedHistoryCapture } from './history-selected-capture';
 import { exec, execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { desktopCapturer, powerMonitor, systemPreferences } from 'electron';
+import { powerMonitor, systemPreferences } from 'electron';
 import type { HistoryPolicy } from '@/server/lilka/memories/domain/history.types';
 import type { CapturedHistory } from '@/server/lilka/memories/domain/services/history.service';
 import { captureAllowed } from '@/server/lilka/memories/domain/services/history-policy';
@@ -376,12 +377,8 @@ export class HistoryObserver {
       }
       const canonicalPath = process.platform === 'darwin' && nativeContext ? await historyMacDocumentPath(surfaceId, nativeContext) : null;
       if (obsolete()) return;
-      const sources = await desktopCapturer.getSources({
-        types: [surfaceId.startsWith('window:') ? 'window' : 'screen'],
-        thumbnailSize: { width: 1600, height: 1000 },
-      });
+      const source = await selectedHistoryCapture(surfaceId, historyCapturePorts(this.dataDirectory));
       if (obsolete()) return;
-      const source = sources.find((item) => item.id === surfaceId);
       if (!source || source.thumbnail.isEmpty()) {
         this.state = 'unavailable';
         return;

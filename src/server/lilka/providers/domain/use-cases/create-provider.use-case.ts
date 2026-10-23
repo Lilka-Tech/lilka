@@ -12,13 +12,15 @@ export class CreateProviderUseCase {
     private readonly providersRepository: ProvidersRepository,
   ) {}
 
-  async execute(initialData: Omit<ProviderCreateData, 'credentials'> & { credentials?: Array<{ id: string; name: string; apiKey?: string }> }): Promise<ProviderEntity> {
-    if (initialData.credentials?.some((credential) => !credential.apiKey))
-      throw new BadRequestException('Informe a chave de cada credencial nova.');
+  async execute(
+    initialData: Omit<ProviderCreateData, 'credentials'> & { credentials?: Array<{ id: string; name: string; apiKey?: string }> },
+  ): Promise<ProviderEntity> {
+    if (initialData.credentials?.some((credential) => !credential.apiKey)) throw new BadRequestException('Informe a chave de cada credencial nova.');
     let data = initialData as ProviderCreateData;
 
     const name = data.name.trim();
     if (!name) throw new BadRequestException('O nome do provider não pode ficar vazio.');
+    if (['lilka-free', 'custom-models'].includes(name.toLowerCase())) throw new BadRequestException('Este nome é reservado aos modelos personalizados.');
     data = { ...data, name };
     this.logger.info(`Creating provider: ${data.name}`);
     const provider = await this.providersRepository.create({ ...data, billingMode: data.billingMode ?? ProviderClassifier.defaultBillingMode(data.name) });

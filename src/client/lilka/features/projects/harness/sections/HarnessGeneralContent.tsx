@@ -9,7 +9,6 @@ import { FormField } from '@/client/lilka/components/molecules/FormField/FormFie
 import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/RecordingsTtlSelect/RecordingsTtlSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { trpc } from '@/client/lilka/service';
@@ -508,10 +507,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
           {hasUnboundAcp ? (
             <InlineStatus tone="warning" compact>
-              {uiText('projects.configure.acp.backends.in.profile.your.selection.applies.across.6fb3f5')}
-              <Button variant="ghost" size="sm" onClick={() => navigate(personalSettingsPath('account'))}>
-                {uiText('projects.open.profile.51eeda')}
-              </Button>
+              {uiText('projects.select.local.acp.connection.for.project')}
             </InlineStatus>
           ) : null}
 

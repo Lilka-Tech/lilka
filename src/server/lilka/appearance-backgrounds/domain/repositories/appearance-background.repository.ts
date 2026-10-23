@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type DeepPartial, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceBackgroundEntity } from '../entities/appearance-background.entity';
 
@@ -12,21 +13,21 @@ export class AppearanceBackgroundRepository {
   ) {}
 
   list(): Promise<AppearanceBackgroundEntity[]> {
-    return this.repository.find({ order: { isBuiltin: 'DESC', name: 'ASC' } });
+    return serializeDataSourceWrite(this.dataSource, () => this.repository.find({ order: { isBuiltin: 'DESC', name: 'ASC' } }));
   }
 
   async findById(id: UUID): Promise<AppearanceBackgroundEntity> {
-    const item = await this.repository.findOne({ where: { id } });
+    const item = await serializeDataSourceWrite(this.dataSource, () => this.repository.findOne({ where: { id } }));
     if (!item) throw new NotFoundException(`Appearance background with id ${id} not found`);
     return item;
   }
 
   findByName(name: string): Promise<AppearanceBackgroundEntity | null> {
-    return this.repository.findOne({ where: { name } });
+    return serializeDataSourceWrite(this.dataSource, () => this.repository.findOne({ where: { name } }));
   }
 
   async findActive(): Promise<AppearanceBackgroundEntity> {
-    const item = await this.repository.findOne({ where: { isActive: true }, order: { updatedAt: 'DESC' } });
+    const item = await serializeDataSourceWrite(this.dataSource, () => this.repository.findOne({ where: { isActive: true }, order: { updatedAt: 'DESC' } }));
     if (!item) throw new NotFoundException('Active appearance background not found');
     return item;
   }
@@ -41,12 +42,14 @@ export class AppearanceBackgroundRepository {
   }
 
   async activate(id: UUID): Promise<AppearanceBackgroundEntity> {
-    return this.dataSource.transaction(async (manager) => {
+    // The immediate unique index requires deactivation first. Serialize public
+    // reads on this connection too, so they cannot observe the intermediate state.
+    return runSerializedTransaction(this.dataSource, async (manager) => {
       const existing = await manager.findOne(AppearanceBackgroundEntity, { where: { id } });
       if (!existing) throw new NotFoundException(`Appearance background with id ${id} not found`);
       await manager.createQueryBuilder().update(AppearanceBackgroundEntity).set({ isActive: false }).execute();
       await manager.update(AppearanceBackgroundEntity, { id }, { isActive: true });
-      return { ...existing, isActive: true };
+      return manager.findOneOrFail(AppearanceBackgroundEntity, { where: { id } });
     });
   }
 

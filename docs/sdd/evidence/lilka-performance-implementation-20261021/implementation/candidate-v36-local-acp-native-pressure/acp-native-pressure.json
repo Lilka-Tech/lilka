@@ -1,0 +1,1803 @@
+{
+  "status": "passed",
+  "phaseTimings": [
+    {
+      "phase": "submit",
+      "elapsedMs": 0.785041000000092,
+      "observedAt": "2026-10-22T04:59:00.469Z",
+      "endpoint": {
+        "alive": true,
+        "check": 1
+      }
+    },
+    {
+      "phase": "initial-prefix-wait",
+      "elapsedMs": 262.89458300000024,
+      "observedAt": "2026-10-22T04:59:00.731Z"
+    },
+    {
+      "phase": "initial-prefix-committed",
+      "elapsedMs": 479.35216599999967,
+      "observedAt": "2026-10-22T04:59:00.947Z"
+    },
+    {
+      "phase": "sqlite-lock",
+      "elapsedMs": 481.68887500000073,
+      "observedAt": "2026-10-22T04:59:00.950Z"
+    },
+    {
+      "phase": "sqlite-writer-actually-held",
+      "elapsedMs": 578.4507910000002,
+      "observedAt": "2026-10-22T04:59:01.047Z"
+    },
+    {
+      "phase": "native-burst-held",
+      "elapsedMs": 578.7586249999995,
+      "observedAt": "2026-10-22T04:59:01.047Z"
+    },
+    {
+      "phase": "native-burst-emitted",
+      "elapsedMs": 594.1564580000004,
+      "observedAt": "2026-10-22T04:59:01.062Z"
+    },
+    {
+      "phase": "sqlite-writer-actually-closed",
+      "elapsedMs": 668.9894159999994,
+      "observedAt": "2026-10-22T04:59:01.137Z"
+    },
+    {
+      "phase": "terminal-canonical-ui",
+      "elapsedMs": 669.1885410000004,
+      "observedAt": "2026-10-22T04:59:01.137Z"
+    },
+    {
+      "phase": "raw-6004-parts-committed",
+      "elapsedMs": 23262.514291,
+      "observedAt": "2026-10-22T04:59:23.730Z",
+      "nextPartIndex": 6004
+    },
+    {
+      "phase": "canonical-terminal-durable",
+      "elapsedMs": 24120.599666,
+      "observedAt": "2026-10-22T04:59:24.588Z",
+      "terminalWaitMs": 23451.279416
+    },
+    {
+      "phase": "journal-reference-ui-details",
+      "elapsedMs": 24215.029875,
+      "observedAt": "2026-10-22T04:59:24.683Z"
+    },
+    {
+      "phase": "canonical-reference-export-two-restarts",
+      "elapsedMs": 24823.538375,
+      "observedAt": "2026-10-22T04:59:25.291Z"
+    },
+    {
+      "phase": "raw-orphan-confirmed-prefix-two-boots",
+      "elapsedMs": 144504.334375,
+      "observedAt": "2026-10-22T05:01:24.969Z"
+    },
+    {
+      "phase": "final-resource-oracle",
+      "elapsedMs": 162014.514375,
+      "observedAt": "2026-10-22T05:01:42.479Z"
+    }
+  ],
+  "canonicalDeadlineMs": 120000,
+  "fixtureLifetimeMs": 600000,
+  "performanceAcceptance": false,
+  "runId": "0cfb145d-645f-4b87-adad-27c96de33b4b",
+  "parts": 6004,
+  "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+  "logicalNativeCalls": 2000,
+  "nativeResults": 2000,
+  "reasoningUnicode": true,
+  "lilkaEffects": 0,
+  "profile": "required-4k",
+  "resultUtf8Bytes": 4096,
+  "totalResultUtf8Bytes": 8192000,
+  "batches": 4002,
+  "journalLedger": {
+    "batches": 4002,
+    "parts": 6004,
+    "canonicalBytes": 10969372,
+    "modelCalls": 1,
+    "ledgerSha256": "43eae606ec6530a9d676456a8e776f2e2f80deb84f9c54525252a3b1df5db6fb",
+    "text": "PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL",
+    "counts": {
+      "parts": 6004,
+      "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+      "logicalNativeCalls": 2000,
+      "nativeResults": 2000,
+      "reasoningUnicode": true,
+      "lilkaEffects": 0,
+      "profile": "required-4k",
+      "resultUtf8Bytes": 4096,
+      "totalResultUtf8Bytes": 8192000
+    },
+    "pageLimit": 1,
+    "maxBatchBytes": 65536
+  },
+  "journalDetails": {
+    "narrativeVisible": true,
+    "representation": "journal-redacted",
+    "reference": {
+      "type": "journal-transcript-reference",
+      "version": 1,
+      "executionId": "bf9fb247-9904-4475-8b9f-fb8425886a86",
+      "throughSequence": 10007,
+      "ownerKind": "conversation"
+    },
+    "pages": [
+      {
+        "partCount": 2,
+        "cursor": null,
+        "nextCursor": {
+          "afterSequence": 6,
+          "afterPartIndex": 1
+        },
+        "domBytes": 676,
+        "sha256": "8523677aa32ed4cc60e09045e96bf3baa2948858dc8fceeaef8abdaabaf09fd0"
+      },
+      {
+        "partCount": 1,
+        "cursor": {
+          "afterSequence": 6,
+          "afterPartIndex": 1
+        },
+        "nextCursor": {
+          "afterSequence": 7,
+          "afterPartIndex": 2
+        },
+        "domBytes": 482,
+        "sha256": "65114cca240d07d44eda4f444dd11e2ec69307f320731c7434f017207582f11e"
+      },
+      {
+        "partCount": 2,
+        "cursor": {
+          "afterSequence": 7,
+          "afterPartIndex": 2
+        },
+        "nextCursor": {
+          "afterSequence": 9,
+          "afterPartIndex": 4
+        },
+        "domBytes": 4972,
+        "sha256": "cacccab66a1cf5aa46691fad744d19f79b9ce67e2e4bc41a8afeb12b6ea704d9"
+      }
+    ],
+    "closedDomReleased": true
+  },
+  "durableReopens": {
+    "settledBefore": {
+      "streams": {
+        "aggregate": {
+          "usedBytes": 280010,
+          "peakBytes": 5886988,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 4352,
+          "peakBytes": 34560,
+          "maxBytes": 16777216,
+          "owners": 1,
+          "maxOwners": 1024,
+          "activeResultOwners": 0,
+          "connections": 0,
+          "maxConnections": 1024,
+          "liveConnectionMetadataBytes": 0,
+          "queuedPackets": 0,
+          "acknowledgedWrites": 442,
+          "disposedWrites": 0
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 6952,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 275658,
+          "peakBytes": 276708,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 39751,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 1209200,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 5316490,
+          "maxBytes": 33554432
+        },
+        "spoolBytes": 0,
+        "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 344421,
+          "maxBytes": 16777216
+        }
+      },
+      "observerRequest": {
+        "ownerId": "0cfa17a2-abfe-4d99-a860-907a333f4351",
+        "reservedBytesAtSnapshot": 4352,
+        "stage": "transport"
+      },
+      "backendProcessMemory": {
+        "runtime": "bun",
+        "pid": 57614,
+        "observedAt": "2026-10-22T04:59:25.351Z",
+        "status": "available",
+        "rss": 989855744,
+        "heapUsed": 249425341,
+        "heapTotal": 237427712,
+        "external": 111635035,
+        "arrayBuffers": 45653858,
+        "logicalPayloadAccounting": false
+      },
+      "dialogueStorage": {
+        "status": "available",
+        "logicalBytes": 0,
+        "logicalRows": 0,
+        "maxLogicalBytes": 67108864,
+        "maxLogicalRows": 100000,
+        "physicalFileQuota": false
+      },
+      "storage": {
+        "status": "available",
+        "logicalBytes": 39151122,
+        "logicalRows": 14067,
+        "maxLogicalBytes": 268435456,
+        "maxLogicalRows": 1000000,
+        "physicalFileQuota": false
+      },
+      "foreground": {
+        "scope": "foreground-closed-quiet",
+        "action": "actual-about-blank-navigation",
+        "mountedResources": {
+          "streams": {
+            "aggregate": {
+              "usedBytes": 288202,
+              "peakBytes": 5886988,
+              "maxBytes": 33554432
+            },
+            "transport": {
+              "usedBytes": 12544,
+              "peakBytes": 34560,
+              "maxBytes": 16777216,
+              "owners": 2,
+              "maxOwners": 1024,
+              "activeResultOwners": 1,
+              "connections": 1,
+              "maxConnections": 1024,
+              "liveConnectionMetadataBytes": 4096,
+              "queuedPackets": 0,
+              "acknowledgedWrites": 441,
+              "disposedWrites": 0
+            },
+            "contextSource": {
+              "usedBytes": 0,
+              "peakBytes": 6952,
+              "maxBytes": 33554432
+            },
+            "dialogue": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608,
+              "liveScopes": 0,
+              "liveQuestions": 0
+            },
+            "channels": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608
+            },
+            "conversationLive": {
+              "usedBytes": 275658,
+              "peakBytes": 276708,
+              "maxBytes": 4194304
+            },
+            "journal": {
+              "usedBytes": 0,
+              "peakBytes": 39751,
+              "maxBytes": 4194304
+            },
+            "replay": {
+              "usedBytes": 0,
+              "peakBytes": 1209200,
+              "maxBytes": 16777216
+            },
+            "runRetention": {
+              "usedBytes": 0,
+              "peakBytes": 5316490,
+              "maxBytes": 33554432
+            },
+            "spoolBytes": 0,
+            "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+            "acpRawReader": {
+              "usedBytes": 0,
+              "peakBytes": 344421,
+              "maxBytes": 16777216
+            }
+          },
+          "observerRequest": {
+            "ownerId": "3f91ac57-5730-45bb-aeda-aaf9a1927036",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "backendProcessMemory": {
+            "runtime": "bun",
+            "pid": 57614,
+            "observedAt": "2026-10-22T04:59:25.333Z",
+            "status": "available",
+            "rss": 989790208,
+            "heapUsed": 249425341,
+            "heapTotal": 237424640,
+            "external": 111633203,
+            "arrayBuffers": 45652026,
+            "logicalPayloadAccounting": false
+          },
+          "dialogueStorage": {
+            "status": "available",
+            "logicalBytes": 0,
+            "logicalRows": 0,
+            "maxLogicalBytes": 67108864,
+            "maxLogicalRows": 100000,
+            "physicalFileQuota": false
+          },
+          "storage": {
+            "status": "available",
+            "logicalBytes": 39151122,
+            "logicalRows": 14067,
+            "maxLogicalBytes": 268435456,
+            "maxLogicalRows": 1000000,
+            "physicalFileQuota": false
+          }
+        }
+      }
+    },
+    "endpointBefore": {
+      "alive": true,
+      "check": 2
+    },
+    "exportsBefore": {
+      "representation": "public-redacted-export",
+      "rawEqualityScope": "This synthetic fixture contains no credential/secret fields; equality with private canonical parts is asserted only for this fixture, not for secret-bearing exports.",
+      "browserSessionRequest": true,
+      "json": {
+        "parts": 6004,
+        "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+        "logicalNativeCalls": 2000,
+        "nativeResults": 2000,
+        "reasoningUnicode": true,
+        "lilkaEffects": 0,
+        "profile": "required-4k",
+        "resultUtf8Bytes": 4096,
+        "totalResultUtf8Bytes": 8192000,
+        "bytes": 9903528,
+        "sha256": "d5fe8c93ea907e08ebe944b275732b119e5a02fc4434b7f1f7384c783d02cb88"
+      },
+      "markdown": {
+        "parts": 6004,
+        "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+        "logicalNativeCalls": 2000,
+        "nativeResults": 2000,
+        "reasoningUnicode": true,
+        "lilkaEffects": 0,
+        "profile": "required-4k",
+        "resultUtf8Bytes": 4096,
+        "totalResultUtf8Bytes": 8192000,
+        "bytes": 9931094,
+        "sha256": "1b302ec67be07f0ac31609eb00511d14e5ddd576da1ee6603657e95f2e15baa7"
+      }
+    },
+    "phases": [
+      {
+        "iteration": 1,
+        "endpointAfterBoot": {
+          "alive": true,
+          "check": 3
+        },
+        "endpointAfterQuiescence": {
+          "alive": true,
+          "check": 4
+        },
+        "termination": "kill-owned",
+        "canonicalIdentityPreserved": true,
+        "committedLedgerPreserved": true,
+        "canonicalRowsUnchanged": true,
+        "journal": {
+          "batches": 4002,
+          "parts": 6004,
+          "canonicalBytes": 10969372,
+          "modelCalls": 1,
+          "ledgerSha256": "43eae606ec6530a9d676456a8e776f2e2f80deb84f9c54525252a3b1df5db6fb",
+          "text": "PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL",
+          "counts": {
+            "parts": 6004,
+            "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000
+          },
+          "pageLimit": 1,
+          "maxBatchBytes": 65536
+        },
+        "details": {
+          "narrativeVisible": true,
+          "representation": "journal-redacted",
+          "reference": {
+            "type": "journal-transcript-reference",
+            "version": 1,
+            "executionId": "bf9fb247-9904-4475-8b9f-fb8425886a86",
+            "throughSequence": 10007,
+            "ownerKind": "conversation"
+          },
+          "pages": [
+            {
+              "partCount": 2,
+              "cursor": null,
+              "nextCursor": {
+                "afterSequence": 6,
+                "afterPartIndex": 1
+              },
+              "domBytes": 676,
+              "sha256": "8523677aa32ed4cc60e09045e96bf3baa2948858dc8fceeaef8abdaabaf09fd0"
+            },
+            {
+              "partCount": 1,
+              "cursor": {
+                "afterSequence": 6,
+                "afterPartIndex": 1
+              },
+              "nextCursor": {
+                "afterSequence": 7,
+                "afterPartIndex": 2
+              },
+              "domBytes": 482,
+              "sha256": "65114cca240d07d44eda4f444dd11e2ec69307f320731c7434f017207582f11e"
+            },
+            {
+              "partCount": 2,
+              "cursor": {
+                "afterSequence": 7,
+                "afterPartIndex": 2
+              },
+              "nextCursor": {
+                "afterSequence": 9,
+                "afterPartIndex": 4
+              },
+              "domBytes": 4972,
+              "sha256": "cacccab66a1cf5aa46691fad744d19f79b9ce67e2e4bc41a8afeb12b6ea704d9"
+            }
+          ],
+          "closedDomReleased": true
+        },
+        "exports": {
+          "representation": "public-redacted-export",
+          "rawEqualityScope": "This synthetic fixture contains no credential/secret fields; equality with private canonical parts is asserted only for this fixture, not for secret-bearing exports.",
+          "browserSessionRequest": true,
+          "json": {
+            "parts": 6004,
+            "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000,
+            "bytes": 9903528,
+            "sha256": "d5fe8c93ea907e08ebe944b275732b119e5a02fc4434b7f1f7384c783d02cb88"
+          },
+          "markdown": {
+            "parts": 6004,
+            "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000,
+            "bytes": 9931094,
+            "sha256": "1b302ec67be07f0ac31609eb00511d14e5ddd576da1ee6603657e95f2e15baa7"
+          }
+        },
+        "resources": {
+          "streams": {
+            "aggregate": {
+              "usedBytes": 4352,
+              "peakBytes": 1226096,
+              "maxBytes": 33554432
+            },
+            "transport": {
+              "usedBytes": 4352,
+              "peakBytes": 39371,
+              "maxBytes": 16777216,
+              "owners": 1,
+              "maxOwners": 1024,
+              "activeResultOwners": 0,
+              "connections": 0,
+              "maxConnections": 1024,
+              "liveConnectionMetadataBytes": 0,
+              "queuedPackets": 0,
+              "acknowledgedWrites": 79,
+              "disposedWrites": 0
+            },
+            "contextSource": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 33554432
+            },
+            "dialogue": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608,
+              "liveScopes": 0,
+              "liveQuestions": 0
+            },
+            "channels": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608
+            },
+            "conversationLive": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "journal": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "replay": {
+              "usedBytes": 0,
+              "peakBytes": 1209200,
+              "maxBytes": 16777216
+            },
+            "runRetention": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 33554432
+            },
+            "spoolBytes": 0,
+            "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+            "acpRawReader": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 16777216
+            }
+          },
+          "observerRequest": {
+            "ownerId": "812f0028-f1ab-4dc6-ae5e-b58f298008a7",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "backendProcessMemory": {
+            "runtime": "bun",
+            "pid": 58783,
+            "observedAt": "2026-10-22T05:00:43.092Z",
+            "status": "available",
+            "rss": 610631680,
+            "heapUsed": 162144929,
+            "heapTotal": 167189504,
+            "external": 44230657,
+            "arrayBuffers": 509293,
+            "logicalPayloadAccounting": false
+          },
+          "dialogueStorage": {
+            "status": "available",
+            "logicalBytes": 0,
+            "logicalRows": 0,
+            "maxLogicalBytes": 67108864,
+            "maxLogicalRows": 100000,
+            "physicalFileQuota": false
+          },
+          "storage": {
+            "status": "available",
+            "logicalBytes": 39151122,
+            "logicalRows": 14067,
+            "maxLogicalBytes": 268435456,
+            "maxLogicalRows": 1000000,
+            "physicalFileQuota": false
+          },
+          "foreground": {
+            "scope": "foreground-closed-quiet",
+            "action": "actual-about-blank-navigation",
+            "mountedResources": {
+              "streams": {
+                "aggregate": {
+                  "usedBytes": 12544,
+                  "peakBytes": 1226096,
+                  "maxBytes": 33554432
+                },
+                "transport": {
+                  "usedBytes": 12544,
+                  "peakBytes": 39371,
+                  "maxBytes": 16777216,
+                  "owners": 2,
+                  "maxOwners": 1024,
+                  "activeResultOwners": 1,
+                  "connections": 1,
+                  "maxConnections": 1024,
+                  "liveConnectionMetadataBytes": 4096,
+                  "queuedPackets": 0,
+                  "acknowledgedWrites": 78,
+                  "disposedWrites": 0
+                },
+                "contextSource": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 33554432
+                },
+                "dialogue": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 8388608,
+                  "liveScopes": 0,
+                  "liveQuestions": 0
+                },
+                "channels": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 8388608
+                },
+                "conversationLive": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 4194304
+                },
+                "journal": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 4194304
+                },
+                "replay": {
+                  "usedBytes": 0,
+                  "peakBytes": 1209200,
+                  "maxBytes": 16777216
+                },
+                "runRetention": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 33554432
+                },
+                "spoolBytes": 0,
+                "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+                "acpRawReader": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 16777216
+                }
+              },
+              "observerRequest": {
+                "ownerId": "c9d403b3-63a0-4787-b33d-d2815c2ec310",
+                "reservedBytesAtSnapshot": 4352,
+                "stage": "transport"
+              },
+              "backendProcessMemory": {
+                "runtime": "bun",
+                "pid": 58783,
+                "observedAt": "2026-10-22T05:00:43.076Z",
+                "status": "available",
+                "rss": 610549760,
+                "heapUsed": 162001514,
+                "heapTotal": 167135232,
+                "external": 44138051,
+                "arrayBuffers": 507494,
+                "logicalPayloadAccounting": false
+              },
+              "dialogueStorage": {
+                "status": "available",
+                "logicalBytes": 0,
+                "logicalRows": 0,
+                "maxLogicalBytes": 67108864,
+                "maxLogicalRows": 100000,
+                "physicalFileQuota": false
+              },
+              "storage": {
+                "status": "available",
+                "logicalBytes": 39151122,
+                "logicalRows": 14067,
+                "maxLogicalBytes": 268435456,
+                "maxLogicalRows": 1000000,
+                "physicalFileQuota": false
+              }
+            }
+          }
+        }
+      },
+      {
+        "iteration": 2,
+        "endpointAfterBoot": {
+          "alive": true,
+          "check": 5
+        },
+        "endpointAfterQuiescence": {
+          "alive": true,
+          "check": 6
+        },
+        "termination": "kill-owned",
+        "canonicalIdentityPreserved": true,
+        "committedLedgerPreserved": true,
+        "canonicalRowsUnchanged": true,
+        "journal": {
+          "batches": 4002,
+          "parts": 6004,
+          "canonicalBytes": 10969372,
+          "modelCalls": 1,
+          "ledgerSha256": "43eae606ec6530a9d676456a8e776f2e2f80deb84f9c54525252a3b1df5db6fb",
+          "text": "PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL",
+          "counts": {
+            "parts": 6004,
+            "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000
+          },
+          "pageLimit": 1,
+          "maxBatchBytes": 65536
+        },
+        "details": {
+          "narrativeVisible": true,
+          "representation": "journal-redacted",
+          "reference": {
+            "type": "journal-transcript-reference",
+            "version": 1,
+            "executionId": "bf9fb247-9904-4475-8b9f-fb8425886a86",
+            "throughSequence": 10007,
+            "ownerKind": "conversation"
+          },
+          "pages": [
+            {
+              "partCount": 2,
+              "cursor": null,
+              "nextCursor": {
+                "afterSequence": 6,
+                "afterPartIndex": 1
+              },
+              "domBytes": 676,
+              "sha256": "8523677aa32ed4cc60e09045e96bf3baa2948858dc8fceeaef8abdaabaf09fd0"
+            },
+            {
+              "partCount": 1,
+              "cursor": {
+                "afterSequence": 6,
+                "afterPartIndex": 1
+              },
+              "nextCursor": {
+                "afterSequence": 7,
+                "afterPartIndex": 2
+              },
+              "domBytes": 482,
+              "sha256": "65114cca240d07d44eda4f444dd11e2ec69307f320731c7434f017207582f11e"
+            },
+            {
+              "partCount": 2,
+              "cursor": {
+                "afterSequence": 7,
+                "afterPartIndex": 2
+              },
+              "nextCursor": {
+                "afterSequence": 9,
+                "afterPartIndex": 4
+              },
+              "domBytes": 4972,
+              "sha256": "cacccab66a1cf5aa46691fad744d19f79b9ce67e2e4bc41a8afeb12b6ea704d9"
+            }
+          ],
+          "closedDomReleased": true
+        },
+        "exports": {
+          "representation": "public-redacted-export",
+          "rawEqualityScope": "This synthetic fixture contains no credential/secret fields; equality with private canonical parts is asserted only for this fixture, not for secret-bearing exports.",
+          "browserSessionRequest": true,
+          "json": {
+            "parts": 6004,
+            "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000,
+            "bytes": 9903528,
+            "sha256": "d5fe8c93ea907e08ebe944b275732b119e5a02fc4434b7f1f7384c783d02cb88"
+          },
+          "markdown": {
+            "parts": 6004,
+            "partsSha256": "0c10a8424a330e58fd05b152c672a45cbb8ac7a435a2ba86d774dc1f8d310713",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000,
+            "bytes": 9931094,
+            "sha256": "1b302ec67be07f0ac31609eb00511d14e5ddd576da1ee6603657e95f2e15baa7"
+          }
+        },
+        "resources": {
+          "streams": {
+            "aggregate": {
+              "usedBytes": 4352,
+              "peakBytes": 1226096,
+              "maxBytes": 33554432
+            },
+            "transport": {
+              "usedBytes": 4352,
+              "peakBytes": 35019,
+              "maxBytes": 16777216,
+              "owners": 1,
+              "maxOwners": 1024,
+              "activeResultOwners": 0,
+              "connections": 0,
+              "maxConnections": 1024,
+              "liveConnectionMetadataBytes": 0,
+              "queuedPackets": 0,
+              "acknowledgedWrites": 77,
+              "disposedWrites": 0
+            },
+            "contextSource": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 33554432
+            },
+            "dialogue": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608,
+              "liveScopes": 0,
+              "liveQuestions": 0
+            },
+            "channels": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608
+            },
+            "conversationLive": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "journal": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "replay": {
+              "usedBytes": 0,
+              "peakBytes": 1209200,
+              "maxBytes": 16777216
+            },
+            "runRetention": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 33554432
+            },
+            "spoolBytes": 0,
+            "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+            "acpRawReader": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 16777216
+            }
+          },
+          "observerRequest": {
+            "ownerId": "6cb6ac7c-9eef-4b72-a071-24aac38db948",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "backendProcessMemory": {
+            "runtime": "bun",
+            "pid": 59738,
+            "observedAt": "2026-10-22T05:01:24.968Z",
+            "status": "available",
+            "rss": 738639872,
+            "heapUsed": 165366508,
+            "heapTotal": 169814016,
+            "external": 47591188,
+            "arrayBuffers": 2323626,
+            "logicalPayloadAccounting": false
+          },
+          "dialogueStorage": {
+            "status": "available",
+            "logicalBytes": 0,
+            "logicalRows": 0,
+            "maxLogicalBytes": 67108864,
+            "maxLogicalRows": 100000,
+            "physicalFileQuota": false
+          },
+          "storage": {
+            "status": "available",
+            "logicalBytes": 39151122,
+            "logicalRows": 14067,
+            "maxLogicalBytes": 268435456,
+            "maxLogicalRows": 1000000,
+            "physicalFileQuota": false
+          },
+          "foreground": {
+            "scope": "foreground-closed-quiet",
+            "action": "actual-about-blank-navigation",
+            "mountedResources": {
+              "streams": {
+                "aggregate": {
+                  "usedBytes": 12544,
+                  "peakBytes": 1226096,
+                  "maxBytes": 33554432
+                },
+                "transport": {
+                  "usedBytes": 12544,
+                  "peakBytes": 35019,
+                  "maxBytes": 16777216,
+                  "owners": 2,
+                  "maxOwners": 1024,
+                  "activeResultOwners": 1,
+                  "connections": 1,
+                  "maxConnections": 1024,
+                  "liveConnectionMetadataBytes": 4096,
+                  "queuedPackets": 0,
+                  "acknowledgedWrites": 76,
+                  "disposedWrites": 0
+                },
+                "contextSource": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 33554432
+                },
+                "dialogue": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 8388608,
+                  "liveScopes": 0,
+                  "liveQuestions": 0
+                },
+                "channels": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 8388608
+                },
+                "conversationLive": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 4194304
+                },
+                "journal": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 4194304
+                },
+                "replay": {
+                  "usedBytes": 0,
+                  "peakBytes": 1209200,
+                  "maxBytes": 16777216
+                },
+                "runRetention": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 33554432
+                },
+                "spoolBytes": 0,
+                "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+                "acpRawReader": {
+                  "usedBytes": 0,
+                  "peakBytes": 0,
+                  "maxBytes": 16777216
+                }
+              },
+              "observerRequest": {
+                "ownerId": "cde10cb5-bad9-4ca3-a903-b2cecd6d1de3",
+                "reservedBytesAtSnapshot": 4352,
+                "stage": "transport"
+              },
+              "backendProcessMemory": {
+                "runtime": "bun",
+                "pid": 59738,
+                "observedAt": "2026-10-22T05:01:24.949Z",
+                "status": "available",
+                "rss": 738574336,
+                "heapUsed": 165366508,
+                "heapTotal": 169805824,
+                "external": 47589388,
+                "arrayBuffers": 2321826,
+                "logicalPayloadAccounting": false
+              },
+              "dialogueStorage": {
+                "status": "available",
+                "logicalBytes": 0,
+                "logicalRows": 0,
+                "maxLogicalBytes": 67108864,
+                "maxLogicalRows": 100000,
+                "physicalFileQuota": false
+              },
+              "storage": {
+                "status": "available",
+                "logicalBytes": 39151122,
+                "logicalRows": 14067,
+                "maxLogicalBytes": 268435456,
+                "maxLogicalRows": 1000000,
+                "physicalFileQuota": false
+              }
+            }
+          }
+        }
+      }
+    ],
+    "acceptedBusinessRequests": 1,
+    "noAutomaticInference": true
+  },
+  "rawOrphanPressure": {
+    "status": "passed",
+    "lane": "explicit-stopped-database-raw-prefix-fixture",
+    "literalSigkill": false,
+    "expected": {
+      "parts": 6003,
+      "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+      "results": 2000,
+      "resultUtf8Bytes": 4096,
+      "ledgerSha256": "8e95cde4ad6d804e196c8eb2a8efd18e9bb64eb20c0c42c38c35878e2f3c2f82",
+      "conversationId": "adcc75eb-55a7-499a-a0f4-623c51870721",
+      "projectId": "d530f299-03e7-4de6-8b64-bb575a1deade",
+      "agentId": "8edf9df8-cc5a-42ed-85cd-0a85dfa7e19f",
+      "principalId": "fb11f93f-6091-4e22-964a-20eee456db1b",
+      "generationRunId": "b7ea7c47-8909-46d2-90ff-f1e02aa355cd",
+      "messageId": "0ab73aa0-c8cd-5744-84e8-e6bd993dad33",
+      "userId": "cf516c40-7190-4d7f-ada1-1d1073b1a399",
+      "executionId": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+      "callId": "67138d4e-8ecd-42be-83c6-99da1a6c1f95",
+      "batches": 376,
+      "source": {
+        "type": "journal-transcript-reference",
+        "version": 1,
+        "executionId": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+        "throughSequence": 376,
+        "ownerKind": "conversation"
+      },
+      "assistantBeforeBoot": 0,
+      "fixtureId": "raw-orphan-2000x4096-v1"
+    },
+    "boots": [
+      {
+        "boot": 1,
+        "state": {
+          "users": [
+            {
+              "id": "cf516c40-7190-4d7f-ada1-1d1073b1a399",
+              "conversationId": "adcc75eb-55a7-499a-a0f4-623c51870721",
+              "generationRunId": "b7ea7c47-8909-46d2-90ff-f1e02aa355cd",
+              "actorUserId": "fb11f93f-6091-4e22-964a-20eee456db1b"
+            }
+          ],
+          "run": [
+            {
+              "id": "b7ea7c47-8909-46d2-90ff-f1e02aa355cd",
+              "status": "error",
+              "errorCode": "runtime_restart",
+              "canResend": 1
+            }
+          ],
+          "assistant": [
+            {
+              "id": "0ab73aa0-c8cd-5744-84e8-e6bd993dad33",
+              "conversationId": "adcc75eb-55a7-499a-a0f4-623c51870721",
+              "generationRunId": "b7ea7c47-8909-46d2-90ff-f1e02aa355cd",
+              "executionId": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+              "modelCallId": "67138d4e-8ecd-42be-83c6-99da1a6c1f95",
+              "actorUserId": "fb11f93f-6091-4e22-964a-20eee456db1b",
+              "lifecycleStatus": "failed",
+              "content": "\"PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL\"",
+              "streamParts": "[{\"type\":\"journal-transcript-reference\",\"version\":1,\"executionId\":\"9a7d821d-46e2-4f67-8195-49973d7a9376\",\"throughSequence\":376,\"ownerKind\":\"conversation\"}]"
+            }
+          ],
+          "trace": [
+            {
+              "id": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+              "status": "failed",
+              "generationRunId": "b7ea7c47-8909-46d2-90ff-f1e02aa355cd",
+              "projectId": "d530f299-03e7-4de6-8b64-bb575a1deade",
+              "principalId": "fb11f93f-6091-4e22-964a-20eee456db1b"
+            }
+          ],
+          "call": [
+            {
+              "id": "67138d4e-8ecd-42be-83c6-99da1a6c1f95",
+              "executionId": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+              "status": "abandoned"
+            }
+          ]
+        },
+        "journal": {
+          "batches": 376,
+          "parts": 6003,
+          "canonicalBytes": 9263426,
+          "modelCalls": 1,
+          "ledgerSha256": "8e95cde4ad6d804e196c8eb2a8efd18e9bb64eb20c0c42c38c35878e2f3c2f82",
+          "text": "PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL",
+          "counts": {
+            "parts": 6003,
+            "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000
+          },
+          "pageLimit": 1,
+          "maxBatchBytes": 65536
+        },
+        "details": {
+          "narrativeVisible": true,
+          "representation": "journal-redacted",
+          "reference": {
+            "type": "journal-transcript-reference",
+            "version": 1,
+            "executionId": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+            "throughSequence": 376,
+            "ownerKind": "conversation"
+          },
+          "pages": [
+            {
+              "partCount": 13,
+              "cursor": null,
+              "nextCursor": {
+                "afterSequence": 1,
+                "afterPartIndex": 12
+              },
+              "domBytes": 15012,
+              "sha256": "9d61ca42f159e20093037015f1347225e560bd3e3936db40510ca2a746c0e041"
+            },
+            {
+              "partCount": 3,
+              "cursor": {
+                "afterSequence": 1,
+                "afterPartIndex": 12
+              },
+              "nextCursor": {
+                "afterSequence": 1,
+                "afterPartIndex": 15
+              },
+              "domBytes": 4759,
+              "sha256": "7e7b680d305a41a394d00aec809cb10bf954923a5ad5574a93a17ee96b584ce8"
+            },
+            {
+              "partCount": 9,
+              "cursor": {
+                "afterSequence": 1,
+                "afterPartIndex": 15
+              },
+              "nextCursor": {
+                "afterSequence": 2,
+                "afterPartIndex": 24
+              },
+              "domBytes": 14273,
+              "sha256": "36383c029ed5de50063c54d582d9b3676cd0fb849ebc15424ac8b644867bb6b5"
+            }
+          ],
+          "closedDomReleased": true
+        },
+        "exports": {
+          "representation": "public-redacted-export",
+          "rawEqualityScope": "This synthetic fixture contains no credential/secret fields; equality with private canonical parts is asserted only for this fixture, not for secret-bearing exports.",
+          "browserSessionRequest": true,
+          "json": {
+            "parts": 6003,
+            "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000,
+            "bytes": 8852203,
+            "sha256": "d2a5982b3a4f4b9610c02e5d4a9bda13789e52e9894287f71c5fb74a02500c6e"
+          },
+          "markdown": {
+            "parts": 6003,
+            "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000,
+            "bytes": 8880103,
+            "sha256": "a53ecd21904571469218775a6245a19641105fabdb378c65cdbd7c9d10fd8799"
+          }
+        }
+      },
+      {
+        "boot": 2,
+        "state": {
+          "users": [
+            {
+              "id": "cf516c40-7190-4d7f-ada1-1d1073b1a399",
+              "conversationId": "adcc75eb-55a7-499a-a0f4-623c51870721",
+              "generationRunId": "b7ea7c47-8909-46d2-90ff-f1e02aa355cd",
+              "actorUserId": "fb11f93f-6091-4e22-964a-20eee456db1b"
+            }
+          ],
+          "run": [
+            {
+              "id": "b7ea7c47-8909-46d2-90ff-f1e02aa355cd",
+              "status": "error",
+              "errorCode": "runtime_restart",
+              "canResend": 1
+            }
+          ],
+          "assistant": [
+            {
+              "id": "0ab73aa0-c8cd-5744-84e8-e6bd993dad33",
+              "conversationId": "adcc75eb-55a7-499a-a0f4-623c51870721",
+              "generationRunId": "b7ea7c47-8909-46d2-90ff-f1e02aa355cd",
+              "executionId": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+              "modelCallId": "67138d4e-8ecd-42be-83c6-99da1a6c1f95",
+              "actorUserId": "fb11f93f-6091-4e22-964a-20eee456db1b",
+              "lifecycleStatus": "failed",
+              "content": "\"PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL\"",
+              "streamParts": "[{\"type\":\"journal-transcript-reference\",\"version\":1,\"executionId\":\"9a7d821d-46e2-4f67-8195-49973d7a9376\",\"throughSequence\":376,\"ownerKind\":\"conversation\"}]"
+            }
+          ],
+          "trace": [
+            {
+              "id": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+              "status": "failed",
+              "generationRunId": "b7ea7c47-8909-46d2-90ff-f1e02aa355cd",
+              "projectId": "d530f299-03e7-4de6-8b64-bb575a1deade",
+              "principalId": "fb11f93f-6091-4e22-964a-20eee456db1b"
+            }
+          ],
+          "call": [
+            {
+              "id": "67138d4e-8ecd-42be-83c6-99da1a6c1f95",
+              "executionId": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+              "status": "abandoned"
+            }
+          ]
+        },
+        "journal": {
+          "batches": 376,
+          "parts": 6003,
+          "canonicalBytes": 9263426,
+          "modelCalls": 1,
+          "ledgerSha256": "8e95cde4ad6d804e196c8eb2a8efd18e9bb64eb20c0c42c38c35878e2f3c2f82",
+          "text": "PRESSURE_ACP_PREFIXPRESSURE_ACP_FINAL",
+          "counts": {
+            "parts": 6003,
+            "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000
+          },
+          "pageLimit": 1,
+          "maxBatchBytes": 65536
+        },
+        "details": {
+          "narrativeVisible": true,
+          "representation": "journal-redacted",
+          "reference": {
+            "type": "journal-transcript-reference",
+            "version": 1,
+            "executionId": "9a7d821d-46e2-4f67-8195-49973d7a9376",
+            "throughSequence": 376,
+            "ownerKind": "conversation"
+          },
+          "pages": [
+            {
+              "partCount": 13,
+              "cursor": null,
+              "nextCursor": {
+                "afterSequence": 1,
+                "afterPartIndex": 12
+              },
+              "domBytes": 15012,
+              "sha256": "9d61ca42f159e20093037015f1347225e560bd3e3936db40510ca2a746c0e041"
+            },
+            {
+              "partCount": 3,
+              "cursor": {
+                "afterSequence": 1,
+                "afterPartIndex": 12
+              },
+              "nextCursor": {
+                "afterSequence": 1,
+                "afterPartIndex": 15
+              },
+              "domBytes": 4759,
+              "sha256": "7e7b680d305a41a394d00aec809cb10bf954923a5ad5574a93a17ee96b584ce8"
+            },
+            {
+              "partCount": 9,
+              "cursor": {
+                "afterSequence": 1,
+                "afterPartIndex": 15
+              },
+              "nextCursor": {
+                "afterSequence": 2,
+                "afterPartIndex": 24
+              },
+              "domBytes": 14273,
+              "sha256": "36383c029ed5de50063c54d582d9b3676cd0fb849ebc15424ac8b644867bb6b5"
+            }
+          ],
+          "closedDomReleased": true
+        },
+        "exports": {
+          "representation": "public-redacted-export",
+          "rawEqualityScope": "This synthetic fixture contains no credential/secret fields; equality with private canonical parts is asserted only for this fixture, not for secret-bearing exports.",
+          "browserSessionRequest": true,
+          "json": {
+            "parts": 6003,
+            "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000,
+            "bytes": 8852203,
+            "sha256": "d2a5982b3a4f4b9610c02e5d4a9bda13789e52e9894287f71c5fb74a02500c6e"
+          },
+          "markdown": {
+            "parts": 6003,
+            "partsSha256": "b477703be0b5f344b96fb232697ce96231bccd9116cb1618c15ffe86a0589ab5",
+            "logicalNativeCalls": 2000,
+            "nativeResults": 2000,
+            "reasoningUnicode": true,
+            "lilkaEffects": 0,
+            "profile": "required-4k",
+            "resultUtf8Bytes": 4096,
+            "totalResultUtf8Bytes": 8192000,
+            "bytes": 8880103,
+            "sha256": "a53ecd21904571469218775a6245a19641105fabdb378c65cdbd7c9d10fd8799"
+          }
+        }
+      }
+    ],
+    "providerDispatches": 0
+  },
+  "samples": [
+    {
+      "streams": {
+        "aggregate": {
+          "usedBytes": 236226,
+          "peakBytes": 273730,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 16640,
+          "peakBytes": 34560,
+          "maxBytes": 16777216,
+          "owners": 3,
+          "maxOwners": 1024,
+          "activeResultOwners": 2,
+          "connections": 1,
+          "maxConnections": 1024,
+          "liveConnectionMetadataBytes": 4096,
+          "queuedPackets": 0,
+          "acknowledgedWrites": 142,
+          "disposedWrites": 0
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 6952,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 20122,
+          "peakBytes": 20122,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35316,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 199464,
+          "peakBytes": 199464,
+          "maxBytes": 33554432
+        },
+        "spoolBytes": 0,
+        "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2547,
+          "maxBytes": 16777216
+        }
+      },
+      "observerRequest": {
+        "ownerId": "aecd15d3-2539-44c2-b7d7-695c9be490b8",
+        "reservedBytesAtSnapshot": 4352,
+        "stage": "transport"
+      },
+      "backendProcessMemory": {
+        "runtime": "bun",
+        "pid": 57614,
+        "observedAt": "2026-10-22T04:59:00.949Z",
+        "status": "available",
+        "rss": 746782720,
+        "heapUsed": 175009581,
+        "heapTotal": 169298944,
+        "external": 53211867,
+        "arrayBuffers": 1361635,
+        "logicalPayloadAccounting": false
+      },
+      "dialogueStorage": {
+        "status": "available",
+        "logicalBytes": 0,
+        "logicalRows": 0,
+        "maxLogicalBytes": 67108864,
+        "maxLogicalRows": 100000,
+        "physicalFileQuota": false
+      },
+      "storage": {
+        "status": "available",
+        "logicalBytes": 95119,
+        "logicalRows": 64,
+        "maxLogicalBytes": 268435456,
+        "maxLogicalRows": 1000000,
+        "physicalFileQuota": false
+      }
+    },
+    {
+      "streams": {
+        "aggregate": {
+          "usedBytes": 4352,
+          "peakBytes": 1261744,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 4352,
+          "peakBytes": 34430,
+          "maxBytes": 16777216,
+          "owners": 1,
+          "maxOwners": 1024,
+          "activeResultOwners": 0,
+          "connections": 0,
+          "maxConnections": 1024,
+          "liveConnectionMetadataBytes": 0,
+          "queuedPackets": 0,
+          "acknowledgedWrites": 41,
+          "disposedWrites": 0
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 1244848,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 33554432
+        },
+        "spoolBytes": 0,
+        "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 16777216
+        }
+      },
+      "observerRequest": {
+        "ownerId": "2664cb7a-7d13-433c-8dad-ed97b550eb6f",
+        "reservedBytesAtSnapshot": 4352,
+        "stage": "transport"
+      },
+      "backendProcessMemory": {
+        "runtime": "bun",
+        "pid": 60614,
+        "observedAt": "2026-10-22T05:01:42.493Z",
+        "status": "available",
+        "rss": 634994688,
+        "heapUsed": 194889550,
+        "heapTotal": 165400576,
+        "external": 77024976,
+        "arrayBuffers": 23067963,
+        "logicalPayloadAccounting": false
+      },
+      "dialogueStorage": {
+        "status": "available",
+        "logicalBytes": 0,
+        "logicalRows": 0,
+        "maxLogicalBytes": 67108864,
+        "maxLogicalRows": 100000,
+        "physicalFileQuota": false
+      },
+      "storage": {
+        "status": "available",
+        "logicalBytes": 57947381,
+        "logicalRows": 14823,
+        "maxLogicalBytes": 268435456,
+        "maxLogicalRows": 1000000,
+        "physicalFileQuota": false
+      },
+      "foreground": {
+        "scope": "foreground-closed-quiet",
+        "action": "actual-about-blank-navigation",
+        "mountedResources": {
+          "streams": {
+            "aggregate": {
+              "usedBytes": 12544,
+              "peakBytes": 1261744,
+              "maxBytes": 33554432
+            },
+            "transport": {
+              "usedBytes": 12544,
+              "peakBytes": 34430,
+              "maxBytes": 16777216,
+              "owners": 2,
+              "maxOwners": 1024,
+              "activeResultOwners": 1,
+              "connections": 1,
+              "maxConnections": 1024,
+              "liveConnectionMetadataBytes": 4096,
+              "queuedPackets": 0,
+              "acknowledgedWrites": 40,
+              "disposedWrites": 0
+            },
+            "contextSource": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 33554432
+            },
+            "dialogue": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608,
+              "liveScopes": 0,
+              "liveQuestions": 0
+            },
+            "channels": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 8388608
+            },
+            "conversationLive": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "journal": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 4194304
+            },
+            "replay": {
+              "usedBytes": 0,
+              "peakBytes": 1244848,
+              "maxBytes": 16777216
+            },
+            "runRetention": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 33554432
+            },
+            "spoolBytes": 0,
+            "accounting": "conservative serialized payload plus string/object/closure allowance, not measured physical heap",
+            "acpRawReader": {
+              "usedBytes": 0,
+              "peakBytes": 0,
+              "maxBytes": 16777216
+            }
+          },
+          "observerRequest": {
+            "ownerId": "d86d8832-23f0-4cb0-8439-9c41bfbbdb4e",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "backendProcessMemory": {
+            "runtime": "bun",
+            "pid": 60614,
+            "observedAt": "2026-10-22T05:01:42.480Z",
+            "status": "available",
+            "rss": 634912768,
+            "heapUsed": 194889550,
+            "heapTotal": 165325824,
+            "external": 77023175,
+            "arrayBuffers": 23066162,
+            "logicalPayloadAccounting": false
+          },
+          "dialogueStorage": {
+            "status": "available",
+            "logicalBytes": 0,
+            "logicalRows": 0,
+            "maxLogicalBytes": 67108864,
+            "maxLogicalRows": 100000,
+            "physicalFileQuota": false
+          },
+          "storage": {
+            "status": "available",
+            "logicalBytes": 57947381,
+            "logicalRows": 14823,
+            "maxLogicalBytes": 268435456,
+            "maxLogicalRows": 1000000,
+            "physicalFileQuota": false
+          }
+        }
+      }
+    }
+  ],
+  "heldProcessSample": {
+    "status": "available",
+    "processes": [
+      {
+        "pid": 57608,
+        "status": "available",
+        "startTime": "000000001792645134279960",
+        "cpuUserNs": 472009791,
+        "cpuSystemNs": 218999041,
+        "rssBytes": 197165056,
+        "physicalFootprintBytes": 60180304,
+        "cpuSeconds": 0.691008832
+      },
+      {
+        "pid": 57612,
+        "status": "available",
+        "startTime": "000000001792645134437762",
+        "cpuUserNs": 525572083,
+        "cpuSystemNs": 353638291,
+        "rssBytes": 135413760,
+        "physicalFootprintBytes": 875857024,
+        "cpuSeconds": 0.879210374
+      },
+      {
+        "pid": 57613,
+        "status": "available",
+        "startTime": "000000001792645134440039",
+        "cpuUserNs": 71523625,
+        "cpuSystemNs": 77092916,
+        "rssBytes": 53067776,
+        "physicalFootprintBytes": 8012688,
+        "cpuSeconds": 0.148616541
+      },
+      {
+        "pid": 57614,
+        "status": "available",
+        "startTime": "000000001792645134473245",
+        "cpuUserNs": 3409087541,
+        "cpuSystemNs": 612738250,
+        "rssBytes": 747012096,
+        "physicalFootprintBytes": 256689520,
+        "cpuSeconds": 4.021825791
+      },
+      {
+        "pid": 57649,
+        "status": "available",
+        "startTime": "000000001792645136601681",
+        "cpuUserNs": 1055454166,
+        "cpuSystemNs": 112896708,
+        "rssBytes": 316211200,
+        "physicalFootprintBytes": 199968376,
+        "cpuSeconds": 1.168350874
+      },
+      {
+        "pid": 57756,
+        "status": "available",
+        "startTime": "000000001792645140752622",
+        "cpuUserNs": 51468250,
+        "cpuSystemNs": 27134625,
+        "rssBytes": 84230144,
+        "physicalFootprintBytes": 55607944,
+        "cpuSeconds": 0.078602875
+      },
+      {
+        "pid": 57761,
+        "status": "available",
+        "startTime": "000000001792645140950679",
+        "cpuUserNs": 19243916,
+        "cpuSystemNs": 13995166,
+        "rssBytes": 24133632,
+        "physicalFootprintBytes": 12272216,
+        "cpuSeconds": 0.033239082
+      }
+    ],
+    "sharedRssCaveat": true,
+    "physicalFootprint": {
+      "status": "available",
+      "unit": "bytes",
+      "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+      "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+    },
+    "processErrors": []
+  },
+  "lockEvents": [
+    {
+      "nonce": "15a31fd2321ff97dc25799f2015206ac45a242172940a77f",
+      "stage": "ready",
+      "pid": 57761
+    },
+    {
+      "nonce": "15a31fd2321ff97dc25799f2015206ac45a242172940a77f",
+      "stage": "held",
+      "pid": 57761
+    },
+    {
+      "nonce": "15a31fd2321ff97dc25799f2015206ac45a242172940a77f",
+      "stage": "closed",
+      "pid": 57761
+    }
+  ],
+  "scope": "Provider-native protocol/journal only; no 2000 Lilka effects."
+}

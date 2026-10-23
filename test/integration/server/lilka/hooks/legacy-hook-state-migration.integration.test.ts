@@ -73,7 +73,7 @@ describe('lilkagent Hook defaults (v0)', () => {
         kind: 'agent',
         agent: { type: 'agent', id: CONTEXT_COMPRESSOR_AGENT_ID },
       });
-      expect(hook.actions[0]?.config).not.toHaveProperty('engineSource');
+      expect(hook.actions[0]?.config).toMatchObject({ engineSource: 'conversation' });
     }
   });
   async function installLegacyReview(kind: string) {

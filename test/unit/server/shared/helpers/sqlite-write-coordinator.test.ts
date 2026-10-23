@@ -5,6 +5,7 @@ import {
   runSerializedRepositoryWrite,
   runSerializedTransaction,
   serializeDataSourceWrite,
+  sqliteWriteQueueSnapshot,
 } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 const databases: DataSource[] = [];
@@ -219,4 +220,44 @@ it('rolls back a nested runSerializedManagerTransaction with the outer serialize
     }),
   ).rejects.toThrow('rollback outer');
   expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 0 }]);
+});
+
+it('A04 bounds and instruments the shared SQLite queue, awaits capacity and cancels waiting journal admission', async () => {
+  const db = await database();
+  let release!: () => void;
+  const barrier = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const blocked = serializeDataSourceWrite(db, async () => {
+    await barrier;
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  const queued = Array.from({ length: 1024 }, () => serializeDataSourceWrite(db, async () => undefined));
+  expect(sqliteWriteQueueSnapshot(db)).toMatchObject({ active: 1, queued: 1024, maxQueued: 1024 });
+  await expect(serializeDataSourceWrite(db, async () => undefined)).rejects.toThrow('queue full');
+  let admitted = false;
+  const journal = serializeDataSourceWrite(
+    db,
+    async () => {
+      admitted = true;
+    },
+    { waitForCapacity: true },
+  );
+  const abort = new AbortController();
+  const cancelled = serializeDataSourceWrite(
+    db,
+    async () => {
+      throw new Error('must never execute');
+    },
+    { waitForCapacity: true, signal: abort.signal },
+  );
+  abort.abort(new Error('fixture admission cancelled'));
+  await expect(cancelled).rejects.toThrow('fixture admission cancelled');
+  expect(admitted).toBe(false);
+  expect(sqliteWriteQueueSnapshot(db).waitingForCapacity).toBe(1);
+  release();
+  await Promise.all([blocked, journal, ...queued]);
+  expect(admitted).toBe(true);
+  expect(sqliteWriteQueueSnapshot(db)).toMatchObject({ active: 0, queued: 0, waitingForCapacity: 0 });
 });

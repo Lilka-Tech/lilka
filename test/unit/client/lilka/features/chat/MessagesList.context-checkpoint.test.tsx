@@ -1,3 +1,4 @@
+import '../../dom-test-environment';
 import { describe, expect, it, mock } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 

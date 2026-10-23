@@ -70,3 +70,17 @@ describe('AiStreamMapper buildStreamResult', () => {
     ).toBe(true);
   });
 });
+
+it('stops a scoped team only after a correlated accepted submit result', async () => {
+  const { AiStreamMapper } = await import('@/server/lilka/messages/outbound/mappers/ai-stream.mapper');
+  await new AiStreamMapper().buildStreamResult({ settings: {}, model: { modelId: 'team-model' } as never, messages: [], tools: { submit_result: {} as never }, stopAfterAcceptedSubmit: true });
+  const call = streamTextMock.mock.calls.at(-1)?.[0] as { stopWhen: Array<unknown> };
+  const stop = call.stopWhen.at(-1) as (input: unknown) => boolean;
+  const toolCalls = [{ toolName: 'submit_result', toolCallId: 'submit' }];
+  const check = (output: unknown, name = 'submit_result', id = 'submit') => stop({ steps: [{ toolCalls, toolResults: [{ toolName: name, toolCallId: id, output }] }] });
+  expect(stop({ steps: [{ toolCalls }] })).toBe(false);
+  expect(check({ accepted: false })).toBe(false);
+  expect(check({ accepted: true }, 'other_tool')).toBe(false);
+  expect(check({ accepted: true }, 'submit_result', 'unrelated')).toBe(false);
+  expect(check({ accepted: true })).toBe(true);
+});

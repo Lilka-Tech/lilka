@@ -16,7 +16,7 @@ export class NativeMemorySyncWorker implements OnApplicationBootstrap, OnModuleD
 
   constructor(
     private readonly store: NativeMemoryStoreService,
-    private readonly projection: NativeMemoryProjectionService,
+    _projection: NativeMemoryProjectionService,
     private readonly migration: NativeMemoryMigrationService,
   ) {}
 
@@ -63,9 +63,8 @@ export class NativeMemorySyncWorker implements OnApplicationBootstrap, OnModuleD
       // A bad scope must not stop unrelated scopes. Projection errors remain
       // visible through its persisted status; retry on the next tick.
       try {
-        const result = await this.migration.migrate(input);
-        if (result.conflicts) continue;
-        await this.projection.reconcile(input);
+        // Migration owns the projection reconciliation for both activated and new scopes.
+        await this.migration.migrate(input);
       } catch {
         /* No private document content is logged. */
       }

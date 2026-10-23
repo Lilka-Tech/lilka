@@ -1,0 +1,2 @@
+PASSED test/harness/desktop/scenarios/backend/diagnostic-storage-budget.test.ts (11 pass, 0 fail) 960ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/backend/diagnostic-storage-budget.test.ts","passed":11,"failed":0,"artifacts":"/private/tmp/lilka-quality-1lz5wr/artifacts"}]}

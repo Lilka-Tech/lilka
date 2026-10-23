@@ -1,0 +1,31 @@
+{
+  "scenario": "N01-watcher-ui",
+  "status": "passed",
+  "kernelCpuMeasured": false,
+  "appNativeStreamCounters": "not exposed in this UI lane; separate real native fixtures",
+  "profiles": [
+    {
+      "fixture": "owned-ignored-tree",
+      "root": "/private/tmp/lilka-quality-R1cIiV/workspaces/quality-smoke/node_modules",
+      "fileCount": 10000,
+      "directoryCount": 100,
+      "contentSha256": "1095de2795eff627f3971a51a1d9d486ac6c178c7dfe4d4e7ff7945498f1cca0",
+      "writesDuringAppRun": "private filesystem stimulus only; no database writes",
+      "uiCreateRenameDelete": true,
+      "afterIgnoredChurnStillResponsive": true,
+      "totalButtons": 35
+    },
+    {
+      "fixture": "owned-ignored-tree",
+      "root": "/private/tmp/lilka-quality-R1cIiV/workspaces/watcher-ui-100k/node_modules",
+      "fileCount": 100000,
+      "directoryCount": 1000,
+      "contentSha256": "72be6808dc704d193cd797fb2033d64a7f8dc5bb19a81723367699e742d64cab",
+      "writesDuringAppRun": "private filesystem stimulus only; no database writes",
+      "uiCreateRenameDelete": true,
+      "afterIgnoredChurnStillResponsive": true,
+      "totalButtons": 25
+    }
+  ],
+  "acceptanceScope": "private-10k-and-100k-ignored-files-real-explorer-create-rename-delete"
+}

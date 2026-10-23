@@ -1,3 +1,6 @@
+import {InjectDataSource} from '@nestjs/typeorm';
+import {DataSource} from 'typeorm';
+import {withSkillStartupPhase} from '@/server/shared/helpers/skill-startup-observability';
 import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { SystemAgenciesSeed } from '../agencies/outbound/seed/system-agencies.seed';
@@ -30,9 +33,11 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
     private readonly runtimeRegistration: TriggerRuntimeRegistrationAdapter,
     @Optional() private readonly historyTriggers?: HistoryTriggerService,
     @Optional() private readonly bootstrapState?: LocalBootstrapState,
+    @Optional() @InjectDataSource() private readonly dataSource?:DataSource,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    await withSkillStartupPhase(this.dataSource,'bootstrap-pre-listen',async()=>{
     await this.moduleRef.get(ProjectSystemOneSettingsSeed, { strict: false }).runBootstrap();
     await this.moduleRef.get(HookDefinitionDecisionPreludeSeed, { strict: false }).runBootstrap();
     await this.moduleRef.get(DeterministicHooksMigrationSeed, { strict: false }).runBootstrap();
@@ -40,10 +45,11 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
     // Default projects may create their assistant before deferred migration runs.
     await this.moduleRef.get(CoreSkillsSeed, { strict: false }).runBootstrap();
     await this.orphanSeed.runBootstrap();
+    });
   }
 
   runDeferredBootstrap(): Promise<void> {
-    this.deferredBootstrap ??= (async () => {
+    this.deferredBootstrap ??= withSkillStartupPhase(this.dataSource,'bootstrap-deferred',async () => {
       try {
         await this.postListenBootstrap.runAll();
         await this.historyTriggers?.sync();
@@ -53,6 +59,8 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
         await this.moduleRef.get(MemoryManagerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(ImprovementManagerAgentSeed, { strict: false }).runBootstrap();
         await this.moduleRef.get(SystemAgenciesSeed, { strict: false }).runBootstrap();
+        // Deferred seeds can introduce native resources on an existing install.
+        await this.orphanSeed.runBootstrap();
         await this.moduleRef.get(SkillsRegistry, { strict: false }).runBootstrap();
         await this.moduleRef.get(ToolBootstrapService, { strict: false }).runBootstrap();
         this.bootstrapState?.markComplete();
@@ -65,7 +73,7 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
         );
         throw error;
       }
-    })();
+    });
     return this.deferredBootstrap;
   }
 

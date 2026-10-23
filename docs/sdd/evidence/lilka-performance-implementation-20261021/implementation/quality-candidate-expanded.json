@@ -1,0 +1,658 @@
+{
+  "schemaVersion": 1,
+  "runId": "187fc203-b915-4deb-98d1-ec18fe61bc30",
+  "status": "quality-passed-performance-inconclusive",
+  "clockDomain": "orchestrator-performance-now",
+  "startedAtUtc": "2026-10-21T12:28:43.632Z",
+  "phases": [
+    {
+      "phase": "preflight-complete",
+      "elapsedMs": 644.656416,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "app-spawned",
+      "elapsedMs": 729.679416,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "ui-backend-endpoint-ready",
+      "elapsedMs": 5102.749541,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-ui-submit",
+      "elapsedMs": 5885.940083,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-durable-observed",
+      "elapsedMs": 7100.623083,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-ui-submit",
+      "elapsedMs": 7108.405583,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-durable-observed",
+      "elapsedMs": 7399.116291,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-ui-submit",
+      "elapsedMs": 7440.013875,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-durable-observed",
+      "elapsedMs": 8066.76675,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-ui-submit",
+      "elapsedMs": 8072.518083,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-durable-observed",
+      "elapsedMs": 8405.276791,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "static-background-and-no-preview-ui-validated",
+      "elapsedMs": 9115.758458,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-worker-barrier-observed",
+      "elapsedMs": 9942.219791,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "team-durable-complete",
+      "elapsedMs": 9970.250666,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "quality-complete",
+      "elapsedMs": 9970.26625,
+      "clockDomain": "orchestrator-performance-now"
+    }
+  ],
+  "samples": [
+    {
+      "elapsedMs": 729.63525,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 0.01,
+          "rssBytes": 32768
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 1770.157833,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 0.01,
+          "rssBytes": 32768
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 2768.8741250000003,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 0.24,
+          "rssBytes": 138461184
+        },
+        {
+          "pid": 33786,
+          "cpuSeconds": 0.08,
+          "rssBytes": 59310080
+        },
+        {
+          "pid": 33787,
+          "cpuSeconds": 0.04,
+          "rssBytes": 45170688
+        },
+        {
+          "pid": 33789,
+          "cpuSeconds": 0.2,
+          "rssBytes": 348274688
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 3784.902708,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 0.25,
+          "rssBytes": 139231232
+        },
+        {
+          "pid": 33786,
+          "cpuSeconds": 0.08,
+          "rssBytes": 59310080
+        },
+        {
+          "pid": 33787,
+          "cpuSeconds": 0.04,
+          "rssBytes": 45416448
+        },
+        {
+          "pid": 33789,
+          "cpuSeconds": 1.73,
+          "rssBytes": 561922048
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 4862.594666,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 0.57,
+          "rssBytes": 196083712
+        },
+        {
+          "pid": 33786,
+          "cpuSeconds": 0.13,
+          "rssBytes": 92700672
+        },
+        {
+          "pid": 33787,
+          "cpuSeconds": 0.06,
+          "rssBytes": 51953664
+        },
+        {
+          "pid": 33789,
+          "cpuSeconds": 2.82,
+          "rssBytes": 818413568
+        },
+        {
+          "pid": 33823,
+          "cpuSeconds": 0.37,
+          "rssBytes": 213614592
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 5824.872583,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 0.69,
+          "rssBytes": 202424320
+        },
+        {
+          "pid": 33786,
+          "cpuSeconds": 0.21,
+          "rssBytes": 107806720
+        },
+        {
+          "pid": 33787,
+          "cpuSeconds": 0.1,
+          "rssBytes": 53116928
+        },
+        {
+          "pid": 33789,
+          "cpuSeconds": 3.08,
+          "rssBytes": 825655296
+        },
+        {
+          "pid": 33823,
+          "cpuSeconds": 0.97,
+          "rssBytes": 334381056
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 6838.5169160000005,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 0.72,
+          "rssBytes": 203522048
+        },
+        {
+          "pid": 33786,
+          "cpuSeconds": 0.32,
+          "rssBytes": 117620736
+        },
+        {
+          "pid": 33787,
+          "cpuSeconds": 0.1,
+          "rssBytes": 53116928
+        },
+        {
+          "pid": 33789,
+          "cpuSeconds": 3.1,
+          "rssBytes": 825655296
+        },
+        {
+          "pid": 33823,
+          "cpuSeconds": 1.04,
+          "rssBytes": 347127808
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 7855.715041,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 0.8,
+          "rssBytes": 203964416
+        },
+        {
+          "pid": 33786,
+          "cpuSeconds": 0.51,
+          "rssBytes": 125566976
+        },
+        {
+          "pid": 33787,
+          "cpuSeconds": 0.13,
+          "rssBytes": 53166080
+        },
+        {
+          "pid": 33789,
+          "cpuSeconds": 3.56,
+          "rssBytes": 836419584
+        },
+        {
+          "pid": 33823,
+          "cpuSeconds": 1.36,
+          "rssBytes": 377012224
+        },
+        {
+          "pid": 33887,
+          "cpuSeconds": 0.03,
+          "rssBytes": 28295168
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 8859.2075,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 0.91,
+          "rssBytes": 204619776
+        },
+        {
+          "pid": 33786,
+          "cpuSeconds": 0.66,
+          "rssBytes": 129220608
+        },
+        {
+          "pid": 33787,
+          "cpuSeconds": 0.17,
+          "rssBytes": 53231616
+        },
+        {
+          "pid": 33789,
+          "cpuSeconds": 3.78,
+          "rssBytes": 836894720
+        },
+        {
+          "pid": 33823,
+          "cpuSeconds": 1.87,
+          "rssBytes": 391348224
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    },
+    {
+      "elapsedMs": 9870.516583,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 33763,
+          "cpuSeconds": 1.06,
+          "rssBytes": 206159872
+        },
+        {
+          "pid": 33786,
+          "cpuSeconds": 0.9,
+          "rssBytes": 140820480
+        },
+        {
+          "pid": 33787,
+          "cpuSeconds": 0.21,
+          "rssBytes": 53362688
+        },
+        {
+          "pid": 33789,
+          "cpuSeconds": 4.05,
+          "rssBytes": 837713920
+        },
+        {
+          "pid": 33823,
+          "cpuSeconds": 2.42,
+          "rssBytes": 408518656
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "unsupported",
+        "reason": "OS physical-footprint sampler not implemented in this slice"
+      }
+    }
+  ],
+  "quality": {
+    "status": "passed",
+    "coverage": {
+      "httpTurns": 2,
+      "acpTurns": 2,
+      "realBackend": true,
+      "sqliteFile": true,
+      "realProviderAdapter": true,
+      "tools": false,
+      "teams": true,
+      "nativeCapture": false,
+      "cloudAuth": false,
+      "staticBackgrounds": true
+    },
+    "session": {
+      "kind": "existing-local-account-storage-seam",
+      "validatesCloudAuth": false
+    },
+    "timings": {
+      "http": [
+        {
+          "turn": 1,
+          "submitToVisibleMs": 1211.5732079999998,
+          "submitToDurableObservedMs": 1214.6829579999994,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        },
+        {
+          "turn": 2,
+          "submitToVisibleMs": 288.1100000000006,
+          "submitToDurableObservedMs": 290.7107500000002,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        }
+      ],
+      "acp": [
+        {
+          "turn": 1,
+          "submitToVisibleMs": 624.5161250000001,
+          "submitToDurableObservedMs": 626.7540420000005,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        },
+        {
+          "turn": 2,
+          "submitToVisibleMs": 330.4861660000006,
+          "submitToDurableObservedMs": 332.75883299999987,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        }
+      ]
+    },
+    "durable": [
+      {
+        "conversationId": "5a04a55f-85f6-4fd9-a977-50e0bfdcd4f1",
+        "users": 2,
+        "assistants": 2,
+        "completed": true
+      },
+      {
+        "conversationId": "e6aeee3f-48ae-40c3-89ac-c5a38bcbbe7d",
+        "users": 2,
+        "assistants": 2,
+        "completed": true
+      }
+    ],
+    "staticBackgrounds": {
+      "status": "passed",
+      "selectedLegacyId": "154704f9-bbc8-4a6c-8468-69d86bafaed7",
+      "legacyEffect": "rb-aurora",
+      "observed": {
+        "tag": "DIV",
+        "renderer": "css-static",
+        "canvasChildren": 0,
+        "animationName": "none",
+        "animations": 0
+      },
+      "catalogItems": 14,
+      "previewCount": 0,
+      "uiAppliedId": "a1a07675-4203-4333-9f7b-a73dc0fdb1b3",
+      "actualGpuConsumptionMeasured": false
+    },
+    "team": {
+      "status": "passed",
+      "durable": {
+        "conversations": 3,
+        "completedResults": 3,
+        "completedReceipts": 2,
+        "parentId": "8e7a49c4-d6b0-4077-9813-2351d7928047",
+        "leaderId": "64090dd4-754d-44c5-bb3b-464ec43d79a7",
+        "workerId": "b8862b97-5b83-43fc-83d9-f7b879971955"
+      },
+      "coverage": {
+        "uiToBackend": true,
+        "realHttpAdapter": true,
+        "team": true,
+        "singleWorker": true,
+        "parallelWorkers": false,
+        "submitResult": false,
+        "cancellation": false,
+        "restart": false
+      }
+    }
+  },
+  "performance": {
+    "status": "inconclusive",
+    "reason": "Local functional test only: Chromium inner sandbox disabled under verified inherited outer Seatbelt; not production-equivalent rendering/security/performance"
+  },
+  "capabilities": {
+    "physicalFootprint": "unsupported",
+    "nativePermissions": "not-tested",
+    "platformCoverage": "darwin",
+    "chromiumInnerSandbox": false,
+    "outerSeatbeltOnly": true,
+    "productionFlagsEquivalent": false
+  },
+  "build": {
+    "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+    "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+    "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+    "sourceFingerprint": "74fd1493e52cf408f0a922c3ee6f14358ef7f807862dc0463255bc11aa39ab2e",
+    "appSha256": "6e12cf01849884483d60824237b8269bcbcc97c72e4eff5193ff128af90741f1",
+    "serverSha256": "bbe4744520ca563275d142766bfd2218b345ecbad1fd1a795b0aef092bf0483b"
+  },
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "187fc203-b915-4deb-98d1-ec18fe61bc30",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "localServicePolicy": {
+    "blockedPorts": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "endpoints": [
+      {
+        "source": "src/server/lilka/providers/outbound/seed/providers.config.ts",
+        "origin": "http://localhost:1234",
+        "port": 1234
+      },
+      {
+        "source": "src/server/lilka/providers/outbound/seed/providers.config.ts",
+        "origin": "http://localhost:11434",
+        "port": 11434
+      },
+      {
+        "source": "src/server/lilka/knowledge-labs/domain/services/local-embedding-provider.service.ts",
+        "origin": "http://127.0.0.1:11434",
+        "port": 11434
+      },
+      {
+        "source": "src/server/shared/hooks/project-system-one-settings.schema.ts",
+        "origin": "http://127.0.0.1:1235",
+        "port": 1235
+      },
+      {
+        "source": "src/server/lilka/secrets/domain/services/remote-platform-session.service.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/lilka/tasks/outbound/adapters/http-cloud-platform.adapter.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/lilka/agencies/domain/use-cases/publish-agency-cloud-artifact.use-case.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:5173",
+        "port": 5173
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:5173",
+        "port": 5173
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:3000",
+        "port": 3000
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:3000",
+        "port": 3000
+      },
+      {
+        "source": "src/client/lilka/electron/desktop-runtime.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/client/lilka/electron/main.ts",
+        "origin": "http://127.0.0.1:3000",
+        "port": 3000
+      }
+    ],
+    "limitation": "Known defaults denied for fresh isolated data. This is not a general loopback endpoint allowlist; arbitrary local services are not declared isolated."
+  },
+  "appOutputTails": {
+    "stdout": "",
+    "stderr": "\nDevTools listening on ws://127.0.0.1:57493/devtools/browser/7b609b28-2407-4458-8fbc-31ea39d2d3a9\n[33763:1021/092853.851412:ERROR:content/browser/network_service_instance_impl.cc:608] Network service crashed or was terminated, restarting service.\n[33763:1021/092853.901095:ERROR:content/browser/gpu/gpu_process_host.cc:996] GPU process exited unexpectedly: exit_code=15\n[33763:1021/092855.572247:ERROR:content/browser/gpu/gpu_process_host.cc:996] GPU process exited unexpectedly: exit_code=9\n[33763:1021/092855.610739:ERROR:content/browser/network_service_instance_impl.cc:608] Network service crashed or was terminated, restarting service.\n"
+  },
+  "backendOwnership": {
+    "host": "127.0.0.1",
+    "port": 57506,
+    "pid": 33789
+  },
+  "health": {
+    "product": "lilka",
+    "runtime": "desktop",
+    "version": "0.0.1",
+    "database": "ready",
+    "liveness": {
+      "activeGenerations": 0,
+      "eventLoopLagMs": 202
+    }
+  },
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 15,
+    "remaining": 0
+  },
+  "elapsedMs": 12177.269333,
+  "processSummary": {
+    "status": "available",
+    "observedCpuSecondsLowerBound": 8.67,
+    "observedPeakSummedRssBytes": 1646575616,
+    "sampleCount": 10,
+    "missingOrErrorSamples": 0,
+    "caveat": "Polling can miss short-lived processes and between-sample peaks; summed RSS is not exclusive physical memory"
+  },
+  "artifacts": "/private/var/folders/j4/dx_nrn3d6sxclvnsw52kxkfh0000gn/T/lilka-quality-JQLk3V/artifacts"
+}

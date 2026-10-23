@@ -1,0 +1,17 @@
+{
+  "capturedAtUtc": "2026-10-21",
+  "hardwareModel": "Mac15,10",
+  "cpu": "Apple M3 Max",
+  "memoryBytes": 38654705664,
+  "os": {"name": "macOS", "version": "26.7.1", "build": "25G241"},
+  "orchestratorBun": "1.4.2",
+  "architecture": "arm64",
+  "functionalLaunch": "private HOME/data/workspace, outer Seatbelt; explicit Chromium --no-sandbox",
+  "normalProductionFlagsEquivalent": false,
+  "limitations": [
+    "One physical host; no cross-platform statistical acceptance",
+    "Other user workloads were not terminated or controlled",
+    "Summed per-process RSS/footprint is not exclusive physical allocation",
+    "Native GPU, energy, frames and production sandbox acceptance remain unverified"
+  ]
+}

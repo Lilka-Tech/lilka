@@ -1,0 +1,35 @@
+{
+  "classification": "controlled_actual_before_effect_and_candidate_manager_clock_not_Electron",
+  "windowMs": 60000,
+  "beforeEffectSha256": "a87114ce677ad3064dc0603580149fb842211996d66560a6774591f3a532b380",
+  "empty": {
+    "before": {
+      "requests": 41,
+      "updates": 41
+    },
+    "candidate": {
+      "requests": 0,
+      "updates": 0
+    }
+  },
+  "sharedIdle": {
+    "before": {
+      "requests": 82,
+      "updates": 82
+    },
+    "candidate": {
+      "requests": 5,
+      "updates": 0
+    }
+  },
+  "hidden": {
+    "before": {
+      "requests": 41,
+      "updates": 41
+    },
+    "candidate": {
+      "requests": 0,
+      "updates": 0
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "fanout1",
+  "modes": [
+    "--fanout=1"
+  ],
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-fanout1-20261022T045220Z.log",
+  "startedAtUtc": "2026-10-22T04:53:03.886116+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T04:53:11.984629+00:00",
+  "artifacts": "/private/tmp/lilka-quality-8ilS1s/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 15,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

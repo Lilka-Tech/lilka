@@ -16,6 +16,7 @@ function makeConversations(
   records: Record<
     string,
     {
+      title?: string | null;
       parentConversationId?: string | null;
       targetId?: string | null;
       projectId?: string | null;
@@ -70,6 +71,7 @@ describe('SubagentMessageDispatcherService', () => {
   it('runs a turn on the child when it is a direct child of the caller and returns the reply', async () => {
     let captured: Record<string, unknown> | undefined;
     const conversations = makeConversations({
+      'parent-1': { title: 'Parent chat', targetId: 'parent-agent' },
       'child-1': {
         parentConversationId: 'parent-1',
         targetId: 'agent-9',
@@ -87,7 +89,8 @@ describe('SubagentMessageDispatcherService', () => {
       message: 'please investigate',
     });
 
-    expect(result).toEqual({ text: 'child answer' });
+    expect(result).toEqual({ text: 'child answer', conversationMessage: { sourceConversationId: 'parent-1', sourceConversationTitle: 'Parent chat', targetConversationId: 'child-1', targetConversationTitle: 'child-1', message: 'please investigate' } });
+    expect(captured?.conversationMessage).toEqual(result.conversationMessage);
     expect(captured).toMatchObject({
       conversationId: 'child-1',
       agentId: 'agent-9',
@@ -135,6 +138,7 @@ describe('SubagentMessageDispatcherService', () => {
 
   it('rejects an empty message', async () => {
     const conversations = makeConversations({
+      'parent-1': { title: 'Parent chat', targetId: 'parent-agent' },
       'child-1': { parentConversationId: 'parent-1', targetId: 'agent-9' },
     });
     const service = new SubagentMessageDispatcherService(logger, conversations, makeModuleRef(), undefined, makeGenerate());
@@ -164,6 +168,7 @@ describe('SubagentMessageDispatcherService.askParentFromChild (child-side ask_pa
 
   it("routes the question to the parent conversation and resolves with the parent's answer", async () => {
     const conversations = makeConversations({
+      'parent-1': { title: 'Parent chat', targetId: 'parent-agent' },
       'child-1': { parentConversationId: 'parent-1', targetId: 'agent-9' },
     });
     const coordinator = new SubagentDialogueCoordinator();
@@ -183,6 +188,7 @@ describe('SubagentMessageDispatcherService.askParentFromChild (child-side ask_pa
 
   it('degrades gracefully when the parent is busy mid-turn (draining)', async () => {
     const conversations = makeConversations({
+      'parent-1': { title: 'Parent chat', targetId: 'parent-agent' },
       'child-1': { parentConversationId: 'parent-1', targetId: 'agent-9' },
     });
     const coordinator = new SubagentDialogueCoordinator();
@@ -202,6 +208,7 @@ describe('SubagentMessageDispatcherService.askParentFromChild (child-side ask_pa
 
   it('marks the parent as draining during a message_subagent child turn, then clears it', async () => {
     const conversations = makeConversations({
+      'parent-1': { title: 'Parent chat', targetId: 'parent-agent' },
       'child-1': {
         parentConversationId: 'parent-1',
         targetId: 'agent-9',

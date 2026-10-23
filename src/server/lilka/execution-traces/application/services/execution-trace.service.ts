@@ -1,3 +1,4 @@
+import {isDiagnosticStorageQuotaError,DiagnosticStorageQuotaError} from './diagnostic-storage-budget';
 import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
@@ -110,10 +111,11 @@ export class ExecutionTraceService {
     return this.appendEvent(trace.id, event);
   }
 
-  async ensureConversationTrace(input: { projectId: string; conversationId: string; generationRunId?: string | null }): Promise<ExecutionTraceEntity> {
+  async ensureConversationTrace(input: { projectId: string | null; principalId?: string; conversationId: string; generationRunId?: string | null }): Promise<ExecutionTraceEntity> {
+    const owner = {projectId:input.projectId??IsNull(),...(input.principalId?{principalId:input.principalId}:{})};
     if (input.generationRunId) {
       const provisional = await this.traces.findOne({
-        where: { projectId: input.projectId, generationRunId: input.generationRunId, conversationId: IsNull() },
+        where: { ...owner, generationRunId: input.generationRunId, conversationId: IsNull() },
       });
       if (provisional) {
         await runSerializedRepositoryWrite(this.traces, () => this.traces.update(provisional.id, { conversationId: input.conversationId }));
@@ -123,8 +125,8 @@ export class ExecutionTraceService {
     }
     const existing = await this.traces.findOne({
       where: input.generationRunId
-        ? { projectId: input.projectId, conversationId: input.conversationId, generationRunId: input.generationRunId }
-        : { projectId: input.projectId, conversationId: input.conversationId, status: 'running' },
+        ? { ...owner, conversationId: input.conversationId, generationRunId: input.generationRunId }
+        : { ...owner, conversationId: input.conversationId, status: 'running' },
     });
     if (existing) return existing;
     try {
@@ -133,6 +135,7 @@ export class ExecutionTraceService {
           this.traces.save(
             this.traces.create({
               projectId: input.projectId,
+              principalId: input.principalId??null,
               conversationId: input.conversationId,
               generationRunId: input.generationRunId ?? null,
               kind: 'conversation',
@@ -147,7 +150,7 @@ export class ExecutionTraceService {
     } catch (error) {
       if (input.generationRunId) {
         const raced = await this.traces.findOne({
-          where: { projectId: input.projectId, conversationId: input.conversationId, generationRunId: input.generationRunId },
+          where: { ...owner, conversationId: input.conversationId, generationRunId: input.generationRunId },
         });
         if (raced) return raced;
       }
@@ -872,14 +875,16 @@ export class ExecutionTraceService {
         }
         const completedAt = new Date();
         await repository.update(traceId, { status, completedAt });
-        await this.appendExecutionEventWithManager(manager, traceId, {
+        const terminalEvent:AppendTraceEventInput = {
           type: `execution.${status}`,
           source: 'runtime',
           status,
           occurredAt: completedAt,
           idempotencyKey: `execution:${traceId}:terminal`,
           payload,
-        });
+        };
+        try{await this.appendExecutionEventWithManager(manager,traceId,terminalEvent);}
+        catch(error){if(!isDiagnosticStorageQuotaError(error))throw error;await this.appendExecutionEventWithManager(manager,traceId,{...terminalEvent,payload:{diagnosticStorageOmitted:true,reason:'quota'}});}
       }),
     );
   }
@@ -981,6 +986,7 @@ export class ExecutionTraceService {
       try {
         return await operation();
       } catch (error) {
+        if(isDiagnosticStorageQuotaError(error))throw new DiagnosticStorageQuotaError();
         lastError = error;
         if (!/SQLITE_BUSY|database is locked|UNIQUE constraint failed/i.test(error instanceof Error ? error.message : String(error)) || attempt === 7)
           throw error;

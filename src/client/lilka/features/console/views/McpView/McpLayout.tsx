@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleBackButton, ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { McpEditorPanel } from './McpEditorPanel';
+import type { McpServer as McpDetails } from './McpEditorPanel';
+
+const McpEditorPanel = lazy(() => import('./McpEditorPanel.js').then((module) => ({ default: module.McpEditorPanel })));
 
 type McpServer = {
   id: string;
@@ -16,14 +19,14 @@ type McpServer = {
   args?: string[] | null;
   url?: string | null;
   envData?: Record<string, string> | null;
-  tools?: Array<{ id: string; name: string; description: string }>;
+  toolCount: number;
   isProjectShadow?: boolean;
   originCapabilityId?: string | null;
   originProjectId?: string | null;
 };
 
 function toGridItem(mcp: McpServer): ConsoleCatalogGridItem {
-  const toolCount = mcp.tools?.length ?? 0;
+  const toolCount = mcp.toolCount;
 
   return {
     id: mcp.id,
@@ -46,19 +49,17 @@ export function McpLayout() {
   const [isCreating, setIsCreating] = useState(false);
 
   const utils = trpc.useUtils();
-  const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery(undefined);
-  // Live updates replace the previous 5s polling: the backend emits the full list
-  // (with connectionStatus + tools) on any change, and we push it into the query cache.
-  // The subscription output type cannot be statically inferred from a generator procedure,
-  // so onData is received untyped; we cast to the query's own data type at setData. Unlike
-  // `as never`, this cast is shape-checked against queryMcps, so a divergence in the query
-  // schema surfaces as a compile error here.
+  const mcpsQuery = trpc.mcpRouter.queryMcpCatalog.useQuery(undefined);
+  // Inventory events contain card metadata only; editor details load on selection.
   type McpList = NonNullable<(typeof mcpsQuery)['data']>;
-  trpc.mcpRouter.subscribeMcps.useSubscription(undefined, {
+  trpc.mcpRouter.subscribeMcpCatalog.useSubscription(undefined, {
     onData: (list) => {
-      utils.mcpRouter.queryMcps.setData(undefined, list as unknown as McpList);
+      utils.mcpRouter.queryMcpCatalog.setData(undefined, list as unknown as McpList);
+      if (selectedId) void utils.mcpRouter.queryMcpById.invalidate({ id: selectedId });
     },
   });
+  const detailQuery = trpc.mcpRouter.queryMcpById.useQuery({ id: selectedId ?? '' }, { enabled: Boolean(selectedId) });
+  const detail = detailQuery.data as unknown as McpDetails | undefined;
   const servers = (mcpsQuery.data ?? []) as unknown as McpServer[];
 
   const gridItems = useMemo(() => servers.map(toGridItem), [servers]);
@@ -69,12 +70,12 @@ export function McpLayout() {
     setIsCreating(true);
   };
 
-  if (selected || isCreating) {
+  if (selectedId || isCreating) {
     return (
       <ContentShell
-        breadcrumbs={['Console', 'MCP', isCreating ? uiText('console.new.server.6f83eb') : (selected?.name ?? '')]}
-        title={isCreating ? uiText('console.new.mcp.server.66b601') : (selected?.name ?? '')}
-        description={isCreating ? uiText('mcp.transport.description') : `${selected?.transport ?? 'stdio'} · ${selected?.tools?.length ?? 0} tools`}
+        breadcrumbs={['Console', 'MCP', isCreating ? uiText('console.new.server.6f83eb') : (selected?.name ?? detail?.name ?? '')]}
+        title={isCreating ? uiText('console.new.mcp.server.66b601') : (selected?.name ?? detail?.name ?? '')}
+        description={isCreating ? uiText('mcp.transport.description') : `${selected?.transport ?? 'stdio'} · ${selected?.toolCount ?? 0} tools`}
         icon="Web"
         headerActions={
           <ConsoleBackButton
@@ -85,18 +86,26 @@ export function McpLayout() {
           />
         }
       >
-        <McpEditorPanel
-          server={selected}
-          isCreating={isCreating}
-          onCreated={(id) => {
-            setSelectedId(id);
-            setIsCreating(false);
-          }}
-          onDeleted={() => {
-            setSelectedId(null);
-            setIsCreating(false);
-          }}
-        />
+        {detailQuery.isError && !isCreating ? <InlineStatus>{uiText('console.failed.to.load.mcp.servers.56a648')}</InlineStatus> : null}
+        <Suspense fallback={<InlineStatus>{uiText('components.loading.9e0a40')}</InlineStatus>}>
+          {isCreating || detail ? (
+            <McpEditorPanel
+              key={isCreating ? 'new' : selectedId}
+              server={isCreating ? null : (detail ?? null)}
+              isCreating={isCreating}
+              onCreated={(id) => {
+                setSelectedId(id);
+                setIsCreating(false);
+              }}
+              onDeleted={() => {
+                setSelectedId(null);
+                setIsCreating(false);
+              }}
+            />
+          ) : !detailQuery.isError ? (
+            <InlineStatus>{uiText('components.loading.9e0a40')}</InlineStatus>
+          ) : null}
+        </Suspense>
       </ContentShell>
     );
   }

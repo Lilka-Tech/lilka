@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "exitCode": 0,
+  "sourceFingerprint": "551c923f35bbcd17092552a57ed70d21a6b3dd76e43b93e8881e3ea865c41c54",
+  "scope": "All source files included by tsconfig.json; no new excludes or suppressions; test files outside its configured include are executed by Bun CI",
+  "rssLimitMiB": 4096,
+  "nodeMaxOldSpaceMiB": 3584,
+  "incremental": false,
+  "log": "typecheck-final-v13.log"
+}

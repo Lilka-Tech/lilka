@@ -1,3 +1,10 @@
+import { retainTranscriptValue } from '../services/journal-transcript-retention';
+import { randomUUID } from 'node:crypto';
+import { JournalTranscriptSourceService, type JournalTranscriptOwner } from '../services/journal-transcript-source.service';
+import { JournalTranscriptRetention } from '../services/journal-transcript-retention';
+import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
+import { ContextSourceOwner } from '../services/context-source-owner';
+import { StreamRunRetention } from '@/server/lilka/messages/domain/services/stream-resource-budget';
 import { buildDelegatedTaskContext } from '../services/delegated-task-context';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -119,6 +126,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly removedContextSelectionSlot?: never,
     @Optional() private readonly removedTelemetrySlot?: never,
     @Optional() private readonly memoryEngineSnapshot?: MemoryEngineExecutionSnapshotService,
+    @Optional() private readonly transcriptSources?: JournalTranscriptSourceService,
   ) {}
 
   /**
@@ -244,6 +252,10 @@ export class GenerateTaskStepMessageUseCase {
     );
 
     let resultStream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult | undefined, unknown> | undefined;
+    const runRetention = new StreamRunRetention();
+    const transcriptRetention = this.transcriptSources && this.executionJournal ? new JournalTranscriptRetention() : undefined;
+    const contextOwner = new ContextSourceOwner();
+    const assistantId = randomUUID() as UUID;
     let partialText = '';
     const partialStreamParts: StoredStreamPart[] = [];
     const journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null } = { call: null, buffer: null };
@@ -337,6 +349,8 @@ export class GenerateTaskStepMessageUseCase {
         })
       : undefined;
     const taskTrace = await this.executionTraces?.ensureTaskTrace(input.taskId);
+    const transcriptOwner:JournalTranscriptOwner={principalId:privateMemoryPrincipal,ownerKind:'task',taskId:input.taskId,taskInputMessageId:userTaskMessage.id,taskStepKey:step.id};
+    const resolveJournalTranscript=async()=>{if(!this.transcriptSources||!taskTrace)throw new Error('JOURNAL_TRANSCRIPT_SOURCE_UNAVAILABLE');await journalState.buffer?.flush();return this.transcriptSources.materializeForContext(taskTrace.id,transcriptOwner,contextOwner,input.abortSignal);};
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!taskTrace || !this.executionJournal) return null;
       const call = await this.executionJournal.startModelCall({
@@ -351,7 +365,7 @@ export class GenerateTaskStepMessageUseCase {
         modelId: modelId ?? null,
       });
       journalState.call = call;
-      journalState.buffer = new JournalPartBuffer(this.executionJournal, taskTrace.id, call.id);
+      journalState.buffer = new JournalPartBuffer(this.executionJournal, taskTrace.id, call.id, 16, 64 * 1024, { signal: input.abortSignal });
       return journalState.call;
     };
     const markJournalCallSent = async () => {
@@ -428,6 +442,7 @@ export class GenerateTaskStepMessageUseCase {
           if (entry.type === 'acp') {
             await markJournalCallSent();
             resultStream = this.acpStream.generateStream({
+              transcriptRetention: taskTrace ? transcriptRetention : undefined, resolveJournalTranscript,
               memoryPrincipal: privateMemoryPrincipal,
               agent: { ...agent, systemPrompt },
               engine: { kind: 'acp', id: entry.entity.id },
@@ -508,6 +523,7 @@ export class GenerateTaskStepMessageUseCase {
             usedModelEntity = entry.entity;
             const handoffHistory = this.fallbackContinuation.prependHandoffHistory([], continuationHandoff);
             resultStream = this.aiContract.generateStream({
+              transcriptRetention: taskTrace ? transcriptRetention : undefined, resolveJournalTranscript,
               userProfileId: privateMemoryPrincipal ?? undefined,
               projectId: input.projectId ?? undefined,
               traceId: taskTrace?.id,
@@ -565,9 +581,9 @@ export class GenerateTaskStepMessageUseCase {
             }),
             async (chunk) => {
               observedMetrics.capture(chunk);
-              observedStreamParts.push(chunk as StoredStreamPart);
+              (taskTrace && transcriptRetention ? transcriptRetention : runRetention).append(observedStreamParts, chunk as StoredStreamPart);
               await journalState.buffer?.append(chunk);
-              if (chunk.type !== 'text-delta') partialStreamParts.push(chunk as StoredStreamPart);
+              if (chunk.type !== 'text-delta') (taskTrace && transcriptRetention ? transcriptRetention : runRetention).append(partialStreamParts, chunk as StoredStreamPart);
               this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
               input.onChunk?.(chunk);
             },
@@ -596,7 +612,7 @@ export class GenerateTaskStepMessageUseCase {
           }
           const canRetry = !input.abortSignal?.aborted && !this.isAbortError(error) && nextEntry !== undefined && this.isRetryableError(error, entry.type);
           if (canRetry) {
-            continuationState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, partialStreamParts, {
+            continuationState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, transcriptRetention?.externalized ? await resolveJournalTranscript() : partialStreamParts, {
               name: entryName,
               type: entry.type,
               reason: this.errorMessage(error),
@@ -683,8 +699,14 @@ export class GenerateTaskStepMessageUseCase {
         }
       }
       await journalState.buffer?.flush();
+      const controlParts=generation.streamParts;
+      if(transcriptRetention?.externalized && taskTrace && this.transcriptSources){
+        const captured=await this.transcriptSources.capture(taskTrace.id,transcriptOwner,value=>retainTranscriptValue(runRetention,value));
+        generation.streamParts=captured.streamParts;
+        if(journalTranscriptReferenceFromParts(captured.streamParts)&&captured.anchor)generation.journalTranscriptAnchor=captured.anchor;
+      }
 
-      const streamError = generation.streamParts.find((part) => part.type === 'error') as { error?: unknown } | undefined;
+      const streamError = controlParts.find((part) => part.type === 'error') as { error?: unknown } | undefined;
       if (!generation.text.trim() && streamError) {
         const rawError = streamError.error;
         const message =
@@ -724,14 +746,16 @@ export class GenerateTaskStepMessageUseCase {
         persistedStepId,
         generation,
         activeAccountId as UUID | null,
+        {id:assistantId,lifecycleStatus:'completed',executionId:taskTrace?.id??null,modelCallId:generation.journalTranscriptAnchor?.modelCallId??journalState.call?.id??null,at:new Date()},
       );
+      assistantPersisted = true;
       if (journalState.call && taskTrace) {
         await this.executionJournal?.correlateMessage(journalState.call.id, assistantMessage.id);
         await this.executionJournal?.closeModelCall(journalState.call.id, 'completed', { finishReason: generation.finishReason, usage: generation.usage });
         const persistedCall = await this.executionJournal?.getModelCall(journalState.call.id);
         await this.messagesRepository.updateMessage(assistantMessage.id, {
           executionId: taskTrace.id,
-          modelCallId: journalState.call.id,
+          modelCallId: generation.journalTranscriptAnchor?.modelCallId ?? journalState.call.id,
           generationStartedAt: persistedCall?.sentAt ?? journalState.call.preparedAt,
         });
       }
@@ -741,9 +765,9 @@ export class GenerateTaskStepMessageUseCase {
         `Generated task message stream: ${JSON.stringify({ taskId: input.taskId, textLength: generation.text.length, streamParts: generation.streamParts.length })}`,
       );
 
-      const sendTasks = generation.streamParts
+      const sendTasks = controlParts
         .filter(
-          (part): part is SendTaskStreamPart => this.isSendTaskStreamPart(part) && hasSuccessfulCorrelatedToolResult(generation.streamParts, part, 'send_task'),
+          (part): part is SendTaskStreamPart => this.isSendTaskStreamPart(part) && hasSuccessfulCorrelatedToolResult(controlParts, part, 'send_task'),
         )
         .map((part) => ({
           instruction: typeof part.input.instruction === 'string' ? part.input.instruction : '',
@@ -753,41 +777,33 @@ export class GenerateTaskStepMessageUseCase {
 
       return { messageId: assistantMessage.id, output: generation.text, usage: generation.usage, sendTasks };
     } catch (error) {
-      if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error }).catch(() => undefined);
+      await journalState.buffer?.settleFailure(error);
+      const runCancelled = Boolean(input.abortSignal?.aborted || this.isAbortError(error));
+      if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, runCancelled ? 'cancelled' : 'failed', { error }).catch(() => undefined);
       await this.recordTraceFailure(input.taskId, persistedStepId, error);
       if (
         !assistantPersisted &&
         (partialText.trim().length > 0 || partialStreamParts.length > 0 || continuationState.partialStreamParts.length > 0 || error instanceof Error)
       ) {
-        const mergedText = `${continuationState.partialText}${partialText}` || this.errorMessage(error);
-        const mergedParts = mergePersistableStreamParts([
-          ...continuationState.partialStreamParts,
-          ...partialStreamParts,
-          ...(!partialText && !continuationState.partialText ? [{ type: 'error' as const, error: this.errorMessage(error) }] : []),
-        ]);
-        const failedMessage = await this.messagesRepository.createAssistantTaskMessage(
-          input.taskId as UUID,
-          persistedStepId,
-          {
-            text: mergedText,
-            streamParts: mergedParts,
-          },
-          activeAccountId as UUID | null,
-        );
-        await this.messagesRepository.updateMessage(failedMessage.id, {
-          lifecycleStatus: 'failed',
-          failedAt: new Date(),
-          completedAt: null,
-          executionId: taskTrace?.id ?? null,
-          modelCallId: journalState.call?.id ?? null,
-        });
+        let interrupted:AssistantGenerationResult={text:`${continuationState.partialText}${partialText}`||this.errorMessage(error),streamParts:mergePersistableStreamParts([...continuationState.partialStreamParts,...partialStreamParts])};
+        if(taskTrace&&this.transcriptSources){
+          const captured=await this.transcriptSources.capture(taskTrace.id,transcriptOwner,value=>retainTranscriptValue(runRetention,value));
+          interrupted={text:captured.text,streamParts:captured.streamParts,...(journalTranscriptReferenceFromParts(captured.streamParts)&&captured.anchor?{journalTranscriptAnchor:captured.anchor}:{})};
+        }
+        await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID,persistedStepId,interrupted,activeAccountId as UUID|null,{id:assistantId,lifecycleStatus:runCancelled?'cancelled':'failed',executionId:taskTrace?.id??null,modelCallId:interrupted.journalTranscriptAnchor?.modelCallId??journalState.call?.id??null,at:new Date()});
       }
       this.logger.error(`Failed to generate task message stream: ${JSON.stringify({ taskId: input.taskId, error: this.errorMessage(error) })}`);
       throw error;
     } finally {
       this.streamIdlePauseTracker.clear(generationRunId);
-      if (resultStream?.return) {
-        await resultStream.return(undefined as never);
+      try {
+        if (resultStream?.return) await resultStream.return(undefined as never);
+      } finally {
+        runRetention.clear();
+        transcriptRetention?.clear();
+        contextOwner.close();
+        observedStreamParts.length = 0;
+        partialStreamParts.length = 0;
       }
     }
   }

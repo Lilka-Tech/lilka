@@ -1,0 +1,161 @@
+PASSED test/harness/desktop/contracts/isolation.test.ts (4 pass, 0 fail) 1890ms
+PASSED test/harness/desktop/contracts/supervisor-close.test.ts (6 pass, 0 fail) 10823ms
+PASSED test/harness/desktop/tests/contracts/acp-isolation.test.ts (1 pass, 0 fail) 1010ms
+PASSED test/harness/desktop/tests/contracts/acp-process-ownership.test.ts (1 pass, 0 fail) 1189ms
+PASSED test/harness/desktop/tests/contracts/immutable-reference.test.ts (9 pass, 0 fail) 400ms
+PASSED test/harness/desktop/tests/contracts/macro-readiness.test.ts (1 pass, 0 fail) 3346ms
+PASSED test/harness/desktop/tests/contracts/native-resource-sampler.test.ts (2 pass, 0 fail) 1118ms
+PASSED test/harness/desktop/tests/contracts/packaged-restart.test.ts (17 pass, 0 fail) 2481ms
+PASSED test/harness/desktop/tests/contracts/packaged-runner.test.ts (10 pass, 0 fail) 526ms
+PASSED test/harness/desktop/tests/contracts/runner-cleanup.test.ts (4 pass, 0 fail) 595ms
+PASSED test/harness/desktop/scenarios/ci-manifest.test.ts (5 pass, 0 fail) 1043ms
+PASSED test/harness/desktop/fixtures/acp/fixture.test.ts (9 pass, 0 fail) 1668ms
+PASSED test/harness/desktop/fixtures/browser-pages/browser-pages.test.ts (1 pass, 0 fail) 466ms
+PASSED test/harness/desktop/fixtures/datasets/datasets.test.ts (5 pass, 0 fail) 677ms
+PASSED test/harness/desktop/fixtures/datasets/stream-payloads.test.ts (3 pass, 0 fail) 414ms
+PASSED test/harness/desktop/fixtures/model-http/model-http.test.ts (8 pass, 0 fail) 604ms
+PASSED test/harness/desktop/scenarios/idle-resources.test.ts (1 pass, 0 fail) 416ms
+PASSED test/harness/desktop/scenarios/queued-cancellation.test.ts (4 pass, 0 fail) 409ms
+PASSED test/harness/desktop/scenarios/soak.test.ts (6 pass, 0 fail) 373ms
+PASSED test/harness/desktop/scenarios/team-fanout.test.ts (9 pass, 0 fail) 926ms
+PASSED test/harness/desktop/scenarios/team-quality-smoke.test.ts (4 pass, 0 fail) 421ms
+PASSED test/harness/desktop/scenarios/workflow-router-quality.test.ts (5 pass, 0 fail) 1032ms
+PASSED test/harness/desktop/scenarios/guest-download-context.test.ts (4 pass, 0 fail) 393ms
+PASSED test/harness/desktop/tests/contracts/quality-smoke-cli-modes.test.ts (3 pass, 0 fail) 374ms
+PASSED test/harness/desktop/scenarios/crash-matrix.test.ts (3 pass, 0 fail) 372ms
+PASSED test/harness/desktop/fixtures/crash-effect/crash-effect.test.ts (5 pass, 0 fail) 669ms
+PASSED test/harness/desktop/scenarios/bounded-replay.test.ts (3 pass, 0 fail) 415ms
+PASSED test/harness/desktop/scenarios/soak-acp.test.ts (2 pass, 0 fail) 491ms
+PASSED test/harness/desktop/scenarios/soak-team.test.ts (4 pass, 0 fail) 369ms
+PASSED test/harness/desktop/scenarios/resource-diagnostics.test.ts (1 pass, 0 fail) 392ms
+PASSED test/harness/desktop/scenarios/storage-quota.test.ts (2 pass, 0 fail) 382ms
+FAILED test/harness/desktop/fixtures/crash-effect/acp-effect.test.ts (2 pass, 1 fail) 5758ms
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/crash-effect/acp-effect.test.ts:
+(pass) SC21 actual stdio owned effect before-effect preserves tool order and cancellation without PTY [146.94ms]
+(pass) SC21 actual stdio owned effect after-effect preserves tool order and cancellation without PTY [162.76ms]
+105 |   if (!Number.isSafeInteger(stderrLimit) || stderrLimit < 4 || stderrLimit > 1024 * 1024) { await endpoint.stop(); throw new Error('ACP_FIXTURE_INVALID_STDERR_RETENTION'); }
+106 |   processChild.stderr.on('data', chunk => { const combined = Buffer.concat([stderr, Buffer.from(chunk)]); discardedBytes += Math.max(0, combined.length - stderrLimit); stderr = combined.subarray(Math.max(0, combined.length - stderrLimit)); });
+107 |   const originalStop = endpoint.stop;
+108 |   endpoint.stop = async () => { await originalStop(); if (processChild.exitCode === null && processChild.signalCode === null) { try { processChild.kill('SIGKILL'); } catch {} } };
+109 |   processChild.once('error', () => { void endpoint.stop(); });
+110 |   return { ...endpoint, child: processChild, waitForEvent: async (...args) => { try { return await endpoint.waitForEvent(...args); } catch (error) { throw new Error(`${error.message}; childExit=${processChild.exitCode}/${processChild.signalCode}; stderrTail=${stderr.toString('utf8').slice(-512)}`); } }, stderrSnapshot: () => ({ text: stderr.toString('utf8').replace(/^\uFFFD+/, ''), retainedBytes: stderr.length, discardedBytes }) };
+                                                                                                                                                                     ^
+error: ACP_FIXTURE_EVENT_TIMEOUT; childExit=null/null; stderrTail=
+      at <anonymous> (/Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/acp/launch.mjs:110:160)
+      at async <anonymous> (/Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/crash-effect/acp-effect.test.ts:8:30)
+(fail) SC21 actual stdio owned effect complete preserves tool order and cancellation without PTY [5109.50ms]
+
+ 2 pass
+ 1 fail
+ 16 expect() calls
+Ran 3 tests across 1 file. [5.44s]
+ 179 |       }
+180 |     }, 250);
+181 |     code = await Promise.race([finished, budget]);
+182 |     const counts = testCounts(output);
+183 |     if (code !== 0 || counts.passed === 0 || counts.failed !== 0)
+184 |       throw new Error(`CI_TEST_FAILED:exit=${code},passed=${counts.passed},failed=${counts.failed}`);
+                      ^
+error: CI_TEST_FAILED:exit=1,passed=2,failed=1
+      at runFile (/Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/runner/run-ci-contracts.mjs:184:17)
+      at async runCiContracts (/Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/runner/run-ci-contracts.mjs:244:28)
+
+PASSED test/harness/desktop/scenarios/backend/appearance-background-activation-sql.test.ts (1 pass, 0 fail) 941ms
+PASSED test/harness/desktop/scenarios/backend/checkpoint-presentation-sql.test.ts (1 pass, 0 fail) 804ms
+PASSED test/harness/desktop/scenarios/backend/conversation-linked-task.test.ts (1 pass, 0 fail) 802ms
+PASSED test/harness/desktop/scenarios/backend/data-regressions.test.ts (12 pass, 0 fail) 2784ms
+PASSED test/harness/desktop/scenarios/backend/export-spool.test.ts (7 pass, 0 fail) 418ms
+PASSED test/harness/desktop/scenarios/backend/history-selected-capture.test.ts (1 pass, 0 fail) 372ms
+PASSED test/harness/desktop/scenarios/backend/history-sql.test.ts (2 pass, 0 fail) 1354ms
+PASSED test/harness/desktop/scenarios/backend/original-upgrade-oracle.test.ts (5 pass, 0 fail) 360ms
+PASSED test/harness/desktop/scenarios/backend/prepare-context-sqlite.test.ts (1 pass, 0 fail) 786ms
+PASSED test/harness/desktop/scenarios/backend/schema-legacy-matrix.test.ts (9 pass, 0 fail) 803ms
+PASSED test/harness/desktop/scenarios/backend/skill-incremental-catalog.test.ts (3 pass, 0 fail) 873ms
+PASSED test/harness/desktop/scenarios/backend/task-metadata-sql.test.ts (1 pass, 0 fail) 2240ms
+PASSED test/integration/server/lilka/skill-catalog-pagination.integration.test.ts (1 pass, 0 fail) 763ms
+PASSED test/unit/server/lilka/modules/messages/domain/use-cases/prepare-conversation-context.use-case.test.ts (15 pass, 0 fail) 717ms
+PASSED test/harness/desktop/scenarios/backend/conversation-metadata-hotpaths.test.ts (1 pass, 0 fail) 1630ms
+PASSED test/harness/desktop/scenarios/backend/closed-run-metadata-sql.test.ts (1 pass, 0 fail) 673ms
+PASSED test/harness/desktop/scenarios/backend/closed-execution-details-sql.test.ts (1 pass, 0 fail) 598ms
+PASSED test/harness/desktop/scenarios/backend/diagnostic-storage-budget.test.ts (8 pass, 0 fail) 791ms
+PASSED test/harness/desktop/scenarios/agents/execution-admission.test.ts (12 pass, 0 fail) 618ms
+PASSED test/harness/desktop/scenarios/agents/router-admission-repro.test.ts (5 pass, 0 fail) 808ms
+PASSED test/harness/desktop/scenarios/agents/router-scope-isolation.test.ts (1 pass, 0 fail) 363ms
+PASSED test/harness/desktop/scenarios/agents/team-budget-state.test.ts (13 pass, 0 fail) 689ms
+PASSED test/integration/server/lilka/messages/acp-team-coordinator.integration.test.ts (16 pass, 0 fail) 4712ms
+PASSED test/integration/server/lilka/router-model-factory.integration.test.ts (5 pass, 0 fail) 1702ms
+PASSED test/harness/desktop/scenarios/dialogue-team-quality-smoke.test.ts (4 pass, 0 fail) 344ms
+PASSED test/unit/server/lilka/modules/messages/domain/services/closed-execution-budget.test.ts (8 pass, 0 fail) 415ms
+PASSED test/harness/desktop/scenarios/agents/conversation-live-window.test.ts (4 pass, 0 fail) 887ms
+PASSED test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts (3 pass, 0 fail) 881ms
+PASSED test/harness/desktop/scenarios/agents/dialogue-discovery-repro.test.ts (3 pass, 0 fail) 881ms
+PASSED test/harness/desktop/scenarios/agents/team-cancel-reopen-sdk.test.ts (2 pass, 0 fail) 4356ms
+PASSED test/unit/server/lilka/modules/execution-traces/domain/services/context-checkpoint.service.test.ts (5 pass, 0 fail) 611ms
+PASSED test/unit/server/lilka/modules/execution-traces/domain/services/execution-journal.service.test.ts (7 pass, 0 fail) 895ms
+PASSED test/unit/server/lilka/modules/execution-traces/domain/services/execution-trace.service.test.ts (9 pass, 0 fail) 617ms
+PASSED test/unit/server/lilka/modules/execution-traces/domain/services/journal-durable-replay.test.ts (6 pass, 0 fail) 844ms
+PASSED test/unit/server/lilka/modules/execution-traces/domain/services/journal-part-buffer.test.ts (8 pass, 0 fail) 500ms
+PASSED test/unit/server/lilka/modules/execution-traces/domain/services/trace-redaction.service.test.ts (2 pass, 0 fail) 372ms
+PASSED test/unit/server/lilka/modules/messages/domain/services/bounded-event-channel.test.ts (5 pass, 0 fail) 368ms
+PASSED test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts (14 pass, 0 fail) 1197ms
+PASSED test/unit/server/lilka/modules/messages/domain/services/message-stream.service.test.ts (6 pass, 0 fail) 902ms
+PASSED test/unit/server/lilka/modules/messages/domain/use-cases/generate-conversation-stream.use-case.test.ts (24 pass, 0 fail) 841ms
+PASSED test/unit/server/lilka/modules/messages/domain/use-cases/generate-task-step-message.use-case.test.ts (9 pass, 0 fail) 679ms
+PASSED test/unit/server/lilka/modules/messages/outbound/adapters/subagent-executor.adapter.test.ts (20 pass, 0 fail) 1107ms
+PASSED test/unit/server/shared/helpers/sqlite-write-coordinator.test.ts (15 pass, 0 fail) 1912ms
+PASSED test/unit/server/lilka/modules/execution-traces/domain/services/conversation-journal-replay.test.ts (1 pass, 0 fail) 782ms
+PASSED test/harness/desktop/scenarios/backend/journal-prefix-review.test.ts (4 pass, 0 fail) 1771ms
+PASSED test/unit/server/lilka/modules/messages/domain/use-cases/generate-conversation-committed-prefix.test.ts (3 pass, 0 fail) 2009ms
+PASSED test/harness/desktop/scenarios/acp-stderr.integration.test.ts (1 pass, 0 fail) 1504ms
+PASSED test/harness/desktop/scenarios/acp/diagnostic-buffer.test.ts (5 pass, 0 fail) 373ms
+PASSED test/harness/desktop/scenarios/acp/process-budget.test.ts (1 pass, 0 fail) 813ms
+PASSED test/harness/desktop/scenarios/acp/setup-budget.test.ts (4 pass, 0 fail) 385ms
+PASSED test/harness/desktop/scenarios/acp/warm-budget.test.ts (1 pass, 0 fail) 827ms
+PASSED test/unit/server/lilka/modules/messages/domain/services/acp-warm-session.service.test.ts (12 pass, 0 fail) 849ms
+PASSED test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-manager.adapter.test.ts (7 pass, 0 fail) 2062ms
+PASSED test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-tree.test.ts (2 pass, 0 fail) 4745ms
+PASSED test/unit/server/lilka/modules/filesystem-watcher/domain/services/persistent-watch-manager.service.test.ts (7 pass, 0 fail) 836ms
+PASSED test/unit/server/lilka/modules/filesystem-watcher/domain/use-cases/sync-watch-folder.use-case.test.ts (2 pass, 0 fail) 840ms
+PASSED test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.test.ts (7 pass, 0 fail) 5954ms
+PASSED test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/native-watch-fixture.test.ts (2 pass, 0 fail) 18844ms
+PASSED test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter.test.ts (8 pass, 0 fail) 1952ms
+PASSED test/unit/client/lilka/components/molecules/AgentMsg/streaming-blocks.test.tsx (4 pass, 0 fail) 630ms
+PASSED test/unit/client/lilka/components/molecules/retained-lazy-surface.dom.test.tsx (1 pass, 0 fail) 811ms
+PASSED test/unit/client/lilka/features/appearance/backgrounds.test.ts (6 pass, 0 fail) 590ms
+PASSED test/unit/client/lilka/features/appearance/static-backgrounds.dom.test.tsx (3 pass, 0 fail) 1392ms
+PASSED test/unit/client/lilka/features/chat/MessagesList.attachments.test.tsx (3 pass, 0 fail) 1168ms
+PASSED test/unit/client/lilka/features/chat/MessagesList.context-checkpoint.test.tsx (1 pass, 0 fail) 1212ms
+PASSED test/unit/client/lilka/features/chat/MessagesList.reload.test.ts (6 pass, 0 fail) 1203ms
+PASSED test/unit/client/lilka/features/chat/message-durable-details.dom.test.tsx (1 pass, 0 fail) 1632ms
+PASSED test/unit/client/lilka/features/code/useMonacoEditor.visibility.dom.test.tsx (1 pass, 0 fail) 771ms
+PASSED test/unit/client/lilka/features/projects/browser/WorkBrowserPanel.lifecycle.dom.test.tsx (1 pass, 0 fail) 1399ms
+PASSED test/unit/client/lilka/features/projects/browser/guest-budget.test.ts (2 pass, 0 fail) 901ms
+PASSED test/unit/client/lilka/features/projects/browser/guest-lifecycle.test.ts (2 pass, 0 fail) 2485ms
+PASSED test/unit/client/lilka/features/task-workflow/hooks/task-live-subscription.manager.test.ts (9 pass, 0 fail) 1773ms
+PASSED test/unit/client/lilka/features/task-workflow/hooks/task-progress-visual.store.test.ts (7 pass, 0 fail) 1241ms
+PASSED test/unit/client/lilka/features/task-workflow/hooks/useLiveTaskProgress.dom.test.tsx (2 pass, 0 fail) 689ms
+PASSED test/unit/client/lilka/features/task-workflow/hooks/useLiveTaskProgress.test.ts (21 pass, 0 fail) 446ms
+PASSED test/unit/client/lilka/hooks/conversation-stream-errors.test.ts (20 pass, 0 fail) 398ms
+PASSED test/unit/client/lilka/hooks/history-window.dom.test.tsx (1 pass, 0 fail) 1029ms
+PASSED test/unit/client/lilka/hooks/resident-payload-budget.test.ts (2 pass, 0 fail) 456ms
+PASSED test/unit/client/lilka/hooks/stream-source-reconciliation.test.ts (2 pass, 0 fail) 455ms
+PASSED test/unit/client/lilka/hooks/useConversationStream.optimistic.dom.test.tsx (18 pass, 0 fail) 4343ms
+PASSED test/unit/client/lilka/utils/reasoningText.test.ts (9 pass, 0 fail) 627ms
+PASSED test/unit/client/lilka/utils/stream-update-scheduler.test.ts (4 pass, 0 fail) 540ms
+PASSED test/unit/client/lilka/hooks/conversation-journal-replay.test.ts (3 pass, 0 fail) 520ms
+PASSED test/unit/client/lilka/features/chat/closed-execution-details.dom.test.tsx (5 pass, 0 fail) 1539ms
+Desktop CI report: /private/tmp/lilka-quality-RkJVlZ/artifacts/desktop-ci-results.json
+241 |       for (const file of group.files) {
+242 |         stop.signal.throwIfAborted();
+243 |         if (performance.now() >= deadline) throw new Error('CI_SUITE_DEADLINE');
+244 |         results.push(await runFile(group, file, manifest.limits, deadline, stop.signal));
+245 |       }
+246 |     if (!results.length || results.some((result) => result.status !== 'passed')) throw new Error('CI_REQUIRED_FILES_FAILED');
+                                                                                                 ^
+error: CI_REQUIRED_FILES_FAILED
+      at runCiContracts (/Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/runner/run-ci-contracts.mjs:246:92)
+      at processTicksAndRejections (unknown:7:39)
+
+Bun v1.4.2 (macOS arm64)

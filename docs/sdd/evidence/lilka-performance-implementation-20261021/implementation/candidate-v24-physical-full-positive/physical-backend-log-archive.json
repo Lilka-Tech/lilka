@@ -1,0 +1,13 @@
+{
+  "status": "available",
+  "scope": "private-physical-full-fixture-backend-log-only",
+  "file": "physical-backend-log-tail.bin",
+  "sourceBytes": 387845,
+  "offset": 0,
+  "archivedBytes": 387845,
+  "maxReadBytes": 2097152,
+  "truncated": false,
+  "sha256": "81c173424283a136b3a09f85a30579625f49dfb7aaaa155069336e97ab09f461",
+  "inode": 287615503,
+  "device": 16777230
+}

@@ -1,0 +1,15 @@
+# V36 native pressure — scoped actual evidence
+
+Artifact: `/private/tmp/lilka-quality-IXrzzt/artifacts`. Packaged status: `quality-passed-performance-inconclusive`. Source fingerprint: `3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96`. This is functional evidence; performance acceptance and overall pipeline acceptance remain pending.
+
+- Actual provider-native workload: 2,000 calls and 2,000 results × 4,096 UTF-8 bytes = 8,192,000 result bytes; 6,004 committed parts, 4,002 batches and 10,969,372 private canonical bytes. No 2,000 Lilka effects are claimed (effects=0).
+- All RAW parts committed at 23.263s; canonical terminal durable at 24.121s; delta 858.085ms. These are submission-relative observations.
+- Actual SQLite writer held/closed events prove a 90.539ms blocked-writer interval. The committed narrative stayed at the initial prefix during the lock. Provider burst emission is a fixture barrier, not proof of simultaneous application retention or measured peak backpressure.
+- Completed transcript: six public JSON/Markdown exports across the initial state and two actual owned SIGKILL reopens. IDs, canonical rows, ledger/digests and 6,004-part hash remained exact; three public detail pages were verified per incarnation. One accepted business request; no automatic inference.
+- JSON export: 9,903,528 bytes, SHA-256 `d5fe8c93ea907e08ebe944b275732b119e5a02fc4434b7f1f7384c783d02cb88`. Markdown: 9,931,094 bytes, SHA-256 `1b302ec67be07f0ac31609eb00511d14e5ddd576da1ee6603657e95f2e15baa7`. These public redacted exports equal the private parts only because this fixture contains no secrets.
+- The combined six-export/two-reopen phase took 119.681s. It includes exports, restarts, UI, health and quiescence checks; no individual function cost is attributed.
+- Separate stopped-database orphan fixture: 6,003 parts, 376 batches, 9,263,426 canonical bytes and 2,000 × 4KiB results. Two boots preserved user/assistant/run/trace/call identities and exact ledger. Run=error/runtime_restart, assistant=failed, trace=failed, call=abandoned; canResend=1 allows explicit user retry, while provider dispatches=0. Four failed-transcript exports and public detail pages passed. This lane has literalSigkill=false; it does not prove active mid-burst crash recovery.
+- Final detached diagnostics: aggregate/transport=4,352 bytes, exactly the current observer; owners=1, activeResultOwners=0, connections=0, queuedPackets=0. Context, dialogue, channels, live window, journal, replay, run retention and ACP raw-reader usedBytes=0; spoolBytes=0. Initial completed-state live-window retention was 275,658 bytes and is not called a leak. Logical counters are not physical heap or GC evidence.
+- Cleanup: 45 owned processes, zero remaining, exit-confirmed. This does not independently prove every native shutdown hook.
+
+The JSON companion preserves original phase observations, scoped exports/reopens/orphan proof and resource samples. Source/tests/harness were not changed; no apps, builds or tests were executed for this extraction.

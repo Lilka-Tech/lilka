@@ -1,0 +1,34 @@
+{
+  "group": "backend-data-context-export",
+  "file": "test/unit/server/lilka/modules/messages/outbound/adapters/acp-cooperative-cancel.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 12,
+  "failed": 0,
+  "durationMs": 2746,
+  "sourceSha256": "f4d402835bc0cc46a225f813722bc01f52f111b0928b4b5a66d4b1b3462ae2ba",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "c01c8384-c54a-4f2b-bad2-2d12d8e399a6",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-6Y1NGT/artifacts"
+}

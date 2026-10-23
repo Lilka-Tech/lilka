@@ -1,0 +1,2945 @@
+{
+  "analysisKind": "descriptive-evidence-review-not-acceptance-gate",
+  "observationDomains": {
+    "resourceCounters": "onCycle callback before editor/browser actions",
+    "routeResidencyAndSqlite": "later end-of-cycle checks",
+    "slopeTime": "cycle end offset proxy in orchestrator clock",
+    "cleanup": "final packaged report if available"
+  },
+  "status": "recorded-issue",
+  "observedManifestStatus": "passed",
+  "terminalManifest": true,
+  "durationMinutes": 10,
+  "elapsedMs": 601092.644042,
+  "completedCycles": 10,
+  "expectedCycles": 10,
+  "recordedFailure": null,
+  "issues": [
+    "CYCLE_1_OWNER_STAGE_NOT_IDLE",
+    "CYCLE_2_OWNER_STAGE_NOT_IDLE",
+    "CYCLE_3_OWNER_STAGE_NOT_IDLE",
+    "CYCLE_4_OWNER_STAGE_NOT_IDLE",
+    "CYCLE_5_OWNER_STAGE_NOT_IDLE",
+    "CYCLE_6_OWNER_STAGE_NOT_IDLE",
+    "CYCLE_7_OWNER_STAGE_NOT_IDLE",
+    "CYCLE_8_OWNER_STAGE_NOT_IDLE",
+    "CYCLE_9_OWNER_STAGE_NOT_IDLE",
+    "CYCLE_10_OWNER_STAGE_NOT_IDLE",
+    "CHECKPOINT_10_transport_NOT_IDLE_OR_UNAVAILABLE"
+  ],
+  "checkpoints": [
+    {
+      "name": "SC32-10min",
+      "minute": 10,
+      "scheduledOffsetMs": 600000,
+      "observedOffsetMs": 600001.537042,
+      "delayMs": 1.5370419999817386,
+      "completedCycles": 10,
+      "fixture": {
+        "accepted": 20,
+        "completed": 20,
+        "unexpected": 0
+      },
+      "sqlite": {
+        "conversations": 10,
+        "messages": 40,
+        "activeRuns": 0
+      },
+      "teamStatus": "passed",
+      "teamResultStatus": "passed",
+      "teamOracle": {
+        "status": "consistent",
+        "lane": "SC32-checkpoint-parent-leader-parallel4",
+        "failures": [],
+        "durable": {
+          "conversations": 6,
+          "completedResults": 6,
+          "completedReceipts": 5,
+          "parentId": "cac50d3c-38e5-490e-acc9-4a411223b0a1",
+          "leaderId": "fd0d12b2-2143-47bd-8c93-aea7b3c60cfa",
+          "workerId": "d0611456-fce9-4bba-ac08-a540ee57d714",
+          "workerIds": [
+            "d0611456-fce9-4bba-ac08-a540ee57d714",
+            "f8fc5c62-6080-41e3-a53c-ab2e15962eb5",
+            "360b90c2-fb2b-47c7-91cc-2b1fce0c08df",
+            "3872ec28-f9c1-41bd-b3aa-eed28f2c9d1b"
+          ]
+        },
+        "expectedRequests": 8,
+        "acceptedIdentities": {
+          "parent-delegates": 1,
+          "leader-delegates": 1,
+          "worker-3": 1,
+          "worker-1": 1,
+          "worker-4": 1,
+          "worker-2": 1,
+          "leader-synthesizes": 1,
+          "parent-synthesizes": 1
+        },
+        "completedIdentities": {
+          "parent-delegates": 1,
+          "leader-delegates": 1,
+          "worker-1": 1,
+          "worker-2": 1,
+          "worker-3": 1,
+          "worker-4": 1,
+          "leader-synthesizes": 1,
+          "parent-synthesizes": 1
+        }
+      },
+      "teamEventCounts": {
+        "accepted": 8,
+        "chunk": 11,
+        "completed": 8,
+        "barrier": 4
+      },
+      "resources": {
+        "native": {
+          "status": "available",
+          "processCount": 6,
+          "errors": [],
+          "summedRssMiB": 1330.390625,
+          "summedPhysicalFootprintMiB": 1747.6641464233398
+        },
+        "logicalStreams": {
+          "aggregate": {
+            "usedBytes": 120718,
+            "peakBytes": 2731842,
+            "maxBytes": 33554432
+          },
+          "transport": {
+            "usedBytes": 16896,
+            "peakBytes": 38400,
+            "maxBytes": 16777216,
+            "owners": 3,
+            "maxOwners": 1024,
+            "activeResultOwners": 2,
+            "connections": 1,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 4096,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 1751,
+            "disposedWrites": 0
+          },
+          "contextSource": {
+            "usedBytes": 0,
+            "peakBytes": 7096,
+            "maxBytes": 33554432
+          },
+          "dialogue": {
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608,
+            "liveScopes": 0,
+            "liveQuestions": 0
+          },
+          "channels": {
+            "usedBytes": 0,
+            "peakBytes": 832,
+            "maxBytes": 8388608
+          },
+          "conversationLive": {
+            "usedBytes": 103822,
+            "peakBytes": 125000,
+            "maxBytes": 4194304
+          },
+          "journal": {
+            "usedBytes": 0,
+            "peakBytes": 79346,
+            "maxBytes": 4194304
+          },
+          "replay": {
+            "usedBytes": 0,
+            "peakBytes": 1050624,
+            "maxBytes": 16777216
+          },
+          "runRetention": {
+            "usedBytes": 0,
+            "peakBytes": 1705440,
+            "maxBytes": 33554432
+          },
+          "acpRawReader": {
+            "usedBytes": 0,
+            "peakBytes": 2470,
+            "maxBytes": 16777216
+          }
+        },
+        "logicalStorage": {
+          "storage": {
+            "status": "available",
+            "logicalBytes": 1022069,
+            "logicalRows": 647,
+            "maxLogicalBytes": 268435456,
+            "maxLogicalRows": 1000000,
+            "physicalFileQuota": false
+          },
+          "dialogueStorage": {
+            "status": "available",
+            "logicalBytes": 0,
+            "logicalRows": 0,
+            "maxLogicalBytes": 67108864,
+            "maxLogicalRows": 100000,
+            "physicalFileQuota": false
+          }
+        },
+        "ownerIdleObservations": {
+          "channels": {
+            "status": "observed-zero",
+            "usedBytes": 0,
+            "peakBytes": 832,
+            "maxBytes": 8388608
+          },
+          "journal": {
+            "status": "observed-zero",
+            "usedBytes": 0,
+            "peakBytes": 79346,
+            "maxBytes": 4194304
+          },
+          "replay": {
+            "status": "observed-zero",
+            "usedBytes": 0,
+            "peakBytes": 1050624,
+            "maxBytes": 16777216
+          },
+          "runRetention": {
+            "status": "observed-zero",
+            "usedBytes": 0,
+            "peakBytes": 1705440,
+            "maxBytes": 33554432
+          },
+          "dialogue": {
+            "status": "observed-zero",
+            "usedBytes": 0,
+            "peakBytes": 0,
+            "maxBytes": 8388608,
+            "liveScopes": 0,
+            "liveQuestions": 0
+          },
+          "contextSource": {
+            "status": "observed-zero",
+            "usedBytes": 0,
+            "peakBytes": 7096,
+            "maxBytes": 33554432
+          },
+          "acpRawReader": {
+            "status": "observed-zero",
+            "usedBytes": 0,
+            "peakBytes": 2470,
+            "maxBytes": 16777216
+          },
+          "transport": {
+            "status": "missing-or-nonzero-or-over-cap",
+            "rawUsedBytes": 16896,
+            "observerRequest": {
+              "ownerId": "7047428a-90e6-482d-b023-f3c0a2d83f7c",
+              "reservedBytesAtSnapshot": 4352,
+              "stage": "transport"
+            },
+            "liveConnectionMetadataBytes": 4096,
+            "activeResultOwners": 2,
+            "queuedPackets": 0
+          }
+        }
+      },
+      "afterSupplementalResidency": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 2
+      },
+      "identityAndTimingValid": true
+    }
+  ],
+  "missingCheckpoints": [],
+  "mainFixtureEventCounts": {
+    "accepted": 20,
+    "chunk": 20,
+    "completed": 20
+  },
+  "finalCleanup": {
+    "status": "observed-zero-owned",
+    "evidence": {
+      "status": "exit-confirmed",
+      "ownedCount": 239,
+      "remaining": 0,
+      "stopAttempt": 1,
+      "signal": "SIGTERM"
+    }
+  },
+  "reportStatus": "quality-passed-performance-inconclusive",
+  "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+  "perCycle": [
+    {
+      "cycle": 1,
+      "cycleEndOffsetMs": 9175.322499999998,
+      "elapsedMs": 9175.200582999998,
+      "native": {
+        "status": "available",
+        "processCount": 5,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          }
+        ],
+        "summedRssMiB": 1402.734375,
+        "summedPhysicalFootprintMiB": 1308.1314544677734,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 48224,
+          "peakBytes": 291721,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7080,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 35680,
+          "peakBytes": 35680,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35349,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198630,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:01:36.547Z",
+          "status": "available",
+          "rss": 771342336,
+          "heapUsed": 178696733,
+          "heapTotal": 174949376,
+          "external": 56463219,
+          "arrayBuffers": 2545657,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:01:36.598Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 36347816,
+              "totalSize": 93061120,
+              "embedderHeapUsedSize": 4412296,
+              "backingStorageSize": 5620105
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 1,
+            "nodes": 645,
+            "jsEventListeners": 1026
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 157068,
+          "logicalRows": 104,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 2,
+        "completed": 2,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 1,
+        "messages": 4,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "460d5ee6-b039-4242-8027-e4a8d16aad93",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    },
+    {
+      "cycle": 2,
+      "cycleEndOffsetMs": 66610.262667,
+      "elapsedMs": 6599.364291999998,
+      "native": {
+        "status": "available",
+        "processCount": 6,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          },
+          {
+            "pid": 31510,
+            "startTime": "000000001792648899599515"
+          }
+        ],
+        "summedRssMiB": 1555.890625,
+        "summedPhysicalFootprintMiB": 1345.6953048706055,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 66088,
+          "peakBytes": 309581,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7080,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 53544,
+          "peakBytes": 53544,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35349,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198630,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:02:35.902Z",
+          "status": "available",
+          "rss": 775536640,
+          "heapUsed": 178017316,
+          "heapTotal": 175141888,
+          "external": 56232268,
+          "arrayBuffers": 1991359,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:02:35.941Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 38553916,
+              "totalSize": 52363264,
+              "embedderHeapUsedSize": 5220544,
+              "backingStorageSize": 9579743
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 3,
+            "nodes": 940,
+            "jsEventListeners": 1210
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 235656,
+          "logicalRows": 156,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 4,
+        "completed": 4,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 2,
+        "messages": 8,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "6b855865-c12f-4135-aaa8-4b516e85d345",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    },
+    {
+      "cycle": 3,
+      "cycleEndOffsetMs": 126223.75200000001,
+      "elapsedMs": 6222.0863750000135,
+      "native": {
+        "status": "available",
+        "processCount": 6,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          },
+          {
+            "pid": 31510,
+            "startTime": "000000001792648899599515"
+          }
+        ],
+        "summedRssMiB": 1588.265625,
+        "summedPhysicalFootprintMiB": 1306.3984756469727,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 83952,
+          "peakBytes": 327445,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7080,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 71408,
+          "peakBytes": 71408,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35349,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198630,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:03:36.077Z",
+          "status": "available",
+          "rss": 776880128,
+          "heapUsed": 148671260,
+          "heapTotal": 173754368,
+          "external": 33376436,
+          "arrayBuffers": 1929612,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:03:36.112Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 42800216,
+              "totalSize": 56295424,
+              "embedderHeapUsedSize": 9812360,
+              "backingStorageSize": 9623279
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 2,
+            "nodes": 1850,
+            "jsEventListeners": 2438
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 314244,
+          "logicalRows": 208,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 6,
+        "completed": 6,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 3,
+        "messages": 12,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "25979c9c-1ea1-4358-b154-df4410c0182a",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    },
+    {
+      "cycle": 4,
+      "cycleEndOffsetMs": 186448.859417,
+      "elapsedMs": 6422.039749999996,
+      "native": {
+        "status": "available",
+        "processCount": 6,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          },
+          {
+            "pid": 31510,
+            "startTime": "000000001792648899599515"
+          }
+        ],
+        "summedRssMiB": 1594.0,
+        "summedPhysicalFootprintMiB": 1306.3828964233398,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 101816,
+          "peakBytes": 345317,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7084,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 89272,
+          "peakBytes": 89272,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35349,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198630,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:04:36.612Z",
+          "status": "available",
+          "rss": 777322496,
+          "heapUsed": 146803992,
+          "heapTotal": 171644928,
+          "external": 31870495,
+          "arrayBuffers": 1868793,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:04:36.651Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 37748860,
+              "totalSize": 54460416,
+              "embedderHeapUsedSize": 6566712,
+              "backingStorageSize": 9598387
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 2,
+            "nodes": 1635,
+            "jsEventListeners": 1984
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 392832,
+          "logicalRows": 260,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 8,
+        "completed": 8,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 4,
+        "messages": 16,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "b7052150-4024-4aa6-a0ea-81caf18dd8b8",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    },
+    {
+      "cycle": 5,
+      "cycleEndOffsetMs": 246696.956292,
+      "elapsedMs": 6678.53899999999,
+      "native": {
+        "status": "available",
+        "processCount": 6,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          },
+          {
+            "pid": 31510,
+            "startTime": "000000001792648899599515"
+          }
+        ],
+        "summedRssMiB": 1619.765625,
+        "summedPhysicalFootprintMiB": 1377.6797943115234,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 119680,
+          "peakBytes": 363173,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7084,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 107136,
+          "peakBytes": 107136,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35349,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198630,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:05:35.955Z",
+          "status": "available",
+          "rss": 777633792,
+          "heapUsed": 147675971,
+          "heapTotal": 171273216,
+          "external": 32707689,
+          "arrayBuffers": 1873425,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:05:35.994Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 43379284,
+              "totalSize": 57344000,
+              "embedderHeapUsedSize": 12245208,
+              "backingStorageSize": 9636809
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 3,
+            "nodes": 3386,
+            "jsEventListeners": 4506
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 471420,
+          "logicalRows": 312,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 10,
+        "completed": 10,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 5,
+        "messages": 20,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "7e3c360b-e70e-4206-b36f-014b349a7318",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    },
+    {
+      "cycle": 6,
+      "cycleEndOffsetMs": 305817.144584,
+      "elapsedMs": 5796.137999999977,
+      "native": {
+        "status": "available",
+        "processCount": 6,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          },
+          {
+            "pid": 31510,
+            "startTime": "000000001792648899599515"
+          }
+        ],
+        "summedRssMiB": 1632.15625,
+        "summedPhysicalFootprintMiB": 1344.5704193115234,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 137544,
+          "peakBytes": 381037,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7084,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 125000,
+          "peakBytes": 125000,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35349,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198630,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:06:35.248Z",
+          "status": "available",
+          "rss": 778059776,
+          "heapUsed": 148343277,
+          "heapTotal": 172310528,
+          "external": 33340381,
+          "arrayBuffers": 1867670,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:06:35.286Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 42422920,
+              "totalSize": 53936128,
+              "embedderHeapUsedSize": 7056320,
+              "backingStorageSize": 9597977
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 3,
+            "nodes": 2286,
+            "jsEventListeners": 2471
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 550008,
+          "logicalRows": 364,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 12,
+        "completed": 12,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 6,
+        "messages": 24,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "0be40a1e-cdb0-4cc9-b55e-b8d26bf7c553",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    },
+    {
+      "cycle": 7,
+      "cycleEndOffsetMs": 366695.918709,
+      "elapsedMs": 6693.900916999963,
+      "native": {
+        "status": "available",
+        "processCount": 6,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          },
+          {
+            "pid": 31510,
+            "startTime": "000000001792648899599515"
+          }
+        ],
+        "summedRssMiB": 1636.71875,
+        "summedPhysicalFootprintMiB": 1365.132942199707,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 119728,
+          "peakBytes": 381037,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7084,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 107184,
+          "peakBytes": 125000,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35349,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198630,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:07:36.057Z",
+          "status": "available",
+          "rss": 779141120,
+          "heapUsed": 148247420,
+          "heapTotal": 173140992,
+          "external": 33464759,
+          "arrayBuffers": 1876517,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:07:36.095Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 45370136,
+              "totalSize": 59703296,
+              "embedderHeapUsedSize": 11251216,
+              "backingStorageSize": 9635523
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 3,
+            "nodes": 3195,
+            "jsEventListeners": 3883
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 628596,
+          "logicalRows": 416,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 14,
+        "completed": 14,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 7,
+        "messages": 28,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "d032f275-39cb-44f1-b063-54f26ec583ce",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    },
+    {
+      "cycle": 8,
+      "cycleEndOffsetMs": 426353.810584,
+      "elapsedMs": 6351.182958999998,
+      "native": {
+        "status": "available",
+        "processCount": 6,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          },
+          {
+            "pid": 31510,
+            "startTime": "000000001792648899599515"
+          }
+        ],
+        "summedRssMiB": 1170.890625,
+        "summedPhysicalFootprintMiB": 1633.5704650878906,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 119728,
+          "peakBytes": 381037,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7084,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 107184,
+          "peakBytes": 125000,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35349,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198630,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:08:35.929Z",
+          "status": "available",
+          "rss": 480952320,
+          "heapUsed": 148763505,
+          "heapTotal": 172934144,
+          "external": 33943214,
+          "arrayBuffers": 1884864,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:08:35.966Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 41532248,
+              "totalSize": 53411840,
+              "embedderHeapUsedSize": 7205680,
+              "backingStorageSize": 9594315
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 3,
+            "nodes": 2862,
+            "jsEventListeners": 3050
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 707184,
+          "logicalRows": 468,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 16,
+        "completed": 16,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 8,
+        "messages": 32,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "91e1dd3d-4540-4161-a22e-065e79128efb",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    },
+    {
+      "cycle": 9,
+      "cycleEndOffsetMs": 486812.247125,
+      "elapsedMs": 6780.369040999969,
+      "native": {
+        "status": "available",
+        "processCount": 6,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          },
+          {
+            "pid": 31510,
+            "startTime": "000000001792648899599515"
+          }
+        ],
+        "summedRssMiB": 1265.015625,
+        "summedPhysicalFootprintMiB": 1656.3360900878906,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 119728,
+          "peakBytes": 381037,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7084,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 107184,
+          "peakBytes": 125000,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35349,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198630,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:09:35.916Z",
+          "status": "available",
+          "rss": 523534336,
+          "heapUsed": 149883968,
+          "heapTotal": 173304832,
+          "external": 35079469,
+          "arrayBuffers": 1881098,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:09:35.958Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 43648060,
+              "totalSize": 56033280,
+              "embedderHeapUsedSize": 7306896,
+              "backingStorageSize": 9591494
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 3,
+            "nodes": 3147,
+            "jsEventListeners": 3156
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 785772,
+          "logicalRows": 520,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 18,
+        "completed": 18,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 9,
+        "messages": 36,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "c27d5ef1-cf92-42cc-b398-264dc854397f",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    },
+    {
+      "cycle": 10,
+      "cycleEndOffsetMs": 546661.542542,
+      "elapsedMs": 6659.6856249999255,
+      "native": {
+        "status": "available",
+        "processCount": 6,
+        "identities": [
+          {
+            "pid": 31155,
+            "startTime": "000000001792648883673943"
+          },
+          {
+            "pid": 31159,
+            "startTime": "000000001792648883935762"
+          },
+          {
+            "pid": 31160,
+            "startTime": "000000001792648883939053"
+          },
+          {
+            "pid": 31161,
+            "startTime": "000000001792648883991261"
+          },
+          {
+            "pid": 31216,
+            "startTime": "000000001792648887953457"
+          },
+          {
+            "pid": 31510,
+            "startTime": "000000001792648899599515"
+          }
+        ],
+        "summedRssMiB": 1281.171875,
+        "summedPhysicalFootprintMiB": 1677.4142150878906,
+        "errors": []
+      },
+      "logicalStreams": {
+        "aggregate": {
+          "usedBytes": 119736,
+          "peakBytes": 381037,
+          "maxBytes": 33554432
+        },
+        "transport": {
+          "usedBytes": 12544,
+          "peakBytes": 38400,
+          "maxBytes": 16777216
+        },
+        "contextSource": {
+          "usedBytes": 0,
+          "peakBytes": 7096,
+          "maxBytes": 33554432
+        },
+        "dialogue": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608,
+          "liveScopes": 0,
+          "liveQuestions": 0
+        },
+        "channels": {
+          "usedBytes": 0,
+          "peakBytes": 0,
+          "maxBytes": 8388608
+        },
+        "conversationLive": {
+          "usedBytes": 107192,
+          "peakBytes": 125000,
+          "maxBytes": 4194304
+        },
+        "journal": {
+          "usedBytes": 0,
+          "peakBytes": 35360,
+          "maxBytes": 4194304
+        },
+        "replay": {
+          "usedBytes": 0,
+          "peakBytes": 918,
+          "maxBytes": 16777216
+        },
+        "runRetention": {
+          "usedBytes": 0,
+          "peakBytes": 198639,
+          "maxBytes": 33554432
+        },
+        "acpRawReader": {
+          "usedBytes": 0,
+          "peakBytes": 2470,
+          "maxBytes": 16777216
+        }
+      },
+      "runtimeMemory": {
+        "backend": {
+          "runtime": "bun",
+          "pid": 31161,
+          "observedAt": "2026-10-22T06:10:35.977Z",
+          "status": "available",
+          "rss": 525778944,
+          "heapUsed": 150224490,
+          "heapTotal": 173029376,
+          "external": 35358973,
+          "arrayBuffers": 1887909,
+          "logicalPayloadAccounting": false
+        },
+        "renderer": {
+          "status": "available",
+          "observedAtUtc": "2026-10-22T06:10:36.019Z",
+          "source": "Chromium CDP Runtime.getHeapUsage + Memory.getDOMCounters; no forced GC",
+          "heap": {
+            "status": "available",
+            "bytes": {
+              "usedSize": 40145112,
+              "totalSize": 57606144,
+              "embedderHeapUsedSize": 7844584,
+              "backingStorageSize": 9594163
+            }
+          },
+          "dom": {
+            "status": "available",
+            "documents": 3,
+            "nodes": 3491,
+            "jsEventListeners": 3537
+          },
+          "physicalHeapOrLeakProof": false
+        }
+      },
+      "logicalStorage": {
+        "storage": {
+          "status": "available",
+          "logicalBytes": 864392,
+          "logicalRows": 572,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 0,
+          "logicalRows": 0,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        }
+      },
+      "httpCumulative": {
+        "accepted": 20,
+        "completed": 20,
+        "unexpected": 0
+      },
+      "acp": {
+        "status": "passed",
+        "accepted": 2,
+        "prompts": 2,
+        "errors": []
+      },
+      "sqlite": {
+        "conversations": 10,
+        "messages": 40,
+        "activeRuns": 0
+      },
+      "afterRouteCleanup": {
+        "guests": [],
+        "editors": 0,
+        "messageSelectionRoots": 0
+      },
+      "ownerIdleObservations": {
+        "channels": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "journal": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "replay": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "runRetention": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "dialogue": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "contextSource": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "acpRawReader": {
+          "status": "observed-zero",
+          "usedBytes": 0
+        },
+        "transport": {
+          "status": "observed-nonzero-needs-owner-context",
+          "rawUsedBytes": 12544,
+          "observerRequest": {
+            "ownerId": "1f175f26-0f9b-4098-8881-0efa9d0f2569",
+            "reservedBytesAtSnapshot": 4352,
+            "stage": "transport"
+          },
+          "liveConnectionMetadataBytes": 4096,
+          "activeResultOwners": 1,
+          "queuedPackets": 0,
+          "meaning": "zero non-observer payload; raw stage preserved, live connection metadata explicit"
+        }
+      },
+      "inFlightConclusion": "observed-nonzero"
+    }
+  ],
+  "descriptiveMetrics": {
+    "summedRssMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 1170.890625,
+      "maximum": 1636.71875,
+      "median": 1572.078125,
+      "first5Median": 1588.265625,
+      "last5Median": 1281.171875,
+      "lastMinusFirstMedian": -307.09375,
+      "olsSlopePerMinute": -30.960203388529017,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "summedPhysicalFootprintMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 1306.3828964233398,
+      "maximum": 1677.4142150878906,
+      "median": 1355.4141235351562,
+      "first5Median": 1308.1314544677734,
+      "last5Median": 1633.5704650878906,
+      "lastMinusFirstMedian": 325.4390106201172,
+      "olsSlopePerMinute": 44.24999235825652,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "backendRuntime.rssMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 458.671875,
+      "maximum": 743.046875,
+      "median": 740.25,
+      "first5Median": 740.890625,
+      "last5Median": 501.421875,
+      "lastMinusFirstMedian": -239.46875,
+      "olsSlopePerMinute": -31.598094683695418,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "backendRuntime.heapUsedMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 140.0031967163086,
+      "maximum": 170.41848468780518,
+      "median": 141.8279480934143,
+      "first5Median": 141.78396224975586,
+      "last5Median": 141.87193393707275,
+      "lastMinusFirstMedian": 0.08797168731689453,
+      "olsSlopePerMinute": -2.585118271239902,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "backendRuntime.heapTotalMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 163.3388671875,
+      "maximum": 167.0283203125,
+      "median": 165.06689453125,
+      "first5Median": 165.705078125,
+      "last5Median": 165.013671875,
+      "lastMinusFirstMedian": -0.69140625,
+      "olsSlopePerMinute": -0.16565313351837932,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "backendRuntime.externalMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 30.39407253265381,
+      "maximum": 53.84752178192139,
+      "median": 32.14262628555298,
+      "first5Median": 31.830249786376953,
+      "last5Median": 32.370771408081055,
+      "lastMinusFirstMedian": 0.5405216217041016,
+      "olsSlopePerMinute": -1.903646283666541,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "backendRuntime.arrayBuffersMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 1.781148910522461,
+      "maximum": 2.427727699279785,
+      "median": 1.795750617980957,
+      "first5Median": 1.8402214050292969,
+      "last5Median": 1.793954849243164,
+      "lastMinusFirstMedian": -0.04626655578613281,
+      "olsSlopePerMinute": -0.03972827721475401,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "rendererHeap.usedSizeMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 34.663978576660156,
+      "maximum": 43.268333435058594,
+      "median": 40.03294372558594,
+      "first5Median": 36.767879486083984,
+      "last5Median": 40.45764923095703,
+      "lastMinusFirstMedian": 3.689769744873047,
+      "olsSlopePerMinute": 0.49324074475010393,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "rendererHeap.totalSizeMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 49.9375,
+      "maximum": 88.75,
+      "median": 53.5625,
+      "first5Median": 53.6875,
+      "last5Median": 53.4375,
+      "lastMinusFirstMedian": -0.25,
+      "olsSlopePerMinute": -1.6970423136185642,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "rendererHeap.embedderHeapUsedSizeMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 4.207893371582031,
+      "maximum": 11.677940368652344,
+      "median": 6.920135498046875,
+      "first5Median": 6.262504577636719,
+      "last5Median": 6.9683990478515625,
+      "lastMinusFirstMedian": 0.7058944702148438,
+      "olsSlopePerMinute": 0.2382950758160245,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "rendererHeap.backingStorageSizeMiB": {
+      "unit": "MiB",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 5.359749794006348,
+      "maximum": 9.190377235412598,
+      "median": 9.15159797668457,
+      "first5Median": 9.153735160827637,
+      "last5Median": 9.14985179901123,
+      "lastMinusFirstMedian": -0.00388336181640625,
+      "olsSlopePerMinute": 0.20577653265456827,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "rendererDom.documents": {
+      "unit": "count",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 1,
+      "maximum": 3,
+      "median": 3.0,
+      "first5Median": 2,
+      "last5Median": 3,
+      "lastMinusFirstMedian": 1,
+      "olsSlopePerMinute": 0.15741700447730658,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "rendererDom.nodes": {
+      "unit": "count",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 645,
+      "maximum": 3491,
+      "median": 2574.0,
+      "first5Median": 1635,
+      "last5Median": 3147,
+      "lastMinusFirstMedian": 1512,
+      "olsSlopePerMinute": 301.7259871971131,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "rendererDom.jsEventListeners": {
+      "unit": "count",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 1026,
+      "maximum": 4506,
+      "median": 2760.5,
+      "first5Median": 1984,
+      "last5Median": 3156,
+      "lastMinusFirstMedian": 1172,
+      "olsSlopePerMinute": 260.61087429715985,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.aggregate.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 48224,
+      "maximum": 137544,
+      "median": 119704.0,
+      "first5Median": 83952,
+      "last5Median": 119728,
+      "lastMinusFirstMedian": 35776,
+      "olsSlopePerMinute": 7694.338207084454,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.aggregate.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 291721,
+      "maximum": 381037,
+      "median": 372105.0,
+      "first5Median": 327445,
+      "last5Median": 381037,
+      "lastMinusFirstMedian": 53592,
+      "olsSlopePerMinute": 10294.055803093817,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.transport.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 12544,
+      "maximum": 12544,
+      "median": 12544.0,
+      "first5Median": 12544,
+      "last5Median": 12544,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.transport.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 38400,
+      "maximum": 38400,
+      "median": 38400.0,
+      "first5Median": 38400,
+      "last5Median": 38400,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.contextSource.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.contextSource.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 7080,
+      "maximum": 7096,
+      "median": 7084.0,
+      "first5Median": 7080,
+      "last5Median": 7084,
+      "lastMinusFirstMedian": 4,
+      "olsSlopePerMinute": 1.1668506963368914,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.dialogue.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.dialogue.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.channels.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.channels.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.conversationLive.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 35680,
+      "maximum": 125000,
+      "median": 107160.0,
+      "first5Median": 71408,
+      "last5Median": 107184,
+      "lastMinusFirstMedian": 35776,
+      "olsSlopePerMinute": 7694.338207084454,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.conversationLive.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 35680,
+      "maximum": 125000,
+      "median": 116068.0,
+      "first5Median": 71408,
+      "last5Median": 125000,
+      "lastMinusFirstMedian": 53592,
+      "olsSlopePerMinute": 10294.41947702847,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.journal.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.journal.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 35349,
+      "maximum": 35360,
+      "median": 35349.0,
+      "first5Median": 35349,
+      "last5Median": 35349,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.6023080816775007,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.replay.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.replay.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 918,
+      "maximum": 918,
+      "median": 918.0,
+      "first5Median": 918,
+      "last5Median": 918,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.runRetention.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.runRetention.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 198630,
+      "maximum": 198639,
+      "median": 198630.0,
+      "first5Median": 198630,
+      "last5Median": 198630,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.4927975213725006,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.acpRawReader.usedBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "streams.acpRawReader.peakBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 2470,
+      "maximum": 2470,
+      "median": 2470.0,
+      "first5Median": 2470,
+      "last5Median": 2470,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "storage.logicalBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 157068,
+      "maximum": 864392,
+      "median": 510714.0,
+      "first5Median": 314244,
+      "last5Median": 707184,
+      "lastMinusFirstMedian": 392940,
+      "olsSlopePerMinute": 78752.802846336,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "storage.logicalRows": {
+      "unit": "rows",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 104,
+      "maximum": 572,
+      "median": 338.0,
+      "first5Median": 208,
+      "last5Median": 468,
+      "lastMinusFirstMedian": 260,
+      "olsSlopePerMinute": 52.107887148461565,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "dialogueStorage.logicalBytes": {
+      "unit": "bytes",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "dialogueStorage.logicalRows": {
+      "unit": "rows",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 0,
+      "maximum": 0,
+      "median": 0.0,
+      "first5Median": 0,
+      "last5Median": 0,
+      "lastMinusFirstMedian": 0,
+      "olsSlopePerMinute": 0.0,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    },
+    "cycleElapsedMs": {
+      "unit": "ms",
+      "samples": 10,
+      "missingSamples": 0,
+      "status": "descriptive-only",
+      "minimum": 5796.137999999977,
+      "maximum": 9175.200582999998,
+      "median": 6629.524958499962,
+      "first5Median": 6599.364291999998,
+      "last5Median": 6659.6856249999255,
+      "lastMinusFirstMedian": 60.32133299992711,
+      "olsSlopePerMinute": -125.06007922882948,
+      "slopeMeaning": "Descriptive OLS versus cycle end offset, not causal inference or leak classification."
+    }
+  },
+  "limitations": [
+    "Descriptive observations of this workload/build only; no proof of absence/presence of a leak.",
+    "Native/resource snapshots are collected in onCycle before editor/browser route teardown. Cycle-end offset is a proxy for their time, not an exact native sample timestamp; later residency/SQLite checks are separate observations.",
+    "No p95/p99 or statistical production acceptance is inferred from cycle count or a single soak.",
+    "Summed RSS/physical footprint is not exclusive physical RAM; identities, process churn, GC and caches can change sums.",
+    "Polling misses intermediate peaks and exited processes. Stage peakBytes is a cumulative accounting high-water mark, not a per-cycle physical heap peak.",
+    "Logical storage growth can be intentional durable retention; logical bytes/rows are not SQLite/WAL/index/filesystem size.",
+    "Only fields actually recorded are analyzed. Missing metrics/cleanup are unavailable, never silently zero.",
+    "Runtime/CDP heap and DOM counters do not imply exclusive physical RAM or leak classification. Metrics absent in older runs remain unavailable.",
+    "Nonzero retained conversationLive/aggregate bytes may be intentional ring retention; journal/channels/replay/runRetention/dialogue require separate owner-idle evidence."
+  ],
+  "analyzedAtUtc": "2026-10-22T12:09:05.878810+00:00",
+  "inputs": [
+    {
+      "path": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-manifest.json",
+      "sha256": "fcf9817a3020026c9222bae06e61df56e9f0dbab160263a7291fbbf88fada355",
+      "bytes": 156695
+    },
+    {
+      "path": "/private/tmp/lilka-quality-kq8qGH/artifacts/packaged-report.json",
+      "sha256": "6aeed3a7b84dbfc7f018c1d64e2a6157599204ed64bed8bdb760cceaf961b73e",
+      "bytes": 1605590
+    },
+    {
+      "path": "/private/tmp/lilka-quality-kq8qGH/artifacts/soak-fixture-events.json",
+      "sha256": "9b890ab231abdca9cbdd90f1b601d8de088f5c9f27ec8c2c5fa6805a7516395d",
+      "bytes": 5158
+    }
+  ]
+}

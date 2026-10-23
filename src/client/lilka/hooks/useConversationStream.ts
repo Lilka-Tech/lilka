@@ -1,3 +1,9 @@
+import { waitForPendingStartCancellation } from '@/client/lilka/utils/pending-start-cancellation';
+import { startConversationJournalReplay, type ConversationReplayPage } from './conversation-journal-replay';
+import { sharedGenerationActivity } from '@/client/lilka/hooks/useSharedGenerationActivity';
+import { useResidentPayloadLease } from './useResidentPayloadLease';
+import { useConversationHistoryWindow, type ConversationHistoryNavigation } from './useConversationHistoryWindow';
+import { useConversationDeliveryRefresh } from './useConversationDeliveryRefresh';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
@@ -9,9 +15,13 @@ import {
   createStreamUiState,
   parseStreamUiEvent,
   reduceParsedStreamUiEvent,
+  deferStreamUiPresentation,
+  resetStreamUiState,
   type StreamUiPart,
   type StreamUiToolCall,
 } from '@/client/lilka/utils/stream-event-state';
+import { StreamSourceReconciler } from '@/client/lilka/utils/stream-source-reconciliation';
+import { logicalPayloadUpperBytes, admitStreamPresentationEvent, resetStreamPresentationBudget } from '@/client/lilka/utils/stream-presentation-budget';
 import { createStreamUpdateScheduler } from '@/client/lilka/utils/stream-update-scheduler';
 import type { ConversationMessageInput } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationStreamAttachmentInput, WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
@@ -46,6 +56,7 @@ export interface ProviderFallbackEvent {
 
 export interface ConversationStreamingState {
   progress?: ConversationProgress;
+  recoveringFromJournal?: boolean;
   runId?: string;
   /** Accumulated assistant text (token-by-token). */
   text: string;
@@ -142,6 +153,7 @@ export interface UseConversationStreamOptions {
 export interface UseConversationStreamReturn {
   /** Persisted messages from the conversation aggregate. */
   messages: ConversationMessage[];
+  historyNavigation: ConversationHistoryNavigation;
   contextCheckpoints: ConversationContextCheckpoint[];
   /** In-flight assistant response. `null` when no stream is active. */
   streaming: ConversationStreamingState | null;
@@ -194,9 +206,9 @@ export function useConversationStream({
   surfaceActive = true,
 }: UseConversationStreamOptions): UseConversationStreamReturn {
   const utils = trpc.useUtils();
-  const conversation = trpc.conversationRouter.queryConversationById.useQuery({
-    id: conversationId,
-  });
+  const metadata = trpc.conversationRouter.queryConversationById.useQuery({ id: conversationId }, { gcTime: 0 });
+  const history = useConversationHistoryWindow(conversationId, surfaceActive, metadata.dataUpdatedAt);
+  const conversation = { ...metadata, data: metadata.data ? { ...metadata.data, messages: history.messages } : undefined };
 
   const [streaming, setStreaming] = useState<ConversationStreamingState | null>(null);
   const [completedResponses, setCompletedResponses] = useState<ConversationMessage[]>([]);
@@ -229,11 +241,19 @@ export function useConversationStream({
 
   useEffect(() => {
     if (lastSentRef.current || !conversation.data?.messages?.length) return;
-    const lastUserMessage = [...conversation.data.messages].reverse().find((message) => message.role === MessageRole.USER);
-    if (!lastUserMessage) return;
-    const request = recoverConversationRequest(lastUserMessage as unknown as ConversationMessage);
-    if (request) lastSentRef.current = request;
-  }, [conversation.data?.messages]);
+    let disposed = false;
+    void (async () => {
+      const page = history.navigation.historical || history.navigation.search
+        ? await trpcClient.messageRouter.queryConversationMessagesPage.query({ conversationId, limit: 10 }).catch(() => null)
+        : null;
+      const rows = page?.messages ?? (history.navigation.historical || history.navigation.search ? [] : conversation.data?.messages ?? []);
+      const lastUserMessage = [...rows].reverse().find(message => message.role === MessageRole.USER);
+      if (!lastUserMessage) return;
+      const request = await recoverDurableConversationRequest(conversationId, lastUserMessage as unknown as ConversationMessage);
+      if (!disposed && !lastSentRef.current && request) lastSentRef.current = request;
+    })();
+    return () => { disposed = true; };
+  }, [conversationId, conversation.data?.messages, history.navigation.historical, history.navigation.search]);
   const drainingQueueRef = useRef(false);
   const sendRef = useRef<(userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>>(
     async () => {},
@@ -246,6 +266,10 @@ export function useConversationStream({
     eventIndexRef: { current: number };
   } | null>(null);
   const streamOwnerRef = useRef<symbol | null>(null);
+  const pendingStartRef = useRef<{
+    owner: symbol; conversationId: string; phase: 'guard' | 'request'; cancelled: boolean;
+    completion: Promise<boolean>; complete: (success: boolean) => void;
+  } | null>(null);
   const mountedRef = useRef(true);
   const visibleConversationIdRef = useRef(conversationId);
   const projectIdRef = useRef<string | null>(openingProjectId ?? null);
@@ -254,8 +278,9 @@ export function useConversationStream({
   if (!streamingSchedulerRef.current) {
     streamingSchedulerRef.current = createStreamUpdateScheduler((state) => setStreaming(state ? { ...state } : null));
   }
-  const throttledSetStreaming = useCallback((state: ConversationStreamingState | null) => {
-    streamingSchedulerRef.current?.schedule(state);
+  const throttledSetStreaming = useCallback((state: ConversationStreamingState | null | (() => ConversationStreamingState | null)) => {
+    if (typeof state === 'function') streamingSchedulerRef.current?.scheduleLazy(state);
+    else streamingSchedulerRef.current?.schedule(state);
   }, []);
   const replaceAcpUserPrompt = useCallback((prompt: AcpUserPromptState | null) => {
     acpUserPromptRef.current = prompt;
@@ -263,14 +288,25 @@ export function useConversationStream({
   }, []);
   const markSubscriptionActive = useCallback((active: boolean) => {
     setHasActiveSubscription(active);
-  }, []);
+    sharedGenerationActivity.hint(conversationId);
+  }, [conversationId]);
   const refreshServerActiveRun = useCallback(async () => {
-    const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+    const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => undefined);
+    if (active === undefined) return null;
     const isActive = active?.status === 'pending' || active?.status === 'running';
     setHasServerActiveRun(isActive);
     return active;
   }, [conversationId]);
   const isGenerating = streaming !== null || hasActiveSubscription || hasServerActiveRun;
+  const liveAdmitted = useResidentPayloadLease(conversationId, 4 * 1024 * 1024, surfaceActive || isGenerating || pendingUserMessage !== null || completedResponses.length > 0 || lastSentRef.current !== null);
+  const liveSurfaceActive = surfaceActive && liveAdmitted;
+  useConversationDeliveryRefresh({
+    conversationId,
+    surfaceActive,
+    activeGeneration: isGenerating,
+    messages: conversation.data?.id === conversationId ? conversation.data.messages : undefined,
+    refresh: (id) => utils.conversationRouter.queryConversationById.invalidate({ id }),
+  });
   // Clears streaming state immediately and in sync with the throttled ref/rAF above,
   // so a pending animation frame can't resurrect a stale (e.g. errored-out) tool-call
   // display after settle()/reset already cleared it.
@@ -296,7 +332,7 @@ export function useConversationStream({
         usage: state.usage,
         createdAt: new Date(),
       };
-      setCompletedResponses((current) => [...current.filter((message) => message.generationRunId !== runId), response]);
+      setCompletedResponses((current) => [...current.filter((message) => message.generationRunId !== runId).slice(-1), response]);
     },
     [],
   );
@@ -312,10 +348,21 @@ export function useConversationStream({
     });
   }, [conversation.data?.messages]);
   const attachActiveRunRef = useRef<(() => Promise<void>) | null>(null);
-  const surfaceActiveRef = useRef(surfaceActive);
+  const surfaceActiveRef = useRef(liveSurfaceActive);
   useEffect(() => {
-    surfaceActiveRef.current = surfaceActive;
-  }, [surfaceActive]);
+    surfaceActiveRef.current = liveSurfaceActive;
+  }, [liveSurfaceActive]);
+  useEffect(() => {
+    if (liveSurfaceActive) return;
+    const current = subscriptionRef.current;
+    if (current) {
+      current.unsubscribe();
+      subscriptionRef.current = null;
+      streamOwnerRef.current = null;
+      markSubscriptionActive(false);
+    }
+    resetStreaming();
+  }, [liveSurfaceActive, markSubscriptionActive, resetStreaming]);
   const conversationAgentId =
     conversation.data?.kind === ConversationKind.AGENT && typeof conversation.data.targetId === 'string' ? conversation.data.targetId : undefined;
   const resolvedAgentId = agentId ?? conversationAgentId;
@@ -331,6 +378,7 @@ export function useConversationStream({
     // mount effects after the initial send; resetting here erased its bubble.
     if (initializedConversationIdRef.current === conversationId) return;
     initializedConversationIdRef.current = conversationId;
+    if (pendingStartRef.current?.conversationId !== conversationId) pendingStartRef.current = null;
     setCompletedResponses([]);
     streamOwnerRef.current = null;
     visibleConversationIdRef.current = conversationId;
@@ -352,9 +400,9 @@ export function useConversationStream({
     autoResumedRunIdsRef.current = new Set();
   }, [conversationId, resetStreaming]);
 
-  // The chat is stream-driven: the generation subscription reports liveness
-  // (`hasActiveSubscription`) and terminal state (`settle`) directly, so there
-  // is NO polling loop here. We only check the server's active-run status ONCE
+  // The generation subscription reports liveness and terminal state directly.
+  // Active-run status is not polled. Delivery receipts refresh separately while
+  // generation or receipt processing is active. We check server run status ONCE
   // when the conversation is (re)opened, to reattach to a generation that was
   // already in flight before this view mounted (e.g. after a reload or tab
   // switch). Steady-state liveness comes entirely from the subscription.
@@ -371,9 +419,9 @@ export function useConversationStream({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useEffect(() => {
-    if (!surfaceActive || !hasServerActiveRun || subscriptionRef.current) return;
+    if (!liveSurfaceActive || !hasServerActiveRun || subscriptionRef.current) return;
     void attachActiveRunRef.current?.();
-  }, [surfaceActive, hasServerActiveRun, conversationId]);
+  }, [liveSurfaceActive, hasServerActiveRun, conversationId]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useEffect(() => {
@@ -386,7 +434,9 @@ export function useConversationStream({
 
     const attachActiveRun = async () => {
       if (!surfaceActiveRef.current || subscriptionRef.current) return;
-      const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+      const activeRun = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => undefined);
+      if (activeRun === undefined) return;
+      if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId && !subscriptionRef.current) setHasServerActiveRun(activeRun?.status === 'pending' || activeRun?.status === 'running');
       if (
         disposed ||
         subscriptionRef.current ||
@@ -535,7 +585,7 @@ export function useConversationStream({
     return () => {
       disposed = true;
     };
-  }, [conversationId, throttledSetStreaming, resetStreaming, utils, replaceAcpUserPrompt, markSubscriptionActive, refreshServerActiveRun, surfaceActive]);
+  }, [conversationId, throttledSetStreaming, resetStreaming, utils, replaceAcpUserPrompt, markSubscriptionActive, refreshServerActiveRun, liveSurfaceActive]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -550,6 +600,27 @@ export function useConversationStream({
   }, [markSubscriptionActive]);
 
   const cancel = useCallback(async () => {
+    const pending = pendingStartRef.current;
+    if (pending?.conversationId === conversationId) {
+      pending.cancelled = true;
+      if (pending.phase === 'request') {
+        setStreaming(current => current ? { ...current, progress: { ...(current.progress ?? {}), phase: 'cancelling' } } : current);
+        // A mutation in flight may already own a server run. Wait for its actual
+        // ACK and cancel that exact ID; hiding it before then would be unsafe.
+        return waitForPendingStartCancellation(pending.completion, () => {
+          if (streamOwnerRef.current === pending.owner) setError(new Error(uiText('chat.progress.stopPending')));
+        });
+      }
+      // The active-run guard has not dispatched anything. Its continuation is
+      // fenced by cancelled, even if its response arrives after a new send.
+      if (pendingStartRef.current === pending) pendingStartRef.current = null;
+      pending.complete(true);
+      if (streamOwnerRef.current === pending.owner) {
+        streamOwnerRef.current = null;
+        resetStreaming(); setPendingUserMessage(null); markSubscriptionActive(false);
+      }
+      return true;
+    }
     const current = subscriptionRef.current;
     try {
       const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
@@ -614,11 +685,16 @@ export function useConversationStream({
     ) => {
       const requestProjectId = projectIdRef.current;
       const trimmed = userPrompt.trim();
+      if (trimmed.length > 100_000 || logicalPayloadUpperBytes({ userPrompt: trimmed, attachments, command }, 512 * 1024 + 1) > 512 * 1024) {
+        const cause = new Error(uiText('chat.history.queue.full'));
+        setError(cause);
+        throw cause;
+      }
       if (!trimmed && !attachments?.length) {
         setError(new Error(uiText('hooks.empty.prompt.enter.a.message.before.sending.39aec4')));
         return;
       }
-      if (subscriptionRef.current) {
+      if (subscriptionRef.current || pendingStartRef.current?.conversationId === conversationId) {
         await queueRef.current(trimmed, attachments, command);
         return;
       }
@@ -629,6 +705,10 @@ export function useConversationStream({
       // instead, we clear the optimistic bubble before handing off to `queue`.
       const owner = Symbol(conversationId);
       streamOwnerRef.current = owner;
+      let completeStart!: (success: boolean) => void;
+      const pendingStart = { owner, conversationId, phase: 'guard' as 'guard' | 'request', cancelled: false,
+        completion: new Promise<boolean>(resolve => { completeStart = resolve; }), complete: (success: boolean) => completeStart(success) };
+      pendingStartRef.current = pendingStart;
       const optimisticUserMessage = buildPendingUserMessage(trimmed, attachments);
       setError(null);
       setCanResend(false);
@@ -636,7 +716,15 @@ export function useConversationStream({
       setStreaming(createEmptyStreamingState());
 
       const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+      if (pendingStart.cancelled) return;
+      if (streamOwnerRef.current !== owner) {
+        if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+        pendingStart.complete(false);
+        return;
+      }
       if (active?.status === 'pending' || active?.status === 'running') {
+        if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+        pendingStart.complete(true);
         setPendingUserMessage((current) => (current === optimisticUserMessage ? null : current));
         resetStreaming();
         await queueRef.current(trimmed, attachments, command);
@@ -706,6 +794,7 @@ export function useConversationStream({
         };
         let streamStateRunId: string | undefined;
 
+        pendingStart.phase = 'request';
         trpcClient.messageRouter.startConversationGeneration
           .mutate({
             conversationId,
@@ -719,13 +808,40 @@ export function useConversationStream({
             ...(command?.commandOrigin ? { commandOrigin: command.commandOrigin, commandName: command.commandName } : {}),
             ...(options?.editFromMessageId ? { editFromMessageId: options.editFromMessageId } : {}),
           })
-          .then((run) => {
+          .then(async (run) => {
             streamStateRunId = run.runId;
+            if (pendingStart.cancelled) {
+              try {
+                // Never pass conversationId here: a stale ID must not fall back
+                // to a newer run in the same conversation.
+                await trpcClient.messageRouter.cancelConversationGeneration.mutate({ runId: run.runId });
+                if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+                pendingStart.complete(true);
+                if (streamOwnerRef.current === owner) { setPendingUserMessage(null); setError(null); }
+                settle('cancelled', false);
+                resolve();
+                return;
+              } catch (cause) {
+                pendingStart.complete(false);
+                if (streamOwnerRef.current === owner) setError(new Error(uiText('hooks.could.not.stop.generation.2f6366', { value0: extractStreamErrorMessage(cause) })));
+                // Cancellation failed: attach the acknowledged run below so it
+                // remains visible and the normal Stop action can retry.
+              }
+            }
+            if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+            pendingStart.complete(!pendingStart.cancelled);
             if (settled) return;
-            if (!mountedRef.current || visibleConversationIdRef.current !== conversationId) {
+            if (streamOwnerRef.current !== owner || !mountedRef.current || visibleConversationIdRef.current !== conversationId) {
               resolve();
               return;
             }
+            if (!surfaceActiveRef.current) {
+              setHasServerActiveRun(true);
+              resetStreaming();
+              resolve();
+              return;
+            }
+            setStreaming((current) => current ? { ...current, runId: run.runId, progress: { phase: 'preparing', runId: run.runId, startedAt: run.startedAt } } : current);
             const eventIndexRef = { current: 0 };
             const terminalPollingRef = { current: false };
             const replaceSubscription = (sub: { unsubscribe: () => void }) => {
@@ -775,6 +891,9 @@ export function useConversationStream({
             resolve();
           })
           .catch((err: unknown) => {
+            if (pendingStartRef.current === pendingStart) pendingStartRef.current = null;
+            pendingStart.complete(false);
+            if (streamOwnerRef.current !== owner) { resolve(); return; }
             const message = err instanceof Error ? err.message : String(err);
             // A duplicate send for a conversation that already has a healthy
             // active run is benign — do NOT show an interruption banner. Attach
@@ -810,10 +929,15 @@ export function useConversationStream({
   );
   const drainQueueRef = useRef<(() => Promise<void>) | null>(null);
   const resend = useCallback(async () => {
-    const last = lastSentRef.current;
-    if (!last) return;
+    let last = lastSentRef.current;
+    if (!last) {
+      const page = await trpcClient.messageRouter.queryConversationMessagesPage.query({ conversationId, limit: 10 }).catch(() => null);
+      const user = [...(page?.messages ?? [])].reverse().find(message => message.role === MessageRole.USER);
+      if (user) last = await recoverDurableConversationRequest(conversationId, user as unknown as ConversationMessage);
+    }
+    if (!last) { setError(new Error(uiText('chat.history.request.unavailable'))); return; }
     await send(last.userPrompt, last.attachments, last.command);
-  }, [send]);
+  }, [send, conversationId]);
 
   // Automatically resumes an interrupted generation without user action when the
   // interruption is a transient environment failure (e.g. the local service was
@@ -869,8 +993,14 @@ export function useConversationStream({
     drainingQueueRef.current = true;
     try {
       while (queuedMessagesRef.current.length > 0) {
+        if (!mountedRef.current || visibleConversationIdRef.current !== conversationId) return;
+        if (pendingStartRef.current?.conversationId === conversationId) {
+          await new Promise(resolve => setTimeout(resolve, 250));
+          continue;
+        }
         const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
-        if (active?.status === 'pending' || active?.status === 'running' || acpUserPromptRef.current?.status === 'pending') {
+        if (!mountedRef.current || visibleConversationIdRef.current !== conversationId) return;
+        if (pendingStartRef.current?.conversationId === conversationId || subscriptionRef.current || active?.status === 'pending' || active?.status === 'running' || acpUserPromptRef.current?.status === 'pending') {
           await new Promise((resolve) => setTimeout(resolve, 250));
           continue;
         }
@@ -890,6 +1020,12 @@ export function useConversationStream({
 
   const queue = useCallback(
     (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => {
+      const pending = { userPrompt, attachments, command };
+      if (userPrompt.length > 100_000 || queuedMessagesRef.current.length >= 32 || logicalPayloadUpperBytes([...queuedMessagesRef.current, pending], 1024 * 1024 + 1) > 1024 * 1024) {
+        const cause = new Error(uiText('chat.history.queue.full'));
+        setError(cause);
+        return Promise.reject(cause);
+      }
       replaceQueuedMessages([
         ...queuedMessagesRef.current,
         {
@@ -923,7 +1059,9 @@ export function useConversationStream({
 
   const updateQueuedMessage = useCallback(
     (queuedMessageId: string, userPrompt: string) => {
-      replaceQueuedMessages(updateQueuedConversationMessage(queuedMessagesRef.current, queuedMessageId, userPrompt));
+      const next = updateQueuedConversationMessage(queuedMessagesRef.current, queuedMessageId, userPrompt);
+      if (userPrompt.length > 100_000 || logicalPayloadUpperBytes(next, 1024 * 1024 + 1) > 1024 * 1024) { setError(new Error(uiText('chat.history.queue.full'))); return; }
+      replaceQueuedMessages(next);
     },
     [replaceQueuedMessages],
   );
@@ -960,12 +1098,13 @@ export function useConversationStream({
   const conversationMessages = ((conversation.data as { messages?: ConversationMessage[] } | undefined)?.messages ?? []) as ConversationMessage[];
   return {
     messages: mergePendingUserMessage(mergeCompletedResponses(conversationMessages, completedResponses), pendingUserMessage),
+    historyNavigation: history.navigation,
     contextCheckpoints: conversation.data?.contextCheckpoints ?? [],
     streaming,
     isGenerating,
-    error: error ?? (conversation.error ? new Error(conversation.error.message) : null),
-    resend: canResend && lastSentRef.current ? resend : null,
-    isLoading: conversation.isLoading && conversationMessages.length === 0,
+    error: error ?? (surfaceActive && (!liveAdmitted || history.waitingForBudget) ? new Error(uiText('chat.history.budget.waiting')) : null) ?? (conversation.error ? new Error(conversation.error.message) : null),
+    resend: canResend ? resend : null,
+    isLoading: (conversation.isLoading || history.isLoading) && conversationMessages.length === 0,
     send,
     queue,
     steer,
@@ -979,6 +1118,8 @@ export function useConversationStream({
   };
 }
 
+const conversationReplayModes = new WeakSet<ReturnType<typeof createStreamUiState>>();
+const streamSourceReconcilers = new WeakMap<ReturnType<typeof createStreamUiState>, StreamSourceReconciler>();
 function subscribeConversationGeneration(input: {
   startedAt?: string;
   progress?: ConversationProgress;
@@ -998,18 +1139,21 @@ function subscribeConversationGeneration(input: {
   setError: (error: Error | null) => void;
   setCanResend?: (canResend: boolean) => void;
   maybeAutoResumeInterruptedRun?: (input: { runId?: string; errorCode?: string; canResend?: boolean }) => boolean;
-  setStreaming: (state: ConversationStreamingState | null) => void;
+  setStreaming: (state: ConversationStreamingState | null | (() => ConversationStreamingState | null)) => void;
   setAvailableAcpCommands: (commands: Array<{ name: string; description: string; inputHint?: string | null }>) => void;
   setAcpUserPrompt: (prompt: AcpUserPromptState | null) => void;
   getAcpUserPrompt: () => AcpUserPromptState | null;
   utils: ReturnType<typeof trpc.useUtils>;
   fromEventIndex?: number;
 }) {
+  let sourceReconciler = streamSourceReconcilers.get(input.streamState);
+  if (!sourceReconciler) { sourceReconciler = new StreamSourceReconciler(); streamSourceReconcilers.set(input.streamState, sourceReconciler); }
   const publish = (event: Record<string, unknown>) => {
     input.progress = advanceConversationProgress(input.progress ?? { phase: 'preparing', startedAt: input.startedAt }, event, input.streamState.toolCalls);
-    input.setStreaming({
+    input.setStreaming(() => ({
       runId: input.runId,
-      progress: { ...input.progress, runId: input.runId, conversationId: input.conversationId, projectId: input.projectId ?? null },
+      recoveringFromJournal: conversationReplayModes.has(input.streamState),
+      progress: { ...(input.progress ?? { phase: 'preparing', startedAt: input.startedAt }), runId: input.runId, conversationId: input.conversationId, projectId: input.projectId ?? null },
       text: input.streamState.text,
       toolCalls: input.streamState.toolCalls.map(toAgentToolCall),
       parts: input.streamState.parts.map(toAgentPart),
@@ -1019,23 +1163,99 @@ function subscribeConversationGeneration(input: {
       usage: input.streamState.usage,
       acpUserPrompt: input.getAcpUserPrompt(),
       subagents: [...input.streamState.subagents.values()],
-    });
+    }));
   };
   publish({});
   let structuredInterruptionSeen = false;
-  let transportClosed = false;
-  return trpcClient.messageRouter.subscribeConversationGeneration.subscribe(
-    {
-      runId: input.runId,
-      fromEventIndex: input.fromEventIndex ?? input.eventIndexRef.current,
-    },
-    {
-      onData: (part) => {
-        if (transportClosed || !input.isCurrentConversation()) return;
-        input.eventIndexRef.current += 1;
+  let transportClosed = false, stopped = false;
+  let transport: {unsubscribe:()=>void}|undefined;
+  let reconnectTimer:ReturnType<typeof setTimeout>|undefined;
+  let replay:ReturnType<typeof startConversationJournalReplay>|undefined;
+  let lastLiveControlIndex=-1,lastControlSnapshotNextIndex=-1,lastClosedSnapshotKey='';
+  const refreshClosedInput=(value:unknown)=>{
+    const record=value&&typeof value==='object'?value as Record<string,unknown>:null;
+    const key=record?String(record.requestId??'')+':'+String(record.version??''):'';
+    if(key===lastClosedSnapshotKey)return;lastClosedSnapshotKey=key;
+    void input.utils.messageRouter.queryLatestConversationGeneration.invalidate?.({conversationId:input.conversationId});
+  };
+  const current=()=>!stopped&&input.isCurrentConversation();
+  const pendingSnapshot=(prompts:unknown[],snapshotEventIndex?:number)=>{
+    if((snapshotEventIndex===undefined&&lastLiveControlIndex>=0)||(snapshotEventIndex!==undefined&&(snapshotEventIndex<=lastLiveControlIndex||snapshotEventIndex<lastControlSnapshotNextIndex)))return;
+    if(snapshotEventIndex!==undefined)lastControlSnapshotNextIndex=Math.max(lastControlSnapshotNextIndex,snapshotEventIndex);
+    const value=prompts.find(value=>value&&typeof value==='object'&&typeof (value as Record<string,unknown>).requestId==='string') as Record<string,unknown>|undefined;
+    if(value){if(input.getAcpUserPrompt()?.requestId!==value.requestId)applyEvent({...value,type:'acp-user-prompt'},true);}
+    else if(input.getAcpUserPrompt()){input.setAcpUserPrompt(null);publish({});}
+  };
+  const resumeControls=(index:number)=>{
+    if(!current()||!transportClosed)return;
+    input.eventIndexRef.current=Math.max(input.eventIndexRef.current,index);
+    transportClosed=false;transport=attach(input.eventIndexRef.current);
+  };
+  const beginReplay=(control:Record<string,unknown>)=>{
+    conversationReplayModes.add(input.streamState);
+    pendingSnapshot(Array.isArray(control.pendingPrompts)?control.pendingPrompts:[],typeof control.nextEventIndex==='number'?control.nextEventIndex:undefined);
+    refreshClosedInput(control.closedInputRequest);
+    if(!replay){
+      resetStreamUiState(input.streamState);resetStreamPresentationBudget(input.streamState);
+      sourceReconciler=new StreamSourceReconciler();streamSourceReconcilers.set(input.streamState,sourceReconciler);
+      input.transcriptParts.length=0;input.agencySteps.length=0;input.fallbackEvents.length=0;input.contextCheckpoints.length=0;
+      publish({});
+      replay=startConversationJournalReplay({
+        isCurrent:current,
+        fetchPage:async (cursor,signal)=>await trpcClient.messageRouter.queryConversationGenerationReplayPage.query({conversationId:input.conversationId,runId:input.runId,...(cursor?{executionId:cursor.executionId,afterSequence:cursor.sequence,afterPartIndex:cursor.partIndex}:{})},{signal}) as ConversationReplayPage,
+        apply:payload=>{if(['acp-user-prompt','acp-user-prompt-resolved','finish','generation-interrupted'].includes(String(payload.type))){sourceReconciler!.prepare(payload).commit();return;}applyEvent(payload,true);},
+        pending:(prompts,page)=>pendingSnapshot(prompts,page.snapshotEventIndex),
+        onPage:page=>{resumeControls(page.liveFromEventIndex);refreshClosedInput(page.closedInputRequest);},
+        error:error=>{if(current())input.setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(error))));},
+        terminal:async(status,signal)=>{
+          if(!current())return;
+          // Canonical history is authoritative even when finish raced a ring gap.
+          const canonical=await trpcClient.messageRouter.queryConversationMessagesPage.query({conversationId:input.conversationId,limit:100},{signal});
+          if(status==='completed'&&!canonical.messages.some(message=>message.role==='assistant'&&message.generationRunId===input.runId)){
+            // Closed runs persist a checkpoint, rather than an assistant message.
+            // The bounded run snapshot is canonical; original checkpoint bodies stay explicit-only.
+            const run=await trpcClient.messageRouter.queryConversationGenerationRun.query({runId:input.runId},{signal});
+            if(run?.executorKind!=='closed'||run.runId!==input.runId||run.conversationId!==input.conversationId||run.status!=='completed')throw new Error('CONVERSATION_REPLAY_CANONICAL_MESSAGE_MISSING');
+          }
+          if(!current())return;
+          await input.utils.messageRouter.queryConversationMessagesPage.invalidate?.({conversationId:input.conversationId});
+          if(status==='completed')input.setError(null);
+          conversationReplayModes.delete(input.streamState);input.terminalPollingRef.current=false;
+          await settleAfterProviderFinish(input,status,signal);
+        },
+      });
+    }
+  };
+  const applyEvent=(part:unknown,durable=false)=>{
+        if (!current()) return;
+        let commitSource = () => {};
+        const apply = () => {
         if (!part || typeof part !== 'object') return;
-        const p = part as { type?: string } & Record<string, unknown>;
-        if (typeof p.type === 'string') input.transcriptParts.push({ ...p, type: p.type });
+        const raw=part as Record<string,unknown>;
+        if(!durable&&['acp-user-prompt','acp-user-prompt-resolved','closed-input-request'].includes(String(raw.type))){
+          if(conversationReplayModes.has(input.streamState)&&(typeof raw.eventIndex!=='number'||raw.eventIndex<lastControlSnapshotNextIndex))return;
+          if(typeof raw.eventIndex==='number')lastLiveControlIndex=Math.max(lastLiveControlIndex,raw.eventIndex);
+        }
+        if(!durable&&raw.type==='stream-resync-required'){beginReplay(raw);return;}
+        if(!durable&&conversationReplayModes.has(input.streamState)&&!['acp-user-prompt','acp-user-prompt-resolved','generation-progress','acp-commands','generation-interrupted','error','closed-input-request'].includes(String(raw.type)))return;
+        if(raw.type==='closed-input-request'){refreshClosedInput(raw);return;}
+
+        const decision = sourceReconciler!.prepare(!durable&&conversationReplayModes.has(input.streamState)?{...raw,journalSource:undefined}:raw);
+        if (decision.duplicate) return;
+        commitSource = decision.commit;
+        if (decision.gap) deferStreamUiPresentation(input.streamState, uiText('chat.history.preview.deferred'));
+        const p = decision.event as { type?: string } & Record<string, unknown>;
+        const presentationAdmitted = admitStreamPresentationEvent(input.streamState, p, uiText('chat.history.preview.deferred'));
+        if (presentationAdmitted && typeof p.type === 'string') input.transcriptParts.push({ ...p, type: p.type });
+        if (!presentationAdmitted) {
+          input.transcriptParts.length = 0;
+          input.agencySteps.length = 0;
+          input.fallbackEvents.length = 0;
+          input.contextCheckpoints.length = 0;
+          // Requests, permission resolution, errors and terminal remain actionable.
+          const controls = new Set(['acp-user-prompt', 'acp-user-prompt-resolved', 'error', 'finish', 'generation-interrupted', 'generation-progress']);
+          if (!controls.has(p.type ?? '')) { publish({ type: p.type }); return; }
+        }
         if (p.type === 'conversation-created') {
           publish(p);
           return;
@@ -1132,7 +1352,7 @@ function subscribeConversationGeneration(input: {
           if (!structuredInterruptionSeen) {
             input.setError(new Error(formatStreamRecoveryMessage(parsed?.type === 'error' ? parsed.message : uiText('hooks.generation.error.6eef24'))));
           }
-          input.settle('failed');
+          if(!conversationReplayModes.has(input.streamState))input.settle('failed');
           return;
         } else if (p.type === 'provider-fallback') {
           const from = typeof p.from === 'string' ? p.from : '';
@@ -1163,26 +1383,36 @@ function subscribeConversationGeneration(input: {
         // its final `finish`, also watch the durable run status and settle as
         // soon as persistence has completed.
         if (p.type === 'finish') {
-          void settleAfterProviderFinish(input);
+          if(!conversationReplayModes.has(input.streamState))void settleAfterProviderFinish(input);
         }
-      },
+        };
+        apply();
+        commitSource();
+        if(!durable){const index=(part as Record<string,unknown>)?.eventIndex;input.eventIndexRef.current=typeof index==='number'?Math.max(input.eventIndexRef.current,index+1):input.eventIndexRef.current+1;}
+  };
+  const attach=(fromEventIndex:number)=>trpcClient.messageRouter.subscribeConversationGeneration.subscribe({runId:input.runId,fromEventIndex},{
+      onData:part=>{if(transportClosed||!current())return;const event=part as unknown as Record<string,unknown>;if(event.type!=='stream-resync-required'&&typeof event.eventIndex==='number'&&event.eventIndex<input.eventIndexRef.current)return;applyEvent(part);},
       onError: (err: unknown) => {
         if (transportClosed || !input.isCurrentConversation()) return;
-        transportClosed = true;
+        transportClosed = true;transport?.unsubscribe();
+        if(conversationReplayModes.has(input.streamState)){if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=setTimeout(()=>resumeControls(input.eventIndexRef.current),500);return;}
         void recoverSubscriptionOrSettle(input, err);
       },
       onComplete: () => {
         if (transportClosed || !input.isCurrentConversation()) return;
         transportClosed = true;
+        if(conversationReplayModes.has(input.streamState))return;
         void recoverSubscriptionOrSettle(input);
       },
-    },
-  );
+    });
+  transport=attach(input.fromEventIndex??input.eventIndexRef.current);
+  return {unsubscribe(){stopped=true;transportClosed=true;if(reconnectTimer)clearTimeout(reconnectTimer);replay?.stop();conversationReplayModes.delete(input.streamState);transport?.unsubscribe();}};
 }
 
 const TERMINAL_RUN_POLL_DELAYS_MS = [0, 50, 100, 200, 400, 800, 1600] as const;
 
-async function settleAfterProviderFinish(input: Parameters<typeof subscribeConversationGeneration>[0]): Promise<void> {
+async function settleAfterProviderFinish(input: Parameters<typeof subscribeConversationGeneration>[0], fallbackStatus?: string, signal?: AbortSignal): Promise<void> {
+  if(conversationReplayModes.has(input.streamState))return;
   if (input.terminalPollingRef.current) return;
   input.terminalPollingRef.current = true;
 
@@ -1191,8 +1421,9 @@ async function settleAfterProviderFinish(input: Parameters<typeof subscribeConve
       if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
       if (!input.isCurrentConversation()) return;
 
-      const runSnapshot = await trpcClient.messageRouter.queryConversationGenerationRun.query({ runId: input.runId }).catch(() => null);
+      const runSnapshot = await trpcClient.messageRouter.queryConversationGenerationRun.query({ runId: input.runId },{signal}).catch(() => null);
       if (!input.isCurrentConversation()) return;
+      if(conversationReplayModes.has(input.streamState))return;
       if (!runSnapshot || runSnapshot.status === 'pending' || runSnapshot.status === 'running') continue;
 
       if (runSnapshot.status === 'error' && runSnapshot.error) {
@@ -1221,7 +1452,7 @@ async function settleAfterProviderFinish(input: Parameters<typeof subscribeConve
       input.settle(runSnapshot.status === 'cancelled' ? 'cancelled' : runSnapshot.status === 'error' ? 'failed' : 'completed');
       return;
     }
-    input.settle();
+    input.settle(fallbackStatus==='error'?'failed':fallbackStatus==='cancelled'?'cancelled':'completed');
   } finally {
     input.terminalPollingRef.current = false;
   }
@@ -1337,6 +1568,29 @@ function messageText(message: ConversationMessage): string {
     .trim();
 }
 
+async function recoverDurableConversationRequest(conversationId: string, message: ConversationMessage) {
+  if (!(message as unknown as { presentation?: { detailAvailable?: boolean } }).presentation?.detailAvailable) return recoverConversationRequest(message);
+  try {
+    const metadata = message as unknown as { presentation: { originalBytes: number } };
+    if (metadata.presentation.originalBytes <= 262144) {
+      const original = await trpcClient.messageRouter.queryConversationMessageDetail.query({ conversationId, messageId: message.id });
+      return recoverConversationRequest(original as unknown as ConversationMessage);
+    }
+    const segments: string[] = [];
+    let characters = 0, offset = 0;
+    do {
+      const page = await trpcClient.messageRouter.queryConversationMessageContentRange.query({ conversationId, messageId: message.id, field: 'content', offset, limitBytes: 16384 });
+      characters += page.text.length;
+      if (characters > 512 * 1024) return null;
+      segments.push(page.text);
+      if (page.nextOffset === null) break;
+      offset = page.nextOffset;
+    } while (true);
+    const content: unknown = JSON.parse(segments.join(''));
+    return recoverConversationRequest({ ...message, content } as ConversationMessage);
+  } catch { return null; }
+}
+
 function recoverConversationRequest(message: ConversationMessage): {
   userPrompt: string;
   attachments?: ConversationStreamAttachmentInput[];
@@ -1364,7 +1618,13 @@ function recoverConversationRequest(message: ConversationMessage): {
   return { userPrompt, ...(attachments.length ? { attachments } : {}) };
 }
 
+const toolOutputPresentationCache = new WeakMap<StreamUiToolCall, { out: string | undefined; errorMessage: string | undefined; inferredStatus: ReturnType<typeof inferToolOutputStatus> }>();
 function toAgentToolCall(toolCall: StreamUiToolCall): AgentMsgToolCall {
+  let output = toolOutputPresentationCache.get(toolCall);
+  if (!output || output.out !== toolCall.out) {
+    output = { out: toolCall.out, errorMessage: extractStructuredToolErrorMessage(toolCall.out), inferredStatus: inferToolOutputStatus(toolCall.out) };
+    toolOutputPresentationCache.set(toolCall, output);
+  }
   return {
     id: toolCall.id,
     name: toolCall.name,
@@ -1373,8 +1633,8 @@ function toAgentToolCall(toolCall: StreamUiToolCall): AgentMsgToolCall {
     input: toolCall.input,
     out: toolCall.out,
     acpKind: toolCall.acpKind,
-    status: toolCall.status ?? (toolCall.out ? inferToolOutputStatus(toolCall.out) : 'running'),
-    errorMessage: extractStructuredToolErrorMessage(toolCall.out),
+    status: toolCall.status ?? output.inferredStatus ?? 'running',
+    errorMessage: output.errorMessage,
     agentName: toolCall.agentName,
     stepName: toolCall.stepName,
   };

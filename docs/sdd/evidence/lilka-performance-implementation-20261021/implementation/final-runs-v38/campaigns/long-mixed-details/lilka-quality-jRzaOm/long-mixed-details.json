@@ -1,0 +1,81 @@
+{
+  "status": "passed",
+  "scenario": "long-mixed-details",
+  "engineContract": "ACP-parent/MCP/HTTP-leader/HTTP-workers",
+  "negativeAcpTargetZeroDispatch": true,
+  "negativeAcpTargetBoundary": "advertised-schema-enum-exclusion",
+  "schemaAssertions": [
+    {
+      "nonce": "b33dd9b3-4b95-4a0d-9788-f935c512262f",
+      "pid": 89714,
+      "type": "mcp-schema-validated",
+      "representation": "actual-mcp-list-tools",
+      "name": "spawn_subagent_team",
+      "includedTargets": 3,
+      "excludedTargets": 1,
+      "positiveControlValid": true,
+      "argsValid": false,
+      "schemaSha256": "e8f9dadb2baf51cecb03524490ee15d8abbdac4de8ab694898a11e11e1c479c3"
+    },
+    {
+      "nonce": "b33dd9b3-4b95-4a0d-9788-f935c512262f",
+      "pid": 89730,
+      "type": "mcp-schema-validated",
+      "representation": "actual-mcp-list-tools",
+      "name": "spawn_subagent_team",
+      "includedTargets": 3,
+      "excludedTargets": 1,
+      "positiveControlValid": true,
+      "argsValid": true,
+      "schemaSha256": "e8f9dadb2baf51cecb03524490ee15d8abbdac4de8ab694898a11e11e1c479c3"
+    }
+  ],
+  "canonical": {
+    "leaderConversationId": "8d371d0c-5249-5327-a9cf-f247bb78d5da",
+    "workers": [
+      {
+        "conversationId": "b866f51c-5156-58ca-83e4-5128a2afd769",
+        "messageId": "b971df10-b247-4c27-9895-4bb77ae6e4c2",
+        "sha256": "037954b7262f246ebbed77ec6a2a1e4aaa8b82b48b148e51f1abe92c7fe5e991",
+        "utf8Bytes": 192040
+      },
+      {
+        "conversationId": "6c3cb3a9-3dd6-52bc-aeaf-411496510f9d",
+        "messageId": "04684f3f-d73c-4df8-a923-f38ea8b1279c",
+        "sha256": "dc8d312cd4c43431f1e8a479539497bf6441cce4d52cb9d0417b395d4c43fcc9",
+        "utf8Bytes": 192040
+      }
+    ]
+  },
+  "details": [
+    {
+      "pages": 16,
+      "bytes": 192040,
+      "explicitOriginal": true,
+      "closedReleased": true,
+      "releaseScope": "DOM-unmount",
+      "physicalGcAsserted": false
+    },
+    {
+      "pages": 16,
+      "bytes": 192040,
+      "explicitOriginal": true,
+      "closedReleased": true,
+      "releaseScope": "DOM-unmount",
+      "physicalGcAsserted": false
+    }
+  ],
+  "httpRequests": 4,
+  "acpAcceptedSequence": [
+    {
+      "turnIndex": 0,
+      "pid": 89714,
+      "sessionId": "mixed-native-long-details-1"
+    },
+    {
+      "turnIndex": 1,
+      "pid": 89730,
+      "sessionId": "mixed-native-long-details-1"
+    }
+  ]
+}

@@ -718,3 +718,50 @@ it('exports custom model closure with explicit credential slots and ACP requirem
   expect(reexported.harness.providers.find((provider: any) => provider.name === 'openai').credentials).toEqual([{ id: originalCredentialId, name: 'Work' }]);
   expect(reexported.harness.models[0].executionSequence[0].credentialId).toBe(originalCredentialId);
 });
+
+it('exports router closure including System 1 judge and remaps explicit credential metadata without secrets', async () => {
+  const useCase = createUseCase();
+  const agent = (await useCase.agentRepository.findAgentsByIds())[0];
+  agent.toolCallPermissions = [];
+  const routerId = '00000000-0000-4000-8000-000000000070';
+  const candidateId = '00000000-0000-4000-8000-000000000071';
+  const decisionId = '00000000-0000-4000-8000-000000000072';
+  const credentialId = '00000000-0000-4000-8000-000000000073';
+  const providers = [
+    { id: 'custom-provider', name: 'custom-models', baseUrl: '' },
+    {
+      id: 'api-provider',
+      name: 'openai',
+      baseUrl: 'https://fixture.invalid',
+      apiKey: 'private-secret',
+      credentials: [{ id: credentialId, name: 'Selected', apiKey: 'named-secret' }],
+    },
+  ];
+  const config = {
+    version: 1,
+    candidates: [{ type: 'model', id: candidateId, credentialId }],
+    decisionModel: { type: 'model', id: decisionId },
+    synthesisModel: { type: 'model', id: candidateId, credentialId },
+    mode: 'auto',
+    timeoutMs: 1000,
+    decisionTimeoutMs: 1000,
+    maxOutputTokens: 1000,
+    criteria: 'Correção',
+  };
+  const catalog = [
+    { id: routerId, name: 'Router', provider: providers[0], routerConfig: config },
+    { id: candidateId, name: 'Candidate', provider: providers[1], interactionKind: 'generative' },
+    { id: decisionId, name: 'Judge', provider: providers[1], interactionKind: 'choice' },
+  ];
+  agent.executionSequence = [{ type: 'model', id: routerId }];
+  useCase.modelsRepository = { findByIds: async (ids: string[]) => catalog.filter((model) => ids.includes(model.id)) };
+  useCase.providersRepository = { findById: async (id: string) => providers.find((provider) => provider.id === id) };
+  const snapshot = await useCase.execute(projectId);
+  expect(snapshot.harness.models).toHaveLength(3);
+  const router = snapshot.harness.models.find((model: any) => model.name === 'Router').routerConfig;
+  expect(router.candidates).toEqual([{ ...config.candidates[0], ref: `model:${candidateId}` }]);
+  expect(router.decisionModel.ref).toBe(`model:${decisionId}`);
+  expect(router.synthesisModel.ref).toBe(`model:${candidateId}`);
+  expect(JSON.stringify(snapshot)).not.toContain('private-secret');
+  expect(JSON.stringify(snapshot)).not.toContain('named-secret');
+});

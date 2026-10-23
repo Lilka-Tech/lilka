@@ -1,0 +1,11 @@
+{
+  "sha256": {
+    "execution-journal-v30-before-v31.ts.txt": "d86a51a528bfdb37d207de6809921d3a6cec831e9bc45325d001d208601cccd9",
+    "visitor-v30-method-before-v31.txt": "e5399b04cb27463eca0372e1ca4e76dae250354e8536edbce0a17fa4286ce0d6",
+    "message-journal-reference-before-v31-four-query-fix.ts.txt": "66d39d5f40386ffe0f826b877d52166365156a39a47f212dc4f29ea7ba285083",
+    "test/harness/desktop/fixtures/datasets/journal-visitor-v30.ts": "f96f39329c50e6e9812def56d700e0d3395ddf27e38afc7cd3b421fb436173bb",
+    "test/harness/desktop/fixtures/datasets/journal-reader-before-v31.ts": "25f84b635c91cb38d59b3285e4a05069c09668573c3d36c6e942e2ceefd17639"
+  },
+  "methodComparator": "V30 method copied verbatim before V31; imports only are external to method.",
+  "readerComparator": "Full before module copied before four-query change; relative imports rewritten to absolute aliases only."
+}

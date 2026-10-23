@@ -159,6 +159,7 @@ export function defineLilkaMonacoTheme(mode: WorkbenchThemeMode): void {
 }
 
 interface UseMonacoEditorOptions {
+  active?: boolean;
   onCursorChange?: (line: number, col: number) => void;
   onContentChange?: (path: string, content: string) => void;
 }
@@ -190,7 +191,7 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
 
     const editor = monaco.editor.create(containerRef.current, {
       theme: LILKA_MONACO_THEME_ID,
-      automaticLayout: true,
+      automaticLayout: false,
       fontSize: 13,
       fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
       minimap: { enabled: false },
@@ -249,13 +250,30 @@ export function useMonacoEditor(options: UseMonacoEditorOptions = {}) {
   }, []);
 
   useEffect(() => {
+    const editor = editorRef.current;
+    const container = containerRef.current;
+    if (!editor || !container || options.active === false) return;
+    editor.layout();
+    let observing = true;
+    const observer = new ResizeObserver(() => {
+      if (observing) editor.layout();
+    });
+    observer.observe(container);
+    return () => {
+      observing = false;
+      observer.disconnect();
+    };
+  }, [options.active]);
+
+  useEffect(() => {
     void themeSignature;
+    if (options.active === false) return;
     const frame = requestAnimationFrame(() => {
       defineLilkaMonacoTheme(effectiveTheme);
       monaco.editor.setTheme(LILKA_MONACO_THEME_ID);
     });
     return () => cancelAnimationFrame(frame);
-  }, [effectiveTheme, themeSignature]);
+  }, [effectiveTheme, themeSignature, options.active]);
 
   const getOrCreateModel = useCallback(
     (path: string, content: string, language: string): monaco.editor.ITextModel => {

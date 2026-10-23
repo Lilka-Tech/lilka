@@ -1,0 +1,9 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/conversation-linked-task.test.ts:
+(pass) linked task scans bounded projections across pages, prioritizes exact before prefix and never hydrates giant outputs [229.22ms]
+
+ 1 pass
+ 0 fail
+ 7 expect() calls
+Ran 1 test across 1 file. [736.00ms]

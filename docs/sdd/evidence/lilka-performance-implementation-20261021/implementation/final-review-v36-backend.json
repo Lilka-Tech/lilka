@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "candidate": "V36",
+  "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+  "scope": "Independent source review of backend budgets, journal, replay, cancellation, restart and owned skill staging",
+  "reviewMode": "read-only; no tests, app, build or source/harness mutations performed for this review",
+  "productionPerformanceAccepted": false,
+  "fullPlanAccepted": false,
+  "currentCandidateGlobalCiAcceptanceClaimed": false,
+  "blockingFindings": [],
+  "implementedContractsReviewed": [
+    {
+      "domain": "shared stream budgets",
+      "evidenceRefs": [
+        "src/server/lilka/messages/domain/services/stream-resource-budget.ts",
+        "src/server/shared/helpers/bounded-json-byte-length.ts"
+      ],
+      "limits": {
+        "aggregateBytes": 33554432,
+        "channelBytes": 8388608,
+        "liveBytes": 4194304,
+        "journalBytes": 4194304,
+        "replayBytes": 16777216,
+        "transportBytes": 16777216,
+        "contextBytes": 33554432,
+        "dialogueBytes": 8388608,
+        "runRetentionStageBytes": 33554432,
+        "perRunRetentionBytes": 8388608
+      },
+      "contract": "Aggregate plus stage reserve atomically; capacity failure rolls back aggregate reservation; idempotent release after the owning operation actually settles. These are logical/conservative retained-payload credits, not a physical heap or RSS cap."
+    },
+    {
+      "domain": "durable journal and canonical history",
+      "evidenceRefs": [
+        "src/server/lilka/execution-traces/application/services/journal-part-buffer.ts",
+        "src/server/lilka/execution-traces/application/services/execution-journal.service.ts",
+        "src/server/lilka/messages/domain/services/message-journal-reference.service.ts"
+      ],
+      "contract": "Writer settlement precedes committed-prefix reconstruction. Canonical RAW and redacted bodies are separate, atomic and digest/range checked. Versioned references freeze owner/anchor/watermark and remain pinned while canonical messages depend on them. Public details are scoped and explicitly redacted; full export is paged under ownership. Oversize context fails before provider dispatch rather than omitting tools."
+    },
+    {
+      "domain": "replay/live and transport",
+      "evidenceRefs": [
+        "src/server/lilka/messages/domain/services/conversation-generation-run.service.ts",
+        "src/server/lilka/messages/domain/services/conversation-live-window.ts",
+        "src/server/lilka/transport/transport-owner.ts",
+        "src/server/lilka/transport/transport-resource.middleware.ts",
+        "src/server/lilka/transport/transport-budget-state.ts"
+      ],
+      "limits": {
+        "liveRunBytes": 262144,
+        "liveRunEvents": 512,
+        "transportOwners": 1024,
+        "transportConnections": 1024,
+        "transportQueuedPackets": 65536
+      },
+      "contract": "Absolute live cursors and wake-only subscribers resync to authoritative SQL when the ring evicts. A replay DTO transfers its page lease to the transport owner after SQL settles and assertOpen succeeds. Iterator/work/send settlement controls release. The raw transport owner count includes standing subscriptions; quiet checks exclude only the exact observer plus explicitly measured connection metadata, never unrelated owners."
+    },
+    {
+      "domain": "cancel/restart/dialogue",
+      "evidenceRefs": [
+        "src/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service.ts",
+        "src/server/lilka/messages/domain/services/conversation-orphan-prefix-recovery.service.ts",
+        "src/server/lilka/messages/outbound/adapters/acp-cooperative-cancel.ts",
+        "test/harness/desktop/scenarios/dialogue-interruptions.mjs"
+      ],
+      "limits": {
+        "dialogueLiveScopes": 1024,
+        "dialogueLiveQuestions": 1024,
+        "perRunQuestions": 128,
+        "perRunQuestionAnswerBytes": 1048576,
+        "dialogueSqlBytes": 67108864,
+        "dialogueSqlRows": 100000
+      },
+      "contract": "Cancellation retains credits until actual SQL/reader/writer/process settlement. Restart reconciles old runtime rows without inference or hidden tool/model replay. Stable canonical IDs and exact committed prefixes remain authoritative. Explicit user resend is distinct from automatic redispatch. Dialogue boot gates are connection-aware and single-backend scoped."
+    },
+    {
+      "domain": "physical storage failure",
+      "evidenceRefs": [
+        "src/server/shared/helpers/sqlite-write-coordinator.helper.ts",
+        "src/server/lilka/messages/domain/services/full-persistence-recovery.ts",
+        "src/server/lilka/execution-traces/application/services/diagnostic-storage-budget.ts"
+      ],
+      "limits": {
+        "diagnosticLogicalBytes": 268435456,
+        "diagnosticLogicalRows": 1000000
+      },
+      "contract": "Genuine FULL persistence retry is bounded and does not re-run inference. Under an exclusive serialized owner, an actually settled FULL/rollback failure requires verified SQLite autocommit before resetting TypeORM flags; failure poisons that connection. Canonical assistant identity/reconciliation prevents ambiguous-commit duplication. Logical quotas include both canonical/redacted bodies and reserve terminal controls; they are not physical file quotas."
+    },
+    {
+      "domain": "owned skill staging cleanup",
+      "evidenceRefs": [
+        "src/server/lilka/skills/outbound/adapters/skill-staging-ownership.ts",
+        "src/server/lilka/skills/outbound/adapters/skill-filesystem.adapter.ts"
+      ],
+      "limits": {
+        "descriptorBytes": 2048,
+        "inventoryEntries": 4096,
+        "inventoriedLogicalBytes": 33554432,
+        "observationWindowMs": 2000
+      },
+      "contract": "Only exact protocol-v1 owned staging with owner descriptor plus next directory, matching root/dev/inode/host and owner PID definitively absent via ESRCH is eligible. Unknown schema, malformed descriptors, EPERM/unknown ownership, symlinks, special files, previous backups and legacy staging remain preserved. Root/stage/next identities are rechecked before removal. Cleanup uses the existing configured-root filesystem queue; nested access does not requeue itself. The two-second bound is an inventory/admission window, not authority to abandon an in-flight filesystem operation."
+    }
+  ],
+  "residualOptimizations": [
+    {
+      "id": "residual-count-only-sizing-live-and-dialogue",
+      "status": "deferred-optimization-not-functional-gate",
+      "implemented": false,
+      "measurementStatus": "inferred from source bounds; not measured heap, CPU or GC pressure",
+      "paths": [
+        "src/server/lilka/messages/domain/services/conversation-generation-run.service.ts:692",
+        "src/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service.ts:671"
+      ],
+      "observation": "Two count-only JSON.stringify calls still construct synchronous temporary strings before their incremental replay/outcome credit. The strings are not stored across an await or enqueued, and input is already bounded. No retained-credit leak or unbounded accumulation is established.",
+      "bounds": {
+        "liveEventMaxEncodedUtf8Bytes": 130944,
+        "liveTemporaryStringCodeUnitBytesUpperBound": 261888,
+        "dialogueRawAnswerBytesAtMost": 1048576,
+        "dialogueEscapedJsonUtf8BytesUpperBound": 6291584,
+        "dialogueTemporaryStringCodeUnitBytesUpperBound": 12583168,
+        "qualification": "Approximately 12MiB temporary in the worst escape-heavy dialogue case, NOT 12MiB retained. The code-unit upper bounds exclude runtime object/allocator/internal encoder overhead and are not a measured physical peak."
+      },
+      "contractDecision": "Root accepted keeping V36 frozen. The implemented PERF57 scope was four sizing paths plus reasoning coalescence; those scoped contracts remain implemented. A universal claim that every encoder temporary in the application is pre-admitted, or that there are zero such encoders, would be false. These two bounded transient costs do not invalidate the logical retained-payload budget or the existing functional campaign results.",
+      "proposal": "Reuse boundedJsonByteLength without raising caps or changing credit formulas in a future authorized candidate; do not describe this proposal as applied, corrected or validated.",
+      "draftPatch": "/tmp/lilka-performance-implementation-20261021/residual-count-only-sizing/minimal-not-applied.patch",
+      "draftReview": "/tmp/lilka-performance-implementation-20261021/residual-count-only-sizing/review.md",
+      "regressionRefs": [
+        "test/unit/server/lilka/modules/messages/domain/services/conversation-generation-run.service.test.ts",
+        "test/harness/desktop/scenarios/agents/dialogue-global-budget.test.ts",
+        "test/harness/desktop/scenarios/backend/default-aggregate-pressure.test.ts",
+        "test/harness/desktop/scenarios/backend/bounded-json-byte-length.test.ts",
+        "test/harness/desktop/scenarios/agents/conversation-live-window.test.ts"
+      ]
+    }
+  ],
+  "limitsAndPendingAcceptance": [
+    "This review is source evidence, not a new test run or production measurement. Candidate-specific build, global CI, packaged matrix, upgrade, idle, independent timed soaks and repeated comparison belong to the root pipeline and cannot be inherited from an earlier candidate.",
+    "Generic isolated large RPC responses preserve their existing API contract and are outside the selectively bounded stream-owned transport lane; the32MiB logical budget must not be described as covering every generic API allocation.",
+    "The process/root and staging contracts assume the supported single backend and configured filesystem root. They do not prove safe concurrent arbitrary external raw SQL writers or cross-alias/multiple-backend mutation.",
+    "Windows and Linux native runtime/isolation acceptance remains distinct from implemented fail-closed source adapters and macOS outer-Seatbelt functional evidence. No production-equivalent Chromium rendering/security/performance claim follows from outer-seatbelt-only runs.",
+    "Unknown/legacy or backup-bearing staging is intentionally preserved. Removed logical bytes and zero remaining owned processes do not prove physical disk reclamation, garbage collection or completion of every native shutdown hook.",
+    "Persistence recovery bounds when new retries may start; it does not abandon a still-running driver operation at the deadline. Permanent FULL can exhaust recovery without a terminal DB commit, which must remain an explicit failure rather than a claimed successful durable terminal state."
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "status": "running",
+  "canonicalDeadlineMs": 120000,
+  "fixtureLifetimeMs": 600000,
+  "phaseTimings": [
+    {
+      "phase": "submit",
+      "elapsedMs": 1.3754580000004353,
+      "observedAt": "2026-10-23T01:20:31.247Z",
+      "endpoint": {
+        "alive": true,
+        "check": 1
+      }
+    },
+    {
+      "phase": "initial-prefix-wait",
+      "elapsedMs": 340.8930419999997,
+      "observedAt": "2026-10-23T01:20:31.587Z"
+    },
+    {
+      "phase": "initial-prefix-committed",
+      "elapsedMs": 509.5359580000004,
+      "observedAt": "2026-10-23T01:20:31.756Z"
+    },
+    {
+      "phase": "sqlite-lock",
+      "elapsedMs": 512.0589579999996,
+      "observedAt": "2026-10-23T01:20:31.758Z"
+    },
+    {
+      "phase": "sqlite-writer-actually-held",
+      "elapsedMs": 620.9724999999999,
+      "observedAt": "2026-10-23T01:20:31.867Z"
+    },
+    {
+      "phase": "native-burst-held",
+      "elapsedMs": 621.3330829999995,
+      "observedAt": "2026-10-23T01:20:31.867Z"
+    },
+    {
+      "phase": "native-burst-emitted",
+      "elapsedMs": 637.5780419999992,
+      "observedAt": "2026-10-23T01:20:31.884Z"
+    },
+    {
+      "phase": "sqlite-writer-actually-closed",
+      "elapsedMs": 738.4148330000007,
+      "observedAt": "2026-10-23T01:20:31.984Z"
+    },
+    {
+      "phase": "terminal-canonical-ui",
+      "elapsedMs": 738.6164169999993,
+      "observedAt": "2026-10-23T01:20:31.985Z"
+    },
+    {
+      "phase": "raw-6004-parts-committed",
+      "elapsedMs": 25496.583375000002,
+      "observedAt": "2026-10-23T01:20:56.743Z",
+      "nextPartIndex": 6004
+    },
+    {
+      "phase": "canonical-terminal-durable",
+      "elapsedMs": 26164.383833,
+      "observedAt": "2026-10-23T01:20:57.411Z",
+      "terminalWaitMs": 25425.530458
+    },
+    {
+      "phase": "journal-reference-ui-details",
+      "elapsedMs": 26266.738292000002,
+      "observedAt": "2026-10-23T01:20:57.513Z"
+    }
+  ]
+}

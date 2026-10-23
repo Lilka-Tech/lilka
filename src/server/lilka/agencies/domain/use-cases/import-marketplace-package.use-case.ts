@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { IsNull, type Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
+import { normalizeAgentIoProfile } from '@/server/lilka/agents/domain/services/agent-io-profile.policy';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
@@ -22,6 +23,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { type AgentIoProfile, AgentIoProfileSchema, OutputContractRefSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import { CreateAgencyUseCase } from './create-agency.use-case';
 import { normalizeMarketplaceAgencyPackage } from './normalize-marketplace-agency-package';
@@ -34,6 +36,7 @@ type MarketplacePackageAgent = {
   topP?: number | null;
   presencePenalty?: number | null;
   frequencyPenalty?: number | null;
+  ioProfile?: unknown;
   executionSequence?: ExecutionBackendEntry[];
   /** Ignored — System One decision graphs were removed from the runtime. */
   decisionGraph?: unknown;
@@ -47,6 +50,8 @@ type MarketplacePackageAgent = {
       supportsStreaming?: boolean;
       minimumContextWindow?: number;
       interactionKind?: 'choice' | 'generative';
+      executionKinds?: string[];
+      outputContract?: { id: string; version: number };
     };
     preferences?: Array<{ family: string }>;
   };
@@ -218,6 +223,7 @@ export class ImportMarketplacePackageUseCase {
     if (agentDefs.some((agent) => !agent.name.trim())) throw new BadRequestException('Marketplace agent name is required.');
     if (new Set(agentDefs.map((agent) => agent.name.trim())).size !== agentDefs.length) throw new BadRequestException('Duplicate marketplace agent names.');
     for (const agent of agentDefs) {
+      this.parseAgentIoProfile(agent);
       await this.resolveToolPermissions(agent.toolRefs ?? [], projectId);
       this.resolveModelBinding(agent.modelPolicy, localModels);
     }
@@ -421,6 +427,7 @@ export class ImportMarketplacePackageUseCase {
   ): Promise<string> {
     const name = agentDef.name.trim();
     if (!name) throw new BadRequestException('Pacote inválido: agente sem nome.');
+    const ioProfile = this.parseAgentIoProfile(agentDef);
     const projectAgents = (await this.queryAgentsUseCase.execute()).filter((agent) => agent.scopeProjectId === projectId);
     const matched = projectAgents.find((agent) => agent.id === installedId);
     if (matched) {
@@ -433,6 +440,7 @@ export class ImportMarketplacePackageUseCase {
         topP: agentDef.topP ?? null,
         presencePenalty: agentDef.presencePenalty ?? null,
         frequencyPenalty: agentDef.frequencyPenalty ?? 0,
+        ...(ioProfile !== undefined ? { ioProfile } : {}),
         ...(agentDef.executionSequence ? { executionSequence: agentDef.executionSequence } : {}),
         ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
         toolCallPermissions,
@@ -453,11 +461,42 @@ export class ImportMarketplacePackageUseCase {
       frequencyPenalty: agentDef.frequencyPenalty ?? 0,
       scopeType: AgentScopeType.PROJECT,
       scopeProjectId: projectId as never,
+      ...(ioProfile !== undefined ? { ioProfile } : {}),
       ...(agentDef.executionSequence?.length ? { executionSequence: agentDef.executionSequence } : {}),
       ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
       ...(toolCallPermissions.length ? { toolCallPermissions } : {}),
     });
     return created.id;
+  }
+
+  private parseAgentIoProfile(agentDef: MarketplacePackageAgent): AgentIoProfile | null | undefined {
+    const policyContractRaw = agentDef.modelPolicy?.requirements?.outputContract;
+    let policyContract: { id: string; version: number } | undefined;
+    if (policyContractRaw !== undefined) {
+      const parsedContract = OutputContractRefSchema.safeParse(policyContractRaw);
+      if (!parsedContract.success) {
+        throw new BadRequestException('Marketplace agent modelPolicy.requirements.outputContract is invalid.');
+      }
+      policyContract = parsedContract.data;
+    }
+    if (agentDef.ioProfile === undefined || agentDef.ioProfile === null) {
+      return agentDef.ioProfile;
+    }
+    const parsedProfile = AgentIoProfileSchema.safeParse(agentDef.ioProfile);
+    if (!parsedProfile.success) {
+      throw new BadRequestException(
+        `Marketplace agent ioProfile is invalid: ${parsedProfile.error.issues.map((issue) => issue.message).join('; ')}`,
+      );
+    }
+    const normalized = normalizeAgentIoProfile(parsedProfile.data);
+    if (
+      normalized?.outputContract &&
+      policyContract &&
+      (normalized.outputContract.id !== policyContract.id || normalized.outputContract.version !== policyContract.version)
+    ) {
+      throw new BadRequestException('Marketplace agent modelPolicy.requirements.outputContract does not match ioProfile.outputContract.');
+    }
+    return normalized;
   }
 
   private async resolveToolPermissions(toolRefs: string[], projectId: string) {

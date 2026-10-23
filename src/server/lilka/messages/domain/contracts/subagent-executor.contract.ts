@@ -6,6 +6,8 @@ import type { EngineRef } from '@/server/shared/types/execution-sequence';
 import type { SubagentGenerationResult, SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
 
 export type SubagentExecutionContext = {
+  /** Root ownership shared by every descendant provider request. */
+  admissionTeamId?: string;
   projectId?: string | null;
   /** Exact workspace boundary inherited from the parent runtime; never inferred from process cwd. */
   workspaceRoot?: string;
@@ -30,6 +32,7 @@ export abstract class SubagentExecutorContract {
     parentAgent: AgentEntity;
     model: ModelEntity;
     prompt: string;
+    name?: string;
     systemPrompt: string;
     depth: number;
     userSettings: UserSettingsEntity;
@@ -45,6 +48,7 @@ export abstract class SubagentExecutorContract {
     objective: string;
     suggestedTasks: string[];
     leaderSystemPrompt: string;
+    leaderName?: string;
     depth: number;
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;

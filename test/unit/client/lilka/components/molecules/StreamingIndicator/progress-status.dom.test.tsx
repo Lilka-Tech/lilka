@@ -52,8 +52,8 @@ it('renders a single animated status phrase per phase without timer or silence t
     );
     const status = container.querySelector('[role="status"]')!;
     expect(status.getAttribute('aria-live')).toBe('polite');
-    // waiting-provider maps to the connecting pool whose first phrase is the default.
-    expect(status.textContent).toContain('Preparing context');
+    // The factual waiting phase bypasses decorative phrase rotation.
+    expect(status.textContent).toBe('Waiting for model…');
     // The single line is both the visible phrase and the accessible status.
     expect(container.querySelector('.lk-streaming-phrase')).not.toBeNull();
     // No timer, silence, factual duplicate, or decorative prefix remain.
@@ -83,7 +83,7 @@ it('renders a single animated status phrase per phase without timer or silence t
       ),
     );
     await act(async () => settleStatusDebounce());
-    expect(container.querySelector('[role="status"]')!.textContent).toContain('Building the response');
+    expect(container.querySelector('[role="status"]')!.textContent).toBe('Generating response…');
 
     await act(async () =>
       root.render(
@@ -93,8 +93,8 @@ it('renders a single animated status phrase per phase without timer or silence t
       ),
     );
     await act(async () => settleStatusDebounce());
-    // finalizing maps to generating; still a single phrase, no factual "record" label.
-    expect(container.querySelector('[role="status"]')!.textContent).toContain('Building the response');
+    // Persistence has its own truthful phase, not a claim of continued generation.
+    expect(container.querySelector('[role="status"]')!.textContent).toBe('Saving response…');
     expect(container.textContent).not.toContain('Finalizing the execution record');
   } finally {
     await act(async () => root.unmount());
@@ -125,7 +125,7 @@ it('keeps the phrase as a solid accessible status under reduced motion', async (
     );
     const phrase = container.querySelector('.lk-streaming-phrase')!;
     expect(phrase.getAttribute('data-motion')).toBe('reduce');
-    expect(phrase.textContent).toContain('Building the response');
+    expect(phrase.textContent).toBe('Generating response…');
     expect(container.querySelector('[role="status"]')!.getAttribute('aria-live')).toBe('polite');
   } finally {
     await act(async () => root.unmount());
@@ -173,9 +173,9 @@ it('uses the deterministic status phrase after legacy Behavior generation is rem
     for (let i = 0; i < 25; i++) {
       await flush();
       text = container.querySelector('[role="status"]')?.textContent ?? '';
-      if (text.includes('Building the response')) break;
+      if (text.includes('Generating response…')) break;
     }
-    expect(text).toContain('Building the response');
+    expect(text).toBe('Generating response…');
     expect(text).not.toContain('Reviewing the repository layout');
   } finally {
     root.unmount();
@@ -184,3 +184,19 @@ it('uses the deterministic status phrase after legacy Behavior generation is rem
     window.happyDOM.abort();
   }
 });
+
+ it('shows submission and model preparation immediately without fabricated reasoning', async () => {
+ const window = installEnv();
+ mock.module('@/client/lilka/service', serviceStub);
+ const { createRoot } = await import('react-dom/client');
+ const { StreamingIndicator } = await import('@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator');
+ const { ConversationProgressContext } = await import('@/client/lilka/contexts/ConversationProgressContext');
+ const container=document.createElement('div');document.body.append(container);const root=createRoot(container);
+ try {
+ for (const [phase,label] of [['submitting','Sending…'],['preparing','Preparing model…'],['waiting-provider','Waiting for model…']] as const) {
+ await act(async()=>root.render(<ConversationProgressContext.Provider value={{phase}}><StreamingIndicator /></ConversationProgressContext.Provider>));
+ expect(container.querySelector('[role="status"]')?.textContent).toBe(label);
+ expect(container.textContent).not.toContain('Thinking');expect(container.textContent).not.toContain('Building');
+ }
+ } finally {await act(async()=>root.unmount());container.remove();window.happyDOM.abort();}
+ });

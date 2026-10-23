@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "scope": "real UI submit/queue/cancel plus strict ACP lifecycle; no fabricated provider state",
+  "cases": [
+    {
+      "kind": "success",
+      "intentionalFixtureTeardownAfterComplete": true,
+      "sending": "Sending…",
+      "preparing": "Waiting for model…",
+      "generating": "Generating response…",
+      "queueLabel": "Queued (1)",
+      "dispatches": 2
+    },
+    {
+      "kind": "cancel",
+      "sending": "Sending…",
+      "preparing": "Waiting for model…",
+      "runId": "ad27020e-e97b-489e-825c-415939553613",
+      "dispatches": 0
+    },
+    {
+      "kind": "ack-cancel",
+      "sending": "Sending…",
+      "stopping": "Stopping…",
+      "realAckWithheld": true,
+      "runId": "61e33706-6965-4990-a9a0-9ce5f115d173",
+      "dispatches": 0
+    },
+    {
+      "kind": "error",
+      "runId": "1a63d057-370d-42b9-98c1-fdad8a74e3b5",
+      "status": "error",
+      "dispatches": 0
+    }
+  ],
+  "currentCase": {
+    "kind": "error",
+    "seed": {
+      "projectId": "34eb8387-4d7f-4eaf-b3d1-95a0c217cecd",
+      "conversationId": "2fe21f40-9aa8-44d2-8157-40fa7640dd9f",
+      "agentId": "84960af4-40ec-4fa6-8502-e09a6352cf90"
+    },
+    "stage": "selected-agent-ready"
+  }
+}

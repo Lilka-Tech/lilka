@@ -1,0 +1,9 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/acp-native-pressure-details.test.ts:
+(pass) native packaged detail oracle pins identity/representation, exact cursor and bounded page [0.29ms]
+
+ 1 pass
+ 0 fail
+ 7 expect() calls
+Ran 1 test across 1 file. [169.00ms]

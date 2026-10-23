@@ -28,18 +28,9 @@ test.describe('ACP UI fixes (real Chromium)', () => {
     await expect(chat.getByLabel('Esforço')).toHaveValue('high');
   });
 
-  test('connected accounts: only registry ACPs are shown, no legacy "ACP —" rows', async ({ page }) => {
+  test('does not expose obsolete profile ACP routing', async ({ page }) => {
     await page.goto('/');
-    const accounts = page.getByTestId('connected-accounts');
-    await expect(accounts).toBeVisible();
-
-    // The per-backend mapping labels are the section rows. There is exactly one select per
-    // real registry backend (OpenCode, Cursor) — the legacy "ACP — …" row is dropped.
-    await expect(accounts.locator('select')).toHaveCount(2);
-    await expect(accounts.getByLabel('Local ACP for OpenCode')).toBeVisible();
-    await expect(accounts.getByLabel('Local ACP for Cursor')).toBeVisible();
-
-    // The stale legacy duplicate must not appear as a row label.
-    await expect(accounts.getByLabel(/Local ACP for ACP — /)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Connected accounts' })).toBeVisible();
+    await expect(page.getByTestId('connected-accounts').locator('select')).toHaveCount(0);
   });
 });

@@ -1,0 +1,40 @@
+{
+  "group": "backend-data-context-export",
+  "file": "test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 9,
+  "failed": 0,
+  "durationMs": 2475,
+  "sourceSha256": "67d677c325a18fe4f8cf3ea69db8d518865c9c3c6b657d338fb0a0053b6996db",
+  "isolation": {
+    "loopback": true,
+    "loopbackIPv6": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "arbitraryLoopbackDenied": [],
+    "loopbackAllowlist": {
+      "enforced": false,
+      "scope": "qualified legacy dynamic loopback profile"
+    },
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "81946865-6572-40ab-9797-64ef5147ad3c",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-6lQ1y1/artifacts"
+}

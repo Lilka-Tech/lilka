@@ -1,0 +1,295 @@
+{
+  "manifestVersion": 1,
+  "kind": "lilka-agent-recipe-seed",
+  "recipes": [
+    {
+      "id": "A04",
+      "name": "Document Summarizer — compatible summarize",
+      "description": "Manual/delegation document summary with references to the original; distinct from context compression.",
+      "agent": {
+        "systemPromptRef": "DOCUMENT_SUMMARIZER_PROMPT",
+        "toolRefs": [],
+        "ioProfile": {
+          "version": 1,
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "documentRef": {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "minLength": 1 },
+                  "ref": { "type": "string", "minLength": 1 },
+                  "label": { "type": "string" }
+                },
+                "required": ["kind", "ref"],
+                "additionalProperties": false
+              },
+              "focus": { "type": "string", "maxLength": 2048 },
+              "language": { "type": "string", "maxLength": 32 }
+            },
+            "required": ["documentRef"],
+            "additionalProperties": false
+          },
+          "outputContract": {
+            "id": "document-summary",
+            "version": 1
+          },
+          "response": {
+            "source": { "kind": "assistant.content" },
+            "decode": "json",
+            "data": { "op": "path", "path": "/" }
+          },
+          "integrationRequirements": [
+            { "kind": "model", "ref": "summarize-compatible", "description": "Non-streaming summarize model with JSON summary envelope." }
+          ]
+        },
+        "modelPolicy": {
+          "requirements": {
+            "supportsTools": false,
+            "outputContract": { "id": "document-summary", "version": 1 }
+          }
+        }
+      }
+    },
+    {
+      "id": "A05",
+      "name": "Structured Extractor — schema and evidence",
+      "description": "Field extraction with optional evidence spans; memory candidates require consumer policy.",
+      "agent": {
+        "systemPromptRef": "DOCUMENT_EXTRACTOR_PROMPT",
+        "toolRefs": ["http_request"],
+        "toolBindings": {
+          "http_request": {
+            "version": 1,
+            "auth": [
+              {
+                "ref": "extractorApiToken",
+                "target": { "kind": "header", "name": "Authorization", "scheme": "bearer" }
+              }
+            ]
+          }
+        },
+        "ioProfile": {
+          "version": 1,
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "documentRef": {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "minLength": 1 },
+                  "ref": { "type": "string", "minLength": 1 }
+                },
+                "required": ["kind", "ref"],
+                "additionalProperties": false
+              },
+              "fieldSchema": {
+                "type": "object",
+                "additionalProperties": { "type": "string" }
+              }
+            },
+            "required": ["documentRef", "fieldSchema"],
+            "additionalProperties": false
+          },
+          "outputContract": {
+            "id": "document-extraction",
+            "version": 1
+          },
+          "response": {
+            "source": {
+              "kind": "tool.result",
+              "toolRef": "http_request",
+              "match": "same-run",
+              "ambiguity": "reject"
+            },
+            "decode": "json",
+            "data": { "op": "path", "path": "/" }
+          },
+          "integrationRequirements": [
+            { "kind": "tool", "ref": "http_request", "description": "Extract API bound locally; credentials resolved server-side." }
+          ]
+        },
+        "modelPolicy": {
+          "requirements": {
+            "supportsTools": true,
+            "outputContract": { "id": "document-extraction", "version": 1 }
+          }
+        }
+      }
+    },
+    {
+      "id": "A06",
+      "name": "Text Classifier — single and multi-label",
+      "description": "Classification via configured HTTP tool or compatible model; labels are editable in the recipe.",
+      "agent": {
+        "systemPromptRef": "TEXT_CLASSIFIER_PROMPT",
+        "toolRefs": ["http_request"],
+        "toolBindings": {
+          "http_request": {
+            "version": 1,
+            "auth": [
+              {
+                "ref": "classifierApiToken",
+                "target": { "kind": "header", "name": "Authorization", "scheme": "bearer" }
+              }
+            ]
+          }
+        },
+        "ioProfile": {
+          "version": 1,
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "text": { "type": "string", "minLength": 1, "maxLength": 100000 },
+              "mode": { "type": "string", "enum": ["single", "multi"] },
+              "labels": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "minItems": 1,
+                "maxItems": 64
+              }
+            },
+            "required": ["text", "mode", "labels"],
+            "additionalProperties": false
+          },
+          "outputContract": {
+            "id": "text-classification",
+            "version": 1
+          },
+          "response": {
+            "source": {
+              "kind": "tool.result",
+              "toolRef": "http_request",
+              "match": "same-run-and-input-digest",
+              "ambiguity": "reject"
+            },
+            "decode": "json",
+            "data": { "op": "path", "path": "/" }
+          }
+        },
+        "modelPolicy": {
+          "requirements": {
+            "supportsTools": true,
+            "outputContract": { "id": "text-classification", "version": 1 }
+          }
+        }
+      }
+    },
+    {
+      "id": "A07",
+      "name": "Typed Decisions — choice, noul, score",
+      "description": "Stable question IDs and typed answers; does not replace the existing TypeSafe router.",
+      "agent": {
+        "systemPromptRef": "TYPED_DECISIONS_PROMPT",
+        "toolRefs": ["http_request"],
+        "toolBindings": {
+          "http_request": {
+            "version": 1,
+            "auth": [
+              {
+                "ref": "decisionsApiToken",
+                "target": { "kind": "header", "name": "Authorization", "scheme": "bearer" }
+              }
+            ]
+          }
+        },
+        "ioProfile": {
+          "version": 1,
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "state": { "type": "string", "minLength": 1, "maxLength": 50000 },
+              "questions": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["choice", "noul", "score"] },
+                    "instructions": { "type": "string", "maxLength": 4096 }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": ["state", "questions"],
+            "additionalProperties": false
+          },
+          "outputContract": {
+            "id": "typed-decisions",
+            "version": 1
+          },
+          "response": {
+            "source": {
+              "kind": "tool.result",
+              "toolRef": "http_request",
+              "match": "same-run",
+              "ambiguity": "reject"
+            },
+            "decode": "json",
+            "data": { "op": "path", "path": "/" }
+          }
+        },
+        "modelPolicy": {
+          "requirements": {
+            "supportsTools": true,
+            "outputContract": { "id": "typed-decisions", "version": 1 }
+          }
+        }
+      }
+    },
+    {
+      "id": "A08",
+      "name": "Optimization Diagnostician — read-only report",
+      "description": "Generative diagnosis with authorized read tools; proposals never auto-apply.",
+      "agent": {
+        "systemPromptRef": "OPTIMIZATION_DIAGNOSTICIAN_PROMPT",
+        "toolRefs": ["list_agents", "read_conversation_messages"],
+        "ioProfile": {
+          "version": 1,
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": { "type": "string", "enum": ["agent-definition", "trace", "fixture"] },
+                    "ref": { "type": "string", "minLength": 1, "maxLength": 512 }
+                  },
+                  "required": ["kind", "ref"],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 32
+              },
+              "objective": { "type": "string", "maxLength": 4096 }
+            },
+            "required": ["targets"],
+            "additionalProperties": false
+          },
+          "outputContract": {
+            "id": "optimization-report",
+            "version": 1
+          },
+          "response": {
+            "source": { "kind": "assistant.content" },
+            "decode": "json",
+            "data": { "op": "path", "path": "/" }
+          },
+          "integrationRequirements": [
+            { "kind": "tool", "ref": "list_agents", "description": "Read-only project scope required." },
+            { "kind": "tool", "ref": "read_conversation_messages", "description": "Trace inspection when authorized." }
+          ]
+        },
+        "modelPolicy": {
+          "requirements": {
+            "supportsTools": true,
+            "outputContract": { "id": "optimization-report", "version": 1 }
+          }
+        }
+      }
+    }
+  ]
+}

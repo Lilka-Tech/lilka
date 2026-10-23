@@ -155,7 +155,7 @@ export namespace TaskDto {
   export const QueryTasksByAgencyInput = z.object({ agencyId: z.uuid(), limit: z.number().int().min(1).max(200).optional() });
   export const QueryTasksByStatusInput = z.object({ status: TaskStatusEnum });
   export const MutationCancelTaskInput = z.object({ id: z.uuid() });
-  export const QueryTaskExecutionTimelineInput = z.object({ taskId: z.uuid() });
+  export const QueryTaskExecutionTimelineInput = z.object({ taskId: z.uuid(), presentationOnly: z.boolean().optional() });
   export const TaskCommentAuthorTypeEnum = z.enum(TASK_COMMENT_AUTHOR_TYPES);
   export const TaskCommentEvidence = z
     .object({
@@ -376,3 +376,9 @@ export const DeleteTaskResponseSchema = TaskResponseSchema.nullable();
 
 export type TaskResponse = z.infer<typeof TaskResponseSchema>;
 export type TaskExecutionTimelineResponse = z.infer<typeof TaskExecutionTimelineResponseSchema>;
+
+export const TaskMetadataResponseSchema = TaskResponseSchema.extend({ presentation: z.object({ detailAvailable: z.literal(true), originalBytes: z.number().nonnegative(), taskId: z.string() }) });
+export const TaskMetadataListResponseSchema = z.array(TaskMetadataResponseSchema);
+
+export const QueryTaskFieldRangeInputSchema = z.object({ id: z.uuid(), field: z.enum(['input','output','stepExecutions','terminalOutcome']), offset: z.number().int().nonnegative().optional(), limitBytes: z.number().int().min(4).max(16384).optional() });
+export const TaskFieldRangeSchema = z.object({ field: z.string(), offset: z.number().int().nonnegative(), nextOffset: z.number().int().nonnegative().nullable(), totalCharacters: z.number().int().nonnegative(), text: z.string(), offsetUnit: z.literal('unicode-code-points') });

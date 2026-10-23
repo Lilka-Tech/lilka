@@ -37,7 +37,17 @@ describe('LilkaBootstrapOrchestrator', () => {
     expect(state.isComplete()).toBe(false);
 
     await orchestrator.runDeferredBootstrap();
-    expect(calls).toEqual(['project-schema', 'hook-schema', 'deterministic-hooks', 'agency-links', 'core-skills', 'orphans', 'post-listen', 'runtime']);
+    expect(calls).toEqual([
+      'project-schema',
+      'hook-schema',
+      'deterministic-hooks',
+      'agency-links',
+      'core-skills',
+      'orphans',
+      'post-listen',
+      'runtime',
+      'orphans',
+    ]);
     expect(state.isComplete()).toBe(true);
   });
 

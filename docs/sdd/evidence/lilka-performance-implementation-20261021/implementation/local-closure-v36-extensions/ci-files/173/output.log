@@ -1,0 +1,11 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/history-selection.test.ts:
+(pass) native doubleclick uses the measured glyph instead of a wide paragraph center [0.29ms]
+(pass) multiline glyph geometry clips to the actual visible viewport and fails closed for unbounded/hidden geometry [0.25ms]
+(pass) driver measures after scrolling, verifies the public hit target, and dispatches native locator action only [0.23ms]
+
+ 3 pass
+ 0 fail
+ 19 expect() calls
+Ran 3 tests across 1 file. [13.00ms]

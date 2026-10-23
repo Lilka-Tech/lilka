@@ -5,9 +5,9 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { AgentRepositoryAdapter } from '@/server/lilka/agents/outbound/adapters/agent.repository.adapter';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { CustomModelService } from '@/server/lilka/models/domain/services/custom-model.service';
-import { LilkaFreeSeed } from '@/server/lilka/providers/outbound/seed/lilka-free.seed';
-import { ProvidersRepositoryAdapter } from '@/server/lilka/providers/outbound/adapters/providers.repository.adapter';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { ProvidersRepositoryAdapter } from '@/server/lilka/providers/outbound/adapters/providers.repository.adapter';
+import { LilkaFreeSeed } from '@/server/lilka/providers/outbound/seed/lilka-free.seed';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { createLilkaSqliteDataSource } from '../../../shared/lilka-sqlite-test-db';
 
@@ -88,6 +88,9 @@ test('custom routes persist, expand model key identities and ACP order, and pres
     const rebootSeed = new LilkaFreeSeed(db);
     const reseeded = await rebootSeed.seed();
     expect(reseeded.model.id).toBe(free.id);
+    expect(reseeded.model.provider.name).toBe('custom-models');
+    expect(await providers.findOneBy({ name: 'lilka-free' })).toBeNull();
+    expect((await rebootSeed.seed()).model.id).toBe(free.id);
     expect(await service.sequence(free.id)).toEqual(sequence);
     const providerRepository = new ProvidersRepositoryAdapter(logger as any, providers);
     await expect(providerRepository.update(provider.id, { credentials: [] })).rejects.toThrow('chave utilizada');

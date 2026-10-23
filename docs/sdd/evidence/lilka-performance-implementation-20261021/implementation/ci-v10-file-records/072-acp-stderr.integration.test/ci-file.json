@@ -1,0 +1,33 @@
+{
+  "group": "acp-budgets-diagnostics",
+  "file": "test/harness/desktop/scenarios/acp-stderr.integration.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 1,
+  "failed": 0,
+  "durationMs": 1423,
+  "sourceSha256": "4dac009e41611d54e1ee185b1388226b3435786715ddaa6846038c10f8e4363b",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "a6da4fe0-8377-48dc-8f56-3735432ab3e5",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-EXPAa6/artifacts"
+}

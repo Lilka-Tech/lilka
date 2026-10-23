@@ -1,0 +1,31 @@
+{
+  "status": "failed",
+  "mode": "relocation",
+  "sourceFingerprint": "96cceda654e62c989b0cf4640bd4034b1011c4fdd77adb5a1892bbe81a7fe0f0",
+  "outerSeatbeltOnly": true,
+  "fontAssetsRequested": [
+    "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf"
+  ],
+  "productionPerformanceAccepted": false,
+  "output": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/relocation-1792642597297",
+  "error": {
+    "name": "Error",
+    "message": "LANE_NOT_PASSED"
+  },
+  "roots": [
+    {
+      "runId": "0b53e77f-e37b-4a0f-9ab4-ce13d5b0cf35",
+      "root": "/private/tmp/lilka-quality-RYjGE6",
+      "cleanupVerified": true,
+      "dataCleanupPerformed": true,
+      "canonicalAfterStopCaptured": true
+    },
+    {
+      "runId": "5724d07e-cadf-4f91-a27d-995068ce136c",
+      "root": "/private/tmp/lilka-quality-82OfoD",
+      "cleanupVerified": true,
+      "dataCleanupPerformed": true,
+      "canonicalAfterStopCaptured": true
+    }
+  ]
+}

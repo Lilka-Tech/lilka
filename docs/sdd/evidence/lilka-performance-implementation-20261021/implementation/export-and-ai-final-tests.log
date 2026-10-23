@@ -1,0 +1,46 @@
+bun test v1.4.2 (744846f84)
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/export-spool.test.ts:
+(pass) D05 export freezes one accepted database pass and redacts cross-field secrets from the immutable spool [7.36ms]
+(pass) D05 prepass abandonment stops new rows and retains export capacity through cleanup [0.66ms]
+(pass) D05 closing an export before generator startup releases capacity without creating a spool [0.11ms]
+(pass) D05 per-request and shared spool quotas reserve before writes and release on cleanup [3.62ms]
+(pass) D05 orphan pruning requires a known nonce manifest and a dead fixture owner; live owners remain intact [4.10ms]
+(pass) D05 spool rejects symlink roots and unknown nonce ownership without deleting target data [1.71ms]
+(pass) D05 failed ownership cleanup retains quota and prevents accepting new export work [1.19ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/history-sql.test.ts:
+(pass) D05 SQL count, stable tied-date pages, excluded context and bounded durable detail [291.16ms]
+(pass) D05 full history export streams all durable rows with redaction and releases abandoned download capacity [368.65ms]
+
+../../../../../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/outbound/adapters/ai.adapter.test.ts:
+(pass) AiAdapter System 2 direct capabilities > streams prose without injecting an Action Surface or making a choice request [8.10ms]
+(pass) AiAdapter System 2 direct capabilities > executes a schema-validated SDK tool call and streams the subsequent answer [1.49ms]
+(pass) AiAdapter System 2 direct capabilities > preserves conversation delivery metadata in SDK subagent tool results and stored stream parts [0.94ms]
+(pass) AiAdapter System 2 direct capabilities > normalizes stored capability modes to progressive delivery at build time [0.41ms]
+(pass) AiAdapter System 2 direct capabilities > records supplied tools separately from the model prose and omits Action Surface metadata [0.56ms]
+(pass) AiAdapter System 2 direct capabilities > sends attached skill names and direct skill instructions in provider context [0.60ms]
+210 |     expect(JSON.stringify(provider.requests[0].prompt)).toContain('Skills (discovery): Review');
+211 |   });
+212 |   it('preserves provider errors emitted during streaming', async () => {
+213 |     const provider = modelFixture();
+214 |     provider.model.doStream = async () => {
+215 |       throw new Error('Provider unavailable');
+                      ^
+error: Provider unavailable
+      at /Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/outbound/adapters/ai.adapter.test.ts:215:17
+      at /Users/caleul/Documents/Work/Projects/lilka/src/server/lilka/messages/domain/services/execution-admission.ts:254:40
+      at /Users/caleul/Documents/Work/Projects/lilka/node_modules/ai/dist/index.mjs:7160:43
+      at /Users/caleul/Documents/Work/Projects/lilka/node_modules/ai/dist/index.mjs:2255:38
+      at processTicksAndRejections (native:7:39)
+      at toThrow (unknown:1:1)
+      at /Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/outbound/adapters/ai.adapter.test.ts:217:75
+
+(pass) AiAdapter System 2 direct capabilities > preserves provider errors emitted during streaming [1.76ms]
+(pass) learned domain skill before SDK work > reads the matching procedure into the actual model request before streaming [0.53ms]
+(pass) progressive model discovery preserves delivery identities and explicit retries without resetting ancestry [0.57ms]
+
+ 18 pass
+ 0 fail
+ 170 expect() calls
+Ran 18 tests across 3 files. [1472.00ms]

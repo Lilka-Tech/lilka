@@ -33,9 +33,9 @@ export class PersistentWatchManagerService implements PersistentWatchRegistryCon
 
     const pattern = this.compilePattern(config);
 
+    this.folderWatch.acquire(config.folderPath, { filePattern: config.filePattern });
     this.unregisterInternal(config.subscriberId);
     this.subscribers.set(config.subscriberId, { config, pattern });
-    this.folderWatch.acquire(config.folderPath);
 
     this.logger.info({ subscriberId: config.subscriberId }, 'Persistent watch registered');
   }
@@ -46,15 +46,10 @@ export class PersistentWatchManagerService implements PersistentWatchRegistryCon
     const pattern = this.compilePattern(config);
 
     const previous = this.subscribers.get(config.subscriberId);
-    if (previous && previous.config.folderPath !== config.folderPath) {
-      this.folderWatch.release(previous.config.folderPath);
-    }
-
+    const changed = !previous || previous.config.folderPath !== config.folderPath || previous.config.filePattern !== config.filePattern;
+    if (changed) this.folderWatch.acquire(config.folderPath, { filePattern: config.filePattern });
+    if (previous && changed) this.folderWatch.release(previous.config.folderPath, { filePattern: previous.config.filePattern });
     this.subscribers.set(config.subscriberId, { config, pattern });
-
-    if (!previous || previous.config.folderPath !== config.folderPath) {
-      this.folderWatch.acquire(config.folderPath);
-    }
 
     this.logger.info({ subscriberId: config.subscriberId }, 'Persistent watch updated');
   }
@@ -74,7 +69,7 @@ export class PersistentWatchManagerService implements PersistentWatchRegistryCon
     if (!entry) return;
 
     this.subscribers.delete(subscriberId);
-    this.folderWatch.release(entry.config.folderPath);
+    this.folderWatch.release(entry.config.folderPath, { filePattern: entry.config.filePattern });
   }
 
   private compilePattern(config: PersistentWatchConfig): RegExp | undefined {

@@ -1,0 +1,88 @@
+{
+  "status": "running",
+  "canonicalDeadlineMs": 120000,
+  "fixtureLifetimeMs": 600000,
+  "phaseTimings": [
+    {
+      "phase": "submit",
+      "elapsedMs": 0.9368329999997513,
+      "observedAt": "2026-10-22T00:47:18.397Z",
+      "endpoint": {
+        "alive": true,
+        "check": 1
+      }
+    },
+    {
+      "phase": "initial-prefix-wait",
+      "elapsedMs": 642.8451669999995,
+      "observedAt": "2026-10-22T00:47:19.039Z"
+    },
+    {
+      "phase": "initial-prefix-committed",
+      "elapsedMs": 769.7712080000001,
+      "observedAt": "2026-10-22T00:47:19.166Z"
+    },
+    {
+      "phase": "sqlite-lock",
+      "elapsedMs": 772.0190419999999,
+      "observedAt": "2026-10-22T00:47:19.168Z"
+    },
+    {
+      "phase": "sqlite-writer-actually-held",
+      "elapsedMs": 866.2491250000003,
+      "observedAt": "2026-10-22T00:47:19.262Z"
+    },
+    {
+      "phase": "native-burst-held",
+      "elapsedMs": 866.513167000001,
+      "observedAt": "2026-10-22T00:47:19.262Z"
+    },
+    {
+      "phase": "native-burst-emitted",
+      "elapsedMs": 881.3341670000009,
+      "observedAt": "2026-10-22T00:47:19.277Z"
+    },
+    {
+      "phase": "sqlite-writer-actually-closed",
+      "elapsedMs": 969.5100000000002,
+      "observedAt": "2026-10-22T00:47:19.365Z"
+    },
+    {
+      "phase": "terminal-canonical-ui",
+      "elapsedMs": 970.0731670000005,
+      "observedAt": "2026-10-22T00:47:19.366Z"
+    },
+    {
+      "phase": "raw-6004-parts-committed",
+      "elapsedMs": 32511.4735,
+      "observedAt": "2026-10-22T00:47:50.908Z",
+      "nextPartIndex": 6004
+    },
+    {
+      "phase": "canonical-terminal-durable",
+      "elapsedMs": 33983.028583,
+      "observedAt": "2026-10-22T00:47:52.379Z",
+      "terminalWaitMs": 33012.789584000006
+    },
+    {
+      "phase": "journal-reference-ui-details",
+      "elapsedMs": 34083.054875,
+      "observedAt": "2026-10-22T00:47:52.479Z"
+    },
+    {
+      "phase": "canonical-reference-export-two-restarts",
+      "elapsedMs": 34578.07225,
+      "observedAt": "2026-10-22T00:47:52.975Z"
+    },
+    {
+      "phase": "raw-orphan-confirmed-prefix-two-boots",
+      "elapsedMs": 159087.19391700003,
+      "observedAt": "2026-10-22T00:49:57.485Z"
+    },
+    {
+      "phase": "final-resource-oracle",
+      "elapsedMs": 177166.165417,
+      "observedAt": "2026-10-22T00:50:15.564Z"
+    }
+  ]
+}

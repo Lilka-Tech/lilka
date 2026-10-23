@@ -1,0 +1,21 @@
+{
+  "at": "2026-10-21T20:57:55.357994+00:00",
+  "hostTestExitCode": 138,
+  "scope": "exact-owned-fixture-only",
+  "mountpoint": "/private/tmp/lilka-quality-ulF0T9/data/disk-pressure-db-4a786cd0-6169-4cf5-92fe-825e21564315",
+  "imagePath": "/private/tmp/lilka-quality-ulF0T9/tmp/owned-disk-image-uDPGGe/fixture.dmg",
+  "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7",
+  "systemSqliteAfterHostExit": {
+    "exitCode": 0,
+    "stdout": "before\nok\n",
+    "stderr": ""
+  },
+  "openFilesUnderMount": 0,
+  "detach": {
+    "exitCode": 0,
+    "stdout": "\"disk4\" ejected.\n",
+    "stderr": ""
+  },
+  "attachedAfter": false,
+  "imagePreserved": true
+}

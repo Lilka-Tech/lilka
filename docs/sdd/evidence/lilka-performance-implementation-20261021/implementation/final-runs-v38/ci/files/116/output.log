@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/skill-staging-ownership.test.ts:
+(pass) dead actual child staging next-only is removed, live owner is preserved, reopening remains idempotent [31.47ms]
+(pass) unknown, backup, foreign owner/root, symlink and partial descriptors never authorize deletion [32.31ms]
+(pass) metadata inventory and byte budget preserve oversized stage explicitly [18.76ms]
+(pass) real creator SIGKILL is eligible on fresh cleanup while its live stage remains protected before exit [46.21ms]
+(pass) adapter cleans before warm-cache lookup only once per resolved root and fresh adapter retries on reopen [105.05ms]
+
+ 5 pass
+ 0 fail
+ 30 expect() calls
+Ran 5 tests across 1 file. [252.00ms]

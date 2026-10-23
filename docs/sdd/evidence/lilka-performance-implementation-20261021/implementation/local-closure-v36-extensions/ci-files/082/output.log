@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/dialogue-team-quality-smoke.test.ts:
+(pass) SC14/17 independent durable oracle refuses wrong owner, question, run and answer [5.93ms]
+(pass) SC14/17 matched real HTTP fixture enforces durable exact question identity and resumed context without running the app [13.98ms]
+(pass) SC14/17 wrong question UUID cannot dispatch an otherwise identical answer prompt [5.31ms]
+(pass) SC14/17 fixture grants ask_parent explicitly through normal agent API before worker discovery [0.20ms]
+
+ 4 pass
+ 0 fail
+ 26 expect() calls
+Ran 4 tests across 1 file. [47.00ms]

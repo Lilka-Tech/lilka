@@ -1,0 +1,9 @@
+{"test":"actual reducer","events":5000,"think":false,"ms":22.355374999999995,"textBytes":80000}
+{"test":"actual reducer","events":5000,"think":true,"ms":217.84516700000003,"textBytes":80000}
+{"test":"actual reducer","events":10000,"think":false,"ms":95.34341699999999,"textBytes":160000}
+{"test":"actual reducer","events":10000,"think":true,"ms":760.5835419999999,"textBytes":160000}
+{"test":"actual reducer","events":20000,"think":false,"ms":454.51137500000004,"textBytes":320000}
+{"test":"actual reducer","events":20000,"think":true,"ms":3057.2938329999997,"textBytes":320000}
+{"test":"actual error parser repeated as publish toolCalls+parts","toolCount":10,"events":200,"parses":4000,"ms":133.37233399999968}
+{"test":"actual error parser repeated as publish toolCalls+parts","toolCount":100,"events":200,"parses":40000,"ms":816.6967089999998}
+{"test":"actual scheduler burst","events":10000,"commits":1}

@@ -1,0 +1,40 @@
+{
+  "group": "backend-data-context-export",
+  "file": "test/unit/server/lilka/modules/messages/domain/use-cases/prepare-conversation-context.use-case.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 16,
+  "failed": 0,
+  "durationMs": 745,
+  "sourceSha256": "3e3a9977b0c4dd965dcd07651b360f5c960e58d28efba481a264f49925eefd39",
+  "isolation": {
+    "loopback": true,
+    "loopbackIPv6": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "arbitraryLoopbackDenied": [],
+    "loopbackAllowlist": {
+      "enforced": false,
+      "scope": "qualified legacy dynamic loopback profile"
+    },
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "66c36f37-9c40-48aa-87e4-bafcee8e7cc5",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-SkXGhu/artifacts"
+}

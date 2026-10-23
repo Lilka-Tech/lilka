@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/tests/contracts/runner-cleanup.test.ts:
+(pass) Harness cleanup failure paths without launching Electron > a browser close that never resolves reaches supervisor cleanup within a bounded deadline [21.35ms]
+(pass) Harness cleanup failure paths without launching Electron > rejected browser and supervisor cleanup retain both failure evidences [0.09ms]
+(pass) Harness cleanup failure paths without launching Electron > rejected supervisor setup still cleans the allocated environment and preserves error records [97.28ms]
+(pass) Harness cleanup failure paths without launching Electron > rejected platform setup still cleans the allocated environment and preserves error records [102.58ms]
+
+ 4 pass
+ 0 fail
+ 19 expect() calls
+Ran 4 tests across 1 file. [239.00ms]

@@ -1,0 +1,33 @@
+{
+  "group": "frontend-performance",
+  "file": "test/unit/client/lilka/utils/stream-update-scheduler.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 4,
+  "failed": 0,
+  "durationMs": 318,
+  "sourceSha256": "62d6d5c951bb4d18940ea41372a46c60ab15fdb1a2674972b345545391baef3a",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "5ddaccb4-333d-4d4e-8121-d1784d91f7d3",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-PpX1sw/artifacts"
+}

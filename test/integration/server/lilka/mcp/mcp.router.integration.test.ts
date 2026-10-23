@@ -40,34 +40,36 @@ describe('McpRouter integration', () => {
     expect(mcps.some((m) => m.id === mcpId)).toBe(true);
   });
 
+  it('streams metadata snapshots without tool schemas and updates them after changes', async () => {
+    const abort = new AbortController();
+    const stream = mcpRouter.subscribeMcpCatalog({ signal: abort.signal } as any);
+    const first = await stream.next();
+    expect(first.value).toEqual(await mcpRouter.queryMcpCatalog());
+    expect((first.value as any[]).find((row) => row.id === mcpId)).toMatchObject({ toolCount: 0, connectionStatus: 'disconnected' });
+    expect((first.value as any[])[0]).not.toHaveProperty('tools');
+    expect((first.value as any[])[0]).not.toHaveProperty('envData');
+    const pending = stream.next();
+    await mcpRouter.updateMcp({ id: mcpId, args: ['inventory-update'] });
+    expect((await pending).done).toBe(false);
+    abort.abort();
+    await stream.return?.(undefined);
+  });
+
   it('queries mcp by id through router', async () => {
     const found = await mcpRouter.queryMcpById({ id: mcpId });
     expect(found.id).toBe(mcpId);
   });
 
   it('updates mcp through router', async () => {
-    const expansion = [
-      {
-        expansionId: 'repos',
-        listTool: 'list_repos',
-        itemsPath: '$.items',
-        materialize: {
-          label: 'repo {item.name}',
-          description: '{item.name}',
-          fixedArgs: { name: 'open_repo', args: { id: '{item.id}' } },
-        },
-        actions: [{ actionId: 'open', executeTool: 'execute_mcp' }],
-      },
-    ];
     const result = await mcpRouter.updateMcp({
       id: mcpId,
       name: 'UpdatedMCP',
-      actionSurfaceExpansion: expansion,
+      args: ['updated'],
     });
     expect(result.name).toBe('UpdatedMCP');
-    expect(result.actionSurfaceExpansion).toEqual(expansion);
+    expect(result.args).toEqual(['updated']);
     const found = await mcpRouter.queryMcpById({ id: mcpId });
-    expect(found.actionSurfaceExpansion).toEqual(expansion);
+    expect(found.args).toEqual(['updated']);
   });
 
   it('deletes mcp through router', async () => {

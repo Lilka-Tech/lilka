@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/contracts/isolation.test.ts:
+(pass) child environment has no inherited credentials and exclusive writable roots [637.09ms]
+(pass) OS policy allows loopback and denies external network and outside writes [1079.76ms]
+(pass) supervisor rejects root override and closes an owned resistant child [1707.62ms]
+(pass) known local-service port denial prevents even a connection to a live synthetic sentinel [683.26ms]
+
+ 4 pass
+ 0 fail
+ 16 expect() calls
+Ran 4 tests across 1 file. [4.12s]

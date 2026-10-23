@@ -14,6 +14,7 @@ import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
+import { AgentIoProfileSection } from './AgentIoProfileSection';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
 
@@ -214,6 +215,12 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
           />
         </div>
       </CollapsibleCard>
+
+      <AgentIoProfileSection
+        agent={agent}
+        readOnly={nativeIdentity}
+        onChange={(ioProfile) => updateField('ioProfile', ioProfile as never)}
+      />
 
       <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle={uiText('console.knowledge.labs.tool.access.help.a1c040')}>
         <KnowledgeLabBindings

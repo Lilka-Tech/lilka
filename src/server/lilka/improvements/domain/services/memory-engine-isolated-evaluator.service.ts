@@ -1,3 +1,5 @@
+import { admissionJournalFor } from '@/server/lilka/messages/domain/services/admission-journal';
+import { admittedLanguageModel } from '@/server/lilka/messages/domain/services/execution-admission';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -19,7 +21,6 @@ import { StructuredPublicationSession } from '@/server/lilka/messages/domain/ser
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
-import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { gradeMemoryEngineFixture } from './memory-engine-acceptance-grader';
 import { MEMORY_ENGINE_FIXTURE_VERSION, MEMORY_ENGINE_FIXTURES } from './memory-engine-evaluation-fixtures';
@@ -244,8 +245,16 @@ export class MemoryEngineIsolatedEvaluatorService {
         });
         const sdk = await loadAiRuntime();
         const result = await sdk.generateText({
-          model: instance,
-          ...applyAiCallSettingsPolicy(model, { temperature: 0, maxOutputTokens: 6000, maxRetries: 0, abortSignal: deadline }),
+          model: admittedLanguageModel(instance as object, {
+            team: `memory-evaluation:${scopeType}:${scopeId}`,
+            provider: provider.id,
+            signal: deadline,
+            journal: admissionJournalFor(this.database),
+          }) as typeof instance,
+          temperature: 0,
+          maxOutputTokens: 6000,
+          maxRetries: 0,
+          abortSignal: deadline,
           system,
           prompt,
         });

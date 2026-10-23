@@ -13,6 +13,7 @@ import { ToolRegistryContract } from '../../domain/contracts/tool-registry.contr
 import { isToolPermissionSelectable } from '../../domain/services/capability-permission-policy.helpers';
 import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '../../domain/types/tool.types';
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
+import { WEB_SEARCH_AUTO_GRANT_TOOL_NAMES } from '../tools/system/general/web-search.constants';
 
 const TITLER_TOOLS = new Set(['read_conversation_messages', 'update_conversation_title']);
 const OPERATIONAL_CURATOR = 'Operational Memory Curator';
@@ -70,10 +71,15 @@ export class WorkspaceToolsPermissionsSeed {
     const defaultAgents = agents.filter((agent: AgentEntity) => agent.id === CONVERSATION_TITLER_AGENT_ID ? agent.type === AgentType.SYSTEM : DEFAULT_AGENT_NAMES.has(agent.name));
     if (defaultAgents.length === 0) return;
 
-    const toolNames = this.toolRegistry
-      .values()
-      .filter((tool) => PERMISSION_TOOL_GROUPS.has(tool.group) && isToolPermissionSelectable(true, tool))
-      .map((tool) => tool.name);
+    const toolNames = [
+      ...new Set([
+        ...this.toolRegistry
+          .values()
+          .filter((tool) => PERMISSION_TOOL_GROUPS.has(tool.group) && isToolPermissionSelectable(true, tool))
+          .map((tool) => tool.name),
+        ...WEB_SEARCH_AUTO_GRANT_TOOL_NAMES,
+      ]),
+    ];
 
     for (const defaultAgent of defaultAgents) {
       const selectedToolNames = defaultAgent.id === CONVERSATION_TITLER_AGENT_ID

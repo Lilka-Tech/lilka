@@ -21,55 +21,93 @@ const buttonStyle: CSSProperties = {
   font: 'inherit',
   fontSize: 12,
 };
-export function ThreadAccessPanel({ conversationId, onSelectParent }: { conversationId: string; onSelectParent: () => void }) {
+const MAX_THREAD_DEPTH = 8;
+type ThreadAccessProps = {
+  conversationId: string;
+  onSelectParent?: () => void;
+  onSelectConversation?: (id: string) => void;
+};
+
+export function ThreadAccessPanel(props: ThreadAccessProps) {
+  return <ThreadBranch {...props} depth={0} ancestors={[]} />;
+}
+
+function ThreadBranch({ conversationId, onSelectParent, onSelectConversation, label, onSelectSelf, depth, ancestors }: ThreadAccessProps & {
+  label?: string;
+  onSelectSelf?: () => void;
+  depth: number;
+  ancestors: string[];
+}) {
   const [expanded, setExpanded] = useState(false);
   const utils = trpc.useUtils();
   const openWorkPanel = useOpenWorkPanel();
-  const children = trpc.conversationRouter.querySideChildren.useQuery({ parentConversationId: conversationId as UUID }, { enabled: expanded });
+  const canExpand = depth < MAX_THREAD_DEPTH;
+  const children = trpc.conversationRouter.querySideChildren.useQuery({ parentConversationId: conversationId as UUID }, { enabled: expanded && canExpand, refetchInterval: expanded && canExpand ? 2_000 : false });
+  const path = [...ancestors, conversationId];
+  const childRows = [...new Map((children.data ?? []).map(child => [child.id, child])).values()].filter(child => !path.includes(child.id));
+  const selectOwner = () => {
+    if (onSelectConversation) onSelectConversation(conversationId);
+    else onSelectParent?.();
+  };
+  const toggle = canExpand ? (
+    <button
+      type="button"
+      className="lk-thread-children-toggle"
+      style={label ? { position: 'static', flexShrink: 0 } : undefined}
+      aria-label={label ? `${t('sideChats.title')}: ${label}` : t('sideChats.title')}
+      aria-expanded={expanded}
+      aria-controls={`thread-children-${conversationId}`}
+      onClick={() => setExpanded(value => !value)}
+    >
+      <Icon name={expanded ? 'Chev' : 'ChevR'} size="sm" />
+    </button>
+  ) : null;
   return (
     <>
-      <button
-        type="button"
-        className="lk-thread-children-toggle"
-        aria-label={t('sideChats.title')}
-        aria-expanded={expanded}
-        aria-controls={`thread-children-${conversationId}`}
-        onClick={() => setExpanded((value) => !value)}
-      >
-        <Icon name={expanded ? 'Chev' : 'ChevR'} size="sm" />
-      </button>
-      {expanded ? (
-        <div id={`thread-children-${conversationId}`} className="lk-thread-children">
-          <button
-            type="button"
-            style={buttonStyle}
-            onClick={() => {
-              onSelectParent();
-              openWorkPanel('subagents');
-              void requestNewSideChat(conversationId).then(() =>
-                utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: conversationId as UUID }),
-              );
-            }}
-          >
-            <Icon name="Plus" size="sm" />
-            <span>{t('work.newSideChat')}</span>
+      {label ? (
+        <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+          <button type="button" style={{ ...buttonStyle, flex: 1, minWidth: 0 }} title={label} onClick={onSelectSelf}>
+            <Icon name="Chat" size="sm" />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
           </button>
-          {children.isLoading ? <p role="status">{t('ui.loading.efa64f')}</p> : null}
-          {(children.data ?? []).map((child) => (
+          {toggle}
+        </div>
+      ) : toggle}
+      {expanded && canExpand ? (
+        <div id={`thread-children-${conversationId}`} className="lk-thread-children" data-parent-conversation={conversationId}>
+          {depth === 0 ? (
             <button
-              key={child.id}
               type="button"
               style={buttonStyle}
-              title={child.title}
               onClick={() => {
-                onSelectParent();
+                selectOwner();
                 openWorkPanel('subagents');
-                void openSideChat(conversationId, child.id);
+                void requestNewSideChat(conversationId).then(() =>
+                  utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: conversationId as UUID }),
+                );
               }}
             >
-              <Icon name="Chat" size="sm" />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{child.title}</span>
+              <Icon name="Plus" size="sm" />
+              <span>{t('work.newSideChat')}</span>
             </button>
+          ) : null}
+          {children.isLoading ? <p role="status">{t('ui.loading.efa64f')}</p> : null}
+          {childRows.map(child => (
+            <div key={child.id} data-thread-conversation={child.id}>
+              <ThreadBranch
+                conversationId={child.id}
+                label={child.title}
+                onSelectParent={onSelectParent}
+                onSelectConversation={onSelectConversation}
+                depth={depth + 1}
+                ancestors={path}
+                onSelectSelf={() => {
+                  selectOwner();
+                  openWorkPanel('subagents');
+                  void openSideChat(conversationId, child.id);
+                }}
+              />
+            </div>
           ))}
           {children.error ? <p role="alert">{children.error.message}</p> : null}
         </div>

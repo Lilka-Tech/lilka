@@ -45,7 +45,7 @@ export interface LiveProgressLane {
   lines: LiveProgressLine[];
 }
 
-const MAX_LIVE_VALUE_BYTES = 256 * 1024;
+const MAX_LIVE_VALUE_BYTES = 16 * 1024;
 
 function boundLiveText(value: string): string {
   const encoded = new TextEncoder().encode(value);
@@ -164,6 +164,22 @@ export function toLiveProgressLine(raw: unknown): LiveProgressLine | null {
   };
 }
 
+const lineByteCache = new WeakMap<LiveProgressLine, number>();
+export function boundLiveProgressLines(lines: LiveProgressLine[]): LiveProgressLine[] {
+  let bytes = 0;
+  let start = lines.length;
+  while (start > 0 && lines.length - start < 256) {
+    const line = lines[start - 1];
+    let size = lineByteCache.get(line);
+    if (size === undefined) { size = serializedBytes(line); lineByteCache.set(line, size); }
+    if (bytes + size > 240 * 1024) break;
+    bytes += size;
+    start--;
+  }
+  if (!start) return lines;
+  return [{ id: 'durable-progress-window', kind: 'stream-event', text: uiText('chat.history.preview.deferred'), metadata: { presentationDeferred: true } }, ...lines.slice(start)];
+}
+
 export function appendLiveProgressLine(current: LiveProgressLine[], next: LiveProgressLine): LiveProgressLine[] {
   if (current.some((line) => line.id === next.id)) return current;
   const previous = current.at(-1);
@@ -176,10 +192,10 @@ export function appendLiveProgressLine(current: LiveProgressLine[], next: LivePr
   ) {
     const combined = `${previous.text ?? ''}${next.text ?? ''}`;
     const bounded = boundLiveText(combined);
-    return [...current.slice(0, -1), { ...previous, text: bounded, metadata: next.metadata }].slice(-2_000);
+    return boundLiveProgressLines([...current.slice(0, -1), { ...previous, text: bounded, metadata: next.metadata }]);
   }
   const boundedNext = next.text ? { ...next, text: boundLiveText(next.text) } : next;
-  return [...current, boundedNext].slice(-2_000);
+  return boundLiveProgressLines([...current, boundedNext]);
 }
 
 export function buildLiveProgressLanes(

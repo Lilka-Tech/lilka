@@ -1,0 +1,115 @@
+{
+  "status": "passed",
+  "kind": "warm4",
+  "expectedChildren": 4,
+  "progress": [
+    {
+      "stage": "starting"
+    },
+    {
+      "stage": "inference-held",
+      "runId": "3305c11e-a66f-4b33-9761-1d63ba55b948",
+      "providerId": "5f9895fe-4646-479b-8072-a1fdffbe16c7",
+      "businessPids": [
+        55391
+      ]
+    },
+    {
+      "stage": "inference-held",
+      "runId": "3a179121-3d22-4421-9063-fb31d471487a",
+      "providerId": "3f0aab02-d53f-4ba0-b835-52c750e282e4",
+      "businessPids": [
+        55414
+      ]
+    },
+    {
+      "stage": "inference-held",
+      "runId": "10a698cb-439c-453f-a698-5f104339f592",
+      "providerId": "673703b1-5c7d-4640-99ab-cc5cb8c5cab9",
+      "businessPids": [
+        55432
+      ]
+    },
+    {
+      "stage": "inference-held",
+      "runId": "ce02d0b9-178c-48bd-80d0-715e077a4dcb",
+      "providerId": "d813a051-361f-4879-8b72-5a37fba65776",
+      "businessPids": [
+        55456
+      ]
+    },
+    {
+      "stage": "capacity-observation",
+      "businessPids": [
+        55391,
+        55414,
+        55432,
+        55456
+      ],
+      "probePids": [
+        55382,
+        55408,
+        55424,
+        55443
+      ],
+      "observedFixturePids": [
+        55391,
+        55414,
+        55432,
+        55456
+      ]
+    },
+    {
+      "stage": "overflow-attempt"
+    }
+  ],
+  "stage": "overflow-attempt",
+  "result": {
+    "status": "passed",
+    "kind": "warm4",
+    "capacity": "ACP_WARM_POOL_CAPACITY",
+    "actualLivingChildren": 4,
+    "idleWarmChildren": 0,
+    "activeInferenceChildren": 4,
+    "overflowSpawnCount": 0,
+    "readinessProbes": [
+      {
+        "pid": 55382,
+        "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+        "inferenceLane": "explicit-readiness-not-business",
+        "initialize": 1,
+        "sessionNew": 1,
+        "prompts": 1,
+        "exitObserved": true
+      },
+      {
+        "pid": 55408,
+        "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+        "inferenceLane": "explicit-readiness-not-business",
+        "initialize": 1,
+        "sessionNew": 1,
+        "prompts": 1,
+        "exitObserved": true
+      },
+      {
+        "pid": 55424,
+        "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+        "inferenceLane": "explicit-readiness-not-business",
+        "initialize": 1,
+        "sessionNew": 1,
+        "prompts": 1,
+        "exitObserved": true
+      },
+      {
+        "pid": 55443,
+        "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+        "inferenceLane": "explicit-readiness-not-business",
+        "initialize": 1,
+        "sessionNew": 1,
+        "prompts": 1,
+        "exitObserved": true
+      }
+    ],
+    "transientPeakInterpretation": "Readiness probe exists only while establishing each idle warm child; alive process cap observation excludes exited probes, never their work."
+  }
+}

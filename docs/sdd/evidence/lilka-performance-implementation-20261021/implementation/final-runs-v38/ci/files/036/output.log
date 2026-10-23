@@ -1,0 +1,10 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/soak-acp.test.ts:
+(pass) ACP soak allocates unique exact prompts for all 60 cycles and requires ownership [0.57ms]
+(pass) ACP soak script traverses real stdio with strict current-message admission and exact answers [135.37ms]
+
+ 2 pass
+ 0 fail
+ 11 expect() calls
+Ran 2 tests across 1 file. [158.00ms]

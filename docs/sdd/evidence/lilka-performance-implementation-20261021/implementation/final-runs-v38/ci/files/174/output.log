@@ -1,0 +1,10 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/datasets/history-offline.test.ts:
+(pass) offline history10k preserves canonical IDs/checkpoint and private scope; cancellation rolls back all rows [65.21ms]
+(pass) UI row identity rejects duplicates and unbounded histories [0.22ms]
+
+ 2 pass
+ 0 fail
+ 13 expect() calls
+Ran 2 tests across 1 file. [256.00ms]

@@ -1,0 +1,119 @@
+{
+  "scenario": "real-HFS-FULL-transaction-state",
+  "realProvider": false,
+  "appLaunched": false,
+  "beforeCheckpoint": {
+    "busy": 0,
+    "log": 0,
+    "checkpointed": 0
+  },
+  "before": {
+    "active": false,
+    "depth": 0,
+    "queue": {
+      "queued": 0,
+      "active": 0,
+      "peakQueued": 0,
+      "waitingForCapacity": 0,
+      "maxQueued": 1024
+    }
+  },
+  "pressure": {
+    "before": {
+      "totalBytes": 33513472,
+      "freeBytes": 32686080,
+      "blockBytes": 4096,
+      "device": "/dev/disk4s1",
+      "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7"
+    },
+    "after": {
+      "totalBytes": 33513472,
+      "freeBytes": 1048576,
+      "blockBytes": 4096,
+      "device": "/dev/disk4s1",
+      "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7"
+    },
+    "writtenBytes": 31637504,
+    "leaveFreeBytes": 1048576,
+    "enospcObserved": false,
+    "fillerPath": "/private/tmp/lilka-quality-ulF0T9/data/disk-pressure-db-4a786cd0-6169-4cf5-92fe-825e21564315/owned-filler-4a786cd0-6169-4cf5-92fe-825e21564315.bin",
+    "scope": "owned-image-only"
+  },
+  "failures": [
+    {
+      "code": "SQLITE_FULL",
+      "message": "SQLITE_FULL: database or disk is full",
+      "state": {
+        "active": true,
+        "depth": 1,
+        "queue": {
+          "queued": 0,
+          "active": 0,
+          "peakQueued": 1,
+          "waitingForCapacity": 0,
+          "maxQueued": 1024
+        }
+      }
+    },
+    {
+      "code": "SQLITE_FULL",
+      "message": "SQLITE_FULL: database or disk is full",
+      "state": {
+        "active": true,
+        "depth": 1,
+        "queue": {
+          "queued": 0,
+          "active": 0,
+          "peakQueued": 1,
+          "waitingForCapacity": 0,
+          "maxQueued": 1024
+        }
+      }
+    },
+    {
+      "code": null,
+      "message": "undefined",
+      "state": {
+        "active": true,
+        "depth": 1,
+        "queue": {
+          "queued": 0,
+          "active": 0,
+          "peakQueued": 1,
+          "waitingForCapacity": 0,
+          "maxQueued": 1024
+        }
+      }
+    }
+  ],
+  "release": {
+    "totalBytes": 33513472,
+    "freeBytes": 31637504,
+    "blockBytes": 4096,
+    "device": "/dev/disk4s1",
+    "volumeUUID": "633DFE30-78C2-3952-8086-E98B0DBAF7B7"
+  },
+  "after": {
+    "active": true,
+    "depth": 1,
+    "queue": {
+      "queued": 0,
+      "active": 0,
+      "peakQueued": 1,
+      "waitingForCapacity": 0,
+      "maxQueued": 1024
+    }
+  },
+  "local": [
+    {
+      "id": "after"
+    },
+    {
+      "id": "before"
+    },
+    {
+      "id": "rejected-2"
+    }
+  ],
+  "failure": "locking protocol"
+}

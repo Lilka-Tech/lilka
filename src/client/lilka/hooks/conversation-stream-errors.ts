@@ -59,15 +59,9 @@ export function formatStreamRecoveryMessage(rawMessage: string): string {
   return uiText('hooks.generation.was.interrupted.next.step.open.logs.for.6acccc', { value0: message, value1: likelyWhy });
 }
 
-/**
- * Interruption codes that are safe to auto-resume without user action. These
- * describe transient environment failures (the local service process was
- * restarted / lost its live connection) where replaying the exact same request
- * is expected to succeed. Codes that indicate a persistent or configuration
- * failure (`internal_error`, `fallback_exhausted`) are intentionally excluded
- * because auto-resuming them would loop.
- */
-const AUTO_RESUMABLE_INTERRUPTION_CODES: ReadonlySet<string> = new Set(['runtime_restart']);
+/** A restart cannot prove whether a tool effect happened before the last commit.
+ * Keep recovery read-only; any new generation requires an explicit send/resend. */
+const AUTO_RESUMABLE_INTERRUPTION_CODES: ReadonlySet<string> = new Set();
 
 export function isAutoResumableInterruptionCode(code?: string): boolean {
   return typeof code === 'string' && AUTO_RESUMABLE_INTERRUPTION_CODES.has(code);

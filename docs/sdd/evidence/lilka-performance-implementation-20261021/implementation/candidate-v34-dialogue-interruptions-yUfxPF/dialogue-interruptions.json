@@ -1,0 +1,561 @@
+{
+  "scenario": "A06-dialogue-interruptions",
+  "status": "failed",
+  "lanes": [],
+  "coverage": {
+    "realUi": true,
+    "realSdkHttp": true,
+    "fileSqlite": true,
+    "realTools": true,
+    "realModels": false,
+    "realAcps": false
+  },
+  "attempt": {
+    "lane": "cancel",
+    "before": {
+      "question": {
+        "questionId": "9320afae-2a27-4f07-b23c-bb9454f2db3d",
+        "subagentId": "1b64f845-4fcd-4b8e-a1ca-fd2f8998817e",
+        "runId": "2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36",
+        "state": "pending",
+        "leaderId": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+        "parentId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+        "projectId": "81014604-2c3d-4415-9e9e-206b32b52e98",
+        "question": "DIALOGUE_WHICH_CONTRACT?_A06_cancel",
+        "context": "DIALOGUE_SYNTHETIC_CONTEXT_A06_cancel"
+      },
+      "dialogue": {
+        "questionId": "9320afae-2a27-4f07-b23c-bb9454f2db3d",
+        "runId": "2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36",
+        "subagentId": "1b64f845-4fcd-4b8e-a1ca-fd2f8998817e",
+        "state": "pending",
+        "payload": "{\"runId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"subagentId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"questionId\":\"9320afae-2a27-4f07-b23c-bb9454f2db3d\",\"depth\":2,\"question\":\"DIALOGUE_WHICH_CONTRACT?_A06_cancel\",\"context\":\"DIALOGUE_SYNTHETIC_CONTEXT_A06_cancel\"}",
+        "outcome": null
+      },
+      "conversations": [
+        {
+          "id": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "parentConversationId": null,
+          "projectId": "81014604-2c3d-4415-9e9e-206b32b52e98",
+          "targetId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea"
+        },
+        {
+          "id": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+          "parentConversationId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "projectId": "81014604-2c3d-4415-9e9e-206b32b52e98",
+          "targetId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669"
+        },
+        {
+          "id": "1b64f845-4fcd-4b8e-a1ca-fd2f8998817e",
+          "parentConversationId": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+          "projectId": "81014604-2c3d-4415-9e9e-206b32b52e98",
+          "targetId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951"
+        }
+      ],
+      "runs": [
+        {
+          "id": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "conversationId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "status": "running",
+          "errorCode": null
+        }
+      ],
+      "messages": [
+        {
+          "id": "399f6acf-26ec-4ce2-af3f-761019ce1c32",
+          "conversationId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "role": "user",
+          "generationRunId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "lifecycleStatus": "completed",
+          "providerMetadata": null,
+          "content": "[{\"type\":\"text\",\"text\":\"DIALOGUE_PARENT_REQUEST_A06_cancel\"}]"
+        },
+        {
+          "id": "4ef981ee-bd0e-48ce-8ea8-1adebb7209af",
+          "conversationId": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+          "role": "user",
+          "generationRunId": "2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36",
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"conversationMessage\":{\"sourceConversationId\":\"ba0a0480-f07e-439a-88bd-eccad3ff8865\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_cancel\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_cancel\"},\"subagentDelivery\":{\"receiptId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"messageId\":\"4ef981ee-bd0e-48ce-8ea8-1adebb7209af\",\"sourceMessageId\":\"9f67c089-cc19-49d4-9dab-83879932cbb3\",\"generationRunId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"subagentId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"conversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"deliveryStatus\":\"received\",\"executionStatus\":\"processing\",\"conversationMessage\":{\"sourceConversationId\":\"ba0a0480-f07e-439a-88bd-eccad3ff8865\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_cancel\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_cancel\"},\"text\":\"\"}}",
+          "content": "[{\"type\":\"text\",\"text\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_cancel\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_cancel\"}]"
+        },
+        {
+          "id": "9f67c089-cc19-49d4-9dab-83879932cbb3",
+          "conversationId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"subagentDeliveryReceipt\":{\"receiptId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"messageId\":\"4ef981ee-bd0e-48ce-8ea8-1adebb7209af\",\"sourceMessageId\":\"9f67c089-cc19-49d4-9dab-83879932cbb3\",\"generationRunId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"subagentId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"conversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"deliveryStatus\":\"received\",\"executionStatus\":\"processing\",\"conversationMessage\":{\"sourceConversationId\":\"ba0a0480-f07e-439a-88bd-eccad3ff8865\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_cancel\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_cancel\"},\"text\":\"\"}}",
+          "content": "\"\""
+        },
+        {
+          "id": "2c7c2655-f699-4030-8ca9-b89d25179400",
+          "conversationId": "1b64f845-4fcd-4b8e-a1ca-fd2f8998817e",
+          "role": "user",
+          "generationRunId": "658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c",
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"conversationMessage\":{\"sourceConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_cancel\"},\"subagentDelivery\":{\"receiptId\":\"658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c\",\"messageId\":\"2c7c2655-f699-4030-8ca9-b89d25179400\",\"sourceMessageId\":\"c36fe9e4-838b-4876-838c-dac84ed94464\",\"generationRunId\":\"658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c\",\"subagentId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"conversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"deliveryStatus\":\"received\",\"executionStatus\":\"processing\",\"conversationMessage\":{\"sourceConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_cancel\"},\"text\":\"\"}}",
+          "content": "[{\"type\":\"text\",\"text\":\"DIALOGUE_WORKER_TASK_A06_cancel\"}]"
+        },
+        {
+          "id": "c36fe9e4-838b-4876-838c-dac84ed94464",
+          "conversationId": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"subagentDeliveryReceipt\":{\"receiptId\":\"658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c\",\"messageId\":\"2c7c2655-f699-4030-8ca9-b89d25179400\",\"sourceMessageId\":\"c36fe9e4-838b-4876-838c-dac84ed94464\",\"generationRunId\":\"658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c\",\"subagentId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"conversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"deliveryStatus\":\"received\",\"executionStatus\":\"processing\",\"conversationMessage\":{\"sourceConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_cancel\"},\"text\":\"\"}}",
+          "content": "\"\""
+        }
+      ],
+      "admissions": [
+        {
+          "requestId": "bdbf5938-49d4-4b3d-818c-56141ec8f764",
+          "teamId": "51ae4095-2736-41d3-a17c-97501c192edd",
+          "providerId": "56190b08-e79c-4120-9ea5-d6bf71a5e14e",
+          "state": "suspended"
+        },
+        {
+          "requestId": "f61dac1b-2b1d-4fa0-9e66-5b406b2a4c4b",
+          "teamId": "32a1f2dc-c94b-4361-b4d5-9620b6560cf0",
+          "providerId": "56190b08-e79c-4120-9ea5-d6bf71a5e14e",
+          "state": "suspended"
+        },
+        {
+          "requestId": "3aeb21d3-dcb3-4599-a5cc-cd6ed00b0df0",
+          "teamId": "13983615-41dd-4cbf-8abc-459b0fec17ed",
+          "providerId": "03c79623-7005-423f-a140-6aa42e2698cf",
+          "state": "suspended"
+        },
+        {
+          "requestId": "e2e4f6ce-f4ca-4814-99f4-46c439d51725",
+          "teamId": "f0d45d6b-b8bb-4e9c-80da-ba30a786d32e",
+          "providerId": "03c79623-7005-423f-a140-6aa42e2698cf",
+          "state": "suspended"
+        },
+        {
+          "requestId": "ef382237-3303-44c0-a41c-cf6f5e075fc3",
+          "teamId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "providerId": "720e8977-8d35-45c7-844c-4c6d872d959f",
+          "state": "suspended"
+        },
+        {
+          "requestId": "8a99c2ef-2602-47f6-a36e-cbb436243be0",
+          "teamId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "providerId": "720e8977-8d35-45c7-844c-4c6d872d959f",
+          "state": "suspended"
+        },
+        {
+          "requestId": "1f092210-3410-4d68-b492-66d588e7758a",
+          "teamId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "providerId": "720e8977-8d35-45c7-844c-4c6d872d959f",
+          "state": "suspended"
+        },
+        {
+          "requestId": "ac00f9cc-03d0-43f9-905c-040349fa49fb",
+          "teamId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "providerId": "720e8977-8d35-45c7-844c-4c6d872d959f",
+          "state": "running"
+        }
+      ],
+      "grants": [
+        {
+          "agentId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951",
+          "toolId": "18170a11-c128-4f1c-9579-5077d0448465",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951",
+          "toolId": "4b769b99-4d9e-431f-b121-37532c1c8f37",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951",
+          "toolId": "5b0d0dc9-8d51-48ac-b75f-14fa082368a8",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951",
+          "toolId": "b61863e2-151b-4f71-9622-17d42e17623a",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669",
+          "toolId": "18170a11-c128-4f1c-9579-5077d0448465",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669",
+          "toolId": "4b769b99-4d9e-431f-b121-37532c1c8f37",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669",
+          "toolId": "5b0d0dc9-8d51-48ac-b75f-14fa082368a8",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669",
+          "toolId": "b61863e2-151b-4f71-9622-17d42e17623a",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea",
+          "toolId": "18170a11-c128-4f1c-9579-5077d0448465",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea",
+          "toolId": "4b769b99-4d9e-431f-b121-37532c1c8f37",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea",
+          "toolId": "5b0d0dc9-8d51-48ac-b75f-14fa082368a8",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea",
+          "toolId": "b61863e2-151b-4f71-9622-17d42e17623a",
+          "name": "submit_result"
+        }
+      ]
+    },
+    "after": {
+      "question": {
+        "questionId": "9320afae-2a27-4f07-b23c-bb9454f2db3d",
+        "subagentId": "1b64f845-4fcd-4b8e-a1ca-fd2f8998817e",
+        "runId": "2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36",
+        "state": "pending",
+        "leaderId": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+        "parentId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+        "projectId": "81014604-2c3d-4415-9e9e-206b32b52e98",
+        "question": "DIALOGUE_WHICH_CONTRACT?_A06_cancel",
+        "context": "DIALOGUE_SYNTHETIC_CONTEXT_A06_cancel"
+      },
+      "dialogue": {
+        "questionId": "9320afae-2a27-4f07-b23c-bb9454f2db3d",
+        "runId": "2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36",
+        "subagentId": "1b64f845-4fcd-4b8e-a1ca-fd2f8998817e",
+        "state": "cancelled",
+        "payload": "{\"runId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"subagentId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"questionId\":\"9320afae-2a27-4f07-b23c-bb9454f2db3d\",\"depth\":2,\"question\":\"DIALOGUE_WHICH_CONTRACT?_A06_cancel\",\"context\":\"DIALOGUE_SYNTHETIC_CONTEXT_A06_cancel\"}",
+        "outcome": "{\"status\":\"cancelled\",\"reason\":\"aborted\"}"
+      },
+      "conversations": [
+        {
+          "id": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "parentConversationId": null,
+          "projectId": "81014604-2c3d-4415-9e9e-206b32b52e98",
+          "targetId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea"
+        },
+        {
+          "id": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+          "parentConversationId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "projectId": "81014604-2c3d-4415-9e9e-206b32b52e98",
+          "targetId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669"
+        },
+        {
+          "id": "1b64f845-4fcd-4b8e-a1ca-fd2f8998817e",
+          "parentConversationId": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+          "projectId": "81014604-2c3d-4415-9e9e-206b32b52e98",
+          "targetId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951"
+        }
+      ],
+      "runs": [
+        {
+          "id": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "conversationId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "status": "cancelled",
+          "errorCode": null
+        }
+      ],
+      "messages": [
+        {
+          "id": "399f6acf-26ec-4ce2-af3f-761019ce1c32",
+          "conversationId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "role": "user",
+          "generationRunId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "lifecycleStatus": "completed",
+          "providerMetadata": null,
+          "content": "[{\"type\":\"text\",\"text\":\"DIALOGUE_PARENT_REQUEST_A06_cancel\"}]"
+        },
+        {
+          "id": "4ef981ee-bd0e-48ce-8ea8-1adebb7209af",
+          "conversationId": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+          "role": "user",
+          "generationRunId": "2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36",
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"conversationMessage\":{\"sourceConversationId\":\"ba0a0480-f07e-439a-88bd-eccad3ff8865\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_cancel\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_cancel\"},\"subagentDelivery\":{\"receiptId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"messageId\":\"4ef981ee-bd0e-48ce-8ea8-1adebb7209af\",\"sourceMessageId\":\"9f67c089-cc19-49d4-9dab-83879932cbb3\",\"generationRunId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"subagentId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"conversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"deliveryStatus\":\"received\",\"executionStatus\":\"cancelled\",\"conversationMessage\":{\"sourceConversationId\":\"ba0a0480-f07e-439a-88bd-eccad3ff8865\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_cancel\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_cancel\"},\"text\":\"\",\"error\":\"SUBAGENT_CANCELLED\"}}",
+          "content": "[{\"type\":\"text\",\"text\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_cancel\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_cancel\"}]"
+        },
+        {
+          "id": "9f67c089-cc19-49d4-9dab-83879932cbb3",
+          "conversationId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"subagentDeliveryReceipt\":{\"receiptId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"messageId\":\"4ef981ee-bd0e-48ce-8ea8-1adebb7209af\",\"sourceMessageId\":\"9f67c089-cc19-49d4-9dab-83879932cbb3\",\"generationRunId\":\"2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36\",\"subagentId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"conversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"deliveryStatus\":\"received\",\"executionStatus\":\"cancelled\",\"conversationMessage\":{\"sourceConversationId\":\"ba0a0480-f07e-439a-88bd-eccad3ff8865\",\"sourceConversationTitle\":\"Fixture team parent\",\"targetConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"targetConversationTitle\":\"Fixture team leader\",\"message\":\"## Objective\\nDIALOGUE_TEAM_OBJECTIVE_A06_cancel\\n\\n## Suggested Tasks\\n1. DIALOGUE_WORKER_TASK_A06_cancel\"},\"text\":\"\",\"error\":\"SUBAGENT_CANCELLED\"}}",
+          "content": "\"\""
+        },
+        {
+          "id": "2c7c2655-f699-4030-8ca9-b89d25179400",
+          "conversationId": "1b64f845-4fcd-4b8e-a1ca-fd2f8998817e",
+          "role": "user",
+          "generationRunId": "658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c",
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"conversationMessage\":{\"sourceConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_cancel\"},\"subagentDelivery\":{\"receiptId\":\"658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c\",\"messageId\":\"2c7c2655-f699-4030-8ca9-b89d25179400\",\"sourceMessageId\":\"c36fe9e4-838b-4876-838c-dac84ed94464\",\"generationRunId\":\"658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c\",\"subagentId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"conversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"deliveryStatus\":\"received\",\"executionStatus\":\"cancelled\",\"conversationMessage\":{\"sourceConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_cancel\"},\"text\":\"\",\"error\":\"The operation was aborted.\"}}",
+          "content": "[{\"type\":\"text\",\"text\":\"DIALOGUE_WORKER_TASK_A06_cancel\"}]"
+        },
+        {
+          "id": "c36fe9e4-838b-4876-838c-dac84ed94464",
+          "conversationId": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+          "role": "assistant",
+          "generationRunId": null,
+          "lifecycleStatus": "completed",
+          "providerMetadata": "{\"subagentDeliveryReceipt\":{\"receiptId\":\"658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c\",\"messageId\":\"2c7c2655-f699-4030-8ca9-b89d25179400\",\"sourceMessageId\":\"c36fe9e4-838b-4876-838c-dac84ed94464\",\"generationRunId\":\"658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c\",\"subagentId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"conversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"deliveryStatus\":\"received\",\"executionStatus\":\"cancelled\",\"conversationMessage\":{\"sourceConversationId\":\"46fd8fc8-d6c0-4673-989d-9ed40948868f\",\"sourceConversationTitle\":\"Fixture team leader\",\"targetConversationId\":\"1b64f845-4fcd-4b8e-a1ca-fd2f8998817e\",\"targetConversationTitle\":\"Fixture team worker\",\"message\":\"DIALOGUE_WORKER_TASK_A06_cancel\"},\"text\":\"\",\"error\":\"The operation was aborted.\"}}",
+          "content": "\"\""
+        },
+        {
+          "id": "6336226a-6412-51de-bc79-353fcd1d1a59",
+          "conversationId": "1b64f845-4fcd-4b8e-a1ca-fd2f8998817e",
+          "role": "assistant",
+          "generationRunId": "658cd5dd-d6d1-4d77-9d7f-7606cc5f9c4c",
+          "lifecycleStatus": "cancelled",
+          "providerMetadata": "{\"agent\":{\"id\":\"29f87d6e-2fe6-4e71-a900-ae89b57a1951\",\"name\":\"Fixture team worker\"}}",
+          "content": "\"\""
+        },
+        {
+          "id": "92c69154-fc99-59d8-89f9-25fc21276f81",
+          "conversationId": "46fd8fc8-d6c0-4673-989d-9ed40948868f",
+          "role": "assistant",
+          "generationRunId": "2ebecf04-434d-4bb3-b9a3-5fa8ab6bee36",
+          "lifecycleStatus": "cancelled",
+          "providerMetadata": "{\"agent\":{\"id\":\"bd62fbbd-0372-4f74-a915-dbde9b5c7669\",\"name\":\"Fixture team leader\"}}",
+          "content": "\"\""
+        },
+        {
+          "id": "af198992-9377-43c8-bd0e-6782e478868d",
+          "conversationId": "ba0a0480-f07e-439a-88bd-eccad3ff8865",
+          "role": "assistant",
+          "generationRunId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "lifecycleStatus": "cancelled",
+          "providerMetadata": "{\"lilkaGenerationMetrics\":{\"version\":1,\"source\":\"lilka-observed-generation\",\"tokenSource\":\"text-estimate\",\"requestDurationMs\":207}}",
+          "content": "\"\""
+        }
+      ],
+      "admissions": [
+        {
+          "requestId": "bdbf5938-49d4-4b3d-818c-56141ec8f764",
+          "teamId": "51ae4095-2736-41d3-a17c-97501c192edd",
+          "providerId": "56190b08-e79c-4120-9ea5-d6bf71a5e14e",
+          "state": "suspended"
+        },
+        {
+          "requestId": "f61dac1b-2b1d-4fa0-9e66-5b406b2a4c4b",
+          "teamId": "32a1f2dc-c94b-4361-b4d5-9620b6560cf0",
+          "providerId": "56190b08-e79c-4120-9ea5-d6bf71a5e14e",
+          "state": "suspended"
+        },
+        {
+          "requestId": "3aeb21d3-dcb3-4599-a5cc-cd6ed00b0df0",
+          "teamId": "13983615-41dd-4cbf-8abc-459b0fec17ed",
+          "providerId": "03c79623-7005-423f-a140-6aa42e2698cf",
+          "state": "suspended"
+        },
+        {
+          "requestId": "e2e4f6ce-f4ca-4814-99f4-46c439d51725",
+          "teamId": "f0d45d6b-b8bb-4e9c-80da-ba30a786d32e",
+          "providerId": "03c79623-7005-423f-a140-6aa42e2698cf",
+          "state": "suspended"
+        },
+        {
+          "requestId": "ef382237-3303-44c0-a41c-cf6f5e075fc3",
+          "teamId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "providerId": "720e8977-8d35-45c7-844c-4c6d872d959f",
+          "state": "suspended"
+        },
+        {
+          "requestId": "8a99c2ef-2602-47f6-a36e-cbb436243be0",
+          "teamId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "providerId": "720e8977-8d35-45c7-844c-4c6d872d959f",
+          "state": "suspended"
+        },
+        {
+          "requestId": "1f092210-3410-4d68-b492-66d588e7758a",
+          "teamId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "providerId": "720e8977-8d35-45c7-844c-4c6d872d959f",
+          "state": "suspended"
+        },
+        {
+          "requestId": "ac00f9cc-03d0-43f9-905c-040349fa49fb",
+          "teamId": "3684f7c7-9132-460b-a21e-9447528539b3",
+          "providerId": "720e8977-8d35-45c7-844c-4c6d872d959f",
+          "state": "suspended"
+        }
+      ],
+      "grants": [
+        {
+          "agentId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951",
+          "toolId": "18170a11-c128-4f1c-9579-5077d0448465",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951",
+          "toolId": "4b769b99-4d9e-431f-b121-37532c1c8f37",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951",
+          "toolId": "5b0d0dc9-8d51-48ac-b75f-14fa082368a8",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "29f87d6e-2fe6-4e71-a900-ae89b57a1951",
+          "toolId": "b61863e2-151b-4f71-9622-17d42e17623a",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669",
+          "toolId": "18170a11-c128-4f1c-9579-5077d0448465",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669",
+          "toolId": "4b769b99-4d9e-431f-b121-37532c1c8f37",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669",
+          "toolId": "5b0d0dc9-8d51-48ac-b75f-14fa082368a8",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "bd62fbbd-0372-4f74-a915-dbde9b5c7669",
+          "toolId": "b61863e2-151b-4f71-9622-17d42e17623a",
+          "name": "submit_result"
+        },
+        {
+          "agentId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea",
+          "toolId": "18170a11-c128-4f1c-9579-5077d0448465",
+          "name": "ask_parent"
+        },
+        {
+          "agentId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea",
+          "toolId": "4b769b99-4d9e-431f-b121-37532c1c8f37",
+          "name": "spawn_subagent"
+        },
+        {
+          "agentId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea",
+          "toolId": "5b0d0dc9-8d51-48ac-b75f-14fa082368a8",
+          "name": "spawn_subagent_team"
+        },
+        {
+          "agentId": "d0648db4-d4e4-45a2-a430-1493b16fc9ea",
+          "toolId": "b61863e2-151b-4f71-9622-17d42e17623a",
+          "name": "submit_result"
+        }
+      ]
+    },
+    "rawGenerationDiagnostics": {
+      "phase": "terminal-poll",
+      "value": {
+        "streams": {
+          "aggregate": {
+            "usedBytes": 35680,
+            "peakBytes": 1749900,
+            "maxBytes": 33554432
+          },
+          "channels": {
+            "usedBytes": 0,
+            "peakBytes": 848,
+            "maxBytes": 8388608
+          },
+          "conversationLive": {
+            "usedBytes": 23136,
+            "peakBytes": 23136,
+            "maxBytes": 4194304
+          },
+          "journal": {
+            "usedBytes": 0,
+            "peakBytes": 35316,
+            "maxBytes": 4194304
+          },
+          "replay": {
+            "usedBytes": 0,
+            "peakBytes": 1050624,
+            "maxBytes": 16777216
+          },
+          "runRetention": {
+            "usedBytes": 0,
+            "peakBytes": 721160,
+            "maxBytes": 33554432
+          },
+          "dialogue": {
+            "usedBytes": 0,
+            "peakBytes": 3628,
+            "maxBytes": 8388608,
+            "liveScopes": 0,
+            "liveQuestions": 0
+          },
+          "contextSource": {
+            "usedBytes": 0,
+            "peakBytes": 6948,
+            "maxBytes": 33554432
+          },
+          "transport": {
+            "usedBytes": 12544,
+            "peakBytes": 37632,
+            "maxBytes": 16777216,
+            "owners": 2,
+            "maxOwners": 1024,
+            "activeResultOwners": 1,
+            "connections": 1,
+            "maxConnections": 1024,
+            "liveConnectionMetadataBytes": 4096,
+            "queuedPackets": 0,
+            "acknowledgedWrites": 455,
+            "disposedWrites": 0
+          },
+          "acpRawReader": {
+            "usedBytes": 0,
+            "peakBytes": 2470,
+            "maxBytes": 16777216
+          }
+        },
+        "observerRequest": {
+          "ownerId": "d477abba-390e-4cbb-9bd5-f1a92459e645",
+          "reservedBytesAtSnapshot": 4352,
+          "stage": "transport"
+        },
+        "storage": {
+          "status": "available",
+          "logicalBytes": 140598,
+          "logicalRows": 88,
+          "maxLogicalBytes": 268435456,
+          "maxLogicalRows": 1000000,
+          "physicalFileQuota": false
+        },
+        "dialogueStorage": {
+          "status": "available",
+          "logicalBytes": 1053,
+          "logicalRows": 2,
+          "maxLogicalBytes": 67108864,
+          "maxLogicalRows": 100000,
+          "physicalFileQuota": false
+        },
+        "backendProcessMemory": {
+          "status": "available",
+          "runtime": "bun",
+          "pid": 14495,
+          "observedAt": "2026-10-22T04:01:39.577Z",
+          "rss": 729317376,
+          "heapUsed": 174972236,
+          "heapTotal": 165753856,
+          "external": 53528147,
+          "arrayBuffers": 514360,
+          "logicalPayloadAccounting": false
+        }
+      }
+    }
+  },
+  "failure": "TRANSPORT_RESOURCES_NOT_SETTLED"
+}

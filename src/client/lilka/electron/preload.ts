@@ -43,6 +43,12 @@ function initPreload() {
       ipcRenderer.on('work-browser-open-url', handler);
       return () => ipcRenderer.removeListener('work-browser-open-url', handler);
     },
+    getWorkBrowserGuestProtection: (id: number) => ipcRenderer.invoke('work-browser-guest-protection', id),
+    onWorkBrowserGuestProtection: (listener: (state: import('./work-browser-guest-lifecycle').WorkBrowserGuestProtection) => void) => {
+      const handler = (_event: IpcRendererEvent, state: import('./work-browser-guest-lifecycle').WorkBrowserGuestProtection) => listener(state);
+      ipcRenderer.on('work-browser-guest-protection', handler);
+      return () => ipcRenderer.removeListener('work-browser-guest-protection', handler);
+    },
     registerWorkBrowserTab: (payload: { projectId: string; tabId: string; webContentsId: number; url: string; title: string; active: boolean }) =>
       ipcRenderer.invoke('work-browser-register-tab', payload) as Promise<{ ok: boolean }>,
     updateWorkBrowserTab: (payload: { projectId: string; tabId: string; url?: string; title?: string; active?: boolean; webContentsId?: number }) =>

@@ -1,3 +1,4 @@
+import '../../dom-test-environment';
 import { expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';

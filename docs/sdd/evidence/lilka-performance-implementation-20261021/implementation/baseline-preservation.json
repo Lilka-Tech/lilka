@@ -1,0 +1,13 @@
+{
+  "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+  "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+  "sourceBeforeAfter": true,
+  "archiveFingerprintMatchesOriginalReceipt": true,
+  "originalBundleBeforeAfter": true,
+  "clonedBundleMatchesEveryTreeEntry": true,
+  "sourceEntryCount": 3062,
+  "bundleEntryCount": 863,
+  "cloneMethod": "APFS /bin/cp -cRp",
+  "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+  "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f"
+}

@@ -14,10 +14,6 @@ const watchMock = mock(() => {
   return watcher;
 });
 
-mock.module('node:fs', () => ({
-  watch: watchMock,
-}));
-
 async function waitForWatcher(): Promise<FakeWatcher> {
   for (let attempt = 0; attempt < 20; attempt++) {
     if (watcherInstances[0]) return watcherInstances[0];
@@ -33,6 +29,8 @@ describe('NodeFsSyncWatchAdapter', () => {
     watcherInstances.length = 0;
     watchMock.mockClear();
     adapter = new NodeFsSyncWatchAdapter();
+    (adapter as any).watchSource = watchMock;
+    (adapter as any).safeChangedPath = () => true;
   });
 
   test('yields the real changed absolute path instead of a bare boolean', async () => {
@@ -126,5 +124,39 @@ describe('NodeFsSyncWatchAdapter', () => {
     await subscription.return(undefined);
 
     expect(watcherInstances[0]?.close).toHaveBeenCalledTimes(1);
+  });
+  test('shares identical roots and closes the OS stream immediately when a paused final observer aborts', async () => {
+    const firstAbort = new AbortController();
+    const secondAbort = new AbortController();
+    const first = adapter.subscribe('/tmp/project', firstAbort.signal, { recursive: true });
+    const firstNext = first.next();
+    const second = adapter.subscribe('/tmp/project', secondAbort.signal, { recursive: true });
+    const secondNext = second.next();
+    const watcher = await waitForWatcher();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(watchMock).toHaveBeenCalledTimes(1);
+    watcher.emit('change', 'change', 'file.ts');
+    await Promise.all([firstNext, secondNext]);
+    firstAbort.abort();
+    expect(adapter.resourceSnapshot().nativeStreams).toBe(1);
+    secondAbort.abort();
+    expect(adapter.resourceSnapshot().nativeStreams).toBe(0);
+    await first.return(undefined);
+    await second.return(undefined);
+    expect(watcher.close).toHaveBeenCalledTimes(1);
+    expect(adapter.resourceSnapshot().pendingBytes).toBe(0);
+  });
+
+  test('bounded native bursts use the lossless full-refresh sentinel instead of retaining unlimited paths', async () => {
+    const abort = new AbortController();
+    const iterator = adapter.subscribe('/tmp/project', abort.signal, { recursive: true });
+    const next = iterator.next();
+    const watcher = await waitForWatcher();
+    for (let index = 0; index < 2000; index++) watcher.emit('change', 'change', `src/${index}.ts`);
+    expect(adapter.resourceSnapshot().pendingBytes).toBeLessThanOrEqual(256 * 1024);
+    expect((await next).value).toEqual([]);
+    abort.abort();
+    await iterator.return(undefined);
+    expect(adapter.resourceSnapshot().pendingBytes).toBe(0);
   });
 });

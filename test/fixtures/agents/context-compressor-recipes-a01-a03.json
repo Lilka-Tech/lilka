@@ -1,0 +1,133 @@
+{
+  "manifestVersion": 1,
+  "kind": "lilka-agent-recipe-seed",
+  "recipes": [
+    {
+      "id": "A01",
+      "name": "Context Compressor — legacy text",
+      "description": "Compatibility baseline using the conversation engine and plain assistant text.",
+      "agent": {
+        "systemPromptRef": "CONTEXT_COMPRESSION_INPUT_PROMPT",
+        "toolRefs": [],
+        "modelPolicy": {
+          "requirements": {
+            "supportsTools": false
+          }
+        }
+      }
+    },
+    {
+      "id": "A02",
+      "name": "Context Compressor — v1 envelope",
+      "description": "Strict context-compression/v1 assistant response baseline.",
+      "agent": {
+        "systemPromptRef": "CONTEXT_COMPRESSION_INPUT_PROMPT",
+        "toolRefs": [],
+        "ioProfile": {
+          "version": 1,
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "sourceText": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "sourceText"
+            ],
+            "additionalProperties": false
+          },
+          "outputContract": {
+            "id": "context-compression",
+            "version": 1
+          },
+          "response": {
+            "source": {
+              "kind": "assistant.content"
+            },
+            "decode": "json",
+            "data": {
+              "op": "path",
+              "path": "/"
+            }
+          }
+        },
+        "modelPolicy": {
+          "requirements": {
+            "supportsTools": false,
+            "outputContract": {
+              "id": "context-compression",
+              "version": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "A03",
+      "name": "Context Compressor — bound HTTP",
+      "description": "Tool-backed baseline whose credential is resolved server-side by reference.",
+      "agent": {
+        "systemPromptRef": "CONTEXT_COMPRESSION_INPUT_PROMPT",
+        "toolRefs": [
+          "http_request"
+        ],
+        "toolBindings": {
+          "http_request": {
+            "version": 1,
+            "auth": [
+              {
+                "ref": "compressorApiToken",
+                "target": {
+                  "kind": "header",
+                  "name": "Authorization",
+                  "scheme": "bearer"
+                }
+              }
+            ]
+          }
+        },
+        "ioProfile": {
+          "version": 1,
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "sourceText": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "sourceText"
+            ],
+            "additionalProperties": false
+          },
+          "outputContract": {
+            "id": "context-compression",
+            "version": 1
+          },
+          "response": {
+            "source": {
+              "kind": "assistant.content"
+            },
+            "decode": "json",
+            "data": {
+              "op": "path",
+              "path": "/"
+            }
+          }
+        },
+        "modelPolicy": {
+          "requirements": {
+            "supportsTools": true,
+            "outputContract": {
+              "id": "context-compression",
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  ]
+}

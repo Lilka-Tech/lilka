@@ -10,6 +10,7 @@ import { CORE_SKILL_DEFINITIONS } from '@/server/lilka/skills/outbound/seed/core
 import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/application/use-cases/give-tool-call-permission.use-case';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { QueryToolsUseCase } from '@/server/lilka/tools/domain/use-cases/query-tools.use-case';
+import { WEB_SEARCH_AUTO_GRANT_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/system/general/web-search.constants';
 import { WORK_BROWSER_READ_TOOLS } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser.constants';
 import { LILKAGENT_DESCRIPTION, LILKAGENT_LEGACY_AGENT_NAMES, LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
@@ -67,6 +68,7 @@ export class ProjectLilkagentSeedService {
       }
       await this.hookDefaults?.ensureForLilkagent(existing.id, String(projectId));
       await this.attachWorkBrowserReadPermissions(existing.id as UUID);
+      await this.attachAutoGrantedSystemReadTools(existing.id as UUID);
       return;
     }
 
@@ -92,6 +94,7 @@ export class ProjectLilkagentSeedService {
     );
     await this.ensureCoreSkillsProvisioned(agent.id as UUID, String(projectId));
     await this.attachWorkBrowserReadPermissions(agent.id as UUID);
+    await this.attachAutoGrantedSystemReadTools(agent.id as UUID);
     await this.hookDefaults?.ensureForLilkagent(agent.id, String(projectId));
   }
 
@@ -129,16 +132,16 @@ export class ProjectLilkagentSeedService {
           where: { agentId, kind: ToolCallPermissionKind.SKILL, skillId: owned.id as UUID },
         });
         if (bound) {
-          const source = await this.querySkillByName.execute(definition.name, null);
-          if (source?.installationOrigin === 'system' && !source.originProjectId && !source.originCapabilityId) {
+          const source = await this.querySkillByName.execute(definition.name, undefined, true);
+          if (source?.installationOrigin === 'system' && source.id !== owned.id && !source.originCapabilityId) {
             await this.toolCallPermissionRepo?.delete({ agentId, kind: ToolCallPermissionKind.SKILL, skillId: source.id as UUID });
           }
           grantedSkillIds.push(owned.id);
           continue;
         }
       }
-      const skill = await this.querySkillByName.execute(definition.name, null);
-      if (!skill || skill.installationOrigin !== 'system' || skill.originProjectId || skill.originCapabilityId) {
+      const skill = await this.querySkillByName.execute(definition.name, undefined, true);
+      if (!skill || skill.installationOrigin !== 'system' || skill.originCapabilityId) {
         if (completed || !provision) continue;
         throw new Error(`NATIVE_CORE_SKILL_UNAVAILABLE: ${definition.name}`);
       }
@@ -168,6 +171,24 @@ export class ProjectLilkagentSeedService {
   }
 
   /** Read-only Work Browser tools are granted by default; actuation tools stay opt-in (like computer_use). */
+  private async attachAutoGrantedSystemReadTools(agentId: UUID): Promise<void> {
+    if (!this.queryToolsUseCase || !this.giveToolCallPermission || !this.toolCallPermissionRepo) return;
+    for (const toolName of WEB_SEARCH_AUTO_GRANT_TOOL_NAMES) {
+      const tools = await this.queryToolsUseCase.execute({ name: toolName });
+      const tool = tools[0];
+      if (!tool) continue;
+      const existing = await this.toolCallPermissionRepo.findOne({
+        where: { agentId, kind: ToolCallPermissionKind.TOOL, toolId: tool.id as UUID },
+      });
+      if (existing) continue;
+      await this.giveToolCallPermission.execute({
+        agentId,
+        kind: ToolCallPermissionKind.TOOL,
+        toolId: tool.id as UUID,
+      } as ToolCallPermissionEntity);
+    }
+  }
+
   private async attachWorkBrowserReadPermissions(agentId: UUID): Promise<void> {
     if (!this.queryToolsUseCase || !this.giveToolCallPermission || !this.toolCallPermissionRepo) return;
     for (const toolName of WORK_BROWSER_READ_TOOLS) {

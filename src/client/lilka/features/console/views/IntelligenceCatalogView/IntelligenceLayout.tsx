@@ -72,6 +72,7 @@ function toGridItem(item: CatalogItem): ConsoleCatalogGridItem {
 }
 
 export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } = {}) {
+  const catalogUtils = trpc.useUtils();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
@@ -80,7 +81,16 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeGlobal: true, includeReadOnly: true }, { staleTime: 30_000 });
+  const skillsQuery = trpc.skillRouter.querySkillCatalog.useInfiniteQuery(
+    { limit: 100, search: search || undefined },
+    {
+      staleTime: 30_000,
+      maxPages: 3,
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    },
+  );
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = skillsQuery;
+  const skills = useMemo(() => skillsQuery.data?.pages.flatMap((page) => page.items) ?? [], [skillsQuery.data]);
 
   const projectsById = useMemo(() => {
     const map = new Map<string, { name: string; emoji: string | null }>();
@@ -117,7 +127,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     const items: CatalogItem[] = [];
 
     for (const agent of agentsQuery.data ?? []) {
-      const projectId = agent.scopeType === 'project' ? (agent.scopeProjectId ?? null) : null;
+      const projectId = agent.scopeProjectId ?? null;
       const project = projectId ? projectsById.get(projectId) : null;
       items.push({
         id: agent.id,
@@ -175,7 +185,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
       }
     }
 
-    for (const skill of skillsQuery.data ?? []) {
+    for (const skill of skills) {
       const projectId = skill.projectId ?? null;
       const project = projectId ? projectsById.get(projectId) : null;
       items.push({
@@ -193,7 +203,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     }
 
     return items;
-  }, [agentsQuery.data, agenciesQuery.data, projectsById, projectsQuery.data, commandsByProject, toolQueries, projectIds, skillsQuery.data]);
+  }, [agentsQuery.data, agenciesQuery.data, projectsById, projectsQuery.data, commandsByProject, toolQueries, projectIds, skills]);
 
   const typeCounts = useMemo(
     () => ({
@@ -285,9 +295,12 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
         description={uiText('console.browse.agents.agencies.commands.and.custom.tools.each.resource.4f4153')}
         icon="Agents"
       >
+        {(isLoading || isFetchingNextPage) && !hasError && catalogItems.length > 0 ? (
+          <div role="status">{uiText('components.loading.9e0a40')}</div>
+        ) : null}
         <ConsoleCatalogGrid
           sections={projectSections}
-          isLoading={isLoading}
+          isLoading={projectsQuery.isLoading || (isLoading && catalogItems.length === 0)}
           errorMessage={hasError ? uiText('console.could.not.load.the.intelligence.catalog.f7c852') : null}
           emptyTitle={uiText('console.no.items.found.ea7cf0')}
           emptyDescription={uiText('console.create.agents.agencies.commands.or.tools.in.a.project.e04e84')}
@@ -310,6 +323,14 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
             </div>
           }
         />
+        <Button variant="ghost" onClick={() => void catalogUtils.skillRouter.querySkillCatalog.reset({ limit: 100, search: search || undefined })}>
+          {uiText('performance.catalog.first.page')}
+        </Button>
+        {hasNextPage && (
+          <Button variant="ghost" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+            {uiText('performance.catalog.next.page')}
+          </Button>
+        )}
       </ContentShell>
     </WorkspaceShell>
   );

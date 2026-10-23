@@ -1,0 +1,17 @@
+{
+  "name": "watcher-ui",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-local-watcher-ui-20261022T045358Z.log",
+  "startedAtUtc": "2026-10-22T05:03:06.541677+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T05:03:37.208609+00:00",
+  "artifacts": "/private/tmp/lilka-quality-R1cIiV/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 15,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

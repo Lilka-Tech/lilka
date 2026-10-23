@@ -1,0 +1,4577 @@
+{
+  "kind": "sample-boundary-cpu-attribution-not-causal",
+  "rows": [
+    {
+      "pair": 1,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "reportSha256": "bbbe9ecdfe648c56e0126c5f152dde9e42edfabf2c0f575863938fa1b41a50e5",
+      "backendPid": 37072,
+      "mainPid": 37066,
+      "windowStartMs": 10245.012165999999,
+      "windowEndMs": 70319.2775,
+      "firstSampleMs": 10706.265374999999,
+      "lastSampleMs": 69710.383708,
+      "sampleIntervalSeconds": 59.004118332999994,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 461.2532090000004,
+      "endUnsampledMs": 608.8937920000026,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5213649170000001,
+          "meanCpuOneCorePercent": 0.8836076730400183,
+          "processes": [
+            {
+              "pid": 37072,
+              "startTime": "000000001792654921149416",
+              "beforeCpuSeconds": 3.545332166,
+              "afterCpuSeconds": 4.066697083,
+              "cpuDeltaSeconds": 0.5213649170000001
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.089330417,
+          "meanCpuOneCorePercent": 0.15139691859447552,
+          "processes": [
+            {
+              "pid": 37066,
+              "startTime": "000000001792654920931918",
+              "beforeCpuSeconds": 0.797153749,
+              "afterCpuSeconds": 0.886484166,
+              "cpuDeltaSeconds": 0.089330417
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.073923291,
+          "meanCpuOneCorePercent": 52.66399052965915,
+          "processes": [
+            {
+              "pid": 37070,
+              "startTime": "000000001792654921114129",
+              "beforeCpuSeconds": 1.617029541,
+              "afterCpuSeconds": 29.472494541,
+              "cpuDeltaSeconds": 27.855465
+            },
+            {
+              "pid": 37071,
+              "startTime": "000000001792654921116946",
+              "beforeCpuSeconds": 0.142059541,
+              "afterCpuSeconds": 0.147308374,
+              "cpuDeltaSeconds": 0.0052488329999999805
+            },
+            {
+              "pid": 37097,
+              "startTime": "000000001792654923286460",
+              "beforeCpuSeconds": 1.769290916,
+              "afterCpuSeconds": 4.982500374,
+              "cpuDeltaSeconds": 3.2132094579999997
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.69899512129365,
+      "originalWindowCpuPercent": 53.693183255200495
+    },
+    {
+      "pair": 1,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "reportSha256": "bbbe9ecdfe648c56e0126c5f152dde9e42edfabf2c0f575863938fa1b41a50e5",
+      "backendPid": 37072,
+      "mainPid": 37066,
+      "windowStartMs": 70826.939208,
+      "windowEndMs": 130863.22629099998,
+      "firstSampleMs": 71758.588208,
+      "lastSampleMs": 130757.76512499999,
+      "sampleIntervalSeconds": 58.99917691699999,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 931.6490000000049,
+      "endUnsampledMs": 105.46116599999368,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5401307509999995,
+          "meanCpuOneCorePercent": 0.9154886207308538,
+          "processes": [
+            {
+              "pid": 37072,
+              "startTime": "000000001792654921149416",
+              "beforeCpuSeconds": 4.081132332,
+              "afterCpuSeconds": 4.621263083,
+              "cpuDeltaSeconds": 0.5401307509999995
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06500174999999997,
+          "meanCpuOneCorePercent": 0.11017399461596623,
+          "processes": [
+            {
+              "pid": 37066,
+              "startTime": "000000001792654920931918",
+              "beforeCpuSeconds": 0.901041207,
+              "afterCpuSeconds": 0.966042957,
+              "cpuDeltaSeconds": 0.06500174999999997
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.648667708,
+          "meanCpuOneCorePercent": 51.947619118681146,
+          "processes": [
+            {
+              "pid": 37070,
+              "startTime": "000000001792654921114129",
+              "beforeCpuSeconds": 30.421395416,
+              "afterCpuSeconds": 58.007872124,
+              "cpuDeltaSeconds": 27.586476708000003
+            },
+            {
+              "pid": 37071,
+              "startTime": "000000001792654921116946",
+              "beforeCpuSeconds": 0.14753075,
+              "afterCpuSeconds": 0.152546333,
+              "cpuDeltaSeconds": 0.005015583000000018
+            },
+            {
+              "pid": 37097,
+              "startTime": "000000001792654923286460",
+              "beforeCpuSeconds": 5.094397333,
+              "afterCpuSeconds": 8.15157275,
+              "cpuDeltaSeconds": 3.057175417
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 52.973281734027964,
+      "originalWindowCpuPercent": 52.952677253423886
+    },
+    {
+      "pair": 1,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "reportSha256": "bbbe9ecdfe648c56e0126c5f152dde9e42edfabf2c0f575863938fa1b41a50e5",
+      "backendPid": 37072,
+      "mainPid": 37066,
+      "windowStartMs": 133488.073,
+      "windowEndMs": 193522.18216700002,
+      "firstSampleMs": 133793.33795800002,
+      "lastSampleMs": 192794.55879100002,
+      "sampleIntervalSeconds": 59.001220833,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 305.2649580000143,
+      "endUnsampledMs": 727.6233760000032,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5262602080000001,
+          "meanCpuOneCorePercent": 0.8919479979737254,
+          "processes": [
+            {
+              "pid": 37072,
+              "startTime": "000000001792654921149416",
+              "beforeCpuSeconds": 4.637785916,
+              "afterCpuSeconds": 5.164046124,
+              "cpuDeltaSeconds": 0.5262602080000001
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06319950000000008,
+          "meanCpuOneCorePercent": 0.10711558016550725,
+          "processes": [
+            {
+              "pid": 37066,
+              "startTime": "000000001792654920931918",
+              "beforeCpuSeconds": 0.97643875,
+              "afterCpuSeconds": 1.03963825,
+              "cpuDeltaSeconds": 0.06319950000000008
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.214115374999995,
+          "meanCpuOneCorePercent": 52.90418559871834,
+          "processes": [
+            {
+              "pid": 37070,
+              "startTime": "000000001792654921114129",
+              "beforeCpuSeconds": 59.458037708,
+              "afterCpuSeconds": 87.499988166,
+              "cpuDeltaSeconds": 28.041950457999995
+            },
+            {
+              "pid": 37071,
+              "startTime": "000000001792654921116946",
+              "beforeCpuSeconds": 0.152663458,
+              "afterCpuSeconds": 0.157066624,
+              "cpuDeltaSeconds": 0.004403165999999986
+            },
+            {
+              "pid": 37097,
+              "startTime": "000000001792654923286460",
+              "beforeCpuSeconds": 8.304161874,
+              "afterCpuSeconds": 11.471923625,
+              "cpuDeltaSeconds": 3.1677617510000005
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.90324917685758,
+      "originalWindowCpuPercent": 53.88830031442047
+    },
+    {
+      "pair": 1,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "reportSha256": "3b7a9fb9d7c25f2232064edbba8527455a14925454c2c81a1cbe69b786cebeb1",
+      "backendPid": 40066,
+      "mainPid": 40058,
+      "windowStartMs": 10264.665167,
+      "windowEndMs": 70346.55508399999,
+      "firstSampleMs": 10538.515709,
+      "lastSampleMs": 69628.211625,
+      "sampleIntervalSeconds": 59.089695916,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 273.85054200000013,
+      "endUnsampledMs": 718.3434589999961,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.4899618750000001,
+          "meanCpuOneCorePercent": 0.8291832736734913,
+          "processes": [
+            {
+              "pid": 40066,
+              "startTime": "000000001792655115150163",
+              "beforeCpuSeconds": 3.885418416,
+              "afterCpuSeconds": 4.375380291,
+              "cpuDeltaSeconds": 0.4899618750000001
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.08259562499999995,
+          "meanCpuOneCorePercent": 0.13978008131471048,
+          "processes": [
+            {
+              "pid": 40058,
+              "startTime": "000000001792655114706507",
+              "beforeCpuSeconds": 0.793112208,
+              "afterCpuSeconds": 0.875707833,
+              "cpuDeltaSeconds": 0.08259562499999995
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.10540841600000017,
+          "meanCpuOneCorePercent": 0.17838713563502742,
+          "processes": [
+            {
+              "pid": 40063,
+              "startTime": "000000001792655115089329",
+              "beforeCpuSeconds": 0.850353999,
+              "afterCpuSeconds": 0.870315416,
+              "cpuDeltaSeconds": 0.01996141699999998
+            },
+            {
+              "pid": 40064,
+              "startTime": "000000001792655115098595",
+              "beforeCpuSeconds": 0.15836825,
+              "afterCpuSeconds": 0.163001874,
+              "cpuDeltaSeconds": 0.004633624000000003
+            },
+            {
+              "pid": 40101,
+              "startTime": "000000001792655117550953",
+              "beforeCpuSeconds": 1.302388333,
+              "afterCpuSeconds": 1.383201708,
+              "cpuDeltaSeconds": 0.08081337500000019
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.1473504906232292,
+      "originalWindowCpuPercent": 1.153458915752103
+    },
+    {
+      "pair": 1,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "reportSha256": "3b7a9fb9d7c25f2232064edbba8527455a14925454c2c81a1cbe69b786cebeb1",
+      "backendPid": 40066,
+      "mainPid": 40058,
+      "windowStartMs": 70897.30170900002,
+      "windowEndMs": 130944.01862600003,
+      "firstSampleMs": 71641.03154200001,
+      "lastSampleMs": 130723.21608400001,
+      "sampleIntervalSeconds": 59.082184542,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 743.7298329999903,
+      "endUnsampledMs": 220.80254200001946,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5162224160000006,
+          "meanCpuOneCorePercent": 0.873736169374427,
+          "processes": [
+            {
+              "pid": 40066,
+              "startTime": "000000001792655115150163",
+              "beforeCpuSeconds": 4.389311166,
+              "afterCpuSeconds": 4.905533582,
+              "cpuDeltaSeconds": 0.5162224160000006
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.057443750000000016,
+          "meanCpuOneCorePercent": 0.09722685517690148,
+          "processes": [
+            {
+              "pid": 40058,
+              "startTime": "000000001792655114706507",
+              "beforeCpuSeconds": 0.883940374,
+              "afterCpuSeconds": 0.941384124,
+              "cpuDeltaSeconds": 0.057443750000000016
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.018509417000000167,
+          "meanCpuOneCorePercent": 0.03132825426731183,
+          "processes": [
+            {
+              "pid": 40063,
+              "startTime": "000000001792655115089329",
+              "beforeCpuSeconds": 0.871415874,
+              "afterCpuSeconds": 0.875089124,
+              "cpuDeltaSeconds": 0.0036732500000000723
+            },
+            {
+              "pid": 40064,
+              "startTime": "000000001792655115098595",
+              "beforeCpuSeconds": 0.163204291,
+              "afterCpuSeconds": 0.167916041,
+              "cpuDeltaSeconds": 0.004711749999999987
+            },
+            {
+              "pid": 40101,
+              "startTime": "000000001792655117550953",
+              "beforeCpuSeconds": 1.384291583,
+              "afterCpuSeconds": 1.394416,
+              "cpuDeltaSeconds": 0.010124417000000108
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0022912788186402,
+      "originalWindowCpuPercent": 0.9964413072359084
+    },
+    {
+      "pair": 1,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "reportSha256": "3b7a9fb9d7c25f2232064edbba8527455a14925454c2c81a1cbe69b786cebeb1",
+      "backendPid": 40066,
+      "mainPid": 40058,
+      "windowStartMs": 133648.84916699998,
+      "windowEndMs": 193685.71499999997,
+      "firstSampleMs": 133726.161334,
+      "lastSampleMs": 192830.538917,
+      "sampleIntervalSeconds": 59.104377582999994,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 77.31216700002551,
+      "endUnsampledMs": 855.1760829999694,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5385676249999998,
+          "meanCpuOneCorePercent": 0.9112144430312151,
+          "processes": [
+            {
+              "pid": 40066,
+              "startTime": "000000001792655115150163",
+              "beforeCpuSeconds": 4.932066916,
+              "afterCpuSeconds": 5.470634541,
+              "cpuDeltaSeconds": 0.5385676249999998
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05599770900000001,
+          "meanCpuOneCorePercent": 0.09474375890578103,
+          "processes": [
+            {
+              "pid": 40058,
+              "startTime": "000000001792655114706507",
+              "beforeCpuSeconds": 0.951190957,
+              "afterCpuSeconds": 1.007188666,
+              "cpuDeltaSeconds": 0.05599770900000001
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.013951791000000047,
+          "meanCpuOneCorePercent": 0.023605342904436503,
+          "processes": [
+            {
+              "pid": 40063,
+              "startTime": "000000001792655115089329",
+              "beforeCpuSeconds": 0.89074175,
+              "afterCpuSeconds": 0.893286374,
+              "cpuDeltaSeconds": 0.0025446239999999953
+            },
+            {
+              "pid": 40064,
+              "startTime": "000000001792655115098595",
+              "beforeCpuSeconds": 0.167916041,
+              "afterCpuSeconds": 0.172361083,
+              "cpuDeltaSeconds": 0.00444504200000001
+            },
+            {
+              "pid": 40101,
+              "startTime": "000000001792655117550953",
+              "beforeCpuSeconds": 1.395965624,
+              "afterCpuSeconds": 1.402927749,
+              "cpuDeltaSeconds": 0.006962125000000041
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0295635448414326,
+      "originalWindowCpuPercent": 1.0472495961879602
+    },
+    {
+      "pair": 2,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "reportSha256": "008ee52fb0457fde9b11a8b564d96fa8fec20f6fc39c369ae0a18f314dccb9fb",
+      "backendPid": 42929,
+      "mainPid": 42922,
+      "windowStartMs": 9842.64850000001,
+      "windowEndMs": 69908.48700000002,
+      "firstSampleMs": 10417.07925000001,
+      "lastSampleMs": 69496.67308400001,
+      "sampleIntervalSeconds": 59.079593834,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 574.4307499999995,
+      "endUnsampledMs": 411.8139160000137,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.4875286669999994,
+          "meanCpuOneCorePercent": 0.8252065313276226,
+          "processes": [
+            {
+              "pid": 42929,
+              "startTime": "000000001792655309625372",
+              "beforeCpuSeconds": 3.929654708,
+              "afterCpuSeconds": 4.417183375,
+              "cpuDeltaSeconds": 0.4875286669999994
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.08764208299999998,
+          "meanCpuOneCorePercent": 0.14834577780993885,
+          "processes": [
+            {
+              "pid": 42922,
+              "startTime": "000000001792655309426978",
+              "beforeCpuSeconds": 0.726903875,
+              "afterCpuSeconds": 0.814545958,
+              "cpuDeltaSeconds": 0.08764208299999998
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.13649121000000006,
+          "meanCpuOneCorePercent": 0.23102936418877354,
+          "processes": [
+            {
+              "pid": 42927,
+              "startTime": "000000001792655309593011",
+              "beforeCpuSeconds": 0.923093791,
+              "afterCpuSeconds": 0.944375874,
+              "cpuDeltaSeconds": 0.021282083000000007
+            },
+            {
+              "pid": 42928,
+              "startTime": "000000001792655309595105",
+              "beforeCpuSeconds": 0.148705082,
+              "afterCpuSeconds": 0.154119875,
+              "cpuDeltaSeconds": 0.005414793000000001
+            },
+            {
+              "pid": 42973,
+              "startTime": "000000001792655312002522",
+              "beforeCpuSeconds": 1.226086124,
+              "afterCpuSeconds": 1.335880458,
+              "cpuDeltaSeconds": 0.10979433400000005
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.204581673326335,
+      "originalWindowCpuPercent": 1.1984877377513006
+    },
+    {
+      "pair": 2,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "reportSha256": "008ee52fb0457fde9b11a8b564d96fa8fec20f6fc39c369ae0a18f314dccb9fb",
+      "backendPid": 42929,
+      "mainPid": 42922,
+      "windowStartMs": 70389.80175000004,
+      "windowEndMs": 130471.67291600007,
+      "firstSampleMs": 70489.742417,
+      "lastSampleMs": 129555.95025,
+      "sampleIntervalSeconds": 59.06620783299999,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 99.94066699995892,
+      "endUnsampledMs": 915.7226660000742,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5350727910000002,
+          "meanCpuOneCorePercent": 0.9058864799867136,
+          "processes": [
+            {
+              "pid": 42929,
+              "startTime": "000000001792655309625372",
+              "beforeCpuSeconds": 4.423447291,
+              "afterCpuSeconds": 4.958520082,
+              "cpuDeltaSeconds": 0.5350727910000002
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06440479200000004,
+          "meanCpuOneCorePercent": 0.10903830525584784,
+          "processes": [
+            {
+              "pid": 42922,
+              "startTime": "000000001792655309426978",
+              "beforeCpuSeconds": 0.822142749,
+              "afterCpuSeconds": 0.886547541,
+              "cpuDeltaSeconds": 0.06440479200000004
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.019552624999999768,
+          "meanCpuOneCorePercent": 0.03310289540727179,
+          "processes": [
+            {
+              "pid": 42927,
+              "startTime": "000000001792655309593011",
+              "beforeCpuSeconds": 0.945396499,
+              "afterCpuSeconds": 0.948931958,
+              "cpuDeltaSeconds": 0.003535458999999963
+            },
+            {
+              "pid": 42928,
+              "startTime": "000000001792655309595105",
+              "beforeCpuSeconds": 0.154300125,
+              "afterCpuSeconds": 0.159135833,
+              "cpuDeltaSeconds": 0.004835707999999994
+            },
+            {
+              "pid": 42973,
+              "startTime": "000000001792655312002522",
+              "beforeCpuSeconds": 1.336799666,
+              "afterCpuSeconds": 1.347981124,
+              "cpuDeltaSeconds": 0.011181457999999811
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0480276806498332,
+      "originalWindowCpuPercent": 1.0455787025413024
+    },
+    {
+      "pair": 2,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "reportSha256": "008ee52fb0457fde9b11a8b564d96fa8fec20f6fc39c369ae0a18f314dccb9fb",
+      "backendPid": 42929,
+      "mainPid": 42922,
+      "windowStartMs": 133133.98108400003,
+      "windowEndMs": 193176.183251,
+      "firstSampleMs": 133613.570167,
+      "lastSampleMs": 192680.24033400003,
+      "sampleIntervalSeconds": 59.066670167000034,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 479.58908299996983,
+      "endUnsampledMs": 495.9429169999785,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5358217090000004,
+          "meanCpuOneCorePercent": 0.9071473091086125,
+          "processes": [
+            {
+              "pid": 42929,
+              "startTime": "000000001792655309625372",
+              "beforeCpuSeconds": 4.983651791,
+              "afterCpuSeconds": 5.5194735,
+              "cpuDeltaSeconds": 0.5358217090000004
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05628524999999995,
+          "meanCpuOneCorePercent": 0.09529104965772384,
+          "processes": [
+            {
+              "pid": 42922,
+              "startTime": "000000001792655309426978",
+              "beforeCpuSeconds": 0.898239291,
+              "afterCpuSeconds": 0.954524541,
+              "cpuDeltaSeconds": 0.05628524999999995
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.013318708000000068,
+          "meanCpuOneCorePercent": 0.02254860137255731,
+          "processes": [
+            {
+              "pid": 42927,
+              "startTime": "000000001792655309593011",
+              "beforeCpuSeconds": 0.968127208,
+              "afterCpuSeconds": 0.970679791,
+              "cpuDeltaSeconds": 0.0025525830000000527
+            },
+            {
+              "pid": 42928,
+              "startTime": "000000001792655309595105",
+              "beforeCpuSeconds": 0.159442666,
+              "afterCpuSeconds": 0.163555458,
+              "cpuDeltaSeconds": 0.004112791999999976
+            },
+            {
+              "pid": 42973,
+              "startTime": "000000001792655312002522",
+              "beforeCpuSeconds": 1.349431875,
+              "afterCpuSeconds": 1.356085208,
+              "cpuDeltaSeconds": 0.006653333000000039
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0249869601388937,
+      "originalWindowCpuPercent": 1.0225504908902914
+    },
+    {
+      "pair": 2,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "reportSha256": "e52351a01373737596f746c5207f9b369c7a96f296c15845c890dcec28b4b990",
+      "backendPid": 46266,
+      "mainPid": 46260,
+      "windowStartMs": 10446.612709000008,
+      "windowEndMs": 70493.37766800006,
+      "firstSampleMs": 10653.063542000018,
+      "lastSampleMs": 69672.45941700006,
+      "sampleIntervalSeconds": 59.01939587500004,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 206.45083300000988,
+      "endUnsampledMs": 820.9182509999955,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5495641259999999,
+          "meanCpuOneCorePercent": 0.9311585078978911,
+          "processes": [
+            {
+              "pid": 46266,
+              "startTime": "000000001792655505323766",
+              "beforeCpuSeconds": 3.585399249,
+              "afterCpuSeconds": 4.134963375,
+              "cpuDeltaSeconds": 0.5495641259999999
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.089157292,
+          "meanCpuOneCorePercent": 0.1510643927783172,
+          "processes": [
+            {
+              "pid": 46260,
+              "startTime": "000000001792655505105904",
+              "beforeCpuSeconds": 0.816075916,
+              "afterCpuSeconds": 0.905233208,
+              "cpuDeltaSeconds": 0.089157292
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.085326166,
+          "meanCpuOneCorePercent": 52.669678679593865,
+          "processes": [
+            {
+              "pid": 46264,
+              "startTime": "000000001792655505288862",
+              "beforeCpuSeconds": 1.553791624,
+              "afterCpuSeconds": 29.343656707,
+              "cpuDeltaSeconds": 27.789865083000002
+            },
+            {
+              "pid": 46265,
+              "startTime": "000000001792655505291757",
+              "beforeCpuSeconds": 0.142064833,
+              "afterCpuSeconds": 0.147681791,
+              "cpuDeltaSeconds": 0.005616958000000005
+            },
+            {
+              "pid": 46298,
+              "startTime": "000000001792655507456662",
+              "beforeCpuSeconds": 1.916195083,
+              "afterCpuSeconds": 5.206039208,
+              "cpuDeltaSeconds": 3.289844125
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.75190158027007,
+      "originalWindowCpuPercent": 53.74074298096437
+    },
+    {
+      "pair": 2,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "reportSha256": "e52351a01373737596f746c5207f9b369c7a96f296c15845c890dcec28b4b990",
+      "backendPid": 46266,
+      "mainPid": 46260,
+      "windowStartMs": 71091.49958399998,
+      "windowEndMs": 131142.44791700004,
+      "firstSampleMs": 71722.249542,
+      "lastSampleMs": 130711.66958400002,
+      "sampleIntervalSeconds": 58.98942004200001,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 630.7499580000294,
+      "endUnsampledMs": 430.77833300002385,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5998026259999998,
+          "meanCpuOneCorePercent": 1.0167969537129622,
+          "processes": [
+            {
+              "pid": 46266,
+              "startTime": "000000001792655505323766",
+              "beforeCpuSeconds": 4.151041707,
+              "afterCpuSeconds": 4.750844333,
+              "cpuDeltaSeconds": 0.5998026259999998
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06338375000000007,
+          "meanCpuOneCorePercent": 0.1074493527057417,
+          "processes": [
+            {
+              "pid": 46260,
+              "startTime": "000000001792655505105904",
+              "beforeCpuSeconds": 0.918370999,
+              "afterCpuSeconds": 0.981754749,
+              "cpuDeltaSeconds": 0.06338375000000007
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.837889540999996,
+          "meanCpuOneCorePercent": 52.27698376936687,
+          "processes": [
+            {
+              "pid": 46264,
+              "startTime": "000000001792655505288862",
+              "beforeCpuSeconds": 30.307293624,
+              "afterCpuSeconds": 57.888359124,
+              "cpuDeltaSeconds": 27.581065499999998
+            },
+            {
+              "pid": 46265,
+              "startTime": "000000001792655505291757",
+              "beforeCpuSeconds": 0.147886583,
+              "afterCpuSeconds": 0.152921582,
+              "cpuDeltaSeconds": 0.005034999000000012
+            },
+            {
+              "pid": 46298,
+              "startTime": "000000001792655507456662",
+              "beforeCpuSeconds": 5.320423874,
+              "afterCpuSeconds": 8.572212916,
+              "cpuDeltaSeconds": 3.2517890419999995
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.40123007578558,
+      "originalWindowCpuPercent": 53.394433488704465
+    },
+    {
+      "pair": 2,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "reportSha256": "e52351a01373737596f746c5207f9b369c7a96f296c15845c890dcec28b4b990",
+      "backendPid": 46266,
+      "mainPid": 46260,
+      "windowStartMs": 133935.65545900003,
+      "windowEndMs": 193986.68620900006,
+      "firstSampleMs": 134748.11450000003,
+      "lastSampleMs": 193759.01583400008,
+      "sampleIntervalSeconds": 59.01090133400005,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 812.4590409999946,
+      "endUnsampledMs": 227.67037499998696,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5717204579999997,
+          "meanCpuOneCorePercent": 0.9688387146708333,
+          "processes": [
+            {
+              "pid": 46266,
+              "startTime": "000000001792655505323766",
+              "beforeCpuSeconds": 4.778852749,
+              "afterCpuSeconds": 5.350573207,
+              "cpuDeltaSeconds": 0.5717204579999997
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05901916600000012,
+          "meanCpuOneCorePercent": 0.10001400532073437,
+          "processes": [
+            {
+              "pid": 46260,
+              "startTime": "000000001792655505105904",
+              "beforeCpuSeconds": 0.992769708,
+              "afterCpuSeconds": 1.051788874,
+              "cpuDeltaSeconds": 0.05901916600000012
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.164945208000006,
+          "meanCpuOneCorePercent": 52.812183009385485,
+          "processes": [
+            {
+              "pid": 46264,
+              "startTime": "000000001792655505288862",
+              "beforeCpuSeconds": 59.781893458,
+              "afterCpuSeconds": 87.744730458,
+              "cpuDeltaSeconds": 27.962837000000007
+            },
+            {
+              "pid": 46265,
+              "startTime": "000000001792655505291757",
+              "beforeCpuSeconds": 0.153079791,
+              "afterCpuSeconds": 0.157489957,
+              "cpuDeltaSeconds": 0.004410166000000021
+            },
+            {
+              "pid": 46298,
+              "startTime": "000000001792655507456662",
+              "beforeCpuSeconds": 8.791033791,
+              "afterCpuSeconds": 11.988731833,
+              "cpuDeltaSeconds": 3.197698041999999
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.881035729377054,
+      "originalWindowCpuPercent": 53.90194329345459
+    },
+    {
+      "pair": 3,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "reportSha256": "9cb14f7e67960c39b3389128b298012f180d3e80f767c00d425e373dfec68912",
+      "backendPid": 49641,
+      "mainPid": 49635,
+      "windowStartMs": 10668.378083000076,
+      "windowEndMs": 70721.45349900005,
+      "firstSampleMs": 11621.363958000089,
+      "lastSampleMs": 70679.20275000005,
+      "sampleIntervalSeconds": 59.05783879199996,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 952.985875000013,
+      "endUnsampledMs": 42.250748999998905,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5441905420000004,
+          "meanCpuOneCorePercent": 0.9214535328944631,
+          "processes": [
+            {
+              "pid": 49641,
+              "startTime": "000000001792655700665128",
+              "beforeCpuSeconds": 3.626870333,
+              "afterCpuSeconds": 4.171060875,
+              "cpuDeltaSeconds": 0.5441905420000004
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.09542829100000005,
+          "meanCpuOneCorePercent": 0.16158446186304887,
+          "processes": [
+            {
+              "pid": 49635,
+              "startTime": "000000001792655700463080",
+              "beforeCpuSeconds": 0.770999083,
+              "afterCpuSeconds": 0.866427374,
+              "cpuDeltaSeconds": 0.09542829100000005
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.901446624000002,
+          "meanCpuOneCorePercent": 52.32403903711076,
+          "processes": [
+            {
+              "pid": 49639,
+              "startTime": "000000001792655700623706",
+              "beforeCpuSeconds": 1.936097625,
+              "afterCpuSeconds": 29.528824125,
+              "cpuDeltaSeconds": 27.5927265
+            },
+            {
+              "pid": 49640,
+              "startTime": "000000001792655700625512",
+              "beforeCpuSeconds": 0.145840375,
+              "afterCpuSeconds": 0.151626791,
+              "cpuDeltaSeconds": 0.0057864160000000164
+            },
+            {
+              "pid": 49678,
+              "startTime": "000000001792655702779235",
+              "beforeCpuSeconds": 1.995921625,
+              "afterCpuSeconds": 5.298855333,
+              "cpuDeltaSeconds": 3.3029337079999994
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.40707703186827,
+      "originalWindowCpuPercent": 53.454562112979275
+    },
+    {
+      "pair": 3,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "reportSha256": "9cb14f7e67960c39b3389128b298012f180d3e80f767c00d425e373dfec68912",
+      "backendPid": 49641,
+      "mainPid": 49635,
+      "windowStartMs": 71303.27950000006,
+      "windowEndMs": 131353.94429200015,
+      "firstSampleMs": 71706.882125,
+      "lastSampleMs": 130715.6455000001,
+      "sampleIntervalSeconds": 59.0087633750001,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 403.6026249999413,
+      "endUnsampledMs": 638.2987920000451,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5637143340000002,
+          "meanCpuOneCorePercent": 0.9553061304091415,
+          "processes": [
+            {
+              "pid": 49641,
+              "startTime": "000000001792655700665128",
+              "beforeCpuSeconds": 4.177500916,
+              "afterCpuSeconds": 4.74121525,
+              "cpuDeltaSeconds": 0.5637143340000002
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06203800100000001,
+          "meanCpuOneCorePercent": 0.10513353856570273,
+          "processes": [
+            {
+              "pid": 49635,
+              "startTime": "000000001792655700463080",
+              "beforeCpuSeconds": 0.875039999,
+              "afterCpuSeconds": 0.937078,
+              "cpuDeltaSeconds": 0.06203800100000001
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.258604832999996,
+          "meanCpuOneCorePercent": 52.97281801069423,
+          "processes": [
+            {
+              "pid": 49639,
+              "startTime": "000000001792655700623706",
+              "beforeCpuSeconds": 30.030125333,
+              "afterCpuSeconds": 58.155017541,
+              "cpuDeltaSeconds": 28.124892208
+            },
+            {
+              "pid": 49640,
+              "startTime": "000000001792655700625512",
+              "beforeCpuSeconds": 0.151626791,
+              "afterCpuSeconds": 0.156720875,
+              "cpuDeltaSeconds": 0.005094083999999999
+            },
+            {
+              "pid": 49678,
+              "startTime": "000000001792655702779235",
+              "beforeCpuSeconds": 5.358204416,
+              "afterCpuSeconds": 8.486822957,
+              "cpuDeltaSeconds": 3.128618540999999
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 54.03325767966908,
+      "originalWindowCpuPercent": 54.02589239332123
+    },
+    {
+      "pair": 3,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "reportSha256": "9cb14f7e67960c39b3389128b298012f180d3e80f767c00d425e373dfec68912",
+      "backendPid": 49641,
+      "mainPid": 49635,
+      "windowStartMs": 134061.69466600008,
+      "windowEndMs": 194099.27875000006,
+      "firstSampleMs": 134768.1461250001,
+      "lastSampleMs": 193764.16850000003,
+      "sampleIntervalSeconds": 58.996022374999946,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 706.4514590000035,
+      "endUnsampledMs": 335.110250000027,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5571139580000004,
+          "meanCpuOneCorePercent": 0.9443246096470431,
+          "processes": [
+            {
+              "pid": 49641,
+              "startTime": "000000001792655700665128",
+              "beforeCpuSeconds": 4.771193875,
+              "afterCpuSeconds": 5.328307833,
+              "cpuDeltaSeconds": 0.5571139580000004
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05508654099999999,
+          "meanCpuOneCorePercent": 0.09337331362756986,
+          "processes": [
+            {
+              "pid": 49635,
+              "startTime": "000000001792655700463080",
+              "beforeCpuSeconds": 0.950298625,
+              "afterCpuSeconds": 1.005385166,
+              "cpuDeltaSeconds": 0.05508654099999999
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.196092083999993,
+          "meanCpuOneCorePercent": 52.878297261646566,
+          "processes": [
+            {
+              "pid": 49639,
+              "startTime": "000000001792655700623706",
+              "beforeCpuSeconds": 60.093490541,
+              "afterCpuSeconds": 88.173178958,
+              "cpuDeltaSeconds": 28.079688416999993
+            },
+            {
+              "pid": 49640,
+              "startTime": "000000001792655700625512",
+              "beforeCpuSeconds": 0.156751208,
+              "afterCpuSeconds": 0.160951875,
+              "cpuDeltaSeconds": 0.004200666999999991
+            },
+            {
+              "pid": 49678,
+              "startTime": "000000001792655702779235",
+              "beforeCpuSeconds": 8.702228499,
+              "afterCpuSeconds": 11.814431499,
+              "cpuDeltaSeconds": 3.112202999999999
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.91599518492118,
+      "originalWindowCpuPercent": 53.94400093062881
+    },
+    {
+      "pair": 3,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "reportSha256": "b08814486d162dedcbb9c0cc825e559dac44460e02f80337d814ebc2da001b05",
+      "backendPid": 52726,
+      "mainPid": 52718,
+      "windowStartMs": 9796.741625000024,
+      "windowEndMs": 69842.82495799998,
+      "firstSampleMs": 10427.076166999992,
+      "lastSampleMs": 69509.31133299996,
+      "sampleIntervalSeconds": 59.08223516599997,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 630.3345419999678,
+      "endUnsampledMs": 333.5136250000214,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5222649159999997,
+          "meanCpuOneCorePercent": 0.8839626912093321,
+          "processes": [
+            {
+              "pid": 52726,
+              "startTime": "000000001792655895193932",
+              "beforeCpuSeconds": 3.89230325,
+              "afterCpuSeconds": 4.414568166,
+              "cpuDeltaSeconds": 0.5222649159999997
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.08638204199999999,
+          "meanCpuOneCorePercent": 0.1462064557261541,
+          "processes": [
+            {
+              "pid": 52718,
+              "startTime": "000000001792655894770630",
+              "beforeCpuSeconds": 0.788216999,
+              "afterCpuSeconds": 0.874599041,
+              "cpuDeltaSeconds": 0.08638204199999999
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.1366202479999999,
+          "meanCpuOneCorePercent": 0.23123743984320466,
+          "processes": [
+            {
+              "pid": 52723,
+              "startTime": "000000001792655895147950",
+              "beforeCpuSeconds": 0.751655875,
+              "afterCpuSeconds": 0.772112541,
+              "cpuDeltaSeconds": 0.020456666000000068
+            },
+            {
+              "pid": 52724,
+              "startTime": "000000001792655895156918",
+              "beforeCpuSeconds": 0.151945958,
+              "afterCpuSeconds": 0.156885416,
+              "cpuDeltaSeconds": 0.004939458000000008
+            },
+            {
+              "pid": 52778,
+              "startTime": "000000001792655897599071",
+              "beforeCpuSeconds": 1.196846333,
+              "afterCpuSeconds": 1.308070457,
+              "cpuDeltaSeconds": 0.11122412399999981
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.261406586778691,
+      "originalWindowCpuPercent": 1.258237906725854
+    },
+    {
+      "pair": 3,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "reportSha256": "b08814486d162dedcbb9c0cc825e559dac44460e02f80337d814ebc2da001b05",
+      "backendPid": 52726,
+      "mainPid": 52718,
+      "windowStartMs": 70361.16079200001,
+      "windowEndMs": 130399.57712500007,
+      "firstSampleMs": 70513.20137499995,
+      "lastSampleMs": 129583.40683300002,
+      "sampleIntervalSeconds": 59.07020545800007,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 152.0405829999363,
+      "endUnsampledMs": 816.1702920000535,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5370979580000004,
+          "meanCpuOneCorePercent": 0.9092535802704906,
+          "processes": [
+            {
+              "pid": 52726,
+              "startTime": "000000001792655895193932",
+              "beforeCpuSeconds": 4.424191333,
+              "afterCpuSeconds": 4.961289291,
+              "cpuDeltaSeconds": 0.5370979580000004
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.060196251000000034,
+          "meanCpuOneCorePercent": 0.10190628343556482,
+          "processes": [
+            {
+              "pid": 52718,
+              "startTime": "000000001792655894770630",
+              "beforeCpuSeconds": 0.882162082,
+              "afterCpuSeconds": 0.942358333,
+              "cpuDeltaSeconds": 0.060196251000000034
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.019439249999999825,
+          "meanCpuOneCorePercent": 0.032908722509559354,
+          "processes": [
+            {
+              "pid": 52723,
+              "startTime": "000000001792655895147950",
+              "beforeCpuSeconds": 0.773251541,
+              "afterCpuSeconds": 0.777465374,
+              "cpuDeltaSeconds": 0.004213833
+            },
+            {
+              "pid": 52724,
+              "startTime": "000000001792655895156918",
+              "beforeCpuSeconds": 0.157087249,
+              "afterCpuSeconds": 0.161646666,
+              "cpuDeltaSeconds": 0.004559416999999982
+            },
+            {
+              "pid": 52778,
+              "startTime": "000000001792655897599071",
+              "beforeCpuSeconds": 1.309080041,
+              "afterCpuSeconds": 1.319746041,
+              "cpuDeltaSeconds": 0.010665999999999842
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0440685862156147,
+      "originalWindowCpuPercent": 1.0460487190679004
+    },
+    {
+      "pair": 3,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "reportSha256": "b08814486d162dedcbb9c0cc825e559dac44460e02f80337d814ebc2da001b05",
+      "backendPid": 52726,
+      "mainPid": 52718,
+      "windowStartMs": 133031.74262499996,
+      "windowEndMs": 193078.17695800005,
+      "firstSampleMs": 133641.32112500002,
+      "lastSampleMs": 192733.84850000008,
+      "sampleIntervalSeconds": 59.09252737500006,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 609.5785000000615,
+      "endUnsampledMs": 344.3284579999745,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5655345409999999,
+          "meanCpuOneCorePercent": 0.9570322443836737,
+          "processes": [
+            {
+              "pid": 52726,
+              "startTime": "000000001792655895193932",
+              "beforeCpuSeconds": 4.988571208,
+              "afterCpuSeconds": 5.554105749,
+              "cpuDeltaSeconds": 0.5655345409999999
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05663870799999993,
+          "meanCpuOneCorePercent": 0.09584749631805686,
+          "processes": [
+            {
+              "pid": 52718,
+              "startTime": "000000001792655894770630",
+              "beforeCpuSeconds": 0.955170166,
+              "afterCpuSeconds": 1.011808874,
+              "cpuDeltaSeconds": 0.05663870799999993
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.01335058299999986,
+          "meanCpuOneCorePercent": 0.022592675576858158,
+          "processes": [
+            {
+              "pid": 52723,
+              "startTime": "000000001792655895147950",
+              "beforeCpuSeconds": 0.804294666,
+              "afterCpuSeconds": 0.806923749,
+              "cpuDeltaSeconds": 0.0026290829999999765
+            },
+            {
+              "pid": 52724,
+              "startTime": "000000001792655895156918",
+              "beforeCpuSeconds": 0.161778458,
+              "afterCpuSeconds": 0.165850416,
+              "cpuDeltaSeconds": 0.004071957999999987
+            },
+            {
+              "pid": 52778,
+              "startTime": "000000001792655897599071",
+              "beforeCpuSeconds": 1.321307457,
+              "afterCpuSeconds": 1.327956999,
+              "cpuDeltaSeconds": 0.006649541999999897
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0754724162785887,
+      "originalWindowCpuPercent": 1.0738837071056817
+    },
+    {
+      "pair": 4,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "reportSha256": "d71632a4b6ea1fc46c61feecda913e6629b9ab219d3c8c249d7c330197f2b58a",
+      "backendPid": 56076,
+      "mainPid": 56055,
+      "windowStartMs": 10273.463083000155,
+      "windowEndMs": 70307.717833,
+      "firstSampleMs": 10413.57187500014,
+      "lastSampleMs": 69545.67887500022,
+      "sampleIntervalSeconds": 59.132107000000076,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 140.10879199998453,
+      "endUnsampledMs": 762.0389579997864,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5136895839999998,
+          "meanCpuOneCorePercent": 0.8687151702542903,
+          "processes": [
+            {
+              "pid": 56076,
+              "startTime": "000000001792656089454772",
+              "beforeCpuSeconds": 4.264097874,
+              "afterCpuSeconds": 4.777787458,
+              "cpuDeltaSeconds": 0.5136895839999998
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.08744770899999998,
+          "meanCpuOneCorePercent": 0.14788532564888965,
+          "processes": [
+            {
+              "pid": 56055,
+              "startTime": "000000001792656089253492",
+              "beforeCpuSeconds": 0.777055874,
+              "afterCpuSeconds": 0.864503583,
+              "cpuDeltaSeconds": 0.08744770899999998
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.127620083,
+          "meanCpuOneCorePercent": 0.2158219780668391,
+          "processes": [
+            {
+              "pid": 56074,
+              "startTime": "000000001792656089418784",
+              "beforeCpuSeconds": 1.081281791,
+              "afterCpuSeconds": 1.100383166,
+              "cpuDeltaSeconds": 0.019101374999999976
+            },
+            {
+              "pid": 56075,
+              "startTime": "000000001792656089421034",
+              "beforeCpuSeconds": 0.167260583,
+              "afterCpuSeconds": 0.171909416,
+              "cpuDeltaSeconds": 0.004648833000000019
+            },
+            {
+              "pid": 56111,
+              "startTime": "000000001792656092099548",
+              "beforeCpuSeconds": 1.363401999,
+              "afterCpuSeconds": 1.467271874,
+              "cpuDeltaSeconds": 0.103869875
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.2324224739700191,
+      "originalWindowCpuPercent": 1.2272764158865517
+    },
+    {
+      "pair": 4,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "reportSha256": "d71632a4b6ea1fc46c61feecda913e6629b9ab219d3c8c249d7c330197f2b58a",
+      "backendPid": 56076,
+      "mainPid": 56055,
+      "windowStartMs": 70793.36225,
+      "windowEndMs": 130871.06920799986,
+      "firstSampleMs": 71557.00325000007,
+      "lastSampleMs": 130667.47700000019,
+      "sampleIntervalSeconds": 59.11047375000012,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 763.6410000000615,
+      "endUnsampledMs": 203.59220799966715,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5748095419999997,
+          "meanCpuOneCorePercent": 0.9724326427006491,
+          "processes": [
+            {
+              "pid": 56076,
+              "startTime": "000000001792656089454772",
+              "beforeCpuSeconds": 4.790108999,
+              "afterCpuSeconds": 5.364918541,
+              "cpuDeltaSeconds": 0.5748095419999997
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05678766699999993,
+          "meanCpuOneCorePercent": 0.09607039733800106,
+          "processes": [
+            {
+              "pid": 56055,
+              "startTime": "000000001792656089253492",
+              "beforeCpuSeconds": 0.872527916,
+              "afterCpuSeconds": 0.929315583,
+              "cpuDeltaSeconds": 0.05678766699999993
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.01933491499999998,
+          "meanCpuOneCorePercent": 0.03270979536008192,
+          "processes": [
+            {
+              "pid": 56074,
+              "startTime": "000000001792656089418784",
+              "beforeCpuSeconds": 1.100909583,
+              "afterCpuSeconds": 1.104886875,
+              "cpuDeltaSeconds": 0.003977292000000077
+            },
+            {
+              "pid": 56075,
+              "startTime": "000000001792656089421034",
+              "beforeCpuSeconds": 0.171921625,
+              "afterCpuSeconds": 0.176395374,
+              "cpuDeltaSeconds": 0.004473748999999999
+            },
+            {
+              "pid": 56111,
+              "startTime": "000000001792656092099548",
+              "beforeCpuSeconds": 1.46831975,
+              "afterCpuSeconds": 1.479203624,
+              "cpuDeltaSeconds": 0.010883873999999905
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.101212835398732,
+      "originalWindowCpuPercent": 1.0949111281158985
+    },
+    {
+      "pair": 4,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "reportSha256": "d71632a4b6ea1fc46c61feecda913e6629b9ab219d3c8c249d7c330197f2b58a",
+      "backendPid": 56076,
+      "mainPid": 56055,
+      "windowStartMs": 133489.99900000007,
+      "windowEndMs": 193539.43412500015,
+      "firstSampleMs": 133689.77795800008,
+      "lastSampleMs": 192777.84404200013,
+      "sampleIntervalSeconds": 59.08806608400005,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 199.77895800000988,
+      "endUnsampledMs": 761.5900830000173,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.552764958,
+          "meanCpuOneCorePercent": 0.9354933993171906,
+          "processes": [
+            {
+              "pid": 56076,
+              "startTime": "000000001792656089454772",
+              "beforeCpuSeconds": 5.383610416,
+              "afterCpuSeconds": 5.936375374,
+              "cpuDeltaSeconds": 0.552764958
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05229024900000001,
+          "meanCpuOneCorePercent": 0.08849544834597192,
+          "processes": [
+            {
+              "pid": 56055,
+              "startTime": "000000001792656089253492",
+              "beforeCpuSeconds": 0.937877208,
+              "afterCpuSeconds": 0.990167457,
+              "cpuDeltaSeconds": 0.05229024900000001
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.012283874999999805,
+          "meanCpuOneCorePercent": 0.02078909636767762,
+          "processes": [
+            {
+              "pid": 56074,
+              "startTime": "000000001792656089418784",
+              "beforeCpuSeconds": 1.120752624,
+              "afterCpuSeconds": 1.122926957,
+              "cpuDeltaSeconds": 0.0021743329999999172
+            },
+            {
+              "pid": 56075,
+              "startTime": "000000001792656089421034",
+              "beforeCpuSeconds": 0.176481791,
+              "afterCpuSeconds": 0.179992791,
+              "cpuDeltaSeconds": 0.003511000000000014
+            },
+            {
+              "pid": 56111,
+              "startTime": "000000001792656092099548",
+              "beforeCpuSeconds": 1.480448457,
+              "afterCpuSeconds": 1.487046999,
+              "cpuDeltaSeconds": 0.006598541999999874
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.04477794403084,
+      "originalWindowCpuPercent": 1.0416267808314368
+    },
+    {
+      "pair": 4,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "reportSha256": "40f448c8312b5f194c9259ddbeb9e93081f19997f9815f7a7986f57226b5b00b",
+      "backendPid": 59658,
+      "mainPid": 59652,
+      "windowStartMs": 10948.172666999977,
+      "windowEndMs": 70985.02633400005,
+      "firstSampleMs": 11779.387292,
+      "lastSampleMs": 70741.16195799992,
+      "sampleIntervalSeconds": 58.961774665999926,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 831.2146250000224,
+      "endUnsampledMs": 243.8643760001287,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5297163330000001,
+          "meanCpuOneCorePercent": 0.8984063590363045,
+          "processes": [
+            {
+              "pid": 59658,
+              "startTime": "000000001792656285964492",
+              "beforeCpuSeconds": 3.6481535,
+              "afterCpuSeconds": 4.177869833,
+              "cpuDeltaSeconds": 0.5297163330000001
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.0975099989999999,
+          "meanCpuOneCorePercent": 0.16537833121944454,
+          "processes": [
+            {
+              "pid": 59652,
+              "startTime": "000000001792656285733838",
+              "beforeCpuSeconds": 0.819764208,
+              "afterCpuSeconds": 0.917274207,
+              "cpuDeltaSeconds": 0.0975099989999999
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.261096082,
+          "meanCpuOneCorePercent": 51.32324502344049,
+          "processes": [
+            {
+              "pid": 59656,
+              "startTime": "000000001792656285927182",
+              "beforeCpuSeconds": 1.817680125,
+              "afterCpuSeconds": 28.673663041,
+              "cpuDeltaSeconds": 26.855982916000002
+            },
+            {
+              "pid": 59657,
+              "startTime": "000000001792656285930256",
+              "beforeCpuSeconds": 0.149853666,
+              "afterCpuSeconds": 0.155284707,
+              "cpuDeltaSeconds": 0.0054310409999999976
+            },
+            {
+              "pid": 59688,
+              "startTime": "000000001792656288348634",
+              "beforeCpuSeconds": 1.982310458,
+              "afterCpuSeconds": 5.381992583,
+              "cpuDeltaSeconds": 3.399682125
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 52.38702971369624,
+      "originalWindowCpuPercent": 52.378075639038244
+    },
+    {
+      "pair": 4,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "reportSha256": "40f448c8312b5f194c9259ddbeb9e93081f19997f9815f7a7986f57226b5b00b",
+      "backendPid": 59658,
+      "mainPid": 59652,
+      "windowStartMs": 71494.02029199991,
+      "windowEndMs": 131556.5971250001,
+      "firstSampleMs": 71763.36758299987,
+      "lastSampleMs": 130722.74429200008,
+      "sampleIntervalSeconds": 58.95937670900021,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 269.34729099995457,
+      "endUnsampledMs": 833.8528330000117,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5503700830000007,
+          "meanCpuOneCorePercent": 0.9334733739069295,
+          "processes": [
+            {
+              "pid": 59658,
+              "startTime": "000000001792656285964492",
+              "beforeCpuSeconds": 4.183300833,
+              "afterCpuSeconds": 4.733670916,
+              "cpuDeltaSeconds": 0.5503700830000007
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06352416699999996,
+          "meanCpuOneCorePercent": 0.10774226348003936,
+          "processes": [
+            {
+              "pid": 59652,
+              "startTime": "000000001792656285733838",
+              "beforeCpuSeconds": 0.924871791,
+              "afterCpuSeconds": 0.988395958,
+              "cpuDeltaSeconds": 0.06352416699999996
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.18805975,
+          "meanCpuOneCorePercent": 52.897539782233,
+          "processes": [
+            {
+              "pid": 59656,
+              "startTime": "000000001792656285927182",
+              "beforeCpuSeconds": 29.152499833,
+              "afterCpuSeconds": 57.136905124,
+              "cpuDeltaSeconds": 27.984405291
+            },
+            {
+              "pid": 59657,
+              "startTime": "000000001792656285930256",
+              "beforeCpuSeconds": 0.155472791,
+              "afterCpuSeconds": 0.160409208,
+              "cpuDeltaSeconds": 0.0049364169999999985
+            },
+            {
+              "pid": 59688,
+              "startTime": "000000001792656288348634",
+              "beforeCpuSeconds": 5.440499374,
+              "afterCpuSeconds": 8.639217416,
+              "cpuDeltaSeconds": 3.1987180419999994
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.938755419619966,
+      "originalWindowCpuPercent": 53.94741798556545
+    },
+    {
+      "pair": 4,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "reportSha256": "40f448c8312b5f194c9259ddbeb9e93081f19997f9815f7a7986f57226b5b00b",
+      "backendPid": 59658,
+      "mainPid": 59652,
+      "windowStartMs": 134321.65520799998,
+      "windowEndMs": 194372.88054200006,
+      "firstSampleMs": 134825.93204199988,
+      "lastSampleMs": 194031.775625,
+      "sampleIntervalSeconds": 59.205843583000124,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 504.276833999902,
+      "endUnsampledMs": 341.10491700004786,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5344102079999997,
+          "meanCpuOneCorePercent": 0.9026308480020473,
+          "processes": [
+            {
+              "pid": 59658,
+              "startTime": "000000001792656285964492",
+              "beforeCpuSeconds": 4.770169333,
+              "afterCpuSeconds": 5.304579541,
+              "cpuDeltaSeconds": 0.5344102079999997
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06311362500000017,
+          "meanCpuOneCorePercent": 0.10660033061013947,
+          "processes": [
+            {
+              "pid": 59652,
+              "startTime": "000000001792656285733838",
+              "beforeCpuSeconds": 1.000709041,
+              "afterCpuSeconds": 1.063822666,
+              "cpuDeltaSeconds": 0.06311362500000017
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.74501650099999,
+          "meanCpuOneCorePercent": 53.618046091171635,
+          "processes": [
+            {
+              "pid": 59656,
+              "startTime": "000000001792656285927182",
+              "beforeCpuSeconds": 59.104759874,
+              "afterCpuSeconds": 87.448637541,
+              "cpuDeltaSeconds": 28.343877666999994
+            },
+            {
+              "pid": 59657,
+              "startTime": "000000001792656285930256",
+              "beforeCpuSeconds": 0.160672958,
+              "afterCpuSeconds": 0.165143375,
+              "cpuDeltaSeconds": 0.004470417000000004
+            },
+            {
+              "pid": 59688,
+              "startTime": "000000001792656288348634",
+              "beforeCpuSeconds": 8.863579374,
+              "afterCpuSeconds": 12.260247791,
+              "cpuDeltaSeconds": 3.396668416999999
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 54.627277269783825,
+      "originalWindowCpuPercent": 54.61710888592002
+    },
+    {
+      "pair": 5,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "reportSha256": "990b56a8f0f484f1a3a65280857822200dadadb6ee8fb26486e65f965b09ea7d",
+      "backendPid": 62961,
+      "mainPid": 62955,
+      "windowStartMs": 10957.654249999905,
+      "windowEndMs": 71022.3786249999,
+      "firstSampleMs": 11765.68429200002,
+      "lastSampleMs": 70711.6327500001,
+      "sampleIntervalSeconds": 58.94594845800009,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 808.0300420001149,
+      "endUnsampledMs": 310.7458749997895,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5422590819999997,
+          "meanCpuOneCorePercent": 0.9199259596041072,
+          "processes": [
+            {
+              "pid": 62961,
+              "startTime": "000000001792656481736827",
+              "beforeCpuSeconds": 3.546227875,
+              "afterCpuSeconds": 4.088486957,
+              "cpuDeltaSeconds": 0.5422590819999997
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.09067999999999998,
+          "meanCpuOneCorePercent": 0.15383584855642946,
+          "processes": [
+            {
+              "pid": 62955,
+              "startTime": "000000001792656481545698",
+              "beforeCpuSeconds": 0.765200249,
+              "afterCpuSeconds": 0.855880249,
+              "cpuDeltaSeconds": 0.09067999999999998
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.995623291999998,
+          "meanCpuOneCorePercent": 52.58312759881175,
+          "processes": [
+            {
+              "pid": 62959,
+              "startTime": "000000001792656481705192",
+              "beforeCpuSeconds": 1.810921333,
+              "afterCpuSeconds": 29.541853333,
+              "cpuDeltaSeconds": 27.730932
+            },
+            {
+              "pid": 62960,
+              "startTime": "000000001792656481706945",
+              "beforeCpuSeconds": 0.140961874,
+              "afterCpuSeconds": 0.145949166,
+              "cpuDeltaSeconds": 0.004987292000000004
+            },
+            {
+              "pid": 63000,
+              "startTime": "000000001792656484122999",
+              "beforeCpuSeconds": 1.902501291,
+              "afterCpuSeconds": 5.162205291,
+              "cpuDeltaSeconds": 3.259704
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.65688940697228,
+      "originalWindowCpuPercent": 53.65101521953002
+    },
+    {
+      "pair": 5,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "reportSha256": "990b56a8f0f484f1a3a65280857822200dadadb6ee8fb26486e65f965b09ea7d",
+      "backendPid": 62961,
+      "mainPid": 62955,
+      "windowStartMs": 71529.04470900004,
+      "windowEndMs": 131577.691292,
+      "firstSampleMs": 71722.44816699997,
+      "lastSampleMs": 130762.44937500008,
+      "sampleIntervalSeconds": 59.04000120800012,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 193.40345799992792,
+      "endUnsampledMs": 815.2419169999193,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5844367500000001,
+          "meanCpuOneCorePercent": 0.9898996240548973,
+          "processes": [
+            {
+              "pid": 62961,
+              "startTime": "000000001792656481736827",
+              "beforeCpuSeconds": 4.096315666,
+              "afterCpuSeconds": 4.680752416,
+              "cpuDeltaSeconds": 0.5844367500000001
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06381658300000004,
+          "meanCpuOneCorePercent": 0.10809041614882736,
+          "processes": [
+            {
+              "pid": 62955,
+              "startTime": "000000001792656481545698",
+              "beforeCpuSeconds": 0.863930874,
+              "afterCpuSeconds": 0.927747457,
+              "cpuDeltaSeconds": 0.06381658300000004
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.564198040999997,
+          "meanCpuOneCorePercent": 53.462393962015945,
+          "processes": [
+            {
+              "pid": 62959,
+              "startTime": "000000001792656481705192",
+              "beforeCpuSeconds": 30.023965875,
+              "afterCpuSeconds": 58.249985874,
+              "cpuDeltaSeconds": 28.226019999
+            },
+            {
+              "pid": 62960,
+              "startTime": "000000001792656481706945",
+              "beforeCpuSeconds": 0.146147791,
+              "afterCpuSeconds": 0.150542416,
+              "cpuDeltaSeconds": 0.004394625000000013
+            },
+            {
+              "pid": 63000,
+              "startTime": "000000001792656484122999",
+              "beforeCpuSeconds": 5.219448416,
+              "afterCpuSeconds": 8.553231833,
+              "cpuDeltaSeconds": 3.3337834170000002
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 54.56038400221967,
+      "originalWindowCpuPercent": 54.543158668412616
+    },
+    {
+      "pair": 5,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "reportSha256": "990b56a8f0f484f1a3a65280857822200dadadb6ee8fb26486e65f965b09ea7d",
+      "backendPid": 62961,
+      "mainPid": 62955,
+      "windowStartMs": 134339.90483399993,
+      "windowEndMs": 194434.73687499994,
+      "firstSampleMs": 134873.36783399992,
+      "lastSampleMs": 193824.22466700012,
+      "sampleIntervalSeconds": 58.9508568330002,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 533.4629999999888,
+      "endUnsampledMs": 610.5122079998255,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5597362920000002,
+          "meanCpuOneCorePercent": 0.9494964485175463,
+          "processes": [
+            {
+              "pid": 62961,
+              "startTime": "000000001792656481736827",
+              "beforeCpuSeconds": 4.716681541,
+              "afterCpuSeconds": 5.276417833,
+              "cpuDeltaSeconds": 0.5597362920000002
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.057068332999999916,
+          "meanCpuOneCorePercent": 0.09680662176237197,
+          "processes": [
+            {
+              "pid": 62955,
+              "startTime": "000000001792656481545698",
+              "beforeCpuSeconds": 0.939062833,
+              "afterCpuSeconds": 0.996131166,
+              "cpuDeltaSeconds": 0.057068332999999916
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.839834249000006,
+          "meanCpuOneCorePercent": 52.314480070009985,
+          "processes": [
+            {
+              "pid": 62959,
+              "startTime": "000000001792656481705192",
+              "beforeCpuSeconds": 60.191436833,
+              "afterCpuSeconds": 87.880122958,
+              "cpuDeltaSeconds": 27.688686125000004
+            },
+            {
+              "pid": 62960,
+              "startTime": "000000001792656481706945",
+              "beforeCpuSeconds": 0.150688333,
+              "afterCpuSeconds": 0.154654416,
+              "cpuDeltaSeconds": 0.003966082999999981
+            },
+            {
+              "pid": 63000,
+              "startTime": "000000001792656484122999",
+              "beforeCpuSeconds": 8.777068125,
+              "afterCpuSeconds": 11.924250166,
+              "cpuDeltaSeconds": 3.1471820410000007
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.360783140289904,
+      "originalWindowCpuPercent": 53.36306612042966
+    },
+    {
+      "pair": 5,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "reportSha256": "84695412e027a77ed87c29a225b6bb36bbf0cdbd1ae4efbab3dd9011ec09a643",
+      "backendPid": 66012,
+      "mainPid": 66004,
+      "windowStartMs": 10486.042333000107,
+      "windowEndMs": 70536.00445799995,
+      "firstSampleMs": 11271.287666999968,
+      "lastSampleMs": 70298.5801250001,
+      "sampleIntervalSeconds": 59.027292458000126,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 785.245333999861,
+      "endUnsampledMs": 237.42433299985714,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5210560840000005,
+          "meanCpuOneCorePercent": 0.8827375647811546,
+          "processes": [
+            {
+              "pid": 66012,
+              "startTime": "000000001792656676383271",
+              "beforeCpuSeconds": 4.113502166,
+              "afterCpuSeconds": 4.63455825,
+              "cpuDeltaSeconds": 0.5210560840000005
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.08986458400000008,
+          "meanCpuOneCorePercent": 0.15224242932020252,
+          "processes": [
+            {
+              "pid": 66004,
+              "startTime": "000000001792656675973042",
+              "beforeCpuSeconds": 0.829563957,
+              "afterCpuSeconds": 0.919428541,
+              "cpuDeltaSeconds": 0.08986458400000008
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.149443876,
+          "meanCpuOneCorePercent": 0.25317758917425237,
+          "processes": [
+            {
+              "pid": 66009,
+              "startTime": "000000001792656676335669",
+              "beforeCpuSeconds": 0.992033708,
+              "afterCpuSeconds": 1.016048958,
+              "cpuDeltaSeconds": 0.024015250000000044
+            },
+            {
+              "pid": 66010,
+              "startTime": "000000001792656676344791",
+              "beforeCpuSeconds": 0.163493124,
+              "afterCpuSeconds": 0.168534375,
+              "cpuDeltaSeconds": 0.005041250999999997
+            },
+            {
+              "pid": 66060,
+              "startTime": "000000001792656678785777",
+              "beforeCpuSeconds": 1.439861666,
+              "afterCpuSeconds": 1.560249041,
+              "cpuDeltaSeconds": 0.12038737499999996
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.2881575832756096,
+      "originalWindowCpuPercent": 1.2811421502624336
+    },
+    {
+      "pair": 5,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "reportSha256": "84695412e027a77ed87c29a225b6bb36bbf0cdbd1ae4efbab3dd9011ec09a643",
+      "backendPid": 66012,
+      "mainPid": 66004,
+      "windowStartMs": 71109.09670799994,
+      "windowEndMs": 131145.72158299992,
+      "firstSampleMs": 71315.48358300002,
+      "lastSampleMs": 130339.04200000013,
+      "sampleIntervalSeconds": 59.02355841700011,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 206.38687500008382,
+      "endUnsampledMs": 806.6795829997864,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5406438750000007,
+          "meanCpuOneCorePercent": 0.9159798045051163,
+          "processes": [
+            {
+              "pid": 66012,
+              "startTime": "000000001792656676383271",
+              "beforeCpuSeconds": 4.639920499,
+              "afterCpuSeconds": 5.180564374,
+              "cpuDeltaSeconds": 0.5406438750000007
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06341433299999999,
+          "meanCpuOneCorePercent": 0.10743902045345886,
+          "processes": [
+            {
+              "pid": 66004,
+              "startTime": "000000001792656675973042",
+              "beforeCpuSeconds": 0.926516958,
+              "afterCpuSeconds": 0.989931291,
+              "cpuDeltaSeconds": 0.06341433299999999
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.01911508400000017,
+          "meanCpuOneCorePercent": 0.03238551607639874,
+          "processes": [
+            {
+              "pid": 66009,
+              "startTime": "000000001792656676335669",
+              "beforeCpuSeconds": 1.016564666,
+              "afterCpuSeconds": 1.020576708,
+              "cpuDeltaSeconds": 0.004012042000000049
+            },
+            {
+              "pid": 66010,
+              "startTime": "000000001792656676344791",
+              "beforeCpuSeconds": 0.168548458,
+              "afterCpuSeconds": 0.173055083,
+              "cpuDeltaSeconds": 0.004506624999999986
+            },
+            {
+              "pid": 66060,
+              "startTime": "000000001792656678785777",
+              "beforeCpuSeconds": 1.561283874,
+              "afterCpuSeconds": 1.571880291,
+              "cpuDeltaSeconds": 0.010596417000000136
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0558043410349738,
+      "originalWindowCpuPercent": 1.0507334769624657
+    },
+    {
+      "pair": 5,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "reportSha256": "84695412e027a77ed87c29a225b6bb36bbf0cdbd1ae4efbab3dd9011ec09a643",
+      "backendPid": 66012,
+      "mainPid": 66004,
+      "windowStartMs": 133785.83066700003,
+      "windowEndMs": 193842.72133400012,
+      "firstSampleMs": 134387.46933300002,
+      "lastSampleMs": 193435.56850000005,
+      "sampleIntervalSeconds": 59.04809916700004,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 601.6386659999844,
+      "endUnsampledMs": 407.1528340000659,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5406425820000003,
+          "meanCpuOneCorePercent": 0.9155969279738422,
+          "processes": [
+            {
+              "pid": 66012,
+              "startTime": "000000001792656676383271",
+              "beforeCpuSeconds": 5.209302125,
+              "afterCpuSeconds": 5.749944707,
+              "cpuDeltaSeconds": 0.5406425820000003
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.052047292000000134,
+          "meanCpuOneCorePercent": 0.08814389071661698,
+          "processes": [
+            {
+              "pid": 66004,
+              "startTime": "000000001792656675973042",
+              "beforeCpuSeconds": 1.003248749,
+              "afterCpuSeconds": 1.055296041,
+              "cpuDeltaSeconds": 0.052047292000000134
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.01270495799999985,
+          "meanCpuOneCorePercent": 0.021516286178946496,
+          "processes": [
+            {
+              "pid": 66009,
+              "startTime": "000000001792656676335669",
+              "beforeCpuSeconds": 1.035931833,
+              "afterCpuSeconds": 1.038115916,
+              "cpuDeltaSeconds": 0.002184082999999948
+            },
+            {
+              "pid": 66010,
+              "startTime": "000000001792656676344791",
+              "beforeCpuSeconds": 0.173158791,
+              "afterCpuSeconds": 0.177049124,
+              "cpuDeltaSeconds": 0.003890332999999996
+            },
+            {
+              "pid": 66060,
+              "startTime": "000000001792656678785777",
+              "beforeCpuSeconds": 1.573416208,
+              "afterCpuSeconds": 1.58004675,
+              "cpuDeltaSeconds": 0.006630541999999906
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0252571048694057,
+      "originalWindowCpuPercent": 1.0274205443323894
+    },
+    {
+      "pair": 6,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "reportSha256": "7e38199442ca0dec7e28aa2d7f891dbd910d5fc8c1134a2146f93912de60f290",
+      "backendPid": 68960,
+      "mainPid": 68954,
+      "windowStartMs": 9265.23962499993,
+      "windowEndMs": 69314.98291699984,
+      "firstSampleMs": 10126.76795800007,
+      "lastSampleMs": 69152.28216599999,
+      "sampleIntervalSeconds": 59.02551420799992,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 861.5283330001403,
+      "endUnsampledMs": 162.70075099985115,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5004985830000002,
+          "meanCpuOneCorePercent": 0.8479359980436493,
+          "processes": [
+            {
+              "pid": 68960,
+              "startTime": "000000001792656870693554",
+              "beforeCpuSeconds": 3.805586833,
+              "afterCpuSeconds": 4.306085416,
+              "cpuDeltaSeconds": 0.5004985830000002
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.08602858400000002,
+          "meanCpuOneCorePercent": 0.14574813138746073,
+          "processes": [
+            {
+              "pid": 68954,
+              "startTime": "000000001792656870497233",
+              "beforeCpuSeconds": 0.701624499,
+              "afterCpuSeconds": 0.787653083,
+              "cpuDeltaSeconds": 0.08602858400000002
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.13185049899999998,
+          "meanCpuOneCorePercent": 0.22337882315666444,
+          "processes": [
+            {
+              "pid": 68958,
+              "startTime": "000000001792656870650687",
+              "beforeCpuSeconds": 0.813554,
+              "afterCpuSeconds": 0.833288958,
+              "cpuDeltaSeconds": 0.019734958000000025
+            },
+            {
+              "pid": 68959,
+              "startTime": "000000001792656870652748",
+              "beforeCpuSeconds": 0.147820416,
+              "afterCpuSeconds": 0.153282999,
+              "cpuDeltaSeconds": 0.005462582999999993
+            },
+            {
+              "pid": 68986,
+              "startTime": "000000001792656872806165",
+              "beforeCpuSeconds": 1.227711291,
+              "afterCpuSeconds": 1.334364249,
+              "cpuDeltaSeconds": 0.10665295799999996
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.2170629525877745,
+      "originalWindowCpuPercent": 1.2104312793903915
+    },
+    {
+      "pair": 6,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "reportSha256": "7e38199442ca0dec7e28aa2d7f891dbd910d5fc8c1134a2146f93912de60f290",
+      "backendPid": 68960,
+      "mainPid": 68954,
+      "windowStartMs": 69893.5820830001,
+      "windowEndMs": 129968.89866700023,
+      "firstSampleMs": 70193.64045800013,
+      "lastSampleMs": 129258.97916599992,
+      "sampleIntervalSeconds": 59.06533870799979,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 300.05837500002235,
+      "endUnsampledMs": 709.9195010003168,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5189607079999998,
+          "meanCpuOneCorePercent": 0.8786214036045339,
+          "processes": [
+            {
+              "pid": 68960,
+              "startTime": "000000001792656870693554",
+              "beforeCpuSeconds": 4.316120458,
+              "afterCpuSeconds": 4.835081166,
+              "cpuDeltaSeconds": 0.5189607079999998
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05831445800000001,
+          "meanCpuOneCorePercent": 0.09872872868517374,
+          "processes": [
+            {
+              "pid": 68954,
+              "startTime": "000000001792656870497233",
+              "beforeCpuSeconds": 0.795380458,
+              "afterCpuSeconds": 0.853694916,
+              "cpuDeltaSeconds": 0.05831445800000001
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.01843954100000006,
+          "meanCpuOneCorePercent": 0.031218886411807898,
+          "processes": [
+            {
+              "pid": 68958,
+              "startTime": "000000001792656870650687",
+              "beforeCpuSeconds": 0.834340708,
+              "afterCpuSeconds": 0.838083249,
+              "cpuDeltaSeconds": 0.0037425409999999326
+            },
+            {
+              "pid": 68959,
+              "startTime": "000000001792656870652748",
+              "beforeCpuSeconds": 0.153471208,
+              "afterCpuSeconds": 0.157616208,
+              "cpuDeltaSeconds": 0.00414500000000001
+            },
+            {
+              "pid": 68986,
+              "startTime": "000000001792656872806165",
+              "beforeCpuSeconds": 1.335258041,
+              "afterCpuSeconds": 1.345810041,
+              "cpuDeltaSeconds": 0.010552000000000117
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0085690187015155,
+      "originalWindowCpuPercent": 1.0068167200655074
+    },
+    {
+      "pair": 6,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "reportSha256": "7e38199442ca0dec7e28aa2d7f891dbd910d5fc8c1134a2146f93912de60f290",
+      "backendPid": 68960,
+      "mainPid": 68954,
+      "windowStartMs": 132593.08170800004,
+      "windowEndMs": 192629.6673330001,
+      "firstSampleMs": 133303.36387500004,
+      "lastSampleMs": 192390.2832500001,
+      "sampleIntervalSeconds": 59.08691937500006,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 710.2821669999976,
+      "endUnsampledMs": 239.38408300001174,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5334384999999999,
+          "meanCpuOneCorePercent": 0.9028030326212948,
+          "processes": [
+            {
+              "pid": 68960,
+              "startTime": "000000001792656870693554",
+              "beforeCpuSeconds": 4.873977791,
+              "afterCpuSeconds": 5.407416291,
+              "cpuDeltaSeconds": 0.5334384999999999
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05417979099999992,
+          "meanCpuOneCorePercent": 0.09169506816922264,
+          "processes": [
+            {
+              "pid": 68954,
+              "startTime": "000000001792656870497233",
+              "beforeCpuSeconds": 0.867274458,
+              "afterCpuSeconds": 0.921454249,
+              "cpuDeltaSeconds": 0.05417979099999992
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.013372332000000098,
+          "meanCpuOneCorePercent": 0.022631628356068925,
+          "processes": [
+            {
+              "pid": 68958,
+              "startTime": "000000001792656870650687",
+              "beforeCpuSeconds": 0.856154875,
+              "afterCpuSeconds": 0.858321332,
+              "cpuDeltaSeconds": 0.002166457000000066
+            },
+            {
+              "pid": 68959,
+              "startTime": "000000001792656870652748",
+              "beforeCpuSeconds": 0.157651332,
+              "afterCpuSeconds": 0.161906874,
+              "cpuDeltaSeconds": 0.004255542000000001
+            },
+            {
+              "pid": 68986,
+              "startTime": "000000001792656872806165",
+              "beforeCpuSeconds": 1.347335875,
+              "afterCpuSeconds": 1.354286208,
+              "cpuDeltaSeconds": 0.006950333000000031
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0171297291465864,
+      "originalWindowCpuPercent": 1.0273673687118492
+    },
+    {
+      "pair": 6,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "reportSha256": "54276333dadccc62d825a964a841c1da4d3cb60bd2fac564c43b89b30ace47c0",
+      "backendPid": 71913,
+      "mainPid": 71903,
+      "windowStartMs": 10299.99295799993,
+      "windowEndMs": 70351.28933299985,
+      "firstSampleMs": 10603.746458000038,
+      "lastSampleMs": 69592.09649999999,
+      "sampleIntervalSeconds": 58.98835004199995,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 303.75350000010803,
+      "endUnsampledMs": 759.1928329998627,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5288082080000001,
+          "meanCpuOneCorePercent": 0.8964621109481556,
+          "processes": [
+            {
+              "pid": 71913,
+              "startTime": "000000001792657067117993",
+              "beforeCpuSeconds": 3.631734,
+              "afterCpuSeconds": 4.160542208,
+              "cpuDeltaSeconds": 0.5288082080000001
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.09454766600000009,
+          "meanCpuOneCorePercent": 0.16028193013142722,
+          "processes": [
+            {
+              "pid": 71903,
+              "startTime": "000000001792657066892852",
+              "beforeCpuSeconds": 0.811111666,
+              "afterCpuSeconds": 0.905659332,
+              "cpuDeltaSeconds": 0.09454766600000009
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.0106505,
+          "meanCpuOneCorePercent": 52.570805045267896,
+          "processes": [
+            {
+              "pid": 71910,
+              "startTime": "000000001792657067072033",
+              "beforeCpuSeconds": 1.563233374,
+              "afterCpuSeconds": 29.189981541,
+              "cpuDeltaSeconds": 27.626748167000002
+            },
+            {
+              "pid": 71911,
+              "startTime": "000000001792657067075003",
+              "beforeCpuSeconds": 0.144205166,
+              "afterCpuSeconds": 0.149306207,
+              "cpuDeltaSeconds": 0.005101041000000001
+            },
+            {
+              "pid": 71950,
+              "startTime": "000000001792657069246298",
+              "beforeCpuSeconds": 1.910120624,
+              "afterCpuSeconds": 5.288921916,
+              "cpuDeltaSeconds": 3.3788012919999995
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.62754908634748,
+      "originalWindowCpuPercent": 53.67994876530264
+    },
+    {
+      "pair": 6,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "reportSha256": "54276333dadccc62d825a964a841c1da4d3cb60bd2fac564c43b89b30ace47c0",
+      "backendPid": 71913,
+      "mainPid": 71903,
+      "windowStartMs": 70992.42041700007,
+      "windowEndMs": 131088.28408400016,
+      "firstSampleMs": 71639.23083300004,
+      "lastSampleMs": 130578.58279199991,
+      "sampleIntervalSeconds": 58.93935195899988,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 646.8104159999639,
+      "endUnsampledMs": 509.7012920002453,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5584131660000002,
+          "meanCpuOneCorePercent": 0.947436894773547,
+          "processes": [
+            {
+              "pid": 71913,
+              "startTime": "000000001792657067117993",
+              "beforeCpuSeconds": 4.177770708,
+              "afterCpuSeconds": 4.736183874,
+              "cpuDeltaSeconds": 0.5584131660000002
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.062006292000000074,
+          "meanCpuOneCorePercent": 0.10520355236198331,
+          "processes": [
+            {
+              "pid": 71903,
+              "startTime": "000000001792657066892852",
+              "beforeCpuSeconds": 0.919088124,
+              "afterCpuSeconds": 0.981094416,
+              "cpuDeltaSeconds": 0.062006292000000074
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.038018790999995,
+          "meanCpuOneCorePercent": 52.66094342637334,
+          "processes": [
+            {
+              "pid": 71910,
+              "startTime": "000000001792657067072033",
+              "beforeCpuSeconds": 30.166582333,
+              "afterCpuSeconds": 58.064534583,
+              "cpuDeltaSeconds": 27.897952249999996
+            },
+            {
+              "pid": 71911,
+              "startTime": "000000001792657067075003",
+              "beforeCpuSeconds": 0.149547916,
+              "afterCpuSeconds": 0.155046207,
+              "cpuDeltaSeconds": 0.0054982909999999885
+            },
+            {
+              "pid": 71950,
+              "startTime": "000000001792657069246298",
+              "beforeCpuSeconds": 5.399737291,
+              "afterCpuSeconds": 8.534305541,
+              "cpuDeltaSeconds": 3.13456825
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.713583873508874,
+      "originalWindowCpuPercent": 53.70852651997705
+    },
+    {
+      "pair": 6,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "reportSha256": "54276333dadccc62d825a964a841c1da4d3cb60bd2fac564c43b89b30ace47c0",
+      "backendPid": 71913,
+      "mainPid": 71903,
+      "windowStartMs": 133843.205542,
+      "windowEndMs": 193879.12445899984,
+      "firstSampleMs": 134641.92775000026,
+      "lastSampleMs": 193616.18041699985,
+      "sampleIntervalSeconds": 58.97425266699958,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 798.7222080002539,
+      "endUnsampledMs": 262.94404199998826,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5488222080000007,
+          "meanCpuOneCorePercent": 0.9306132476132368,
+          "processes": [
+            {
+              "pid": 71913,
+              "startTime": "000000001792657067117993",
+              "beforeCpuSeconds": 4.763288583,
+              "afterCpuSeconds": 5.312110791,
+              "cpuDeltaSeconds": 0.5488222080000007
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.0566669580000001,
+          "meanCpuOneCorePercent": 0.09608762372958295,
+          "processes": [
+            {
+              "pid": 71903,
+              "startTime": "000000001792657066892852",
+              "beforeCpuSeconds": 0.992841208,
+              "afterCpuSeconds": 1.049508166,
+              "cpuDeltaSeconds": 0.0566669580000001
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.143778251999997,
+          "meanCpuOneCorePercent": 52.809110490733225,
+          "processes": [
+            {
+              "pid": 71910,
+              "startTime": "000000001792657067072033",
+              "beforeCpuSeconds": 60.007609374,
+              "afterCpuSeconds": 88.001888583,
+              "cpuDeltaSeconds": 27.994279209
+            },
+            {
+              "pid": 71911,
+              "startTime": "000000001792657067075003",
+              "beforeCpuSeconds": 0.155175708,
+              "afterCpuSeconds": 0.159377583,
+              "cpuDeltaSeconds": 0.004201874999999994
+            },
+            {
+              "pid": 71950,
+              "startTime": "000000001792657069246298",
+              "beforeCpuSeconds": 8.753734207,
+              "afterCpuSeconds": 11.899031375,
+              "cpuDeltaSeconds": 3.145297167999999
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.83581136207604,
+      "originalWindowCpuPercent": 53.83570702179764
+    },
+    {
+      "pair": 7,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "reportSha256": "795473fa80b21a2b330fde9d7e7bb20c5c70ddf315d6d665c1952721729a0334",
+      "backendPid": 74842,
+      "mainPid": 74836,
+      "windowStartMs": 9947.097208000254,
+      "windowEndMs": 70034.68179200031,
+      "firstSampleMs": 10393.012374999933,
+      "lastSampleMs": 69321.7095420002,
+      "sampleIntervalSeconds": 58.928697167000266,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 445.91516699967906,
+      "endUnsampledMs": 712.972250000108,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.54445875,
+          "meanCpuOneCorePercent": 0.9239280285750044,
+          "processes": [
+            {
+              "pid": 74842,
+              "startTime": "000000001792657261828921",
+              "beforeCpuSeconds": 3.557554458,
+              "afterCpuSeconds": 4.102013208,
+              "cpuDeltaSeconds": 0.54445875
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.087666625,
+          "meanCpuOneCorePercent": 0.14876728862944014,
+          "processes": [
+            {
+              "pid": 74836,
+              "startTime": "000000001792657261642288",
+              "beforeCpuSeconds": 0.751876249,
+              "afterCpuSeconds": 0.839542874,
+              "cpuDeltaSeconds": 0.087666625
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.735832791,
+          "meanCpuOneCorePercent": 52.15766556639893,
+          "processes": [
+            {
+              "pid": 74840,
+              "startTime": "000000001792657261796214",
+              "beforeCpuSeconds": 1.672416916,
+              "afterCpuSeconds": 29.145453499,
+              "cpuDeltaSeconds": 27.473036583
+            },
+            {
+              "pid": 74841,
+              "startTime": "000000001792657261797827",
+              "beforeCpuSeconds": 0.133443041,
+              "afterCpuSeconds": 0.138792666,
+              "cpuDeltaSeconds": 0.005349624999999997
+            },
+            {
+              "pid": 74865,
+              "startTime": "000000001792657263704857",
+              "beforeCpuSeconds": 1.910016416,
+              "afterCpuSeconds": 5.167462999,
+              "cpuDeltaSeconds": 3.2574465829999997
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.230360883603375,
+      "originalWindowCpuPercent": 53.2295846661753
+    },
+    {
+      "pair": 7,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "reportSha256": "795473fa80b21a2b330fde9d7e7bb20c5c70ddf315d6d665c1952721729a0334",
+      "backendPid": 74842,
+      "mainPid": 74836,
+      "windowStartMs": 70678.01987500023,
+      "windowEndMs": 130762.26383300032,
+      "firstSampleMs": 71382.98708300013,
+      "lastSampleMs": 130354.66429200023,
+      "sampleIntervalSeconds": 58.971677209000106,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 704.9672079999,
+      "endUnsampledMs": 407.59954100009054,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.568137084,
+          "meanCpuOneCorePercent": 0.9634066909551833,
+          "processes": [
+            {
+              "pid": 74842,
+              "startTime": "000000001792657261828921",
+              "beforeCpuSeconds": 4.114743416,
+              "afterCpuSeconds": 4.6828805,
+              "cpuDeltaSeconds": 0.568137084
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06472966700000005,
+          "meanCpuOneCorePercent": 0.10976399190851091,
+          "processes": [
+            {
+              "pid": 74836,
+              "startTime": "000000001792657261642288",
+              "beforeCpuSeconds": 0.849447791,
+              "afterCpuSeconds": 0.914177458,
+              "cpuDeltaSeconds": 0.06472966700000005
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.475951917,
+          "meanCpuOneCorePercent": 51.678964138989826,
+          "processes": [
+            {
+              "pid": 74840,
+              "startTime": "000000001792657261796214",
+              "beforeCpuSeconds": 30.126273333,
+              "afterCpuSeconds": 57.504713208,
+              "cpuDeltaSeconds": 27.378439874999998
+            },
+            {
+              "pid": 74841,
+              "startTime": "000000001792657261797827",
+              "beforeCpuSeconds": 0.138989999,
+              "afterCpuSeconds": 0.143489666,
+              "cpuDeltaSeconds": 0.004499666999999985
+            },
+            {
+              "pid": 74865,
+              "startTime": "000000001792657263704857",
+              "beforeCpuSeconds": 5.280295249,
+              "afterCpuSeconds": 8.373307624,
+              "cpuDeltaSeconds": 3.0930123750000007
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 52.752134821853524,
+      "originalWindowCpuPercent": 52.75814478111496
+    },
+    {
+      "pair": 7,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "reportSha256": "795473fa80b21a2b330fde9d7e7bb20c5c70ddf315d6d665c1952721729a0334",
+      "backendPid": 74842,
+      "mainPid": 74836,
+      "windowStartMs": 133478.41608300013,
+      "windowEndMs": 193517.412333,
+      "firstSampleMs": 134414.3109170003,
+      "lastSampleMs": 193351.36145800026,
+      "sampleIntervalSeconds": 58.93705054099998,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 935.8948340001516,
+      "endUnsampledMs": 166.05087499972433,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5455825830000007,
+          "meanCpuOneCorePercent": 0.925703912890012,
+          "processes": [
+            {
+              "pid": 74842,
+              "startTime": "000000001792657261828921",
+              "beforeCpuSeconds": 4.713663625,
+              "afterCpuSeconds": 5.259246208,
+              "cpuDeltaSeconds": 0.5455825830000007
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06039179100000003,
+          "meanCpuOneCorePercent": 0.10246829531787996,
+          "processes": [
+            {
+              "pid": 74836,
+              "startTime": "000000001792657261642288",
+              "beforeCpuSeconds": 0.927104791,
+              "afterCpuSeconds": 0.987496582,
+              "cpuDeltaSeconds": 0.06039179100000003
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.85273800000001,
+          "meanCpuOneCorePercent": 52.34862911664892,
+          "processes": [
+            {
+              "pid": 74840,
+              "startTime": "000000001792657261796214",
+              "beforeCpuSeconds": 59.449754666,
+              "afterCpuSeconds": 87.108108208,
+              "cpuDeltaSeconds": 27.658353542000008
+            },
+            {
+              "pid": 74841,
+              "startTime": "000000001792657261797827",
+              "beforeCpuSeconds": 0.143645291,
+              "afterCpuSeconds": 0.147761541,
+              "cpuDeltaSeconds": 0.004116249999999988
+            },
+            {
+              "pid": 74865,
+              "startTime": "000000001792657263704857",
+              "beforeCpuSeconds": 8.5857555,
+              "afterCpuSeconds": 11.776023708,
+              "cpuDeltaSeconds": 3.190268208000001
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.376801324856814,
+      "originalWindowCpuPercent": 53.40418013234206
+    },
+    {
+      "pair": 7,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "reportSha256": "3f2e772f5b0e0dcbadeeb895c21d6f767a94cd92eb13c6cc2e515a5c92ed1abe",
+      "backendPid": 77781,
+      "mainPid": 77772,
+      "windowStartMs": 9624.729374999646,
+      "windowEndMs": 69659.2585,
+      "firstSampleMs": 10435.171249999665,
+      "lastSampleMs": 69526.06629099976,
+      "sampleIntervalSeconds": 59.090895041000095,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 810.4418750000186,
+      "endUnsampledMs": 133.19220900023356,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5169117919999997,
+          "meanCpuOneCorePercent": 0.8747740098391495,
+          "processes": [
+            {
+              "pid": 77781,
+              "startTime": "000000001792657455519716",
+              "beforeCpuSeconds": 3.970683499,
+              "afterCpuSeconds": 4.487595291,
+              "cpuDeltaSeconds": 0.5169117919999997
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.088258167,
+          "meanCpuOneCorePercent": 0.14936001043606167,
+          "processes": [
+            {
+              "pid": 77772,
+              "startTime": "000000001792657455100011",
+              "beforeCpuSeconds": 0.788595957,
+              "afterCpuSeconds": 0.876854124,
+              "cpuDeltaSeconds": 0.088258167
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.12846175000000015,
+          "meanCpuOneCorePercent": 0.21739685938225714,
+          "processes": [
+            {
+              "pid": 77778,
+              "startTime": "000000001792657455472107",
+              "beforeCpuSeconds": 0.804600166,
+              "afterCpuSeconds": 0.824729166,
+              "cpuDeltaSeconds": 0.020129000000000064
+            },
+            {
+              "pid": 77779,
+              "startTime": "000000001792657455482113",
+              "beforeCpuSeconds": 0.149217249,
+              "afterCpuSeconds": 0.154112166,
+              "cpuDeltaSeconds": 0.004894916999999999
+            },
+            {
+              "pid": 77822,
+              "startTime": "000000001792657457683102",
+              "beforeCpuSeconds": 1.231343041,
+              "afterCpuSeconds": 1.334780874,
+              "cpuDeltaSeconds": 0.10343783300000009
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.2415308796574684,
+      "originalWindowCpuPercent": 1.2382538612940202
+    },
+    {
+      "pair": 7,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "reportSha256": "3f2e772f5b0e0dcbadeeb895c21d6f767a94cd92eb13c6cc2e515a5c92ed1abe",
+      "backendPid": 77781,
+      "mainPid": 77772,
+      "windowStartMs": 70118.50124999974,
+      "windowEndMs": 130180.85841699969,
+      "firstSampleMs": 70526.53262499999,
+      "lastSampleMs": 129565.72441599984,
+      "sampleIntervalSeconds": 59.039191790999844,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 408.0313750002533,
+      "endUnsampledMs": 615.134000999853,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5485705409999992,
+          "meanCpuOneCorePercent": 0.9291633648068086,
+          "processes": [
+            {
+              "pid": 77781,
+              "startTime": "000000001792657455519716",
+              "beforeCpuSeconds": 4.493504416,
+              "afterCpuSeconds": 5.042074957,
+              "cpuDeltaSeconds": 0.5485705409999992
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05605187499999997,
+          "meanCpuOneCorePercent": 0.09494011232136265,
+          "processes": [
+            {
+              "pid": 77772,
+              "startTime": "000000001792657455100011",
+              "beforeCpuSeconds": 0.884654041,
+              "afterCpuSeconds": 0.940705916,
+              "cpuDeltaSeconds": 0.05605187499999997
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.018179833000000062,
+          "meanCpuOneCorePercent": 0.030792821596130764,
+          "processes": [
+            {
+              "pid": 77778,
+              "startTime": "000000001792657455472107",
+              "beforeCpuSeconds": 0.825777833,
+              "afterCpuSeconds": 0.829426249,
+              "cpuDeltaSeconds": 0.0036484159999999877
+            },
+            {
+              "pid": 77779,
+              "startTime": "000000001792657455482113",
+              "beforeCpuSeconds": 0.154328041,
+              "afterCpuSeconds": 0.158545958,
+              "cpuDeltaSeconds": 0.004217916999999988
+            },
+            {
+              "pid": 77822,
+              "startTime": "000000001792657457683102",
+              "beforeCpuSeconds": 1.335805083,
+              "afterCpuSeconds": 1.346118583,
+              "cpuDeltaSeconds": 0.010313500000000086
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.054896298724302,
+      "originalWindowCpuPercent": 1.0503333314840506
+    },
+    {
+      "pair": 7,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "reportSha256": "3f2e772f5b0e0dcbadeeb895c21d6f767a94cd92eb13c6cc2e515a5c92ed1abe",
+      "backendPid": 77781,
+      "mainPid": 77772,
+      "windowStartMs": 132773.3170409999,
+      "windowEndMs": 192819.50962499995,
+      "firstSampleMs": 133587.20824999968,
+      "lastSampleMs": 192646.12404099992,
+      "sampleIntervalSeconds": 59.05891579100024,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 813.8912089997903,
+      "endUnsampledMs": 173.3855840000324,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5499501260000006,
+          "meanCpuOneCorePercent": 0.9311889976886527,
+          "processes": [
+            {
+              "pid": 77781,
+              "startTime": "000000001792657455519716",
+              "beforeCpuSeconds": 5.065627124,
+              "afterCpuSeconds": 5.61557725,
+              "cpuDeltaSeconds": 0.5499501260000006
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.056247125000000064,
+          "meanCpuOneCorePercent": 0.09523900709428762,
+          "processes": [
+            {
+              "pid": 77772,
+              "startTime": "000000001792657455100011",
+              "beforeCpuSeconds": 0.951768833,
+              "afterCpuSeconds": 1.008015958,
+              "cpuDeltaSeconds": 0.056247125000000064
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.014094876000000006,
+          "meanCpuOneCorePercent": 0.023865788613322073,
+          "processes": [
+            {
+              "pid": 77778,
+              "startTime": "000000001792657455472107",
+              "beforeCpuSeconds": 0.845701624,
+              "afterCpuSeconds": 0.84835225,
+              "cpuDeltaSeconds": 0.0026506259999999893
+            },
+            {
+              "pid": 77779,
+              "startTime": "000000001792657455482113",
+              "beforeCpuSeconds": 0.158690416,
+              "afterCpuSeconds": 0.163397,
+              "cpuDeltaSeconds": 0.004706583999999986
+            },
+            {
+              "pid": 77822,
+              "startTime": "000000001792657457683102",
+              "beforeCpuSeconds": 1.347524583,
+              "afterCpuSeconds": 1.354262249,
+              "cpuDeltaSeconds": 0.006737666000000031
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0502937933962624,
+      "originalWindowCpuPercent": 1.0465721887709687
+    },
+    {
+      "pair": 8,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "reportSha256": "2e51d1a45092b3b0f811d8aebbfb2ae8a38fc826e3b5f2652359bb306cc8d5d4",
+      "backendPid": 80672,
+      "mainPid": 80666,
+      "windowStartMs": 9347.810667000245,
+      "windowEndMs": 69387.29333399981,
+      "firstSampleMs": 10324.370041999966,
+      "lastSampleMs": 69350.34425000008,
+      "sampleIntervalSeconds": 59.025974208000115,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 976.5593749997206,
+      "endUnsampledMs": 36.94908399973065,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.48936437399999955,
+          "meanCpuOneCorePercent": 0.829066153614917,
+          "processes": [
+            {
+              "pid": 80672,
+              "startTime": "000000001792657649435699",
+              "beforeCpuSeconds": 3.813858333,
+              "afterCpuSeconds": 4.303222707,
+              "cpuDeltaSeconds": 0.48936437399999955
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.08780525099999992,
+          "meanCpuOneCorePercent": 0.1487569704323477,
+          "processes": [
+            {
+              "pid": 80666,
+              "startTime": "000000001792657649242037",
+              "beforeCpuSeconds": 0.711012457,
+              "afterCpuSeconds": 0.798817708,
+              "cpuDeltaSeconds": 0.08780525099999992
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.13927141699999993,
+          "meanCpuOneCorePercent": 0.2359493746079056,
+          "processes": [
+            {
+              "pid": 80670,
+              "startTime": "000000001792657649402058",
+              "beforeCpuSeconds": 0.784098249,
+              "afterCpuSeconds": 0.803196082,
+              "cpuDeltaSeconds": 0.01909783300000001
+            },
+            {
+              "pid": 80671,
+              "startTime": "000000001792657649404452",
+              "beforeCpuSeconds": 0.147704666,
+              "afterCpuSeconds": 0.152392916,
+              "cpuDeltaSeconds": 0.004688249999999977
+            },
+            {
+              "pid": 80697,
+              "startTime": "000000001792657651563463",
+              "beforeCpuSeconds": 1.174105041,
+              "afterCpuSeconds": 1.289590375,
+              "cpuDeltaSeconds": 0.11548533399999994
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.2137724986551703,
+      "originalWindowCpuPercent": 1.2085979504930717
+    },
+    {
+      "pair": 8,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "reportSha256": "2e51d1a45092b3b0f811d8aebbfb2ae8a38fc826e3b5f2652359bb306cc8d5d4",
+      "backendPid": 80672,
+      "mainPid": 80666,
+      "windowStartMs": 69887.14587499993,
+      "windowEndMs": 129942.92320800014,
+      "firstSampleMs": 70394.84391700011,
+      "lastSampleMs": 129433.354208,
+      "sampleIntervalSeconds": 59.038510290999895,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 507.69804200017825,
+      "endUnsampledMs": 509.5690000001341,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5091607490000003,
+          "meanCpuOneCorePercent": 0.8624214034032277,
+          "processes": [
+            {
+              "pid": 80672,
+              "startTime": "000000001792657649435699",
+              "beforeCpuSeconds": 4.312070958,
+              "afterCpuSeconds": 4.821231707,
+              "cpuDeltaSeconds": 0.5091607490000003
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06116474999999999,
+          "meanCpuOneCorePercent": 0.10360144539304919,
+          "processes": [
+            {
+              "pid": 80666,
+              "startTime": "000000001792657649242037",
+              "beforeCpuSeconds": 0.806951208,
+              "afterCpuSeconds": 0.868115958,
+              "cpuDeltaSeconds": 0.06116474999999999
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.01819637499999993,
+          "meanCpuOneCorePercent": 0.0308211960469705,
+          "processes": [
+            {
+              "pid": 80670,
+              "startTime": "000000001792657649402058",
+              "beforeCpuSeconds": 0.804288666,
+              "afterCpuSeconds": 0.807961833,
+              "cpuDeltaSeconds": 0.003673166999999977
+            },
+            {
+              "pid": 80671,
+              "startTime": "000000001792657649404452",
+              "beforeCpuSeconds": 0.152581082,
+              "afterCpuSeconds": 0.156817499,
+              "cpuDeltaSeconds": 0.004236416999999992
+            },
+            {
+              "pid": 80697,
+              "startTime": "000000001792657651563463",
+              "beforeCpuSeconds": 1.290594583,
+              "afterCpuSeconds": 1.300881374,
+              "cpuDeltaSeconds": 0.010286790999999962
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 0.9968440448432474,
+      "originalWindowCpuPercent": 0.9957280973722547
+    },
+    {
+      "pair": 8,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "reportSha256": "2e51d1a45092b3b0f811d8aebbfb2ae8a38fc826e3b5f2652359bb306cc8d5d4",
+      "backendPid": 80672,
+      "mainPid": 80666,
+      "windowStartMs": 132541.18254199997,
+      "windowEndMs": 192597.79858299997,
+      "firstSampleMs": 133476.10662500001,
+      "lastSampleMs": 192516.70850000018,
+      "sampleIntervalSeconds": 59.04060187500017,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 934.924083000049,
+      "endUnsampledMs": 81.0900829997845,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5208705,
+          "meanCpuOneCorePercent": 0.8822242379960469,
+          "processes": [
+            {
+              "pid": 80672,
+              "startTime": "000000001792657649435699",
+              "beforeCpuSeconds": 4.853034624,
+              "afterCpuSeconds": 5.373905124,
+              "cpuDeltaSeconds": 0.5208705
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05746929099999998,
+          "meanCpuOneCorePercent": 0.09733859272246759,
+          "processes": [
+            {
+              "pid": 80666,
+              "startTime": "000000001792657649242037",
+              "beforeCpuSeconds": 0.880120833,
+              "afterCpuSeconds": 0.937590124,
+              "cpuDeltaSeconds": 0.05746929099999998
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.013757249999999804,
+          "meanCpuOneCorePercent": 0.02330133766103272,
+          "processes": [
+            {
+              "pid": 80670,
+              "startTime": "000000001792657649402058",
+              "beforeCpuSeconds": 0.824592207,
+              "afterCpuSeconds": 0.827564541,
+              "cpuDeltaSeconds": 0.0029723339999999654
+            },
+            {
+              "pid": 80671,
+              "startTime": "000000001792657649404452",
+              "beforeCpuSeconds": 0.156982083,
+              "afterCpuSeconds": 0.161153166,
+              "cpuDeltaSeconds": 0.004171082999999992
+            },
+            {
+              "pid": 80697,
+              "startTime": "000000001792657651563463",
+              "beforeCpuSeconds": 1.302266791,
+              "afterCpuSeconds": 1.308880624,
+              "cpuDeltaSeconds": 0.006613832999999847
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0028641683795472,
+      "originalWindowCpuPercent": 0.9996587330031053
+    },
+    {
+      "pair": 8,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "reportSha256": "0ecd0350aa756b797481c9bf11cf95a0f68f6b0d21ead93619a52c018e83e818",
+      "backendPid": 83604,
+      "mainPid": 83597,
+      "windowStartMs": 9625.837833000347,
+      "windowEndMs": 69684.24345800048,
+      "firstSampleMs": 10579.326708000153,
+      "lastSampleMs": 69594.35041700024,
+      "sampleIntervalSeconds": 59.01502370900009,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 953.4888749998063,
+      "endUnsampledMs": 89.89304100023583,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.523538667,
+          "meanCpuOneCorePercent": 0.8871277754314579,
+          "processes": [
+            {
+              "pid": 83604,
+              "startTime": "000000001792657844114143",
+              "beforeCpuSeconds": 3.515332749,
+              "afterCpuSeconds": 4.038871416,
+              "cpuDeltaSeconds": 0.523538667
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.08831824999999993,
+          "meanCpuOneCorePercent": 0.14965384142772267,
+          "processes": [
+            {
+              "pid": 83597,
+              "startTime": "000000001792657843905777",
+              "beforeCpuSeconds": 0.788731708,
+              "afterCpuSeconds": 0.877049958,
+              "cpuDeltaSeconds": 0.08831824999999993
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.643201708,
+          "meanCpuOneCorePercent": 51.92440802718301,
+          "processes": [
+            {
+              "pid": 83602,
+              "startTime": "000000001792657844081173",
+              "beforeCpuSeconds": 1.857842499,
+              "afterCpuSeconds": 29.235946957,
+              "cpuDeltaSeconds": 27.378104458
+            },
+            {
+              "pid": 83603,
+              "startTime": "000000001792657844083901",
+              "beforeCpuSeconds": 0.137565833,
+              "afterCpuSeconds": 0.142319041,
+              "cpuDeltaSeconds": 0.004753208000000009
+            },
+            {
+              "pid": 83631,
+              "startTime": "000000001792657845996697",
+              "beforeCpuSeconds": 1.943204582,
+              "afterCpuSeconds": 5.203548624,
+              "cpuDeltaSeconds": 3.260344042
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 52.96118964404219,
+      "originalWindowCpuPercent": 52.98259898320424
+    },
+    {
+      "pair": 8,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "reportSha256": "0ecd0350aa756b797481c9bf11cf95a0f68f6b0d21ead93619a52c018e83e818",
+      "backendPid": 83604,
+      "mainPid": 83597,
+      "windowStartMs": 70167.75766699994,
+      "windowEndMs": 130223.28525099996,
+      "firstSampleMs": 70598.46737500001,
+      "lastSampleMs": 129512.68070799997,
+      "sampleIntervalSeconds": 58.914213332999964,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 430.7097080000676,
+      "endUnsampledMs": 710.604542999994,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5433448749999998,
+          "meanCpuOneCorePercent": 0.9222644999583706,
+          "processes": [
+            {
+              "pid": 83604,
+              "startTime": "000000001792657844114143",
+              "beforeCpuSeconds": 4.046710791,
+              "afterCpuSeconds": 4.590055666,
+              "cpuDeltaSeconds": 0.5433448749999998
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06434283299999999,
+          "meanCpuOneCorePercent": 0.1092144481948964,
+          "processes": [
+            {
+              "pid": 83597,
+              "startTime": "000000001792657843905777",
+              "beforeCpuSeconds": 0.885806666,
+              "afterCpuSeconds": 0.950149499,
+              "cpuDeltaSeconds": 0.06434283299999999
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.646922374,
+          "meanCpuOneCorePercent": 52.01957327474583,
+          "processes": [
+            {
+              "pid": 83602,
+              "startTime": "000000001792657844081173",
+              "beforeCpuSeconds": 29.718421791,
+              "afterCpuSeconds": 57.263394208,
+              "cpuDeltaSeconds": 27.544972417
+            },
+            {
+              "pid": 83603,
+              "startTime": "000000001792657844083901",
+              "beforeCpuSeconds": 0.142508875,
+              "afterCpuSeconds": 0.147915416,
+              "cpuDeltaSeconds": 0.005406540999999987
+            },
+            {
+              "pid": 83631,
+              "startTime": "000000001792657845996697",
+              "beforeCpuSeconds": 5.256012,
+              "afterCpuSeconds": 8.352555416,
+              "cpuDeltaSeconds": 3.0965434159999994
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.051052222899095,
+      "originalWindowCpuPercent": 53.01346178745775
+    },
+    {
+      "pair": 8,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "reportSha256": "0ecd0350aa756b797481c9bf11cf95a0f68f6b0d21ead93619a52c018e83e818",
+      "backendPid": 83604,
+      "mainPid": 83597,
+      "windowStartMs": 132946.83683300018,
+      "windowEndMs": 193018.45604200056,
+      "firstSampleMs": 133559.23554200027,
+      "lastSampleMs": 192506.7028330001,
+      "sampleIntervalSeconds": 58.94746729099983,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 612.3987090000883,
+      "endUnsampledMs": 511.75320900045335,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5391201250000002,
+          "meanCpuOneCorePercent": 0.9145772495001047,
+          "processes": [
+            {
+              "pid": 83604,
+              "startTime": "000000001792657844114143",
+              "beforeCpuSeconds": 4.614562457,
+              "afterCpuSeconds": 5.153682582,
+              "cpuDeltaSeconds": 0.5391201250000002
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.0601489999999999,
+          "meanCpuOneCorePercent": 0.10203831099828019,
+          "processes": [
+            {
+              "pid": 83597,
+              "startTime": "000000001792657843905777",
+              "beforeCpuSeconds": 0.960992291,
+              "afterCpuSeconds": 1.021141291,
+              "cpuDeltaSeconds": 0.0601489999999999
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.581341583,
+          "meanCpuOneCorePercent": 51.878974599590975,
+          "processes": [
+            {
+              "pid": 83602,
+              "startTime": "000000001792657844081173",
+              "beforeCpuSeconds": 59.064508749,
+              "afterCpuSeconds": 86.476574957,
+              "cpuDeltaSeconds": 27.412066208
+            },
+            {
+              "pid": 83603,
+              "startTime": "000000001792657844083901",
+              "beforeCpuSeconds": 0.148064083,
+              "afterCpuSeconds": 0.153164458,
+              "cpuDeltaSeconds": 0.00510037499999999
+            },
+            {
+              "pid": 83631,
+              "startTime": "000000001792657845996697",
+              "beforeCpuSeconds": 8.555518624,
+              "afterCpuSeconds": 11.719693624,
+              "cpuDeltaSeconds": 3.164175
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 52.89559016008936,
+      "originalWindowCpuPercent": 52.872475460493796
+    },
+    {
+      "pair": 9,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "reportSha256": "1398335c3a9b80373ef76d6229ed6583586ca3415a2659a746d92eb94c53b5a9",
+      "backendPid": 86533,
+      "mainPid": 86527,
+      "windowStartMs": 10189.391957999673,
+      "windowEndMs": 70246.56924999971,
+      "firstSampleMs": 10536.357290999964,
+      "lastSampleMs": 69534.08266599989,
+      "sampleIntervalSeconds": 58.99772537499992,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 346.96533300029114,
+      "endUnsampledMs": 712.4865839998238,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5442446250000001,
+          "meanCpuOneCorePercent": 0.9224840814466754,
+          "processes": [
+            {
+              "pid": 86533,
+              "startTime": "000000001792658038442219",
+              "beforeCpuSeconds": 3.606262416,
+              "afterCpuSeconds": 4.150507041,
+              "cpuDeltaSeconds": 0.5442446250000001
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.09466154199999999,
+          "meanCpuOneCorePercent": 0.1604494773286844,
+          "processes": [
+            {
+              "pid": 86527,
+              "startTime": "000000001792658038249151",
+              "beforeCpuSeconds": 0.755501791,
+              "afterCpuSeconds": 0.850163333,
+              "cpuDeltaSeconds": 0.09466154199999999
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.205795377,
+          "meanCpuOneCorePercent": 52.8932177955175,
+          "processes": [
+            {
+              "pid": 86531,
+              "startTime": "000000001792658038401340",
+              "beforeCpuSeconds": 1.643328291,
+              "afterCpuSeconds": 29.539919333,
+              "cpuDeltaSeconds": 27.896591042
+            },
+            {
+              "pid": 86532,
+              "startTime": "000000001792658038403021",
+              "beforeCpuSeconds": 0.135094249,
+              "afterCpuSeconds": 0.14036325,
+              "cpuDeltaSeconds": 0.005269000999999995
+            },
+            {
+              "pid": 86560,
+              "startTime": "000000001792658040306228",
+              "beforeCpuSeconds": 1.919167957,
+              "afterCpuSeconds": 5.223103291,
+              "cpuDeltaSeconds": 3.303935334
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.97615135429286,
+      "originalWindowCpuPercent": 53.990565607749986
+    },
+    {
+      "pair": 9,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "reportSha256": "1398335c3a9b80373ef76d6229ed6583586ca3415a2659a746d92eb94c53b5a9",
+      "backendPid": 86533,
+      "mainPid": 86527,
+      "windowStartMs": 70864.82854099991,
+      "windowEndMs": 130950.74512400012,
+      "firstSampleMs": 71544.2268749997,
+      "lastSampleMs": 130547.859375,
+      "sampleIntervalSeconds": 59.0036325000003,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 679.398333999794,
+      "endUnsampledMs": 402.88574900012463,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5638209999999999,
+          "meanCpuOneCorePercent": 0.9555699812210664,
+          "processes": [
+            {
+              "pid": 86533,
+              "startTime": "000000001792658038442219",
+              "beforeCpuSeconds": 4.161755291,
+              "afterCpuSeconds": 4.725576291,
+              "cpuDeltaSeconds": 0.5638209999999999
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06775483299999996,
+          "meanCpuOneCorePercent": 0.1148316300695548,
+          "processes": [
+            {
+              "pid": 86527,
+              "startTime": "000000001792658038249151",
+              "beforeCpuSeconds": 0.859848249,
+              "afterCpuSeconds": 0.927603082,
+              "cpuDeltaSeconds": 0.06775483299999996
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.034113166999994,
+          "meanCpuOneCorePercent": 52.59695352993705,
+          "processes": [
+            {
+              "pid": 86531,
+              "startTime": "000000001792658038401340",
+              "beforeCpuSeconds": 30.502862958,
+              "afterCpuSeconds": 58.369334749,
+              "cpuDeltaSeconds": 27.866471790999995
+            },
+            {
+              "pid": 86532,
+              "startTime": "000000001792658038403021",
+              "beforeCpuSeconds": 0.140577791,
+              "afterCpuSeconds": 0.145456166,
+              "cpuDeltaSeconds": 0.00487837499999999
+            },
+            {
+              "pid": 86560,
+              "startTime": "000000001792658040306228",
+              "beforeCpuSeconds": 5.337692082,
+              "afterCpuSeconds": 8.500455083,
+              "cpuDeltaSeconds": 3.162763001
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.667355141227674,
+      "originalWindowCpuPercent": 53.651642926124
+    },
+    {
+      "pair": 9,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "reportSha256": "1398335c3a9b80373ef76d6229ed6583586ca3415a2659a746d92eb94c53b5a9",
+      "backendPid": 86533,
+      "mainPid": 86527,
+      "windowStartMs": 133677.68391599972,
+      "windowEndMs": 193734.3424569997,
+      "firstSampleMs": 134607.1845829999,
+      "lastSampleMs": 193532.90166600002,
+      "sampleIntervalSeconds": 58.925717083000116,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 929.5006670001894,
+      "endUnsampledMs": 201.44079099968076,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.551151,
+          "meanCpuOneCorePercent": 0.9353318504782444,
+          "processes": [
+            {
+              "pid": 86533,
+              "startTime": "000000001792658038442219",
+              "beforeCpuSeconds": 4.759889916,
+              "afterCpuSeconds": 5.311040916,
+              "cpuDeltaSeconds": 0.551151
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.055134000000000016,
+          "meanCpuOneCorePercent": 0.09356525932869131,
+          "processes": [
+            {
+              "pid": 86527,
+              "startTime": "000000001792658038249151",
+              "beforeCpuSeconds": 0.941085541,
+              "afterCpuSeconds": 0.996219541,
+              "cpuDeltaSeconds": 0.055134000000000016
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 31.256486834999993,
+          "meanCpuOneCorePercent": 53.043880299281746,
+          "processes": [
+            {
+              "pid": 86531,
+              "startTime": "000000001792658038401340",
+              "beforeCpuSeconds": 60.322188249,
+              "afterCpuSeconds": 88.426362124,
+              "cpuDeltaSeconds": 28.104173874999994
+            },
+            {
+              "pid": 86532,
+              "startTime": "000000001792658038403021",
+              "beforeCpuSeconds": 0.145596124,
+              "afterCpuSeconds": 0.150177666,
+              "cpuDeltaSeconds": 0.004581541999999994
+            },
+            {
+              "pid": 86560,
+              "startTime": "000000001792658040306228",
+              "beforeCpuSeconds": 8.717372832,
+              "afterCpuSeconds": 11.86510425,
+              "cpuDeltaSeconds": 3.1477314179999993
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 54.07277740908868,
+      "originalWindowCpuPercent": 54.1015027831067
+    },
+    {
+      "pair": 9,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "reportSha256": "ec35ccf1c0957ffbd9f03d60e57e4dd28bb0430009ecd98ca6782f12f933d5a4",
+      "backendPid": 89478,
+      "mainPid": 89470,
+      "windowStartMs": 9369.074291000143,
+      "windowEndMs": 69426.30483300006,
+      "firstSampleMs": 10342.804041000083,
+      "lastSampleMs": 69388.40783300018,
+      "sampleIntervalSeconds": 59.045603792000094,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 973.7297499999404,
+      "endUnsampledMs": 37.89699999988079,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.49844729200000026,
+          "meanCpuOneCorePercent": 0.844173418491714,
+          "processes": [
+            {
+              "pid": 89478,
+              "startTime": "000000001792658232010284",
+              "beforeCpuSeconds": 3.828470916,
+              "afterCpuSeconds": 4.326918208,
+              "cpuDeltaSeconds": 0.49844729200000026
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.08496716700000007,
+          "meanCpuOneCorePercent": 0.14390091987087444,
+          "processes": [
+            {
+              "pid": 89470,
+              "startTime": "000000001792658231588416",
+              "beforeCpuSeconds": 0.765649791,
+              "afterCpuSeconds": 0.850616958,
+              "cpuDeltaSeconds": 0.08496716700000007
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.13337129200000003,
+          "meanCpuOneCorePercent": 0.2258784455314014,
+          "processes": [
+            {
+              "pid": 89475,
+              "startTime": "000000001792658231963985",
+              "beforeCpuSeconds": 0.851037583,
+              "afterCpuSeconds": 0.869928541,
+              "cpuDeltaSeconds": 0.01889095800000007
+            },
+            {
+              "pid": 89476,
+              "startTime": "000000001792658231972793",
+              "beforeCpuSeconds": 0.148682833,
+              "afterCpuSeconds": 0.153503708,
+              "cpuDeltaSeconds": 0.004820875000000002
+            },
+            {
+              "pid": 89506,
+              "startTime": "000000001792658234165048",
+              "beforeCpuSeconds": 1.221668499,
+              "afterCpuSeconds": 1.331327958,
+              "cpuDeltaSeconds": 0.10965945899999996
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.2139527838939899,
+      "originalWindowCpuPercent": 1.2073178557458253
+    },
+    {
+      "pair": 9,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "reportSha256": "ec35ccf1c0957ffbd9f03d60e57e4dd28bb0430009ecd98ca6782f12f933d5a4",
+      "backendPid": 89478,
+      "mainPid": 89470,
+      "windowStartMs": 69951.01495800028,
+      "windowEndMs": 129983.50983300013,
+      "firstSampleMs": 70394.8686660002,
+      "lastSampleMs": 129433.61483300012,
+      "sampleIntervalSeconds": 59.038746166999914,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 443.85370799992234,
+      "endUnsampledMs": 549.8950000000186,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5479557499999999,
+          "meanCpuOneCorePercent": 0.9281290433404957,
+          "processes": [
+            {
+              "pid": 89478,
+              "startTime": "000000001792658232010284",
+              "beforeCpuSeconds": 4.332207833,
+              "afterCpuSeconds": 4.880163583,
+              "cpuDeltaSeconds": 0.5479557499999999
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05904370800000003,
+          "meanCpuOneCorePercent": 0.10000840436716946,
+          "processes": [
+            {
+              "pid": 89470,
+              "startTime": "000000001792658231588416",
+              "beforeCpuSeconds": 0.858878291,
+              "afterCpuSeconds": 0.917921999,
+              "cpuDeltaSeconds": 0.05904370800000003
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.01826375000000008,
+          "meanCpuOneCorePercent": 0.030935192878822886,
+          "processes": [
+            {
+              "pid": 89475,
+              "startTime": "000000001792658231963985",
+              "beforeCpuSeconds": 0.870996916,
+              "afterCpuSeconds": 0.874490499,
+              "cpuDeltaSeconds": 0.0034935830000000223
+            },
+            {
+              "pid": 89476,
+              "startTime": "000000001792658231972793",
+              "beforeCpuSeconds": 0.153672624,
+              "afterCpuSeconds": 0.158006499,
+              "cpuDeltaSeconds": 0.004333874999999987
+            },
+            {
+              "pid": 89506,
+              "startTime": "000000001792658234165048",
+              "beforeCpuSeconds": 1.332335249,
+              "afterCpuSeconds": 1.342771541,
+              "cpuDeltaSeconds": 0.01043629200000007
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.059072640586488,
+      "originalWindowCpuPercent": 1.0541626985813348
+    },
+    {
+      "pair": 9,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "reportSha256": "ec35ccf1c0957ffbd9f03d60e57e4dd28bb0430009ecd98ca6782f12f933d5a4",
+      "backendPid": 89478,
+      "mainPid": 89470,
+      "windowStartMs": 132554.77079100022,
+      "windowEndMs": 192595.73999899998,
+      "firstSampleMs": 133483.7298750002,
+      "lastSampleMs": 192547.25937500037,
+      "sampleIntervalSeconds": 59.06352950000018,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 928.9590839999728,
+      "endUnsampledMs": 48.48062399961054,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5599083330000001,
+          "meanCpuOneCorePercent": 0.9479764208808389,
+          "processes": [
+            {
+              "pid": 89478,
+              "startTime": "000000001792658232010284",
+              "beforeCpuSeconds": 4.913277749,
+              "afterCpuSeconds": 5.473186082,
+              "cpuDeltaSeconds": 0.5599083330000001
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.053970708000000034,
+          "meanCpuOneCorePercent": 0.09137738373728559,
+          "processes": [
+            {
+              "pid": 89470,
+              "startTime": "000000001792658231588416",
+              "beforeCpuSeconds": 0.928485416,
+              "afterCpuSeconds": 0.982456124,
+              "cpuDeltaSeconds": 0.053970708000000034
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.013233083000000034,
+          "meanCpuOneCorePercent": 0.022404829362593366,
+          "processes": [
+            {
+              "pid": 89475,
+              "startTime": "000000001792658231963985",
+              "beforeCpuSeconds": 0.890880916,
+              "afterCpuSeconds": 0.893518,
+              "cpuDeltaSeconds": 0.0026370840000000673
+            },
+            {
+              "pid": 89476,
+              "startTime": "000000001792658231972793",
+              "beforeCpuSeconds": 0.158291208,
+              "afterCpuSeconds": 0.162238582,
+              "cpuDeltaSeconds": 0.0039473740000000035
+            },
+            {
+              "pid": 89506,
+              "startTime": "000000001792658234165048",
+              "beforeCpuSeconds": 1.344094916,
+              "afterCpuSeconds": 1.350743541,
+              "cpuDeltaSeconds": 0.006648624999999964
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.061758633980718,
+      "originalWindowCpuPercent": 1.0577111052287704
+    },
+    {
+      "pair": 10,
+      "label": "candidate",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "reportSha256": "56ec3cb070ab851ad5448d251856ce69d4c16bf2103911feb37288eae79c3f6f",
+      "backendPid": 92457,
+      "mainPid": 92451,
+      "windowStartMs": 9612.049583000131,
+      "windowEndMs": 69650.81658300012,
+      "firstSampleMs": 10482.041540999897,
+      "lastSampleMs": 69565.61533299973,
+      "sampleIntervalSeconds": 59.08357379199983,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 869.9919579997659,
+      "endUnsampledMs": 85.20125000039116,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.514624376,
+          "meanCpuOneCorePercent": 0.871010913814564,
+          "processes": [
+            {
+              "pid": 92457,
+              "startTime": "000000001792658425956848",
+              "beforeCpuSeconds": 3.847296832,
+              "afterCpuSeconds": 4.361921208,
+              "cpuDeltaSeconds": 0.514624376
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.09066491600000004,
+          "meanCpuOneCorePercent": 0.1534519836582337,
+          "processes": [
+            {
+              "pid": 92451,
+              "startTime": "000000001792658425770248",
+              "beforeCpuSeconds": 0.708573583,
+              "afterCpuSeconds": 0.799238499,
+              "cpuDeltaSeconds": 0.09066491600000004
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.11333791699999995,
+          "meanCpuOneCorePercent": 0.19182644130329568,
+          "processes": [
+            {
+              "pid": 92455,
+              "startTime": "000000001792658425924943",
+              "beforeCpuSeconds": 0.680157291,
+              "afterCpuSeconds": 0.698851458,
+              "cpuDeltaSeconds": 0.01869416700000004
+            },
+            {
+              "pid": 92456,
+              "startTime": "000000001792658425927015",
+              "beforeCpuSeconds": 0.141926958,
+              "afterCpuSeconds": 0.147109583,
+              "cpuDeltaSeconds": 0.005182624999999996
+            },
+            {
+              "pid": 92483,
+              "startTime": "000000001792658428083968",
+              "beforeCpuSeconds": 1.171147458,
+              "afterCpuSeconds": 1.260608583,
+              "cpuDeltaSeconds": 0.08946112499999992
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.2162893387760934,
+      "originalWindowCpuPercent": 1.2118982923150312
+    },
+    {
+      "pair": 10,
+      "label": "candidate",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "reportSha256": "56ec3cb070ab851ad5448d251856ce69d4c16bf2103911feb37288eae79c3f6f",
+      "backendPid": 92457,
+      "mainPid": 92451,
+      "windowStartMs": 70110.76370800007,
+      "windowEndMs": 130156.80133300042,
+      "firstSampleMs": 70574.08570799977,
+      "lastSampleMs": 129619.49958299985,
+      "sampleIntervalSeconds": 59.04541387500009,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 463.3219999996945,
+      "endUnsampledMs": 537.3017500005662,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5328531659999998,
+          "meanCpuOneCorePercent": 0.9024463222970321,
+          "processes": [
+            {
+              "pid": 92457,
+              "startTime": "000000001792658425956848",
+              "beforeCpuSeconds": 4.367404416,
+              "afterCpuSeconds": 4.900257582,
+              "cpuDeltaSeconds": 0.5328531659999998
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.05615904199999999,
+          "meanCpuOneCorePercent": 0.0951116070062434,
+          "processes": [
+            {
+              "pid": 92451,
+              "startTime": "000000001792658425770248",
+              "beforeCpuSeconds": 0.807103707,
+              "afterCpuSeconds": 0.863262749,
+              "cpuDeltaSeconds": 0.05615904199999999
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.018303626000000017,
+          "meanCpuOneCorePercent": 0.03099923397733994,
+          "processes": [
+            {
+              "pid": 92455,
+              "startTime": "000000001792658425924943",
+              "beforeCpuSeconds": 0.700036874,
+              "afterCpuSeconds": 0.703696791,
+              "cpuDeltaSeconds": 0.0036599170000000125
+            },
+            {
+              "pid": 92456,
+              "startTime": "000000001792658425927015",
+              "beforeCpuSeconds": 0.147109583,
+              "afterCpuSeconds": 0.151632333,
+              "cpuDeltaSeconds": 0.00452275000000002
+            },
+            {
+              "pid": 92483,
+              "startTime": "000000001792658428083968",
+              "beforeCpuSeconds": 1.261540499,
+              "afterCpuSeconds": 1.271661458,
+              "cpuDeltaSeconds": 0.010120958999999985
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0285571632806154,
+      "originalWindowCpuPercent": 1.026671063376426
+    },
+    {
+      "pair": 10,
+      "label": "candidate",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "reportSha256": "56ec3cb070ab851ad5448d251856ce69d4c16bf2103911feb37288eae79c3f6f",
+      "backendPid": 92457,
+      "mainPid": 92451,
+      "windowStartMs": 132853.5357499998,
+      "windowEndMs": 192903.2929159999,
+      "firstSampleMs": 133663.22954099998,
+      "lastSampleMs": 192750.7071659998,
+      "sampleIntervalSeconds": 59.08747762499983,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 809.6937910001725,
+      "endUnsampledMs": 152.58575000008568,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5506134999999999,
+          "meanCpuOneCorePercent": 0.9318615756361819,
+          "processes": [
+            {
+              "pid": 92457,
+              "startTime": "000000001792658425956848",
+              "beforeCpuSeconds": 4.926474541,
+              "afterCpuSeconds": 5.477088041,
+              "cpuDeltaSeconds": 0.5506134999999999
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.051624333999999994,
+          "meanCpuOneCorePercent": 0.08736933115953119,
+          "processes": [
+            {
+              "pid": 92451,
+              "startTime": "000000001792658425770248",
+              "beforeCpuSeconds": 0.877237874,
+              "afterCpuSeconds": 0.928862208,
+              "cpuDeltaSeconds": 0.051624333999999994
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 0.013659124999999911,
+          "meanCpuOneCorePercent": 0.023116784721608687,
+          "processes": [
+            {
+              "pid": 92455,
+              "startTime": "000000001792658425924943",
+              "beforeCpuSeconds": 0.719600499,
+              "afterCpuSeconds": 0.721836166,
+              "cpuDeltaSeconds": 0.0022356669999999967
+            },
+            {
+              "pid": 92456,
+              "startTime": "000000001792658425927015",
+              "beforeCpuSeconds": 0.151794708,
+              "afterCpuSeconds": 0.156580083,
+              "cpuDeltaSeconds": 0.004785375000000008
+            },
+            {
+              "pid": 92483,
+              "startTime": "000000001792658428083968",
+              "beforeCpuSeconds": 1.273105833,
+              "afterCpuSeconds": 1.279743916,
+              "cpuDeltaSeconds": 0.006638082999999906
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 1.0423476915173218,
+      "originalWindowCpuPercent": 1.0404619510330952
+    },
+    {
+      "pair": 10,
+      "label": "baseline",
+      "state": "visible",
+      "report": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "reportSha256": "aa7817bfb6a2e1892286f3aa8cbaecf09abc9590be55637d3817e1fa67485efd",
+      "backendPid": 95451,
+      "mainPid": 95445,
+      "windowStartMs": 10312.486084000207,
+      "windowEndMs": 70348.72791700019,
+      "firstSampleMs": 10615.263625000138,
+      "lastSampleMs": 69611.12037499994,
+      "sampleIntervalSeconds": 58.9958567499998,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 302.77754099993035,
+      "endUnsampledMs": 737.6075420002453,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5249260420000001,
+          "meanCpuOneCorePercent": 0.8897676394876695,
+          "processes": [
+            {
+              "pid": 95451,
+              "startTime": "000000001792658621404655",
+              "beforeCpuSeconds": 3.531493291,
+              "afterCpuSeconds": 4.056419333,
+              "cpuDeltaSeconds": 0.5249260420000001
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.09100604199999995,
+          "meanCpuOneCorePercent": 0.1542583615416353,
+          "processes": [
+            {
+              "pid": 95445,
+              "startTime": "000000001792658621199532",
+              "beforeCpuSeconds": 0.752175166,
+              "afterCpuSeconds": 0.843181208,
+              "cpuDeltaSeconds": 0.09100604199999995
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.665107166,
+          "meanCpuOneCorePercent": 51.978408070156725,
+          "processes": [
+            {
+              "pid": 95449,
+              "startTime": "000000001792658621360226",
+              "beforeCpuSeconds": 1.528436708,
+              "afterCpuSeconds": 28.949442874,
+              "cpuDeltaSeconds": 27.421006165999998
+            },
+            {
+              "pid": 95450,
+              "startTime": "000000001792658621362050",
+              "beforeCpuSeconds": 0.139237249,
+              "afterCpuSeconds": 0.144672166,
+              "cpuDeltaSeconds": 0.005434916999999984
+            },
+            {
+              "pid": 95479,
+              "startTime": "000000001792658623520601",
+              "beforeCpuSeconds": 1.857971333,
+              "afterCpuSeconds": 5.096637416,
+              "cpuDeltaSeconds": 3.238666083
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.02243407118603,
+      "originalWindowCpuPercent": 53.02535634317744
+    },
+    {
+      "pair": 10,
+      "label": "baseline",
+      "state": "hidden",
+      "report": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "reportSha256": "aa7817bfb6a2e1892286f3aa8cbaecf09abc9590be55637d3817e1fa67485efd",
+      "backendPid": 95451,
+      "mainPid": 95445,
+      "windowStartMs": 70853.76216700021,
+      "windowEndMs": 130923.59924999997,
+      "firstSampleMs": 71613.8211670001,
+      "lastSampleMs": 130613.33595900005,
+      "sampleIntervalSeconds": 58.99951479199994,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 760.058999999892,
+      "endUnsampledMs": 310.2632909999229,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.570946459,
+          "meanCpuOneCorePercent": 0.9677138210591142,
+          "processes": [
+            {
+              "pid": 95451,
+              "startTime": "000000001792658621404655",
+              "beforeCpuSeconds": 4.069646291,
+              "afterCpuSeconds": 4.64059275,
+              "cpuDeltaSeconds": 0.570946459
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.064229749,
+          "meanCpuOneCorePercent": 0.1088648766459165,
+          "processes": [
+            {
+              "pid": 95445,
+              "startTime": "000000001792658621199532",
+              "beforeCpuSeconds": 0.857971125,
+              "afterCpuSeconds": 0.922200874,
+              "cpuDeltaSeconds": 0.064229749
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.77273771,
+          "meanCpuOneCorePercent": 52.15761149644681,
+          "processes": [
+            {
+              "pid": 95449,
+              "startTime": "000000001792658621360226",
+              "beforeCpuSeconds": 29.871624874,
+              "afterCpuSeconds": 57.513574458,
+              "cpuDeltaSeconds": 27.641949584000002
+            },
+            {
+              "pid": 95450,
+              "startTime": "000000001792658621362050",
+              "beforeCpuSeconds": 0.144885374,
+              "afterCpuSeconds": 0.149645125,
+              "cpuDeltaSeconds": 0.004759750999999979
+            },
+            {
+              "pid": 95479,
+              "startTime": "000000001792658623520601",
+              "beforeCpuSeconds": 5.214588874,
+              "afterCpuSeconds": 8.340617249,
+              "cpuDeltaSeconds": 3.126028374999999
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 53.23419019415184,
+      "originalWindowCpuPercent": 53.228025859002855
+    },
+    {
+      "pair": 10,
+      "label": "baseline",
+      "state": "restored",
+      "report": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "reportSha256": "aa7817bfb6a2e1892286f3aa8cbaecf09abc9590be55637d3817e1fa67485efd",
+      "backendPid": 95451,
+      "mainPid": 95445,
+      "windowStartMs": 133544.39454200026,
+      "windowEndMs": 193594.73162500001,
+      "firstSampleMs": 133634.8030000003,
+      "lastSampleMs": 192635.44087500032,
+      "sampleIntervalSeconds": 59.00063787500002,
+      "samplesInsideWindow": 59,
+      "startUnsampledMs": 90.408458000049,
+      "endUnsampledMs": 959.2907499996945,
+      "endpointIdentityChurn": [],
+      "roles": {
+        "backend": {
+          "cpuDeltaSeconds": 0.5519895840000002,
+          "meanCpuOneCorePercent": 0.9355654512913181,
+          "processes": [
+            {
+              "pid": 95451,
+              "startTime": "000000001792658621404655",
+              "beforeCpuSeconds": 4.659037957,
+              "afterCpuSeconds": 5.211027541,
+              "cpuDeltaSeconds": 0.5519895840000002
+            }
+          ]
+        },
+        "electron-main": {
+          "cpuDeltaSeconds": 0.06303258300000003,
+          "meanCpuOneCorePercent": 0.10683373141412839,
+          "processes": [
+            {
+              "pid": 95445,
+              "startTime": "000000001792658621199532",
+              "beforeCpuSeconds": 0.932270791,
+              "afterCpuSeconds": 0.995303374,
+              "cpuDeltaSeconds": 0.06303258300000003
+            }
+          ]
+        },
+        "other-owned-descendants": {
+          "cpuDeltaSeconds": 30.420078541999995,
+          "meanCpuOneCorePercent": 51.55889772996795,
+          "processes": [
+            {
+              "pid": 95449,
+              "startTime": "000000001792658621360226",
+              "beforeCpuSeconds": 58.949100582,
+              "afterCpuSeconds": 86.212896749,
+              "cpuDeltaSeconds": 27.263796166999995
+            },
+            {
+              "pid": 95450,
+              "startTime": "000000001792658621362050",
+              "beforeCpuSeconds": 0.149770208,
+              "afterCpuSeconds": 0.154081541,
+              "cpuDeltaSeconds": 0.0043113330000000005
+            },
+            {
+              "pid": 95479,
+              "startTime": "000000001792658623520601",
+              "beforeCpuSeconds": 8.499479916,
+              "afterCpuSeconds": 11.651450958,
+              "cpuDeltaSeconds": 3.1519710419999996
+            }
+          ]
+        }
+      },
+      "sumMatchedCpuOneCorePercent": 52.6012969126734,
+      "originalWindowCpuPercent": 52.593249600493884
+    }
+  ],
+  "means": [
+    {
+      "state": "visible",
+      "role": "backend",
+      "baselineMeanCpuOneCorePercent": 0.9074321668361747,
+      "candidateMeanCpuOneCorePercent": 0.8556765725049885,
+      "pairedMeanDelta": -0.051755594331186226
+    },
+    {
+      "state": "visible",
+      "role": "electron-main",
+      "baselineMeanCpuOneCorePercent": 0.15566708520706252,
+      "candidateMeanCpuOneCorePercent": 0.14756780856048737,
+      "pairedMeanDelta": -0.008099276646575147
+    },
+    {
+      "state": "visible",
+      "role": "other-owned-descendants",
+      "baselineMeanCpuOneCorePercent": 52.30885853731401,
+      "candidateMeanCpuOneCorePercent": 0.22040834508896212,
+      "pairedMeanDelta": -52.08845019222505
+    },
+    {
+      "state": "hidden",
+      "role": "backend",
+      "baselineMeanCpuOneCorePercent": 0.9567356590782066,
+      "candidateMeanCpuOneCorePercent": 0.9078070214289494,
+      "pairedMeanDelta": -0.0489286376492571
+    },
+    {
+      "state": "hidden",
+      "role": "electron-main",
+      "baselineMeanCpuOneCorePercent": 0.10864680646971393,
+      "candidateMeanCpuOneCorePercent": 0.10040711594327725,
+      "pairedMeanDelta": -0.00823969052643668
+    },
+    {
+      "state": "hidden",
+      "role": "other-owned-descendants",
+      "baselineMeanCpuOneCorePercent": 52.46714005094841,
+      "candidateMeanCpuOneCorePercent": 0.03172025145316956,
+      "pairedMeanDelta": -52.435419799495236
+    },
+    {
+      "state": "restored",
+      "role": "backend",
+      "baselineMeanCpuOneCorePercent": 0.9299030330584112,
+      "candidateMeanCpuOneCorePercent": 0.9222538588637549,
+      "pairedMeanDelta": -0.007649174194656205
+    },
+    {
+      "state": "restored",
+      "role": "electron-main",
+      "baselineMeanCpuOneCorePercent": 0.10049030722748857,
+      "candidateMeanCpuOneCorePercent": 0.09255410268269453,
+      "pairedMeanDelta": -0.007936204544794045
+    },
+    {
+      "state": "restored",
+      "role": "other-owned-descendants",
+      "baselineMeanCpuOneCorePercent": 52.616668426715485,
+      "candidateMeanCpuOneCorePercent": 0.022637237111510188,
+      "pairedMeanDelta": -52.594031189603974
+    }
+  ],
+  "limitations": [
+    "Roles derive only from exact backendOwnership.pid and owned MAIN nativeBefore.pid; remaining owned descendants are not labeled renderer/GPU without role proof.",
+    "Each delta uses same PID+native startTime at both sampled endpoints inside its window. Short-lived or missing processes are excluded, so CPU is a sampled lower bound.",
+    "Sample interval is shorter than observation window; this attribution is not the exact original idle metric.",
+    "No causal attribution to GPU, rendering, JavaScript or one optimization; native profiler/role identity required.",
+    "ACP metric is first scripted turn full expected text visible after submit, not first token/TTFT or paint."
+  ]
+}

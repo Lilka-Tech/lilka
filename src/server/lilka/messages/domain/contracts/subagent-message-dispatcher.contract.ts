@@ -1,4 +1,6 @@
+import type { ConversationMessageProvenance, SubagentDeliveryReceipt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import type { SubagentExecutionContext } from './subagent-executor.contract';
 
 /**
  * Dispatches a `message_subagent` tool call: runs one generation turn on a PERSISTED subagent
@@ -19,7 +21,18 @@ export abstract class SubagentMessageDispatcherContract {
     message: string;
     abortSignal?: AbortSignal;
     accountUserId?: UUID;
-  }): Promise<{ text: string }>;
+    /** Runtime-only wait budget; acknowledgement never waits beyond the MCP request deadline. */
+    maxWaitMs?: number;
+    /** Durable identity of a logical send. Reuse for recovery, change for a new intentional send. */
+    operationId?: string;
+    retryFailed?: boolean;
+    onAccepted?: (receipt: SubagentDeliveryReceipt) => Promise<void> | void;
+    executionContext?: SubagentExecutionContext;
+  }): Promise<{ text: string; conversationMessage?: ConversationMessageProvenance } & Partial<Omit<SubagentDeliveryReceipt, 'text' | 'conversationMessage'>>>;
+
+  inspectDelivery(_input: { callerConversationId: UUID; subagentId: UUID; receiptId: string; accountUserId?: UUID }): Promise<SubagentDeliveryReceipt> {
+    throw new Error('Subagent delivery inspection is unavailable in this runtime');
+  }
 
   /**
    * Routes an `ask_parent` call raised by a PERSISTED subagent (child conversation) to its parent

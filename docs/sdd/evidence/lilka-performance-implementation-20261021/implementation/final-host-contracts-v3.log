@@ -1,0 +1,40 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/contracts/supervisor-close.test.ts:
+(pass) supervisor retains ownership after cleanup failure and permits a later cleanup retry [2860.53ms]
+(pass) ledger retains a discovered detached child after its launcher exits and cleanup removes only owned PIDs [644.51ms]
+
+test/harness/desktop/contracts/isolation.test.ts:
+(pass) child environment has no inherited credentials and exclusive writable roots [1.37ms]
+(pass) OS policy allows loopback and denies external network and outside writes [349.00ms]
+(pass) supervisor rejects root override and closes an owned resistant child [655.22ms]
+(pass) known local-service port denial prevents even a connection to a live synthetic sentinel [334.27ms]
+
+test/harness/desktop/tests/contracts/macro-readiness.test.ts:
+(pass) partial macro app resolves current health dependencies without a preload and stays in its private root [2661.24ms]
+
+test/harness/desktop/tests/contracts/runner-cleanup.test.ts:
+(pass) Harness cleanup failure paths without launching Electron > a browser close that never resolves reaches supervisor cleanup within a bounded deadline [21.44ms]
+(pass) Harness cleanup failure paths without launching Electron > rejected browser and supervisor cleanup retain both failure evidences [0.11ms]
+(pass) Harness cleanup failure paths without launching Electron > rejected supervisor setup still cleans the allocated environment and preserves error records [2.37ms]
+(pass) Harness cleanup failure paths without launching Electron > rejected platform setup still cleans the allocated environment and preserves error records [1.34ms]
+
+test/harness/desktop/tests/contracts/acp-isolation.test.ts:
+(pass) H01 OS supervisor launches real ACP without bypassing isolation [458.66ms]
+
+test/harness/desktop/tests/contracts/packaged-runner.test.ts:
+(pass) Packaged harness gates > new local defaults or missing OS port proof block bootstrap instead of reaching a real provider [0.46ms]
+(pass) Packaged harness gates > outer-Seatbelt-only is explicit, macOS-only and impossible without this run’s full proof [0.12ms]
+(pass) Packaged harness gates > rejects public endpoints, credentials and non-origin URLs [0.05ms]
+(pass) Packaged harness gates > build receipt detects dirty source and sidecar divergence, not just the asar [58.76ms]
+(pass) Packaged harness gates > missing build proof prevents launch and still invokes cleanup with a setup failure report [1.38ms]
+(pass) Packaged harness gates > a signaled app exit fails before any CDP attachment instead of waiting for the scenario deadline [48.33ms]
+(pass) Packaged harness gates > single-run or unavailable metrics never produce statistical pass [0.26ms]
+(pass) Packaged harness gates > repeated-run gate rejects regressions, preserves uncertainty and requires frozen budgets [3.72ms]
+(pass) Independent durable quality oracle > does not accept lost/duplicated/wrong-order or provisional assistant data [0.19ms]
+(pass) Independent durable quality oracle > reads a SQLite file independently and rejects a completed-looking duplicate [5.23ms]
+
+ 22 pass
+ 0 fail
+ 93 expect() calls
+Ran 22 tests across 6 files. [8.46s]

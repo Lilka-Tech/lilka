@@ -1,0 +1,179 @@
+{
+  "cycle": 27,
+  "status": "passed",
+  "turns": [
+    {
+      "prompt": "SC32_ACP_CYCLE_27_TURN_1",
+      "expected": "SC32 ACP deterministic answer 27.1"
+    },
+    {
+      "prompt": "SC32_ACP_CYCLE_27_TURN_2",
+      "expected": "SC32 ACP deterministic answer 27.2"
+    }
+  ],
+  "fixtureOnly": true,
+  "durable": [
+    {
+      "conversationId": "58387a02-b17a-4438-ac60-f23c23cd85e7",
+      "users": 2,
+      "assistants": 2,
+      "completed": true
+    }
+  ],
+  "acceptedSequence": [
+    {
+      "turnIndex": 0,
+      "pid": 74125,
+      "sessionId": "SC32-acp-27-1"
+    },
+    {
+      "turnIndex": 1,
+      "pid": 74134,
+      "sessionId": "SC32-acp-27-1"
+    }
+  ],
+  "events": [
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "ready",
+      "role": "agent",
+      "mode": "cooperative"
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "request",
+      "method": "initialize",
+      "id": 0
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "lifecycle-request",
+      "token": "lifecycle:74125:1",
+      "method": "initialize"
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "request",
+      "method": "session/new",
+      "id": 1
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "lifecycle-request",
+      "token": "lifecycle:74125:2",
+      "method": "session/new"
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "request",
+      "method": "session/prompt",
+      "id": 2
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "turn-request",
+      "token": "SC32-acp-27-1:2",
+      "turnIndex": 0,
+      "sessionId": "SC32-acp-27-1"
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "turn-complete",
+      "sessionId": "SC32-acp-27-1",
+      "turn": 1,
+      "cancelled": false
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "request",
+      "method": "session/close",
+      "id": 3
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74125,
+      "type": "exit",
+      "code": 0
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "ready",
+      "role": "agent",
+      "mode": "cooperative"
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "request",
+      "method": "initialize",
+      "id": 0
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "lifecycle-request",
+      "token": "lifecycle:74134:1",
+      "method": "initialize"
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "request",
+      "method": "session/new",
+      "id": 1
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "lifecycle-request",
+      "token": "lifecycle:74134:2",
+      "method": "session/new"
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "request",
+      "method": "session/prompt",
+      "id": 2
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "turn-request",
+      "token": "SC32-acp-27-1:2",
+      "turnIndex": 1,
+      "sessionId": "SC32-acp-27-1"
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "turn-complete",
+      "sessionId": "SC32-acp-27-1",
+      "turn": 1,
+      "cancelled": false
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "request",
+      "method": "session/close",
+      "id": 3
+    },
+    {
+      "nonce": "bcded8a4-42fe-478a-b3c8-3e29a21bc863",
+      "pid": 74134,
+      "type": "exit",
+      "code": 0
+    }
+  ]
+}

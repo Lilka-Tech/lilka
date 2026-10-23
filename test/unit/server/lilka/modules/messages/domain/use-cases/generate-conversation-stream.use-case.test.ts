@@ -1,3 +1,5 @@
+import {DiagnosticStorageQuotaError} from '@/server/lilka/execution-traces/application/services/diagnostic-storage-budget';
+import {StreamCapacityError} from '@/server/lilka/messages/domain/services/stream-resource-budget';
 import { describe, expect, it } from 'bun:test';
 import { ConversationContextHookService } from '@/server/lilka/messages/domain/services/conversation-context-hook.service';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
@@ -44,6 +46,29 @@ function createFallbackContinuation() {
 }
 
 describe('GenerateConversationStreamUseCase', () => {
+  it('rejects a resumed child engine or depth that violates inherited boundaries before any message or provider call', async () => {
+    for (const scenario of ['denied', 'external-engine', 'depth'] as const) {
+      const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
+      useCase.agentService = {
+        queryAgentById: async () => ({
+          id: 'child-agent',
+          resolvedExecutionSequence: [{ type: scenario === 'external-engine' ? 'acp' : 'model', id: 'native-model' }],
+        }),
+      };
+      const stream = useCase.execute({
+        agentId: 'child-agent',
+        userPrompt: 'Follow up',
+        subagentExecutionContext: {
+          currentDepth: scenario === 'depth' ? 3 : 2,
+          maxDepth: 3,
+          ancestorDeniedEngines: scenario === 'denied' ? [{ kind: 'model', id: 'native-model' }] : [],
+        },
+      });
+      await expect(stream.next()).rejects.toThrow(
+        scenario === 'denied' ? 'SUBAGENT_ANCESTOR_ENGINE_DENIED' : scenario === 'depth' ? 'SUBAGENT_MAX_DEPTH' : 'SUBAGENT_NATIVE_ENGINE_REQUIRED',
+      );
+    }
+  });
   it('adds original/effective prompt and applied Command provenance to the journal snapshot', async () => {
     let captured: any;
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
@@ -96,7 +121,7 @@ describe('GenerateConversationStreamUseCase', () => {
     });
   });
 
-  for (const scenario of ['harness', 'acp-native', 'acp-native-on-model'] as const) {
+  for (const scenario of ['harness', 'acp-native', 'acp-native-on-model', 'quota-full', 'stream-capacity'] as const) {
     it(`preserves command origin and fallback policy: ${scenario}`, async () => {
       const conversationId = '00000000-0000-0000-0000-000000000040';
       const agentId = '00000000-0000-0000-0000-000000000041';
@@ -123,6 +148,8 @@ describe('GenerateConversationStreamUseCase', () => {
             capturedAcpInput = input;
             if (input.abortSignal?.aborted) yield { type: 'text-delta', text: '' } as any;
             yield { type: 'reasoning-delta', text: 'partial primary reasoning' } as any;
+            if(scenario==='quota-full')throw new DiagnosticStorageQuotaError();
+            if(scenario==='stream-capacity')throw new StreamCapacityError('fixture capacity exceeded');
             throw new Error('ACP process exited with code 1');
           },
         } as any,
@@ -209,6 +236,11 @@ describe('GenerateConversationStreamUseCase', () => {
         createLogger(),
       );
 
+      if(scenario==='quota-full'||scenario==='stream-capacity'){
+        await expect((async()=>{for await(const _chunk of useCase.execute({conversationId:conversationId as any,agentId:agentId as any,userPrompt:'fixture'})){}})()).rejects.toThrow(scenario==='quota-full'?'DIAGNOSTIC_STORAGE_QUOTA_EXCEEDED':'fixture capacity exceeded');
+        expect(capturedAcpInput).toBeDefined();expect(capturedModelInput).toBeUndefined();expect(prepareCalls).toBe(1);return;
+      }
+
       if (scenario !== 'harness') {
         await expect(
           (async () => {
@@ -230,7 +262,19 @@ describe('GenerateConversationStreamUseCase', () => {
       }
 
       const chunks: any[] = [];
-      for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: '/deploy api' })) {
+      const conversationMessage = {
+        sourceConversationId: 'source-chat',
+        sourceConversationTitle: 'Planejamento',
+        targetConversationId: conversationId,
+        targetConversationTitle: 'Execução',
+        message: '/deploy api',
+      };
+      for await (const chunk of useCase.execute({
+        conversationId: conversationId as any,
+        agentId: agentId as any,
+        userPrompt: '/deploy api',
+        conversationMessage,
+      })) {
         chunks.push(chunk);
       }
 
@@ -249,6 +293,7 @@ describe('GenerateConversationStreamUseCase', () => {
       expect(capturedAcpInput.userPrompt).toBe('TARGET=api');
       expect(capturedModelInput.parsedPrompt).toEqual([{ type: 'text', text: 'TARGET=api' }]);
       expect(persistedUserMetadata).toEqual({
+        conversationMessage,
         command: { commandId: 'command-1', projectId: 'project-1', name: 'deploy', templateHash: 'hash-1' },
         originalPrompt: '/deploy api',
         effectivePrompt: 'TARGET=api',
@@ -1057,14 +1102,40 @@ it('persists a failed conversation message when live capability resolution rejec
 it('borrows an explicitly delegated Hook engine while retaining target identity, tools and source provenance', async () => {
   const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
   const target = { id: 'target', name: 'Titler', tools: ['rename'], systemPrompt: 'Title only', model: null };
-  const source = { id: 'source', acpOptions: { modeId: 'safe', modelId: 'source-model' }, scopeProjectId: 'project', model: { id: 'model' }, executionSequence: [{ type: 'model', id: 'model' }], lilkaFreeRouting: null };
-  useCase.agentService = { queryAgentById: async (id: string) => id === 'target' ? target : source };
+  const source = {
+    id: 'source',
+    acpOptions: { modeId: 'safe', modelId: 'source-model' },
+    scopeProjectId: 'project',
+    model: { id: 'model' },
+    executionSequence: [{ type: 'model', id: 'model' }],
+    lilkaFreeRouting: null,
+  };
+  useCase.agentService = { queryAgentById: async (id: string) => (id === 'target' ? target : source) };
   useCase.conversationService = { queryById: async () => ({ projectId: 'project', acpOptions: { modelId: 'conversation-model' } }) };
   let effective: any;
-  useCase.executeForAgent = async function* (_input: any, agent: any) { effective = agent; return 'done'; };
-  const input = { agentId: 'target', userPrompt: 'Title', projectId: 'project', lifecycleTrigger: 'child', hookActionPath: ['source', 'target'], hookEngineSourceAgentId: 'source', parentConversationId: 'conversation' };
+  // biome-ignore lint/correctness/useYield: Identity fixture completes without stream chunks.
+  useCase.executeForAgent = async function* (_input: any, agent: any) {
+    effective = agent;
+    return 'done';
+  };
+  const input = {
+    agentId: 'target',
+    userPrompt: 'Title',
+    projectId: 'project',
+    lifecycleTrigger: 'child',
+    hookActionPath: ['source', 'target'],
+    hookEngineSourceAgentId: 'source',
+    parentConversationId: 'conversation',
+  };
   expect(await useCase.execute(input).next()).toEqual({ done: true, value: 'done' });
-  expect(effective).toMatchObject({ id: 'target', tools: ['rename'], systemPrompt: 'Title only', model: source.model, executionSequence: source.executionSequence, acpOptions: { modeId: 'safe', modelId: 'conversation-model' } });
+  expect(effective).toMatchObject({
+    id: 'target',
+    tools: ['rename'],
+    systemPrompt: 'Title only',
+    model: source.model,
+    executionSequence: source.executionSequence,
+    acpOptions: { modeId: 'safe', modelId: 'conversation-model' },
+  });
   await expect(useCase.execute({ ...input, lifecycleTrigger: 'conversation' }).next()).rejects.toThrow('requires a delegated Hook');
   useCase.conversationService = { queryById: async () => ({ projectId: 'other-project', acpOptions: {} }) };
   await expect(useCase.execute(input).next()).rejects.toThrow('another project');
@@ -1077,13 +1148,26 @@ it('creates the first chat identity before lifecycle capture and emits it exactl
   const persisted: any[] = [];
   useCase.agentService = { queryAgentById: async () => ({ id: 'agent', name: 'Lilkagent', scopeProjectId: 'project' }) };
   useCase.conversationService = {
-    create: async (data: any) => { const row = { ...data, id: 'created-conversation' }; persisted.push(row); return row; },
+    create: async (data: any) => {
+      const row = { ...data, id: 'created-conversation' };
+      persisted.push(row);
+      return row;
+    },
     queryById: async () => persisted[0],
   };
-  useCase.messagesRepository = { findHistoryByConversationId: async () => [] };
-  useCase.stableLifecycle = new StableAgentLifecycle({ emit: async (event) => { events.push(event); } });
+  useCase.messagesRepository = { findHistoryByConversationId: async () => [], countUserMessages: async () => 0 };
+  useCase.stableLifecycle = new StableAgentLifecycle({
+    emit: async (event) => {
+      events.push(event);
+    },
+  });
   let executions = 0;
-  useCase.executeForAgent = async function* (input: any) { executions++; expect(input.conversationId).toBe('created-conversation'); yield { type: 'text-delta', delta: 'Answer' }; return 'message'; };
+  useCase.executeForAgent = async function* (input: any) {
+    executions++;
+    expect(input.conversationId).toBe('created-conversation');
+    yield { type: 'text-delta', delta: 'Answer' };
+    return 'message';
+  };
   const chunks: any[] = [];
   for await (const chunk of useCase.execute({ agentId: 'agent', projectId: 'project', userPrompt: 'New thread' })) chunks.push(chunk);
   expect(chunks.filter((chunk) => chunk.type === 'conversation-created')).toEqual([{ type: 'conversation-created', conversationId: 'created-conversation' }]);
@@ -1091,4 +1175,156 @@ it('creates the first chat identity before lifecycle capture and emits it exactl
   expect(events.every((event) => event.conversationId === 'created-conversation')).toBe(true);
   expect(executions).toBe(1);
   expect(persisted).toHaveLength(1);
+});
+
+it('reuses one delivered USER and its frozen hook context during recovery without rerunning lifecycle effects', async () => {
+  const provenance = {
+    sourceConversationId: 'parent',
+    sourceConversationTitle: 'Principal',
+    targetConversationId: 'child',
+    targetConversationTitle: 'Revisor',
+    message: 'Return exactly OK',
+  };
+  const user: any = {
+    id: 'delivered-user',
+    conversationId: 'child',
+    role: 'user',
+    actorUserId: 'account',
+    content: [{ type: 'text', text: provenance.message }],
+    providerMetadata: { conversationMessage: provenance },
+  };
+  const captured = { revision: 7, instructions: 'frozen instructions', turnContext: 'frozen context', context: null };
+  const lifecycleCounts: number[] = [];
+  let hooks = 0,
+    lifecycle = 0,
+    creates = 0,
+    accepted = 0;
+  const boundary = new Error('before inference');
+  const useCase = Object.assign(Object.create(GenerateConversationStreamUseCase.prototype), {
+    logger: createLogger(),
+    fallbackContinuation: createFallbackContinuation(),
+    moduleRef: createModuleRef(),
+    agentService: { queryAgentById: async () => ({ id: 'agent', name: 'Agent' }) },
+    conversationService: {
+      queryById: async () => ({ id: 'child', projectId: 'project' }),
+      touch: async () => ({ id: 'child', projectId: 'project', kind: ConversationKind.AGENT }),
+    },
+    worktrees: { listProjectWorktrees: async () => ({ repositories: [], workspacePath: '/tmp' }) },
+    promptDirectiveResolver: { resolve: async (prompt: string) => ({ prompt, originalPrompt: prompt, parts: [] }) },
+    localAttachmentResolver: { resolve: async () => [] },
+    userSettingsService: { getOrCreateDefault: async () => ({ id: 'account' }) },
+    userPromptParser: { parse: (text: string) => [{ type: 'text', text }] },
+    contextHooks: {
+      capture: async () => {
+        hooks++;
+        return captured;
+      },
+    },
+    stableLifecycle: {
+      executeStream: (_input: any, stream: any) => {
+        lifecycleCounts.push(_input.userMessageCount);
+        lifecycle++;
+        return stream;
+      },
+    },
+    messagesRepository: {
+      findContextMessageById: async () => user,
+      hasActiveContextMessage: async () => true,
+      findHistoryByConversationId: async () => [user],
+      countUserMessages: async (_id: string, excludedId?: string) => excludedId === user.id ? 0 : 1,
+      findContextHistoryByConversationId: async () => [user],
+      createUserConversationMessage: async () => {
+        creates++;
+        throw new Error('must reuse incoming USER');
+      },
+      updateMessage: async (_id: string, update: any) => Object.assign(user, update),
+    },
+  }) as GenerateConversationStreamUseCase;
+  const input: any = {
+    agentId: 'agent',
+    conversationId: 'child',
+    projectId: 'project',
+    userPrompt: provenance.message,
+    resumeUserMessageId: user.id,
+    conversationMessage: provenance,
+    onUserMessagePersisted: () => {
+      accepted++;
+      throw boundary;
+    },
+  };
+  const drain = async (value: any) => {
+    for await (const _chunk of useCase.execute(value)) {
+      /* drain to inference boundary */
+    }
+  };
+  await expect(drain(input)).rejects.toBe(boundary);
+  expect(user.providerMetadata.subagentRecoveryContext).toMatchObject({
+    version: 1,
+    capturedContextPlan: captured,
+    sessionContext: 'frozen instructions',
+    parsedPrompt: [{ type: 'text', text: provenance.message }],
+  });
+  await expect(drain({ ...input, deliveryRecovery: true })).rejects.toBe(boundary);
+  expect({ hooks, lifecycle, creates, accepted }).toEqual({ hooks: 1, lifecycle: 2, creates: 0, accepted: 2 });
+  expect(lifecycleCounts).toEqual([1, 1]);
+});
+
+it('rejects invalid or ambiguous delivery recovery before any lifecycle hook runs', async () => {
+  const provenance = {
+    sourceConversationId: 'parent',
+    sourceConversationTitle: 'Parent',
+    targetConversationId: 'child',
+    targetConversationTitle: 'Child',
+    message: 'same prompt',
+  };
+  for (const scenario of ['content', 'owner', 'scope', 'no-snapshot', 'no-id', 'missing-anchor', 'changed-account'] as const) {
+    let effects = 0;
+    const user: any = {
+      id: 'user',
+      conversationId: scenario === 'scope' ? 'other' : 'child',
+      role: 'user',
+      actorUserId: scenario === 'owner' ? 'other-account' : 'account',
+      content: scenario === 'content' ? 'different prompt' : 'same prompt',
+      providerMetadata: {
+        conversationMessage: provenance,
+        ...(['missing-anchor', 'changed-account'].includes(scenario) ? { subagentRecoveryContext: { version: 1, parsedPrompt: [] } } : {}),
+      },
+    };
+    const useCase = Object.assign(Object.create(GenerateConversationStreamUseCase.prototype), {
+      agentService: { queryAgentById: async () => ({ id: 'agent' }) },
+      messagesRepository: { findContextMessageById: async () => user,
+      hasActiveContextMessage: async () => false, findContextHistoryByConversationId: async () => [] },
+      userSettingsService: { getOrCreateDefault: async () => ({ id: 'account' }) },
+      stableLifecycle: {
+        executeStream: () => {
+          effects++;
+          throw new Error('must not execute hooks');
+        },
+      },
+    }) as GenerateConversationStreamUseCase;
+    await expect(
+      useCase
+        .execute({
+          agentId: 'agent',
+          conversationId: 'child',
+          userPrompt: 'same prompt',
+          conversationMessage: provenance,
+          resumeUserMessageId: scenario === 'no-id' ? undefined : 'user',
+          accountUserId: scenario === 'changed-account' ? 'previous-account' : undefined,
+          deliveryRecovery: true,
+        } as any)
+        .next(),
+    ).rejects.toThrow(
+      scenario === 'no-id'
+        ? 'SUBAGENT_RESUME_MESSAGE_REQUIRED'
+        : scenario === 'changed-account'
+          ? 'SUBAGENT_PRINCIPAL_CHANGED'
+          : scenario === 'missing-anchor'
+            ? 'SUBAGENT_RESUME_CONTEXT_ANCHOR_MISSING'
+            : scenario === 'no-snapshot'
+              ? 'SUBAGENT_RETRY_CONTEXT_REQUIRES_RECONCILIATION'
+              : 'SUBAGENT_RESUME_MESSAGE_MISMATCH',
+    );
+    expect(effects).toBe(0);
+  }
 });

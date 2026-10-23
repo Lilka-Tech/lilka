@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
+import { AssignOrphansToDefaultProjectSeed } from '@/server/lilka/projects/outbound/seed/assign-orphans-to-default-project.seed';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
@@ -122,7 +123,9 @@ it('keeps skill grants stable across native assistant migration and repeated boo
     expect(firstCopies.every((copy) => skills.some((source) => source.id === copy.clonedFromSkillId))).toBe(true);
     const otherProject = await db.getRepository(ProjectEntity).save({ id: randomUUID(), name: 'Second project' });
     const otherAgent = await db.getRepository(AgentEntity).save({
-      name: 'lilkagent', scopeProjectId: otherProject.id, systemPrompt: readFileSync('test/shared/fixtures/lilkagent-v5.prompt.txt', 'utf8'),
+      name: 'lilkagent',
+      scopeProjectId: otherProject.id,
+      systemPrompt: readFileSync('test/shared/fixtures/lilkagent-v5.prompt.txt', 'utf8'),
     });
     await service.ensureForProject(otherProject.id);
     await service.ensureForProject(project.id);
@@ -137,7 +140,8 @@ it('keeps skill grants stable across native assistant migration and repeated boo
     await permissions.delete({ agentId: otherAgent.id });
     await permissions.save({ agentId: otherAgent.id, kind: ToolCallPermissionKind.SKILL, skillId: skills[1].id });
     await db.query('INSERT OR IGNORE INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
-      `20261017-native-core-skills-v1:${otherAgent.id}`, '{}',
+      `20261017-native-core-skills-v1:${otherAgent.id}`,
+      '{}',
     ]);
     await service.ensureForProject(otherProject.id);
     await service.ensureForProject(otherProject.id);
@@ -149,6 +153,29 @@ it('keeps skill grants stable across native assistant migration and repeated boo
     await service.ensureForProject(project.id);
     expect(await permissions.countBy({ agentId: agent.id })).toBe(0);
     expect(await db.getRepository(SkillEntity).countBy({ originProjectId: project.id })).toBe(CORE_SKILL_DEFINITIONS.length);
+    const ownership = new AssignOrphansToDefaultProjectSeed(logger, { execute: async () => project } as never, db);
+    await ownership.runBootstrap();
+    await ownership.runBootstrap();
+    const canonicalQuery = new QuerySkillByNameUseCase(
+      logger,
+      new SkillRepositoryAdapter(logger, db.getRepository(SkillEntity), db.getRepository(SkillFileEntity)),
+    );
+    const coreSeed = new CoreSkillsSeed(
+      logger,
+      new CreateSkillUseCase(logger, mutations),
+      new UpdateSkillUseCase(logger, mutations),
+      new CreateSkillFileUseCase(mutations),
+      new UpdateSkillFileUseCase(mutations),
+      canonicalQuery,
+    );
+    await coreSeed.runBootstrap();
+    await coreSeed.runBootstrap();
+    await service.ensureForProject(project.id);
+    await service.ensureForProject(project.id);
+    expect(await permissions.countBy({ agentId: agent.id })).toBe(0);
+    expect(await db.getRepository(SkillEntity).countBy({ installationOrigin: 'system' })).toBe(CORE_SKILL_DEFINITIONS.length);
+    expect(await db.getRepository(SkillEntity).countBy({ originProjectId: project.id })).toBe(CORE_SKILL_DEFINITIONS.length * 2);
+    expect((await canonicalQuery.execute('Lilka Harness Engineer', undefined, true))?.originProjectId).toBe(project.id);
   } finally {
     await db.destroy();
     await rm(root, { recursive: true, force: true });

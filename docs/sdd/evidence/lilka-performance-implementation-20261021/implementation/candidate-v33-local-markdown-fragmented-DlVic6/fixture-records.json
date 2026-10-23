@@ -1,0 +1,1188 @@
+{
+  "platform": {
+    "behavior": "explicit-unavailable-not-default-success",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/trpc/projectRouter.listMyProjects",
+        "status": 503
+      }
+    ]
+  },
+  "cleanupDiagnostics": [],
+  "omittedCleanupDiagnostics": 0,
+  "setupError": null,
+  "http": [
+    {
+      "sequence": 0,
+      "type": "accepted",
+      "turnId": "http-1",
+      "requestBytes": 2840
+    },
+    {
+      "sequence": 1,
+      "type": "chunk",
+      "turnId": "http-1"
+    },
+    {
+      "sequence": 2,
+      "type": "completed",
+      "turnId": "http-1"
+    },
+    {
+      "sequence": 3,
+      "type": "accepted",
+      "turnId": "http-2",
+      "requestBytes": 2947
+    },
+    {
+      "sequence": 4,
+      "type": "chunk",
+      "turnId": "http-2"
+    },
+    {
+      "sequence": 5,
+      "type": "completed",
+      "turnId": "http-2"
+    }
+  ],
+  "team": [],
+  "cancelRestart": [
+    [
+      {
+        "sequence": 0,
+        "type": "accepted",
+        "turnId": "gfm-0",
+        "requestBytes": 2845
+      },
+      {
+        "sequence": 1,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 2,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 3,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 4,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 5,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 6,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 7,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 8,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 9,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 10,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 11,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 12,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 13,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 14,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 15,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 16,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 17,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 18,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 19,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 20,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 21,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 22,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 23,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 24,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 25,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 26,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 27,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 28,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 29,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 30,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 31,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 32,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 33,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 34,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 35,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 36,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 37,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 38,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 39,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 40,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 41,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 42,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 43,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 44,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 45,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 46,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 47,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 48,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 49,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 50,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 51,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 52,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 53,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 54,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 55,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 56,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 57,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 58,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 59,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 60,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 61,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 62,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 63,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 64,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 65,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 66,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 67,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 68,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 69,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 70,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 71,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 72,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 73,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 74,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 75,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 76,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 77,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 78,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 79,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 80,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 81,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 82,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 83,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 84,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 85,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 86,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 87,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 88,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 89,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 90,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 91,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 92,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 93,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 94,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 95,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 96,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 97,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 98,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 99,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 100,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 101,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 102,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 103,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 104,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 105,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 106,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 107,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 108,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 109,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 110,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 111,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 112,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 113,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 114,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 115,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 116,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 117,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 118,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 119,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 120,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 121,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 122,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 123,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 124,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 125,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 126,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 127,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 128,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 129,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 130,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 131,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 132,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 133,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 134,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 135,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 136,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 137,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 138,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 139,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 140,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 141,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 142,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 143,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 144,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 145,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 146,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 147,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 148,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 149,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 150,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 151,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 152,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 153,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 154,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 155,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 156,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 157,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 158,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 159,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 160,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 161,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 162,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 163,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 164,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 165,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 166,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 167,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 168,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 169,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 170,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 171,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 172,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 173,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 174,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 175,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 176,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 177,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 178,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 179,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 180,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 181,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 182,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 183,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 184,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 185,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 186,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 187,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 188,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 189,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 190,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 191,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 192,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 193,
+        "type": "chunk",
+        "turnId": "gfm-0"
+      },
+      {
+        "sequence": 194,
+        "type": "completed",
+        "turnId": "gfm-0"
+      }
+    ]
+  ],
+  "acp": [
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "ready",
+      "role": "agent",
+      "mode": "cooperative"
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "request",
+      "method": "initialize",
+      "id": 0
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "lifecycle-request",
+      "token": "lifecycle:90775:1",
+      "method": "initialize"
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "request",
+      "method": "session/new",
+      "id": 1
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "lifecycle-request",
+      "token": "lifecycle:90775:2",
+      "method": "session/new"
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "request",
+      "method": "session/prompt",
+      "id": 2
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "turn-request",
+      "token": "packaged-acp-two-turn-1:2",
+      "turnIndex": 0,
+      "sessionId": "packaged-acp-two-turn-1"
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "turn-complete",
+      "sessionId": "packaged-acp-two-turn-1",
+      "turn": 1,
+      "cancelled": false
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "request",
+      "method": "session/close",
+      "id": 3
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90775,
+      "type": "exit",
+      "code": 0
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "ready",
+      "role": "agent",
+      "mode": "cooperative"
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "request",
+      "method": "initialize",
+      "id": 0
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "lifecycle-request",
+      "token": "lifecycle:90788:1",
+      "method": "initialize"
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "request",
+      "method": "session/new",
+      "id": 1
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "lifecycle-request",
+      "token": "lifecycle:90788:2",
+      "method": "session/new"
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "request",
+      "method": "session/prompt",
+      "id": 2
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "turn-request",
+      "token": "packaged-acp-two-turn-1:2",
+      "turnIndex": 1,
+      "sessionId": "packaged-acp-two-turn-1"
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "turn-complete",
+      "sessionId": "packaged-acp-two-turn-1",
+      "turn": 1,
+      "cancelled": false
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "request",
+      "method": "session/close",
+      "id": 3
+    },
+    {
+      "nonce": "d678a050-3491-4dec-8fe6-3fda33f48149",
+      "pid": 90788,
+      "type": "exit",
+      "code": 0
+    }
+  ],
+  "acpAcceptedSequence": [
+    {
+      "turnIndex": 0,
+      "pid": 90775,
+      "sessionId": "packaged-acp-two-turn-1"
+    },
+    {
+      "turnIndex": 1,
+      "pid": 90788,
+      "sessionId": "packaged-acp-two-turn-1"
+    }
+  ],
+  "acpOracleErrors": [],
+  "cleanupErrors": []
+}

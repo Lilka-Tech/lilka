@@ -1,0 +1,42 @@
+bun test v1.4.2 (744846f84)
+
+test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.test.ts:
+(pass) N01 / SC29 persistent watcher private fixtures > prunes 10k dependency entries before traversal, shares lexical roots, contains symlinks, rename/delete and close [2228.07ms]
+(pass) N01 / SC29 persistent watcher private fixtures > rejects a newly added file symlink whose target is outside the watched root in private H01 data [1047.58ms]
+(pass) N01 / SC29 persistent watcher private fixtures > canonical symlink aliases and ancestor subscriptions share the same watcher; handoff narrows after release [569.51ms]
+(pass) N01 / SC29 persistent watcher private fixtures > filters file patterns before file watch registration and expands/shrinks the shared pattern union [462.54ms]
+(pass) N01 / SC29 persistent watcher private fixtures > explicit ignored root remains opt-in; release during lazy setup cannot resurrect handles [224.84ms]
+(pass) N01 / SC29 persistent watcher private fixtures > coalesces duplicate paths, bounds pending state and flushes the last burst without dropping files [260.58ms]
+(pass) N01 / SC29 persistent watcher private fixtures > scope rejects sibling prefixes and nested artifacts without rejecting explicit roots [0.06ms]
+
+test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/native-watch-fixture.test.ts:
+(pass) N01/SC29 real native private filesystem > canonical aliases/ancestor scopes share one OS stream, release narrows it, rename/delete survive and outside symlinks stay silent [885.14ms]
+(pass) N01/SC29 real native private filesystem > 100k ignored dependency entries cause no application traversal or downstream events in native streaming [15361.66ms]
+
+test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter.test.ts:
+(pass) NodeFsSyncWatchAdapter > yields the real changed absolute path instead of a bare boolean [152.03ms]
+(pass) NodeFsSyncWatchAdapter > dedupes multiple events for the same path within one debounce window [152.41ms]
+(pass) NodeFsSyncWatchAdapter > falls back to an empty array (refresh everything) when the filename is unknown [152.37ms]
+(pass) NodeFsSyncWatchAdapter > emits a full-refresh sentinel for .git changes while ignoring node_modules [152.36ms]
+(pass) NodeFsSyncWatchAdapter > starts a new empty batch after each yielded emission [303.17ms]
+(pass) NodeFsSyncWatchAdapter > closes watcher when subscription signal is aborted while waiting [1.30ms]
+(pass) NodeFsSyncWatchAdapter > shares identical roots and closes the OS stream immediately when a paused final observer aborts [153.64ms]
+(pass) NodeFsSyncWatchAdapter > bounded native bursts use the lossless full-refresh sentinel instead of retaining unlimited paths [154.46ms]
+
+test/unit/server/lilka/modules/filesystem-watcher/domain/use-cases/sync-watch-folder.use-case.test.ts:
+(pass) SubscribeFolderChangesUseCase > reports paths in the caller path namespace after validation canonicalizes a macOS alias [0.25ms]
+(pass) SubscribeFolderChangesUseCase > preserves the empty-path sentinel used for a full client refresh [0.04ms]
+
+test/unit/server/lilka/modules/filesystem-watcher/domain/services/persistent-watch-manager.service.test.ts:
+(pass) PersistentWatchManagerService > registers a watch and acquires the folder [0.11ms]
+(pass) PersistentWatchManagerService > rejects registration when file pattern is invalid [0.30ms]
+(pass) PersistentWatchManagerService > rejects registration when file pattern is excessive [0.07ms]
+(pass) PersistentWatchManagerService > keeps the previous watch when an updated pattern is invalid [0.06ms]
+(pass) PersistentWatchManagerService > updates a watch and moves folder references when folder path changes [0.04ms]
+(pass) PersistentWatchManagerService > unregisters a watch and releases the folder [0.02ms]
+(pass) PersistentWatchManagerService > dispatches file events with folder, event-type, and pattern filtering [0.23ms]
+
+ 26 pass
+ 0 fail
+ 374 expect() calls
+Ran 26 tests across 5 files. [22.77s]

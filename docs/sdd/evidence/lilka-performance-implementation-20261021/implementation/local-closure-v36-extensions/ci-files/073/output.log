@@ -1,0 +1,9 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/memory-lifecycle.test.ts:
+(pass) SC04 actual SQLite scoped oracle preserves independent partitions and rejects body/identity/outbox changes [5.98ms]
+
+ 1 pass
+ 0 fail
+ 8 expect() calls
+Ran 1 test across 1 file. [25.00ms]

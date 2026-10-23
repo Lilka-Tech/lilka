@@ -13,7 +13,7 @@ export class ClosedExecutionCheckpointService {
   constructor(private readonly runs: ConversationGenerationRunRepository) {}
 
   async suspend(input: SuspendClosedExecutionInput): Promise<ClosedExecutionCheckpoint> {
-    const run = await this.runs.findById(input.runId);
+    const run = await (this.runs.findClosedResumeById?.bind(this.runs) ?? this.runs.findById.bind(this.runs))(input.runId);
     if (!run) throw new NotFoundException(`Conversation generation run not found: ${input.runId}`);
     const checkpoint: ClosedExecutionCheckpoint = { ...input, version: (run.checkpointVersion ?? 0) + 1 };
     await this.runs.update(input.runId, {
@@ -51,7 +51,7 @@ export class ClosedExecutionCheckpointService {
   }
 
   async resumeForRun(input: { runId: UUID; expectedVersion: number; values: Record<string, unknown> }): Promise<ClosedExecutionCheckpoint> {
-    const run = await this.runs.findById(input.runId);
+    const run = await (this.runs.findClosedResumeById?.bind(this.runs) ?? this.runs.findById.bind(this.runs))(input.runId);
     const checkpoint = run?.closedCheckpoint as ClosedExecutionCheckpoint | null | undefined;
     if (!checkpoint) throw new NotFoundException(`Closed execution checkpoint not found: ${input.runId}`);
     if (run?.status !== 'waiting_input') throw new ConflictException('Closed execution run is not waiting for input');

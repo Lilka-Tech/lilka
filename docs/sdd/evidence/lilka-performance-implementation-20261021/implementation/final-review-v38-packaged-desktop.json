@@ -1,0 +1,1444 @@
+{
+  "review": "independent read-only current V38 packaged evidence",
+  "status": "35-latest-packaged-passed-global-ci-pending",
+  "receipt": {
+    "schemaVersion": 1,
+    "sourceFingerprint": "7a6a785886eade989a5d6457db9de757ffa9ccfe8292f08c0965f29f85de39e7",
+    "appSha256": "0bbc0cbafe29ab1fd53bedbee3055583d27ca08dab0ee67d354712b09e5210e2",
+    "serverSha256": "7103f90e37ce0874ad6d90dd7a3dd3f721e7dbe25d71006861946b3c6a11c093",
+    "recordedAtUtc": "2026-10-23T01:05:54.224Z",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "failures": [],
+  "reports": [
+    {
+      "campaign": "optimistic-acp-feedback",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T012341Z.json",
+      "report": "/private/tmp/lilka-quality-XSSrcS/artifacts/packaged-report.json",
+      "reportSha256": "b9e8d3a1e58744d42a40d4570776a0457addabba92cfe14c91cd5d114c7c5162",
+      "policySha256": "c7d643bee20bb5b24062651bf1aaba06858d7c55a15762f6cdf93c90f461c031",
+      "manifestSha256": "5f9b4d7fc66a5a81e59bfa123ecac26f733d7ac9f8a168308acf155fe296e08f",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 25
+    },
+    {
+      "campaign": "basic",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-nIw8mZ/artifacts/packaged-report.json",
+      "reportSha256": "a4873dca62545161a98011f251a3415f8faf08baccac8cc533f3c9ec0ada4b5c",
+      "policySha256": "9e30156f89cb00958fad309873161f4e15d5a9b316a2787e8ef77b589442a6d6",
+      "manifestSha256": "95c632e951fa813f4ae7f37f0d93ebede2788041d31c4f27040b0f01c6133f4b",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 13
+    },
+    {
+      "campaign": "expanded",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-YQFiOP/artifacts/packaged-report.json",
+      "reportSha256": "ebde2fb24cec180fe771a2e75674ff47be1a89d944a9fa58edaf1b1f55ea6006",
+      "policySha256": "2321947f497e37de6cdd32059d1444630bb20961759c0f43ad2fd90f5504638c",
+      "manifestSha256": "7324a344b50dcc4fcab4250581fb011eb1249e5960416da6efa7b76948a80d23",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 43
+    },
+    {
+      "campaign": "parallel-team",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-F1fDGM/artifacts/packaged-report.json",
+      "reportSha256": "7ba767a7117fa6198cafb6d4077b6ee7d9996455cd3dab8e79e7c1fde1da8684",
+      "policySha256": "b4574da1423c7de577971c60a69156452ded4b6b72890d2c7087b8de75e77261",
+      "manifestSha256": "307276112f3ee3b784eb6e00a00cce050cd1bcf6ad1038b67b024ea6306cf2ae",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 15
+    },
+    {
+      "campaign": "fanout40",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-Rh2V3Y/artifacts/packaged-report.json",
+      "reportSha256": "0f171f2fc5f21429e8703d9339eb6ed63fa3178cac887e4774b2e7549888f7a8",
+      "policySha256": "47842df79a07471d31ef6232b0927826544f79c5027a8a6e6fc94fb79349a31c",
+      "manifestSha256": "fdf341b9c547d44f27c02fca084b9b7cc13312d4a07ff608cf96dd56e509b52b",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 15
+    },
+    {
+      "campaign": "two-teams40",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-9SC5cE/artifacts/packaged-report.json",
+      "reportSha256": "6cd39fd66ca8c89f3c5c3db329246a16b1580480d5af8cb1f94cce4b1d681a14",
+      "policySha256": "14dc20b6e25fcdc9dac4a8f92e8696fe257ec514fdcf10e32e97e4096047c409",
+      "manifestSha256": "b81dcc8a5b3b6c5bf99af738873f87d32404879d02b075c3a2b14e2830e802f8",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 16
+    },
+    {
+      "campaign": "queued-cancel",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-QG7Wzs/artifacts/packaged-report.json",
+      "reportSha256": "6bf569d56cdddb841ec4ae36fc5af5afd1fad8c124993a8f6f1808dded7b83c7",
+      "policySha256": "e8a42ef41d1047cc67a2fa2468f4d297adf572e7e53fec78d2e0e37158120cef",
+      "manifestSha256": "3ba64c6160fc8d58cbaa12e0a937e5b29646da768d4c7e3864ce43430d44d690",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 15
+    },
+    {
+      "campaign": "dialogue",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-JHEbJS/artifacts/packaged-report.json",
+      "reportSha256": "0f4d1b34f7226e5a3bc1579bb46327fcc66143c69e20f77d48db60a6a862a080",
+      "policySha256": "5993f906c4334a6c610edbebbc15808b3dd3cec1e615aa221f0d3de97cf3dd88",
+      "manifestSha256": "5918205ad155c828dd78efb94cc50517b26b15f04605d808c9c6a77cf587f847",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 16
+    },
+    {
+      "campaign": "dialogue-interruptions",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-QC4UkZ/artifacts/packaged-report.json",
+      "reportSha256": "c82e5173b6622ce698a2d55019d0820321864b2134ec4688fc1041152f1b3c58",
+      "policySha256": "c974aabbe2cdce51e1605249f28b9b0770973b0c1d9b84e30070f2d766a0cbe5",
+      "manifestSha256": "3684e339ffc654cb3c71f8f175d4624822d3d08cdb19c5a711b3da32ed09b08e",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 25
+    },
+    {
+      "campaign": "bounded-replay",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-w91Ult/artifacts/packaged-report.json",
+      "reportSha256": "2ad31f2550aa5fc2678c6669d73d767121fabb748bd9ee582f1bd5db5c50a374",
+      "policySha256": "7d16df93fd8e860dbac24bbafc70a6fef0e270b3896c1eadf1c3ce6dfec68adf",
+      "manifestSha256": "ca250731a0bec6a27baa8e96a74d599d5d78d4812885c88d92861bad34d937c1",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 13
+    },
+    {
+      "campaign": "crash-matrix",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-NfjVJ1/artifacts/packaged-report.json",
+      "reportSha256": "583e9973e52089f2618506a04411e7d3ddf8e32d5d3b45039bc8cb3fd433cd84",
+      "policySha256": "0d982403ecd2049f8847727711272a0141e393382e94bba48126ad855f6f4f3c",
+      "manifestSha256": "2cfc7f5f325d4d8d0ee274b5e4402272e96c9b568c2597672c71d8e86a834d26",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 56
+    },
+    {
+      "campaign": "workflow",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-gQf2tJ/artifacts/packaged-report.json",
+      "reportSha256": "fd40f72da55bd9cd639f06678126f6d02b596bc4d033078169c10fa90c2fc9ba",
+      "policySha256": "42cef24d28b2f5b02968c627c79c4d10b7432ae5c126c904ac57f296ab99bcca",
+      "manifestSha256": "04c695e36296eb6879f2dc4d415fc7b24312f662a7fbee702cb8ed9bc5a75d92",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 12
+    },
+    {
+      "campaign": "router",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-Ow97ny/artifacts/packaged-report.json",
+      "reportSha256": "a6df2a669b0790cabd09de201155796b71ea1640ffd17d392adf755965ab78ae",
+      "policySha256": "ded97bdbb3fd06e1f724efb0d250b9141269b199480072b0b938f728298c7af6",
+      "manifestSha256": "d734e49ae347a478c4b67b539350c83142b3b3a3858728fd3babe6deaf6714a0",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 14
+    },
+    {
+      "campaign": "storage-quota",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-TJmDpC/artifacts/packaged-report.json",
+      "reportSha256": "a67e29e5046b6008283a7330e75ed90b989f65071aafa38f4bf95ea12c8a88ad",
+      "policySha256": "dcedc69001abc7c8352937d93ab43952e03bc193bf7609ec67700f1b398625c5",
+      "manifestSha256": "1d338eb1127c53ea03d524190e35f9b003b5cde83140ad5a5a69a6103a7235d7",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 15
+    },
+    {
+      "campaign": "startup-large",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010858Z.json",
+      "report": "/private/tmp/lilka-quality-NCSrxB/artifacts/packaged-report.json",
+      "reportSha256": "7015a28c92f37cbf7ff7eccec6a0e9ad9ceb87166962c64ffa07ac7e56fde78d",
+      "policySha256": "4726989660a709471c1b10720add1b8d581d4c63eefb513ff45fb0170ad45f34",
+      "manifestSha256": "f888f3cf37cd3a039f56e360801874491e6c6ca1d1d6e9fffa22464333f89a23",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 68
+    },
+    {
+      "campaign": "acp-lifecycle",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T011647Z.json",
+      "report": "/private/tmp/lilka-quality-mDtNVz/artifacts/packaged-report.json",
+      "reportSha256": "4765c4a18b84713e47d522d45541c81aa3d178b238d32aa5f02cd52ba2c3fcba",
+      "policySha256": "0316b81a19fe33088d329076639787629bff6ccfc8f2f814b9a18c7ddf6c785a",
+      "manifestSha256": "c110fc47a1cb81816a84ca5f0522256bae0404b36e875d8700d12359e7e4ecc3",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 51
+    },
+    {
+      "campaign": "acp-policy",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T011647Z.json",
+      "report": "/private/tmp/lilka-quality-Xofhvx/artifacts/packaged-report.json",
+      "reportSha256": "6e4b9945991300424cc455cdf9003a89f5d72eec8026c9b8f47f40e8cd8f98fb",
+      "policySha256": "a6736d2156866538d09eea5e9135d50d93380983fa07a7f182375e3bffb64451",
+      "manifestSha256": "4478489a70f73d83570fb39dc32567962cff17dd5441a9b19a204d74017afde7",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 30
+    },
+    {
+      "campaign": "acp-native-pressure",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T012341Z.json",
+      "report": "/private/tmp/lilka-quality-ybxZm8/artifacts/packaged-report.json",
+      "reportSha256": "5aba04664286bd9d10eace92eb4261af0f03f91687e88e3dfc22be8ab66768fd",
+      "policySha256": "5a56df385504c4dd800b97026aca737f37037f203be2e7d797fdb8eba38354fb",
+      "manifestSha256": "e045376e26ea0a35cc4db8c8ffff3de30e3b35b1ca257a000d4b51166bef12c5",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 46
+    },
+    {
+      "campaign": "paired-cancel",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T012341Z.json",
+      "report": "/private/tmp/lilka-quality-wPCpCM/artifacts/packaged-report.json",
+      "reportSha256": "469779750382986ec0a7079d0a2eaa061d213551b7ab9b75ead0268da7644378",
+      "policySha256": "9e3c16bd9173131f9b02858f3ad3fc31a1a17824e56a55f0c8e116f8be653e8e",
+      "manifestSha256": "b7966564125a09d77455dc744dd2315ff77ae6ba90d94bdca5ad6bb277564bdb",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 15
+    },
+    {
+      "campaign": "inline-child-restart",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T012341Z.json",
+      "report": "/private/tmp/lilka-quality-lnsWIY/artifacts/packaged-report.json",
+      "reportSha256": "78d047d6d9936367dd9a37957bbfd0904093039ce768b0cd9593771b9c65ba23",
+      "policySha256": "ad099026c85a8e83e4bdd749b4c9d221fcf94b9dab0f7afcf97daf11e901a8b5",
+      "manifestSha256": "8839614b3da51858e72a413c4a784f22363579982991153babb68bbfd247061f",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 26
+    },
+    {
+      "campaign": "replay-intralot",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T012341Z.json",
+      "report": "/private/tmp/lilka-quality-byBdvm/artifacts/packaged-report.json",
+      "reportSha256": "06cfd0e73180f87575f053cad4288f6f9723a344f0c9b6a92499561c38d2291e",
+      "policySha256": "41912103fdcec60c87397b0082545bc5f1331c5fef815520182f89b2dc5b1307",
+      "manifestSha256": "85cf016b8c46ab33ccfc07fc218f23ffe0aafc407a2d2c44d0dc5dccfd2a5f25",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 16
+    },
+    {
+      "campaign": "team-boundaries",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T012341Z.json",
+      "report": "/private/tmp/lilka-quality-PSw1F8/artifacts/packaged-report.json",
+      "reportSha256": "aadba3406d212495b6c0d31b0ccecf15319aad133e1b717e0a50ab98734f2da9",
+      "policySha256": "b08d297a113bfdd91d5b9067179f1a1c1b9d3ba918cfb7ec5d55447f2fdb190e",
+      "manifestSha256": "c714359044b97f1b609fff5db830c3243b717eeb59273bf17d86580f854f1cb4",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 13
+    },
+    {
+      "campaign": "replay-ui-boundaries",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013458Z.json",
+      "report": "/private/tmp/lilka-quality-l8JuQO/artifacts/packaged-report.json",
+      "reportSha256": "1153a85a3a40d2727b3748a85e3f1a99fb17f5a60ebb621ff478a9843b60e224",
+      "policySha256": "c4bbde8bb07ccef201dbd573b6b8d7b0fbd684539bbad5ccacb6a76d58ffae2b",
+      "manifestSha256": "3dc45c351df59407563286ba05f5b3a1346c654d2806ceb1a89cf27ff5b8609a",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 12
+    },
+    {
+      "campaign": "memory-lifecycle",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-N6RQBs/artifacts/packaged-report.json",
+      "reportSha256": "3a372a2db20dad925adc58799ed0289d9ed7561b10b53e191e3b7e1f65885df1",
+      "policySha256": "ed2fe1d2e9d7d1d7cc230c1806b6ba2a82514b2961aade4f944fdb3f9f42315b",
+      "manifestSha256": "3147082d1378a61b32166896ae28512b072258aff25e2cc9d8468e7a81263900",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 32
+    },
+    {
+      "campaign": "markdown-fragmented",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-tcOPUT/artifacts/packaged-report.json",
+      "reportSha256": "e5c30974c5e31a97fc826e6358fe88fb9fc0079a7e43f3d19d78732b14b11b64",
+      "policySha256": "208764bcdf7ab89c7fcae9ea68dd753f304db4fbd38e24fbf5c650523921a47c",
+      "manifestSha256": "803b37d1aff47fc7df9936cd779ff05b9cbe8a2d50e166ae5e693d35e11725aa",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 14
+    },
+    {
+      "campaign": "catalog-scope",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-OqBhRw/artifacts/packaged-report.json",
+      "reportSha256": "8db3c924d89f9a88bf254c8db1a807ac4941b40f923a0de487adb35ab306ded5",
+      "policySha256": "abe834bc2069a63eb3490f43b6dfaf95ab2bcff712650543d54a0faa12e57d33",
+      "manifestSha256": "92a9319996d868c55e99f11bca95f4263fd9a1958900fe823499c39fa63a8bb4",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 13
+    },
+    {
+      "campaign": "history10000",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-oaDJ4Z/artifacts/packaged-report.json",
+      "reportSha256": "729351f51a912c73b2d6e53f86cf95e098c90548a6dc7eb6b07690a0ef5e423d",
+      "policySha256": "32fd3b0d1180d34d3662000a3e48e73028fd90a66fdf265df1c4f31c818add9e",
+      "manifestSha256": "77ad537b1f33384415ada64f0a29fcd07f2f123fadb0637deb9adceda23f578b",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 18
+    },
+    {
+      "campaign": "long-mixed-details",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-jRzaOm/artifacts/packaged-report.json",
+      "reportSha256": "e41b41493d558e95f0543d3f66c73da56a98e3a403e7497734631b59224c1d58",
+      "policySha256": "a62721ebfe756a7ae959175881783091f20e6113ccec2e54342dfc96a595df57",
+      "manifestSha256": "5203eea3dc54e9d876861acc995b4c2ed09ff3f8ee56bf63367ddcfb29a74241",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 19
+    },
+    {
+      "campaign": "dual-task-observers",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-UDbEkH/artifacts/packaged-report.json",
+      "reportSha256": "71c4901b11a52243b236177889c9ae8ea73b8b2ae25b4ab1abfb333d90e3f926",
+      "policySha256": "f41132c50054502266ae00fcc30a514314b7a8d2e4617a071e66a24243bed98c",
+      "manifestSha256": "58220ff386e0410dfaad0fd916c042079bc15b60f0b057ef1b8f6ffc6c9949bd",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 13
+    },
+    {
+      "campaign": "workflow-branch",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-UlZwLZ/artifacts/packaged-report.json",
+      "reportSha256": "ca29b15bfa5341cb074aa09caa06be52f98a567dd7b8b01433dd7375d2d00c90",
+      "policySha256": "07df3311dafd788ba290bcb3db4ea08e77116f967e038a1bb632f751ede8e685",
+      "manifestSha256": "82ce3832cd746457236f762249677c92c8159147f685a5789812392150dc31af",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 16
+    },
+    {
+      "campaign": "delegation-grants",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-spBmNk/artifacts/packaged-report.json",
+      "reportSha256": "c826be14b362bc76e48637dda201cf04f4ed4b62176d32c0efbaaf916a944dc5",
+      "policySha256": "ee2bc52eaff9de1e71f96e98621caf0a66ee197b2878059ceaba6f5f5ba2fe89",
+      "manifestSha256": "d4429d4dfcc1c934ddfd79f108a9947f68dacc7c8a3989a1d32a37087d8569c9",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 24
+    },
+    {
+      "campaign": "watcher-ui",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-DPfP0p/artifacts/packaged-report.json",
+      "reportSha256": "43135064e454cf0d91fb56a57ebc75ea8843fd8709c3d25bf5612b9f5171e70f",
+      "policySha256": "cc13690ff9faf74238ef7c8150a8bd7d585d1bedcba6b1426df989115caca6eb",
+      "manifestSha256": "e77bb654a30771169089436c285c2ba52afabf2a5593a0a5db0aadd2441f2cad",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 13
+    },
+    {
+      "campaign": "native-session-download",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-XRM5nC/artifacts/packaged-report.json",
+      "reportSha256": "9be742e10876c49d0dcbecbb0f430b9cc0405a57eef5be9022f729624b56bac8",
+      "policySha256": "7ae2018bfd76594c66fdda2168e949b3cc50aa1ad30f227cf671a8ce2c82758d",
+      "manifestSha256": "048187fd3f06fc3d1ad093081924fafa433411c07872a0fea839b3a91cd08696",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 20
+    },
+    {
+      "campaign": "storage-pressure",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-n8Z2D9/artifacts/packaged-report.json",
+      "reportSha256": "d5501c265739f187cf3d652702169a9e33c89eae4d20a306734bd79e31f9ddfa",
+      "policySha256": "6203a008acf39bd94ec60f4f9408a3699e191c4a3540c98a2a9d884e7491c094",
+      "manifestSha256": "4252d77762242a1edd339cb77b699d6a33db730ac938987cf7dfb817cb9d2d19",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 17
+    },
+    {
+      "campaign": "storage-physical-full",
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T013004Z.json",
+      "report": "/private/tmp/lilka-quality-dzn0lx/artifacts/packaged-report.json",
+      "reportSha256": "42084bf4806fe66fb5bd81618c6495bf6e4dba2efd2eef5200ec4deedef5a28a",
+      "policySha256": "a8dcc42b7adb6c5e978d96119501bb0bf79fde0f1ef1672f2ea6ed8183795cb7",
+      "manifestSha256": "398c233937162559c8ecfa2419ead937d26bd7ab5ada2807b5761cd56c3214fd",
+      "checks": {
+        "latestExit0": true,
+        "qualityPassed": true,
+        "receiptMatch": true,
+        "runMatch": true,
+        "manifestHashMatch": true,
+        "manifestPorts121": true,
+        "exactPolicyPorts": true,
+        "noWildcard": true,
+        "strictEnforced": true,
+        "actualDeniedIPv4IPv6": true,
+        "ownedCleanup0": true,
+        "reservationsClosed121": true,
+        "runtimePortsDeclared": true
+      },
+      "owned": 16
+    }
+  ],
+  "feedback": {
+    "path": "/private/tmp/lilka-quality-XSSrcS/artifacts/optimistic-acp-feedback.json",
+    "sha256": "85ef25bbb4e431fa3a773e4c080c85a795c66bdaf3a84dcf10167b4d03f02720",
+    "report": {
+      "status": "passed",
+      "scope": "real UI submit/queue/cancel plus strict ACP lifecycle; no fabricated provider state",
+      "cases": [
+        {
+          "kind": "success",
+          "intentionalFixtureTeardownAfterComplete": true,
+          "sending": "Sending…",
+          "preparing": "Waiting for model…",
+          "generating": "Generating response…",
+          "queueLabel": "Queued (1)",
+          "dispatches": 2
+        },
+        {
+          "kind": "cancel",
+          "sending": "Sending…",
+          "preparing": "Waiting for model…",
+          "runId": "ad27020e-e97b-489e-825c-415939553613",
+          "dispatches": 0
+        },
+        {
+          "kind": "ack-cancel",
+          "sending": "Sending…",
+          "stopping": "Stopping…",
+          "realAckWithheld": true,
+          "runId": "61e33706-6965-4990-a9a0-9ce5f115d173",
+          "dispatches": 0
+        },
+        {
+          "kind": "error",
+          "runId": "1a63d057-370d-42b9-98c1-fdad8a74e3b5",
+          "status": "error",
+          "dispatches": 0
+        }
+      ],
+      "currentCase": {
+        "kind": "error",
+        "seed": {
+          "projectId": "34eb8387-4d7f-4eaf-b3d1-95a0c217cecd",
+          "conversationId": "2fe21f40-9aa8-44d2-8157-40fa7640dd9f",
+          "agentId": "84960af4-40ec-4fa6-8502-e09a6352cf90"
+        },
+        "stage": "selected-agent-ready"
+      }
+    }
+  },
+  "boundaries": [
+    "The denial probe executes Node24 under the same supervisor sandbox-exec policy as owned Electron roots. Recorded parent/start identities establish backend ancestry; no separate negative-connect probe per runtime engine is asserted.",
+    "Exact port allowlist does not authenticate endpoint identity or eliminate port handoff races; manifest reserved ports are finite TCP capability scope.",
+    "Outer Seatbelt profile and explicit diagnostic flags qualify performance; normal Chromium sandbox, installed application, Linux/Windows native gates and TCC are not accepted by this evidence.",
+    "Deadline errors fail cleanup acceptance; callbacks may settle after observation timeout. No kernel cancellation or physical-root preservation is inferred when filesystem deletion already started.",
+    "Current V38 startup/progress implementation differs from V36. V36 repeated timing/soaks remain historical evidence and cannot be promoted to V38 performance acceptance."
+  ],
+  "pending": [
+    "Current global CI209 is in progress; no global CI acceptance is claimed.",
+    "Fresh V38 repeated startup/response latency and sustained resource acceptance remain pending; V36 measurements remain historical, not current performance acceptance."
+  ],
+  "execution": "Only JSON/source/policy readback and checksum analysis; no apps/tests/builds launched.",
+  "latestUniqueCampaigns": 35,
+  "ownedTotal": 785,
+  "historicalNegativesPreserved": [
+    {
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010604Z.json",
+      "campaign": "optimistic-acp-feedback",
+      "artifacts": "/private/tmp/lilka-quality-hLEM2X/artifacts",
+      "status": "failed"
+    },
+    {
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T010801Z.json",
+      "campaign": "optimistic-acp-feedback",
+      "artifacts": "/private/tmp/lilka-quality-2JQPby/artifacts",
+      "status": "failed"
+    },
+    {
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T011527Z.json",
+      "campaign": "optimistic-acp-feedback",
+      "artifacts": "/private/tmp/lilka-quality-Fj2gwh/artifacts",
+      "status": "failed"
+    },
+    {
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T011647Z.json",
+      "campaign": "acp-native-pressure",
+      "artifacts": "/private/tmp/lilka-quality-Lgfr8K/artifacts",
+      "status": "failed"
+    },
+    {
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T012212Z.json",
+      "campaign": "optimistic-acp-feedback",
+      "artifacts": "/private/tmp/lilka-quality-kv0x80/artifacts",
+      "status": "failed"
+    },
+    {
+      "manifest": "/tmp/lilka-performance-implementation-20261021/strict-current-v38-20261023T012341Z.json",
+      "campaign": "replay-ui-boundaries",
+      "artifacts": "/private/tmp/lilka-quality-BQM6sh/artifacts",
+      "status": "failed"
+    }
+  ],
+  "replayUi": {
+    "path": "/private/tmp/lilka-quality-l8JuQO/artifacts/replay-ui-forced.json",
+    "sha256": "747456a8dd8eaf3570d427db13f5a5501685e997ded14aac5d44b9497a08ebde",
+    "report": {
+      "status": "passed",
+      "scenario": "SC20-forced-renderer-partial-source-wholebatch-replay-and-retired-ABA",
+      "uiPartialBatchCursor": false,
+      "privateReactOrReducerMutation": false,
+      "transport": "actual Playwright websocket pass-through with bounded withholding and literal disconnect",
+      "abaScope": "original captured retired run/subscription envelope; IDs are not remapped",
+      "cases": [
+        {
+          "kind": "actual-partial-source-gap-wholebatch-replay",
+          "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+          "coalesced": {
+            "batchId": "faf97281-feb4-4005-8f8c-97dc5966e7e0",
+            "digest": "640ea3f9ac934537e24fb42d6bc0aec16a8a5eac6412f2feee720f8bcb43ec6a",
+            "partIndex": 5,
+            "source": {
+              "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+              "sourceStart": 5,
+              "sourceEnd": 1407,
+              "textStart": 11,
+              "textEnd": 8727
+            }
+          },
+          "confirmedPrefixImmutable": true,
+          "gapObserved": true
+        },
+        {
+          "kind": "retired-run-original-wire-and-route-ABA",
+          "runs": [
+            "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "9544e2ed-0cf0-4917-a826-c78250e2c711"
+          ],
+          "assistants": [
+            "86d66f22-1c2f-468a-a0d8-b48d1290db17",
+            "f87f0ab2-cc42-4817-ac01-e67a6d100762"
+          ],
+          "originalEnvelopeReplays": 2,
+          "noStaleMutation": true
+        }
+      ],
+      "rendererJournalRequests": 2,
+      "rendererCursorProof": {
+        "pages": 2,
+        "parts": 6,
+        "continuations": 1,
+        "lastAppliedCursor": {
+          "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+          "sequence": 6,
+          "partIndex": 5
+        },
+        "coalescedCapturedAB": true,
+        "pageContract": "whole durable batches; not a partial-page UI contract",
+        "duplicateParts": 0
+      },
+      "uiPartialProvisionalSource": true,
+      "uiPageContract": "whole-batch journal pages; intrabatch API separately covered",
+      "dispatches": 2,
+      "wire": {
+        "connections": 2,
+        "subscriptions": [
+          {
+            "connection": 1,
+            "id": 11,
+            "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "fromEventIndex": 0
+          },
+          {
+            "connection": 2,
+            "id": 11,
+            "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "fromEventIndex": 0
+          },
+          {
+            "connection": 2,
+            "id": 16,
+            "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "fromEventIndex": 1415
+          },
+          {
+            "connection": 2,
+            "id": 25,
+            "runId": "9544e2ed-0cf0-4917-a826-c78250e2c711",
+            "fromEventIndex": 0
+          },
+          {
+            "connection": 2,
+            "id": 33,
+            "runId": "9544e2ed-0cf0-4917-a826-c78250e2c711",
+            "fromEventIndex": 0
+          }
+        ],
+        "retired": [
+          {
+            "connection": 2,
+            "id": 11,
+            "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "kind": "server-stopped"
+          },
+          {
+            "connection": 2,
+            "id": 11,
+            "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "kind": "client-stop"
+          },
+          {
+            "connection": 2,
+            "id": 16,
+            "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "kind": "client-stop"
+          },
+          {
+            "connection": 2,
+            "id": 16,
+            "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "kind": "server-stopped"
+          },
+          {
+            "connection": 2,
+            "id": 25,
+            "runId": "9544e2ed-0cf0-4917-a826-c78250e2c711",
+            "kind": "client-stop"
+          },
+          {
+            "connection": 2,
+            "id": 25,
+            "runId": "9544e2ed-0cf0-4917-a826-c78250e2c711",
+            "kind": "server-stopped"
+          },
+          {
+            "connection": 2,
+            "id": 33,
+            "runId": "9544e2ed-0cf0-4917-a826-c78250e2c711",
+            "kind": "server-stopped"
+          },
+          {
+            "connection": 2,
+            "id": 33,
+            "runId": "9544e2ed-0cf0-4917-a826-c78250e2c711",
+            "kind": "client-stop"
+          }
+        ],
+        "frames": 1822,
+        "blockedFrames": 1401,
+        "blockedBytes": 387519,
+        "gaps": 1,
+        "captured": {
+          "packet": {
+            "id": 11,
+            "result": {
+              "type": "data",
+              "data": {
+                "type": "reasoning-delta",
+                "text": "SC20_REASON_A",
+                "journalSource": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 5,
+                  "sourceEnd": 6,
+                  "textStart": 11,
+                  "textEnd": 24
+                },
+                "occurredAt": "2026-10-23T01:35:06.586Z",
+                "eventIndex": 7
+              }
+            }
+          },
+          "raw": "{\"id\":11,\"result\":{\"type\":\"data\",\"data\":{\"type\":\"reasoning-delta\",\"text\":\"SC20_REASON_A\",\"journalSource\":{\"streamKey\":\"4becc55e-7e43-43bc-b18f-b4ce956241e1\",\"sourceStart\":5,\"sourceEnd\":6,\"textStart\":11,\"textEnd\":24},\"occurredAt\":\"2026-10-23T01:35:06.586Z\",\"eventIndex\":7}}}",
+          "source": {
+            "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+            "sourceStart": 5,
+            "sourceEnd": 6,
+            "textStart": 11,
+            "textEnd": 24
+          },
+          "eventIndex": 7,
+          "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+          "connection": 1,
+          "sha256": "dc79781f15f0547f6ebafacbda19ce0051c29cb749286b32fc20c10991edb14e"
+        },
+        "held": false,
+        "reconnects": 1,
+        "staleReplays": 2,
+        "ledger": [
+          {
+            "kind": "delivered-prefix",
+            "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "eventIndex": 7,
+            "source": {
+              "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+              "sourceStart": 5,
+              "sourceEnd": 6,
+              "textStart": 11,
+              "textEnd": 24
+            }
+          },
+          {
+            "kind": "actual-server-gap",
+            "connection": 2,
+            "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "eventIndex": 1032,
+            "baseEventIndex": 1033
+          },
+          {
+            "kind": "replayed-original-envelope",
+            "originalConnection": 1,
+            "originalRunId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "sha256": "dc79781f15f0547f6ebafacbda19ce0051c29cb749286b32fc20c10991edb14e"
+          },
+          {
+            "kind": "replayed-original-envelope",
+            "originalConnection": 1,
+            "originalRunId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+            "sha256": "dc79781f15f0547f6ebafacbda19ce0051c29cb749286b32fc20c10991edb14e"
+          }
+        ]
+      },
+      "rendererReplay": {
+        "requests": 4,
+        "pages": [
+          {
+            "input": {
+              "conversationId": "32049474-68e4-4bf8-962a-9804f18dd675",
+              "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e"
+            },
+            "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+            "status": "running",
+            "terminal": false,
+            "watermark": 6,
+            "events": [
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 6,
+                  "partIndex": 0
+                },
+                "type": "stream-event",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 0,
+                  "sourceEnd": 1
+                },
+                "textCharacters": 0,
+                "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "startsCapturedAB": false
+              },
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 6,
+                  "partIndex": 1
+                },
+                "type": "stream-event",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 1,
+                  "sourceEnd": 2
+                },
+                "textCharacters": 0,
+                "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "startsCapturedAB": false
+              },
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 6,
+                  "partIndex": 2
+                },
+                "type": "stream-event",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 2,
+                  "sourceEnd": 3
+                },
+                "textCharacters": 0,
+                "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "startsCapturedAB": false
+              },
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 6,
+                  "partIndex": 3
+                },
+                "type": "text-delta",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 3,
+                  "sourceEnd": 4,
+                  "textStart": 0,
+                  "textEnd": 11
+                },
+                "textCharacters": 11,
+                "textSha256": "b044be95fad071e2e5f82024e8943f61d8830b801960304b506faf5810b58218",
+                "startsCapturedAB": false
+              },
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 6,
+                  "partIndex": 4
+                },
+                "type": "stream-event",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 4,
+                  "sourceEnd": 5
+                },
+                "textCharacters": 0,
+                "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "startsCapturedAB": false
+              },
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 6,
+                  "partIndex": 5
+                },
+                "type": "reasoning-delta",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 5,
+                  "sourceEnd": 1407,
+                  "textStart": 11,
+                  "textEnd": 8727
+                },
+                "textCharacters": 8716,
+                "textSha256": "c02cee370e01fdfc745862a3fe382173dbb4ca403d9d8413347c68bd5c019c6b",
+                "startsCapturedAB": true
+              }
+            ]
+          },
+          {
+            "input": {
+              "conversationId": "32049474-68e4-4bf8-962a-9804f18dd675",
+              "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+              "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+              "afterSequence": 6,
+              "afterPartIndex": 5
+            },
+            "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+            "status": "running",
+            "terminal": false,
+            "watermark": 6,
+            "events": []
+          },
+          {
+            "input": {
+              "conversationId": "32049474-68e4-4bf8-962a-9804f18dd675",
+              "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+              "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+              "afterSequence": 6,
+              "afterPartIndex": 5
+            },
+            "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+            "status": "completed",
+            "terminal": false,
+            "watermark": 7,
+            "events": [
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 7,
+                  "partIndex": 6
+                },
+                "type": "stream-event",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 1407,
+                  "sourceEnd": 1408
+                },
+                "textCharacters": 0,
+                "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "startsCapturedAB": false
+              },
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 7,
+                  "partIndex": 7
+                },
+                "type": "text-delta",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 1408,
+                  "sourceEnd": 1409,
+                  "textStart": 8727,
+                  "textEnd": 8739
+                },
+                "textCharacters": 12,
+                "textSha256": "f9a60372613c9d4986eb90d9dc07881c55844734126c4ccbf14a133098bfe25c",
+                "startsCapturedAB": false
+              },
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 7,
+                  "partIndex": 8
+                },
+                "type": "stream-event",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 1409,
+                  "sourceEnd": 1410
+                },
+                "textCharacters": 0,
+                "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "startsCapturedAB": false
+              },
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 7,
+                  "partIndex": 9
+                },
+                "type": "finish-step",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 1410,
+                  "sourceEnd": 1411
+                },
+                "textCharacters": 0,
+                "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "startsCapturedAB": false
+              },
+              {
+                "cursor": {
+                  "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+                  "sequence": 7,
+                  "partIndex": 10
+                },
+                "type": "finish",
+                "source": {
+                  "streamKey": "4becc55e-7e43-43bc-b18f-b4ce956241e1",
+                  "sourceStart": 1411,
+                  "sourceEnd": 1412
+                },
+                "textCharacters": 0,
+                "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "startsCapturedAB": false
+              }
+            ]
+          },
+          {
+            "input": {
+              "conversationId": "32049474-68e4-4bf8-962a-9804f18dd675",
+              "runId": "b06129d6-e0f3-4177-96a2-effdd411d16e",
+              "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+              "afterSequence": 7,
+              "afterPartIndex": 10
+            },
+            "executionId": "21ea1076-f175-4bb0-9db5-b6d07d6d589f",
+            "status": "completed",
+            "terminal": true,
+            "watermark": 7,
+            "events": []
+          }
+        ],
+        "abortedResponses": 0,
+        "limits": {
+          "requests": 128,
+          "outstanding": 4,
+          "responseBytes": 524288,
+          "totalResponseBytes": 4194304
+        },
+        "peakOutstanding": 2,
+        "outstanding": 0,
+        "totalResponseBytes": 15994,
+        "ignoredAfterFailure": 0,
+        "capFailure": null
+      }
+    }
+  },
+  "rootFinalValidation": {
+    "status": "passed-current-declared-local-scope",
+    "globalCi": {
+      "files": 209,
+      "passed": 1197,
+      "failed": 0,
+      "inputsUnchanged": true
+    },
+    "strictPackagedCampaigns": 35,
+    "remainingOwnedProcesses": 0,
+    "evidence": "final-runs-v38/summary.json",
+    "qualification": "Original reviewer snapshot and historical pending statements remain identifiable; final completion is recorded here by root."
+  }
+}

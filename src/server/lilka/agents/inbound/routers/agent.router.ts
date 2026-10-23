@@ -12,6 +12,7 @@ import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { QueryAgentsByIdsUseCase } from '../../domain/use-cases/query-agents-by-ids.use-case';
+import { EvaluateSpecializedAgentPreflightUseCase } from '../../domain/use-cases/evaluate-specialized-agent-preflight.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 import type {
   AgentListResponse,
@@ -22,6 +23,7 @@ import type {
   QueryAgentByIdInput,
   QueryAgentsByIdsInput,
   QueryAgentsByProjectInput,
+  SpecializedAgentPreflightInput,
   UpdateAgentInput,
 } from '../dtos/agent.dto';
 import {
@@ -33,6 +35,8 @@ import {
   QueryAgentByIdSchema,
   QueryAgentsByIdsSchema,
   QueryAgentsByProjectSchema,
+  SpecializedAgentPreflightInputSchema,
+  SpecializedAgentPreflightResultSchema,
   toAgentListResponse,
   toAgentResponse,
   UpdateAgentSchema,
@@ -51,6 +55,7 @@ export class AgentRouter {
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
     private readonly copyAgentToProjectUseCase: CopyAgentToProjectUseCase,
     private readonly runtimeInspector: AgentRuntimeInspector,
+    private readonly specializedAgentPreflightUseCase: EvaluateSpecializedAgentPreflightUseCase,
   ) {}
 
   @Query({
@@ -151,6 +156,14 @@ export class AgentRouter {
     } catch (error) {
       throwResourceDeletionError(error);
     }
+  }
+
+  @Query({
+    input: SpecializedAgentPreflightInputSchema,
+    output: SpecializedAgentPreflightResultSchema,
+  })
+  async specializedAgentPreflight(@Input() data: SpecializedAgentPreflightInput) {
+    return this.specializedAgentPreflightUseCase.execute(data);
   }
 
   @Mutation({

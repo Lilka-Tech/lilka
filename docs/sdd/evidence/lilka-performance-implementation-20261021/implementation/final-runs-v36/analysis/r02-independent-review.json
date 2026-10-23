@@ -1,0 +1,1012 @@
+{
+  "windows": [
+    {
+      "state": "visible",
+      "meanCpuOneCorePercent": {
+        "baseline": 53.3825633573322,
+        "candidate": 1.2195102365616584
+      },
+      "endSummedRssBytes": {
+        "baseline": 1378300723.2,
+        "candidate": 1357088358.4
+      },
+      "endSummedPhysicalFootprintBytes": {
+        "baseline": 977604202.4,
+        "candidate": 629989684
+      },
+      "elapsedMs": {
+        "baseline": 60056.63894600002,
+        "candidate": 60049.77812509994
+      },
+      "rendererEndJsHeapUsedBytes": {
+        "means": {
+          "baseline": 30108746.8,
+          "candidate": 17542343.6
+        },
+        "pairedMeanDelta": -12566403.2,
+        "empiricalPairedBootstrapMean95PercentileInterval": [
+          -13039772.8,
+          -11840717.2
+        ],
+        "notForcedGC": true
+      }
+    },
+    {
+      "state": "hidden",
+      "meanCpuOneCorePercent": {
+        "baseline": 53.522338166310426,
+        "candidate": 1.0367425244803048
+      },
+      "endSummedRssBytes": {
+        "baseline": 1367169433.6,
+        "candidate": 1279154585.6
+      },
+      "endSummedPhysicalFootprintBytes": {
+        "baseline": 970247786.4,
+        "candidate": 647140455.2
+      },
+      "elapsedMs": {
+        "baseline": 60064.05124990005,
+        "candidate": 60055.33198330004
+      },
+      "rendererEndJsHeapUsedBytes": {
+        "means": {
+          "baseline": 30419476,
+          "candidate": 17612492.4
+        },
+        "pairedMeanDelta": -12806983.6,
+        "empiricalPairedBootstrapMean95PercentileInterval": [
+          -13204123.2,
+          -12157444.4
+        ],
+        "notForcedGC": true
+      }
+    },
+    {
+      "state": "restored",
+      "meanCpuOneCorePercent": {
+        "baseline": 53.65215345430876,
+        "candidate": 1.0384502466095549
+      },
+      "endSummedRssBytes": {
+        "baseline": 1365291827.2,
+        "candidate": 1282228224
+      },
+      "endSummedPhysicalFootprintBytes": {
+        "baseline": 970046263.2,
+        "candidate": 635127706.4
+      },
+      "elapsedMs": {
+        "baseline": 60052.23113759999,
+        "candidate": 60046.19487490002
+      },
+      "rendererEndJsHeapUsedBytes": {
+        "means": {
+          "baseline": 30137442.8,
+          "candidate": 17670761.2
+        },
+        "pairedMeanDelta": -12466681.6,
+        "empiricalPairedBootstrapMean95PercentileInterval": [
+          -12920008.4,
+          -11836679.2
+        ],
+        "notForcedGC": true
+      }
+    }
+  ],
+  "actualReportInputs": [
+    {
+      "pair": 1,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-w76V5k/artifacts/packaged-report.json",
+      "sha256": "bbbe9ecdfe648c56e0126c5f152dde9e42edfabf2c0f575863938fa1b41a50e5",
+      "runId": "80e6ddcd-ea76-4b0b-9e8f-e7a996ee157f",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 1,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-enXu3C/artifacts/packaged-report.json",
+      "sha256": "3b7a9fb9d7c25f2232064edbba8527455a14925454c2c81a1cbe69b786cebeb1",
+      "runId": "11e5e1b4-bbb8-4748-9a72-c12be97b2e3d",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 11,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 2,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-VRTgSa/artifacts/packaged-report.json",
+      "sha256": "008ee52fb0457fde9b11a8b564d96fa8fec20f6fc39c369ae0a18f314dccb9fb",
+      "runId": "55a24ee6-9168-4ad3-b4bb-2c66f25abc3e",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 2,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-qlTthL/artifacts/packaged-report.json",
+      "sha256": "e52351a01373737596f746c5207f9b369c7a96f296c15845c890dcec28b4b990",
+      "runId": "804423ff-c961-4458-8a32-f17a21cb607f",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 3,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-EahMc9/artifacts/packaged-report.json",
+      "sha256": "9cb14f7e67960c39b3389128b298012f180d3e80f767c00d425e373dfec68912",
+      "runId": "348442a1-04c2-4d09-8c15-8758467d941c",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 3,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-3cCBJh/artifacts/packaged-report.json",
+      "sha256": "b08814486d162dedcbb9c0cc825e559dac44460e02f80337d814ebc2da001b05",
+      "runId": "7aefc9a8-4493-4fe3-bb92-7963b3ceb1a4",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 4,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-shzUey/artifacts/packaged-report.json",
+      "sha256": "d71632a4b6ea1fc46c61feecda913e6629b9ab219d3c8c249d7c330197f2b58a",
+      "runId": "18f874c9-9c6c-4511-a93e-79b66eb06bb1",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 16,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 4,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-uQigjP/artifacts/packaged-report.json",
+      "sha256": "40f448c8312b5f194c9259ddbeb9e93081f19997f9815f7a7986f57226b5b00b",
+      "runId": "f0ff6d86-b4c3-4825-b86f-2113b3522b42",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 5,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-0LhQGQ/artifacts/packaged-report.json",
+      "sha256": "990b56a8f0f484f1a3a65280857822200dadadb6ee8fb26486e65f965b09ea7d",
+      "runId": "3283a6d4-be31-414d-bf34-73a3eb4b2469",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 5,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-cRe4sk/artifacts/packaged-report.json",
+      "sha256": "84695412e027a77ed87c29a225b6bb36bbf0cdbd1ae4efbab3dd9011ec09a643",
+      "runId": "f85f056e-c1ae-4915-890f-cb2ea0e05dd8",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 6,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-GmGptf/artifacts/packaged-report.json",
+      "sha256": "7e38199442ca0dec7e28aa2d7f891dbd910d5fc8c1134a2146f93912de60f290",
+      "runId": "77e36dac-a3e4-4bcd-94a7-433439ee8203",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 6,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-4MsJf2/artifacts/packaged-report.json",
+      "sha256": "54276333dadccc62d825a964a841c1da4d3cb60bd2fac564c43b89b30ace47c0",
+      "runId": "a6ed58c4-98ab-47b4-aff0-c216d2f70bcf",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 7,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-gWnEW5/artifacts/packaged-report.json",
+      "sha256": "795473fa80b21a2b330fde9d7e7bb20c5c70ddf315d6d665c1952721729a0334",
+      "runId": "a4c0a9ae-7015-4844-8858-34fffae0cb65",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 14,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 7,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-SzDvQN/artifacts/packaged-report.json",
+      "sha256": "3f2e772f5b0e0dcbadeeb895c21d6f767a94cd92eb13c6cc2e515a5c92ed1abe",
+      "runId": "38aecdad-7ef4-4d32-abc1-8058a2a0420e",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 8,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-rtInN2/artifacts/packaged-report.json",
+      "sha256": "2e51d1a45092b3b0f811d8aebbfb2ae8a38fc826e3b5f2652359bb306cc8d5d4",
+      "runId": "d19bddcc-24cd-4123-8865-bdaa180ce839",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 8,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-XBGxPm/artifacts/packaged-report.json",
+      "sha256": "0ecd0350aa756b797481c9bf11cf95a0f68f6b0d21ead93619a52c018e83e818",
+      "runId": "a2239782-bde8-4971-ad07-ebd5ec0240f1",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 9,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-LQ7nqD/artifacts/packaged-report.json",
+      "sha256": "1398335c3a9b80373ef76d6229ed6583586ca3415a2659a746d92eb94c53b5a9",
+      "runId": "9c74e12a-f264-44cf-96db-c7f408524e69",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 9,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-A1eUgA/artifacts/packaged-report.json",
+      "sha256": "ec35ccf1c0957ffbd9f03d60e57e4dd28bb0430009ecd98ca6782f12f933d5a4",
+      "runId": "70b3be7d-4c1c-4e27-8384-f8ea1558c99e",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 14,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 10,
+      "label": "candidate",
+      "report": "/private/tmp/lilka-quality-fXRqwG/artifacts/packaged-report.json",
+      "sha256": "56ec3cb070ab851ad5448d251856ce69d4c16bf2103911feb37288eae79c3f6f",
+      "runId": "a4ecfe0f-d1d9-4eda-8093-4d7b752f02cf",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+        "appSha256": "1d4b75ea3d5171e76053f1874a3515e1a2b1e61896efe2cca54c782640bc5f9c",
+        "serverSha256": "598a0361047cf58ef1b1a9966ee99e836df69e6ca195d2357ae86a38a6df39f4",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 14,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    },
+    {
+      "pair": 10,
+      "label": "baseline",
+      "report": "/private/tmp/lilka-quality-n3n8ix/artifacts/packaged-report.json",
+      "sha256": "aa7817bfb6a2e1892286f3aa8cbaecf09abc9590be55637d3817e1fa67485efd",
+      "runId": "8cb2c14c-b531-4b01-85f5-bc0ca1668d44",
+      "build": {
+        "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/MacOS/Lilka",
+        "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/app.asar",
+        "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app/Contents/Resources/runtime/server/main.js",
+        "schemaVersion": 1,
+        "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+        "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+        "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+        "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+        "platform": "darwin",
+        "arch": "arm64",
+        "immutableReference": {
+          "referenceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference",
+          "referenceSha256": "ee0e593d70df4149ce1d56209000fc09325ddc0fc8463ce2f1ab72ae5605d7f5",
+          "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+          "appRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/app/Lilka.app",
+          "receipt": {
+            "schemaVersion": 1,
+            "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+            "appSha256": "a8a5ce25a549f57ae3ad479f67d6e78d525af651e309e60be95b2f5ceff32928",
+            "serverSha256": "9d0ebaa222ada34fa9c82f0f17106ee18d9b52d32252dc0359c00896b2bbe9a9",
+            "recordedAtUtc": "2026-10-21T11:48:01.232Z",
+            "platform": "darwin",
+            "arch": "arm64"
+          },
+          "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+          "bundleTreeSha256": "ca001c7040356faf9d933c4d70a79f741c380742da6f255266029f227b4d84e0",
+          "sourceEntryCount": 3062,
+          "bundleEntryCount": 863,
+          "mode": "immutableReference",
+          "integrity": "Caller-pinned local SHA256 attestation; not a signature"
+        },
+        "sourceRoot": "/Users/caleul/Documents/Work/Projects/lilka/dist-harness-baselines/20261021-909ab09d-source-reference/source",
+        "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+      },
+      "fontAssets": [
+        {
+          "path": "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf",
+          "bytes": 303144,
+          "sha256": "662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016",
+          "scope": "exact-font-file-read-only"
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      }
+    }
+  ],
+  "sampleCount": 20,
+  "pairs": 10,
+  "excludedSamples": 0,
+  "identityWarnings": [],
+  "startup": {
+    "baseline": {
+      "status": "observed",
+      "count": 10,
+      "min": 1955.1138329999521,
+      "p50": 2234.0373339999933,
+      "mean": 2285.43993759997,
+      "p95": null,
+      "p95Status": "unavailable-insufficient-min30",
+      "max": 2668.972499999916
+    },
+    "candidate": {
+      "status": "observed",
+      "count": 10,
+      "min": 2076.137124999892,
+      "p50": 2589.729958000127,
+      "mean": 2530.166245799986,
+      "p95": null,
+      "p95Status": "unavailable-insufficient-min30",
+      "max": 2910.8120829998516
+    }
+  },
+  "limits": [
+    "Window renderer heaps are CDP Performance JSHeapUsedSize, not native total RAM; no forced GC.",
+    "CPU100% means one logical core. Summed RSS/footprint do not establish exclusive physical RAM.",
+    "Empirical percentile paired-bootstrap interval estimates mean delta with10000 seeded resamples; dependence/thermal/sharedhost/order effects can invalidate nominal95% coverage.",
+    "Multiple endpoints examined; intervals not corrected for multiplicity. No causal feature attribution.",
+    "No outlier removal.10samples/version insufficient for startup p95; all startup p95 remain null."
+  ]
+}

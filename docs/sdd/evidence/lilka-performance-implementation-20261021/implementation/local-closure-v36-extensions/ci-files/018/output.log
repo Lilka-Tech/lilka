@@ -1,0 +1,10 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/skills/outbound/adapters/skill.registry.test.ts:
+(pass) SkillsRegistry > reuses loaded packages, bounds work and waits for every package even after a failure [4.07ms]
+(pass) SkillsRegistry > reloads a migrated package whose initial snapshot had no files [0.28ms]
+
+ 2 pass
+ 0 fail
+ 48 expect() calls
+Ran 2 tests across 1 file. [273.00ms]

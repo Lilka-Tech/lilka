@@ -1,3 +1,4 @@
+import { advisorToolNameWithId } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import "reflect-metadata";
 import { expect, it } from "bun:test";
 import { randomUUID } from "node:crypto";
@@ -20,7 +21,7 @@ import { activeAcpDelegationInvocations } from "@/server/lilka/acps/domain/servi
 import { AcpNativeDelegation } from "@/server/lilka/messages/outbound/adapters/acp-native-delegation";
 import { AgentType } from "@/server/shared/enums/agents/agent-type.enum";
 
-it("executes owned ACP subprocess → real workspace MCP → configured native child and durable replay without repeating generation", async () => {
+it("executes owned ACP subprocess → real workspace MCP → configured advisor and durable replay without repeating generation", async () => {
 	const directory = await mkdtemp(
 		join(tmpdir(), "lilka-acp-native-delegation-"),
 	);
@@ -129,6 +130,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 			targetId: parentId,
 			projectId: project.id,
 		});
+    const advisorName = advisorToolNameWithId(await app.get(AgentContract).queryAgentById(targetId));
 		const invocationId = randomUUID(),
 			runId = randomUUID();
 		const arguments_ = {
@@ -138,10 +140,24 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		};
 		let runtime = app.get(AcpStreamAdapter);
 		const execute = async (
-			tool = "spawn_subagent",
+			tool = advisorName,
 			input: unknown = arguments_,
 			abortSignal?: AbortSignal,
-		) => {
+		): Promise<unknown[]> => {
+      if (tool === 'spawn_subagent_team') {
+        const request = input as { invocationId: string; tasks: Array<{ targetAgentId: string; prompt: string }> };
+        const batches = await Promise.all(request.tasks.map(async (task, index) => {
+          const target = await app!.get(AgentContract).queryAgentById(task.targetAgentId);
+          // Separate stable ids because these are advisor calls, not a persisted team spawn.
+          const suffix = request.invocationId.slice(0, -1) + index.toString(16);
+          return execute(advisorToolNameWithId(target), { invocationId: suffix, question: task.prompt }, abortSignal);
+        }));
+        return batches.flat();
+      }
+      if (input && typeof input === 'object' && 'prompt' in input) {
+        const request = input as { invocationId: string; prompt: string };
+        input = { invocationId: request.invocationId, question: request.prompt };
+      }
 			const chunks: unknown[] = [];
 			for await (const chunk of runtime.generateStream({
 				agent: parent,
@@ -217,7 +233,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		};
 		await expect(
 			delegation.invoke(
-				"spawn_subagent",
+				advisorName,
 				invocationId,
 				[{ targetAgentId: targetId, prompt: "changed args" }],
 				scope,
@@ -225,7 +241,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		).rejects.toThrow("INVOCATION_CONFLICT");
 		await expect(
 			delegation.invoke(
-				"spawn_subagent",
+				advisorName,
 				randomUUID(),
 				[{ targetAgentId: randomUUID(), prompt: "ungranted" }],
 				scope,
@@ -233,7 +249,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		).rejects.toThrow("NOT_GRANTED");
 		await expect(
 			delegation.invoke(
-				"spawn_subagent",
+				advisorName,
 				randomUUID(),
 				[{ targetAgentId: targetId, prompt: "depth" }],
 				{ ...scope, ancestry: { currentDepth: 2, maxDepth: 3 } },
@@ -279,7 +295,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		// All targets must be valid before any member starts.
 		await expect(
 			delegation.invoke(
-				"spawn_subagent_team",
+				"advisor_team_fixture",
 				randomUUID(),
 				[
 					{ targetAgentId: targetId, prompt: "valid" },
@@ -313,13 +329,13 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		const cancelledReceipt = await db.query(
 			"SELECT * FROM acp_delegation_invocation WHERE state='cancelled'",
 		);
-		expect(cancelledReceipt).toHaveLength(1);
+		expect(cancelledReceipt).toHaveLength(2);
 		await db
 			.getRepository("ProjectEntity")
 			.update(project.id, { ownerId: null });
 		await expect(
 			delegation.invoke(
-				"spawn_subagent",
+				advisorName,
 				randomUUID(),
 				[{ targetAgentId: targetId, prompt: "legacy authority" }],
 				scope,
@@ -346,7 +362,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		});
 		await expect(
 			delegation.invoke(
-				"spawn_subagent",
+				advisorName,
 				randomUUID(),
 				[
 					{
@@ -392,7 +408,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 			traces,
 		);
 		await taskDelegation.invoke(
-			"spawn_subagent",
+			advisorName,
 			randomUUID(),
 			[{ targetAgentId: targetId, prompt: "Preserve parent journal attempt" }],
 			{ ...scope, generationRunId: randomUUID(), taskId: task.id },
@@ -462,7 +478,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 
 		expect(
 			await failingTeam.invoke(
-				"spawn_subagent_team",
+				"advisor_team_fixture",
 				randomUUID(),
 				[
 					{ targetAgentId: targetId, prompt: "Wait" },
@@ -499,7 +515,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		);
 		expect(
 			await capped.invoke(
-				"spawn_subagent_team",
+				"advisor_team_fixture",
 				randomUUID(),
 				[
 					{ targetAgentId: targetId, prompt: "Large bounded output" },
@@ -529,7 +545,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		);
 		await expect(
 			failedWriter.invoke(
-				"spawn_subagent",
+				advisorName,
 				pendingId,
 				[{ targetAgentId: targetId, prompt: pendingPrompt }],
 				{ ...scope, conversationId: conversation.id },
@@ -551,7 +567,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 			"NATIVE_OWN_CONFIGURATION_RESULT",
 		);
 		expect(calls).toBe(7);
-		const unknown = await execute("spawn_subagent", {
+		const unknown = await execute(advisorName, {
 			invocationId: pendingId,
 			targetAgentId: targetId,
 			prompt: pendingPrompt,
@@ -604,7 +620,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		await expect(receipts.closeUnknown(closure)).rejects.toThrow(
 			"state changed",
 		);
-		const closedReplay = await execute("spawn_subagent", {
+		const closedReplay = await execute(advisorName, {
 			invocationId: pendingId,
 			targetAgentId: targetId,
 			prompt: pendingPrompt,
@@ -650,7 +666,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		);
 		await expect(
 			restartedDelegation.invoke(
-				"spawn_subagent",
+				advisorName,
 				invocationId,
 				[{ targetAgentId: targetId, prompt: arguments_.prompt }],
 				scope,
@@ -658,7 +674,7 @@ it("executes owned ACP subprocess → real workspace MCP → configured native c
 		).rejects.toThrow("PRINCIPAL_CHANGED");
 		await expect(
 			restartedDelegation.invoke(
-				"spawn_subagent",
+				advisorName,
 				randomUUID(),
 				[{ targetAgentId: targetId, prompt: "forged current principal" }],
 				{

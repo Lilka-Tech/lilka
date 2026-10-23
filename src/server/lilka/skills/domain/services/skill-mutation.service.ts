@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
+import { existingDefaultProjectId } from '@/server/lilka/shared/domain/default-project-ownership';
 import { normalizeResourceName, resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -20,6 +21,7 @@ import { skillPackageVersion } from './skill-learning-package';
 import { bindSkillLearningSources, type SkillLearningProvenance } from './skill-learning-provenance';
 import { assertSkillMemorySources } from './skill-memory-source-guard';
 import { skillStorageKey } from './skill-storage-root';
+import { ensureSkillPackageRevisions } from './skill-package-revision';
 
 @Injectable()
 export class SkillMutationService {
@@ -34,6 +36,7 @@ export class SkillMutationService {
     operation: (manager: EntityManager, previous: SkillWithFiles | null) => Promise<{ result: T; next: SkillWithFiles | null }>,
   ): Promise<T> {
     return serializeDataSourceWrite(this.dataSource, async () => {
+      await ensureSkillPackageRevisions(this.dataSource);
       const runner = this.dataSource.createQueryRunner();
       try {
         await runner.connect();
@@ -48,8 +51,10 @@ export class SkillMutationService {
           await runner.commitTransaction();
           return result;
         }
+        const sourceRevision = next ? await this.revision(runner.manager, next.id) : undefined;
         return await this.filesystem.changeSkillDirectory(
           {
+            sourceRevision,
             previousName: previous ? skillStorageKey(previous) : undefined,
             reuseIdentical: !previous,
             nextName: next ? skillStorageKey(next) : undefined,
@@ -70,7 +75,7 @@ export class SkillMutationService {
   }
 
   async create(data: SkillCreateData): Promise<SkillWithFiles> {
-    const projectId = data.projectId ?? data.originProjectId ?? null;
+    const projectId = data.projectId ?? data.originProjectId ?? (await existingDefaultProjectId(this.dataSource));
     const digest = data.operationKey ? skillCreateRequestDigest(data) : null;
     let recovered = false;
     return this.change(
@@ -174,6 +179,7 @@ export class SkillMutationService {
   /** Migration-only rename for historical rows that shared the same physical directory. */
   async migrateConflictingName(id: string, name: string): Promise<SkillWithFiles | null> {
     return serializeDataSourceWrite(this.dataSource, async () => {
+      await ensureSkillPackageRevisions(this.dataSource);
       const runner = this.dataSource.createQueryRunner();
       try {
         await runner.connect();
@@ -195,7 +201,7 @@ export class SkillMutationService {
           }
         }
         const next = (await runner.manager.findOneOrFail(SkillEntity, { where: { id }, relations: ['files', 'group'] })) as SkillWithFiles;
-        return await this.filesystem.changeSkillDirectory({ reuseIdentical: true, nextName: skillStorageKey(next), files: next.files }, async () => {
+        return await this.filesystem.changeSkillDirectory({ reuseIdentical: true, nextName: skillStorageKey(next), files: next.files, sourceRevision: await this.revision(runner.manager, next.id) }, async () => {
           await runner.commitTransaction();
           return next;
         });
@@ -266,19 +272,45 @@ export class SkillMutationService {
     });
   }
 
+  private async revision(manager: EntityManager, skillId: string): Promise<string> {
+    const [row] = await manager.query('SELECT token FROM skill_package_revision WHERE skillId=?', [skillId]);
+    if (typeof row?.token !== 'string' || !row.token) throw new Error('SKILL_PACKAGE_REVISION_MISSING');
+    return row.token;
+  }
+
   async withSnapshotFilesystem<T>(
-    changes: Array<{ previousName?: string; nextName: string; files: Array<{ path: string; content: string }> }>,
+    changes: Array<{ previousName?: string; nextName: string; projectId: string; name: string; skillId?: string; files: Array<{ path: string; content: string }> }>,
     work: () => Promise<T>,
   ): Promise<T> {
-    const apply = (index: number): Promise<T> => {
-      if (index >= changes.length) return work();
-      const change = changes[index];
-      return this.filesystem.changeSkillDirectory(
-        { previousName: change.previousName, nextName: change.nextName, reuseIdentical: !change.previousName, files: change.files },
-        () => apply(index + 1),
-      );
-    };
-    return apply(0);
+    // Every writer acquires SQLite before the filesystem queue. The inner unit
+    // of work is reentrant under this owner, so concurrent mutation cannot invert locks.
+    return serializeDataSourceWrite(this.dataSource, async () => {
+      await ensureSkillPackageRevisions(this.dataSource);
+      const apply = (index: number): Promise<T> => {
+        if (index >= changes.length) return work();
+        const change = changes[index];
+        if (change.nextName !== skillStorageKey({ name: change.name, originProjectId: change.projectId }))
+          throw new Error('SKILL_SNAPSHOT_STORAGE_BINDING_INVALID');
+        return this.filesystem.changeSkillDirectory(
+          { previousName: change.previousName, nextName: change.nextName, reuseIdentical: !change.previousName, files: change.files,
+            sourceRevision: async () => {
+              // Work has committed by now. Resolve by explicit project/name, not
+              // a parsed filesystem path or a guessed latest token for old bytes.
+              const skill = await this.dataSource.manager.findOne(SkillEntity, { where: { name: change.name, originProjectId: change.projectId } });
+              if (!skill || (change.skillId && skill.id !== change.skillId)) throw new Error('SKILL_SNAPSHOT_REVISION_BINDING_CHANGED');
+              const revision = await this.revision(this.dataSource.manager, skill.id);
+              const files = await this.dataSource.manager.find(SkillFileEntity, { where: { skill: { id: skill.id } } });
+              const expected = new Map(change.files.map(file => [file.path, file.content]));
+              if (files.length !== expected.size || !files.every(file => expected.get(file.path) === file.content))
+                throw new Error('SKILL_SNAPSHOT_REVISION_CONTENT_CHANGED');
+              if (revision !== await this.revision(this.dataSource.manager, skill.id)) throw new Error('SKILL_PACKAGE_REVISION_CHANGED');
+              return revision;
+            } },
+          () => apply(index + 1),
+        );
+      };
+      return apply(0);
+    });
   }
 
   async applySnapshotRecord(input: {

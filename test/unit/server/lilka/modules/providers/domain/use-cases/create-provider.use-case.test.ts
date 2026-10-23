@@ -29,3 +29,17 @@ describe('CreateProviderUseCase', () => {
     expect(result.id).toBe('p-new');
   });
 });
+
+it('rejects reserved custom model provider names', async () => {
+  const useCase = new CreateProviderUseCase(
+    { info() {} } as any,
+    {
+      create: async () => {
+        throw new Error('should not persist');
+      },
+    } as any,
+  );
+  for (const name of ['lilka-free', 'custom-models', 'LILKA-FREE']) {
+    await expect(useCase.execute({ name, baseUrl: 'https://synthetic.invalid' })).rejects.toThrow('reservado');
+  }
+});

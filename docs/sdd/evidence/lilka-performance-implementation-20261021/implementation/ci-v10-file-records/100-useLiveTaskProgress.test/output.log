@@ -1,0 +1,29 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/features/task-workflow/hooks/useLiveTaskProgress.test.ts:
+(pass) useLiveTaskProgress orchestration helpers > marks live progress as running on step start [0.26ms]
+(pass) useLiveTaskProgress orchestration helpers > accumulates progress events into live lines [0.05ms]
+(pass) useLiveTaskProgress orchestration helpers > marks live progress as completed without appending a synthetic line [0.01ms]
+(pass) useLiveTaskProgress orchestration helpers > marks live progress as errored and preserves the error line [0.02ms]
+(pass) useLiveTaskProgress orchestration helpers > merges timeline events and message stream parts [0.10ms]
+(pass) useLiveTaskProgress orchestration helpers > hydrates live progress from message stream parts when no events exist [0.02ms]
+(pass) useLiveTaskProgress orchestration helpers > marks task-updated events as running progress [0.01ms]
+(pass) useLiveTaskProgress orchestration helpers > merges timeline and live lines without dropping streamed text [0.02ms]
+(pass) useLiveTaskProgress orchestration helpers > bounds coalesced live text by UTF-8 bytes [0.36ms]
+(pass) applyAgencyExecutionEventToTask > advances stepId and records the running step on step-start [0.08ms]
+(pass) applyAgencyExecutionEventToTask > leaves stepId untouched on step-done [0.07ms]
+(pass) applyAgencyExecutionEventToTask > replaces the task wholesale on task-updated, discarding any prior optimistic stepId [0.02ms]
+(pass) mergeAgencyKanbanTasksWithExecutionEvent > bootstraps a task from step-start when it is missing from the kanban cache [0.16ms]
+(pass) mergeAgencyKanbanTasksWithExecutionEvent > inserts task-updated payloads when the task is not cached yet [0.02ms]
+(pass) mergeAgencyKanbanTasksWithExecutionEvent > keeps the list unchanged for non-bootstrap events when the task is missing
+(pass) mergeAgencyKanbanTasksWithExecutionEvent > updates an existing cached task in place [0.03ms]
+(pass) replay reconciliation > deduplicates a rebuilt timeline step and its live transport UUID [0.03ms]
+(pass) replay reconciliation > keeps simultaneous branches and attempts distinct [0.03ms]
+(pass) replay reconciliation > does not stop an execution on a retryable step failure [0.02ms]
+(pass) persisted workspaces > invalidates only the project identified by persisted task metadata [0.03ms]
+(pass) preserves the localized step-name fallback after extracting the shared progress reducer [0.08ms]
+
+ 21 pass
+ 0 fail
+ 53 expect() calls
+Ran 21 tests across 1 file. [73.00ms]

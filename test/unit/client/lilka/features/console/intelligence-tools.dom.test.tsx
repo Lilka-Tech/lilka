@@ -17,7 +17,18 @@ mock.module('@/client/lilka/service', () => ({
     agentRouter: { queryAgents: { useQuery: () => query([]) }, copyAgentToProject: mutation },
     agencyRouter: { queryAgencies: { useQuery: () => query([]) }, copyAgencyToProject: mutation },
     projectRouter: { queryProjects: { useQuery: () => query(projects) } },
-    skillRouter: { querySkills: { useQuery: () => query([]) }, cloneSkillToProject: mutation },
+    skillRouter: {
+      querySkillCatalog: {
+        useInfiniteQuery: () => ({
+          ...query({ pages: [{ items: [], nextCursor: null }] }),
+          isLoading: true,
+          hasNextPage: false,
+          isFetchingNextPage: false,
+          fetchNextPage: async () => {},
+        }),
+      },
+      cloneSkillToProject: mutation,
+    },
     commandRouter: { copyCommandToProject: mutation },
     useQueries: (fn: any) =>
       fn({
@@ -49,22 +60,6 @@ mock.module('@/client/lilka/components/shells/ContentShell', () => ({
     </div>
   ),
 }));
-mock.module('@/client/lilka/features/console/components/ConsoleCatalogGrid', () => ({
-  ConsoleBackButton: ({ onClick }: any) => (
-    <button type="button" onClick={onClick}>
-      Back
-    </button>
-  ),
-  ConsoleCatalogGrid: ({ items, sections, onItemClick }: any) => (
-    <div>
-      {(items ?? sections?.flatMap((section: any) => section.items) ?? []).map((item: any) => (
-        <button type="button" key={item.id} onClick={() => onItemClick(item.id)}>
-          {item.name}
-        </button>
-      ))}
-    </div>
-  ),
-}));
 it('opens duplicate tool refs under their owning project without exposing install/copy action', async () => {
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator, IS_REACT_ACT_ENVIRONMENT: true });
@@ -73,12 +68,13 @@ it('opens duplicate tool refs under their owning project without exposing instal
   const container = document.createElement('div');
   const root = createRoot(container);
   const click = async (label: string) => {
-    const b = [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+    const b = [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label || b.textContent?.trim() === label);
     expect(b).toBeDefined();
     await act(async () => b!.click());
   };
   try {
     await act(async () => root.render(<IntelligenceLayout />));
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
     expect(container.textContent).toContain('Tool p1');
     expect(container.textContent).toContain('Tool p2');
     await click('Tool p2');

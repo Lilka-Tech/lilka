@@ -1,3 +1,4 @@
+import type { JournalTranscriptRetention } from '../services/journal-transcript-retention';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -88,6 +89,8 @@ export type OpenAcpConnectionParams = {
 };
 
 export type AcpGenerateStreamParams = {
+  transcriptRetention?: JournalTranscriptRetention;
+  resolveJournalTranscript?: () => Promise<import('@/server/shared/types/message-generation.type').StoredStreamPart[]>;
   readinessProbe?: boolean;
   nativePermissionPolicy?: 'deny';
   isolatedEvaluation?: boolean;

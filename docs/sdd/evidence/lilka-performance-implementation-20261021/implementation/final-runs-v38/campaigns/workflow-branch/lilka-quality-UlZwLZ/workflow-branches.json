@@ -1,0 +1,35 @@
+{
+  "status": "passed",
+  "scenario": "workflow-branch",
+  "branches": [
+    {
+      "status": "passed",
+      "taskId": "3e1476f3-3f04-4d1f-b296-e599ec917f87",
+      "branch": "LEFT",
+      "executedSteps": [
+        "cb3592c4-6e1a-45fa-aae7-f33e0a24e5ca",
+        "12f25c26-0c67-4a8a-b3ad-ff99c205cb37",
+        "6c2d320a-e400-4522-8f57-bcda9b7d40c8"
+      ],
+      "modelResults": 2
+    },
+    {
+      "status": "passed",
+      "taskId": "1ee19098-15d5-4dcb-a299-821ceda59a10",
+      "branch": "RIGHT",
+      "executedSteps": [
+        "cb3592c4-6e1a-45fa-aae7-f33e0a24e5ca",
+        "a543b7b8-3107-4755-a4cd-10076b7f5675",
+        "6c2d320a-e400-4522-8f57-bcda9b7d40c8"
+      ],
+      "modelResults": 2
+    }
+  ],
+  "cancellation": {
+    "status": "cancelled",
+    "taskId": "ac73c051-f1d4-45b8-84d3-74900c1dedac",
+    "admissionRows": 1
+  },
+  "requests": 5,
+  "selection": "actual send_task with declared allowedNextStepIds"
+}

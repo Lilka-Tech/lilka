@@ -5424,110 +5424,6 @@
       "cached": false
     },
     {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/ai-port-factory.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 279,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/domain/services/apfel-availability.platforms.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 259,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/domain/services/apfel-availability.service.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 231,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/domain/services/apfel-installer.exceptions.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 246,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/domain/services/apfel-installer.service.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 241,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/domain/services/apfel-port-finder.service.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 232,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/domain/services/apfel-process-manager.service.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 225,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/domain/services/apfel-process-manager.spawn-args.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 753,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/domain/services/apfel-process-manager.start.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 241,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/domain/use-cases/query-apple-intelligence-status.use-case.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 232,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/outbound/seed/apple-intelligence.seed.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 250,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/provider-name.enum.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 164,
-      "attempts": 1,
-      "cached": false
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/providers-config.test.ts",
-      "tier": "sqlite",
-      "exit_code": 0,
-      "duration_ms": 151,
-      "attempts": 1,
-      "cached": false
-    },
-    {
       "id": "sqlite:file:test/unit/server/lilka/modules/commands/domain/entities/command.entity.test.ts",
       "tier": "sqlite",
       "exit_code": 0,
@@ -10159,5 +10055,9 @@
       "attempts": 1,
       "cached": false
     }
-  ]
+  ],
+  "redaction": {
+    "removedRetiredIntegrationBatches": 13,
+    "aggregateTotalsPreservedFromHistoricalRun": true
+  }
 }

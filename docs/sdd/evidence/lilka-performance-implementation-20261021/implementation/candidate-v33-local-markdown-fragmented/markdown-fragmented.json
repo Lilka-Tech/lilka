@@ -1,0 +1,10 @@
+{
+  "status": "failed",
+  "scenario": "markdown-fragmented",
+  "fixturesOnly": true,
+  "cases": [],
+  "selection": "normal-native-glyph-doubleclick",
+  "copy": "normal-copy-response-button-and-native-composer-paste",
+  "eventToPaintMeasured": false,
+  "failure": "GFM_FINAL_DOM_GOLDEN_MISMATCH"
+}

@@ -1,0 +1,3 @@
+PASSED test/harness/desktop/scenarios/backend/project-emoji-cleanup.test.ts (2 pass, 0 fail) 575ms
+PASSED test/unit/server/lilka/modules/projects/domain/use-cases/ensure-default-project.test.ts (1 pass, 0 fail) 373ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/backend/project-emoji-cleanup.test.ts","passed":2,"failed":0,"artifacts":"/private/tmp/lilka-quality-aR8MgR/artifacts"},{"status":"passed","file":"test/unit/server/lilka/modules/projects/domain/use-cases/ensure-default-project.test.ts","passed":1,"failed":0,"artifacts":"/private/tmp/lilka-quality-2FueSa/artifacts"}]}

@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { SubagentPane, SubagentPaneLoading } from '@/client/lilka/features/chat/components/SideChatsDrawer/SubagentPane';
 import { useSideChats } from '@/client/lilka/features/chat/hooks/useSideChats';
 import { useSubagentActivity } from '@/client/lilka/features/chat/hooks/useSubagentActivity';
@@ -70,17 +70,6 @@ export function SubagentsPanel({ parentConversationId, parentAgentId, workspaceC
       if (!openTabIds.includes(id)) openTab(id);
     }
   }, [childIdsKey, visible, openTab]);
-
-  const initialOpeningRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!visible) {
-      initialOpeningRef.current = null;
-      return;
-    }
-    if (isLoading || isCreating || error || hasTabs || children.length > 0 || initialOpeningRef.current === parentConversationId) return;
-    initialOpeningRef.current = parentConversationId;
-    void createSideChat().catch((cause) => onError?.(cause instanceof Error ? cause.message : String(cause)));
-  }, [createSideChat, error, hasTabs, isCreating, isLoading, onError, parentConversationId, visible, children.length]);
 
   const handleCreate = () => {
     void createSideChat().catch((cause) => onError?.(cause instanceof Error ? cause.message : String(cause)));

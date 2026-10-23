@@ -64,3 +64,30 @@ function isSuccessfulToolOutput(output: unknown): boolean {
   }
   return Boolean(output && typeof output === 'object' && (output as { success?: unknown }).success === true);
 }
+
+/** A discovery submit is terminal only after its actual execute_tool result acknowledges it. */
+export function acceptedDiscoverySubmission(call: { toolName: string; input?: unknown } | undefined, output: unknown): string | undefined {
+  if (call?.toolName !== 'execute_tool' || !call.input || typeof call.input !== 'object' || (call.input as { name?: unknown }).name !== 'submit_result')
+    return undefined;
+  if (!output || typeof output !== 'object') return undefined;
+  const result = output as { accepted?: unknown; result?: unknown };
+  return result.accepted === true && typeof result.result === 'string' && result.result.trim() ? result.result : undefined;
+}
+export function hasAcceptedDiscoverySubmission({
+  steps,
+}: {
+  steps: Array<{
+    toolCalls?: Array<{ toolName: string; toolCallId: string; input?: unknown }>;
+    toolResults?: Array<{ toolName: string; toolCallId: string; output: unknown }>;
+  }>;
+}): boolean {
+  const last = steps.at(-1);
+  return Boolean(
+    last?.toolCalls?.some((call) =>
+      last.toolResults?.some(
+        (result) =>
+          result.toolCallId === call.toolCallId && result.toolName === call.toolName && acceptedDiscoverySubmission(call, result.output) !== undefined,
+      ),
+    ),
+  );
+}

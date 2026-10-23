@@ -4,16 +4,14 @@ import { Injectable, Optional } from '@nestjs/common';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
-import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { MEMORY_ENGINE_PORTABLE_PATH, MemoryRecordMetadataSchema } from '../memory-engine.types';
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { MEMORY_ENGINE_PORTABLE_PATH } from '../memory-engine.types';
 import { MemoryStoreScopeType, type ResolveMemoryStoreInput } from '../memory-runtime.types';
 import { MemoryEngineStoreService } from './memory-engine-store.service';
 import { decodeNativeMemory, encodeNativeMemory } from './native-memory-document';
 import {
   memoryDigest,
-  NATIVE_MEMORY_MAX_BODY_BYTES,
   NATIVE_MEMORY_MAX_DOCUMENT_BYTES,
-  NATIVE_MEMORY_MAX_TITLE_LENGTH,
   type NativeMemoryRecord,
   NativeMemoryStoreService,
   nativeMemoryPath,
@@ -151,17 +149,31 @@ export class NativeMemoryProjectionService {
     conflict: string | null = null,
     error: string | null = null,
   ) {
-    await runSerializedTransaction(this.store.db, async (manager) => {
-      await manager.query(
-        'INSERT INTO native_memory_projection VALUES (?,?,?,?,?,?) ON CONFLICT(scope,root,path) DO UPDATE SET base=excluded.base,conflict=excluded.conflict,error=excluded.error',
-        [nativeMemoryScope(input), root, path, base, conflict, error],
+    await serializeDataSourceWrite(this.store.db, async () => {
+      const scope = nativeMemoryScope(input);
+      const [current] = await this.store.db.query('SELECT base,conflict,error FROM native_memory_projection WHERE scope=? AND root=? AND path=?', [
+        scope,
+        root,
+        path,
+      ]);
+      if (current && current.base === base && current.conflict === conflict && current.error === error) return;
+      await runSerializedTransaction(this.store.db, (manager) =>
+        manager.query(
+          'INSERT INTO native_memory_projection VALUES (?,?,?,?,?,?) ON CONFLICT(scope,root,path) DO UPDATE SET base=excluded.base,conflict=excluded.conflict,error=excluded.error',
+          [scope, root, path, base, conflict, error],
+        ),
       );
     });
   }
   private async acknowledge(input: ResolveMemoryStoreInput, path: string, revision: number) {
-    await runSerializedTransaction(this.store.db, (manager) =>
-      manager.query('DELETE FROM native_memory_outbox WHERE scope=? AND path=? AND revision=?', [nativeMemoryScope(input), path, revision]),
-    );
+    await serializeDataSourceWrite(this.store.db, async () => {
+      const parameters = [nativeMemoryScope(input), path, revision];
+      const [pending] = await this.store.db.query('SELECT 1 FROM native_memory_outbox WHERE scope=? AND path=? AND revision=?', parameters);
+      if (!pending) return;
+      await runSerializedTransaction(this.store.db, (manager) =>
+        manager.query('DELETE FROM native_memory_outbox WHERE scope=? AND path=? AND revision=?', parameters),
+      );
+    });
   }
   private async reconcileUnlocked(input: ResolveMemoryStoreInput): Promise<NativeMemoryProjectionStatus> {
     await this.store.initialize();

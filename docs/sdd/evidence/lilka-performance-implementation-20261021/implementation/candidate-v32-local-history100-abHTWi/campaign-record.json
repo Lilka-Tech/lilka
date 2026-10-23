@@ -1,0 +1,17 @@
+{
+  "name": "history100",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v32-local-history100-20261022T015254Z.log",
+  "startedAtUtc": "2026-10-22T01:52:54.615846+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T01:53:07.566287+00:00",
+  "artifacts": "/private/tmp/lilka-quality-abHTWi/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 20,
+    "remaining": 0,
+    "stopAttempt": 2,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

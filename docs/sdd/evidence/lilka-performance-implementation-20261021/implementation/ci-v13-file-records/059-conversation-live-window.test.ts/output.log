@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/conversation-live-window.test.ts:
+(pass) A03 live ring bounds per-run bytes/events and shared aggregate across forty roots then releases ownership [56.61ms]
+(pass) A03 slow conversation consumer has no EventEmitter payload queue; eviction is explicit, tail and terminal progress, charges release [15.07ms]
+(pass) A03 event count and oversized events cannot silently advance the replay cursor [0.11ms]
+(pass) A03 active subscription abort releases held event and wake listener without cancelling provider ownership [0.26ms]
+
+ 4 pass
+ 0 fail
+ 243 expect() calls
+Ran 4 tests across 1 file. [550.00ms]

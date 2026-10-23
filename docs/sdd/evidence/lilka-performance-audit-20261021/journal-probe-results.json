@@ -1,0 +1,35 @@
+[
+  {
+    "probe": "actual JournalPartBuffer text append",
+    "events": 1000,
+    "textCharacters": 16000,
+    "appendMs": 2.1985419999999998,
+    "batches": 63
+  },
+  {
+    "probe": "actual JournalPartBuffer text append",
+    "events": 5000,
+    "textCharacters": 80000,
+    "appendMs": 6.818,
+    "batches": 313
+  },
+  {
+    "probe": "actual JournalPartBuffer text append",
+    "events": 10000,
+    "textCharacters": 160000,
+    "appendMs": 13.660458000000002,
+    "batches": 625
+  },
+  {
+    "probe": "slow journal blocked; actual queue",
+    "eventsSubmitted": 2000,
+    "batchesStarted": 1,
+    "batchesCompleted": 0,
+    "heapDeltaMiB": 8.944564819335938,
+    "queuedPayloadLowerBoundMiB": 7.8125
+  },
+  {
+    "probe": "drain cleanup",
+    "completed": 2000
+  }
+]

@@ -1,0 +1,34 @@
+{
+  "stage": "public-api-scope-and-detail-oracles-passed",
+  "projects": [
+    "a5dd7565-7ef1-4f6b-a0b8-73fc04f37a9a",
+    "e8729c27-034a-4418-a41c-31230bd3bf8f"
+  ],
+  "scopes": [
+    {
+      "ids": [
+        "a894b8ce-a902-4e8a-bda5-d00d00cbd290",
+        "b32e590e-0b31-4620-be65-9cc65a403968"
+      ],
+      "items": 2,
+      "projectId": "a5dd7565-7ef1-4f6b-a0b8-73fc04f37a9a",
+      "pages": 2
+    },
+    {
+      "ids": [
+        "dfede20e-f284-4ae6-a12b-e65b6d19a4f1",
+        "facd7fa7-6a34-4339-81c8-3a70ae2ba626"
+      ],
+      "items": 2,
+      "projectId": "e8729c27-034a-4418-a41c-31230bd3bf8f",
+      "pages": 2
+    }
+  ],
+  "fixtureIds": [
+    "b32e590e-0b31-4620-be65-9cc65a403968",
+    "a894b8ce-a902-4e8a-bda5-d00d00cbd290",
+    "facd7fa7-6a34-4339-81c8-3a70ae2ba626",
+    "dfede20e-f284-4ae6-a12b-e65b6d19a4f1"
+  ],
+  "foreignItems": 0
+}

@@ -60,6 +60,7 @@ function warmStatusLabel(status: AcpWarmSessionStatus): string {
   if (status === 'warming') return uiText('chat.warming.up.session.531ea7');
   if (status === 'ready') return uiText('chat.session.ready.a1ec82');
   if (status === 'busy') return uiText('chat.session.busy.e71554');
+  if (status === 'unsupported') return uiText('chat.sessionControlsUnsupported');
   if (status === 'error') return uiText('chat.session.unavailable.d8ab16');
   return uiText('chat.waiting.for.session.70c416');
 }
@@ -70,7 +71,7 @@ function warmStatusLabel(status: AcpWarmSessionStatus): string {
  * choice on the Lilka agent's `acpOptions`. On error it shows a fixed hint + reconnect.
  */
 export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, onRefresh, warmSessionId, onDiscoveryUpdate }: AcpOptionsBarProps) {
-  const status = warmStatus === 'warming' ? 'warming' : discovery?.ok === false ? 'error' : warmStatus;
+  const status = warmStatus === 'unsupported' ? 'unsupported' : warmStatus === 'warming' ? 'warming' : discovery?.ok === false ? 'error' : warmStatus;
 
   // Optimistic per-option overrides. A `<select>` bound only to the server's `currentValue` would
   // visually snap back to the old value while the async `session/set_config_option` round-trips,
@@ -258,8 +259,8 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
           {optionError}
         </span>
       )}
-      {status === 'error' && (
-        <span role="status" style={{ color: 'var(--lk-err)' }}>
+      {(status === 'error' || status === 'unsupported') && (
+        <span role="status" style={{ color: status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)' }}>
           {warmStatusLabel(status)}
         </span>
       )}
@@ -316,6 +317,12 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
           )}
         </>
       ) : null}
+
+      {status === 'idle' && (
+        <Button variant="ghost" size="sm" leftIcon={<Icon name="Refresh" size="sm" />} onClick={onRefresh}>
+          {uiText('chat.acp.loadOptions')}
+        </Button>
+      )}
 
       {status === 'error' && (
         <Button

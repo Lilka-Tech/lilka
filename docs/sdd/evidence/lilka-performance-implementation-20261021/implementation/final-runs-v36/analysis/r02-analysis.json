@@ -1,0 +1,576 @@
+{
+  "schemaVersion": 2,
+  "source": "/tmp/lilka-performance-implementation-20261021/repeated-r02-v36-final/repeated-resource-comparison.json",
+  "sourceSha256": "97eadea026716637f308835356db6a93e767a963d143209dcdcbbd49b8fdde49",
+  "inputOrder": [
+    {
+      "pair": 1,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-w76V5k/artifacts"
+    },
+    {
+      "pair": 1,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-enXu3C/artifacts"
+    },
+    {
+      "pair": 2,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-VRTgSa/artifacts"
+    },
+    {
+      "pair": 2,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-qlTthL/artifacts"
+    },
+    {
+      "pair": 3,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-EahMc9/artifacts"
+    },
+    {
+      "pair": 3,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-3cCBJh/artifacts"
+    },
+    {
+      "pair": 4,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-shzUey/artifacts"
+    },
+    {
+      "pair": 4,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-uQigjP/artifacts"
+    },
+    {
+      "pair": 5,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-0LhQGQ/artifacts"
+    },
+    {
+      "pair": 5,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-cRe4sk/artifacts"
+    },
+    {
+      "pair": 6,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-GmGptf/artifacts"
+    },
+    {
+      "pair": 6,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-4MsJf2/artifacts"
+    },
+    {
+      "pair": 7,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-gWnEW5/artifacts"
+    },
+    {
+      "pair": 7,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-SzDvQN/artifacts"
+    },
+    {
+      "pair": 8,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-rtInN2/artifacts"
+    },
+    {
+      "pair": 8,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-XBGxPm/artifacts"
+    },
+    {
+      "pair": 9,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-LQ7nqD/artifacts"
+    },
+    {
+      "pair": 9,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-A1eUgA/artifacts"
+    },
+    {
+      "pair": 10,
+      "label": "candidate",
+      "artifacts": "/private/tmp/lilka-quality-fXRqwG/artifacts"
+    },
+    {
+      "pair": 10,
+      "label": "baseline",
+      "artifacts": "/private/tmp/lilka-quality-n3n8ix/artifacts"
+    }
+  ],
+  "method": "Resample complete pairs intact. Percentile interval concerns the paired MEAN, not median. Small sample does not guarantee 95% coverage. Shared-host drift, serial autocorrelation and fixed AB/BA order can violate independent-pair assumptions and make intervals optimistic. No exclusions/outlier removal; no causal or production gate evaluated. Startup p95 needs >=30 samples per version and is not inferred here.",
+  "productionPerformanceAccepted": false,
+  "hostSharedCausalityEstablished": false,
+  "rows": [
+    {
+      "metric": "startupReadyMs",
+      "unit": "milliseconds",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        639.1470830000135,
+        -84.99133400002029,
+        629.000040999963,
+        72.93679199996404,
+        386.88283299980685,
+        -290.076790999854,
+        675.3967079999857,
+        44.975542000029236,
+        634.6161250001751,
+        -260.6239169999026
+      ],
+      "pairedMeanDelta": 244.72630820001604,
+      "pairedMedianDelta": 229.90981249988545,
+      "observedRange": [
+        -290.076790999854,
+        675.3967079999857
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        13.499954000010622,
+        466.90928719995827
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "orchestratorToReadyMs",
+      "unit": "milliseconds",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -680.7686239999912,
+        -1111.0452090000035,
+        -675.6852500000969,
+        -1145.274291999871,
+        -1165.233001000015,
+        -1685.810499999905,
+        -430.38837500009686,
+        -968.6207500002347,
+        -743.8232079995796,
+        -1252.5533340000547
+      ],
+      "pairedMeanDelta": -985.9202542999849,
+      "pairedMedianDelta": -1039.832979500119,
+      "observedRange": [
+        -1685.810499999905,
+        -430.38837500009686
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -1207.390146099948,
+        -777.2328873000608
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "httpFirstVisibleMs",
+      "unit": "milliseconds",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        79.86970800001109,
+        -16.64199999993434,
+        -362.7997079999186,
+        385.2352910002228,
+        -779.1555420001969,
+        4.032916999887675,
+        92.41245899954811,
+        -75.87020799983293,
+        -100.01408300036564,
+        35.47012499999255
+      ],
+      "pairedMeanDelta": -73.74610410005862,
+      "pairedMedianDelta": -6.304541500023333,
+      "observedRange": [
+        -779.1555420001969,
+        385.2352910002228
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -267.3089127000336,
+        94.13701669991988
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "httpFirstDurableMs",
+      "unit": "milliseconds",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        80.09383300000354,
+        -17.465499999991152,
+        -362.70791699993424,
+        342.3151670000516,
+        -779.6882500001229,
+        3.4864579997956753,
+        87.17124999966472,
+        -73.03066699998453,
+        -104.81333300005645,
+        -12.701125000137836
+      ],
+      "pairedMeanDelta": -83.73400840007116,
+      "pairedMedianDelta": -15.083312500064494,
+      "observedRange": [
+        -779.6882500001229,
+        342.3151670000516
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -273.1200085000834,
+        76.18539569996301
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "acpFirstVisibleMs",
+      "unit": "milliseconds",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        235.55324999999357,
+        -55.023957999947015,
+        121.7424170000013,
+        6.294125000014901,
+        44.23795900004916,
+        257.18745700013824,
+        114.3487500003539,
+        304.53645899984986,
+        -13.456583000253886,
+        451.0715419999324
+      ],
+      "pairedMeanDelta": 146.64914180001324,
+      "pairedMedianDelta": 118.0455835001776,
+      "observedRange": [
+        -55.023957999947015,
+        451.0715419999324
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        55.98805860000975,
+        243.34186669999
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "visibleMeanCpuOneCorePercent",
+      "unit": "percent of one logical core",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -52.53972433944839,
+        -52.54225524321307,
+        -52.19632420625342,
+        -51.150799223151694,
+        -52.369873069267584,
+        -52.46951748591225,
+        -51.99133080488128,
+        -51.77400103271117,
+        -52.78324775200416,
+        -51.81345805086241
+      ],
+      "pairedMeanDelta": -52.16305312077054,
+      "pairedMedianDelta": -52.2830986377605,
+      "observedRange": [
+        -52.78324775200416,
+        -51.150799223151694
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -52.433234868596394,
+        -51.8569700544405
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "endSummedRssBytes",
+      "unit": "bytes",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -28672000,
+        -143785984,
+        57999360,
+        117850112,
+        -27115520,
+        -8962048,
+        -100007936,
+        -44941312,
+        -60882944,
+        26394624
+      ],
+      "pairedMeanDelta": -21212364.8,
+      "pairedMedianDelta": -27893760.0,
+      "observedRange": [
+        -143785984,
+        117850112
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -64770867.2,
+        24607129.6
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "endSummedPhysicalFootprintBytes",
+      "unit": "bytes",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -338641016,
+        -373981424,
+        -358957272,
+        -324075448,
+        -346095712,
+        -335331400,
+        -367575160,
+        -342655072,
+        -348848200,
+        -339984480
+      ],
+      "pairedMeanDelta": -347614518.4,
+      "pairedMedianDelta": -344375392.0,
+      "observedRange": [
+        -373981424,
+        -324075448
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -356817437.6,
+        -338808080
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "hiddenMeanCpuOneCorePercent",
+      "unit": "percent of one logical core",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -51.95623594618798,
+        -52.34885478616316,
+        -52.97984367425333,
+        -52.852506857449555,
+        -53.49242519145015,
+        -52.70170979991154,
+        -51.70781144963091,
+        -52.01773369008549,
+        -52.59748022754266,
+        -52.20135479562643
+      ],
+      "pairedMeanDelta": -52.48559564183012,
+      "pairedMedianDelta": -52.47316750685291,
+      "observedRange": [
+        -53.49242519145015,
+        -51.70781144963091
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -52.80700201236701,
+        -52.17517460840931
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "hiddenEndSummedRssBytes",
+      "unit": "bytes",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -31244288,
+        -189366272,
+        -541900800,
+        115195904,
+        -29999104,
+        -11993088,
+        -102989824,
+        -47529984,
+        -64126976,
+        23805952
+      ],
+      "pairedMeanDelta": -88014848,
+      "pairedMedianDelta": -39387136.0,
+      "observedRange": [
+        -541900800,
+        115195904
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -203120640,
+        -752025.6
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "hiddenEndSummedPhysicalFootprintBytes",
+      "unit": "bytes",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -345571448,
+        -282132720,
+        -146915544,
+        -328433592,
+        -354877536,
+        -342540360,
+        -375488632,
+        -352288864,
+        -355336264,
+        -347488352
+      ],
+      "pairedMeanDelta": -323107331.2,
+      "pairedMedianDelta": -346529900.0,
+      "observedRange": [
+        -375488632,
+        -146915544
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -353352171.2,
+        -279150714.4
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "restoredMeanCpuOneCorePercent",
+      "unit": "percent of one logical core",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -52.84105071823251,
+        -52.879392802564304,
+        -52.87011722352313,
+        -53.57548210508858,
+        -52.33564557609727,
+        -52.80833965308579,
+        -52.3576079435711,
+        -51.872816727490694,
+        -53.043791677877934,
+        -51.55278764946079
+      ],
+      "pairedMeanDelta": -52.61370320769921,
+      "pairedMedianDelta": -52.82469518565915,
+      "observedRange": [
+        -53.57548210508858,
+        -51.55278764946079
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -52.94745978093684,
+        -52.25751262802334
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "restoredEndSummedRssBytes",
+      "unit": "bytes",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -41074688,
+        -199835648,
+        -461619200,
+        161955840,
+        -39714816,
+        -21086208,
+        -112492544,
+        -57147392,
+        -73793536,
+        14172160
+      ],
+      "pairedMeanDelta": -83063603.2,
+      "pairedMedianDelta": -49111040.0,
+      "observedRange": [
+        -461619200,
+        161955840
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -183943168,
+        3203072
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    },
+    {
+      "metric": "restoredEndSummedPhysicalFootprintBytes",
+      "unit": "bytes",
+      "status": "local-diagnostic-only",
+      "completePairs": 10,
+      "pairedCandidateMinusBaseline": [
+        -356188280,
+        -294125808,
+        -161726680,
+        -343146424,
+        -365396064,
+        -353255496,
+        -386138232,
+        -363413600,
+        -366788680,
+        -359006304
+      ],
+      "pairedMeanDelta": -334918556.8,
+      "pairedMedianDelta": -357597292.0,
+      "observedRange": [
+        -386138232,
+        -161726680
+      ],
+      "empiricalPairedBootstrapMean95PercentileInterval": [
+        -364514604.8,
+        -291812274.4
+      ],
+      "resampling": {
+        "method": "Bounded seeded Monte Carlo empirical paired bootstrap",
+        "replicates": 10000,
+        "seed": 20261021
+      }
+    }
+  ],
+  "unavailableMetrics": [],
+  "cpuIdentityWarnings": []
+}

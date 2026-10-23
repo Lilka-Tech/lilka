@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 /**
  * Guards the wiring that lets the editor area route files to specialized
@@ -9,7 +8,7 @@ import { join } from 'node:path';
  * the regression-critical behaviour: binary files must never be pushed into
  * Monaco.
  */
-const source = () => readFileSync(join(process.cwd(), 'src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx'), 'utf-8');
+const source = () => readFileSync(new URL('../../../../../../../../../src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx', import.meta.url), 'utf-8');
 
 describe('CodeEditorArea document viewer routing', () => {
   it('resolves the active strategy and only uses Monaco for monaco-text files', () => {

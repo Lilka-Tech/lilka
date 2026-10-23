@@ -1,3 +1,4 @@
+import { boundTaskCacheRows } from '@/client/lilka/features/task-workflow/hooks/task-cache-presentation';
 import type { StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { buildSpawnedTaskGroups } from '@/client/lilka/features/task-workflow/utils/spawnedTaskGroups';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -57,6 +58,7 @@ export interface AgentVersionSnapshot {
 }
 
 export interface TaskLike {
+  presentation?: { detailAvailable: boolean; originalBytes: number; taskId: string };
   id: string;
   status: TaskStatus;
   executionVenue?: 'cloud' | null;
@@ -354,6 +356,7 @@ export function buildCardForStep(
     attempt: record?.attempt ?? null,
     stepName: step.name,
     taskLabel: taskLabel(task, agencyName),
+    presentationDeferred: Boolean(task.presentation?.detailAvailable),
     shortId: toShortId(task.id),
     startedLabel: toStartedLabel(task.createdAt),
     status,
@@ -532,9 +535,9 @@ function executionRecordsForView(task: TaskLike, viewAgencyId?: string): StepExe
 }
 
 export function upsertTaskCache(utils: ReturnType<typeof trpc.useUtils>, agencyId: string, task: TaskLike): void {
-  utils.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
+  utils.taskRouter.queryTasksByAgencyMetadata.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
     const current = ((old ?? []) as unknown as TaskLike[]).filter((item) => item.id !== task.id);
-    return [task, ...current].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) as never;
+    return boundTaskCacheRows([task, ...current].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())) as never;
   });
 }
 

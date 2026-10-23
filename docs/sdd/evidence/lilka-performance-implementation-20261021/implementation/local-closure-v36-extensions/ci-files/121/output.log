@@ -1,0 +1,15 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-manager.adapter.test.ts:
+(pass) AcpProcessManager > spawns every ACP provider from a neutral cwd [0.02ms]
+(pass) AcpProcessManager > kills the spawned ACP process when its execution is aborted [189.34ms]
+(pass) AcpProcessManager > throws synchronously when the ACP binary cannot be launched, so callers can retry [0.41ms]
+(pass) AcpProcessManager > keeps a warm process alive after setup transfers cancellation ownership [8.40ms]
+(pass) AcpProcessManager > confirms a cooperative process exit and shares concurrent termination requests [130.19ms]
+(pass) AcpProcessManager > escalates a SIGTERM-ignoring direct child and keeps the legacy synchronous kill API safe [1156.16ms]
+(pass) AcpProcessManager > retains a failed termination for a later explicit retry instead of treating signal failure as exit [128.40ms]
+
+ 7 pass
+ 0 fail
+ 17 expect() calls
+Ran 7 tests across 1 file. [1.71s]

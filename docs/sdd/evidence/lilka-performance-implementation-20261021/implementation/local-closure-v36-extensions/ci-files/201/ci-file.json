@@ -1,0 +1,17 @@
+{
+  "group": "private-disk-pressure-host",
+  "file": "test/harness/desktop/scenarios/backend/sqlite-physical-transaction-state.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 1,
+  "failed": 0,
+  "durationMs": 2897,
+  "sourceSha256": "fbb5552f1dcd0acdf30e449b48e94d89be948cfa1e1c1c7ba8e9f2703655d92b",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "Creates and detaches only fixture-owned disk images through macOS DiskImageController; nested Seatbelt cannot mount. Product application still runs under its separately verified H01 policy. Does not claim host process credential isolation.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-HWhiMO/artifacts"
+}

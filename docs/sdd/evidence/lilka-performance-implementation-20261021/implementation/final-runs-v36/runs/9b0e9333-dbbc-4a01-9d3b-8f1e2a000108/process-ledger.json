@@ -1,0 +1,107 @@
+{
+  "runId": "9b0e9333-dbbc-4a01-9d3b-8f1e2a000108",
+  "ledger": [
+    {
+      "pid": 46259,
+      "ppid": 46248,
+      "pgid": 46259,
+      "startTime": "Thu Oct 22 01:47:28 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 46262,
+      "ppid": 46248,
+      "pgid": 46262,
+      "startTime": "Thu Oct 22 01:47:29 2026",
+      "rssKiB": 32,
+      "role": "electron-main"
+    },
+    {
+      "pid": 46270,
+      "ppid": 46262,
+      "pgid": 46262,
+      "startTime": "Thu Oct 22 01:47:29 2026",
+      "rssKiB": 40576,
+      "role": "descendant"
+    },
+    {
+      "pid": 46271,
+      "ppid": 46262,
+      "pgid": 46262,
+      "startTime": "Thu Oct 22 01:47:29 2026",
+      "rssKiB": 39328,
+      "role": "descendant"
+    },
+    {
+      "pid": 46274,
+      "ppid": 46262,
+      "pgid": 46274,
+      "startTime": "Thu Oct 22 01:47:29 2026",
+      "rssKiB": 76208,
+      "role": "descendant"
+    },
+    {
+      "pid": 46311,
+      "ppid": 46262,
+      "pgid": 46262,
+      "startTime": "Thu Oct 22 01:47:31 2026",
+      "rssKiB": 114096,
+      "role": "descendant"
+    },
+    {
+      "pid": 46352,
+      "ppid": 46274,
+      "pgid": 46352,
+      "startTime": "Thu Oct 22 01:47:33 2026",
+      "rssKiB": 34848,
+      "role": "descendant"
+    },
+    {
+      "pid": 46365,
+      "ppid": 46274,
+      "pgid": 46365,
+      "startTime": "Thu Oct 22 01:47:34 2026",
+      "rssKiB": 33792,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 46370,
+      "ppid": 46274,
+      "pgid": 46274,
+      "startTime": "Thu Oct 22 01:47:34 2026",
+      "rssKiB": 1360,
+      "role": "descendant"
+    },
+    {
+      "pid": 46399,
+      "ppid": 46262,
+      "pgid": 46262,
+      "startTime": "Thu Oct 22 01:47:35 2026",
+      "rssKiB": 32128,
+      "role": "descendant"
+    },
+    {
+      "pid": 46400,
+      "ppid": 46262,
+      "pgid": 46262,
+      "startTime": "Thu Oct 22 01:47:35 2026",
+      "rssKiB": 43056,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-22T04:47:35.343Z",
+      "startedAtMonotonicMs": 7057.124375,
+      "pendingLaunches": 0,
+      "elapsedMs": 433.1070829999999,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

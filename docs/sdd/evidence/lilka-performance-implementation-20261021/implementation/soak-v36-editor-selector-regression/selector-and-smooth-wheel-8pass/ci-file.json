@@ -1,0 +1,34 @@
+{
+  "group": "focused-root",
+  "file": "test/harness/desktop/scenarios/frontend-ui-acceptance.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 8,
+  "failed": 0,
+  "durationMs": 1696,
+  "sourceSha256": "8b00ec68dc827452cde0caee46374510698e7687cebe74977e04f111aa5d8a53",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "78bdde40-5a9a-4022-8d12-30f9d0b62066",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-Jgm6Gq/artifacts"
+}

@@ -1,0 +1,477 @@
+{
+  "status": "passed",
+  "scenario": "SC20-forced-renderer-partial-source-wholebatch-replay-and-retired-ABA",
+  "uiPartialBatchCursor": false,
+  "privateReactOrReducerMutation": false,
+  "transport": "actual Playwright websocket pass-through with bounded withholding and literal disconnect",
+  "abaScope": "original captured retired run/subscription envelope; IDs are not remapped",
+  "cases": [
+    {
+      "kind": "actual-partial-source-gap-wholebatch-replay",
+      "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+      "coalesced": {
+        "batchId": "2b364789-eec6-4a3a-9e39-741f16de5e42",
+        "digest": "6ace84274d036628534c84697dbacf17245b7b361317b038c40455fb7bacf3b9",
+        "partIndex": 5,
+        "source": {
+          "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+          "sourceStart": 5,
+          "sourceEnd": 1407,
+          "textStart": 11,
+          "textEnd": 8727
+        }
+      },
+      "confirmedPrefixImmutable": true,
+      "gapObserved": true
+    },
+    {
+      "kind": "retired-run-original-wire-and-route-ABA",
+      "runs": [
+        "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "0f89679f-36e2-4737-972e-868799f40e0d"
+      ],
+      "assistants": [
+        "9f67206b-7caf-4263-9d29-7f0b405c36af",
+        "df5440f2-b1c6-45fc-ba86-32bf62ba1618"
+      ],
+      "originalEnvelopeReplays": 2,
+      "noStaleMutation": true
+    }
+  ],
+  "rendererJournalRequests": 2,
+  "rendererCursorProof": {
+    "pages": 2,
+    "parts": 6,
+    "continuations": 1,
+    "lastAppliedCursor": {
+      "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+      "sequence": 6,
+      "partIndex": 5
+    },
+    "coalescedCapturedAB": true,
+    "pageContract": "whole durable batches; not a partial-page UI contract",
+    "duplicateParts": 0
+  },
+  "uiPartialProvisionalSource": true,
+  "uiPageContract": "whole-batch journal pages; intrabatch API separately covered",
+  "dispatches": 2,
+  "wire": {
+    "connections": 2,
+    "subscriptions": [
+      {
+        "connection": 1,
+        "id": 11,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "fromEventIndex": 0
+      },
+      {
+        "connection": 2,
+        "id": 11,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "fromEventIndex": 0
+      },
+      {
+        "connection": 2,
+        "id": 16,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "fromEventIndex": 1415
+      },
+      {
+        "connection": 2,
+        "id": 18,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "fromEventIndex": 1415
+      },
+      {
+        "connection": 2,
+        "id": 26,
+        "runId": "0f89679f-36e2-4737-972e-868799f40e0d",
+        "fromEventIndex": 0
+      },
+      {
+        "connection": 2,
+        "id": 34,
+        "runId": "0f89679f-36e2-4737-972e-868799f40e0d",
+        "fromEventIndex": 0
+      }
+    ],
+    "retired": [
+      {
+        "connection": 2,
+        "id": 11,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "kind": "server-stopped"
+      },
+      {
+        "connection": 2,
+        "id": 11,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "kind": "client-stop"
+      },
+      {
+        "connection": 2,
+        "id": 16,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "kind": "server-stopped"
+      },
+      {
+        "connection": 2,
+        "id": 16,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "kind": "client-stop"
+      },
+      {
+        "connection": 2,
+        "id": 18,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "kind": "server-stopped"
+      },
+      {
+        "connection": 2,
+        "id": 18,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "kind": "client-stop"
+      },
+      {
+        "connection": 2,
+        "id": 26,
+        "runId": "0f89679f-36e2-4737-972e-868799f40e0d",
+        "kind": "client-stop"
+      },
+      {
+        "connection": 2,
+        "id": 26,
+        "runId": "0f89679f-36e2-4737-972e-868799f40e0d",
+        "kind": "server-stopped"
+      },
+      {
+        "connection": 2,
+        "id": 34,
+        "runId": "0f89679f-36e2-4737-972e-868799f40e0d",
+        "kind": "server-stopped"
+      },
+      {
+        "connection": 2,
+        "id": 34,
+        "runId": "0f89679f-36e2-4737-972e-868799f40e0d",
+        "kind": "client-stop"
+      }
+    ],
+    "frames": 1824,
+    "blockedFrames": 1401,
+    "blockedBytes": 387519,
+    "gaps": 1,
+    "captured": {
+      "packet": {
+        "id": 11,
+        "result": {
+          "type": "data",
+          "data": {
+            "type": "reasoning-delta",
+            "text": "SC20_REASON_A",
+            "journalSource": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 5,
+              "sourceEnd": 6,
+              "textStart": 11,
+              "textEnd": 24
+            },
+            "occurredAt": "2026-10-22T12:59:30.898Z",
+            "eventIndex": 7
+          }
+        }
+      },
+      "raw": "{\"id\":11,\"result\":{\"type\":\"data\",\"data\":{\"type\":\"reasoning-delta\",\"text\":\"SC20_REASON_A\",\"journalSource\":{\"streamKey\":\"b9d2622d-c644-4489-b3c7-aa6810f9bfcc\",\"sourceStart\":5,\"sourceEnd\":6,\"textStart\":11,\"textEnd\":24},\"occurredAt\":\"2026-10-22T12:59:30.898Z\",\"eventIndex\":7}}}",
+      "source": {
+        "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+        "sourceStart": 5,
+        "sourceEnd": 6,
+        "textStart": 11,
+        "textEnd": 24
+      },
+      "eventIndex": 7,
+      "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+      "connection": 1,
+      "sha256": "766ac3245b0c8dd078b813b1edd025641a055ed509ce9ddcd85ab11566a19dc0"
+    },
+    "held": false,
+    "reconnects": 1,
+    "staleReplays": 2,
+    "ledger": [
+      {
+        "kind": "delivered-prefix",
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "eventIndex": 7,
+        "source": {
+          "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+          "sourceStart": 5,
+          "sourceEnd": 6,
+          "textStart": 11,
+          "textEnd": 24
+        }
+      },
+      {
+        "kind": "actual-server-gap",
+        "connection": 2,
+        "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "eventIndex": 1032,
+        "baseEventIndex": 1033
+      },
+      {
+        "kind": "replayed-original-envelope",
+        "originalConnection": 1,
+        "originalRunId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "sha256": "766ac3245b0c8dd078b813b1edd025641a055ed509ce9ddcd85ab11566a19dc0"
+      },
+      {
+        "kind": "replayed-original-envelope",
+        "originalConnection": 1,
+        "originalRunId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+        "sha256": "766ac3245b0c8dd078b813b1edd025641a055ed509ce9ddcd85ab11566a19dc0"
+      }
+    ]
+  },
+  "rendererReplay": {
+    "requests": 4,
+    "pages": [
+      {
+        "input": {
+          "conversationId": "ba1bbed4-0518-4cb2-b62c-78861200b0c2",
+          "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437"
+        },
+        "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+        "status": "running",
+        "terminal": false,
+        "watermark": 6,
+        "events": [
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 6,
+              "partIndex": 0
+            },
+            "type": "stream-event",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 0,
+              "sourceEnd": 1
+            },
+            "textCharacters": 0,
+            "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "startsCapturedAB": false
+          },
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 6,
+              "partIndex": 1
+            },
+            "type": "stream-event",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 1,
+              "sourceEnd": 2
+            },
+            "textCharacters": 0,
+            "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "startsCapturedAB": false
+          },
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 6,
+              "partIndex": 2
+            },
+            "type": "stream-event",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 2,
+              "sourceEnd": 3
+            },
+            "textCharacters": 0,
+            "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "startsCapturedAB": false
+          },
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 6,
+              "partIndex": 3
+            },
+            "type": "text-delta",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 3,
+              "sourceEnd": 4,
+              "textStart": 0,
+              "textEnd": 11
+            },
+            "textCharacters": 11,
+            "textSha256": "b044be95fad071e2e5f82024e8943f61d8830b801960304b506faf5810b58218",
+            "startsCapturedAB": false
+          },
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 6,
+              "partIndex": 4
+            },
+            "type": "stream-event",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 4,
+              "sourceEnd": 5
+            },
+            "textCharacters": 0,
+            "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "startsCapturedAB": false
+          },
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 6,
+              "partIndex": 5
+            },
+            "type": "reasoning-delta",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 5,
+              "sourceEnd": 1407,
+              "textStart": 11,
+              "textEnd": 8727
+            },
+            "textCharacters": 8716,
+            "textSha256": "c02cee370e01fdfc745862a3fe382173dbb4ca403d9d8413347c68bd5c019c6b",
+            "startsCapturedAB": true
+          }
+        ]
+      },
+      {
+        "input": {
+          "conversationId": "ba1bbed4-0518-4cb2-b62c-78861200b0c2",
+          "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+          "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+          "afterSequence": 6,
+          "afterPartIndex": 5
+        },
+        "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+        "status": "running",
+        "terminal": false,
+        "watermark": 6,
+        "events": []
+      },
+      {
+        "input": {
+          "conversationId": "ba1bbed4-0518-4cb2-b62c-78861200b0c2",
+          "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+          "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+          "afterSequence": 6,
+          "afterPartIndex": 5
+        },
+        "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+        "status": "completed",
+        "terminal": false,
+        "watermark": 7,
+        "events": [
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 7,
+              "partIndex": 6
+            },
+            "type": "stream-event",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 1407,
+              "sourceEnd": 1408
+            },
+            "textCharacters": 0,
+            "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "startsCapturedAB": false
+          },
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 7,
+              "partIndex": 7
+            },
+            "type": "text-delta",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 1408,
+              "sourceEnd": 1409,
+              "textStart": 8727,
+              "textEnd": 8739
+            },
+            "textCharacters": 12,
+            "textSha256": "f9a60372613c9d4986eb90d9dc07881c55844734126c4ccbf14a133098bfe25c",
+            "startsCapturedAB": false
+          },
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 7,
+              "partIndex": 8
+            },
+            "type": "stream-event",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 1409,
+              "sourceEnd": 1410
+            },
+            "textCharacters": 0,
+            "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "startsCapturedAB": false
+          },
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 7,
+              "partIndex": 9
+            },
+            "type": "finish-step",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 1410,
+              "sourceEnd": 1411
+            },
+            "textCharacters": 0,
+            "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "startsCapturedAB": false
+          },
+          {
+            "cursor": {
+              "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+              "sequence": 7,
+              "partIndex": 10
+            },
+            "type": "finish",
+            "source": {
+              "streamKey": "b9d2622d-c644-4489-b3c7-aa6810f9bfcc",
+              "sourceStart": 1411,
+              "sourceEnd": 1412
+            },
+            "textCharacters": 0,
+            "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "startsCapturedAB": false
+          }
+        ]
+      },
+      {
+        "input": {
+          "conversationId": "ba1bbed4-0518-4cb2-b62c-78861200b0c2",
+          "runId": "fe4ca268-0f73-43bd-ac44-0b7c77b7f437",
+          "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+          "afterSequence": 7,
+          "afterPartIndex": 10
+        },
+        "executionId": "dda41066-32dd-48ae-a9c3-1ca6c987fc70",
+        "status": "completed",
+        "terminal": true,
+        "watermark": 7,
+        "events": []
+      }
+    ],
+    "abortedResponses": 0
+  }
+}

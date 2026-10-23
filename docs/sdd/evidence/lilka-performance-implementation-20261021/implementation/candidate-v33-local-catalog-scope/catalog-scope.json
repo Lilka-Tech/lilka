@@ -1,0 +1,32 @@
+{
+  "status": "passed",
+  "scenario": "catalog-scope",
+  "scopes": [
+    {
+      "ids": [
+        "a894b8ce-a902-4e8a-bda5-d00d00cbd290",
+        "b32e590e-0b31-4620-be65-9cc65a403968"
+      ],
+      "items": 2,
+      "projectId": "a5dd7565-7ef1-4f6b-a0b8-73fc04f37a9a",
+      "pages": 2
+    },
+    {
+      "ids": [
+        "dfede20e-f284-4ae6-a12b-e65b6d19a4f1",
+        "facd7fa7-6a34-4339-81c8-3a70ae2ba626"
+      ],
+      "items": 2,
+      "projectId": "e8729c27-034a-4418-a41c-31230bd3bf8f",
+      "pages": 2
+    }
+  ],
+  "foreignItems": 0,
+  "deletedItemAbsent": true,
+  "unrelatedUiItems": 3,
+  "detailFilesVerified": 12,
+  "contentSha256": "d3a2eed1f45b67fdbda460aabf0ccef8a18a2450e3564c6e371d5cc0ba5db8a4",
+  "boundary": "public project-filtered metadata and global catalog UI; no grant/revoke ACL is provided by this contract",
+  "realModels": false,
+  "realAcps": false
+}

@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
-export const TRANSCRIPTION_SETTINGS_MIGRATION_ID = '202609010002-transcription-settings';
+export const TRANSCRIPTION_SETTINGS_MIGRATION_ID = '202610180001-transcription-backend-settings';
 
 @Injectable()
 export class TranscriptionSettingsMigrationSeed {
@@ -17,9 +17,11 @@ export class TranscriptionSettingsMigrationSeed {
 
       await this.addColumnUnlessPresent(manager, 'transcriptionWhisperModel', "varchar NOT NULL DEFAULT 'base'");
       await this.addColumnUnlessPresent(manager, 'transcriptionLanguage', 'varchar');
+      await this.addColumnUnlessPresent(manager, 'transcriptionBackend', "varchar NOT NULL DEFAULT 'whisper-local'");
+      for (const column of ['transcriptionProviderId', 'transcriptionModel', 'transcriptionCredentialId']) await this.addColumnUnlessPresent(manager, column, 'varchar');
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
         TRANSCRIPTION_SETTINGS_MIGRATION_ID,
-        JSON.stringify({ columns: ['transcriptionWhisperModel', 'transcriptionLanguage'] }),
+        JSON.stringify({ columns: ['transcriptionWhisperModel', 'transcriptionLanguage', 'transcriptionBackend', 'transcriptionProviderId', 'transcriptionModel', 'transcriptionCredentialId'] }),
       ]);
     });
   }

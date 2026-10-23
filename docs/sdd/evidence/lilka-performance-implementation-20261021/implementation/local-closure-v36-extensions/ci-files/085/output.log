@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts:
+(pass) actual SDK discovery ask_parent cap1 returns exact provenance tool result and submit ACK ends without another model request [270.28ms]
+(pass) actual SDK cancellation while waiting_parent settles durable question without resume, answer request or extra team [16.76ms]
+(pass) submit stops only on exact discovery operation and correlated successful ACK [0.16ms]
+(pass) actual SDK tool storage quota stops after one HTTP request and preserves the original error [105.61ms]
+(pass) actual SDK real SQLite dialogue quota rolls back and stops without a second inference [118.42ms]
+
+ 5 pass
+ 0 fail
+ 37 expect() calls
+Ran 5 tests across 1 file. [840.00ms]

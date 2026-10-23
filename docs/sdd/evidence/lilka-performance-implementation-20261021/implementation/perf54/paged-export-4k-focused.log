@@ -1,0 +1,4 @@
+PASSED test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts (9 pass, 0 fail) 2724ms
+PASSED test/harness/desktop/scenarios/backend/canonical-transcript-migration.test.ts (2 pass, 0 fail) 478ms
+PASSED test/harness/desktop/scenarios/backend/history-sql.test.ts (2 pass, 0 fail) 1294ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts","passed":9,"failed":0,"artifacts":"/private/tmp/lilka-quality-0YKXJ9/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/canonical-transcript-migration.test.ts","passed":2,"failed":0,"artifacts":"/private/tmp/lilka-quality-fb0b0p/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/backend/history-sql.test.ts","passed":2,"failed":0,"artifacts":"/private/tmp/lilka-quality-PVSzn6/artifacts"}]}

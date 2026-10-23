@@ -1,0 +1,1675 @@
+{
+  "kind": "proposal-only-not-authoritative-status",
+  "sourceStatus": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/implementation-status.json",
+  "scope": "Proposta documental em português. Escopo implementado separado de evidência histórica e aceitação final; nenhuma execução nova.",
+  "importantCurrentNegative": "V33 startup-small QTUGeh warm content-read oracle failed; diagnose/fix/requalify V34 before closure",
+  "currentEvidenceRefs": [
+    "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v33-r2.json",
+    "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/typecheck-v33-final.log",
+    "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/validated-v32-all-local.json",
+    "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/native-platform-gates-v22.md",
+    "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/startup-closure/observability-focused-r3.log"
+  ],
+  "tasks": [
+    {
+      "taskID": "H01",
+      "title": "Isolador de ambiente, rede e ownership",
+      "currentRecordedStatus": "partial",
+      "currentImplementedScope": "O harness cria ambiente privado, aplica política Seatbelt no macOS, controla processos por identidade e árvore, impõe deadlines e preserva raízes quando cleanup é incerto. O launcher Linux e a política de namespaces/seccomp existem. O isolamento de rede e filesystem do harness Windows permanece distinto do Job de processos.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/runner/supervisor.mjs",
+        "test/harness/desktop/fixtures/native/linux-harness-launcher.c",
+        "test/harness/desktop/runner/linux/selftest.mjs",
+        "test/harness/desktop/runner/linux/entry.mjs",
+        "test/harness/desktop/runner/linux/policy.mjs",
+        "test/harness/desktop/runner/linux/read-view.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/001-isolation.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/002-supervisor-close.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/086-acp-process-tree.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "Normal Chromium sandbox under production configuration, real TCC capture/AX consent, GPU/energy and native Linux/Windows execution remain separate gates.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/runner/font-assets.mjs",
+        "test/harness/desktop/contracts/font-assets.test.ts"
+      ]
+    },
+    {
+      "taskID": "H02",
+      "title": "Provider HTTP por roteiro e contratos de protocolo",
+      "currentRecordedStatus": "implemented-validated-local",
+      "currentImplementedScope": "O provider HTTP local executa roteiros estritos, valida requests, fornece barreiras e registra contagens sem acessar modelos reais. Os formatos aceitos são os implementados explicitamente na fixture.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/016-model-http.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "H03",
+      "title": "ACP cooperativo e resistente por subprocesso",
+      "currentRecordedStatus": "implemented-validated-local",
+      "currentImplementedScope": "A fixture ACP usa subprocesso stdio real, nonce, roteiros estritos, barreiras, stderr contínuo, resistência ao cancelamento, efeitos privados e chamadas ao bridge MCP fornecido pelo produto. Provas de catálogo e argumentos usam o schema real anunciado.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/fixtures/acp/mcp-call.mjs",
+        "test/harness/desktop/fixtures/acp/entry.mjs",
+        "test/harness/desktop/fixtures/acp/fixture.test.ts",
+        "test/harness/desktop/fixtures/acp/launch.mjs",
+        "test/harness/desktop/fixtures/acp/README.md",
+        "test/harness/desktop/fixtures/acp/mcp-wire-entry.mjs",
+        "test/harness/desktop/fixtures/acp/scenario.mjs",
+        "test/harness/desktop/fixtures/acp/stderr-stream.mjs",
+        "test/harness/desktop/fixtures/acp/mcp-call.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/012-fixture.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/032-acp-effect.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "H04",
+      "title": "Factories de dados, schemas e workspaces",
+      "currentRecordedStatus": "implemented-validated-local",
+      "currentImplementedScope": "Factories criam bancos SQLite, workspaces, catálogos, históricos e volumes privados determinísticos. Fixtures de schema e bundle original preservam origem e hashes. Transformações de banco e filesystem ocorrem com processos encerrados e escopo verificado.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/fixtures/datasets/startup-skills.ts",
+        "test/harness/desktop/fixtures/schemas/legacy-index-fixture.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/014-datasets.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/042-schema-legacy-matrix.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v13-upgrade/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "H05",
+      "title": "Runner Electron empacotado e fluxo real de aceite",
+      "currentRecordedStatus": "partial",
+      "currentImplementedScope": "O runner verifica fonte e bundle, executa UI e backend reais em ambiente privado e aguarda cleanup. Aceita cancelamento cooperativo, reinício controlado, recuperação única de launch morto por SIGKILL e no máximo nove tentativas de launch. Controle nativo de janela usa inspector do MAIN autenticado por ownership do listener e processo.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/runner/packaged-runner.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-build-receipt.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "Normal Chromium sandbox under production configuration, real TCC capture/AX consent, GPU/energy and native Linux/Windows execution remain separate gates.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/runner/owned-window-controller.mjs",
+        "test/harness/desktop/runner/font-assets.mjs",
+        "test/harness/desktop/contracts/owned-window-controller.test.ts",
+        "test/harness/desktop/contracts/font-assets.test.ts"
+      ]
+    },
+    {
+      "taskID": "H06",
+      "title": "Instrumentação de fases, filas, processos e UI",
+      "currentRecordedStatus": "partial",
+      "currentImplementedScope": "A instrumentação registra fases, CPU, RSS, footprint, identidade de processos, budgets lógicos, DOM e heap observados. O diagnóstico de startup mede consultas reais do QueryRunner e operações reais de filesystem com contadores limitados, falhas e cobertura desconhecida explícitas.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "src/server/shared/helpers/skill-startup-observability.ts",
+        "test/harness/desktop/runner/owned-window-controller.mjs",
+        "test/harness/desktop/contracts/owned-window-controller.test.ts",
+        "test/harness/desktop/scenarios/backend/skill-startup-observability.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/007-native-resource-sampler.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/030-resource-diagnostics.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "Normal Chromium sandbox under production configuration, real TCC capture/AX consent, GPU/energy and native Linux/Windows execution remain separate gates.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "H07",
+      "title": "Oráculos e contratos de admissão, cursor e durabilidade",
+      "currentRecordedStatus": "implemented-validated-local",
+      "currentImplementedScope": "Os oráculos verificam propriedade, identidades, cursores, ranges, digests, prefixos confirmados, terminais e efeitos. Fixtures negativas distinguem dados provisórios de commits e exigem ausência de redispatch e cleanup real.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/scenarios/inline-child-restart.test.ts",
+        "test/harness/desktop/scenarios/crash-matrix.README.md",
+        "test/harness/desktop/scenarios/crash-matrix-manifest.json",
+        "test/harness/desktop/scenarios/inline-child-restart.mjs",
+        "test/harness/desktop/scenarios/crash-matrix.mjs",
+        "test/harness/desktop/scenarios/crash-matrix.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/077-journal-prefix-review.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/078-generate-conversation-committed-prefix.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "H08",
+      "title": "Gates de CI, baseline e testes do próprio harness",
+      "currentRecordedStatus": "partial",
+      "currentImplementedScope": "O runner CI mantém manifesto explícito, executa arquivos em ambientes limitados e compara fingerprints de fonte, configuração, helpers e testes antes e depois. Baselines imutáveis e receipts de build não substituem a validação do candidato atual.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/desktop-ci-manifest.json",
+        "test/harness/desktop/runner/run-ci-contracts.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/005-immutable-reference.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/011-ci-manifest.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/soak-v13-retake-launch.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v16-upgrade/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "D01",
+      "title": "Índice skillId e hidratação em lote",
+      "currentRecordedStatus": "functional-packaged-specific-variants-passed",
+      "currentImplementedScope": "A leitura de arquivos de skills usa índice por skillId e hidratação em lotes, com consultas de metadados separadas e migração idempotente do índice.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/skills/outbound/adapters/skill.registry.ts",
+        "src/server/lilka/skills/outbound/adapters/skill.repository.adapter.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/data-regressions.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/data-baseline-before.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/data-private-v2-after.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-startup-small/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-startup-representative/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "D02",
+      "title": "Catálogos de metadados com filtro e paginação SQL",
+      "currentRecordedStatus": "implemented-local-tests-passed",
+      "currentImplementedScope": "Catálogos usam filtros de propriedade e visibilidade, busca e paginação SQL de metadados. A seleção explícita carrega detalhes; listas não precisam hidratar conteúdo de arquivos.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/skills/inbound/queries/query-skill-catalog-page.ts",
+        "test/harness/desktop/scenarios/catalog-scope.test.ts",
+        "test/harness/desktop/scenarios/catalog-scope.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/integration/server/lilka/skill-catalog-pagination.integration.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/D02-skills-dom.log",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/scenarios/catalog-scope.test.ts",
+        "test/harness/desktop/scenarios/catalog-scope.mjs"
+      ]
+    },
+    {
+      "taskID": "D03",
+      "title": "Sincronização incremental de pacotes no bootstrap",
+      "currentRecordedStatus": "implemented-local-tests-passed",
+      "currentImplementedScope": "O bootstrap usa revisões SQLite, cache de manifest e stats e sincronização incremental de pacotes. Observabilidade real separa consultas de conteúdo, metadados, leitura e escrita de arquivos, caminhos de refresh e falhas. A aceitação de zero conteúdo no reopen continua sendo uma condição verificável, não uma inferência do cache.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "src/server/shared/helpers/skill-startup-observability.ts",
+        "src/server/lilka/skills/domain/services/skill-package-revision.ts",
+        "test/harness/desktop/scenarios/startup-reopen.mjs",
+        "test/harness/desktop/scenarios/backend/skill-startup-observability.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v13-upgrade/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/scenarios/startup-filesystem-variants.test.ts",
+        "test/harness/desktop/scenarios/startup-reopen.mjs",
+        "test/harness/desktop/scenarios/backend/skill-startup-observability.test.ts"
+      ]
+    },
+    {
+      "taskID": "D04",
+      "title": "Reconciliação de memória única e orientada a mudança",
+      "currentRecordedStatus": "implemented-local-tests-passed",
+      "currentImplementedScope": "A memória usa reconciliação única por mudança e outbox idempotente. Noop evita escrita; fixtures de processo separado interrompem a publicação após commit do arquivo e verificam convergência sem duplicar IDs.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/memories/domain/services/memory-reconciliation-required.error.ts",
+        "test/harness/desktop/fixtures/datasets/memory-outbox-crash-child.ts",
+        "test/harness/desktop/scenarios/backend/memory-outbox-crash.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/data-private-v2-after.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/fixtures/datasets/memory-outbox-crash-child.ts",
+        "test/harness/desktop/scenarios/backend/memory-outbox-crash.test.ts"
+      ]
+    },
+    {
+      "taskID": "D05",
+      "title": "Histórico de contexto no SQL e contagem agregada",
+      "currentRecordedStatus": "context-budget-ownership-implemented-local-regressions-passed-final-campaigns-pending",
+      "currentImplementedScope": "Os consumidores de contexto fazem inventário SQL antes de decode, aplicam limite de bytes e mantêm ownership até o consumidor terminar. Operações de metadados evitam hidratar histórico. Referências de transcript são resolvidas de forma paginada sob budget; exportação mantém crédito durante a escrita.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/harness/history/portable-conversation-metadata.ts",
+        "src/server/lilka/messages/domain/services/journal-history-materializer.ts",
+        "src/server/lilka/messages/domain/services/context-source-owner.ts",
+        "test/harness/desktop/scenarios/backend/conversation-metadata-hotpaths.test.ts",
+        "test/harness/desktop/scenarios/backend/journal-history-materializer.test.ts",
+        "test/harness/desktop/scenarios/backend/context-source-capacity.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/checkpoint-presentation-sql.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/closed-execution-details-sql.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/closed-run-metadata-sql.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/conversation-metadata-hotpaths.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/export-spool.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/history-sql.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/prepare-context-sqlite.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/task-metadata-sql.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/client/lilka/features/chat/closed-execution-details.dom.test.tsx",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/prepare-context-sqlite-review.md",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/D05-conversation-metadata-hotpaths.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "U01",
+      "title": "Fundos estáticos e remoção de previews",
+      "currentRecordedStatus": "functional-packaged-passed",
+      "currentImplementedScope": "Os fundos usam CSS estático. O seletor remove previews, mantém a escolha atual até Apply e suporta navegação por teclado, Enter, Escape e abandono sem aplicar.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/scenarios/static-backgrounds.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/frontend-implementation.md",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/scenarios/static-backgrounds.mjs"
+      ]
+    },
+    {
+      "taskID": "U02",
+      "title": "Estado de gerações compartilhado e polling adaptativo",
+      "currentRecordedStatus": "implemented-local-tests-passed-with-packaged-smoke",
+      "currentImplementedScope": "O estado de gerações é compartilhado entre observadores, adapta polling à atividade e visibilidade e encerra trabalho quando o último observador sai. Fences de epoch impedem respostas antigas de alterar o estado atual.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/frontend-idle-counters-observed.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/client/lilka/hooks/shared-generation-activity.manager.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "U03",
+      "title": "Monaco lazy e prefetch escalonado",
+      "currentRecordedStatus": "functional-packaged-passed",
+      "currentImplementedScope": "Monaco é carregado sob demanda, com prefetch escalonado e observação de tamanho apenas no editor ativo. O lifecycle preserva texto não salvo, scroll e undo ao ocultar e restaurar o editor.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/scenarios/editor-retention.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/client/lilka/features/code/plain-text-monaco-editor.dom.test.tsx",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/scenarios/editor-retention.mjs"
+      ]
+    },
+    {
+      "taskID": "U04",
+      "title": "Lifecycle e descarte seguro de guests do browser",
+      "currentRecordedStatus": "implemented-packaged-core-native-gate-pending",
+      "currentImplementedScope": "Guests do browser têm retenção limitada, restauração ativa e descarte por lifecycle. O controle de downloads acompanha conclusão, cancelamento e liberação do registro; a fixture nativa separada valida a sessão Electron privada.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/scenarios/native-session-download.mjs",
+        "test/harness/desktop/scenarios/native-session-download.test.ts",
+        "test/harness/desktop/fixtures/native-session-download/close-guest.mjs",
+        "test/harness/desktop/fixtures/native-session-download/entry.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/guest-lifecycle-fixture.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "U05",
+      "title": "Snapshots no flush e cache por revisão de tool",
+      "currentRecordedStatus": "implemented-local-tests-passed-with-packaged-variants",
+      "currentImplementedScope": "Snapshots são produzidos no flush. Metadados e resultados de tools usam revisão estável e cache limitado, evitando reprocessamento integral em cada delta.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/messages/domain/services/stream-part-coalescence.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/client/lilka/hooks/useConversationStream.optimistic.dom.test.tsx",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/frontend-stream-candidate-observed.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "U06",
+      "title": "Parser incremental de reasoning inline",
+      "currentRecordedStatus": "implemented-local-tests-passed-with-packaged-smoke",
+      "currentImplementedScope": "O parser de reasoning processa deltas incrementais, preserva repetições legítimas e aplica fallback explícito para entradas malformadas ou incompatíveis.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/client/lilka/utils/reasoningText.ts",
+        "test/harness/desktop/diagnostics/reasoning-parser-differential.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/frontend-implementation.md",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/diagnostics/reasoning-parser-differential.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "U07",
+      "title": "Markdown por blocos e metadados de tool estáveis",
+      "currentRecordedStatus": "implemented-local-tests-passed-with-packaged-smoke",
+      "currentImplementedScope": "Markdown finalizado usa blocos estáveis e metadados de tools por revisão. Fragmentos, Unicode e fences incompletos preservam o conteúdo canônico; apresentações grandes podem ser adiadas explicitamente.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/scenarios/markdown-fragmented.mjs",
+        "test/harness/desktop/scenarios/markdown-fragmented.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/client/lilka/components/molecules/AgentMsg/streaming-blocks.test.tsx",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/scenarios/markdown-fragmented.mjs",
+        "test/harness/desktop/scenarios/history-selection.mjs",
+        "test/harness/desktop/scenarios/markdown-fragmented.test.ts",
+        "test/harness/desktop/scenarios/history-selection.test.ts"
+      ]
+    },
+    {
+      "taskID": "U08",
+      "title": "Histórico paginado e estado de stream/filhos limitado",
+      "currentRecordedStatus": "implemented-local-tests-passed-with-packaged-replay-recovery",
+      "currentImplementedScope": "Histórico é paginado no SQL e na UI. O stream mantém janela limitada, replay durável e detalhes paginados por referência. A referência fixa execução, watermark e família de mensagem; a UI retém uma página e aborta leituras ao fechar ou trocar escopo.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/client/lilka/features/chat/components/MessagesList/JournalTranscriptDetails.tsx",
+        "src/server/lilka/messages/domain/services/message-journal-reference.service.ts",
+        "test/harness/desktop/scenarios/backend/message-journal-reference.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/client/lilka/hooks/history-window.dom.test.tsx",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/client/lilka/features/chat/closed-execution-details.dom.test.tsx",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-bounded-replay/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "U09",
+      "title": "Flush de progresso de tasks e cleanup de observadores",
+      "currentRecordedStatus": "implemented-local-tests-passed-with-packaged-team-workflow",
+      "currentImplementedScope": "O progresso de tasks usa subscriptions compartilhadas, flush limitado, metadados de kanban e fences de owner, epoch e cursor. Observadores removidos liberam recursos após settlement real.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/client/lilka/features/task-workflow/hooks/task-progress-visual.store.ts",
+        "src/client/lilka/features/task-workflow/hooks/task-progress-state.ts",
+        "src/server/lilka/tasks/domain/services/task-progress-publisher.service.ts",
+        "test/harness/desktop/scenarios/dual-task-observers.test.ts",
+        "test/harness/desktop/scenarios/dual-task-observers.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/client/lilka/features/task-workflow/hooks/task-progress-visual.store.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-dialogue/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-workflow/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "A01",
+      "title": "Admissão por desktop/time/provider sem deadlock",
+      "currentRecordedStatus": "functional-packaged-specific-variants-passed",
+      "currentImplementedScope": "A admissão limita trabalho por desktop, time e provider, com fila limitada, leases, cancelamento e reconciliação de ledger. Participantes concretos do Router recebem suas próprias leases; a composição não ocupa uma lease externa que causaria deadlock.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/messages/domain/services/execution-admission.ts",
+        "test/harness/desktop/scenarios/agents/execution-admission.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/agents/execution-admission.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/agents/router-admission-repro.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/agents/router-scope-isolation.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/queued-cancellation.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-fanout1/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-fanout16/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-fanout40/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-router/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-dialogue/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-two-teams40/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-queued-cancel/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v16-dialogue-interruptions/dialogue-interruptions.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "A02",
+      "title": "Canal de eventos limitado e produtor aguardando capacidade",
+      "currentRecordedStatus": "implemented-local-tests-passed-packaged-integrated",
+      "currentImplementedScope": "O canal limita bytes e eventos pendentes e em voo, aguarda capacidade e mantém créditos até o consumidor ou I/O terminar. O contador JSON exato e limitado reserva capacidade antes de criar cópias nos caminhos de retenção.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/server/shared/helpers/bounded-json-byte-length.ts",
+        "src/server/lilka/messages/domain/services/bounded-event-channel.ts",
+        "test/harness/desktop/scenarios/backend/bounded-json-byte-length.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/execution-traces/domain/services/journal-part-buffer.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/messages/domain/services/bounded-event-channel.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-storage-quota/storage-quota.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-bounded-replay/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "A03",
+      "title": "Replay durável paginado e handoff live/restart",
+      "currentRecordedStatus": "transport-and-inline-child-journal-corrected-scoped-L2-final-CI-pending",
+      "currentImplementedScope": "Cada geração e filho inline mantém journal durável, com replay paginado, digests e ranges verificados. Prefixos confirmados podem ser materializados após erro ou restart sem redispatch. Referências canônicas preservam payload raw privado e expõem representação redigida no viewer público.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/messages/domain/services/inline-child-journal.ts",
+        "src/server/lilka/messages/domain/services/message-journal-reference.service.ts",
+        "test/harness/desktop/scenarios/inline-child-restart.test.ts",
+        "test/harness/desktop/scenarios/inline-child-restart.mjs",
+        "test/harness/desktop/scenarios/backend/message-journal-reference.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/agents/conversation-live-window.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/journal-prefix-review.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/client/lilka/hooks/conversation-journal-replay.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/execution-traces/domain/services/conversation-journal-replay.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-bounded-replay/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v13-upgrade/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "A04",
+      "title": "Journal com budget total, flush e falhas de storage",
+      "currentRecordedStatus": "functional-packaged-specific-variants-passed",
+      "currentImplementedScope": "O journal limita RAM, batches e armazenamento lógico agregado, incluindo payload raw e redigido. Reservas permitem terminais sob quota cheia. Falhas físicas SQLite FULL usam recuperação de estado transacional e persistência limitada, preservando identidade e apenas prefixo confirmado; quota lógica não limita tamanho físico de DB/WAL.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "src/server/shared/helpers/sqlite-write-coordinator.helper.ts",
+        "src/server/lilka/execution-traces/application/services/diagnostic-storage-budget.ts",
+        "test/harness/desktop/scenarios/storage-physical-full.test.ts",
+        "test/harness/desktop/scenarios/storage-physical-full.mjs",
+        "test/harness/desktop/scenarios/backend/physical-full-recovery.test.ts",
+        "test/harness/desktop/scenarios/backend/diagnostic-storage-budget.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/diagnostic-storage-budget.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/journal-prefix-review.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/execution-traces/domain/services/journal-part-buffer.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/messages/domain/use-cases/generate-conversation-stream.use-case.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-storage-quota/storage-quota.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "A05",
+      "title": "Estado de time normalizado e validação compartilhada",
+      "currentRecordedStatus": "implemented-local-tests-passed-packaged-team-variants",
+      "currentImplementedScope": "O estado de time é normalizado por worker e atualizado por CAS. Leituras e recibos são direcionados ao owner e impedem regressão de terminal, processamento stale e escrita fora de escopo.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/messages/domain/services/normalized-team-store.ts",
+        "test/harness/desktop/scenarios/agents/receipts-pending-cas.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-fanout40/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-two-teams40/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/scenarios/agents/receipts-pending-cas.test.ts"
+      ]
+    },
+    {
+      "taskID": "A06",
+      "title": "Budget agregado de diálogo e contexto com proveniência",
+      "currentRecordedStatus": "implemented-reviewed-local-tests-and-packaged-cancel-restart-passed",
+      "currentImplementedScope": "Diálogo e contexto têm budget RAM agregado, quota SQL incremental global, reserva para outcome terminal e proveniência por pergunta. O boot encerra perguntas da conexão anterior sem gerar modelo; owners permanecem retidos até consumidores e persistência terminarem.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/messages/domain/services/dialogue-storage-budget.ts",
+        "src/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service.ts",
+        "test/harness/desktop/scenarios/backend/dialogue-storage-budget.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-dialogue/dialogue-team.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/a06-global-budget-review.md",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v14-dialogue-interruptions-receipt-failed/dialogue-interruptions.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v16-dialogue-interruptions/dialogue-interruptions.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "P01",
+      "title": "Warm-up econômico e pool global limitado",
+      "currentRecordedStatus": "backend-budget-and-manual-idle-discovery-implemented-final-ACP-campaigns-pending",
+      "currentImplementedScope": "Warm-up é manual e autorizado por projeto, conversa e agente. O pool limita sessões warm e processos totais; reutilização, fingerprint e TTL controlam descarte. Abrir ou trocar escopo sem nova autorização não inicia descoberta.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "src/client/lilka/hooks/useAcpWarmSession.ts",
+        "src/server/lilka/messages/domain/services/acp-warm-session.service.ts",
+        "test/harness/desktop/scenarios/acp-capacity-campaign.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/acp/setup-budget.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/messages/domain/services/acp-warm-session.service.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-manager.adapter.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "P02",
+      "title": "stderr bounded e logging incremental",
+      "currentRecordedStatus": "cooperative-active-prompt-cancel-gap-confirmed-fix-in-progress",
+      "currentImplementedScope": "Stderr usa ring limitado por conexão, decode Unicode incremental e descarte explícito. Logs registram metadados limitados e não repetem o conteúdo completo acumulado.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/infrastructure/native/computer-use/target/debug/build/napi-4e33bc599c359acb/stderr",
+        "src/infrastructure/native/computer-use/target/debug/build/zmij-7b712dc5787534ac/stderr",
+        "src/infrastructure/native/computer-use/target/debug/build/proc-macro2-95958a252826d4b3/stderr",
+        "src/infrastructure/native/computer-use/target/debug/build/serde_json-76e7884e201718a4/stderr",
+        "src/infrastructure/native/computer-use/target/debug/build/lilka-computer-use-5859f7e82e401cc1/stderr",
+        "src/infrastructure/native/computer-use/target/debug/build/quote-f522fa848c2f18cd/stderr",
+        "src/infrastructure/native/computer-use/target/debug/build/libc-8e0bdaf7198670d1/stderr",
+        "src/infrastructure/native/computer-use/target/debug/build/serde_core-037ae07846e2c3c7/stderr",
+        "src/infrastructure/native/test-runner/target/debug/build/serde_core-de12849bb5739e5e/stderr",
+        "src/infrastructure/native/test-runner/target/debug/build/zmij-7b712dc5787534ac/stderr",
+        "src/infrastructure/native/test-runner/target/debug/build/generic-array-20a346c0da95733e/stderr",
+        "src/infrastructure/native/test-runner/target/debug/build/proc-macro2-95958a252826d4b3/stderr",
+        "src/infrastructure/native/test-runner/target/debug/build/serde_json-76e7884e201718a4/stderr",
+        "src/infrastructure/native/test-runner/target/debug/build/serde-0c49556786294103/stderr",
+        "src/infrastructure/native/test-runner/target/debug/build/num-traits-f2e1650273a436a8/stderr",
+        "src/infrastructure/native/test-runner/target/debug/build/quote-f522fa848c2f18cd/stderr",
+        "src/infrastructure/native/test-runner/target/debug/build/libc-8e0bdaf7198670d1/stderr",
+        "src/infrastructure/native/harness-fs/target/debug/build/napi-4e33bc599c359acb/stderr",
+        "src/infrastructure/native/harness-fs/target/debug/build/zmij-7b712dc5787534ac/stderr",
+        "src/infrastructure/native/harness-fs/target/debug/build/io-extras-ea1b1410e2da4763/stderr"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/P02-real-stdio-harness.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/P02-independent-review.md",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "P03",
+      "title": "Saída real, escalada exclusiva e teardown aguardado",
+      "currentRecordedStatus": "POSIX-implemented-Windows-source-contracts-passed-native-validation-pending",
+      "currentImplementedScope": "O teardown aguarda saída real e mantém admissão até prova de encerramento. POSIX usa identidade e árvore observada; Windows usa criação suspensa, atribuição ao Job antes de retomar, pipe autenticado e prova de Job vazio mais saída do helper.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "src/infrastructure/tooling/build-windows-job.ts",
+        "src/server/shared/native/windows-job-launcher.README.md",
+        "src/server/shared/native/windows-job-launcher.c",
+        "src/server/shared/helpers/windows-job-process.ts",
+        "src/server/lilka/messages/outbound/adapters/owned-acp-process-tree.ts",
+        "src/server/lilka/messages/outbound/adapters/acp-process-manager.adapter.ts",
+        "test/harness/desktop/scenarios/native/windows-job-native.test.ts",
+        "test/harness/desktop/scenarios/backend/windows-job-process.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-manager.adapter.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/P03-process-tree-tests.log",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "Normal Chromium sandbox under production configuration, real TCC capture/AX consent, GPU/energy and native Linux/Windows execution remain separate gates.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "P04",
+      "title": "Retry/fallback com orçamento e cancelamento",
+      "currentRecordedStatus": "implemented-local-tests-passed-packaged-router-workflow",
+      "currentImplementedScope": "Retry, fallback, deadline e circuit breaker obedecem orçamento e revisão de configuração. Cancelamento ACP envia session/cancel, drena a resposta do prompt por prazo limitado e depois exige encerramento e descarte reais antes de liberar recursos.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/messages/outbound/adapters/acp-cooperative-cancel.ts",
+        "test/harness/desktop/scenarios/acp-policy-campaign.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/acp/setup-budget.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/unit/server/lilka/modules/messages/domain/services/acp-warm-session.service.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-router/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-workflow/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "No external/native acceptance inferred from synthetic local contracts.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "N01",
+      "title": "Watcher com escopo, ignores e coalescência",
+      "currentRecordedStatus": "implemented-local-native-fixture-passed",
+      "currentImplementedScope": "O watcher compartilha raízes canônicas, aplica ignores antes da recursão, coalesce eventos e limita raízes e filas. O fechamento transfere ou encerra ownership sem aceitar eventos de uma instância antiga.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/server/lilka/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/N01-persistent-watcher.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "Normal Chromium sandbox under production configuration, real TCC capture/AX consent, GPU/energy and native Linux/Windows execution remain separate gates.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "N02",
+      "title": "Captura de histórico com orçamento por superfície",
+      "currentRecordedStatus": "implemented-local-fixture-passed-native-gate-pending",
+      "currentImplementedScope": "A captura enumera janelas sem gerar thumbnails antecipados e captura apenas a superfície escolhida, sob limites de imagem, tempo e acessibilidade. Consentimentos e superfícies protegidas continuam condições nativas independentes.",
+      "scopeReconciliation": "existing implementation remains; historical version-specific acceptance must stay labeled",
+      "currentSourceAndContractRefs": [
+        "src/client/lilka/electron/history-selected-capture.ts",
+        "src/client/lilka/features/memories/historyCaptureStatus.ts",
+        "src/client/lilka/features/memories/components/HistoryCaptureDeliveryStatus.tsx",
+        "src/client/lilka/features/memories/components/HistoryCaptureControls.tsx",
+        "src/client/lilka/features/memories/components/HistoryCaptureCapabilitiesPanel.tsx",
+        "src/client/lilka/features/projects/lib/recordingCapture.ts",
+        "src/server/shared/schemas/history-capture.schema.ts",
+        "src/server/shared/schemas/history-capture-status.schema.ts",
+        "src/server/shared/schemas/history-capture-capabilities.ts",
+        "src/server/lilka/memories/inbound/history-capture.controller.ts",
+        "src/server/lilka/memories/domain/services/history-capture-status.ts",
+        "src/server/lilka/memories/domain/services/history-capture-credential.service.ts",
+        "test/harness/desktop/scenarios/backend/history-selected-capture.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/harness/desktop/scenarios/backend/history-selected-capture.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "test/integration/server/lilka/history-capture-activation.integration.test.ts",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "Normal Chromium sandbox under production configuration, real TCC capture/AX consent, GPU/energy and native Linux/Windows execution remain separate gates.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "R01",
+      "title": "Aceitação integrada e matriz de plataformas",
+      "currentRecordedStatus": "partial",
+      "currentImplementedScope": "A aceitação combina CI atestado, build verificado, campanhas reais privadas, upgrade, recuperação, idle e soak. Cada evidência mantém sua versão e configuração; o conjunto final só pode ser aprovado quando todas as campanhas exigidas terminarem na fonte final.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/runner/quality-smoke-cli.mjs",
+        "test/harness/desktop/tests/contracts/quality-smoke-cli-modes.test.ts"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/typecheck-v13-result.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v13-upgrade/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-soak60-route-failed/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/soak-v13-retake-launch.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v16-upgrade/packaged-report.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "Normal Chromium sandbox under production configuration, real TCC capture/AX consent, GPU/energy and native Linux/Windows execution remain separate gates.",
+      "acceptanceSpecificNewHarnessRefs": []
+    },
+    {
+      "taskID": "R02",
+      "title": "Nova rodada de análise por workload e gargalo residual",
+      "currentRecordedStatus": "partial",
+      "currentImplementedScope": "A análise repetida usa pares baseline/candidato e janelas visível, minimizada e restaurada de 60 segundos. O analyzer verifica identidade, duração, cleanup e warnings, calcula incerteza e evita p95 com amostra insuficiente. Não mede ventoinha, energia ou causalidade isolada por feature.",
+      "scopeReconciliation": "supersedes stale implementation/gate wording",
+      "currentSourceAndContractRefs": [
+        "test/harness/desktop/runner/repeated-resource-comparison.test.ts",
+        "test/harness/desktop/runner/repeated-resource-comparison.mjs",
+        "test/harness/desktop/scenarios/idle-resources.test.ts",
+        "test/harness/desktop/scenarios/idle-resources.mjs"
+      ],
+      "historicalEvidenceRefs": [
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/round2-analysis-v13.md",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        },
+        {
+          "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/round2-analysis-v12.md",
+          "exists": true,
+          "qualification": "historical evidence; does not automatically validate V34"
+        }
+      ],
+      "finalV34Gate": "Pendente: qualificar fonte final com typecheck/build, CI atestado e campanhas finais aplicáveis. Evidência histórica não equivale a aprovação V34.",
+      "nativeLimits": "Normal Chromium sandbox under production configuration, real TCC capture/AX consent, GPU/energy and native Linux/Windows execution remain separate gates.",
+      "acceptanceSpecificNewHarnessRefs": [
+        "test/harness/desktop/runner/repeated-resource-comparison.test.ts",
+        "test/harness/desktop/runner/repeated-resource-comparison.mjs",
+        "test/harness/desktop/scenarios/idle-resources.test.ts",
+        "test/harness/desktop/scenarios/idle-resources.mjs"
+      ]
+    }
+  ],
+  "notClaimed": [
+    "all 38 scenarios passed",
+    "production statistical performance",
+    "native Windows/Linux acceptance",
+    "normal Chromium sandbox acceptance",
+    "TEMP startup modes executed",
+    "final V34 campaigns completed"
+  ]
+}

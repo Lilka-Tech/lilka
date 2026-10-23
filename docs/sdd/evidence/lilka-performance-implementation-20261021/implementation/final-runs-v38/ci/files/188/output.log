@@ -1,0 +1,11 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/storage-error-observer.test.ts:
+(pass) only a correlated post-mark application log record proves FULL; enum13 is not invented observed errno [2.27ms]
+(pass) ENOSPC or unrelated FULL is not accepted, nor a record before mark [72.08ms]
+(pass) truncation, invalid identity and abort fail closed [0.94ms]
+
+ 3 pass
+ 0 fail
+ 8 expect() calls
+Ran 3 tests across 1 file. [92.00ms]

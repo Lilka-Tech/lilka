@@ -50,6 +50,7 @@ export const SkillResponseSchema = z.object({
       clonedAt: z.string().datetime(),
     })
     .nullable(),
+  metadataProjected: z.boolean().optional(),
   fileCount: z.number().int().nonnegative(),
 });
 

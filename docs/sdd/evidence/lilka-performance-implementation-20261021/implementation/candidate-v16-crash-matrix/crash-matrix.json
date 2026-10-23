@@ -1,0 +1,750 @@
+{
+  "scenario": "SC21",
+  "status": "passed",
+  "expectedRestarts": 6,
+  "completedRestarts": 6,
+  "cases": [
+    {
+      "lane": "http",
+      "point": 1,
+      "name": "accepted-before-content",
+      "conversationId": "4a6bfaff-d45c-4730-8b2f-6fb3f0fe3583",
+      "uiAcknowledgement": "normal-observer",
+      "runId": "7c83145a-109a-4733-af51-faa17b9c1ea3",
+      "status": "error",
+      "errorCode": "runtime_restart",
+      "messageId": null,
+      "journalIdentity": [],
+      "effectCount": 0,
+      "toolIntentCount": 0,
+      "toolIntentSnapshotCount": 0,
+      "toolResultCount": 0,
+      "effectOutcome": "no-tool-effect",
+      "reexecutions": 0,
+      "fixtureEvents": [
+        {
+          "sequence": 0,
+          "type": "accepted",
+          "turnId": "initial",
+          "requestBytes": 2843
+        },
+        {
+          "sequence": 1,
+          "type": "barrier",
+          "turnId": "initial",
+          "detail": "crash-point"
+        },
+        {
+          "sequence": 2,
+          "type": "cancelled",
+          "turnId": "initial"
+        },
+        {
+          "sequence": 3,
+          "type": "models"
+        }
+      ],
+      "effectStages": []
+    },
+    {
+      "lane": "http",
+      "point": 2,
+      "name": "prefix-journal-committed",
+      "conversationId": "77ed87d7-6bc5-44de-9413-f5b793a2f522",
+      "uiAcknowledgement": "normal-observer",
+      "runId": "0ae50388-ad8a-40d5-82b1-a91b8e838b64",
+      "status": "error",
+      "errorCode": "runtime_restart",
+      "messageId": "791a7695-178b-5d2f-b0b1-15fb17c90462",
+      "journalIdentity": [
+        {
+          "id": "0290a7b6-7502-4c03-b328-180e1c96bfc5",
+          "digest": "ecadf6766f44888a99d04e90191d0622ab2cb3661f0d4207446f6e9d526074a3",
+          "modelCallId": "cd08a017-c756-43e2-9d0b-a44bd4f86b03",
+          "partIndexStart": 0,
+          "partIndexEnd": 3
+        }
+      ],
+      "effectCount": 0,
+      "toolIntentCount": 0,
+      "toolIntentSnapshotCount": 0,
+      "toolResultCount": 0,
+      "effectOutcome": "no-tool-effect",
+      "reexecutions": 0,
+      "fixtureEvents": [
+        {
+          "sequence": 0,
+          "type": "accepted",
+          "turnId": "initial",
+          "requestBytes": 2843
+        },
+        {
+          "sequence": 1,
+          "type": "chunk",
+          "turnId": "initial"
+        },
+        {
+          "sequence": 2,
+          "type": "barrier",
+          "turnId": "initial",
+          "detail": "crash-point"
+        },
+        {
+          "sequence": 3,
+          "type": "cancelled",
+          "turnId": "initial"
+        },
+        {
+          "sequence": 4,
+          "type": "models"
+        }
+      ],
+      "effectStages": []
+    },
+    {
+      "ownershipObserved": {
+        "pid": 94169,
+        "startTime": "000000001792607861004041",
+        "stage": "before-effect",
+        "beforeRelease": false
+      },
+      "lane": "acp-owned-script",
+      "acpAcceptedSequence": [
+        {
+          "turnIndex": 0,
+          "pid": 94166,
+          "sessionId": "SC21-owned-acp-3-1"
+        }
+      ],
+      "point": 3,
+      "name": "tool-intent-before-effect",
+      "conversationId": "3eb9466a-96bb-46ff-a1fb-9601f42dff02",
+      "uiAcknowledgement": "normal-observer",
+      "runId": "546cf0c4-b489-4939-820f-9752cf6a511f",
+      "status": "error",
+      "errorCode": "runtime_restart",
+      "messageId": "1bf796ac-ec99-5983-91cc-fa2715cc2320",
+      "journalIdentity": [
+        {
+          "id": "f2c6eed0-f0d9-4fc8-8977-87d969e1fc61",
+          "digest": "7539e899025faac9253ea290ad8dd60eb86435c19990eb82f39deb00bdcef331",
+          "modelCallId": "6d654186-bd24-44fd-9deb-66e900dd1e2b",
+          "partIndexStart": 0,
+          "partIndexEnd": 1
+        }
+      ],
+      "effectCount": 0,
+      "toolIntentCount": 1,
+      "toolIntentSnapshotCount": 1,
+      "toolResultCount": 0,
+      "effectOutcome": "interrupted-before-fixture-effect",
+      "reexecutions": 0,
+      "fixtureEvents": [
+        {
+          "nonce": "36473d35-771e-4188-8375-1b3f6553a60d",
+          "pid": 94166,
+          "type": "ready",
+          "role": "agent",
+          "mode": "cooperative"
+        },
+        {
+          "nonce": "36473d35-771e-4188-8375-1b3f6553a60d",
+          "pid": 94166,
+          "type": "request",
+          "method": "initialize",
+          "id": 0
+        },
+        {
+          "nonce": "36473d35-771e-4188-8375-1b3f6553a60d",
+          "pid": 94166,
+          "type": "request",
+          "method": "session/new",
+          "id": 1
+        },
+        {
+          "nonce": "36473d35-771e-4188-8375-1b3f6553a60d",
+          "pid": 94166,
+          "type": "request",
+          "method": "session/prompt",
+          "id": 2
+        },
+        {
+          "nonce": "36473d35-771e-4188-8375-1b3f6553a60d",
+          "pid": 94166,
+          "type": "turn-request",
+          "token": "SC21-owned-acp-3-1:2",
+          "turnIndex": 0,
+          "sessionId": "SC21-owned-acp-3-1"
+        },
+        {
+          "nonce": "36473d35-771e-4188-8375-1b3f6553a60d",
+          "pid": 94166,
+          "type": "effect-script-started",
+          "childPid": 94169,
+          "sessionId": "SC21-owned-acp-3-1"
+        }
+      ],
+      "effectStages": [
+        {
+          "stage": "started",
+          "pid": 94169
+        },
+        {
+          "stage": "before-effect",
+          "pid": 94169
+        }
+      ]
+    },
+    {
+      "ownershipObserved": {
+        "pid": 94312,
+        "startTime": "000000001792607866901933",
+        "stage": "after-effect",
+        "beforeRelease": false
+      },
+      "lane": "acp-owned-script",
+      "acpAcceptedSequence": [
+        {
+          "turnIndex": 0,
+          "pid": 94303,
+          "sessionId": "SC21-owned-acp-4-1"
+        }
+      ],
+      "point": 4,
+      "name": "effect-before-tool-ack",
+      "conversationId": "e96b327f-eb36-491d-a778-01c732cae0e0",
+      "uiAcknowledgement": "normal-observer",
+      "runId": "49e69571-30f0-40e8-9928-1a980dd7615a",
+      "status": "error",
+      "errorCode": "runtime_restart",
+      "messageId": "ba09cd85-1c88-5de6-baff-fd9a9b14c49e",
+      "journalIdentity": [
+        {
+          "id": "b52ce6ef-f79f-44f2-aa33-80f74a80ae07",
+          "digest": "cd5ae57a95a099481f38aeb8c3493d139f8e46e6166117bc3e6f28b69b1c9a40",
+          "modelCallId": "4c413948-0a81-4ed0-88df-832bc01642a9",
+          "partIndexStart": 0,
+          "partIndexEnd": 1
+        }
+      ],
+      "effectCount": 1,
+      "toolIntentCount": 1,
+      "toolIntentSnapshotCount": 1,
+      "toolResultCount": 0,
+      "effectOutcome": "uncertain-no-durable-tool-ack",
+      "reexecutions": 0,
+      "fixtureEvents": [
+        {
+          "nonce": "91c0d626-4afe-4627-baca-73c73e279498",
+          "pid": 94303,
+          "type": "ready",
+          "role": "agent",
+          "mode": "cooperative"
+        },
+        {
+          "nonce": "91c0d626-4afe-4627-baca-73c73e279498",
+          "pid": 94303,
+          "type": "request",
+          "method": "initialize",
+          "id": 0
+        },
+        {
+          "nonce": "91c0d626-4afe-4627-baca-73c73e279498",
+          "pid": 94303,
+          "type": "request",
+          "method": "session/new",
+          "id": 1
+        },
+        {
+          "nonce": "91c0d626-4afe-4627-baca-73c73e279498",
+          "pid": 94303,
+          "type": "request",
+          "method": "session/prompt",
+          "id": 2
+        },
+        {
+          "nonce": "91c0d626-4afe-4627-baca-73c73e279498",
+          "pid": 94303,
+          "type": "turn-request",
+          "token": "SC21-owned-acp-4-1:2",
+          "turnIndex": 0,
+          "sessionId": "SC21-owned-acp-4-1"
+        },
+        {
+          "nonce": "91c0d626-4afe-4627-baca-73c73e279498",
+          "pid": 94303,
+          "type": "effect-script-started",
+          "childPid": 94312,
+          "sessionId": "SC21-owned-acp-4-1"
+        }
+      ],
+      "effectStages": [
+        {
+          "stage": "started",
+          "pid": 94312
+        },
+        {
+          "stage": "effect-committed",
+          "pid": 94312
+        },
+        {
+          "stage": "after-effect",
+          "pid": 94312
+        }
+      ]
+    },
+    {
+      "ownershipObserved": {
+        "pid": 94449,
+        "startTime": "000000001792607873145983",
+        "stage": "ownership-ready",
+        "beforeRelease": true
+      },
+      "lane": "acp-owned-script",
+      "acpAcceptedSequence": [
+        {
+          "turnIndex": 0,
+          "pid": 94446,
+          "sessionId": "SC21-owned-acp-5-1"
+        }
+      ],
+      "point": 5,
+      "name": "tool-result-before-model-answer",
+      "conversationId": "0eedc55b-6623-4ea8-9157-6896189f6cc7",
+      "uiAcknowledgement": "normal-observer",
+      "runId": "6696b519-4e8d-46fb-9677-6d6c0152e3b6",
+      "status": "error",
+      "errorCode": "runtime_restart",
+      "messageId": "54a62038-39e8-570c-93d7-aa45d4534bcb",
+      "journalIdentity": [
+        {
+          "id": "c573bcc5-9d4c-47a0-856c-da5ae64280ff",
+          "digest": "c1f967dd17c6b54ec617d28f09102d1afba5ad72cc2002db4ff42d8b03bbdae1",
+          "modelCallId": "5f57040b-98c1-43c8-9cac-aab410cc9835",
+          "partIndexStart": 0,
+          "partIndexEnd": 1
+        },
+        {
+          "id": "69e1d631-fd2f-45a7-a617-6838bc7249b8",
+          "digest": "6873bddc66fbb5dba61ad3406008e3ec80845cd2dcad60d9d3b2cb5d78447781",
+          "modelCallId": "5f57040b-98c1-43c8-9cac-aab410cc9835",
+          "partIndexStart": 2,
+          "partIndexEnd": 2
+        },
+        {
+          "id": "6b480e1c-699c-44fd-8ca0-ac22e3916be0",
+          "digest": "5ef980e9964184ce3188bfbca34eedd3bcdc547698807b47c0d73ccb662df614",
+          "modelCallId": "5f57040b-98c1-43c8-9cac-aab410cc9835",
+          "partIndexStart": 3,
+          "partIndexEnd": 3
+        }
+      ],
+      "effectCount": 1,
+      "toolIntentCount": 1,
+      "toolIntentSnapshotCount": 2,
+      "toolResultCount": 1,
+      "effectOutcome": "durable-tool-ack-before-interruption",
+      "reexecutions": 0,
+      "fixtureEvents": [
+        {
+          "nonce": "8d41c119-59bd-4389-82ab-9ba1d8946a89",
+          "pid": 94446,
+          "type": "ready",
+          "role": "agent",
+          "mode": "cooperative"
+        },
+        {
+          "nonce": "8d41c119-59bd-4389-82ab-9ba1d8946a89",
+          "pid": 94446,
+          "type": "request",
+          "method": "initialize",
+          "id": 0
+        },
+        {
+          "nonce": "8d41c119-59bd-4389-82ab-9ba1d8946a89",
+          "pid": 94446,
+          "type": "request",
+          "method": "session/new",
+          "id": 1
+        },
+        {
+          "nonce": "8d41c119-59bd-4389-82ab-9ba1d8946a89",
+          "pid": 94446,
+          "type": "request",
+          "method": "session/prompt",
+          "id": 2
+        },
+        {
+          "nonce": "8d41c119-59bd-4389-82ab-9ba1d8946a89",
+          "pid": 94446,
+          "type": "turn-request",
+          "token": "SC21-owned-acp-5-1:2",
+          "turnIndex": 0,
+          "sessionId": "SC21-owned-acp-5-1"
+        },
+        {
+          "nonce": "8d41c119-59bd-4389-82ab-9ba1d8946a89",
+          "pid": 94446,
+          "type": "effect-script-started",
+          "childPid": 94449,
+          "sessionId": "SC21-owned-acp-5-1"
+        },
+        {
+          "nonce": "8d41c119-59bd-4389-82ab-9ba1d8946a89",
+          "pid": 94446,
+          "type": "effect-script-exit",
+          "childPid": 94449,
+          "code": 0,
+          "signal": null,
+          "outputBytes": 27
+        },
+        {
+          "nonce": "8d41c119-59bd-4389-82ab-9ba1d8946a89",
+          "pid": 94446,
+          "type": "barrier",
+          "name": "crash-point",
+          "sessionId": "SC21-owned-acp-5-1"
+        }
+      ],
+      "effectStages": [
+        {
+          "stage": "started",
+          "pid": 94449
+        },
+        {
+          "stage": "ownership-ready",
+          "pid": 94449
+        },
+        {
+          "stage": "effect-committed",
+          "pid": 94449
+        }
+      ]
+    },
+    {
+      "lane": "http",
+      "point": 6,
+      "name": "final-completed-before-ui-observation",
+      "conversationId": "2e6085b9-d3ec-4498-b159-de301d74817d",
+      "uiAcknowledgement": "unobserved-about-blank-before-release",
+      "runId": "3e950d0f-834d-4d0d-af0c-100d21762629",
+      "status": "completed",
+      "errorCode": null,
+      "messageId": "1c3c2dad-ee2a-4a19-bd95-b93644fc5fb7",
+      "journalIdentity": [
+        {
+          "id": "56c22851-4f3f-4eae-9dc8-76a17a0ee174",
+          "digest": "e52a038f437225c4175dd6d16aea5a150759d18e6c26e43b32e7f660e1a9eeca",
+          "modelCallId": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+          "partIndexStart": 0,
+          "partIndexEnd": 6
+        }
+      ],
+      "effectCount": 0,
+      "toolIntentCount": 0,
+      "toolIntentSnapshotCount": 0,
+      "toolResultCount": 0,
+      "effectOutcome": "no-tool-effect",
+      "reexecutions": 0,
+      "fixtureEvents": [
+        {
+          "sequence": 0,
+          "type": "accepted",
+          "turnId": "initial",
+          "requestBytes": 2843
+        },
+        {
+          "sequence": 1,
+          "type": "barrier",
+          "turnId": "initial",
+          "detail": "crash-point"
+        },
+        {
+          "sequence": 2,
+          "type": "chunk",
+          "turnId": "initial"
+        },
+        {
+          "sequence": 3,
+          "type": "completed",
+          "turnId": "initial"
+        },
+        {
+          "sequence": 4,
+          "type": "models"
+        }
+      ],
+      "effectStages": []
+    }
+  ],
+  "coverage": {
+    "realUi": true,
+    "realHttp": true,
+    "realRunShell": false,
+    "realAcpOwnedEffect": true,
+    "nativePtyNestedSandboxGate": "pending-external-compatible-runner",
+    "literalOwnedSigkill": true,
+    "fixturesOnly": true,
+    "journalMutation": false,
+    "privateDispatcher": false
+  },
+  "attemptDiagnostics": {
+    "point": 6,
+    "before": {
+      "runs": [
+        {
+          "id": "3e950d0f-834d-4d0d-af0c-100d21762629",
+          "status": "completed",
+          "errorCode": null,
+          "canResend": 0
+        }
+      ],
+      "messages": [
+        {
+          "id": "8211e324-7d70-4790-a0d7-36bca11bfd5d",
+          "role": "user",
+          "generationRunId": "3e950d0f-834d-4d0d-af0c-100d21762629",
+          "lifecycleStatus": "completed",
+          "bytes": 22,
+          "sha256": "c7fb328aa24899315666d29e579309c0daf5d77899ebd8793756530303442f22"
+        },
+        {
+          "id": "1c3c2dad-ee2a-4a19-bd95-b93644fc5fb7",
+          "role": "assistant",
+          "generationRunId": "3e950d0f-834d-4d0d-af0c-100d21762629",
+          "lifecycleStatus": "completed",
+          "bytes": 12,
+          "sha256": "6aa3d5502a87561ea8cedeffd5a3450bdc88c9d4f57b803e97e1078749390bcd"
+        }
+      ],
+      "batches": [
+        {
+          "id": "56c22851-4f3f-4eae-9dc8-76a17a0ee174",
+          "modelCallId": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+          "partIndexStart": 0,
+          "partIndexEnd": 6,
+          "digest": "e52a038f437225c4175dd6d16aea5a150759d18e6c26e43b32e7f660e1a9eeca",
+          "actualDigest": "e52a038f437225c4175dd6d16aea5a150759d18e6c26e43b32e7f660e1a9eeca"
+        }
+      ],
+      "tools": [],
+      "toolCounts": {
+        "snapshots": 0,
+        "acks": 0
+      },
+      "parts": [
+        {
+          "partIndex": 0,
+          "type": "stream-event",
+          "eventType": "start",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 0,
+            "sourceEnd": 1
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 1,
+          "type": "stream-event",
+          "eventType": "start-step",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 1,
+            "sourceEnd": 2
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 2,
+          "type": "stream-event",
+          "eventType": "text-start",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 2,
+            "sourceEnd": 3
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 3,
+          "type": "text-delta",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 3,
+            "sourceEnd": 4,
+            "textStart": 0,
+            "textEnd": 12
+          },
+          "textBytes": 12,
+          "textSha256": "6aa3d5502a87561ea8cedeffd5a3450bdc88c9d4f57b803e97e1078749390bcd"
+        },
+        {
+          "partIndex": 4,
+          "type": "stream-event",
+          "eventType": "text-end",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 4,
+            "sourceEnd": 5
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 5,
+          "type": "finish-step",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 5,
+            "sourceEnd": 6
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 6,
+          "type": "finish",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 6,
+            "sourceEnd": 7
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    "after": {
+      "runs": [
+        {
+          "id": "3e950d0f-834d-4d0d-af0c-100d21762629",
+          "status": "completed",
+          "errorCode": null,
+          "canResend": 0
+        }
+      ],
+      "messages": [
+        {
+          "id": "8211e324-7d70-4790-a0d7-36bca11bfd5d",
+          "role": "user",
+          "generationRunId": "3e950d0f-834d-4d0d-af0c-100d21762629",
+          "lifecycleStatus": "completed",
+          "bytes": 22,
+          "sha256": "c7fb328aa24899315666d29e579309c0daf5d77899ebd8793756530303442f22"
+        },
+        {
+          "id": "1c3c2dad-ee2a-4a19-bd95-b93644fc5fb7",
+          "role": "assistant",
+          "generationRunId": "3e950d0f-834d-4d0d-af0c-100d21762629",
+          "lifecycleStatus": "completed",
+          "bytes": 12,
+          "sha256": "6aa3d5502a87561ea8cedeffd5a3450bdc88c9d4f57b803e97e1078749390bcd"
+        }
+      ],
+      "batches": [
+        {
+          "id": "56c22851-4f3f-4eae-9dc8-76a17a0ee174",
+          "modelCallId": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+          "partIndexStart": 0,
+          "partIndexEnd": 6,
+          "digest": "e52a038f437225c4175dd6d16aea5a150759d18e6c26e43b32e7f660e1a9eeca",
+          "actualDigest": "e52a038f437225c4175dd6d16aea5a150759d18e6c26e43b32e7f660e1a9eeca"
+        }
+      ],
+      "tools": [],
+      "toolCounts": {
+        "snapshots": 0,
+        "acks": 0
+      },
+      "parts": [
+        {
+          "partIndex": 0,
+          "type": "stream-event",
+          "eventType": "start",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 0,
+            "sourceEnd": 1
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 1,
+          "type": "stream-event",
+          "eventType": "start-step",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 1,
+            "sourceEnd": 2
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 2,
+          "type": "stream-event",
+          "eventType": "text-start",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 2,
+            "sourceEnd": 3
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 3,
+          "type": "text-delta",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 3,
+            "sourceEnd": 4,
+            "textStart": 0,
+            "textEnd": 12
+          },
+          "textBytes": 12,
+          "textSha256": "6aa3d5502a87561ea8cedeffd5a3450bdc88c9d4f57b803e97e1078749390bcd"
+        },
+        {
+          "partIndex": 4,
+          "type": "stream-event",
+          "eventType": "text-end",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 4,
+            "sourceEnd": 5
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 5,
+          "type": "finish-step",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 5,
+            "sourceEnd": 6
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "partIndex": 6,
+          "type": "finish",
+          "journalSource": {
+            "streamKey": "51a9bdf8-fed9-49cd-be06-229ae917d109",
+            "sourceStart": 6,
+            "sourceEnd": 7
+          },
+          "textBytes": 0,
+          "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    }
+  }
+}

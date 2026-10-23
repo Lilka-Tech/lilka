@@ -1,0 +1,33 @@
+{
+  "group": "agents-admission-team-context",
+  "file": "test/harness/desktop/scenarios/agents/team-cancel-reopen-sdk.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 2,
+  "failed": 0,
+  "durationMs": 4250,
+  "sourceSha256": "2a60f384fe27d0d36cd05b6b711f0980df51634889c21de0adecc0094293f7c5",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "e39cf2dd-b50b-410f-9032-d090c8ab8a87",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-pNOnsb/artifacts"
+}

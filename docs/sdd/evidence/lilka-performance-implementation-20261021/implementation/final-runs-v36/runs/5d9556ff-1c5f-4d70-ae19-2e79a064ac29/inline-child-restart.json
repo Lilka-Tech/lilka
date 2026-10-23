@@ -1,0 +1,465 @@
+{
+  "scenario": "inline-child-restart",
+  "status": "passed",
+  "restarts": [
+    {
+      "restart": 1,
+      "uiObserved": true,
+      "assistantId": "40af3f4d-196a-5565-b9b5-5f39b0f84c2e",
+      "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+      "confirmedBytes": 38,
+      "modelCallIds": [
+        "596a02e5-207a-4895-b623-1ecdf195c814",
+        "6f74186b-988a-48b6-a4c0-7cd3f66bad10",
+        "768586f4-560c-446d-9b16-0ace4792878f"
+      ],
+      "receiptIds": [
+        "bd038d5c-1b4d-4315-9680-4252ff46dd68",
+        "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac"
+      ]
+    },
+    {
+      "restart": 2,
+      "uiObserved": true,
+      "assistantId": "40af3f4d-196a-5565-b9b5-5f39b0f84c2e",
+      "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+      "confirmedBytes": 38,
+      "modelCallIds": [
+        "596a02e5-207a-4895-b623-1ecdf195c814",
+        "6f74186b-988a-48b6-a4c0-7cd3f66bad10",
+        "768586f4-560c-446d-9b16-0ace4792878f"
+      ],
+      "receiptIds": [
+        "bd038d5c-1b4d-4315-9680-4252ff46dd68",
+        "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac"
+      ]
+    }
+  ],
+  "realProvider": false,
+  "lastTopology": {
+    "ids": [
+      "fc608e45-0159-469a-a604-4f81749a3598",
+      "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+      "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db"
+    ],
+    "users": [
+      {
+        "id": "b8cdca65-034e-409a-85ba-d7cb594588ef",
+        "conversationId": "fc608e45-0159-469a-a604-4f81749a3598",
+        "generationRunId": "417a97c8-36c3-4558-b3ee-513c85f4ec83"
+      },
+      {
+        "id": "49424c7e-7c24-4a01-add1-f4a6a3985d8f",
+        "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+        "generationRunId": "bd038d5c-1b4d-4315-9680-4252ff46dd68"
+      },
+      {
+        "id": "50bec594-4658-413b-a646-66368a76230f",
+        "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+        "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac"
+      }
+    ],
+    "receipts": [
+      {
+        "id": "b3267661-bceb-4826-959d-6bb6802adb3c",
+        "conversationId": "fc608e45-0159-469a-a604-4f81749a3598",
+        "receipt": {
+          "receiptId": "bd038d5c-1b4d-4315-9680-4252ff46dd68",
+          "messageId": "49424c7e-7c24-4a01-add1-f4a6a3985d8f",
+          "sourceMessageId": "b3267661-bceb-4826-959d-6bb6802adb3c",
+          "generationRunId": "bd038d5c-1b4d-4315-9680-4252ff46dd68",
+          "subagentId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+          "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+          "deliveryStatus": "received",
+          "executionStatus": "failed",
+          "conversationMessage": {
+            "sourceConversationId": "fc608e45-0159-469a-a604-4f81749a3598",
+            "sourceConversationTitle": "Fixture team parent",
+            "targetConversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+            "targetConversationTitle": "Fixture team leader",
+            "message": "## Objective\nINLINE_RESTART_OBJECTIVE\n\n## Suggested Tasks\n1. INLINE_RESTART_TASK"
+          },
+          "text": "",
+          "error": "runtime_restart"
+        }
+      },
+      {
+        "id": "fc6e8fef-1620-47eb-846a-4b1d16b97da3",
+        "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+        "receipt": {
+          "receiptId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+          "messageId": "50bec594-4658-413b-a646-66368a76230f",
+          "sourceMessageId": "fc6e8fef-1620-47eb-846a-4b1d16b97da3",
+          "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+          "subagentId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+          "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+          "deliveryStatus": "received",
+          "executionStatus": "failed",
+          "conversationMessage": {
+            "sourceConversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+            "sourceConversationTitle": "Fixture team leader",
+            "targetConversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+            "targetConversationTitle": "Fixture team worker",
+            "message": "INLINE_RESTART_TASK"
+          },
+          "text": "INLINE_CHILD_RESTART_CONFIRMED_界🙂",
+          "error": "runtime_restart"
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": "596a02e5-207a-4895-b623-1ecdf195c814",
+        "executionId": "7a646b09-d343-4df2-8ad0-9d2635a08c71",
+        "status": "abandoned",
+        "conversationId": "fc608e45-0159-469a-a604-4f81749a3598"
+      },
+      {
+        "id": "6f74186b-988a-48b6-a4c0-7cd3f66bad10",
+        "executionId": "23029244-c3a9-4e83-bb05-80fc3f9a3a9e",
+        "status": "abandoned",
+        "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2"
+      },
+      {
+        "id": "768586f4-560c-446d-9b16-0ace4792878f",
+        "executionId": "347781d7-d934-4bb2-b678-7ba7ec2216a8",
+        "status": "abandoned",
+        "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db"
+      }
+    ],
+    "traces": [
+      {
+        "id": "7a646b09-d343-4df2-8ad0-9d2635a08c71",
+        "conversationId": "fc608e45-0159-469a-a604-4f81749a3598",
+        "generationRunId": "417a97c8-36c3-4558-b3ee-513c85f4ec83",
+        "projectId": "5a031f51-e2aa-4f50-a238-798fe9e36c27",
+        "status": "failed"
+      },
+      {
+        "id": "23029244-c3a9-4e83-bb05-80fc3f9a3a9e",
+        "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+        "generationRunId": "bd038d5c-1b4d-4315-9680-4252ff46dd68",
+        "projectId": "5a031f51-e2aa-4f50-a238-798fe9e36c27",
+        "status": "failed"
+      },
+      {
+        "id": "347781d7-d934-4bb2-b678-7ba7ec2216a8",
+        "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+        "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+        "projectId": "5a031f51-e2aa-4f50-a238-798fe9e36c27",
+        "status": "failed"
+      }
+    ]
+  },
+  "beforeWorker": {
+    "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+    "modelCalls": [
+      {
+        "id": "768586f4-560c-446d-9b16-0ace4792878f",
+        "executionId": "347781d7-d934-4bb2-b678-7ba7ec2216a8",
+        "idempotencyKey": "inline:30f0ef0c-cdf6-4d0e-87a9-4b670fd493db:run:cdaac99e-0fde-4a91-bd91-55bf81cbc8ac:attempt:657352df-08e8-407f-b31c-adf37e6418c0",
+        "attemptId": null,
+        "phase": "initial",
+        "backendAttempt": 1,
+        "preparedAt": "2026-10-22 04:54:31.611",
+        "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+        "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+        "traceKind": "conversation"
+      }
+    ],
+    "runs": [],
+    "messages": [
+      {
+        "id": "50bec594-4658-413b-a646-66368a76230f",
+        "role": "user",
+        "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+        "lifecycleStatus": "completed",
+        "bytes": 19,
+        "sha256": "895d2d110ee54e88c9852909e4be248862bd2650db4571b6373d21f0cfddcaa8"
+      }
+    ],
+    "batches": [
+      {
+        "id": "84c99095-89bc-4bc4-99ab-9d1c9f4b1f1a",
+        "executionId": "347781d7-d934-4bb2-b678-7ba7ec2216a8",
+        "modelCallId": "768586f4-560c-446d-9b16-0ace4792878f",
+        "partIndexStart": 0,
+        "partIndexEnd": 3,
+        "digest": "da6de05378c4899ea350fd8bec9891b094092277fa1b6374756f05555ed762fd",
+        "actualDigest": "da6de05378c4899ea350fd8bec9891b094092277fa1b6374756f05555ed762fd"
+      }
+    ],
+    "tools": [],
+    "toolCounts": {
+      "snapshots": 0,
+      "acks": 0
+    },
+    "parts": [
+      {
+        "partIndex": 0,
+        "type": "stream-event",
+        "eventType": "start",
+        "journalSource": {
+          "streamKey": "768586f4-560c-446d-9b16-0ace4792878f",
+          "sourceStart": 0,
+          "sourceEnd": 1
+        },
+        "textBytes": 0,
+        "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "partIndex": 1,
+        "type": "stream-event",
+        "eventType": "start-step",
+        "journalSource": {
+          "streamKey": "768586f4-560c-446d-9b16-0ace4792878f",
+          "sourceStart": 1,
+          "sourceEnd": 2
+        },
+        "textBytes": 0,
+        "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "partIndex": 2,
+        "type": "stream-event",
+        "eventType": "text-start",
+        "journalSource": {
+          "streamKey": "768586f4-560c-446d-9b16-0ace4792878f",
+          "sourceStart": 2,
+          "sourceEnd": 3
+        },
+        "textBytes": 0,
+        "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "partIndex": 3,
+        "type": "text-delta",
+        "journalSource": {
+          "streamKey": "768586f4-560c-446d-9b16-0ace4792878f",
+          "sourceStart": 3,
+          "sourceEnd": 4,
+          "textStart": 0,
+          "textEnd": 34
+        },
+        "textBytes": 38,
+        "textSha256": "9c094cbedea737f05df85c3c4982d5c71e2bb08d7f1c449a8986283513672fcc"
+      }
+    ]
+  },
+  "beforeTopology": {
+    "ids": [
+      "fc608e45-0159-469a-a604-4f81749a3598",
+      "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+      "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db"
+    ],
+    "users": [
+      {
+        "id": "b8cdca65-034e-409a-85ba-d7cb594588ef",
+        "conversationId": "fc608e45-0159-469a-a604-4f81749a3598",
+        "generationRunId": "417a97c8-36c3-4558-b3ee-513c85f4ec83"
+      },
+      {
+        "id": "49424c7e-7c24-4a01-add1-f4a6a3985d8f",
+        "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+        "generationRunId": "bd038d5c-1b4d-4315-9680-4252ff46dd68"
+      },
+      {
+        "id": "50bec594-4658-413b-a646-66368a76230f",
+        "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+        "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac"
+      }
+    ],
+    "receipts": [
+      {
+        "id": "b3267661-bceb-4826-959d-6bb6802adb3c",
+        "conversationId": "fc608e45-0159-469a-a604-4f81749a3598",
+        "receipt": {
+          "receiptId": "bd038d5c-1b4d-4315-9680-4252ff46dd68",
+          "messageId": "49424c7e-7c24-4a01-add1-f4a6a3985d8f",
+          "sourceMessageId": "b3267661-bceb-4826-959d-6bb6802adb3c",
+          "generationRunId": "bd038d5c-1b4d-4315-9680-4252ff46dd68",
+          "subagentId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+          "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+          "deliveryStatus": "received",
+          "executionStatus": "processing",
+          "conversationMessage": {
+            "sourceConversationId": "fc608e45-0159-469a-a604-4f81749a3598",
+            "sourceConversationTitle": "Fixture team parent",
+            "targetConversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+            "targetConversationTitle": "Fixture team leader",
+            "message": "## Objective\nINLINE_RESTART_OBJECTIVE\n\n## Suggested Tasks\n1. INLINE_RESTART_TASK"
+          },
+          "text": ""
+        }
+      },
+      {
+        "id": "fc6e8fef-1620-47eb-846a-4b1d16b97da3",
+        "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+        "receipt": {
+          "receiptId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+          "messageId": "50bec594-4658-413b-a646-66368a76230f",
+          "sourceMessageId": "fc6e8fef-1620-47eb-846a-4b1d16b97da3",
+          "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+          "subagentId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+          "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+          "deliveryStatus": "received",
+          "executionStatus": "processing",
+          "conversationMessage": {
+            "sourceConversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+            "sourceConversationTitle": "Fixture team leader",
+            "targetConversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+            "targetConversationTitle": "Fixture team worker",
+            "message": "INLINE_RESTART_TASK"
+          },
+          "text": ""
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": "596a02e5-207a-4895-b623-1ecdf195c814",
+        "executionId": "7a646b09-d343-4df2-8ad0-9d2635a08c71",
+        "status": "streaming",
+        "conversationId": "fc608e45-0159-469a-a604-4f81749a3598"
+      },
+      {
+        "id": "6f74186b-988a-48b6-a4c0-7cd3f66bad10",
+        "executionId": "23029244-c3a9-4e83-bb05-80fc3f9a3a9e",
+        "status": "streaming",
+        "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2"
+      },
+      {
+        "id": "768586f4-560c-446d-9b16-0ace4792878f",
+        "executionId": "347781d7-d934-4bb2-b678-7ba7ec2216a8",
+        "status": "sent",
+        "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db"
+      }
+    ],
+    "traces": [
+      {
+        "id": "7a646b09-d343-4df2-8ad0-9d2635a08c71",
+        "conversationId": "fc608e45-0159-469a-a604-4f81749a3598",
+        "generationRunId": "417a97c8-36c3-4558-b3ee-513c85f4ec83",
+        "projectId": "5a031f51-e2aa-4f50-a238-798fe9e36c27",
+        "status": "running"
+      },
+      {
+        "id": "23029244-c3a9-4e83-bb05-80fc3f9a3a9e",
+        "conversationId": "45feeeb0-e23e-4f2e-bb65-1026cf8f14d2",
+        "generationRunId": "bd038d5c-1b4d-4315-9680-4252ff46dd68",
+        "projectId": "5a031f51-e2aa-4f50-a238-798fe9e36c27",
+        "status": "running"
+      },
+      {
+        "id": "347781d7-d934-4bb2-b678-7ba7ec2216a8",
+        "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+        "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+        "projectId": "5a031f51-e2aa-4f50-a238-798fe9e36c27",
+        "status": "running"
+      }
+    ]
+  },
+  "lastWorker": {
+    "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+    "modelCalls": [
+      {
+        "id": "768586f4-560c-446d-9b16-0ace4792878f",
+        "executionId": "347781d7-d934-4bb2-b678-7ba7ec2216a8",
+        "idempotencyKey": "inline:30f0ef0c-cdf6-4d0e-87a9-4b670fd493db:run:cdaac99e-0fde-4a91-bd91-55bf81cbc8ac:attempt:657352df-08e8-407f-b31c-adf37e6418c0",
+        "attemptId": null,
+        "phase": "initial",
+        "backendAttempt": 1,
+        "preparedAt": "2026-10-22 04:54:31.611",
+        "conversationId": "30f0ef0c-cdf6-4d0e-87a9-4b670fd493db",
+        "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+        "traceKind": "conversation"
+      }
+    ],
+    "runs": [],
+    "messages": [
+      {
+        "id": "50bec594-4658-413b-a646-66368a76230f",
+        "role": "user",
+        "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+        "lifecycleStatus": "completed",
+        "bytes": 19,
+        "sha256": "895d2d110ee54e88c9852909e4be248862bd2650db4571b6373d21f0cfddcaa8"
+      },
+      {
+        "id": "40af3f4d-196a-5565-b9b5-5f39b0f84c2e",
+        "role": "assistant",
+        "generationRunId": "cdaac99e-0fde-4a91-bd91-55bf81cbc8ac",
+        "lifecycleStatus": "failed",
+        "bytes": 38,
+        "sha256": "9c094cbedea737f05df85c3c4982d5c71e2bb08d7f1c449a8986283513672fcc"
+      }
+    ],
+    "batches": [
+      {
+        "id": "84c99095-89bc-4bc4-99ab-9d1c9f4b1f1a",
+        "executionId": "347781d7-d934-4bb2-b678-7ba7ec2216a8",
+        "modelCallId": "768586f4-560c-446d-9b16-0ace4792878f",
+        "partIndexStart": 0,
+        "partIndexEnd": 3,
+        "digest": "da6de05378c4899ea350fd8bec9891b094092277fa1b6374756f05555ed762fd",
+        "actualDigest": "da6de05378c4899ea350fd8bec9891b094092277fa1b6374756f05555ed762fd"
+      }
+    ],
+    "tools": [],
+    "toolCounts": {
+      "snapshots": 0,
+      "acks": 0
+    },
+    "parts": [
+      {
+        "partIndex": 0,
+        "type": "stream-event",
+        "eventType": "start",
+        "journalSource": {
+          "streamKey": "768586f4-560c-446d-9b16-0ace4792878f",
+          "sourceStart": 0,
+          "sourceEnd": 1
+        },
+        "textBytes": 0,
+        "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "partIndex": 1,
+        "type": "stream-event",
+        "eventType": "start-step",
+        "journalSource": {
+          "streamKey": "768586f4-560c-446d-9b16-0ace4792878f",
+          "sourceStart": 1,
+          "sourceEnd": 2
+        },
+        "textBytes": 0,
+        "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "partIndex": 2,
+        "type": "stream-event",
+        "eventType": "text-start",
+        "journalSource": {
+          "streamKey": "768586f4-560c-446d-9b16-0ace4792878f",
+          "sourceStart": 2,
+          "sourceEnd": 3
+        },
+        "textBytes": 0,
+        "textSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "partIndex": 3,
+        "type": "text-delta",
+        "journalSource": {
+          "streamKey": "768586f4-560c-446d-9b16-0ace4792878f",
+          "sourceStart": 3,
+          "sourceEnd": 4,
+          "textStart": 0,
+          "textEnd": 34
+        },
+        "textBytes": 38,
+        "textSha256": "9c094cbedea737f05df85c3c4982d5c71e2bb08d7f1c449a8986283513672fcc"
+      }
+    ]
+  }
+}

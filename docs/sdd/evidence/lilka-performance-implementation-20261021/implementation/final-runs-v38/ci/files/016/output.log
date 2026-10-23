@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/bootstrap/lilka-bootstrap.orchestrator.test.ts:
+(pass) LilkaBootstrapOrchestrator > repairs the project schema before orphan repair and listening [0.40ms]
+(pass) LilkaBootstrapOrchestrator > stays unready until the final tool bootstrap settles [0.09ms]
+{"event":"lilka-deferred-bootstrap-failed","details":"tool bootstrap failed"}
+(pass) LilkaBootstrapOrchestrator > keeps readiness false when the final tool bootstrap fails [0.12ms]
+(pass) LilkaBootstrapOrchestrator > does not run deferred bootstrap when orphan repair fails [0.06ms]
+
+ 4 pass
+ 0 fail
+ 11 expect() calls
+Ran 4 tests across 1 file. [755.00ms]

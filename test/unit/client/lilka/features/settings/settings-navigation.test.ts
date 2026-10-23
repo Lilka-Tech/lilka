@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { isPersonalSettingsSection, PERSONAL_SETTINGS_SECTIONS, personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
+import { isPersonalSettingsSection, legacyVoiceSettingsPath, PERSONAL_SETTINGS_SECTIONS, personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 
 describe('personal settings navigation', () => {
   it('keeps personal settings outside Console routes', () => {
@@ -7,7 +7,7 @@ describe('personal settings navigation', () => {
   });
 
   it('contains account, private memory and personal preferences', () => {
-    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual(['account', 'appearance', 'notifications', 'voice', 'memory', 'hooks']);
+    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual(['account', 'appearance', 'notifications', 'memory', 'hooks']);
     expect(isPersonalSettingsSection('memory')).toBe(true);
     expect(isPersonalSettingsSection('updates')).toBe(false);
   });
@@ -15,5 +15,17 @@ describe('personal settings navigation', () => {
   it('no longer exposes connected accounts in the personal profile (moved to Console)', () => {
     expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).not.toContain('connections');
     expect(isPersonalSettingsSection('connections')).toBe(false);
+  });
+});
+
+describe('legacy Voice navigation', () => {
+  it('redirects saved profile Voice links to Console transcription', () => {
+    expect(legacyVoiceSettingsPath('voice')).toBe('/projects?view=console&section=transcription');
+    expect(isPersonalSettingsSection('voice')).toBe(false);
+  });
+
+  it('preserves other personal sections', () => {
+    expect(legacyVoiceSettingsPath('account')).toBeNull();
+    expect(legacyVoiceSettingsPath(undefined)).toBeNull();
   });
 });

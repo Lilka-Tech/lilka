@@ -6,7 +6,7 @@ Referência: [plano de 42 tarefas](desktop-qa-pending-implementation-plan-202610
 
 ## Escopo e revisão
 
-O trabalho foi dividido entre execução/eventos/contexto; configuração/provedores/memória; browser/pacotes/automações/Knowledge; e integração desktop/dispositivo/QA. Houve revisão cruzada entre os responsáveis. As alterações anteriores da sessão foram preservadas. Apple experimental, arquivamento e Office nativo não foram reintroduzidos. A migração para Office online continua fora deste lote.
+O trabalho foi dividido entre execução/eventos/contexto; configuração/provedores/memória; browser/pacotes/automações/Knowledge; e integração desktop/dispositivo/QA. Houve revisão cruzada entre os responsáveis. As alterações anteriores da sessão foram preservadas. Arquivamento e Office nativo não foram reintroduzidos. A migração para Office online continua fora deste lote.
 
 Durante a revisão foram corrigidos problemas adicionais comprovados: abort de subprocesso ACP no timeout; exposição de valores de ambiente ACP nos DTOs/editor; conflito de edição ACP; troca de principal ou modalidade durante preparação de Crônicas; journal de cron pessoal com projeto NULL; ordenação de respostas de enumeração de captura; contexto ACP confundido com consumo; execução de script sem shebang previamente marcado executável; inspeção de task sem agência; perda da aba recém-salva por atualização de estado com snapshot anterior; e erros recuperáveis de ref mascarados por Electron, agora atravessando o bridge com código correto. Falhas de fixtures e uso do runner errado estão identificados separadamente nos logs e não são apresentadas como defeitos do produto.
 

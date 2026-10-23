@@ -1,0 +1,337 @@
+{
+  "label": "U04-U07-U08-U09 source freeze observed",
+  "capturedAt": "2026-10-21T14:56:51.896829+00:00",
+  "note": "Shared-file hash capture; includes prior frontend slices and shared root edits, not an exclusive ownership claim. No statistical runtime improvement inferred.",
+  "files": [
+    {
+      "path": "src/client/lilka/components/molecules/AgentMsg/AgentMsg.tsx",
+      "sha256": "5712e75127e75690b19bd76a4c00b6a16109e016dad2bd8788b46bbb3f99dd5a",
+      "bytes": 53866
+    },
+    {
+      "path": "src/client/lilka/components/molecules/AgentMsg/streaming-markdown-blocks.ts",
+      "sha256": "26f2233e5f399d7f7131e438f8e2d2ce0e90beea6ad582aa6694ccd3e645f2d2",
+      "bytes": 1274
+    },
+    {
+      "path": "src/client/lilka/components/molecules/AgentMsg/tool-input-presentation-cache.ts",
+      "sha256": "2ff71b7743d6180c85f4bc2ef15e66825b0d19b16859a174f8e3b5ccc44c82f1",
+      "bytes": 1206
+    },
+    {
+      "path": "src/client/lilka/electron/main.ts",
+      "sha256": "262ea84fce0cb6254035a72f812873396aad27a7a2de3e2d4aa5e5ca3461f40f",
+      "bytes": 26320
+    },
+    {
+      "path": "src/client/lilka/electron/preload.ts",
+      "sha256": "0f1a603397ac9bcae162ac49cb60395e59e0b84429b8374b3bdc9955e274c734",
+      "bytes": 6303
+    },
+    {
+      "path": "src/client/lilka/electron/webview-guest-preload.ts",
+      "sha256": "7729ff24ded62e727f53b326bef0be3387957aa02062334dfe51fcac2f1123d0",
+      "bytes": 1124
+    },
+    {
+      "path": "src/client/lilka/electron/work-browser-bridge.ts",
+      "sha256": "cba3f96edae700f1ddc5343acb030654b6f1c36ea1945ebe41a95c34ec937a5a",
+      "bytes": 15790
+    },
+    {
+      "path": "src/client/lilka/electron/work-browser-guest-lifecycle.ts",
+      "sha256": "c62bcce48dfc57df94093a4e98844047c35b6fe507d4a889c1edbc0a8dc8cce7",
+      "bytes": 2664
+    },
+    {
+      "path": "src/client/lilka/features/chat/ChatPage.tsx",
+      "sha256": "cc554a778460f6ee7688a6cd364c4f58e3c9f59b1bfd8fe8f4d3d9922e073673",
+      "bytes": 98464
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/AcpOptionsBar/AcpOptionsBar.tsx",
+      "sha256": "59a1598125d5bb437da3e56007ecbd84d398a5ab5db3630af73aa5284c2924c2",
+      "bytes": 13824
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel.tsx",
+      "sha256": "8c2caafe999af536eb4aed8d44cdbb17979513a5810ad6a81342b64d56d5c9c7",
+      "bytes": 15833
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/AgencyKanbanPane/AgencyKanbanPane.tsx",
+      "sha256": "ffc75a9765fa57cc6db9e1b0d810921e07f394f7c2add864aa8345b7e6adda88",
+      "bytes": 27941
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/MessagesList/ConversationCheckpointHistory.tsx",
+      "sha256": "296ae76ae28d3217558bad127d8c329761931af09a5825fed7681d5f1c99788c",
+      "bytes": 3609
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/MessagesList/MessageDurableDetails.tsx",
+      "sha256": "30af1b6e1866fcb3c0023258ccbc73c897d0508ef3720e65890d7f4bebca22cf",
+      "bytes": 6598
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/MessagesList/MessagesList.tsx",
+      "sha256": "3edf4032e93fc95cec7bf022b2405b83dd093a9def587fad821f261cafc6b40c",
+      "bytes": 40522
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/SideChatsDrawer/SubagentPane.tsx",
+      "sha256": "210a4d9c631885bb97bff03bca6cea3160f7274491cc80754a85d0d3610f30e9",
+      "bytes": 10841
+    },
+    {
+      "path": "src/client/lilka/features/chat/components/SideChatsDrawer/SubagentTopBar.tsx",
+      "sha256": "cbc6473bc959f3825a7eef10c809c8c784a21b74f0f174d1d0b4e5f18fc30296",
+      "bytes": 6715
+    },
+    {
+      "path": "src/client/lilka/features/chat/hooks/useSubagentActivity.ts",
+      "sha256": "0f06a5225e4459538f2e43ecc196bf8bf6f09e231ba9a6064233185141b8e2a0",
+      "bytes": 1090
+    },
+    {
+      "path": "src/client/lilka/features/chat/hooks/useUnreadCompletions.ts",
+      "sha256": "e8c168ccc77ee7b78d3046cf7ff72d05558d18b49bc9d8b8a1b3b9e9cb5e2c35",
+      "bytes": 2242
+    },
+    {
+      "path": "src/client/lilka/features/chat/resolve-linked-conversation.ts",
+      "sha256": "a0ae1b4131e8e6bcbc812d70ab0ff83dd4f6ea93dd6d7671ac094dc1f0fb086a",
+      "bytes": 923
+    },
+    {
+      "path": "src/client/lilka/features/console/views/AgenciesView/LiveProgress/LiveProgress.helpers.ts",
+      "sha256": "fc71e80c94d27206d6b64fc31935d2fac6cc9f8966c523ffe5ba9d1334754491",
+      "bytes": 8826
+    },
+    {
+      "path": "src/client/lilka/features/console/views/AgenciesView/RunColumn.tsx",
+      "sha256": "a3913a1c4cd7b0b123ae261fb49f3c36ba8d6e508f6ce6f92e65d044bae0ac0a",
+      "bytes": 23572
+    },
+    {
+      "path": "src/client/lilka/features/console/views/AgenciesView/execution-helpers.ts",
+      "sha256": "ab8e83af444870a026e088fa1eef86dcb8e0fb77b4aac24364901193c81b8d20",
+      "bytes": 26191
+    },
+    {
+      "path": "src/client/lilka/features/projects/views/browser/WorkBrowserPanel.tsx",
+      "sha256": "fb4efdf2cb7ce1865fa51200c2c1baa9eb22bad011def79dde8fb317eb1519eb",
+      "bytes": 21390
+    },
+    {
+      "path": "src/client/lilka/features/projects/views/browser/WorkBrowserTabWebview.tsx",
+      "sha256": "c15c9a6eb14e660ecf272cc96b6449a4634a8a11c741f3de70bb8fb3f39d5a04",
+      "bytes": 5578
+    },
+    {
+      "path": "src/client/lilka/features/projects/views/browser/workBrowserGuestBudget.ts",
+      "sha256": "ab39c94125938d8b2c179a818ff0c80c5bfd130e216013a8d477fdf9586071bd",
+      "bytes": 1054
+    },
+    {
+      "path": "src/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskExecutionHistory.tsx",
+      "sha256": "720804f0708f279099174255ba67eb80f6a70d5d9906992c8f63532ddefa38d0",
+      "bytes": 25242
+    },
+    {
+      "path": "src/client/lilka/features/task-workflow/hooks/agency-cache-subscription.ts",
+      "sha256": "de4bbf3972924a79b41610074bbf31734313c8c90e0b7f9886131493c3b54c6e",
+      "bytes": 2797
+    },
+    {
+      "path": "src/client/lilka/features/task-workflow/hooks/task-cache-presentation.ts",
+      "sha256": "a8ed21f4f8a19373cead76f1fc34a2960f113deac5ec40bfe9cec1f5f47d30fb",
+      "bytes": 879
+    },
+    {
+      "path": "src/client/lilka/features/task-workflow/hooks/task-execution-epoch.ts",
+      "sha256": "f613856f774d8806132cc8cb4a65dde82c99bc7ddd97abb24e8fbde149440f74",
+      "bytes": 594
+    },
+    {
+      "path": "src/client/lilka/features/task-workflow/hooks/task-live-subscription.manager.ts",
+      "sha256": "2470ea9731e7a51f8f87fa0775b93001171140c175a13fed309566a804151d9a",
+      "bytes": 14068
+    },
+    {
+      "path": "src/client/lilka/features/task-workflow/hooks/task-progress-state.ts",
+      "sha256": "d200f57897caa922498856d5a9b01d0235528e9949908c1c5ba085bf76ec73f9",
+      "bytes": 4328
+    },
+    {
+      "path": "src/client/lilka/features/task-workflow/hooks/task-progress-visual.store.ts",
+      "sha256": "5edabea10180fe9b71ebc78046510c6c0aab6dd91b3f98cdd810c66483b05b60",
+      "bytes": 5907
+    },
+    {
+      "path": "src/client/lilka/features/task-workflow/hooks/useLiveTaskProgress.ts",
+      "sha256": "15199d33f44c4ef2df52f59f856cbcad9c3b1d1c19b794a7408b2437558be769",
+      "bytes": 17214
+    },
+    {
+      "path": "src/client/lilka/hooks/history-window-position.ts",
+      "sha256": "ce5a614fbc9568cc6067394c1dd4852ab9456ada88fc3c89222f453c5ba9a7dd",
+      "bytes": 1083
+    },
+    {
+      "path": "src/client/lilka/hooks/presentation-query-residency.ts",
+      "sha256": "608164292cfa15f290d80e052114f58352401a4fd3551ddab860ff349ff67cf0",
+      "bytes": 542
+    },
+    {
+      "path": "src/client/lilka/hooks/resident-payload-budget.ts",
+      "sha256": "400a97fdc649a1d67c3ed7abb47bd3c903d925bedc45efd3da81ee9b7af3619d",
+      "bytes": 1951
+    },
+    {
+      "path": "src/client/lilka/hooks/shared-generation-activity.manager.ts",
+      "sha256": "aee3821be571add4a70edf79c9ef746f70cfa850af31f3b630fd68026906524a",
+      "bytes": 5163
+    },
+    {
+      "path": "src/client/lilka/hooks/useAcpWarmSession.ts",
+      "sha256": "a09ff8d721f8d0d263a2a9cefc45bc505aed49b8fe98284bc3651487f966f20a",
+      "bytes": 10238
+    },
+    {
+      "path": "src/client/lilka/hooks/useAgencyKanban.ts",
+      "sha256": "6f9b2fdbdf5788f6fcb67a4440590e7721de4c75f309663b93adaeb5ddb59cbf",
+      "bytes": 8297
+    },
+    {
+      "path": "src/client/lilka/hooks/useConversationDeliveryRefresh.ts",
+      "sha256": "a39960e7e78fb071f73f98278e88f1da374cd0392f692bf3b66ed53a0b84a6da",
+      "bytes": 1408
+    },
+    {
+      "path": "src/client/lilka/hooks/useConversationHistoryWindow.ts",
+      "sha256": "fc61c1b2df7cbd6d21af956e82b9109e297d64ab98b14f810b9bdc48832034c2",
+      "bytes": 4641
+    },
+    {
+      "path": "src/client/lilka/hooks/useConversationStream.ts",
+      "sha256": "318811f8f3fd2609a0b94405fe80e2ce040a36c6afe601c096fcbfc873f40d9f",
+      "bytes": 70187
+    },
+    {
+      "path": "src/client/lilka/hooks/useResidentPayloadLease.ts",
+      "sha256": "69e0762aa80678f53c1f187ca8726e0694c3cf7df9f3bed3d6445fba16f7618c",
+      "bytes": 738
+    },
+    {
+      "path": "src/client/lilka/hooks/useSharedGenerationActivity.ts",
+      "sha256": "3f76b6a735a80568a3a7baad7ee919b312803cf2f66a66bdac48ccd504b3c013",
+      "bytes": 1548
+    },
+    {
+      "path": "src/client/lilka/i18n/en.generated.ts",
+      "sha256": "374dac4874597a6be8f431e8b91b6e0ff19e12df83621f546bf4ccdd899e971c",
+      "bytes": 300144
+    },
+    {
+      "path": "src/client/lilka/i18n/en.ts",
+      "sha256": "3cee2b3947aaf0efd86652b28089cd0aaa7e47e576f4f96a654ba9fecadba4bc",
+      "bytes": 152354
+    },
+    {
+      "path": "src/client/lilka/i18n/es.ts",
+      "sha256": "9d81624c94b1c6c7a2aba3d090a21a6330e462d3abe52f98aa2092da1a3e18cf",
+      "bytes": 490514
+    },
+    {
+      "path": "src/client/lilka/i18n/pt.ts",
+      "sha256": "551673f0058a36bad5c9dd147c8561a000cefa24137e68bc54e7edf6079c16cf",
+      "bytes": 485264
+    },
+    {
+      "path": "src/client/lilka/trpc/server.ts",
+      "sha256": "d6c700300bd4666b5261348c6594694976a8bdecf4c3be120d428fa6eafddd7f",
+      "bytes": 116303
+    },
+    {
+      "path": "src/client/lilka/types/electron.d.ts",
+      "sha256": "9d0b35c7fcea5d268f190350d292006fd0a879cadb5096a46039ffb9cc2e8173",
+      "bytes": 4972
+    },
+    {
+      "path": "src/client/lilka/utils/stream-event-state.ts",
+      "sha256": "fb372e1e0c00a5c2a739b5e079b42c2fdb8c32805b3326df99f50c4306fa4da6",
+      "bytes": 23980
+    },
+    {
+      "path": "src/client/lilka/utils/stream-presentation-budget.ts",
+      "sha256": "c6eabf18d5ba15c5d026c3e97884c302b6810c872c37c7608a7950b9b8b023c7",
+      "bytes": 1580
+    },
+    {
+      "path": "src/client/lilka/utils/stream-source-reconciliation.ts",
+      "sha256": "a3298eed937b07402a308b83fb533f7b5c098630fe640fc3c82ef22682d2bf95",
+      "bytes": 2561
+    },
+    {
+      "path": "src/client/lilka/utils/stream-update-scheduler.ts",
+      "sha256": "b00d183af0e6a9976e6fd96769e30bdee2499c9f9f9ca1170fe41e788c796062",
+      "bytes": 2766
+    },
+    {
+      "path": "src/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case.ts",
+      "sha256": "d55c2ea8dc02acfa5aa5131da784fd8ce0f43e32697b3fce50a162f9068303f5",
+      "bytes": 2140
+    },
+    {
+      "path": "src/server/lilka/conversations/inbound/dtos/conversation.dto.ts",
+      "sha256": "0873ca077f75fbace377385ee3c85f485b95cec46f3d4abfc070c417d540e2d7",
+      "bytes": 11716
+    },
+    {
+      "path": "src/server/lilka/conversations/inbound/routers/conversation.router.ts",
+      "sha256": "37d68313bb72227ebc2d7b44e9e6eb6d937cbf73ada75b932bfd4559920b7837",
+      "bytes": 6836
+    },
+    {
+      "path": "src/server/lilka/execution-traces/application/services/context-checkpoint.service.ts",
+      "sha256": "7673a6bc932cf5090741509c9cd9921114ec3d7a99e03bb2ce1598032f9a78a7",
+      "bytes": 16151
+    },
+    {
+      "path": "src/server/lilka/tasks/domain/repositories/task.repository.ts",
+      "sha256": "c03e3575dfdded3a49b8ce037b7acd12fe165bdf8fefe76f1eed1ff4ec045e9d",
+      "bytes": 3269
+    },
+    {
+      "path": "src/server/lilka/tasks/domain/use-cases/query-task-by-id.use-case.ts",
+      "sha256": "5b084e517f2968960fc8794cacc2429f02f4d60dd773bfb729cb1fac342e8369",
+      "bytes": 1166
+    },
+    {
+      "path": "src/server/lilka/tasks/domain/use-cases/query-task-execution-timeline.use-case.ts",
+      "sha256": "1658c08204bfe856b23511b3b0cc02ee4cb4cd1da6735754d380c339ebbf2452",
+      "bytes": 5531
+    },
+    {
+      "path": "src/server/lilka/tasks/domain/use-cases/query-tasks-by-agency.use-case.ts",
+      "sha256": "709abe034059b4ec0cc92cdaf5ff2edba7a01b8e171aff2281fbc512d921c946",
+      "bytes": 1184
+    },
+    {
+      "path": "src/server/lilka/tasks/inbound/dtos/task.dto.ts",
+      "sha256": "0b51389f19de7acee7abac750b3f036c83b43fb0b5550cff6dce2ded752a370a",
+      "bytes": 16863
+    },
+    {
+      "path": "src/server/lilka/tasks/inbound/routers/task.router.ts",
+      "sha256": "deecbb5e79b8bb48ae5d169ccc21c0bde44aaaa1ce2869ce88654f884a833481",
+      "bytes": 13220
+    },
+    {
+      "path": "src/server/lilka/tasks/outbound/adapters/task.repository.adapter.ts",
+      "sha256": "afe9662784725bb12fa50d22b308727d93214ef551bd546abfe54055477a6ddc",
+      "bytes": 24624
+    }
+  ]
+}

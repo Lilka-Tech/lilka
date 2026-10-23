@@ -62,8 +62,10 @@ export interface SkillEditorPanelProps {
   bindToAgentId?: string;
 }
 
-export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDeleted, projectId, bindToAgentId }: SkillEditorPanelProps) {
+export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCreated, onDeleted, projectId, bindToAgentId }: SkillEditorPanelProps) {
   const utils = trpc.useUtils();
+  const fullSkillQuery=trpc.skillRouter.querySkillById.useQuery({id:summarySkill?.id??''},{enabled:Boolean(summarySkill?.metadataProjected)&&!isCreating});
+  const skill=summarySkill?.metadataProjected ? fullSkillQuery.data??null : summarySkill;
   const [scriptDraft, setScriptDraft] = useState<ScriptSkillDraft>({
     enabled: false,
     name: 'run',
@@ -96,6 +98,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
   const createSkill = trpc.skillRouter.createSkill.useMutation({
     onSuccess: (created) => {
       void utils.skillRouter.querySkills.invalidate();
+      void utils.skillRouter.querySkillCatalog.invalidate();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       if (created) onCreated(created.id);
       setActiveFileId(null);
@@ -108,6 +111,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
   const updateSkill = trpc.skillRouter.updateSkill.useMutation({
     onSuccess: () => {
       void utils.skillRouter.querySkills.invalidate();
+      void utils.skillRouter.querySkillCatalog.invalidate();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       setFormError(null);
       setStatusMessage(uiText('components.skill.saved.4a1aab'));
@@ -119,6 +123,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     onSuccess: () => {
       void utils.marketplaceCatalogRouter.listMarketplaceInstallations.invalidate();
       void utils.skillRouter.querySkills.invalidate();
+      void utils.skillRouter.querySkillCatalog.invalidate();
       void utils.skillGroupRouter.querySkillGroups.invalidate();
       setPendingDelete(null);
       setDeleteError(null);
@@ -132,6 +137,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     onSuccess: (file) => {
       void utils.skillRouter.querySkillFiles.invalidate();
       void utils.skillRouter.querySkills.invalidate();
+      void utils.skillRouter.querySkillCatalog.invalidate();
       setActiveFileId(file.id);
       setNewFilePath('');
       setNewFileContent('');
@@ -144,6 +150,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     onSuccess: (file) => {
       void utils.skillRouter.querySkillFiles.invalidate();
       void utils.skillRouter.querySkills.invalidate();
+      void utils.skillRouter.querySkillCatalog.invalidate();
       setActiveFileId(file.id);
       setFileError(null);
     },
@@ -154,6 +161,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     onSuccess: () => {
       void utils.skillRouter.querySkillFiles.invalidate();
       void utils.skillRouter.querySkills.invalidate();
+      void utils.skillRouter.querySkillCatalog.invalidate();
       setPendingDeleteFile(null);
       setActiveFileId(null);
       setFilePath('');
@@ -240,6 +248,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     updateSkillFile.mutate({ id: activeFile.id, path, content: fileContent });
   };
 
+  if(summarySkill?.metadataProjected && !fullSkillQuery.data && !isCreating)return <InlineStatus tone={fullSkillQuery.isError?'error':'info'}>{fullSkillQuery.isError?fullSkillQuery.error.message:uiText('components.loading.9e0a40')}</InlineStatus>;
   return (
     <>
       {statusMessage && (

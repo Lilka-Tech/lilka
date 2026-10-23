@@ -17,6 +17,54 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
     private readonly logger: PinoLogger,
   ) {}
 
+  private async metadata(where: string, parameters: Record<string, unknown>, includeCheckpoint = false) {
+    const columns = this.repository.metadata.columns
+      .filter((column) => !['closedTrace', 'closedCheckpoint', 'error'].includes(column.propertyName))
+      .map((column) => `run.${column.propertyPath}`);
+    const query = this.repository
+      .createQueryBuilder('run')
+      .select(columns)
+      .addSelect(
+        `CASE WHEN length(CAST(COALESCE(run.error,'') AS BLOB))<=4096 THEN run.error ELSE 'CLOSED_DIAGNOSTIC_OVERSIZE contentOmitted=true; explicit details required' END`,
+        'bounded_error',
+      )
+      .addSelect(
+        `CASE WHEN run.status='waiting_input' AND json_valid(run.closedCheckpoint) AND length(CAST(run.closedCheckpoint AS BLOB))<=1048576 AND length(CAST(json_extract(run.closedCheckpoint,'$.schema') AS BLOB))<=32768 THEN json_object('requestId',json_extract(run.closedCheckpoint,'$.requestId'),'version',json_extract(run.closedCheckpoint,'$.version'),'schema',json_extract(run.closedCheckpoint,'$.schema')) ELSE NULL END`,
+        'checkpoint_metadata',
+      )
+      .where(where, parameters)
+      .orderBy('run.startedAt', 'DESC')
+      .take(1);
+    if (includeCheckpoint)
+      query
+        .addSelect(`CASE WHEN length(CAST(run.closedCheckpoint AS BLOB))<=1048576 THEN run.closedCheckpoint ELSE NULL END`, 'resume_checkpoint')
+        .addSelect('length(CAST(run.closedCheckpoint AS BLOB))', 'resume_bytes');
+    const { entities, raw } = await query.getRawAndEntities();
+    const entity = entities[0];
+    if (!entity) return null;
+    if (includeCheckpoint && Number(raw[0].resume_bytes) > 1048576) throw new Error('CLOSED_EXECUTION_CAPACITY_EXCEEDED');
+    entity.closedTrace = [];
+    entity.error = raw[0].bounded_error;
+    const checkpoint = includeCheckpoint ? raw[0].resume_checkpoint : raw[0].checkpoint_metadata;
+    entity.closedCheckpoint = checkpoint ? JSON.parse(checkpoint) : null;
+    return entity;
+  }
+  findClosedResumeById(id: UUID) {
+    return this.metadata('run.id=:id', { id }, true);
+  }
+  findMetadataById(id: UUID) {
+    return this.metadata('run.id=:id', { id });
+  }
+  findLatestMetadataByConversationId(conversationId: UUID) {
+    return this.metadata('run.conversationId=:conversationId', { conversationId });
+  }
+  findActiveMetadataByConversationId(conversationId: UUID) {
+    return this.metadata('run.conversationId=:conversationId AND run.status IN (:...statuses)', {
+      conversationId,
+      statuses: ['pending', 'running', 'waiting_input'],
+    });
+  }
+
   async findById(id: UUID): Promise<ConversationGenerationRunEntity | null> {
     return this.repository.findOne({ where: { id } });
   }

@@ -1,0 +1,34 @@
+{
+  "group": "default-aggregate-crossstage",
+  "file": "test/harness/desktop/fixtures/ignored-tree/ignored-tree.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 1,
+  "failed": 0,
+  "durationMs": 404,
+  "sourceSha256": "c4f0a5e02b0dd96304c7228ddb0fbda228f4f9cda9cbbc92c799abc94c480b59",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "b8b6748e-cab4-43b9-840d-27b43eb7d5dc",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-VQYieQ/artifacts"
+}

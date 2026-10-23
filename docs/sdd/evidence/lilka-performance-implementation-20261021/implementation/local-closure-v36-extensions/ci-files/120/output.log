@@ -1,0 +1,20 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/domain/services/acp-warm-session.service.test.ts:
+(pass) AcpWarmSessionService > warms Lilka Free with automatic options and refuses manual configuration [1.31ms]
+(pass) AcpWarmSessionService > warms only the selected ACP and leaves fallback cold until actual dispatch [0.42ms]
+(pass) AcpWarmSessionService > warms and acquires the first ACP engine in the generic execution sequence [0.21ms]
+(pass) AcpWarmSessionService > ensure creates a ready warm session and reuses it for the same key [0.43ms]
+(pass) AcpWarmSessionService > applyConfigOption updates the live session discovery in place without re-warming [0.17ms]
+(pass) AcpWarmSessionService > invalidates changed instructions and rejects a warm ID from a different execution scope [0.48ms]
+(pass) AcpWarmSessionService > defers release while a warm connection is serving a prompt [1.31ms]
+(pass) AcpWarmSessionService > reopens the warm session when TOOL permissions change [0.46ms]
+(pass) AcpWarmSessionService > reopens the warm session when an attached custom tool revision or readiness changes [0.20ms]
+(pass) AcpWarmSessionService > warms direct chat from the ACP execution sequence without legacy ACP fields [0.13ms]
+(pass) injects the real module context and invalidates warm approval changes [5.87ms]
+(pass) replaces an exited warm transport and never returns a dead busy session to ready [0.30ms]
+
+ 12 pass
+ 0 fail
+ 92 expect() calls
+Ran 12 tests across 1 file. [433.00ms]

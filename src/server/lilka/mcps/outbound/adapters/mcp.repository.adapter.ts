@@ -5,7 +5,7 @@ import { DeepPartial, In, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { summarizeToolArgs } from '@/server/shared/helpers/log-redaction.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpEntity } from '../../domain/entities/mcp.entity';
-import { McpRepository } from '../../domain/repositories/mcp.repository';
+import { type McpCatalogEntry, McpRepository } from '../../domain/repositories/mcp.repository';
 
 @Injectable()
 export class McpRepositoryAdapter implements McpRepository {
@@ -15,6 +15,24 @@ export class McpRepositoryAdapter implements McpRepository {
     @InjectPinoLogger(McpRepository.name)
     private readonly logger: PinoLogger,
   ) {}
+
+  async findCatalog(): Promise<McpCatalogEntry[]> {
+    // Count the stored catalog in SQLite without hydrating tool schemas or credentials.
+    return this.repository
+      .createQueryBuilder('mcp')
+      .select('mcp.id', 'id')
+      .addSelect('mcp.name', 'name')
+      .addSelect('mcp.transport', 'transport')
+      .addSelect('mcp.command', 'command')
+      .addSelect('mcp.url', 'url')
+      .addSelect('mcp.originCapabilityId', 'originCapabilityId')
+      .addSelect('mcp.originProjectId', 'originProjectId')
+      .addSelect('mcp.isProjectShadow', 'isProjectShadow')
+      .addSelect('COALESCE(json_array_length(mcp.tools), 0)', 'toolCount')
+      .orderBy('mcp.createdAt', 'DESC')
+      .getRawMany<McpCatalogEntry>()
+      .then((rows) => rows.map((row) => ({ ...row, isProjectShadow: Boolean(row.isProjectShadow), toolCount: Number(row.toolCount) })));
+  }
 
   async findAll(): Promise<McpEntity[]> {
     this.logger.info('Querying all MCPs');

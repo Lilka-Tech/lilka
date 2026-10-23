@@ -1,0 +1,17 @@
+{
+  "group": "private-disk-pressure-host",
+  "file": "test/harness/desktop/fixtures/disk-pressure/disk-pressure.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 5,
+  "failed": 0,
+  "durationMs": 4103,
+  "sourceSha256": "edc594ce8c7ce95e06a70dba07e9d977a029a83cc335d613f29d5c6e109744af",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "Creates and detaches only fixture-owned disk images through macOS DiskImageController; nested Seatbelt cannot mount. Product application still runs under its separately verified H01 policy. Does not claim host process credential isolation.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-rkiQeV/artifacts"
+}

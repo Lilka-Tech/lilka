@@ -53,8 +53,8 @@ describe('Structured generation errors', () => {
 });
 
 describe('Auto-resumable interruption codes', () => {
-  it('auto-resumes a transient local-service restart', () => {
-    expect(isAutoResumableInterruptionCode('runtime_restart')).toBe(true);
+  it('requires explicit resend after restart because prior effects may be uncertain', () => {
+    expect(isAutoResumableInterruptionCode('runtime_restart')).toBe(false);
   });
   it.each([
     'internal_error',

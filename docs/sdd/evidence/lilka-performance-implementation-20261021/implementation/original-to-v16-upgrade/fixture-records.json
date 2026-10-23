@@ -1,0 +1,189 @@
+{
+  "platform": {
+    "behavior": "explicit-unavailable-not-default-success",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/trpc/projectRouter.listMyProjects",
+        "status": 503
+      }
+    ]
+  },
+  "setupError": null,
+  "http": [
+    {
+      "sequence": 0,
+      "type": "accepted",
+      "turnId": "http-1",
+      "requestBytes": 2840
+    },
+    {
+      "sequence": 1,
+      "type": "chunk",
+      "turnId": "http-1"
+    },
+    {
+      "sequence": 2,
+      "type": "completed",
+      "turnId": "http-1"
+    },
+    {
+      "sequence": 3,
+      "type": "accepted",
+      "turnId": "http-2",
+      "requestBytes": 2947
+    },
+    {
+      "sequence": 4,
+      "type": "chunk",
+      "turnId": "http-2"
+    },
+    {
+      "sequence": 5,
+      "type": "completed",
+      "turnId": "http-2"
+    },
+    {
+      "sequence": 6,
+      "type": "models"
+    }
+  ],
+  "team": [],
+  "cancelRestart": [],
+  "acp": [
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1297,
+      "type": "ready",
+      "role": "agent",
+      "mode": "cooperative"
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1297,
+      "type": "request",
+      "method": "initialize",
+      "id": 0
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1297,
+      "type": "request",
+      "method": "session/new",
+      "id": 1
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1297,
+      "type": "request",
+      "method": "session/prompt",
+      "id": 2
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1297,
+      "type": "turn-request",
+      "token": "packaged-acp-two-turn-1:2",
+      "turnIndex": 0,
+      "sessionId": "packaged-acp-two-turn-1"
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1297,
+      "type": "turn-complete",
+      "sessionId": "packaged-acp-two-turn-1",
+      "turn": 1,
+      "cancelled": false
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1297,
+      "type": "request",
+      "method": "session/close",
+      "id": 3
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1297,
+      "type": "exit",
+      "code": 0
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1310,
+      "type": "ready",
+      "role": "agent",
+      "mode": "cooperative"
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1310,
+      "type": "request",
+      "method": "initialize",
+      "id": 0
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1310,
+      "type": "request",
+      "method": "session/new",
+      "id": 1
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1310,
+      "type": "request",
+      "method": "session/prompt",
+      "id": 2
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1310,
+      "type": "turn-request",
+      "token": "packaged-acp-two-turn-1:2",
+      "turnIndex": 1,
+      "sessionId": "packaged-acp-two-turn-1"
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1310,
+      "type": "turn-complete",
+      "sessionId": "packaged-acp-two-turn-1",
+      "turn": 1,
+      "cancelled": false
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1310,
+      "type": "request",
+      "method": "session/close",
+      "id": 3
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1310,
+      "type": "signal",
+      "signal": "SIGTERM"
+    },
+    {
+      "nonce": "8bd33fd0-c9c9-45aa-9754-7abd12f20ea8",
+      "pid": 1310,
+      "type": "exit",
+      "code": 0
+    }
+  ],
+  "acpAcceptedSequence": [
+    {
+      "turnIndex": 0,
+      "pid": 1297,
+      "sessionId": "packaged-acp-two-turn-1"
+    },
+    {
+      "turnIndex": 1,
+      "pid": 1310,
+      "sessionId": "packaged-acp-two-turn-1"
+    }
+  ],
+  "acpOracleErrors": [],
+  "cleanupErrors": []
+}

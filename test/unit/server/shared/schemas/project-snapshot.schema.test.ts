@@ -286,4 +286,67 @@ describe('ProjectSnapshotSchema V5', () => {
 
     expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(false);
   });
+
+  test('accepts portable agent ioProfile and hook engineSource while rejecting bare local IDs or invalid engineSource', () => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.harness.agents.push({
+      ref: 'agent:compressor',
+      name: 'Portable Compressor',
+      description: 'Specialized compressor',
+      type: AgentType.SYSTEM,
+      toolUseMode: 'direct' as never,
+      skillUseMode: 'direct' as never,
+      mcpUseMode: 'direct' as never,
+      toolExecutionMode: 'sync' as never,
+      defaultResponses: [],
+      ioProfile: {
+        version: 1,
+        outputContract: { id: 'context-compression', version: 1 },
+        response: {
+          source: { kind: 'tool.result', toolRef: 'tool:builtin/http_request', match: 'same-run', ambiguity: 'reject' },
+          decode: 'json',
+          data: { op: 'path', path: '/summary' },
+        },
+        integrationRequirements: [{ kind: 'tool', ref: 'tool:builtin/http_request', description: 'api_key=canary-snapshot-secret' }],
+      },
+      toolPermissionRefs: ['tool:builtin/http_request'],
+      mcpRefs: [],
+      skillRefs: [],
+    });
+    snapshot.harness.hooks = [
+      {
+        ref: 'hook:project/context_limit_reached/compose/100/0',
+        event: 'context_limit_reached',
+        resolution: 'compose',
+        enabled: true,
+        order: 100,
+        condition: null,
+        migrationSource: null,
+        actions: [
+          {
+            ref: 'hook:project/context_limit_reached/compose/100/0/action/0/0',
+            kind: 'agent',
+            enabled: true,
+            order: 0,
+            condition: null,
+            reference: { type: 'agent', ref: 'agent:compressor' },
+            config: { engineSource: 'conversation', inputTemplate: 'Compress.' },
+            failurePolicy: { kind: 'stop' },
+          },
+        ],
+      },
+    ];
+
+    const parsed = ProjectSnapshotSchema.parse(snapshot);
+    expect(parsed.harness.agents[0]?.ioProfile?.outputContract).toEqual({ id: 'context-compression', version: 1 });
+    expect(JSON.stringify(parsed)).not.toContain('canary-snapshot-secret');
+
+    const withBareUuidInIoProfile = structuredClone(snapshot);
+    withBareUuidInIoProfile.harness.agents[0]!.ioProfile!.response!.source.toolRef = '11111111-1111-4111-8111-111111111111';
+    expect(ProjectSnapshotSchema.safeParse(withBareUuidInIoProfile).success).toBe(false);
+
+    const withInvalidEngineSource = structuredClone(snapshot);
+    withInvalidEngineSource.harness.hooks![0]!.actions[0]!.config.engineSource = 'unknown-engine';
+    expect(ProjectSnapshotSchema.safeParse(withInvalidEngineSource).success).toBe(false);
+  });
 });

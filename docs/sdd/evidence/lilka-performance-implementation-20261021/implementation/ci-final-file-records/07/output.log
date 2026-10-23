@@ -1,0 +1,16 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/tests/contracts/packaged-restart.test.ts:
+(pass) internal restart uses same private DB/build/environment, new CDP and owned endpoint; concurrent callers share one restart [372.62ms]
+(pass) restart rejects stop failure without accepting an unverified incarnation [83.67ms]
+(pass) restart rejects hash failure without accepting an unverified incarnation [109.60ms]
+(pass) restart rejects executable failure without accepting an unverified incarnation [98.67ms]
+(pass) restart rejects ownership failure without accepting an unverified incarnation [98.72ms]
+(pass) restart rejects environment failure without accepting an unverified incarnation [112.94ms]
+(pass) restart rejects database-symlink failure without accepting an unverified incarnation [87.29ms]
+(pass) restart support never admits preseeded data on first boot [80.90ms]
+
+ 8 pass
+ 0 fail
+ 48 expect() calls
+Ran 8 tests across 1 file. [1055.00ms]

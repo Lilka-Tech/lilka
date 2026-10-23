@@ -1,0 +1,33 @@
+{
+  "group": "frontend-performance",
+  "file": "test/unit/client/lilka/hooks/conversation-stream-errors.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 20,
+  "failed": 0,
+  "durationMs": 369,
+  "sourceSha256": "ab2ffc1f32c3e3dfe4b14cc8cf50ec0df0fa7d86ad84fcf206a51dc9ce650dbb",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "c18309eb-a4eb-4b71-bbeb-224b7adcb66b",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-KqdGCT/artifacts"
+}

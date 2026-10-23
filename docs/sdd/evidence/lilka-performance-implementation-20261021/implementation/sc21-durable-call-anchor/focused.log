@@ -1,0 +1,2 @@
+PASSED test/harness/desktop/scenarios/crash-matrix.test.ts (6 pass, 0 fail) 661ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/crash-matrix.test.ts","passed":6,"failed":0,"artifacts":"/private/tmp/lilka-quality-7yzJ9s/artifacts"}]}

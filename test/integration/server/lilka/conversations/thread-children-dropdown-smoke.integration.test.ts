@@ -1,3 +1,8 @@
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
+import { afterEach } from 'bun:test';
+const historyOwners: ContextSourceOwner[]=[];
+function historyOwner() { const owner=new ContextSourceOwner();historyOwners.push(owner);return owner; }
+afterEach(()=>{for(const owner of historyOwners.splice(0))owner.close();});
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -128,16 +133,16 @@ describe('thread-children dropdown smoke', () => {
     const subagent = await createSideChat.execute({ parentConversationId: parent.id, title: 'Subagente conversável', parentHistoryAccess: false });
 
     // Both start with EMPTY visible history (parent context is hidden sessionContext).
-    expect(await messages.findHistoryByConversationId(sideChat.id)).toEqual([]);
-    expect(await messages.findHistoryByConversationId(subagent.id)).toEqual([]);
+    expect(await messages.findHistoryByConversationId(sideChat.id, historyOwner())).toEqual([]);
+    expect(await messages.findHistoryByConversationId(subagent.id, historyOwner())).toEqual([]);
 
     // User converses with the chat lateral.
     await converse(sideChat.id, 'lateral: refine the copy please', 'lateral: done, here is the copy');
     // User converses with the subagent.
     await converse(subagent.id, 'subagente: run the tests', 'subagente: tests pass');
 
-    const sideChatHistory = await messages.findHistoryByConversationId(sideChat.id);
-    const subagentHistory = await messages.findHistoryByConversationId(subagent.id);
+    const sideChatHistory = await messages.findHistoryByConversationId(sideChat.id, historyOwner());
+    const subagentHistory = await messages.findHistoryByConversationId(subagent.id, historyOwner());
 
     // Each child persisted exactly its own user+assistant turn (2 messages), isolated from each other.
     expect(sideChatHistory.length).toBe(2);
@@ -155,7 +160,7 @@ describe('thread-children dropdown smoke', () => {
     expect(subagentText).not.toContain('refine the copy');
 
     // The parent's own history is untouched by the children's conversations.
-    const parentHistory = await messages.findHistoryByConversationId(parent.id);
+    const parentHistory = await messages.findHistoryByConversationId(parent.id, historyOwner());
     expect(parentHistory.length).toBe(2);
   });
 });

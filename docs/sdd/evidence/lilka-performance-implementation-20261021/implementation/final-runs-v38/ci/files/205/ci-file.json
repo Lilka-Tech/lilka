@@ -1,0 +1,17 @@
+{
+  "group": "private-loopback-policy-host",
+  "file": "test/harness/desktop/contracts/loopback-port-manifest.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 5,
+  "failed": 0,
+  "durationMs": 1033,
+  "sourceSha256": "545066469919cbfca68bd99cac7590935ad66b7097c2988617bfb3d8ac70355f",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "Runs its own inherited Seatbelt supervisor with private environment and live IPv4/IPv6 sentinel listeners. Outer H01 denies process inspection required by this OS policy contract; this mode does not claim host credential isolation.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-74UEva/artifacts"
+}

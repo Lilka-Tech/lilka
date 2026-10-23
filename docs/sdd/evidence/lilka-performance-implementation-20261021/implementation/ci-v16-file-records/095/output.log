@@ -1,0 +1,15 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/filesystem-watcher/domain/services/persistent-watch-manager.service.test.ts:
+(pass) PersistentWatchManagerService > registers a watch and acquires the folder [0.13ms]
+(pass) PersistentWatchManagerService > rejects registration when file pattern is invalid [0.19ms]
+(pass) PersistentWatchManagerService > rejects registration when file pattern is excessive [0.08ms]
+(pass) PersistentWatchManagerService > keeps the previous watch when an updated pattern is invalid [0.06ms]
+(pass) PersistentWatchManagerService > updates a watch and moves folder references when folder path changes [0.02ms]
+(pass) PersistentWatchManagerService > unregisters a watch and releases the folder [0.02ms]
+(pass) PersistentWatchManagerService > dispatches file events with folder, event-type, and pattern filtering [0.19ms]
+
+ 7 pass
+ 0 fail
+ 14 expect() calls
+Ran 7 tests across 1 file. [122.00ms]

@@ -1029,7 +1029,7 @@ function EntityPicker({
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, {
     enabled: type === 'agency',
   });
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery({}, { enabled: type === 'skill' });
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true,}, { enabled: type === 'skill' });
 
   const options = (() => {
     if (type === 'agent')

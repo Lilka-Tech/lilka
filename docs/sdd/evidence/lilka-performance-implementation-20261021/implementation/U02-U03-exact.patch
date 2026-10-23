@@ -1,0 +1,676 @@
+--- a/src/client/lilka/features/chat/ChatPage.tsx
++++ b/src/client/lilka/features/chat/ChatPage.tsx
+@@ -1,3 +1,4 @@
++import { useSharedGenerationActivity } from '@/client/lilka/hooks/useSharedGenerationActivity';
+ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+ import { createPortal } from 'react-dom';
+ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+@@ -557,11 +558,11 @@
+       ) as unknown as ClientConversationListItem[],
+     [projectScopedConversations],
+   );
+-  const typedAllConversations = (
++  const typedAllConversations = useMemo(() => (
+     projectScope
+       ? scopedChatConversations
+       : (globalConversations as unknown as ClientConversationListItem[]).filter((conversation) => conversation.kind !== ConversationKind.AGENCY)
+-  ) as ClientConversationListItem[];
++  ) as ClientConversationListItem[], [projectScope, scopedChatConversations, globalConversations]);
+   const linkedConversationQueryEnabled = Boolean(
+     activeConversationId && !typedAllConversations.some((conversation) => conversation.id === activeConversationId) && createdConversation?.id !== activeConversationId,
+   );
+@@ -589,33 +590,10 @@
+   const filteredConversations = typedAllConversations;
+   const conversations = typedAllConversations;
+   const conversationIds = useMemo(() => conversations.map((conversation) => conversation.id), [conversations]);
+-  const [generatingConversationIds, setGeneratingConversationIds] = useState<Set<string>>(new Set());
++  const generatingConversationIds = useSharedGenerationActivity(conversationIds, isWorkspaceSurfaceActive);
+ 
+   const unreadConversationIds = useUnreadCompletions(generatingConversationIds, activeConversationId, isWorkspaceSurfaceActive);
+ 
+-  useEffect(() => {
+-    let disposed = false;
+-    let refreshing = false;
+-    const refresh = async () => {
+-      if (refreshing) return;
+-      refreshing = true;
+-      try {
+-        const active = await trpcClient.messageRouter.queryActiveConversationGenerations.query({ conversationIds });
+-        if (!disposed) setGeneratingConversationIds(new Set(active.conversationIds.map(String)));
+-      } catch {
+-        // A failed status read is not a terminal run event. Preserve the last
+-        // confirmed state and reconcile on the next successful request.
+-      } finally {
+-        refreshing = false;
+-      }
+-    };
+-    void refresh();
+-    const timer = window.setInterval(() => void refresh(), 1_500);
+-    return () => {
+-      disposed = true;
+-      window.clearInterval(timer);
+-    };
+-  }, [conversationIds]);
+ 
+   useEffect(() => {
+     if (!activeConversationId || !projectScope) return;
+--- a/src/client/lilka/hooks/useConversationStream.ts
++++ b/src/client/lilka/hooks/useConversationStream.ts
+@@ -1,3 +1,4 @@
++import { sharedGenerationActivity } from '@/client/lilka/hooks/useSharedGenerationActivity';
+ import { useConversationDeliveryRefresh } from './useConversationDeliveryRefresh';
+ import { useCallback, useEffect, useRef, useState } from 'react';
+ import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+@@ -265,7 +266,8 @@
+   }, []);
+   const markSubscriptionActive = useCallback((active: boolean) => {
+     setHasActiveSubscription(active);
+-  }, []);
++    sharedGenerationActivity.hint(conversationId);
++  }, [conversationId]);
+   const refreshServerActiveRun = useCallback(async () => {
+     const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
+     const isActive = active?.status === 'pending' || active?.status === 'running';
+--- a/src/client/lilka/features/chat/hooks/useSubagentActivity.ts
++++ b/src/client/lilka/features/chat/hooks/useSubagentActivity.ts
+@@ -1,5 +1,4 @@
+-import { useEffect, useState } from 'react';
+-import { trpcClient } from '@/client/lilka/service';
++import { useSharedGenerationActivity } from '@/client/lilka/hooks/useSharedGenerationActivity';
+ import { useUnreadCompletions } from './useUnreadCompletions';
+ 
+ export interface SubagentActivity {
+@@ -9,7 +8,6 @@
+   unreadIds: ReadonlySet<string>;
+ }
+ 
+-const EMPTY = new Set<string>();
+ 
+ /**
+  * useSubagentActivity — mirrors the main chat sidebar's activity model for the
+@@ -19,37 +17,8 @@
+  * whose unread marker clears on view.
+  */
+ export function useSubagentActivity(childIds: string[], activeChildId: string | null, visible: boolean): SubagentActivity {
+-  const [generatingIds, setGeneratingIds] = useState<ReadonlySet<string>>(EMPTY);
+-  const idsKey = childIds.join(',');
++  const generatingIds = useSharedGenerationActivity(childIds, visible);
+ 
+-  // biome-ignore lint/correctness/useExhaustiveDependencies: idsKey tracks the array by value.
+-  useEffect(() => {
+-    if (!visible || childIds.length === 0) {
+-      setGeneratingIds(EMPTY);
+-      return;
+-    }
+-    let disposed = false;
+-    let refreshing = false;
+-    const refresh = async () => {
+-      if (refreshing) return;
+-      refreshing = true;
+-      try {
+-        const active = await trpcClient.messageRouter.queryActiveConversationGenerations.query({ conversationIds: childIds });
+-        if (!disposed) setGeneratingIds(new Set(active.conversationIds.map(String)));
+-      } catch {
+-        // A failed status read is not a terminal event; keep the last state.
+-      } finally {
+-        refreshing = false;
+-      }
+-    };
+-    void refresh();
+-    const timer = window.setInterval(() => void refresh(), 1_500);
+-    return () => {
+-      disposed = true;
+-      window.clearInterval(timer);
+-    };
+-  }, [idsKey, visible]);
+-
+   const unreadIds = useUnreadCompletions(generatingIds, activeChildId, visible);
+ 
+   return { generatingIds, unreadIds };
+--- a/src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx
++++ b/src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx
+@@ -1,9 +1,10 @@
+-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
++import { type CSSProperties, type ReactNode, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+ import { useSearchParams } from 'react-router-dom';
+ import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
+ import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
+ import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
+-import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
++import { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editor-surface-contract';
++import { RetainedLazySurface } from '@/client/lilka/components/molecules/RetainedLazySurface';
+ import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
+ import { EditorTerminalSessionLifetimeOwner } from '@/client/lilka/features/code/components/TerminalSessionLifetimeOwner';
+ import { EditorProvider, useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
+@@ -25,6 +26,8 @@
+ import { useWorkConversationIndexHost } from './workConversationIndexHostContext';
+ import { toWorkspaceSelectionInput } from './workspace-selection-input';
+ import { resolveWorkspaceFilesRoot } from './workspace-files-root';
++
++const CodeEditorArea = lazy(() => import('@/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea').then(module => ({ default: module.CodeEditorArea })));
+ 
+ const explorerShellStyle: CSSProperties = {
+   flex: 1,
+@@ -320,7 +323,10 @@
+             display: auxiliaryView === 'files' || auxiliaryView === 'changes' ? 'flex' : 'none',
+           }}
+         >
++          <RetainedLazySurface active={auxiliaryView === 'files' || auxiliaryView === 'changes'}>
++          <Suspense fallback={null}>
+           <CodeEditorArea
++            surfaceActive={auxiliaryView === 'files' || auxiliaryView === 'changes'}
+             workspaceChange={workspaceChange}
+             auxiliaryActive={auxiliaryView === 'changes'}
+             auxiliaryContent={
+@@ -345,6 +351,8 @@
+             onTerminalShortcut={() => void handleNewTerminal()}
+             dockTabsInTitleBar={auxiliaryView === 'files' ? 'files' : null}
+           />
++          </Suspense>
++          </RetainedLazySurface>
+         </div>
+         <div
+           style={{
+--- a/src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx
++++ b/src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx
+@@ -1,3 +1,5 @@
++import { EXPLORER_TAB_KEY, type CodeWorkspaceChange } from './editor-surface-contract';
++export { EXPLORER_TAB_KEY, type CodeWorkspaceChange } from './editor-surface-contract';
+ import { isCodeEditorShortcutTargetBlocked, resolveEditorShortcutAction, useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
+ import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
+ import {
+@@ -55,7 +57,6 @@
+ 
+ const MAX_AUTOMATIC_TEXT_BYTES = 10 * 1024 * 1024;
+ 
+-export const EXPLORER_TAB_KEY = '__explorer__';
+ 
+ function isMacPlatform(): boolean {
+   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+@@ -76,12 +77,10 @@
+ 
+ type LargeTextFile = { path: string; sizeBytes: number };
+ 
+-export interface CodeWorkspaceChange {
+-  version: number;
+-  changedPaths: string[];
+-}
+ 
++
+ interface CodeEditorAreaProps {
++  surfaceActive?: boolean;
+   workspaceChange?: CodeWorkspaceChange | null;
+   auxiliaryTabs?: ReactNode;
+   trailingTabs?: ReactNode;
+@@ -105,6 +104,7 @@
+  * intact; only the shared tab chrome and AI-spec decoration are applied here.
+  */
+ export function CodeEditorArea({
++  surfaceActive = true,
+   workspaceChange = null,
+   auxiliaryTabs,
+   trailingTabs,
+@@ -279,11 +279,12 @@
+     getContent,
+     replaceFileContent,
+   } = useMonacoEditor({
++    active: surfaceActive,
+     onContentChange,
+   });
+ 
+   useEffect(() => {
+-    if (!activeFilePath) return;
++    if (!surfaceActive || !activeFilePath) return;
+     if (!activeIsMonaco) return;
+     const file = openFiles.find((f) => f.path === activeFilePath);
+     if (!file) return;
+@@ -318,10 +319,10 @@
+       .catch((error) => {
+         console.error('Failed to read file:', error);
+       });
+-  }, [activeFilePath, activeIsMonaco, getContent, monacoOpen, openFiles, resolveFilesystemPath, workspaceBoundaryRoot]);
++  }, [surfaceActive, activeFilePath, activeIsMonaco, getContent, monacoOpen, openFiles, resolveFilesystemPath, workspaceBoundaryRoot]);
+ 
+   useEffect(() => {
+-    if (!observedWorkspaceChange) return;
++    if (!surfaceActive || !observedWorkspaceChange) return;
+     if (processedWorkspaceChangeRef.current === observedWorkspaceChange) return;
+     processedWorkspaceChangeRef.current = observedWorkspaceChange;
+     const changedPaths = new Set(observedWorkspaceChange.changedPaths);
+@@ -356,6 +357,7 @@
+         });
+     }
+   }, [
++    surfaceActive,
+     activeFilePath,
+     isMonacoPath,
+     markChangedOnDisk,
+--- a/src/client/lilka/features/code/hooks/useMonacoEditor.ts
++++ b/src/client/lilka/features/code/hooks/useMonacoEditor.ts
+@@ -159,6 +159,7 @@
+ }
+ 
+ interface UseMonacoEditorOptions {
++  active?: boolean;
+   onCursorChange?: (line: number, col: number) => void;
+   onContentChange?: (path: string, content: string) => void;
+ }
+@@ -190,7 +191,7 @@
+ 
+     const editor = monaco.editor.create(containerRef.current, {
+       theme: LILKA_MONACO_THEME_ID,
+-      automaticLayout: true,
++      automaticLayout: false,
+       fontSize: 13,
+       fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+       minimap: { enabled: false },
+@@ -247,15 +248,32 @@
+       modelsRef.current.clear();
+     };
+   }, []);
++
++  useEffect(() => {
++    const editor = editorRef.current;
++    const container = containerRef.current;
++    if (!editor || !container || options.active === false) return;
++    editor.layout();
++    let observing = true;
++    const observer = new ResizeObserver(() => {
++      if (observing) editor.layout();
++    });
++    observer.observe(container);
++    return () => {
++      observing = false;
++      observer.disconnect();
++    };
++  }, [options.active]);
+ 
+   useEffect(() => {
+     void themeSignature;
++    if (options.active === false) return;
+     const frame = requestAnimationFrame(() => {
+       defineLilkaMonacoTheme(effectiveTheme);
+       monaco.editor.setTheme(LILKA_MONACO_THEME_ID);
+     });
+     return () => cancelAnimationFrame(frame);
+-  }, [effectiveTheme, themeSignature]);
++  }, [effectiveTheme, themeSignature, options.active]);
+ 
+   const getOrCreateModel = useCallback(
+     (path: string, content: string, language: string): monaco.editor.ITextModel => {
+--- a/src/client/lilka/layouts/AppShell/AppShell.tsx
++++ b/src/client/lilka/layouts/AppShell/AppShell.tsx
+@@ -21,7 +21,7 @@
+ import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
+ import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
+ import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
+-import { prefetchRouteChunksIdle, type RouteChunkKey, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
++import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
+ import { trpc } from '@/client/lilka/service';
+ import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
+ 
+@@ -197,21 +197,6 @@
+     void utils.notificationRouter.queryNotifications.prefetch(INBOX_NOTIFICATIONS_QUERY);
+   }, [utils]);
+ 
+-  // Warm up the chunks of the destinations the user is most likely to hit next,
+-  // during idle time, so navigation does not pay the download+parse cost on
+-  // click. The current top-level section informs the priority order.
+-  useEffect(() => {
+-    const segment = pathnameMode(location.pathname);
+-    const priority: RouteChunkKey[] =
+-      segment === 'projects'
+-        ? // On the projects list/workspace, the workspace surfaces dominate.
+-          ['projectWorkspace', 'projectWork', 'harness', 'console']
+-        : // Elsewhere, returning to projects is the most common next move.
+-          ['projects', 'projectWorkspace', 'console'];
+-    const handle = prefetchRouteChunksIdle(priority);
+-    return () => handle.cancel();
+-  }, [location.pathname]);
+-
+   // Lilka runs as a single unified chrome (the titlebar). Mark the body so the
+   // titlebar styles apply in every runtime (Electron and browser/tests alike).
+   useEffect(() => {
+--- a/src/client/lilka/features/projects/ProjectWorkspaceLayout.tsx
++++ b/src/client/lilka/features/projects/ProjectWorkspaceLayout.tsx
+@@ -3,7 +3,7 @@
+ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+ import { t as uiText } from '@/client/lilka/i18n';
+-import { onIdle, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
++import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
+ import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
+ import { trpc } from '@/client/lilka/service';
+ import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
+@@ -132,15 +132,6 @@
+     };
+   }, [activeTab]);
+ 
+-  // The Harness is the most likely next destination inside a workspace. Warm its
+-  // chunk during idle time so the first open (and the return to Work) is instant.
+-  useEffect(() => {
+-    const handle = onIdle(() => {
+-      void routeChunkLoaders.harness().catch(() => {});
+-    });
+-    return () => handle.cancel();
+-  }, []);
+-
+   // Block only on the essential project data (project + sync state). Linked
+   // agents/agencies load without gating the whole surface, so the workspace
+   // paints as soon as the project resolves and entity-derived UI (counts, agent
+--- a/src/client/lilka/lib/routePrefetch.ts
++++ b/src/client/lilka/lib/routePrefetch.ts
+@@ -73,22 +73,15 @@
+ export type RouteChunkKey = keyof typeof routeChunkLoaders;
+ 
+ // Track chunks already requested so repeated hover/idle triggers are cheap no-ops.
+-const requested = new Set<RouteChunkKey>();
++const requested = new Map<RouteChunkKey, Promise<void>>();
+ 
+-/** Prefetch a named chunk immediately (idempotent). Failures are swallowed: a
+- * prefetch miss must never surface as an error — the real `lazy()` load will
+- * retry and report through its own Suspense/error boundary. */
+-export function prefetchRouteChunk(key: RouteChunkKey): void {
+-  if (requested.has(key)) return;
+-  requested.add(key);
+-  try {
+-    void routeChunkLoaders[key]().catch(() => {
+-      // Allow a later attempt to retry if this one failed (e.g. offline blip).
+-      requested.delete(key);
+-    });
+-  } catch {
+-    requested.delete(key);
+-  }
++/** Hover/focus callers share a request; background queues wait for its evaluation. */
++export function prefetchRouteChunk(key: RouteChunkKey): Promise<void> {
++  const existing = requested.get(key);
++  if (existing) return existing;
++  const pending = Promise.resolve().then(() => routeChunkLoaders[key]()).then(() => undefined).catch(() => { requested.delete(key); });
++  requested.set(key, pending);
++  return pending;
+ }
+ 
+ type IdleHandle = { cancel: () => void };
+@@ -108,7 +101,13 @@
+ 
+ /** Prefetch several chunks during idle time (e.g. likely next destinations). */
+ export function prefetchRouteChunksIdle(keys: RouteChunkKey[], timeoutMs = 1500): IdleHandle {
+-  return onIdle(() => {
+-    for (const key of keys) prefetchRouteChunk(key);
+-  }, timeoutMs);
++  let cancelled = false;
++  let pending: IdleHandle | undefined;
++  let index = 0;
++  const next = () => {
++    if (cancelled || index >= keys.length) return;
++    pending = onIdle(() => { if (cancelled) return; void prefetchRouteChunk(keys[index++]).finally(next); }, timeoutMs);
++  };
++  next();
++  return { cancel: () => { cancelled = true; pending?.cancel(); } };
+ }
+--- a/src/client/lilka/hooks/shared-generation-activity.manager.ts
++++ b/src/client/lilka/hooks/shared-generation-activity.manager.ts
+@@ -0,0 +1,184 @@
++/** One visible-window activity source shared by chat and subagent observers. */
++export class SharedGenerationActivityManager {
++	private subscribers = new Set<{
++		ids: Set<string>;
++		snapshot: ReadonlySet<string>;
++		listener: (value: ReadonlySet<string>) => void;
++	}>();
++	private active = new Set<string>();
++	private timer: ReturnType<typeof setTimeout> | null = null;
++	private inFlight = false;
++	private queued = false;
++	private rerun = false;
++	private attached = false;
++	private epoch = 0;
++	private requestController: AbortController | null = null;
++	readonly stats = { requests: 0, notifications: 0 };
++	constructor(
++		private readonly load: (
++			ids: string[],
++			signal?: AbortSignal,
++		) => Promise<string[]>,
++		private readonly options: {
++			visible?: () => boolean;
++			setTimer?: typeof setTimeout;
++			clearTimer?: typeof clearTimeout;
++			idleMs?: number;
++			activeMs?: number;
++		} = {},
++	) {}
++	private visible = () =>
++		this.options.visible?.() ??
++		(typeof document === "undefined" || !document.hidden);
++	private clear = () => {
++		if (this.timer !== null)
++			(this.options.clearTimer ?? clearTimeout)(this.timer);
++		this.timer = null;
++	};
++	private ids() {
++		return [
++			...new Set([...this.subscribers].flatMap((entry) => [...entry.ids])),
++		].sort();
++	}
++	private publish() {
++		for (const entry of this.subscribers) {
++			const next = new Set([...this.active].filter((id) => entry.ids.has(id)));
++			if (
++				next.size === entry.snapshot.size &&
++				[...next].every((id) => entry.snapshot.has(id))
++			)
++				continue;
++			entry.snapshot = next;
++			this.stats.notifications++;
++			entry.listener(next);
++		}
++	}
++	private onVisibility = () => {
++		this.clear();
++		this.epoch++;
++		this.requestController?.abort();
++		if (this.visible()) this.refresh();
++	};
++	private attach() {
++		if (this.attached || typeof document === "undefined") return;
++		this.attached = true;
++		document.addEventListener("visibilitychange", this.onVisibility);
++		globalThis.window?.addEventListener("online", this.onVisibility);
++		globalThis.window?.addEventListener("focus", this.onVisibility);
++	}
++	private detach() {
++		if (!this.attached) return;
++		this.attached = false;
++		document.removeEventListener("visibilitychange", this.onVisibility);
++		globalThis.window?.removeEventListener("online", this.onVisibility);
++		globalThis.window?.removeEventListener("focus", this.onVisibility);
++	}
++	subscribe(
++		ids: string[],
++		listener: (value: ReadonlySet<string>) => void,
++		initial: ReadonlySet<string> = new Set(),
++	) {
++		const entry = {
++			ids: new Set(ids.filter(Boolean)),
++			snapshot: new Set<string>() as ReadonlySet<string>,
++			listener,
++		};
++		if (!entry.ids.size) return () => {};
++		entry.snapshot = new Set([...initial].filter((id) => entry.ids.has(id)));
++		this.subscribers.add(entry);
++		this.attach();
++		this.refresh();
++		return () => {
++			this.subscribers.delete(entry);
++			if (!this.subscribers.size) {
++				this.clear();
++				this.epoch++;
++				this.requestController?.abort();
++				this.active.clear();
++				this.rerun = false;
++				this.detach();
++			}
++		};
++	}
++	inspect() {
++		return {
++			observers: this.subscribers.size,
++			activeIds: this.active.size,
++			timers: this.timer === null ? 0 : 1,
++			inFlight: this.inFlight,
++		};
++	}
++	hint(conversationId: string) {
++		if ([...this.subscribers].some((entry) => entry.ids.has(conversationId)))
++			this.refresh();
++	}
++	refresh() {
++		this.clear();
++		if (!this.visible() || !this.subscribers.size) return;
++		if (this.inFlight) {
++			this.rerun = true;
++			return;
++		}
++		if (this.queued) return;
++		this.queued = true;
++		queueMicrotask(() => {
++			this.queued = false;
++			void this.read();
++		});
++	}
++	private async read() {
++		if (this.inFlight || !this.visible() || !this.subscribers.size) return;
++		const ids = this.ids();
++		if (!ids.length) return;
++		const epoch = this.epoch;
++		this.inFlight = true;
++		this.rerun = false;
++		const controller = new AbortController();
++		this.requestController = controller;
++		try {
++			const active: string[] = [];
++			for (let offset = 0; offset < ids.length; offset += 500) {
++				if (!this.visible() || epoch !== this.epoch || !this.subscribers.size)
++					return;
++				this.stats.requests++;
++				active.push(
++					...(await this.load(
++						ids.slice(offset, offset + 500),
++						controller.signal,
++					)),
++				);
++			}
++			if (epoch === this.epoch && this.visible()) {
++				const queried = new Set(ids);
++				const current = new Set(this.ids());
++				this.active = new Set(
++					[...this.active]
++						.filter((id) => !queried.has(id))
++						.concat(active)
++						.filter((id) => current.has(id)),
++				);
++				this.publish();
++			}
++		} catch {
++			/* A failed read never means a generation finished. Reconcile on the next opportunity. */
++		} finally {
++			this.inFlight = false;
++			if (this.requestController === controller) this.requestController = null;
++			if (!this.visible() || !this.subscribers.size) return;
++			if (this.rerun) {
++				this.rerun = false;
++				this.refresh();
++				return;
++			}
++			this.timer = (this.options.setTimer ?? setTimeout)(
++				() => {
++					this.timer = null;
++					this.refresh();
++				},
++				this.active.size
++					? (this.options.activeMs ?? 1500)
++					: (this.options.idleMs ?? 15000),
++			);
++		}
++	}
++}
+--- a/src/client/lilka/hooks/useSharedGenerationActivity.ts
++++ b/src/client/lilka/hooks/useSharedGenerationActivity.ts
+@@ -0,0 +1,49 @@
++import { useEffect, useMemo, useRef, useState } from "react";
++import { trpcClient } from "@/client/lilka/service";
++import { SharedGenerationActivityManager } from "./shared-generation-activity.manager";
++const EMPTY: ReadonlySet<string> = new Set();
++export const sharedGenerationActivity = new SharedGenerationActivityManager(
++	async (ids, signal) => {
++		const result =
++			await trpcClient.messageRouter.queryActiveConversationGenerations.query(
++				{ conversationIds: ids },
++				{ signal },
++			);
++		return result.conversationIds.map(String);
++	},
++);
++export function useSharedGenerationActivity(
++	ids: string[],
++	enabled: boolean,
++): ReadonlySet<string> {
++	const [snapshot, setSnapshot] = useState<{
++		key: string;
++		ids: ReadonlySet<string>;
++	}>({ key: "", ids: EMPTY });
++	const snapshotRef = useRef(snapshot);
++	snapshotRef.current = snapshot;
++	const key = useMemo(
++		() => [...new Set(ids.filter(Boolean))].sort().join(","),
++		[ids],
++	);
++	useEffect(() => {
++		if (!enabled || !key) return;
++		return sharedGenerationActivity.subscribe(
++			key.split(","),
++			(value) =>
++				setSnapshot((previous) =>
++					previous.key === key &&
++					previous.ids.size === value.size &&
++					[...value].every((id) => previous.ids.has(id))
++						? previous
++						: { key, ids: value },
++				),
++			snapshotRef.current.ids,
++		);
++	}, [key, enabled]);
++	return useMemo(() => {
++		if (snapshot.key === key) return snapshot.ids;
++		const selected = new Set(key ? key.split(",") : []);
++		return new Set([...snapshot.ids].filter((id) => selected.has(id)));
++	}, [snapshot, key]);
++}
+--- a/src/client/lilka/components/molecules/RetainedLazySurface.tsx
++++ b/src/client/lilka/components/molecules/RetainedLazySurface.tsx
+@@ -0,0 +1,15 @@
++import { type ReactNode, useEffect, useState } from "react";
++/** Delay the first mount, then preserve owned dirty state across panel changes. */
++export function RetainedLazySurface({
++	active,
++	children,
++}: {
++	active: boolean;
++	children: ReactNode;
++}) {
++	const [opened, setOpened] = useState(active);
++	useEffect(() => {
++		if (active) setOpened(true);
++	}, [active]);
++	return opened || active ? children : null;
++}
+--- a/src/client/lilka/features/code/components/organisms/CodeEditorArea/editor-surface-contract.ts
++++ b/src/client/lilka/features/code/components/organisms/CodeEditorArea/editor-surface-contract.ts
+@@ -0,0 +1,6 @@
++/** Lightweight editor identity/types; importing panel chrome must not evaluate Monaco. */
++export const EXPLORER_TAB_KEY = "__explorer__";
++export interface CodeWorkspaceChange {
++	version: number;
++	changedPaths: string[];
++}

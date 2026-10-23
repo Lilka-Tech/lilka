@@ -1,0 +1,1097 @@
+[
+  {
+    "id": "PERF-01",
+    "area": "Fundos",
+    "priority": "P1",
+    "status": "Medido no app",
+    "title": "Threads mantém trabalho gráfico contínuo em repouso",
+    "evidence": "O banco real seleciona rb-threads. Na lista de projetos, o processo gráfico usou aproximadamente 80–137% CPU; ocultar a janela levou gráfico/renderer a 0%, e restaurar levou o gráfico a 123,9%. Sample contém chamadas Metal/AGX. O shader percorre 40 linhas com duas funções Perlin por linha/pixel a cada frame, sem cap de FPS visível.",
+    "impact": "CPU, trabalho gráfico, energia e aquecimento contínuos sem atividade útil. Speed/opacity não limitam o número de frames nem o cálculo do shader. O teste de visibilidade sustenta a atribuição, mas não isola exclusivamente o shader de toda composição da janela.",
+    "fix": "Usar fundo estático como padrão: sólido, gradiente estático, dots, grid ou lines. Substituir os presets WebGL caros por equivalentes estáticos. Animação só permanece se demonstrar orçamento baixo; pausar em idle, hidden e janela ocluída, limitar FPS e resolução, sem shader procedural pesado.",
+    "accept": "Comparar a mesma janela/tamanho/monitor com fundo estático versus atual por 60 s, em 3 repetições. Meta proposta: mediana de CPU do processo gráfico ≤2% e nenhum ciclo decorativo contínuo no modo estático. Medir também footprint e frame time; metas ainda não validadas.",
+    "refs": [
+      "src/client/lilka/components/react-bits/Threads/Threads.tsx:36",
+      "src/client/lilka/components/react-bits/Threads/Threads.tsx:108",
+      "src/client/lilka/components/react-bits/Threads/Threads.tsx:223",
+      "src/client/lilka/features/appearance/backgrounds/ReactBitsBackground.tsx:149"
+    ]
+  },
+  {
+    "id": "PERF-02",
+    "area": "Fundos",
+    "priority": "P1",
+    "status": "Decisão de produto",
+    "title": "Remover pré-visualizações de fundos",
+    "evidence": "O catálogo já usa miniaturas estáticas nos presets caros; não há evidência de um WebGL vivo por cartão. O preview de leitura ainda monta gradient-flow animado e amostras de chat/tools.",
+    "impact": "Preview animado acrescenta trabalho ao configurar aparência. A remoção das miniaturas estáticas é a simplificação solicitada, não uma causa de CPU comprovada.",
+    "fix": "Remover BackgroundPreview/iconNode dos cartões de fundos e a superfície de preview de leitura que renderiza fundo. Manter nome, descrição e controles de seleção/aplicação. Não ampliar automaticamente para previews estáticos de temas, ícones ou explorador.",
+    "accept": "Na configuração de fundos, nenhuma instância de BackgroundCanvas, canvas WebGL ou loop de animação de preview. Seleção, aplicar, cancelar e acessibilidade continuam funcionando.",
+    "refs": [
+      "src/client/lilka/features/console/views/AppearanceView/BackgroundManager.tsx:133",
+      "src/client/lilka/features/console/views/AppearanceView/BackgroundManager.tsx:175",
+      "src/client/lilka/features/console/views/AppearanceView/ConversationReadabilityManager.tsx:35"
+    ]
+  },
+  {
+    "id": "PERF-03",
+    "area": "Startup e dados",
+    "priority": "P1",
+    "status": "Reproduzido e código",
+    "title": "N+1 de arquivos de skills sem índice na FK",
+    "evidence": "1.028 skills e 8.056 arquivos/45.119.058 caracteres. hydrateFilesForMany usa Promise.all de uma consulta por skill. PRAGMA mostra só índice PK; EXPLAIN confirmou SCAN skill_file_entity. SQL equivalente read-only: 33,412 s com 1.028 consultas, 0,195 s com consulta única. Sample do startup mostra mutex SQLite e páginas overflow. Caminho também existe no bundle instalado.",
+    "impact": "CPU/I/O e alocações transitórias no startup. No app: 21,58 s até pronto, backend perto de um núcleo e RSS de até 1,46 GiB; footprint físico máximo ~660 MiB. SQL isolado não é benchmark completo do app e não prevê ganho de 171x nele.",
+    "fix": "Adicionar migração idempotente de índice em skillId. Hidratar arquivos em lote, agrupando por skill e dividindo listas conforme limites SQLite, com concorrência limitada. Evitar join de conteúdo que multiplique linhas por outras relações.",
+    "accept": "EXPLAIN usa índice para busca por skillId. Query count limitado por lote, sem uma query por skill; comparar startup e memória com o mesmo banco de 1.028 skills. Validar skills sem arquivos, caminhos inválidos, grupos e ownership.",
+    "refs": [
+      "src/server/lilka/skills/outbound/adapters/skill.repository.adapter.ts:23",
+      "src/server/lilka/skills/outbound/adapters/skill.repository.adapter.ts:28",
+      "src/server/lilka/skills/outbound/adapters/skill.repository.adapter.ts:32"
+    ]
+  },
+  {
+    "id": "PERF-04",
+    "area": "Startup e dados",
+    "priority": "P1",
+    "status": "Código confirmado",
+    "title": "Filtro de projeto acontece depois de carregar skills globais",
+    "evidence": "QuerySkillsUseCase chama findAll antes de filtrar projeto. O carregamento inclui arquivos/conteúdo; portanto chamadas nesse caminho podem pagar novamente o custo global. O catálogo paginado possui caminhos próprios: não atribuir este defeito a toda chamada de catálogo.",
+    "impact": "Projetos pequenos podem carregar conteúdo de todos os projetos, aumentando latência e heap desnecessariamente.",
+    "fix": "Aplicar scope, ownership, filtros e paginação no SQL. Separar DTO de metadados da leitura dos arquivos; carregar conteúdo somente por IDs efetivamente solicitados. Preservar as regras de compartilhamento.",
+    "accept": "Uma consulta de projeto não hidrata conteúdo de outros projetos. Testar recursos locais, compartilhados, órfãos e catálogo incremental; registrar bytes e número de queries.",
+    "refs": [
+      "src/server/lilka/skills/domain/use-cases/query-skills.use-case.ts:32",
+      "src/server/lilka/skills/outbound/adapters/skill.repository.adapter.ts:57"
+    ]
+  },
+  {
+    "id": "PERF-05",
+    "area": "Startup e dados",
+    "priority": "P1",
+    "status": "Código e logs",
+    "title": "Bootstrap sincroniza todas as skills em toda abertura",
+    "evidence": "SkillsRegistry obtém todas as skills e sincroniza os pacotes com até oito workers. reuseIdentical evita regravar parte dos arquivos, mas exige leitura/comparação de cada pacote. Logs posicionam esse trabalho no final do startup.",
+    "impact": "A aplicação repete trabalho proporcional ao acervo mesmo sem alterações. Resolver o N+1 reduz uma parte, mas não elimina o custo do filesystem.",
+    "fix": "Usar manifesto/revisão de pacote para sincronização incremental; migrar com marcador durável e revalidar somente pacotes modificados ou ausentes. Tornar o fluxo cancelável sem deixar pacote parcialmente publicado. Manter SQLite como autoridade e preservar recuperação após mudança de diretório.",
+    "accept": "Segunda abertura sem mudanças não lê/compara o conteúdo de todos os 8.056 arquivos. Testar pacote removido/corrompido, novo arquivo, troca de storage root e interrupção durante materialização.",
+    "refs": [
+      "src/server/lilka/skills/outbound/adapters/skill.registry.ts:17",
+      "src/server/lilka/skills/outbound/adapters/skill-filesystem.adapter.ts:66"
+    ]
+  },
+  {
+    "id": "PERF-06",
+    "area": "Startup e dados",
+    "priority": "P2",
+    "status": "Código confirmado",
+    "title": "Reconciliação de memórias duplicada a cada 5 segundos",
+    "evidence": "O worker chama migration e reconcile; para scope já ativado migration também chama reconcile. Cada passagem lê Markdown/registros e tenta atualizar checkpoint/outbox mesmo idênticos. Bundle instalado contém o mesmo caminho. Dataset atual: 55 memórias, ~113 KB; custo secundário neste cenário.",
+    "impact": "I/O, consultas e escrita evitáveis em idle; escala com quantidade de scopes e arquivos.",
+    "fix": "Executar reconcile uma única vez por scope/ciclo; usar revisão/dirty flag e backoff quando estável. Evitar transações para checkpoint idêntico. Preservar reconciliação periódica de segurança e detecção de mudanças externas.",
+    "accept": "Scope inalterado não gera duas varreduras nem transações de atualização sem mudança. Mudança externa, delete, outbox pendente e recuperação continuam convergindo.",
+    "refs": [
+      "src/server/lilka/memories/domain/services/native-memory-sync-worker.service.ts:68",
+      "src/server/lilka/memories/domain/services/native-memory-migration.service.ts:159",
+      "src/server/lilka/memories/domain/services/native-memory-projection.service.ts:121",
+      "src/server/lilka/memories/domain/services/native-memory-projection.service.ts:192"
+    ]
+  },
+  {
+    "id": "PERF-07",
+    "area": "Frontend idle",
+    "priority": "P2",
+    "status": "Código confirmado",
+    "title": "Polling do chat continua vazio, ocioso e oculto",
+    "evidence": "ChatPage consulta gerações dos IDs a cada 1,5 s e cria um novo Set em cada resposta. Cerca de 40 consultas/min por montagem. Sem guard de document.hidden/lista vazia. No ramo sem projectScope uma nova lista também pode reiniciar o efeito; Work com projeto usa array memoizado.",
+    "impact": "Requisições, alocações e renders evitáveis; multiplicação por superfícies montadas.",
+    "fix": "Compartilhar estado de gerações via eventos; evitar consulta vazia, comparar conteúdo antes de setState e aplicar backoff/pausa quando oculto. Manter retomada e reconciliação ao voltar ao foco.",
+    "accept": "Zero polling para lista vazia; sem render quando o conjunto não mudou; parar/retomar corretamente ao ocultar, trocar projeto e reconectar.",
+    "refs": [
+      "src/client/lilka/features/chat/ChatPage.tsx:563",
+      "src/client/lilka/features/chat/ChatPage.tsx:595"
+    ]
+  },
+  {
+    "id": "PERF-08",
+    "area": "Frontend startup",
+    "priority": "P2",
+    "status": "Código confirmado",
+    "title": "Monaco é montado mesmo com editor oculto",
+    "evidence": "WorkspaceFilesPanel inicia em conversations, mas monta CodeEditorArea escondido por CSS. useMonacoEditor cria editor com automaticLayout e o componente restaura arquivo/modelo sem flag de visibilidade.",
+    "impact": "Paga editor, módulos e restauração antes de usar a área de código. Refere-se à abertura do workspace, não explica isoladamente a tela Projects.",
+    "fix": "Lazy import e montagem no primeiro uso real do editor. Após uso, definir retenção explícita; suspender observers de layout invisíveis e descartar modelos sem consumidores conforme orçamento.",
+    "accept": "Abrir conversas não cria editor/modelo Monaco. Primeiro uso restaura arquivo corretamente; alternâncias preservam edição, undo e subscriptions sem duplicação.",
+    "refs": [
+      "src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx:323",
+      "src/client/lilka/features/code/hooks/useMonacoEditor.ts:191",
+      "src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx:285"
+    ]
+  },
+  {
+    "id": "PERF-09",
+    "area": "Frontend memória",
+    "priority": "P2",
+    "status": "Código confirmado",
+    "title": "Abas do Work Browser permanecem montadas",
+    "evidence": "A primeira exibição do browser monta as abas restauradas. Abas inativas recebem display:none, sem política de suspensão/descarte. O browser não é iniciado automaticamente na tela Projects.",
+    "impact": "Memória e eventual atividade das páginas persistem após mudar de aba ou painel. O custo depende das páginas e não foi medido com navegação real nesta auditoria.",
+    "fix": "Montar a aba ativa primeiro; usar política explícita de limite e descarte de guests inativos. Preservar URL/estado restaurável e excepcionar páginas com sessão ativa, download ou trabalho que o usuário precise manter.",
+    "accept": "Ensaio com várias páginas locais: contar processos, footprint, atividade de aba oculta e restauração. Garantir que descarte não perde formulários/trabalho sem aviso.",
+    "refs": [
+      "src/client/lilka/features/projects/views/browser/WorkBrowserPanel.tsx:457",
+      "src/client/lilka/features/projects/views/browser/WorkBrowserTabWebview.tsx:18"
+    ]
+  },
+  {
+    "id": "PERF-10",
+    "area": "Frontend startup",
+    "priority": "P2",
+    "status": "Código confirmado",
+    "title": "Prefetch antecipa várias áreas e módulos pesados",
+    "evidence": "Projects agenda imports de Workspace, Work, Harness e Console juntos em idle. Work tem imports de editor/Monaco. Prefetch de módulo não equivale a montar editor, mas faz download local/parse/evaluation e retenção de módulos.",
+    "impact": "Troca parte da latência de navegação por trabalho de startup, mesmo para áreas que não serão usadas.",
+    "fix": "Prefetch por intenção ou orçamento, escalonado e cancelável. Manter os módulos pesados em chunks realmente lazy. Medir abertura e primeira navegação para não transferir o problema.",
+    "accept": "Comparar CPU/long tasks/módulos carregados e p95 de primeira navegação, com e sem prefetch. Evitar regressão apenas deslocada para o primeiro clique.",
+    "refs": [
+      "src/client/lilka/layouts/AppShell/AppShell.tsx:219",
+      "src/client/lilka/lib/routePrefetch.ts:110"
+    ]
+  },
+  {
+    "id": "PERF-11",
+    "area": "Filesystem",
+    "priority": "P2",
+    "status": "Risco por código",
+    "title": "Watcher pode percorrer dependências e artefatos",
+    "evidence": "O adapter persistente ignora dotdirs, mas não exclui node_modules/dist/build nem limita depth. Pattern é aplicado após receber evento. Banco atual tem zero watchers persistidos.",
+    "impact": "Possível alto custo de cadastro/eventos quando um watcher é habilitado sobre repositório grande. Não causou o startup medido.",
+    "fix": "Aplicar exclusões e escopo antes do watcher recursivo; agrupar roots, deduplicar eventos e limitar bursts. Tornar opt-in os diretórios que normalmente são ignorados quando o usuário precisar observá-los.",
+    "accept": "Fixture com dependency tree e burst: comparar tempo de readiness, handles, CPU e eventos. Arquivo relevante continua detectado; ignorados não geram trabalho downstream.",
+    "refs": [
+      "src/server/lilka/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.ts:46"
+    ]
+  },
+  {
+    "id": "PERF-12",
+    "area": "Desktop",
+    "priority": "P2",
+    "status": "Risco condicionado",
+    "title": "Captura de histórico enumera thumbnails antes de selecionar a superfície",
+    "evidence": "Quando consentimento/superfície/intervalo permitem captura, getSources pede thumbnails 1600×1000 de todas as superfícies da categoria, seleciona uma e também lê árvore de acessibilidade depth 8. Busy guard impede sobreposição.",
+    "impact": "Pode gerar custo periódico de CPU/gráficos/memória quando habilitado. Não há captura irrestrita nem atribuição medida a este componente.",
+    "fix": "Selecionar superfície com o mínimo de trabalho, reduzir resolução/frequência conforme mudança e reutilizar frame quando possível. Pausar quando não houver superfície relevante. Preservar consentimento e qualidade mínima da evidência.",
+    "accept": "Ensaio com uma e várias janelas consentidas: bytes/tempo por captura, contagem de thumbnails e zero capturas fora dos gates.",
+    "refs": [
+      "src/client/lilka/electron/history-observer.ts:303",
+      "src/client/lilka/electron/history-observer.ts:379"
+    ]
+  },
+  {
+    "id": "PERF-13",
+    "area": "Agentes e times",
+    "priority": "P1",
+    "status": "Reproduzido isolado",
+    "title": "Líder inicia workers sem admissão global ou por time",
+    "evidence": "O método real runLeaderCoordination, com streams mock, iniciou 40 workers simultâneos após 40 spawn tool calls numa resposta. O Set acompanha execução, mas não é um semaphore. Depth 3 e steps 8 não limitam largura de um step.",
+    "impact": "Multiplica processos/modelos, contextos, tools, SQLite e streams. Times simultâneos agravam o consumo. Nenhum provider real foi acionado para quantificar sua CPU/custo.",
+    "fix": "Criar admissão compartilhada por desktop e limites por time/provider, fila cancelável, teto de filhos e orçamento de execução. Separar slots de trabalho executável dos pais suspensos aguardando filhos para evitar deadlock. Expor limite e estado de fila ao usuário.",
+    "accept": "Provas com 1/4/16/40 spawns, dois times e aninhamento: simultaneidade nunca ultrapassa limite; cancelamento remove fila; pais suspensos não bloqueiam filhos; justiça entre projetos e conclusão sem deadlock.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/subagent-executor.adapter.ts:701",
+      "src/server/lilka/messages/outbound/adapters/subagent-executor.adapter.ts:786"
+    ]
+  },
+  {
+    "id": "PERF-14",
+    "area": "Agentes e times",
+    "priority": "P1",
+    "status": "Reproduzido isolado",
+    "title": "Canal de eventos permite produtores ultrapassarem o consumidor",
+    "evidence": "AsyncEventChannel usa push sem teto de bytes/eventos, e drivers continuam consumindo streams. Com consumidor pausado após 1 evento, 40 workers produziram 4.000 eventos; payload enfileirado ≥4.094.976 bytes. Após drenar, zero workers/perguntas pendentes.",
+    "impact": "Consumidor lento ou UI desconectada acumula RAM. Array.shift também adiciona trabalho quando o backlog cresce. O ensaio mostrou backlog, não leak residual.",
+    "fix": "Fila limitada por bytes com produtores aguardando capacidade; coalescer deltas preservando ordenação e eventos semânticos. Para geração independente da UI, persistir e expor cursor/replay paginado. Definir tratamento de consumidor desconectado.",
+    "accept": "Consumidor pausado não deixa heap/fila crescer além do orçamento. Sem perda de tool calls, terminal/cancelamento ou ordem. Retomada com cursor sem duplicação e produtores desbloqueados no cancelamento.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/subagent-executor.adapter.ts:58",
+      "src/server/lilka/messages/outbound/adapters/subagent-executor.adapter.ts:925"
+    ]
+  },
+  {
+    "id": "PERF-15",
+    "area": "ACP e times",
+    "priority": "P1",
+    "status": "Reproduzido isolado",
+    "title": "Cada worker revalida todo o time periodicamente",
+    "evidence": "waitForWorker chama validate(plan) e depois espera 500 ms. validate percorre líder e todos workers, consultando configurações, ownership, grants e hidratações. Round simulado com método real: 1 worker=13 operações; 4=88; 16=928; 40=5.200. São chamadas mock de repositório/settings/hidratação, não contagem SQL real.",
+    "impact": "Custo O(W²) por rodada e competição no banco. 500 ms é espera depois da validação, portanto não equivale a exatamente duas rodadas por segundo.",
+    "fix": "Compartilhar validação estrutural por time/versão e observar receipts por eventos; invalidar imediatamente quando owner/grants/definição mudarem. Validar novamente no ponto de execução. Não usar cache que enfraqueça autorização.",
+    "accept": "Contagem por rodada cresce aproximadamente linearmente com workers. Mudança de grant/owner invalida cache e impede próxima ação; latência de autorização e receipt permanece correta.",
+    "refs": [
+      "src/server/lilka/messages/domain/services/acp-team-coordinator.service.ts:62",
+      "src/server/lilka/messages/domain/services/acp-team-coordinator.service.ts:148"
+    ]
+  },
+  {
+    "id": "PERF-16",
+    "area": "Agentes e memória",
+    "priority": "P1",
+    "status": "Reproduzido isolado",
+    "title": "Replay guarda todos os eventos do run em RAM",
+    "evidence": "publishChunk sempre acrescenta em run.events. TTL 5 min e teto 200 só abrangem runs terminados, com limpeza a cada minuto. Método real reteve todos os 50 mil eventos; heap ~5,17→25,03 MiB. Ensaio de 8 runs×10 mil eventos reteve 80 mil eventos, heap ~50,48 MiB. Strings sintéticas de 128 caracteres; não equivalem a tools reais. 250 runs completos ficaram 200 após prune.",
+    "impact": "Runs longos ou muitos runs ativos não têm teto de bytes. Replay e event iterator também podem manter referências. RSS após limpeza não prova leak; heap caiu e allocator/GC retêm memória.",
+    "fix": "Replay durável com cursor/índice, janela recente em memória limitada por bytes e coalescência de deltas. Limitar orçamento ativo global. Preservar reconexão e separação entre observador e geração.",
+    "accept": "Long stream e múltiplos runs atingem platô de RAM; replay completo vem paginado do journal. Reconectar sem lacuna/duplicação; desligar observador não cancela geração intencionalmente.",
+    "refs": [
+      "src/server/lilka/messages/domain/services/conversation-generation-run.service.ts:187",
+      "src/server/lilka/messages/domain/services/conversation-generation-run.service.ts:229",
+      "src/server/lilka/messages/domain/services/conversation-generation-run.service.ts:559",
+      "src/server/lilka/messages/domain/services/conversation-generation-run.service.ts:838"
+    ],
+    "implementationUpdate": {
+      "at": "2026-10-21",
+      "status": "correction-in-progress-after-independent-review",
+      "finding": "ConversationGenerationRunService.events and node:events.on subscriber queues remained unbounded outside the original aggregate stream budget.",
+      "correction": "Per-run and aggregate byte/event window; notify-only subscriptions; explicit resync and scoped durable SQL pages; frontend durable-authoritative recovery. Final packaged acceptance pending."
+    }
+  },
+  {
+    "id": "PERF-17",
+    "area": "Journal e SQLite",
+    "priority": "P1",
+    "status": "Reproduzido isolado",
+    "title": "Tamanho do lote não limita fila de persistência",
+    "evidence": "JournalPartBuffer limita lote a 16 parts/64 KiB, mas encadeia flushes em Promise sem orçamento agregado. Com appendPartBatch bloqueado, 2.000 tool-result de 4 KiB foram aceitos; só um lote iniciou, zero completaram e heap cresceu ~8,94 MiB. Após liberar, os 2.000 lotes terminaram. Texto comum de 10 mil deltas produziu 625 lotes no ensaio.",
+    "impact": "Quando SQLite fica lento, o produtor continua acumulando payloads/closures. O ganho de fluidez visual transfere pressão para RAM e pode atrasar finalização durável.",
+    "fix": "Medir backlog em bytes/idade e limitar fila total. Usar spool durável/batching apropriado e backpressure acima do teto, mantendo canal visual coalescido. Não voltar a bloquear cada token indiscriminadamente nem descartar evidência.",
+    "accept": "Escritor bloqueado/lento mantém backlog limitado e observável; erro de persistência chega ao resultado final. Drain e cancelamento terminam; texto, tool boundaries e recuperação permanecem íntegros.",
+    "refs": [
+      "src/server/lilka/execution-traces/application/services/journal-part-buffer.ts:6",
+      "src/server/lilka/execution-traces/application/services/journal-part-buffer.ts:101"
+    ],
+    "implementationUpdate": {
+      "at": "2026-10-21",
+      "status": "durable-quota-in-progress",
+      "finding": "RAM input/pending/inflight/backpressure is bounded, but response part rows had no durable total quota. Manual purge exists without automatic policy.",
+      "correction": "Transactional payload/row quota with explicit overflow and preserved confirmed prefix; no automatic deletion of canonical user content. Final tests and packaged acceptance pending."
+    }
+  },
+  {
+    "id": "PERF-18",
+    "area": "Frontend streaming",
+    "priority": "P1",
+    "status": "Código e microbenchmark",
+    "title": "Snapshot e parsing caros acontecem antes do batching visual",
+    "evidence": "Cada publish mapeia todos toolCalls e parts; toAgentToolCall reparsa output JSON para extrair erro mesmo sem mudança, podendo fazê-lo duas vezes por tool. Isolado: 100 tools com JSON de ~100 KB, 200 eventos×2 mapas=40 mil parses levaram 816,7 ms. Scheduler coalesceu 10 mil schedules em 1 commit, mas isso acontece depois da conversão.",
+    "impact": "O batching reduz commits React, porém não evita CPU/GC de preparar snapshots descartados. Custo multiplica por tools, eventos e conversas paralelas.",
+    "fix": "Mover derivação cara para o flush agendado e cachear status/erro por revisão do output. Manter identidade de partes finalizadas e eventos semânticos íntegros. Não confundir número de commits com custo total de stream.",
+    "accept": "Em burst de 10 mil eventos, parsing de tools finalizados cresce com revisões/flushes, não com tokens. Medir CPU/frame time e manter eventos finais, erros e cancelamento consistentes.",
+    "refs": [
+      "src/client/lilka/hooks/useConversationStream.ts:1016",
+      "src/client/lilka/hooks/useConversationStream.ts:1385",
+      "src/client/lilka/utils/infer-tool-output-status.ts:38"
+    ]
+  },
+  {
+    "id": "PERF-19",
+    "area": "Frontend streaming",
+    "priority": "P1",
+    "status": "Reproduzido isolado",
+    "title": "Marcador think faz reprocessar todo o texto acumulado",
+    "evidence": "reduceStreamTextDelta procura <think no rawText a cada delta e, uma vez encontrado, stripInlineReasoningTags reprocessa o texto inteiro, mesmo após fechamento. 20 mil deltas×16 caracteres: 454,5 ms sem tag e 3.057,3 ms com prefixo <think>internal</think>. Com tag, 10 mil→20 mil passou 760,6→3.057,3 ms.",
+    "impact": "Crescimento superlinear no ensaio; bloqueio local tende a aumentar conforme resposta longa. Esses tempos são Bun isolado, não latência/frame time do Electron.",
+    "fix": "Parser incremental com estado inside/outside, lookbehind limitado para tags cortadas entre chunks e armazenamento de blocos. Evitar busca no prefixo já processado. Preservar structured reasoning e texto literal válido.",
+    "accept": "Testar tags divididas em qualquer posição, abertas/fechadas, múltiplos blocos e streams sem tags. Escala 5k/10k/20k/40k próxima de linear sem divergência textual.",
+    "refs": [
+      "src/client/lilka/utils/stream-event-state.ts:226",
+      "src/client/lilka/utils/reasoningText.ts:1"
+    ]
+  },
+  {
+    "id": "PERF-20",
+    "area": "Frontend streaming",
+    "priority": "P2",
+    "status": "Código confirmado",
+    "title": "Markdown e chaves de tools ainda repetem trabalho acumulado",
+    "evidence": "AgentMsg usa memo e separa prefixo até última newline: proteção real. Nova newline invalida parsing do prefixo inteiro; parágrafo longo reprocessa bloco ativo. JSON.stringify de inputs para uma chave roda antes do useMemo.",
+    "impact": "Respostas longas, tabelas/código e tools grandes podem gerar long tasks. Não é correto afirmar que todo histórico é reparseado incondicionalmente por token.",
+    "fix": "Renderizar blocos finalizados com identidade estável, limitar região ativa e frequência de formatação. Cache por revisão do input. Preservar semântica Markdown entre chunks.",
+    "accept": "Profiler com parágrafos longos, listas, fences/tabelas cortadas e tools grandes: medir p95 de flush e long tasks; sem mudança no Markdown final/seleção.",
+    "refs": [
+      "src/client/lilka/components/molecules/AgentMsg/AgentMsg.tsx:208",
+      "src/client/lilka/components/molecules/AgentMsg/AgentMsg.tsx:934"
+    ]
+  },
+  {
+    "id": "PERF-21",
+    "area": "Frontend memória",
+    "priority": "P2",
+    "status": "Código confirmado",
+    "title": "Histórico inteiro é renderizado sem janela de viewport",
+    "evidence": "MessagesList mapeia todas as mensagens. Novo array de mensagens pode recalcular resoluções de todas; checkpoint placement usa buscas repetidas. Existem React.memo e useMemo; não invalidam a ausência de paginação/virtualização neste caminho.",
+    "impact": "DOM, layout e dados residentes crescem com o histórico. Banco real tem só 36 mensagens: não demonstra lentidão por grande histórico do usuário atual.",
+    "fix": "Paginação por cursor e janela de viewport, cache por mensagem/revisão e índice para checkpoints. Carregar detalhes/outputs sob demanda, preservando busca, acessibilidade e posição de scroll.",
+    "accept": "Fixtures de 100/1.000/10.000 mensagens com outputs: DOM limitado à janela; abrir/rolar/restaurar não cresce proporcionalmente ao histórico completo.",
+    "refs": [
+      "src/client/lilka/features/chat/components/MessagesList/MessagesList.tsx:164",
+      "src/client/lilka/features/chat/components/MessagesList/MessagesList.tsx:255",
+      "src/client/lilka/features/chat/components/MessagesList/MessagesList.tsx:291"
+    ]
+  },
+  {
+    "id": "PERF-22",
+    "area": "Frontend memória",
+    "priority": "P2",
+    "status": "Risco por código",
+    "title": "Transcript e detalhes de filhos ficam residentes durante a execução",
+    "evidence": "useConversationStream acumula cada evento em transcriptParts, rawText/text, parts/tools e mapas de filhos. completedResponse mantém transcript até atualização durável. Há cleanup de subscriptions, scheduler e handover; não há prova de leak.",
+    "impact": "Longos runs e tools grandes mantêm representações simultâneas e podem criar pico no handover para histórico persistido.",
+    "fix": "UI deve manter janela/sumário limitado por bytes e referências ao journal durável. Fetch sob demanda dos detalhes de filhos e outputs. Não truncar contexto do modelo nem histórico durável para resolver custo de UI.",
+    "accept": "Executar stream longo/time grande e medir retained heap pós-handover. Limites da UI não perdem timeline durável, erro, tool result ou resubscription.",
+    "refs": [
+      "src/client/lilka/hooks/useConversationStream.ts:1046",
+      "src/client/lilka/hooks/useConversationStream.ts:292",
+      "src/client/lilka/utils/stream-event-state.ts:406"
+    ]
+  },
+  {
+    "id": "PERF-23",
+    "area": "Frontend tasks",
+    "priority": "P2",
+    "status": "Código confirmado",
+    "title": "Observadores de tasks atualizam estado por evento",
+    "evidence": "useLiveTaskProgress faz setState por evento de execução/mensagem. Manager deduplica subscriptions de rede e limpa ao sair, mas cada listener reduz estado. React batching de um turno não assegura um commit por frame entre eventos separados.",
+    "impact": "Muitos eventos/tasks simultâneos podem manter UI ocupada mesmo com transporte compartilhado.",
+    "fix": "Fila de redução semântica por task e flush visual coalescido; terminal força último flush. Limitar detalhes renderizados e preservar sequência/deduplicação.",
+    "accept": "Burst com múltiplos observadores: subscription única por task, commits limitados por cadence, último evento exibido e limpeza completa após unmount.",
+    "refs": [
+      "src/client/lilka/features/task-workflow/hooks/useLiveTaskProgress.ts:240",
+      "src/client/lilka/features/task-workflow/hooks/useLiveTaskProgress.ts:280"
+    ]
+  },
+  {
+    "id": "PERF-24",
+    "area": "ACP processos",
+    "priority": "P1",
+    "status": "Código e logs",
+    "title": "Abrir conversa pode aquecer primary e standby sem prompt",
+    "evidence": "Hook chama ensure ao montar. Servidor prepara primary e até um standby bem-sucedido; candidatos falhos podem ser tentados sequencialmente. Heartbeat 30 s idle/1 s busy mantém sessões; TTL 90 s só expira sem heartbeat. Não há cap global de sessões nesses caminhos. Logs reais anteriores registraram spawns/falha/retry sem mensagem enviada.",
+    "impact": "Processos e estado de providers consomem recursos antes da intenção de executar. Multiplica por conversas/escopos. CPU/RAM reais por provider não foram medidos.",
+    "fix": "Inicializar no primeiro envio, ou warm-up explícito condicionado a orçamento e intenção. Desativar standby especulativo por padrão, limitar pool global/per provider e expirar idle mesmo com UI aberta. Reusar sessão válida preservando identidade/credencial.",
+    "accept": "Abrir chat sem enviar não cria processos no modo econômico. First-token latency e taxa de reutilização medidas; pool nunca supera cap; alternar escopo/fechar chat libera sessão sem interromper execução ativa.",
+    "refs": [
+      "src/client/lilka/hooks/useAcpWarmSession.ts:136",
+      "src/server/lilka/messages/domain/services/acp-warm-session.service.ts:96",
+      "src/server/lilka/messages/domain/services/acp-warm-session.service.ts:289"
+    ]
+  },
+  {
+    "id": "PERF-25",
+    "area": "ACP memória",
+    "priority": "P1",
+    "status": "Código confirmado",
+    "title": "stderr cresce sem teto por conexão",
+    "evidence": "acp-stream concatena stderr vitalício numa string, inclusive warm connections; discovery também concatena. Após prompts, pode relogar toda a string acumulada. Código equivalente existe no bundle instalado. Volume real excessivo do usuário não foi medido.",
+    "impact": "Provider verboso ou falho pode crescer RAM/logs indefinidamente. O risco se multiplica por processos aquecidos.",
+    "fix": "Ring buffer de bytes/linhas, contadores de descartes e logs incrementais/rate limit. Quando necessário, spool rotacionado com política explícita e redação. Preservar trecho recente útil ao diagnóstico.",
+    "accept": "Fixture emite stderr contínuo por tempo limitado: heap e logs atingem platô; Unicode não corrompe; últimas linhas e contagem original disponíveis; nenhum segredo em saída de teste.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts:1123",
+      "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts:1223",
+      "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts:803",
+      "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts:2501"
+    ]
+  },
+  {
+    "id": "PERF-26",
+    "area": "ACP processos",
+    "priority": "P1",
+    "status": "Reproduzido isolado",
+    "title": "kill marca sinal enviado como se processo tivesse terminado",
+    "evidence": "Cleanup comum envia SIGTERM ao filho direto, sem await de exit, grace/SIGKILL ou garantia dos descendentes. Fixture real exclusiva ignorando SIGTERM: child.killed=true, exited=false e alive=true; segunda chamada do manager não resolveu. Cleanup de teste usou SIGKILL no PID exclusivo e confirmou exit. Não foi confirmado provider real vazado.",
+    "impact": "Wrapper, filho resistente ou descendentes podem continuar consumindo recursos após a sessão ser removida do mapa de ownership.",
+    "fix": "Separar signal-sent de exited. Aguardar exit com grace period, escalar somente o processo/grupo pertencente à sessão e confirmar encerramento. Não matar processos por nome. Preservar ownership para retry e aguardar teardown durante shutdown.",
+    "accept": "Fixtures cooperativa, SIGTERM ignorado, wrapper com neto e falha de spawn: nenhum PID exclusivo remanescente; processos de outras sessões intactos; shutdown conclui dentro do timeout.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/acp-process-manager.adapter.ts:59",
+      "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts:1378",
+      "src/server/lilka/messages/domain/services/acp-warm-session.service.ts:339"
+    ]
+  },
+  {
+    "id": "PERF-27",
+    "area": "ACP inicialização",
+    "priority": "P2",
+    "status": "Código e logs",
+    "title": "Retry, fallback e standby podem amplificar lançamentos",
+    "evidence": "Conexão tenta até três vezes em falhas transitórias com atrasos de 500/1.500 ms. Fallback/standby acrescentam tentativas. Logs de 21/10 mostram warm spawn, kill ~20 s depois, warning de retry e posterior outro provider. Não foi demonstrado loop infinito.",
+    "impact": "Picos repetidos e startup de chat mais lento quando configuração/provider falha. Retry útil não deve ser removido indiscriminadamente.",
+    "fix": "Orçamento total por operação, classificar erro recuperável, circuit breaker/backoff por provider e nenhum standby especulativo em falha. Expor causa/tentativas. Cancelar espera e tentativa quando intenção do usuário terminar.",
+    "accept": "Fixture indisponível respeita número/tempo máximo e não deixa processos; provider recuperável retoma; nova credencial/configuração invalida bloqueio corretamente.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts:1064",
+      "src/server/lilka/messages/domain/services/acp-warm-session.service.ts:96"
+    ]
+  },
+  {
+    "id": "PERF-28",
+    "area": "Agentes e dados",
+    "priority": "P2",
+    "status": "Permanece aberto V16: hidratação integral confirmada na geração/contexto; correção pendente após soak",
+    "title": "Geração carrega histórico completo antes de limitar contexto",
+    "evidence": "GenerateConversationStream busca em paralelo histórico durável completo e histórico de contexto ativo, ambos sem take/paginação. countUserMessages também carrega histórico completo para contar usuários. Uma janela posterior limita entrada do modelo, não elimina materialização local. Hoje há 36 mensagens no banco.",
+    "impact": "Custo por turno aumenta com histórico e se multiplica com filhos/conversas. Contexto descartado pode já ter sido carregado, hidratado e mantido em RAM.",
+    "fix": "COUNT no SQL para contagem, leitura por cursor/janela e projeções distintas para contexto versus histórico durável. Manter recuperação/compaction/proveniência com acesso lazy ao necessário, sem perder âncoras de retomada.",
+    "accept": "Fixtures longas e com compaction: bytes/rows lidos por turno limitados ao necessário. Validação de resume anchor, revisões excluídas, checkpoints e contexto final equivalente.",
+    "refs": [
+      "src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts:384",
+      "src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts:1043",
+      "src/server/lilka/messages/outbound/adapters/messages.repository.adapter.ts:51",
+      "src/server/lilka/messages/outbound/adapters/messages.repository.adapter.ts:275",
+      "src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts:172",
+      "src/server/lilka/messages/domain/services/acp-team-coordinator.service.ts:287"
+    ]
+  },
+  {
+    "id": "PERF-29",
+    "area": "Agentes e times",
+    "priority": "P2",
+    "status": "Código confirmado",
+    "title": "Contexto de diálogo e plano inteiro crescem com o time",
+    "evidence": "answeredPairs acumula perguntas/respostas de todos workers e reconstrói histórico para cada resposta. Há até oito round-trips por worker, sem orçamento agregado por time nesse caminho. Coordenador carrega/parseia/serializa plano JSON inteiro em cada update de worker, incluindo resultados acumulados.",
+    "impact": "Memória e serialização locais crescem com tamanho do time/diálogo. Texto cumulativo pode crescer quadraticamente; janela posterior do modelo não elimina construção local.",
+    "fix": "Orçamento agregado de diálogo e contexto incremental/resumido com referências duráveis; separar status/resultados de workers do JSON de plano. Evitar reserializar resultados finalizados em cada atualização. Preservar causalidade/proveniência.",
+    "accept": "Variar workers e perguntas: medir bytes reconstruídos/serializados por atualização e tokens efetivos. Não perder resposta ask_parent, bloqueio, receipt nem resultado final.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/subagent-executor.adapter.ts:710",
+      "src/server/lilka/messages/outbound/adapters/subagent-executor.adapter.ts:973",
+      "src/server/lilka/messages/domain/services/acp-team-coordinator.service.ts:52"
+    ]
+  },
+  {
+    "id": "PERF-30",
+    "area": "Medição e observabilidade",
+    "priority": "P1",
+    "status": "Falha reproduzida",
+    "title": "Macrobenchmark existente não inicializa com dependências atuais",
+    "evidence": "Execução original falhou: Nest não resolve DatabaseReadinessService em DesktopHealthController; LocalBootstrapState também precisa de provider. Fixture temporária adicionando esses providers permitiu medir. Harness cobre providers/models/user-settings, não todos os agentes. Comparação histórica informou runtime diferente e ficou inconclusiva.",
+    "impact": "A aprovação antiga do harness não garante que ele mede a versão atual, e números de health não representam performance de agentes/SQLite completo.",
+    "fix": "Atualizar wiring do harness em tarefa de implementação, incluir cenários agents/teams/ACP stub/journal/consumer lento e budgets de processo/bytes. Separar métricas import/bootstrap/post-listen/ready e TTFT/provider/tools/persistência/paint. Não mascarar DI com mocks de toda a aplicação.",
+    "accept": "Harness original deve rodar sem preload. Casos falhos retornam não zero; baseline comparável por runtime/hardware e versões. Métricas de startup cobrem a abertura completa, não apenas bootstrapMs do Nest.",
+    "refs": [
+      "test/performance/macro/macro-app.ts:61",
+      "test/performance/macro/macro-harness.ts:67",
+      "src/server/lilka/desktop-health.controller.ts:19"
+    ]
+  },
+  {
+    "id": "PERF-31",
+    "area": "Journal e recuperação",
+    "priority": "P1",
+    "status": "Corrigido; validação funcional empacotada V12 aprovada",
+    "title": "Quota do journal materializava cauda provisória na mensagem failed",
+    "evidence": "V11 SC19 reproduziu canonical229499 caracteres versus journal confirmado114755. Digests dos3batches válidos, divergência começa no offset114755. V12 SC19 passou comparação integral canonical==journal e ausência de redispatch.",
+    "impact": "A mensagem persistida aparentava confirmar texto que não tinha sido commitado; o resultado podia divergir após restart.",
+    "fix": "Abortar tentativa upstream, cancelar pending e aguardar SQL realmente em andamento antes de ler o prefixo confirmado. Percorrer páginas SQL com digest/contiguidade e budgets replay/global; excluir compaction, usar normalização narrativa existente e nunca substituir erro por cauda live.",
+    "accept": "SQLite/file+UseCase e pacote devem provar prefixo exato, caso vazio, leases liberados, erro original e zero segundo dispatch.",
+    "refs": [
+      "src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts",
+      "src/server/lilka/execution-traces/application/services/journal-part-buffer.ts",
+      "src/server/lilka/execution-traces/application/services/execution-journal.service.ts",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-storage-quota/packaged-report.json"
+    ]
+  },
+  {
+    "id": "PERF-32",
+    "area": "Persistência e identidade",
+    "priority": "P1",
+    "status": "Corrigido; regressão UseCase/SQLite aprovada",
+    "title": "Falha diagnóstica após salvar assistant podia criar segunda mensagem",
+    "evidence": "Revisão identificou assistantPersisted definido somente após correlacionar/fechar journal e emitir message.persisted. Fixture real força quota após canonicalsave e confirma1assistant/mesmoRunID.",
+    "impact": "Um erro posterior ao save podia causar duplicação e identidade conflitante na conversa.",
+    "fix": "Registrar ownership da mensagem imediatamente após create bem-sucedido; preservar essa identidade e o conteúdo já durável no catch.",
+    "accept": "Falha após canonicalsave deve manter uma mensagem, mesmoID/runId e texto confirmado, sem redispatch. Lifecycle/erro diagnóstico devem ser explícitos.",
+    "refs": [
+      "src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts",
+      "test/unit/server/lilka/modules/messages/domain/use-cases/generate-conversation-committed-prefix.test.ts"
+    ]
+  },
+  {
+    "id": "PERF-33",
+    "area": "Descoberta e diálogo entre agentes",
+    "priority": "P1",
+    "status": "Corrigido; validação funcional empacotada V11/V12 aprovada",
+    "title": "ask_parent e submit_result descobertos caíam no caminho de spawnTeam",
+    "evidence": "V10 diálogo com grants corretos falhou após worker pedir resposta ao pai. Executor distinguia advisor/spawn e enviava os outros nomes para spawnTeam. V12 passou7requisições SDK estritas com cap1, pergunta/resposta e submit ACK correlacionado.",
+    "impact": "Ferramentas anunciadas não executavam seu contrato; hierarquias podiam falhar ou criar time vazio, prejudicando qualidade e consumo.",
+    "fix": "Despacho explícito por nome, validação de ownership/proveniência, espera cancelável sem segurar lease, ACK de submit correlacionado ao tool call e fim sem rodada adicional de modelo. Rejeitar nomes desconhecidos.",
+    "accept": "Provider cap1 sem deadlock; pergunta/outcome duráveis, resultado/receipts exatos, cancelamento interrompe espera sem novo provider e nomes desconhecidos não criam times.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/subagent-executor.adapter.ts",
+      "src/server/lilka/messages/outbound/mappers/ai-stream.mapper.ts",
+      "test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-dialogue/packaged-report.json"
+    ]
+  },
+  {
+    "id": "PERF-34",
+    "area": "Recuperação após restart",
+    "priority": "P1",
+    "status": "Corrigido V13; integração SQLite real aprovada",
+    "title": "Limite de128model calls impedia recuperar prefixo válido",
+    "evidence": "Fixture com129chamadas pequenas falhou ORPHAN_PREFIX_CALL_BUDGET antes da correção. Novo teste recupera todo o conteúdo mantendo IDs/digests e idempotência.",
+    "impact": "Um trace válido podia permanecer sem mensagem recuperada após restart por cardinalidade arbitrária, mesmo com payload pequeno.",
+    "fix": "Substituir mapa por consulta SQL do predecessor porbatch/call em memória constante, validando contiguidade e cobrando página no replay/global.",
+    "accept": "129chamadas válidas devem recuperar texto exato; corrupção/gaps/foreigncalls continuam rejeitados, sem nova inferência.",
+    "refs": [
+      "src/server/lilka/messages/domain/services/conversation-orphan-prefix-recovery.service.ts",
+      "test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts"
+    ]
+  },
+  {
+    "id": "PERF-35",
+    "area": "Compatibilidade do journal",
+    "priority": "P1",
+    "status": "Corrigido V13; integração SQLite real aprovada",
+    "title": "Restart descartava texto legado em payload.textDelta",
+    "evidence": "Fixture SQLite com parte válida textDelta retornava canonical vazio, embora o digest e conteúdo confirmado estivessem presentes. Teste passou após usar narrativePartText existente.",
+    "impact": "Perda de texto confirmado ao recuperar journals antigos após restart.",
+    "fix": "Usar o normalizador narrativo já adotado no domínio para text/textDelta/delta; preservar body e digest originais.",
+    "accept": "Texto legado deve ser materializado integralmente, sem reescrever o journal, sem duplicar mensagem e sem dispatch de modelo.",
+    "refs": [
+      "src/server/lilka/messages/domain/services/conversation-orphan-prefix-recovery.service.ts",
+      "test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts"
+    ]
+  },
+  {
+    "id": "PERF-36",
+    "area": "Diálogo e restart",
+    "priority": "P1",
+    "status": "Corrigido; cancelamento/restart empacotados V16 aprovados, sem redispatch",
+    "title": "Perguntas pending permaneciam duráveis após restart",
+    "evidence": "readDurableDialogue sintetizava cancelamento sem UPDATE e o boot não reconciliava perguntas de runs interrompidos.",
+    "impact": "Estado pending órfão e retenção de quota sem dono após restart.",
+    "fix": "Gate transacional único por conexão encerra pending com interrupted_restart antes de novas gravações; preservar terminais e não reexecutar provider.",
+    "accept": "SQLite fechado/reaberto, conexão reinicializada, coordenações concorrentes e falha fail-closed; cancelamento/restart empacotados com IDs e receipts.",
+    "refs": [
+      "subagent-dialogue-coordinator.service.ts"
+    ]
+  },
+  {
+    "id": "PERF-37",
+    "area": "Budgets globais",
+    "priority": "P1",
+    "status": "Corrigido; cancelamento/restart empacotados V16 aprovados, sem redispatch",
+    "title": "Diálogos contornavam o teto global de RAM e armazenamento",
+    "evidence": "Limites antigos eram apenas por run; hidratação podia carregar payloads antes de conferir o orçamento.",
+    "impact": "Muitos pais em espera acumulavam payloads/contextos sem limite agregado.",
+    "fix": "RAM8MiB dentro32MiB global,1024 scopes/perguntas; pré-reservar contexto/resposta/read antes de cópias, segurar até owners/SQL/streams encerrarem; SQLite64MiB/100k linhas com triggers e reserva terminal.",
+    "accept": "Overflow/concurrency/SQL raw/REPLACE/rollback/cancel/destroy sem liberação precoce ou scope vazio retido.",
+    "refs": [
+      "stream-resource-budget.ts"
+    ]
+  },
+  {
+    "id": "PERF-38",
+    "area": "Harness e cleanup",
+    "priority": "P1",
+    "status": "Implementado; contratos locais aprovados, validação final em andamento",
+    "title": "SIGINT do CLI ignorava finally e deixava processos próprios vivos",
+    "evidence": "Interrupção intencional do soak terminou CLI com -2; seis processos próprios foram recuperados por PID e startIdentity, com zero restantes.",
+    "impact": "Cancelamento do teste podia deixar consumo residual e invalidar medições seguintes.",
+    "fix": "Handlers SIGINT/SIGTERM cooperativos até cleanup efetivo; sinal propaga ao runner e fixtures, status cancelled, saída130/143.",
+    "accept": "Teste real empacotado SIGINT: saída130,14 processos próprios encerrados,0 restantes, sentinel externo vivo.",
+    "refs": [
+      "test/harness/desktop/runner/cancellation.mjs"
+    ]
+  },
+  {
+    "id": "PERF-39",
+    "area": "Admissão e fallback",
+    "priority": "P1",
+    "status": "Implementado; contratos locais aprovados, validação final em andamento",
+    "title": "Erros locais de quota podiam causar nova inferência pelo SDK/Router",
+    "evidence": "SDK converte exceção de tool em tool-error; fallback de modelo e Router podiam prosseguir apesar de quota/persistência local.",
+    "impact": "Novas chamadas sem capacidade local de consumir ou persistir resultados.",
+    "fix": "Classificador limitado de causa, preservar erro original; stopWhen fatal e guards de fallback/Router antes de decisão.",
+    "accept": "SDK real com HTTP fixture e SQLite saturado: uma requisição aceita, sem fallback/rodada adicional, rollback e RAM liberada.",
+    "refs": [
+      "local-resource-error.ts"
+    ]
+  },
+  {
+    "id": "PERF-40",
+    "area": "Hierarquia e restart",
+    "priority": "P1",
+    "status": "Corrigido; cancelamento/restart empacotados V16 aprovados, sem redispatch",
+    "title": "Receipts de líder e worker permanecem processing após SIGKILL",
+    "evidence": "A06 cancel passou; restart preservou root error/runtime_restart e pergunta cancelled/interrupted_restart, mas os dois comprovantes inline permaneceram processing. Cleanup19/0.",
+    "impact": "UI e inspeção mantêm execução órfã aparente, sem um estado terminal durável e correlacionado nos dois lados.",
+    "fix": "Reconciliar receipts órfãos no boot com correlação de origem/destino/run e identidade estável; manter terminais, sem nova inferência nem resultado de sucesso inventado.",
+    "accept": "Restart real da hierarquia deve encerrar ambos os comprovantes, preservar IDs/topologia/grants/usuários e chamar provider somente quatro vezes antes da interrupção.",
+    "refs": [
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v14-dialogue-interruptions-receipt-failed/dialogue-interruptions.json",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v16-dialogue-interruptions/dialogue-interruptions.json"
+    ]
+  },
+  {
+    "id": "PERF-41",
+    "area": "Admissão e restart",
+    "priority": "P1",
+    "status": "Corrigido; cancelamento/restart empacotados V16 aprovados, sem redispatch",
+    "title": "Journal de admissão só reconcilia epoch antigo após nova inferência",
+    "evidence": "A06V15 restart passou receipts, mas falhou A06_ADMISSION_LEASE_RETAINED: linha do epoch anterior ainda running no SQLite. Prepare só era chamado ao registrar nova admissão. Cleanup18/0.",
+    "impact": "Diagnóstico durável exibe execução ativa órfã durante idle após restart; não demonstra leaseRAM retida no processo novo.",
+    "fix": "Inicializar/reconciliar o journal no bootstrap aguardado, preservando entradas do epoch atual e sem despachar provider.",
+    "accept": "Após restart real e antes de nova inferência, epoch antigo terminal/interrupted; currentepoch preservado; operação atômica, idempotência e falha fail-closed em SQLite real.",
+    "refs": [
+      "src/server/lilka/messages/domain/services/admission-journal.ts",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v15-dialogue-interruptions-admission-failed/dialogue-interruptions.json",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v16-dialogue-interruptions/dialogue-interruptions.json"
+    ]
+  },
+  {
+    "id": "PERF-42",
+    "area": "Replay e transporte",
+    "priority": "P1",
+    "status": "Confirmado no código V16; reprodução de pressão e correção pendentes após soak",
+    "title": "Crédito da página de replay termina antes da serialização/envio",
+    "evidence": "readReplayPage libera526336bytes nofinally antes de retornarDTO; tRPCbatch mantémresult.data atéJSON.stringify eFastify aguarda drain/close semessecrédito. WebSocket sendtambém nãoaguarda callback noadapter atual. Quantidade de memória excedente ainda não medida.",
+    "impact": "Consumidores lentos ou batch com outroRPC bloqueado podem reter DTO/cópia serializada fora do ledger agregado; contrapressão do socket não corrige o lifetime da reserva.",
+    "fix": "Transferir ownership semgap ao request/transporte real, incluindo trabalho em voo, serialização e finish/close; limitar cópias/frames concorrentes e liberar somente após settlement/abort efetivo. Preservar páginas legítimas e retomada durável.",
+    "accept": "ReprorealFastify/tRPC com batchheldRPC/JSONL/slowreader/WS,crédito retido atéresponse ecleanup apósabort/lateSQL;pressãoentreestágios32MiB,semtruncar prefixo/duplicar/redispatch.",
+    "refs": [
+      "src/server/lilka/messages/domain/services/conversation-generation-run.service.ts:624",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/replay-transport-lifetime-review.md"
+    ]
+  },
+  {
+    "id": "PERF-43",
+    "area": "ACP e interface",
+    "priority": "P1",
+    "status": "Confirmado em revisão independente V16; correção e teste UI pendentes após soak",
+    "title": "Remoção do autowarm deixou idle sem descoberta manual de opções",
+    "evidence": "useAcpWarmSession retornaidle comwarmOnMountfalse/refreshToken0; AcpOptionsBar mostraoptions apenasready/busy ebotãoRefresh apenaserror. ChatPage nãopassaautowarm.",
+    "impact": "Antes do primeiro prompt, o usuário não consegue descobrir modelos/modos ACP por ação explícita na interface.",
+    "fix": "Adicionar ação manual no estado idle reutilizando onRefresh, semautowarm aoabrir/navegar; preservar auth/error/ready/busy epreferências.",
+    "accept": "UI abre/alternaprojeto semspawn;click explícitoinicia1discovery eexibeopções/modo;reuso/fingerprint/TTL ecleanup reais semprovidersreais.",
+    "refs": [
+      "src/client/lilka/hooks/useAcpWarmSession.ts:103",
+      "src/client/lilka/features/chat/components/AcpOptionsBar/AcpOptionsBar.tsx:244",
+      "src/client/lilka/features/chat/components/AcpOptionsBar/AcpOptionsBar.tsx:321"
+    ]
+  },
+  {
+    "id": "PERF-44",
+    "area": "Histórico e checkpoints",
+    "priority": "P1",
+    "status": "Confirmado no código V16; correção e histórico10k pendentes após soak",
+    "title": "Conclusão hidrata histórico completo antes de verificar compartilhamento desabilitado",
+    "evidence": "GenerateConversationStream1049 chama findHistoryByConversationId semlimite após sucesso; HarnessCheckpointService.conversationCompleted sódepois verifica sharingEnabled. Mesmo sharingoff paga leitura/decodificação total a cada turno.",
+    "impact": "CPU/RAM/I/O crescem com todo o histórico mesmo quando a função consumidora está desabilitada; custo repetido por turno.",
+    "fix": "Verificar a elegibilidade antes de hidratar;usarloaderlazy epreflight/budget para sharingon, preservando canonical,compaction echeckpoints. Não descartar histórico silenciosamente.",
+    "accept": "10kmensagens/largeUnicode comsharingoff:zero leitura de bodies para essecaminho;sharingon seguecontrato ecapacidade explícita; falha do checkpointnão duplica nemdegrada mensagem jácanônica.",
+    "refs": [
+      "src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts:1049",
+      "src/server/lilka/harness/application/services/harness-checkpoint.service.ts:307",
+      "src/server/lilka/messages/outbound/adapters/messages.repository.adapter.ts:262"
+    ]
+  },
+  {
+    "id": "PERF-45",
+    "area": "Lifecycle ACP e shutdown Nest",
+    "priority": "P1",
+    "status": "Reproduzido em fixture H01; correção em implementação",
+    "title": "Nest.close conclui antes de finalizar a limpeza de bridges ACP warm",
+    "evidence": "Teste negativo com subprocesso ACP real já encerrado: Nest.close resolveu enquanto closeConnection aguardava barreira de bridge; direct8 passou, bridge-await falhou. Log acp-owned-lifecycle-negative.log preservado.",
+    "impact": "Encerramento reportado antes de cumprir cleanup assíncrono de bridge; erros de cleanup podem ser apenas registrados. Não implica processo órfão: manager aguarda suas terminações.",
+    "fix": "Aguardar closes warm e preservar limpeza de todos processos mesmo com erro de bridge; reportar erro após cleanup final, sem throw em hook que pule etapas seguintes.",
+    "accept": "Nest.close permanece pendente até bridge terminar; todos filhos próprios encerrados; erro bridge aparece após cleanup e não deixa siblings vivos.",
+    "refs": [
+      "src/server/lilka/messages/domain/services/acp-warm-session.service.ts",
+      "src/server/lilka/messages/outbound/adapters/acp-process-manager.adapter.ts"
+    ]
+  },
+  {
+    "id": "PERF-46",
+    "area": "ACP frontend discovery e escopo",
+    "priority": "P1",
+    "status": "Reproduzido e corrigido;28testes focados aprovados; validação empacotada pendente V18",
+    "title": "Descoberta manual em uma conversa autoriza aquecimento automático em outro escopo",
+    "evidence": "ActualhookDOM: refreshToken global depoisLoadA levouensureBsemclick(2vs1esperado). Negativo acp-manual-scope-negative.log preservado; reteste28casossemfalhas epeerfrontend.",
+    "impact": "Alternar conversa/projeto/agente pode iniciar processo ACP sem novo pedido, aumentando consumo e contrariando política cold-open.",
+    "fix": "Autorização manual vinculada à identidade project/conversation/agent e consumida ao sair do escopo; IDs ausentes/disabled não autorizam; warmOnMounttrue permanece optin explícito.",
+    "accept": "LoadA permiteumensureA;Bsemclick0;clickBusaB;retornoAfrio;project/agent/IDs/disable compat;campanhaUIconta0dispatchno coldscope.",
+    "refs": [
+      "src/client/lilka/hooks/useAcpWarmSession.ts",
+      "test/unit/client/lilka/hooks/acp-idle-discovery.dom.test.tsx"
+    ]
+  },
+  {
+    "id": "PERF-47",
+    "area": "Desktop database bootstrap",
+    "priority": "P1",
+    "status": "Corrigido V19; 11 testes focados aprovados; configuração física alcançada no reteste",
+    "title": "Electron descarta LILKA_DATABASE_PATH do ambiente isolado",
+    "evidence": "V18 /private/tmp/lilka-quality-DLfU5H/artifacts falhou antes do cenário com ENOENT. desktop-runtime.ts sobrescrevia o caminho. V19 chegou a SQLITE_FULL físico real.",
+    "impact": "O app não usava o banco privado configurado no volume limitado, impedindo iniciar a campanha física.",
+    "fix": "Preservar o caminho explícito validado no bootstrap desktop.",
+    "accept": "Preservação do caminho e testes focados; FULL terminal possui aceite independente PERF-48.",
+    "refs": [
+      "src/electron/desktop-runtime.ts",
+      "/private/tmp/lilka-quality-5puvoP/artifacts"
+    ]
+  },
+  {
+    "id": "PERF-48",
+    "area": "SQLite FULL / geração terminal",
+    "priority": "P1",
+    "status": "Corrigido; aceite L2 V22 verificado; CI158 em execução",
+    "title": "Após SQLITE_FULL real e liberação de espaço, execução permanece running sem assistant canônico",
+    "evidence": "Primeira V19 /private/tmp/lilka-quality-5puvoP/artifacts: PHYSICAL_FULL_CANONICAL_OR_PREFIX_NOT_RECOVERED, cleanup14/0. Segunda /private/tmp/lilka-quality-gC82Z9/artifacts confirma journal válido com5 batches / 229732 bytes, prefixo preservado, final proibido ausente, assistantCount0 e runrunning; FULL real e liberação capturados. V20 ainda reproduziu por estado transacional TypeORM após FULL no COMMIT. V22 /private/tmp/lilka-quality-UAyjvx/artifacts passou todos os predicados:5 batches / 229732 bytes, SHA256 04a1759ec710a90aecf5a89ae8c0920a58bbeaee7b98ac3cae4b2d17b69db97f,1 assistant failed exatamente igual ao journal, run error, 1 request e cleanup 16/0.",
+    "impact": "Prefixo durável não se materializa em mensagem failed e o estado terminal não se recupera mesmo após espaço disponível. Não é apenas ambiguidade do primeiro diagnóstico.",
+    "fix": "Observabilidade FULL antecipada e correlacionada; retry somente de persistência com orçamento único de16 tentativas / 5s; assistant de identidade estável e lifecycle terminal atômico; reparo do coordenador após SQL/rollback realmente assentados, prova BEGIN/ROLLBACK de autocommit antes ressincronizar flags TypeORM, poison failclosed por conexão e nenhum retry de inferência.",
+    "accept": "L2 V22 passou oráculo original sem afrouxamento: FULL real correlacionado, filler liberado, upstream fechado, prefixo imutável, assistant failed == journal, run error, único dispatch e cleanup0. Focados H01 54/247 + host HFS 1/16 + bootstrap 21/91; CI158 ainda sem resultado global nesta atualização.",
+    "refs": [
+      "test/harness/desktop/scenarios/storage-physical-full.mjs",
+      "/private/tmp/lilka-quality-gC82Z9/artifacts",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/perf48/README.md",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v22-physical-full-positive",
+      "src/server/shared/helpers/sqlite-write-coordinator.helper.ts",
+      "src/server/lilka/messages/domain/services/full-persistence-recovery.ts"
+    ]
+  },
+  {
+    "id": "PERF-49",
+    "area": "WebSocket/Fastify/Nest shutdown",
+    "priority": "P1",
+    "status": "Corrigido; testes Fastify/Nest aprovados e aceite L2 V24 delimitado; CI159 em execução",
+    "title": "Fechamento WebSocket provoca server not running e interrompe hooks de shutdown Nest",
+    "evidence": "V24 candidate-v24-physical-full-positive: FULL real aprovado,229732bytes/5batches,1assistantfailed/runerror/1request/cleanup17/0. Backend log bruto não contém wsnotrunning/Shutdownerror e registra Cronjobs stopped/Idle timers stopped, evidenciando hooks antes omitidos; testes framework Fastify/Nest cobrem singleflight. Fonte306fe98e632e906a421426da747be8e58aee4ec006ccf234a836d68e95fe39d8, build/typecheck aprovados.",
+    "impact": "O encerramento pode omitir lifecycle hooks e cleanup cooperativo de recursos ACP/MCP; cleanup forçado de processos não substitui essa garantia.",
+    "fix": "Backend autorizado a implementar fechamento singleflight e regressão com Fastify/Nest reais e sentinel de hooks, para candidato V23.",
+    "accept": "Aceite funcional delimitado aos testes framework e hooks observados nesta lane L2. Não equivale a todos os cleanups nativos/plataformas; CI159 e demais campanhas ainda pendentes.",
+    "refs": [
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v22-r1.json",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v24-physical-full-positive/packaged-report.json"
+    ]
+  },
+  {
+    "id": "PERF-50",
+    "area": "A03 inline child journal",
+    "priority": "P1",
+    "status": "Corrigido e aprovado no L2 delimitado V25; CI final pendente",
+    "title": "Filhos inline não gravam narrativa no journal antes do terminal",
+    "evidence": "V25 candidate-v25-inline-child-restart-positive (/private/tmp/lilka-quality-26OctT/artifacts):2SIGKILL reais,3chamadas semextra,traces/calls próprios dos filhos,prefixo confirmado38bytes canônico estável,receipts/UI/segundo boot,cleanup24/0. Pairedcancel V25 okR14e também passou cleanup16/0. Build/typecheck aprovados.",
+    "impact": "Streaming visual de filhos não possui recuperação durável progressiva equivalente ao pai antes de terminal/cancel/restart.",
+    "fix": "Backend implementa trace/call próprio do filho antes de provider, JournalPartBuffer, canônico confirmado, cancel e receipt boot restart.",
+    "accept": "Aceite scoped L2 da recuperação/cancelamento progressivos confirmados; CI final e demais variantes permanecem pendentes. Não equivale ao aceite integral do plano.",
+    "refs": [
+      "src/server/lilka/messages/domain/services/acp-team-coordinator.service.ts",
+      "/private/tmp/lilka-quality-vfYFTv/artifacts",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v25-inline-child-restart-positive",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v25-paired-cancel-positive"
+    ]
+  },
+  {
+    "id": "PERF-51",
+    "area": "ACP cancelamento cooperativo",
+    "priority": "P1",
+    "status": "Resolvido no escopo source/local e aplicativo empacotado V27 strict; plano integral ainda pendente",
+    "title": "Cancelamento normal encerra o processo sem emitir session/cancel",
+    "evidence": "Actual strictnegative LrGx0H cleanup24/0: retry/auth/humananswer passaram; cancelhuman produziu human-request→human-cancel-wire-matched→SIGTERM→exit0, mas zero session/cancel request e zero turn-complete cancelled. Oráculo de corrida anterior foi corrigido e revelou lacuna real do produto. acp-stream.adapter.ts só enviava session/cancel na compaction (~714); finally normal (~818) matava processo. Correção local: cancellation12 PASS, adapter67 PASS, bounded reader8 PASS; total87/0 sob H01 privado, log perf51/focused-final.log. Testes reais locais incluem quatro leases ocupadas com quinta sem dispatch até exit, callback humano bloqueado até terminação real, earlyreturn sem abort, preflight0prompt e retry de cleanup sem segunda notificação. Revisões desktop/frontend aprovadas. Retake V27 strict TYJjwz exit0: session/prompt→human-request→session/cancel→human-cancel-wire-matched→human-session-cancel-observed→turn-complete(cancelled:true)→SIGTERM→exit0; cleanup31owned/0remaining. CI V27r2 173files/951PASS com inputs preservados; campanha funcional não é medição de performance.",
+    "impact": "A saída do processo não demonstra cancelamento cooperativo do turno ACP; o provider não recebe o cancelamento de sessão esperado.",
+    "fix": "Owner reservado antes de prompt, ativado apenas depois do write; cursor com único next pendente; session/cancel único e ACK do mesmo prompt com grace500ms/32frames/64KiBframe/256KiBtotal. Human consumer.return sem abort enfileira cancel e arma escalada antes de aguardar callback. Admission só libera após leitura/escrita/saída owned reais. Cleanup falho mantém crédito e admite nova prova sem nova inferência/notificação; conclusão normal preserva warm session.",
+    "accept": "Aceite específico do cancelamento cooperativo V27 confirmado por protocolo estrito real, focados e CI da fonte atual. Não equivale ao aceite integral do plano, a provas de todos os hooks nativos ou à precedência de cancel sobre retry já concedido.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts",
+      "/private/tmp/lilka-quality-LrGx0H/artifacts",
+      "src/server/lilka/messages/outbound/adapters/acp-cooperative-cancel.ts",
+      "src/server/lilka/messages/outbound/adapters/acp-prompt-cursor.ts",
+      "test/unit/server/lilka/modules/messages/outbound/adapters/acp-cooperative-cancel.test.ts",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/perf51/README.md",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/perf51/focused-final.json",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v27-local-acp-policy/acp-policy-progress.json",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v27-local-acp-policy/fixture-records.json",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v27-r2.json"
+    ]
+  },
+  {
+    "id": "PERF-52",
+    "area": "ACP stdout framing before JSON parse",
+    "priority": "P1",
+    "status": "Implemented and component/CI validated in V27; packaged aggregate native-pressure exposed separate PERF-54 transcript retention gap",
+    "title": "Unterminated ACP stdout line grows without a frame limit",
+    "evidence": "Both ACP setup/prompt and discovery use createInterface({input: stdout}) with asyncIterator and no raw-frame byte limit. Local bounded real Bun stdout reproduction delivered one intact 16777216-byte line after its terminator. heapUsed rose from688425 to18245769 bytes (+17557344 bytes =16.743MiB); RSS20561920→58556416 bytes. Diagnostic invoked Bun.gc(true) to test retained references, not a production/soak measurement. This reproduces the exact reader mechanism, not a full packaged adapter scenario. Short-line backpressure worked:84224B ingress/readableLength65536/pausedtrue, so no unlimited short-line queue was established.",
+    "impact": "An ACP process emitting an oversized or unterminated frame can grow Lilka backend memory before journal/run budgets or JSON parsing can reject it. No claim that this occurred with the user installed providers.",
+    "fix": "Bound raw frames before decode/parse, share explicit byte ownership with aggregate32MiB, preserve pull/backpressure, retain delivered frame credit until consumer advance or actual reader/source disposal; integrate both connection and discovery lanes.",
+    "accept": "Real stdout fixtures cover oversized/unterminated frames, fragmented UTF8, normal/manyshortlines, cross-stage budget pressure, held-current-frame and actualclose settlement, plus packaged regression. No silent truncation or JSON parse before the cap.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/acp-raw-reader-probe/results.json"
+    ]
+  },
+  {
+    "id": "PERF-53",
+    "area": "Native sandbox test oracle / CI coverage",
+    "priority": "P1",
+    "status": "Corrected and validated: native helper3PASS host-private plus adapter67PASS H01, registered in full CI173/951/0; full application native PTY remains unverified",
+    "title": "Native sandbox denial tests can pass when the command did not initialize",
+    "evidence": "The broad ACP adapter suite produced69PASS/1FAIL under H01 (w9zmya). The failing test directly calls createSandboxedTerminalCommand+sandbox-exec, then reads inside.txt that was never produced. It asserts only exitstatus!=0 before that positive write check. Adjacent denial tests also accept generic nonzero exit, so launch failure can falsely satisfy a denial. Existing output omitted spawn stderr/error/signal, therefore nested Seatbelt is not established as the exact cause. This broad suite was not part of CI165; no native acceptance is retroactively claimed.",
+    "impact": "A green denial assertion may prove only failure to start the command, weakening the native isolation evidence.",
+    "fix": "Extract native helper cases into an explicit host-macos private lane with environment allowlist/resource guardian; capture bounded process diagnostics, require an inside-workspace positive write before denial checks, and preserve outside sentinels. Register the remaining nonnative adapter tests in H01 CI.",
+    "accept": "Native positive canary succeeds; forbidden write/network/parent scopes fail for the intended policy; startup failure is a test failure with diagnostic evidence. No extrapolation to packaged PTY/normal Chromium or other platforms.",
+    "refs": [
+      "test/unit/server/lilka/modules/messages/outbound/adapters/acp-stream.adapter.test.ts",
+      "/private/tmp/lilka-quality-w9zmya/artifacts/output.log"
+    ]
+  },
+  {
+    "id": "PERF-54",
+    "area": "Agent transcript retention / durable canonical projection",
+    "priority": "P1",
+    "status": "Implemented; actual packaged V31 scoped acceptance passed; final current-source CI/campaigns/soaks/R02 in progress",
+    "title": "Native tool-heavy runs exceed transcript cap before preserving the required 2000 results",
+    "evidence": "V27 acp-native-pressure failed in /private/tmp/lilka-quality-1RgmSi/artifacts with Run transcript retention exceeds8388608bytes; prefix persisted and17owned processes exited/0remaining. Static exact fixture calculation:2000logicalcalls generate6000parts(initialintent/refinement/result),12125360 accounted bytes for one transcript and24250720 for observed+partial arrays, although nonnarrative payload objects are shared references. Failure artifacts lack the precise failed index; bounded precleanup diagnostics are being introduced. No leak is inferred.",
+    "impact": "The application fails a required long native-agent workload despite its journal and presentation being designed for bounded detail access. Merely deduplicating accounting still cannot fit the current complete transcript under8MiB.",
+    "fix": "Use a versioned owner-scoped journal-backed canonical reference, bounded narrative and paged details. Store original canonical batches privately (canonicalBody/digest/byteLength, select:false) atomically alongside the existing redacted diagnostic body; never substitute a sanitized journal for original context/export. Keep8MiB/global32 limits and2000result oracle, validate immutable message/call/input-step anchors, pin both bodies while referenced and preserve cancel/restart/task/subagent/legacy compatibility.",
+    "accept": "Actual packaged fixture preserves all2000ordered native results and Unicode reasoning with a blocked SQLite writer, one external dispatch, exact durable prefix/canonical/reference and bounded resident ownership. Cancel/restart/foreign-owner/invalid-watermark/read/export/context paths have explicit regressions; no silent transcript omission.",
+    "refs": [
+      "src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts",
+      "src/server/lilka/messages/domain/services/stream-resource-budget.ts",
+      "test/harness/desktop/scenarios/acp-native-pressure.mjs"
+    ],
+    "scopedImplementationEvidence": "V28 scoped final: paged raw export/context/atomic persistence/migration13PASS0; writer/core46PASS0; final ledger11PASS0 including exact old-signature upgrade/currentlimits/rollback/reopen/unsafeinteger; reader+boot+legacy33PASS0; UI7tests40assert0; nativepagedmetadata harness6PASS0. Global source typecheck/buildV28 passed, but actual pressure4131parts failed due separately confirmed PERF55 mapper accounting before final6001part canonical commit. No final source CI/soaks/repeatedR02 approval.",
+    "v31PackagedEvidence": {
+      "sourceFingerprint": "df914a3e801c05a4610adf0e510b75661984515e4437c8734de0025a95536dce",
+      "nativePressureArtifact": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v31-local-acp-native-pressure/campaign-record.json",
+      "results": 2000,
+      "bytesPerResult": 4096,
+      "parts": 6004,
+      "batches": 4002,
+      "canonicalBodyBytes": 10969372,
+      "cleanupOwned": 46,
+      "cleanupRemaining": 0,
+      "completedReopenSIGKILLCount": 2,
+      "separateStoppedDatabaseRawOrphanBoots": 2,
+      "automaticRedispatch": false,
+      "publicExports": "JSON and Markdown before/after restarts; exact ordered content and public redaction",
+      "scopeLimit": "Active crash/cancellation at every 2000-result boundary not proven by this campaign. Cooperative active cancellation covered separately, not attributed to native pressure."
+    }
+  },
+  {
+    "id": "PERF-55",
+    "area": "ACP mapper resource ownership",
+    "priority": "P1",
+    "status": "Implemented; actual packaged V31 scoped acceptance passed; final current-source CI/campaigns/soaks/R02 in progress",
+    "title": "Completed ACP calls release inputs but retain cumulative mapper memory credits",
+    "evidence": "Actual V28 2000x4096B native fixture kxgIGP failed with fallback_exhausted after4131parts/2754batches; raw canonical7544073B; cleanup16owned/0remaining. Exact fixture estimator crosses mapper4MiB credit at zero-based call1377 initial, matching3parts per1377completedcalls. V28 source4e6cc0bf68293a8a268bce273504ab3f07c43aac72bb069f987f6983fd56b635.",
+    "impact": "Long native-agent generations fail even after payload externalization because accounting represents historical updates instead of live map ownership. No physical leak is established by this finding.",
+    "fix": "Reserve per live map entry before mutation; replace/release credits with actual input lifetime, preserve bounded tombstones/names and late-update semantics. Keep4MiB mapper/global32MiB budgets. Add exact2000x4KiB mapper+tracker regression and actual packaged retake.",
+    "accept": "2000 ordered native results complete with exact journal/reference, bounded live map credits, zero owner credits after dispose; no fallback/redispatch. Full export and2realSIGKILL/reopens preserve same source.",
+    "refs": [
+      "src/server/lilka/messages/outbound/adapters/acp-session-update.mapper.ts",
+      "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts",
+      "test/harness/desktop/scenarios/acp-native-pressure.mjs"
+    ],
+    "v31PackagedEvidence": {
+      "sourceFingerprint": "df914a3e801c05a4610adf0e510b75661984515e4437c8734de0025a95536dce",
+      "nativePressureArtifact": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v31-local-acp-native-pressure/campaign-record.json",
+      "results": 2000,
+      "bytesPerResult": 4096,
+      "parts": 6004,
+      "batches": 4002,
+      "canonicalBodyBytes": 10969372,
+      "cleanupOwned": 46,
+      "cleanupRemaining": 0,
+      "completedReopenSIGKILLCount": 2,
+      "separateStoppedDatabaseRawOrphanBoots": 2,
+      "automaticRedispatch": false,
+      "publicExports": "JSON and Markdown before/after restarts; exact ordered content and public redaction",
+      "scopeLimit": "Active crash/cancellation at every 2000-result boundary not proven by this campaign. Cooperative active cancellation covered separately, not attributed to native pressure."
+    }
+  },
+  {
+    "id": "PERF-56",
+    "area": "Journal SQL traversal / canonical finalization",
+    "priority": "P1",
+    "status": "Implemented; actual packaged V31 scoped acceptance passed; final current-source CI/campaigns/soaks/R02 in progress",
+    "title": "Paged journal traversal repeatedly sorts prior batches instead of advancing an indexed keyset",
+    "evidence": "V29 native1C86RZ persisted6004parts/4002batches/10,969,372RAWbytes but30s terminalwaitexpired with run/callstillrunning and0terminalerrors; cleanup18/0. EXPLAIN shows old pinned visitor trace-start scan and TEMP B-TREE ORDERrowid eachpage. One private4002-batch metadata benchmark:1894.5ms old versus81.4ms indexed keyset; descriptive only, payload/fullapp retake pending.",
+    "impact": "Large transcripts perform repeated SQL work during durable canonical capture and paged export. The specific share of observed RSS/CPU/terminal delay is not established by the metadata benchmark.",
+    "fix": "Use indexed event-sequence keyset traversal, rowid seek for legacy, indexed predecessor ranges retaining sequence/watermark/physical-order validation. Internal opaque reader session validates full ledger once and rechecks owner/reference/anchor and every payload page; isolated public API retains full validation. Hold session/page credit until actual consumers settle.",
+    "accept": "Actual4002batch payload benchmark and EXPLAIN document bounded sequential traversal; malformed future/reversed/overlap/foreign-source fixtures still reject; escaped callback retains ownership. Packaged2000x4KiB produces canonical terminal, pagedexport and2restart proofs, fullsourceCI and finalmeasurements complete without realmodels.",
+    "refs": [
+      "src/server/lilka/execution-traces/application/services/execution-journal.service.ts",
+      "src/server/lilka/messages/domain/services/message-journal-reference.service.ts",
+      "src/server/lilka/messages/domain/services/journal-history-materializer.ts"
+    ],
+    "scopedImplementationEvidence": "V31 full actual TypeORM same4002batch fixture: visitor699ms/9006queries→237ms/1002queries; complete reader22.143s/22.892CPU seconds→3.139s/3.930CPU seconds, SAME32023queries/16,754,154bytes/SHA4002parts. Forced existing eventId index fixes bad join access. Reader24PASS incl future predecessor, overlap, callback lease lifetime, ambiguous cursor LIMIT2 and missing-index failclosed; boot4/legacy16PASS, current consumer/globalTSC/build/packaged retakes pending. Localfactorycapture215ms does NOT explain V30 packaged22s terminal residual; native stack sample planned. Benchmark one descriptive run, no production causal claim.",
+    "v31PackagedEvidence": {
+      "sourceFingerprint": "df914a3e801c05a4610adf0e510b75661984515e4437c8734de0025a95536dce",
+      "nativePressureArtifact": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v31-local-acp-native-pressure/campaign-record.json",
+      "results": 2000,
+      "bytesPerResult": 4096,
+      "parts": 6004,
+      "batches": 4002,
+      "canonicalBodyBytes": 10969372,
+      "cleanupOwned": 46,
+      "cleanupRemaining": 0,
+      "completedReopenSIGKILLCount": 2,
+      "separateStoppedDatabaseRawOrphanBoots": 2,
+      "automaticRedispatch": false,
+      "publicExports": "JSON and Markdown before/after restarts; exact ordered content and public redaction",
+      "scopeLimit": "Active crash/cancellation at every 2000-result boundary not proven by this campaign. Cooperative active cancellation covered separately, not attributed to native pressure."
+    },
+    "v31PackagedTiming": {
+      "committedObservedMs": 32511,
+      "canonicalObservedMs": 33983,
+      "differenceMs": 1472,
+      "interpretation": "Scoped completion diagnostic; intrusive two-second OS sample, not causal production performance or acceptance of full plan",
+      "nativeProfile": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/perf56/native-profile-v31/README.md"
+    }
+  },
+  {
+    "id": "PERF-57",
+    "area": "Agent event/channel/live/transcript/journal sizing and coalescence",
+    "priority": "P1",
+    "status": "Confirmed source path; exact bounded sizing and precharge fix in focused validation V32",
+    "title": "Counting retained bytes constructs JSON before capacity admission; journal reasoning concatenates before replacement credit",
+    "evidence": "Independent source trace: BoundedEventChannel.push, ConversationLiveWindow.push, StreamRunRetention.retain and JournalPartBuffer.append called JSON.stringify solely to measure bytes before stage/global reservation. Journal coalescer built combined reasoning before checking the64KiB batch. Conversation factory already bounds normal SDK chunks to approximately2MiB logical payload; this is a transient-copy admission gap, not evidence of unbounded input, retained-counter overflow or a physical heap leak. Focused tests intercept JSON.stringify and prove zero calls while four oversize paths reject; coalescence replacement lifetime tests in progress.",
+    "impact": "A rejected or capacity-constrained event can incur allocation/encoding work before its budget denies admission, including a reasoning concatenation while the previous journal part remains retained.",
+    "fix": "Use exact bounded UTF8 JSON size counting over data descriptors without encoding the document. Preserve current2x/4x+256 formulas and byte caps, stop traversal at the domain limit, reject unsupported accessors/codecs/proxies/cycles/depth explicitly. Measure coalesced reasoning from bounded metadata and the two strings, handle surrogate pairs across their boundary, reserve overlapping replacement before concat and adopt the same lease.",
+    "accept": "Exact size parity with real JSON for supported DTOs, Unicode/lone surrogates/escaping/Date/Buffer/aliases/class/omission/arrays; exact-limit acceptance and one-byte overflow rejection; unsupported expansion never executes; global pressure and cancel/restart release ownership without early release. Focused, global typecheck/build, full CI and packaged final pipeline on matching source.",
+    "refs": [
+      "src/server/shared/helpers/bounded-json-byte-length.ts",
+      "src/server/lilka/messages/domain/services/bounded-event-channel.ts",
+      "src/server/lilka/messages/domain/services/conversation-live-window.ts",
+      "src/server/lilka/messages/domain/services/stream-resource-budget.ts",
+      "src/server/lilka/execution-traces/application/services/journal-part-buffer.ts",
+      "test/harness/desktop/scenarios/backend/bounded-json-byte-length.test.ts"
+    ]
+  },
+  {
+    "id": "PERF-58",
+    "area": "Skill publication / startup materialization cache",
+    "priority": "P1",
+    "status": "Implemented and source-reviewed; V36 focused+packaged variants+globalTypecheck+CI199/1135 passed; diagnostics/performance/platform gates separately qualified",
+    "title": "Normal API writes publish cache without database source revision, causing avoidable first-reopen content hydration",
+    "evidence": "Actual V33 qGQLDa: all10 inspected API-created fixtures have 32-character database revision tokens but cache sourceRevision absent. First unchanged reboot:20 full-sync/refresh paths,10skipped,60contentSELECTs/186616 known bytes,240filesystem content reads/252360bytes,0content writes; strict warm-zero oracle rejected;21owned/0remaining. packagesRebuilt counts refresh paths, not physical writes.",
+    "impact": "Unchanged packages incur avoidable database and filesystem content work during startup; this run does not attribute fan speed or physical heap growth to the defect.",
+    "fix": "Propagate the same committed revision as the published package through transactional mutation, migration rename, script sync and project snapshot paths. Never attach latest revision to an arbitrary stale snapshot. Preserve rollback, source revocation, postcommit cache failure semantics and consistent lock ordering.",
+    "accept": "Real SQLite/filesystem first-warm tests for creation/update/rename/sync/snapshot pass zero-content criteria; dirty DB revision or disk corruption still rebuild; rollback/concurrent imports remain safe. Packaged small/representative/large startups pass strict telemetry, global typecheck/build and final matching-source campaigns/CI/measurements.",
+    "refs": [
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/perf58/negative-v33-first-warm-qGQLDa/startup-seed-diagnostics.json",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/perf58/negative-v33-first-warm-qGQLDa/startup-observation-warm.json"
+    ],
+    "v34StartupEvidence": {
+      "path": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/perf58/packaged-startup-v34-summary.json",
+      "packagesPerFirstWarm": [
+        30,
+        1048,
+        2076
+      ],
+      "contentSelects": [
+        0,
+        0,
+        0
+      ],
+      "fsContentReads": [
+        0,
+        0,
+        0
+      ],
+      "fsContentWrites": [
+        0,
+        0,
+        0
+      ],
+      "cleanupRemaining": [
+        0,
+        0,
+        0
+      ],
+      "globalAcceptanceInferred": false
+    },
+    "currentSourceValidation": {
+      "version": "V36",
+      "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+      "typecheck": "passed",
+      "ci": {
+        "files": 199,
+        "testsPassed": 1135,
+        "failed": 0,
+        "inputsUnchanged": true
+      },
+      "packaged": "all3startupmodes/small-representative-large/recoveryandsecondboot passed; correctscopeexactcopies in finalinventory",
+      "longValidation": "independent10/30/60minsoaks and10R02pairs completed; functionalproof distinct from residual performance gates",
+      "overallPerformanceAccepted": false,
+      "evidence": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/inventory.json"
+    }
+  },
+  {
+    "id": "PERF-59",
+    "area": "Project bootstrap / redundant SQLite writes",
+    "priority": "P2",
+    "status": "Implemented and source-reviewed; V36 focused+packaged variants+globalTypecheck+CI199/1135 passed; diagnostics/performance/platform gates separately qualified",
+    "title": "Bootstrap clears already-null project emojis and touches every project updatedAt on every boot",
+    "evidence": "Actual relocation1792642597297 B boot reached ready. Exact all-field canonical comparison: onlyupdatedAt changed on both2project rows04:16:41→04:16:48; emojis remainedNULL and all other project/skill/file fields preserved. Adapter clearAllEmojis issues unconditionalUPDATE; real @UpdateDateColumn addsCURRENT_TIMESTAMP.",
+    "impact": "Boot performs redundant project-row writes and metadata churn, potentially affecting project recency and SQLite work. Physical disk amplification and fan/CPU share not measured by this finding.",
+    "fix": "Restrict legacy cleanup to emoji IS NOT NULL. Preserve intentional nonnull/empty cleanup once; subsequent boot has0affectedrows and exact metadata equality.",
+    "accept": "Real ProjectEntity/fileSQLite regression proves NULLrows unchanged, eligible-only cleanup, secondnoopchanges0 and reopen idempotence. Global typecheck/build/fullCI and packaged relocation/current-source campaigns remain required. No field excluded from canonical equality.",
+    "refs": [
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/perf59/negative-v34-project-bootstrap-metadata/exact-field-diff.json",
+      "src/server/lilka/projects/outbound/adapters/project.repository.adapter.ts"
+    ],
+    "currentSourceValidation": {
+      "version": "V36",
+      "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+      "typecheck": "passed",
+      "ci": {
+        "files": 199,
+        "testsPassed": 1135,
+        "failed": 0,
+        "inputsUnchanged": true
+      },
+      "packaged": "all3startupmodes/small-representative-large/recoveryandsecondboot passed; correctscopeexactcopies in finalinventory",
+      "longValidation": "independent10/30/60minsoaks and10R02pairs completed; functionalproof distinct from residual performance gates",
+      "overallPerformanceAccepted": false,
+      "evidence": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/inventory.json"
+    }
+  },
+  {
+    "id": "PERF-60",
+    "area": "Interrupted filesystem staging / logical storage retention",
+    "priority": "P2",
+    "status": "Implemented and source-reviewed; V36 focused+packaged variants+globalTypecheck+CI199/1135 passed; diagnostics/performance/platform gates separately qualified",
+    "title": "Killed skill materialization leaves unpublished next-only staging content across subsequent boots",
+    "evidence": "ActualV35 live-materialization1792642839962 matched exact seeded SKILL.md/manifest, SIGSTOP253of513nextfiles, actualSIGKILL+allownedexit. Canonical DB, full old publication and two recovery boots passed; .lilka-skill-gvPYIK retained253files132836logicalbytes afterbothboots, no previous backup.",
+    "impact": "Repeated interrupted publications can accumulate unpublished staging files. This establishes persistent logical filesystem residue, not heap growth, physical allocation or fan causality.",
+    "fix": "Versioned bounded ownership descriptor before content. Under same filesystem queue, reconcile once per resolved root: delete only recognized same-host/root stages whose owner is definitively dead and whose bounded regular entries contain no backup or unknown files. Preserve legacy/unknown/live/EPERM/symlink/foreign/ambiguous state; report skip reasons.",
+    "accept": "Real filesystem/dead-child regressions prove safe next-only deletion and preservation of backups/unknown/live/foreign/symlink/malformed/partial descriptors. New actual packaged public-mutation/bootstrap SIGKILL recovers canonical package and cleans known next-only staging; second boot idempotent. Clean warm startup stays zero content IO, fullCI/typecheck/build/current-source campaigns required.",
+    "refs": [
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/perf60/negative-v35-next-only-orphan/result.json",
+      "src/server/lilka/skills/outbound/adapters/skill-filesystem.adapter.ts",
+      "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/startup-closure/v36/README.md"
+    ],
+    "focusedAcceptance": {
+      "cases": "live/dead actual child, SIGKILL, first warm/once/reopen, backups/unknown/foreign/symlink/malformed/strictprotocol/metadata bounds",
+      "tests": 37,
+      "scope": "37focusedcomponent/sourcePASS; actualV36 publicmutation254/513 andbootstrap373/512 SIGSTOP/SIGKILL recovery+secondboot stagedirectories/files/logicalbytes0, fullpublishedhashesexact; allownedexitconfirmed",
+      "legacyUnknownPolicy": "preserve; no automatic deletion of historical descriptorless gvPYIK"
+    },
+    "currentSourceValidation": {
+      "version": "V36",
+      "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+      "typecheck": "passed",
+      "ci": {
+        "files": 199,
+        "testsPassed": 1135,
+        "failed": 0,
+        "inputsUnchanged": true
+      },
+      "packaged": "all3startupmodes/small-representative-large/recoveryandsecondboot passed; correctscopeexactcopies in finalinventory",
+      "longValidation": "independent10/30/60minsoaks and10R02pairs completed; functionalproof distinct from residual performance gates",
+      "overallPerformanceAccepted": false,
+      "evidence": "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/final-runs-v36/inventory.json"
+    }
+  }
+]

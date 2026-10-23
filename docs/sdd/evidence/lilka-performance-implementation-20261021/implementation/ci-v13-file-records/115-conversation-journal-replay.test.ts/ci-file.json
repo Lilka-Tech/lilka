@@ -1,0 +1,33 @@
+{
+  "group": "frontend-performance",
+  "file": "test/unit/client/lilka/hooks/conversation-journal-replay.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 3,
+  "failed": 0,
+  "durationMs": 346,
+  "sourceSha256": "b711a4db1987d959424b9b726f1692558f6e1c2407bd29588100047b090088e7",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "72f35321-254c-4125-8112-85b54c283ac7",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-NYQoXL/artifacts"
+}

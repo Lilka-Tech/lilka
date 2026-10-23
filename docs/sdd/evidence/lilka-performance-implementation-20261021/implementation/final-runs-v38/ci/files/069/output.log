@@ -1,0 +1,9 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/raw-orphan-pressure.test.ts:
+(pass) stopped DB RAW2000x4096 has no assistant; actual recovery preserves all parts and stable identities on two boots [398.00ms]
+
+ 1 pass
+ 0 fail
+ 25 expect() calls
+Ran 1 test across 1 file. [700.00ms]

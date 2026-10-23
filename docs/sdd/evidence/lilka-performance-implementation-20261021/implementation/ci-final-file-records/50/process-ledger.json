@@ -1,0 +1,114 @@
+{
+  "runId": "93fc6f9a-14cd-4979-abc9-612769340f90",
+  "ledger": [
+    {
+      "pid": 27481,
+      "ppid": 23773,
+      "pgid": 27481,
+      "startTime": "Wed Oct 21 11:59:10 2026",
+      "rssKiB": 32,
+      "role": "ci-host-contract-file"
+    },
+    {
+      "pid": 27485,
+      "ppid": 27481,
+      "pgid": 27481,
+      "startTime": "Wed Oct 21 11:59:10 2026",
+      "rssKiB": 10352,
+      "role": "descendant"
+    },
+    {
+      "pid": 27486,
+      "ppid": 27481,
+      "pgid": 27486,
+      "startTime": "Wed Oct 21 11:59:10 2026",
+      "rssKiB": 16992,
+      "role": "descendant"
+    },
+    {
+      "pid": 27487,
+      "ppid": 27481,
+      "pgid": 27481,
+      "startTime": "Wed Oct 21 11:59:10 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 27488,
+      "ppid": 27486,
+      "pgid": 27486,
+      "startTime": "Wed Oct 21 11:59:11 2026",
+      "rssKiB": 15744,
+      "role": "descendant"
+    },
+    {
+      "pid": 27494,
+      "ppid": 27481,
+      "pgid": 27481,
+      "startTime": "Wed Oct 21 11:59:11 2026",
+      "rssKiB": 0,
+      "role": "descendant"
+    },
+    {
+      "pid": 27505,
+      "ppid": 27481,
+      "pgid": 27481,
+      "startTime": "Wed Oct 21 11:59:11 2026",
+      "rssKiB": 128,
+      "role": "descendant"
+    },
+    {
+      "pid": 27509,
+      "ppid": 27481,
+      "pgid": 27481,
+      "startTime": "Wed Oct 21 11:59:12 2026",
+      "rssKiB": 592,
+      "role": "descendant"
+    },
+    {
+      "pid": 27516,
+      "ppid": 27481,
+      "pgid": 27481,
+      "startTime": "Wed Oct 21 11:59:12 2026",
+      "rssKiB": 1216,
+      "role": "descendant"
+    },
+    {
+      "pid": 27520,
+      "ppid": 27481,
+      "pgid": 27481,
+      "startTime": "Wed Oct 21 11:59:12 2026",
+      "rssKiB": 10304,
+      "role": "descendant"
+    },
+    {
+      "pid": 27521,
+      "ppid": 27481,
+      "pgid": 27521,
+      "startTime": "Wed Oct 21 11:59:12 2026",
+      "rssKiB": 16992,
+      "role": "descendant"
+    },
+    {
+      "pid": 27523,
+      "ppid": 27521,
+      "pgid": 27523,
+      "startTime": "Wed Oct 21 11:59:12 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "startedAtUtc": "2026-10-21T14:59:16.686Z",
+      "startedAtMonotonicMs": 104316.653459,
+      "pendingLaunches": 0,
+      "elapsedMs": 769.3364160000056,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

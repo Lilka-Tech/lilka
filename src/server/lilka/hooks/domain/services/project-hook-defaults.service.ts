@@ -240,7 +240,7 @@ export class ProjectHookDefaultsService {
       event,
       actionKind: 'agent',
       referenceId: CONTEXT_COMPRESSOR_AGENT_ID,
-      config: {},
+      config: { engineSource: 'conversation' },
       condition: { op: 'eq', path: 'operation.kind', value: 'compression' },
     });
   }
@@ -336,6 +336,17 @@ export class ProjectHookDefaultsService {
             await manager.getRepository(HookActionEntity).update(action.id, { failurePolicy: { kind: 'continue' }, revision: 2 });
             await manager.getRepository(HookDefinitionEntity).update(existing.id, { revision: existing.revision + 1 });
           }
+      }
+      if (input.sourceKind.startsWith('lilkagent-compression') && input.config.engineSource === 'conversation') {
+        const actions = await manager.getRepository(HookActionEntity).find({ where: { hookDefinitionId: existing.id } });
+        const action = actions.length === 1 ? actions[0] : undefined;
+        if (action?.kind === 'agent' && action.config.kind === 'agent' && !('engineSource' in action.config)) {
+          await manager.getRepository(HookActionEntity).save({
+            ...action,
+            config: this.buildActionConfig(action.id, input) as HookActionEntity['config'],
+            revision: Math.max(action.revision, 1) + 1,
+          });
+        }
       }
       return;
     }

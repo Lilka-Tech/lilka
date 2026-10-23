@@ -1,0 +1,10 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/catalog-scope.test.ts:
+(pass) catalog scope oracle rejects foreign, hydrated, duplicate, missing and unordered metadata [0.22ms]
+(pass) catalog pages follow actual keyset cursor and reject cycles, oversized and multiple rows [0.31ms]
+
+ 2 pass
+ 0 fail
+ 15 expect() calls
+Ran 2 tests across 1 file. [20.00ms]

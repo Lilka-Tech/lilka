@@ -1,3 +1,4 @@
+import {listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
@@ -32,10 +33,7 @@ export class AcpMcpObservabilityBridge {
     if (this.server) throw new Error(`ACP MCP observability bridge for "${this.mcp.name}" is already open`);
 
     this.server = createServer((request, response) => void this.handleRequest(request, response));
-    await new Promise<void>((resolve, reject) => {
-      this.server?.once('error', reject);
-      this.server?.listen(0, '127.0.0.1', () => resolve());
-    });
+    await listenOwnedLoopback(this.server, 'observability');
     const address = this.server.address();
     if (!address || typeof address === 'string') throw new Error('ACP MCP observability bridge did not expose a TCP address');
 

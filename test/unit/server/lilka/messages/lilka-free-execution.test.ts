@@ -86,7 +86,6 @@ describe('Lilka Free execution', () => {
     const adapter = new AgentAdapter(
       { info() {}, debug() {}, error() {} } as any,
       { execute: async () => source } as any,
-      { resolveAgent: async (value: any) => value } as any,
       service,
     );
     const result = await adapter.queryAgentById('agent');

@@ -1,0 +1,10 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/project-emoji-cleanup.test.ts:
+(pass) NULL project emojis produce zero updates and preserve full canonical rows across ensure-default and real SQLite reopen [25.69ms]
+(pass) legacy non-null and empty emojis clear exactly once; already-NULL rows and all other canonical fields stay unchanged [8.12ms]
+
+ 2 pass
+ 0 fail
+ 20 expect() calls
+Ran 2 tests across 1 file. [283.00ms]

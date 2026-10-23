@@ -1,0 +1,137 @@
+{
+  "status": "one-diagnostic-pair-production-performance-inconclusive",
+  "runs": [
+    {
+      "label": "original",
+      "sourceFingerprint": "909ab09d2a79c1a912785ffdc7203432a28dc4eca9811ccb6fa6e6774685f13f",
+      "runId": "c6be5f23-cda6-4bf5-89b2-115facad0862",
+      "startedAtUtc": "2026-10-21T17:34:58.558Z",
+      "idleResources": {
+        "status": "passed",
+        "profile": "passive-local-functional-diagnostic",
+        "legacyBackground": true,
+        "requireStatic": false,
+        "visible": {
+          "status": "observed",
+          "elapsedMs": 30045.957417,
+          "cpuSecondsLowerBound": 17.996719583,
+          "meanCpuOneCorePercent": 59.89730775833909,
+          "matchedProcesses": 5,
+          "processesBefore": 5,
+          "processesAfter": 5,
+          "allIdentitiesStable": true,
+          "endSummedRssBytes": 1524908032,
+          "endSummedPhysicalFootprintBytes": 1022122896,
+          "caveat": "Diagnostic configuration only. CPU100percent=one logical core. Polling misses exited processes and intermediate peaks; sums are not exclusive physical RAM.",
+          "requests": {
+            "notificationRouter.countUnread": 1
+          },
+          "rendererBefore": {
+            "LayoutCount": 3,
+            "RecalcStyleCount": 16,
+            "ScriptDuration": 0.071818,
+            "TaskDuration": 0.125279,
+            "JSHeapUsedSize": 30923108,
+            "JSHeapTotalSize": 121569280
+          },
+          "rendererAfter": {
+            "LayoutCount": 3,
+            "RecalcStyleCount": 16,
+            "ScriptDuration": 0.279551,
+            "TaskDuration": 0.894051,
+            "JSHeapUsedSize": 29808736,
+            "JSHeapTotalSize": 32440320
+          }
+        },
+        "hidden": {
+          "status": "unavailable",
+          "reason": "NATIVE_MINIMIZE_CAPABILITY:send: Protocol error (Browser.getWindowForTarget): 'Browser.getWindowForTarget' wasn't found"
+        },
+        "decorative": {
+          "canvases": 1,
+          "animations": 0
+        },
+        "productionPerformanceAcceptance": false
+      },
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 14,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "artifact": "/private/tmp/lilka-quality-amJVSh/artifacts"
+    },
+    {
+      "label": "candidate-v13",
+      "sourceFingerprint": "551c923f35bbcd17092552a57ed70d21a6b3dd76e43b93e8881e3ea865c41c54",
+      "runId": "8530f9ec-0044-47fc-a043-23aa934d2d25",
+      "startedAtUtc": "2026-10-21T17:35:39.945Z",
+      "idleResources": {
+        "status": "passed",
+        "profile": "passive-local-functional-diagnostic",
+        "legacyBackground": true,
+        "requireStatic": true,
+        "visible": {
+          "status": "observed",
+          "elapsedMs": 30047.825582999998,
+          "cpuSecondsLowerBound": 0.4628902070000007,
+          "meanCpuOneCorePercent": 1.5405114946549998,
+          "matchedProcesses": 5,
+          "processesBefore": 5,
+          "processesAfter": 5,
+          "allIdentitiesStable": true,
+          "endSummedRssBytes": 1400045568,
+          "endSummedPhysicalFootprintBytes": 664165048,
+          "caveat": "Diagnostic configuration only. CPU100percent=one logical core. Polling misses exited processes and intermediate peaks; sums are not exclusive physical RAM.",
+          "requests": {
+            "notificationRouter.countUnread": 1
+          },
+          "rendererBefore": {
+            "LayoutCount": 1,
+            "RecalcStyleCount": 17,
+            "ScriptDuration": 0.012532,
+            "TaskDuration": 0.028534,
+            "JSHeapUsedSize": 83622172,
+            "JSHeapTotalSize": 127631360
+          },
+          "rendererAfter": {
+            "LayoutCount": 1,
+            "RecalcStyleCount": 17,
+            "ScriptDuration": 0.013404,
+            "TaskDuration": 0.047697,
+            "JSHeapUsedSize": 34887580,
+            "JSHeapTotalSize": 64192512
+          }
+        },
+        "hidden": {
+          "status": "unavailable",
+          "reason": "NATIVE_MINIMIZE_CAPABILITY:send: Protocol error (Browser.getWindowForTarget): 'Browser.getWindowForTarget' wasn't found"
+        },
+        "decorative": {
+          "canvases": 0,
+          "animations": 0
+        },
+        "productionPerformanceAcceptance": false
+      },
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "artifact": "/private/tmp/lilka-quality-jZr6HX/artifacts"
+    }
+  ],
+  "productionFlagsEquivalent": false,
+  "statisticalReplications": 1,
+  "measurementScope": "30-second visible idle after same HTTP2/ACP2 prelude, Projects route, legacy rb-aurora; normal Chromium internal sandbox disabled under outer H01; no build/test campaigns overlapped this pair",
+  "limitations": [
+    "Shared host",
+    "Not fan/temperature/energy/GPU measurement",
+    "Summed RSS/footprint not exclusive physical RAM",
+    "Native hidden-window unsupported",
+    "CPU only stable identities and observed interval; sample aliasing possible"
+  ]
+}

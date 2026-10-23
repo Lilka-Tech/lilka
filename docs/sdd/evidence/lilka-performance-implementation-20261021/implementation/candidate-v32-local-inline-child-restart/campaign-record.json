@@ -1,0 +1,17 @@
+{
+  "name": "inline-child-restart",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v32-local-inline-child-restart-20261022T013815Z.log",
+  "startedAtUtc": "2026-10-22T01:38:28.093151+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T01:38:47.164644+00:00",
+  "artifacts": "/private/tmp/lilka-quality-lSfluw/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 22,
+    "remaining": 0,
+    "stopAttempt": 3,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

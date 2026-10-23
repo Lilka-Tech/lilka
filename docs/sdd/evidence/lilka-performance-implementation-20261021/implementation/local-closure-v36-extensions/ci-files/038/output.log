@@ -1,0 +1,11 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/resource-diagnostics.test.ts:
+(pass) measured stage/storage oracle rejects unavailable, overflow, invalid and physical quota claims [1.62ms]
+(pass) dialogue metrics reject missing storage, global scope/question overflow and retained leases after terminal [0.45ms]
+(pass) quiet transport preserves observer and native connection credit but rejects every unrelated owner or packet [0.11ms]
+
+ 3 pass
+ 0 fail
+ 106 expect() calls
+Ran 3 tests across 1 file. [18.00ms]

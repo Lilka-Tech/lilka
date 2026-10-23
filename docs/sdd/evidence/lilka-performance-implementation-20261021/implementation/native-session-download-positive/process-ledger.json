@@ -1,0 +1,59 @@
+{
+  "runId": "27fa8689-0e30-4ed0-8a70-8a4a6b3a0cb2",
+  "ledger": [
+    {
+      "pid": 95627,
+      "ppid": 95622,
+      "pgid": 95627,
+      "startTime": "Wed Oct 21 18:57:41 2026",
+      "rssKiB": 32,
+      "role": "native-session-download-fixture"
+    },
+    {
+      "pid": 95637,
+      "ppid": 95627,
+      "pgid": 95627,
+      "startTime": "Wed Oct 21 18:57:41 2026",
+      "rssKiB": 1120,
+      "role": "descendant"
+    },
+    {
+      "pid": 95638,
+      "ppid": 95627,
+      "pgid": 95627,
+      "startTime": "Wed Oct 21 18:57:41 2026",
+      "rssKiB": 1088,
+      "role": "descendant"
+    },
+    {
+      "pid": 95643,
+      "ppid": 95627,
+      "pgid": 95627,
+      "startTime": "Wed Oct 21 18:57:41 2026",
+      "rssKiB": 47680,
+      "role": "descendant"
+    },
+    {
+      "pid": 95649,
+      "ppid": 95627,
+      "pgid": 95627,
+      "startTime": "Wed Oct 21 18:57:41 2026",
+      "rssKiB": 14336,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-21T21:57:42.092Z",
+      "startedAtMonotonicMs": 1202.519042,
+      "pendingLaunches": 0,
+      "elapsedMs": 291.7214170000002,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

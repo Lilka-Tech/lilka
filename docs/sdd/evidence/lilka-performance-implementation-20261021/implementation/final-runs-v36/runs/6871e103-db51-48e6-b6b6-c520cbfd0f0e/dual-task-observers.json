@@ -1,0 +1,165 @@
+{
+  "status": "passed",
+  "scenario": "dual-task-observers",
+  "acceptanceScope": "actual Work agency monitor and task details, shared agency cache, exact network lifecycle",
+  "sameTaskPackaged": "unsupported-by-product-contract",
+  "sameTaskHookDedupe": "covered-separately-by-actual-hook-fixture",
+  "noCrossRendererClaim": true,
+  "activeCounts": {
+    "agency": 1,
+    "taskEvents": 1,
+    "taskMessages": 1,
+    "visibleTaskPanels": 1
+  },
+  "durable": {
+    "taskId": "d816f2c2-5bca-4a07-bb3d-523eeb37e2c2",
+    "projectId": "79f98be8-b0c8-4c8e-9279-ce04ef83e28f",
+    "agencyId": "952240a6-5c9b-4f30-9d61-176350a932f6",
+    "status": "completed",
+    "output": "[concluído] WORKFLOW_FIXTURE_FINAL_RESULT",
+    "completedSteps": [
+      "3c95afbe-569f-4b5d-a2dd-13a3785cb993",
+      "647d89ff-f8e4-4dcc-b525-f0b91dea8635",
+      "3daec332-12ea-44bd-8d1e-ff93e37d05c6"
+    ],
+    "messageIds": [
+      "c50533c5-0baf-42f0-9422-b1de132f9f9f",
+      "679a45ed-b09a-4d12-9365-92f44db120a6"
+    ],
+    "traceId": "4f13eb88-1d39-40c0-93ad-d13bcdf0ddd1",
+    "modelCallIds": [
+      "7c2b9338-3035-4d68-94b3-5dad17ed2e61",
+      "504b316e-6c30-47fe-9697-6239b007008c"
+    ],
+    "admission": [
+      {
+        "requestId": "37f06360-4ca2-441c-9694-4a83ca16feb2",
+        "teamId": "3d7b4ed3-5f95-49fb-994d-eb4616706f92",
+        "providerId": "eb841107-4040-4025-b80a-2f6c46691c24",
+        "state": "suspended",
+        "stepId": "3c95afbe-569f-4b5d-a2dd-13a3785cb993"
+      },
+      {
+        "requestId": "54b72f77-18a2-47d0-bd4e-fd25edb77b85",
+        "teamId": "0bb31015-89df-4d68-8c13-ad7f5d8b17e0",
+        "providerId": "eb841107-4040-4025-b80a-2f6c46691c24",
+        "state": "suspended",
+        "stepId": "647d89ff-f8e4-4dcc-b525-f0b91dea8635"
+      }
+    ]
+  },
+  "wireEvents": [
+    {
+      "type": "start",
+      "key": "62120.199:58",
+      "path": "taskRouter.subscribeAgencyTaskExecutionEvents",
+      "input": {
+        "agencyId": "952240a6-5c9b-4f30-9d61-176350a932f6",
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "start",
+      "key": "62120.199:59",
+      "path": "taskRouter.subscribeTaskExecutionEvents",
+      "input": {
+        "taskId": "d816f2c2-5bca-4a07-bb3d-523eeb37e2c2",
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "start",
+      "key": "62120.199:60",
+      "path": "messageRouter.subscribeTaskMessageStream",
+      "input": {
+        "taskId": "d816f2c2-5bca-4a07-bb3d-523eeb37e2c2",
+        "executionId": null,
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "stop",
+      "key": "62120.199:59",
+      "path": "taskRouter.subscribeTaskExecutionEvents",
+      "input": {
+        "taskId": "d816f2c2-5bca-4a07-bb3d-523eeb37e2c2",
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "stop",
+      "key": "62120.199:60",
+      "path": "messageRouter.subscribeTaskMessageStream",
+      "input": {
+        "taskId": "d816f2c2-5bca-4a07-bb3d-523eeb37e2c2",
+        "executionId": null,
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "stop",
+      "key": "62120.199:58",
+      "path": "taskRouter.subscribeAgencyTaskExecutionEvents",
+      "input": {
+        "agencyId": "952240a6-5c9b-4f30-9d61-176350a932f6",
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "start",
+      "key": "62120.199:63",
+      "path": "taskRouter.subscribeAgencyTaskExecutionEvents",
+      "input": {
+        "agencyId": "952240a6-5c9b-4f30-9d61-176350a932f6",
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "start",
+      "key": "62120.199:64",
+      "path": "taskRouter.subscribeTaskExecutionEvents",
+      "input": {
+        "taskId": "d816f2c2-5bca-4a07-bb3d-523eeb37e2c2",
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "start",
+      "key": "62120.199:65",
+      "path": "messageRouter.subscribeTaskMessageStream",
+      "input": {
+        "taskId": "d816f2c2-5bca-4a07-bb3d-523eeb37e2c2",
+        "executionId": null,
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "stop",
+      "key": "62120.199:64",
+      "path": "taskRouter.subscribeTaskExecutionEvents",
+      "input": {
+        "taskId": "d816f2c2-5bca-4a07-bb3d-523eeb37e2c2",
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "stop",
+      "key": "62120.199:63",
+      "path": "taskRouter.subscribeAgencyTaskExecutionEvents",
+      "input": {
+        "agencyId": "952240a6-5c9b-4f30-9d61-176350a932f6",
+        "fromSequence": 0
+      }
+    },
+    {
+      "type": "stop",
+      "key": "62120.199:65",
+      "path": "messageRouter.subscribeTaskMessageStream",
+      "input": {
+        "taskId": "d816f2c2-5bca-4a07-bb3d-523eeb37e2c2",
+        "executionId": null,
+        "fromSequence": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "scenario": "C2-paired-cancel",
+  "status": "failed",
+  "engineCoverage": [
+    "HTTP",
+    "HTTP"
+  ],
+  "longAcp": "pending-normal-worker-engine-preflight",
+  "failure": "PAIR_WORKER_PREFIX_NOT_COMMITTED"
+}

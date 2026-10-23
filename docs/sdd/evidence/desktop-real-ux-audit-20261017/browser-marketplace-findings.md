@@ -85,7 +85,7 @@ Na mesma conversa, o follow-up `QA_BROWSER_SAFE_20261017` executou navegação/r
 
 - Tipo: clareza de estado; prioridade P2.
 - Reprodução: Console → Providers, sem alterar chaves.
-- Evidência UI: seção Configured providers lista providers de sistema com Add API key, incluindo Azure com URL literal `https://YOUR_RESOURCE.openai.azure.com/openai/v1`; Models mostra somente Apple Foundation e Lilka Free, ambos Pending metadata. OAuth informa No connected accounts para OpenAI/Copilot.
+- Evidência UI: seção Configured providers lista providers de sistema com Add API key, incluindo Azure com URL literal `https://YOUR_RESOURCE.openai.azure.com/openai/v1`; OAuth informa No connected accounts para OpenAI/Copilot.
 - Impacto: rótulo “configured” pode ser interpretado como pronto para executar; configuração nominal do template não corresponde à disponibilidade real. Isso dificulta escolher backend que suporte uma tarefa.
 - Oportunidade: distinguir templates/configurado/autenticado/testado/disponível e apresentar ação de diagnóstico por recurso. A chamada de teste local Ollama falhou com mensagem clara de serviço indisponível; isso foi um teste de falha esperado, não prova de regressão do provider.
 
@@ -153,16 +153,3 @@ Workaround executado: plugin skill OFF→UI0active→ON→UI1active, sem editar 
 - Evidência UI: erro `The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received type number (35)`; lab permaneceu0sources/0artifacts e arquivo não foi incorporado.
 - Impacto: importação de documento suportado e pequeno é bloqueada; mensagem interna de runtime não permite recuperação orientada. Causa exata não foi provada neste bloco.
 - Workaround real: inserir texto sintético no formulário Text, adicionar fonte e Sync. UI confirmou1source/2chunksREADY e busca lexical retornou referência e conteúdo correto. Isso valida a alternativa, não corrige nem aprova o upload.
-
-## NATIVE-01 — Apple Foundation retorna exemplo A2UI para solicitação mínima de texto
-
-- Tipo: fidelidade da execução/contexto; prioridade P2; observado, causa não determinada.
-- Reprodução real: criar agente QA nativo `77045672-3628-4185-997c-07bbba8beb9c`, modelo já disponível `apple-foundationmodel`,0tools, prompt de sistema curto com dados sintéticos. Vincular ao projeto por step da agência QA Apple Link e selecionar no chat. Enviar `Reply only 42.`.
-- Evidência: conversa `e4072d8e-b6d8-4cb7-80d3-c5dab5d98964` respondeu JSON com `version:v0.9`, `updateComponents`, Button `Click me!` e ação `https://a2ui.org/basic_catalog/v0.9/button/click`, sem responder42. Nenhuma ferramenta foi chamada nem link aberto.
-- Contexto verificado em modo leitura: servidor Apfel local já ativo, health200/model_availabletrue/context_window4096, capabilities_reportedfalse. Não houve start/download ou nova credencial.
-- Impacto: backend acessível e geração concluída não equivalem a tarefa atendida. Não há prova de suporte nativo a ferramentas/subagents com esse modelo nesta configuração.
-- Oportunidade: investigar instruções de UI/contexto enviadas ao backend e compatibilidade declarada/efetiva; oferecer indicação verificável de limitação do modelo. Não atribuir a causa ao modelo ou ao harness sem comparação adicional.
-
-### Limite do NATIVE-01
-
-O agente de harness executou controle local separado com apenas a instrução `Reply only42`; Apple também não respeitou o limite e produziu prosa. O contexto nativo do app inclui instrução A2UI, mas overflow não foi provado. Portanto há evidência de inadequação da resposta nesta configuração, sem atribuição exclusiva ao app. Esse backend não forneceu prova de execução complexa de subagents ou ferramentas nativas nesta auditoria.

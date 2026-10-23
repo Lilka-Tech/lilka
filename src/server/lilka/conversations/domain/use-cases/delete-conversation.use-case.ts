@@ -24,7 +24,7 @@ export class DeleteConversationUseCase {
   async execute(id: UUID): Promise<ConversationEntity> {
     this.logger.info(`Deleting conversation with id ${id}`);
 
-    const existing = await this.conversationRepository.findConversationById(id);
+    const existing = await this.conversationRepository.findConversationMetadataById(id);
     const closing = existing.projectId && existing.kind !== ConversationKind.AGENCY && !existing.archived;
     const sink = closing ? this.moduleRef.get(ScopedLifecycleSink, { strict: false }) : null;
     const runId = randomUUID();
@@ -43,7 +43,7 @@ export class DeleteConversationUseCase {
     try {
       await this.deleteSideChildren(id);
       await this.cancelRunningGeneration(id);
-      const conversation = await this.conversationRepository.deleteConversation(id);
+      const conversation = await this.conversationRepository.deleteConversation(id, { includeMessages: false });
       await this.cleanupOwnedWorktree(id, existing, conversation);
       this.logger.info(`Conversation with id ${id} deleted`);
       if (closing) await sink?.emit({ ...lifecycle, phase: 'after' });

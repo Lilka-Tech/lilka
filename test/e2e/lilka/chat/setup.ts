@@ -11,6 +11,7 @@ import { MockLanguageModelV3 } from 'ai/test';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { DataSource } from 'typeorm';
+import { AcpsModule } from '@/server/lilka/acps/acps.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
@@ -81,6 +82,7 @@ export async function createChatE2EServer(options: { realProvider?: boolean; dat
       ModelsModule,
       UserSettingsModule,
       AgentsModule,
+      AcpsModule,
       ConversationsModule,
       MessagesModule,
       ToolsModule,

@@ -1,0 +1,2 @@
+PASSED test/harness/desktop/runner/repeated-resource-comparison.test.ts (7 pass, 0 fail) 1117ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/runner/repeated-resource-comparison.test.ts","passed":7,"failed":0,"artifacts":"/private/tmp/lilka-quality-G8Bvi5/artifacts"}]}

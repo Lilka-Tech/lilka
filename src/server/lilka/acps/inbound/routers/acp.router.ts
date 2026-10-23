@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { AcpDelegationReceiptsService } from '../../domain/services/acp-delegation-receipts.service';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
-import { AcpRegistryBindingsService } from '../../domain/services/acp-registry-bindings.service';
 import { CreateAcpProviderUseCase } from '../../domain/use-cases/create-acp-provider.use-case';
 import { DeleteAcpProviderUseCase } from '../../domain/use-cases/delete-acp-provider.use-case';
 import { InstallFromRegistryUseCase } from '../../domain/use-cases/install-from-registry.use-case';
@@ -74,7 +73,6 @@ export class AcpRouter {
     private readonly testAcpProviderUseCase: TestAcpProviderUseCase,
     private readonly acpStream: AcpStreamAdapter,
     private readonly acpWarmSession: AcpWarmSessionService,
-    private readonly registryBindings: AcpRegistryBindingsService,
     private readonly receipts: AcpDelegationReceiptsService,
   ) {}
 
@@ -83,17 +81,6 @@ export class AcpRouter {
 
   @Mutation({ input: z.object({ projectId: z.uuid(), callerId: z.uuid(), id: z.string().regex(/^[a-f0-9]{64}$/), expectedCreatedAt: z.string().min(1).max(100), confirmation: z.literal('close-unknown-without-reexecution') }) })
   closeUnknownDelegationReceipt(@Input() input: { projectId: string; callerId: string; id: string; expectedCreatedAt: string; confirmation: 'close-unknown-without-reexecution' }) { return this.receipts.closeUnknown(input); }
-
-  @Query({ output: z.array(z.object({ registryId: z.string(), providerId: z.string().nullable(), name: z.string().optional() })) })
-  async queryRegistryBindings(): Promise<Array<{ registryId: string; providerId: string | null; name?: string }>> {
-    return this.registryBindings.list();
-  }
-
-  @Mutation({ input: z.object({ registryId: z.string(), providerId: z.uuid().nullable() }), output: z.object({ ok: z.boolean() }) })
-  async setRegistryBinding(@Input() data: { registryId: string; providerId: string | null }): Promise<{ ok: boolean }> {
-    await this.registryBindings.set(data.registryId, data.providerId);
-    return { ok: true };
-  }
 
   @Query({
     output: AcpProviderListResponseSchema,

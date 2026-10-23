@@ -1,0 +1,137 @@
+{
+  "scenario": "history1000",
+  "status": "passed",
+  "dataset": {
+    "source": "owned-offline-H04",
+    "count": 1000,
+    "conversationId": "ac4e59c4-4c82-42d9-b9fc-1351127ba622",
+    "projectId": "2824130c-06d4-4ef5-93f3-e6343276a233",
+    "checkpointId": "63b77181-1e97-47c2-bb45-1ba61c89ef85",
+    "checkpointSummary": "HISTORY_CHECKPOINT_1000_CANONICAL",
+    "excludedCount": 900,
+    "idsSha256": "46c7839321da81f7915385352490ee3de28dd357abf56be383775754fbc8e36e",
+    "searchMarker": "HISTORY_INDEX_00001",
+    "requiredPromptMarkers": [
+      "HISTORY_CHECKPOINT_1000_CANONICAL",
+      "HISTORY_INDEX_00999"
+    ],
+    "forbiddenPromptMarkers": [
+      "HISTORY_INDEX_00000",
+      "HISTORY_INDEX_00899"
+    ],
+    "prompt": "HISTORY_SEND_1000",
+    "final": "HISTORY_FINAL_1000"
+  },
+  "pages": [
+    {
+      "first": 900,
+      "last": 999,
+      "count": 100,
+      "sha256": "7994ffcd7b6bcc4ae4f4db11e2ab500c99d13e9e67a6febd77f7f3c83e0a3ab7"
+    },
+    {
+      "first": 800,
+      "last": 899,
+      "count": 100,
+      "sha256": "89072ca9a698da05ad86a7ae5e91b8779a7d143347af6862037c3647dfb4fee7"
+    },
+    {
+      "first": 700,
+      "last": 799,
+      "count": 100,
+      "sha256": "8260c7c0e52f89dbef8ed7a136cf8b7d8bd7e48b0640db89d8c010ceac0539fa"
+    },
+    {
+      "first": 600,
+      "last": 699,
+      "count": 100,
+      "sha256": "e9c07840a4e82b39b91c29d71f5fc48f51614f12c052b1f58573ad19f07756e3"
+    }
+  ],
+  "selectionGeometry": {
+    "geometry": {
+      "elementRect": {
+        "left": 48,
+        "top": 155,
+        "width": 824,
+        "height": 20.5390625
+      },
+      "textRects": [
+        {
+          "left": 48,
+          "top": 157.5,
+          "width": 145.9296875,
+          "height": 15
+        }
+      ],
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "tag": "P"
+    },
+    "point": {
+      "position": {
+        "x": 72.96484375,
+        "y": 10
+      },
+      "absolute": {
+        "x": 120.96484375,
+        "y": 165
+      },
+      "lineCount": 1
+    },
+    "before": {
+      "visible": true,
+      "exactMessage": true,
+      "hitContained": true,
+      "hitTag": "P",
+      "activeTag": "BUTTON",
+      "activeIsSearch": false,
+      "nativeText": "",
+      "nativeCollapsed": true,
+      "anchorInMessage": false,
+      "activeMarkTexts": []
+    },
+    "after": {
+      "visible": true,
+      "exactMessage": true,
+      "hitContained": true,
+      "hitTag": "MARK",
+      "activeTag": "BODY",
+      "activeIsSearch": false,
+      "nativeText": "",
+      "nativeCollapsed": true,
+      "anchorInMessage": false,
+      "activeMarkTexts": [
+        "HISTORY_INDEX_00001"
+      ]
+    }
+  },
+  "selectionAttempt": {
+    "text": "HISTORY_INDEX_00001",
+    "marks": 1,
+    "source": "message-active-selection",
+    "diagnostic": {
+      "visible": true,
+      "exactMessage": true,
+      "hitContained": true,
+      "hitTag": null,
+      "activeTag": "BODY",
+      "activeIsSearch": false,
+      "nativeText": "",
+      "nativeCollapsed": true,
+      "anchorInMessage": false,
+      "activeMarkTexts": [
+        "HISTORY_INDEX_00001"
+      ]
+    }
+  },
+  "selectionObservation": {
+    "text": "HISTORY_INDEX_00001",
+    "marks": 1,
+    "source": "message-active-selection"
+  },
+  "selection": true,
+  "persistedRows": 1002
+}

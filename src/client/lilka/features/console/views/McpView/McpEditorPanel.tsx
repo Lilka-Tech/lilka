@@ -10,7 +10,7 @@ import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/featu
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
-type McpServer = {
+export type McpServer = {
   id: string;
   name: string;
   transport: 'stdio' | 'streamable-http' | 'sse';
@@ -99,6 +99,13 @@ export interface McpEditorPanelProps {
 
 export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: McpEditorPanelProps) {
   const utils = trpc.useUtils();
+  const invalidateCatalog = async () => {
+    await Promise.all([
+      utils.mcpRouter.queryMcps.invalidate(),
+      utils.mcpRouter.queryMcpCatalog.invalidate(),
+      ...(server ? [utils.mcpRouter.queryMcpById.invalidate({ id: server.id })] : []),
+    ]);
+  };
   const { data: securityPolicy } = trpc.mcpRouter.securityPolicyInfo.useQuery();
   const [commandError, setCommandError] = useState<string | null>(null);
   const [draft, setDraft] = useState<McpDraft>(server ? draftFromServer(server) : emptyDraft());
@@ -115,10 +122,10 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
   }, [server, isCreating]);
 
   const createMutation = trpc.mcpRouter.createMcp.useMutation({
-    onSuccess: () => void utils.mcpRouter.queryMcps.invalidate(),
+    onSuccess: () => void invalidateCatalog(),
   });
   const updateMutation = trpc.mcpRouter.updateMcp.useMutation({
-    onSuccess: () => void utils.mcpRouter.queryMcps.invalidate(),
+    onSuccess: () => void invalidateCatalog(),
   });
   const connectMutation = trpc.mcpRouter.connectMcp.useMutation({
     onSuccess: (data: unknown) => {
@@ -127,7 +134,7 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
         ...prev,
         [mcp.id]: { status: 'connected', lastError: null },
       }));
-      void utils.mcpRouter.queryMcps.invalidate();
+      void invalidateCatalog();
     },
     onError: (err, variables) => {
       setStatuses((prev) => ({
@@ -146,12 +153,12 @@ export function McpEditorPanel({ server, isCreating, onCreated, onDeleted }: Mcp
         ...prev,
         [mcp.id]: { status: 'disconnected', lastError: null },
       }));
-      void utils.mcpRouter.queryMcps.invalidate();
+      void invalidateCatalog();
     },
   });
   const deleteMutation = trpc.mcpRouter.deleteMcp.useMutation({
     onSuccess: async () => {
-      await utils.mcpRouter.queryMcps.invalidate();
+      await invalidateCatalog();
       setPendingDelete(null);
       setDeleteError(null);
       onDeleted();

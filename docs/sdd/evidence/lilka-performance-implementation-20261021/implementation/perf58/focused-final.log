@@ -1,0 +1,2 @@
+PASSED test/harness/desktop/scenarios/backend/skill-mutation-revision-cache.test.ts (6 pass, 0 fail) 769ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/scenarios/backend/skill-mutation-revision-cache.test.ts","passed":6,"failed":0,"artifacts":"/private/tmp/lilka-quality-ZEh5TE/artifacts"}]}

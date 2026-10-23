@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/team-boundaries.test.ts:
+(pass) SC13 scripts reject unsupported variants and forbid fourth depth/provider fallback [0.46ms]
+(pass) SC13 exact maxDepth policy isolates depth from role; packaged worker denial is combined policy [0.04ms]
+(pass) SC13 topology/canonical oracle rejects extra depth, foreign project and failed child [0.70ms]
+(pass) SC13 registry invokes dedicated team driver, never a substitute family [0.16ms]
+(pass) boundary failure captures bounded exact tool-result evidence without accepting a different denial [0.34ms]
+(pass) SDK unavailable wrapper is exact and predispatch; forged receipt cards never hide extra canonicals [0.23ms]
+
+ 6 pass
+ 0 fail
+ 41 expect() calls
+Ran 6 tests across 1 file. [25.00ms]

@@ -1,3 +1,4 @@
+import {listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
 import { randomUUID } from 'node:crypto';
 import { constants, copyFileSync, lstatSync, realpathSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -98,10 +99,7 @@ export class AcpStructuredPublicationBridge {
         this.sockets.add(socket);
         socket.once('close', () => this.sockets.delete(socket));
       });
-      await new Promise<void>((resolve, reject) => {
-        this.server!.once('error', reject);
-        this.server!.listen(0, '127.0.0.1', resolve);
-      });
+      await listenOwnedLoopback(this.server, 'publication');
       const address = this.server.address();
       if (!address || typeof address === 'string') throw new Error('Publication bridge unavailable');
       return {

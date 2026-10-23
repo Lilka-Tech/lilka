@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
-import { onIdle, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
+import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { trpc } from '@/client/lilka/service';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
@@ -131,15 +131,6 @@ function ProjectWorkspaceShell() {
       delete document.body.dataset.workspaceTab;
     };
   }, [activeTab]);
-
-  // The Harness is the most likely next destination inside a workspace. Warm its
-  // chunk during idle time so the first open (and the return to Work) is instant.
-  useEffect(() => {
-    const handle = onIdle(() => {
-      void routeChunkLoaders.harness().catch(() => {});
-    });
-    return () => handle.cancel();
-  }, []);
 
   // Block only on the essential project data (project + sync state). Linked
   // agents/agencies load without gating the whole surface, so the workspace

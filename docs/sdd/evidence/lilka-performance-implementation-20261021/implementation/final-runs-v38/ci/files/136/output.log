@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/features/chat/MessagesList.reload.test.ts:
+(pass) resolveAgentMsgParts on reload > replays a resolved ACP request without making the answered request pending again [0.29ms]
+(pass) resolveAgentMsgParts on reload > renders tool calls from persisted streamParts when assistant text is empty [0.12ms]
+(pass) resolveAgentMsgParts on reload > prefers streamParts over empty legacy parts [0.02ms]
+(pass) resolveAgentMsgParts on reload > hydrates AI SDK tool-input deltas into a single tool call [0.10ms]
+(pass) shouldHideDuplicatePersistedAssistant > does not hide persisted assistant while the live stream shell is still empty [0.04ms]
+(pass) shouldHideDuplicatePersistedAssistant > hides persisted assistant only when the live stream already has visible content
+
+ 6 pass
+ 0 fail
+ 10 expect() calls
+Ran 6 tests across 1 file. [225.00ms]

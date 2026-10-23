@@ -1,0 +1,17 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/schema-legacy-matrix.test.ts:
+(pass) SC02 counted manifests keep deterministic100-file64000-character small profile without API-added extras [4.58ms]
+(pass) SC35 archived source and minimal SQL snapshot bytes match their versioned provenance manifest [5.25ms]
+(pass) SC35 actual migration/reopen matrix original-index-layout without synchronize [43.78ms]
+(pass) SC35 actual migration/reopen matrix partial-index-upgrade without synchronize [20.96ms]
+(pass) SC35 actual migration/reopen matrix already-indexed without synchronize [20.34ms]
+(pass) SC35 actual migration/reopen matrix incompatible-missing-context-column without synchronize [21.55ms]
+(pass) SC35 explicit stopped-app index downgrade leaves canonical rows intact, then actual product initializer restores indexes [32.96ms]
+(pass) SC02 metadata oracle rejects leaked content or cross-project metadata and traverses only bounded pages [0.53ms]
+(pass) SC02 actual registry restores corrupted private project package and next unchanged bootstrap has no content reads/writes [220.75ms]
+
+ 9 pass
+ 0 fail
+ 66 expect() calls
+Ran 9 tests across 1 file. [957.00ms]

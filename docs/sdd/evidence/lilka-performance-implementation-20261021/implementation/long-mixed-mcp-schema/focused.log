@@ -1,0 +1,3 @@
+PASSED test/harness/desktop/fixtures/acp/mcp-call.test.ts (5 pass, 0 fail) 926ms
+PASSED test/harness/desktop/scenarios/long-mixed-details.test.ts (2 pass, 0 fail) 521ms
+{"kind":"focused-tests-no-global-source-attestation","results":[{"status":"passed","file":"test/harness/desktop/fixtures/acp/mcp-call.test.ts","passed":5,"failed":0,"artifacts":"/private/tmp/lilka-quality-QpXgvb/artifacts"},{"status":"passed","file":"test/harness/desktop/scenarios/long-mixed-details.test.ts","passed":2,"failed":0,"artifacts":"/private/tmp/lilka-quality-Mlj8ZM/artifacts"}]}

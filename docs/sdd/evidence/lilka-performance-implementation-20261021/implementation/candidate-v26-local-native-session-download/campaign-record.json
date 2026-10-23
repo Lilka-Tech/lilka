@@ -1,0 +1,17 @@
+{
+  "name": "native-session-download",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v26-local-native-session-download-20261021T221451Z.log",
+  "startedAtUtc": "2026-10-21T22:15:26.662464+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-21T22:15:37.089401+00:00",
+  "artifacts": "/private/tmp/lilka-quality-ffr33l/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 18,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

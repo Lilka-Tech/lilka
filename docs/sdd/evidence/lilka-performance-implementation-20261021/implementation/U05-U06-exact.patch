@@ -1,0 +1,254 @@
+--- a/src/client/lilka/hooks/useConversationStream.ts
++++ b/src/client/lilka/hooks/useConversationStream.ts
+@@ -255,8 +255,9 @@
+   if (!streamingSchedulerRef.current) {
+     streamingSchedulerRef.current = createStreamUpdateScheduler((state) => setStreaming(state ? { ...state } : null));
+   }
+-  const throttledSetStreaming = useCallback((state: ConversationStreamingState | null) => {
+-    streamingSchedulerRef.current?.schedule(state);
++  const throttledSetStreaming = useCallback((state: ConversationStreamingState | null | (() => ConversationStreamingState | null)) => {
++    if (typeof state === 'function') streamingSchedulerRef.current?.scheduleLazy(state);
++    else streamingSchedulerRef.current?.schedule(state);
+   }, []);
+   const replaceAcpUserPrompt = useCallback((prompt: AcpUserPromptState | null) => {
+     acpUserPromptRef.current = prompt;
+@@ -1006,7 +1007,7 @@
+   setError: (error: Error | null) => void;
+   setCanResend?: (canResend: boolean) => void;
+   maybeAutoResumeInterruptedRun?: (input: { runId?: string; errorCode?: string; canResend?: boolean }) => boolean;
+-  setStreaming: (state: ConversationStreamingState | null) => void;
++  setStreaming: (state: ConversationStreamingState | null | (() => ConversationStreamingState | null)) => void;
+   setAvailableAcpCommands: (commands: Array<{ name: string; description: string; inputHint?: string | null }>) => void;
+   setAcpUserPrompt: (prompt: AcpUserPromptState | null) => void;
+   getAcpUserPrompt: () => AcpUserPromptState | null;
+@@ -1015,7 +1016,7 @@
+ }) {
+   const publish = (event: Record<string, unknown>) => {
+     input.progress = advanceConversationProgress(input.progress ?? { phase: 'preparing', startedAt: input.startedAt }, event, input.streamState.toolCalls);
+-    input.setStreaming({
++    input.setStreaming(() => ({
+       runId: input.runId,
+       progress: { ...input.progress, runId: input.runId, conversationId: input.conversationId, projectId: input.projectId ?? null },
+       text: input.streamState.text,
+@@ -1027,7 +1028,7 @@
+       usage: input.streamState.usage,
+       acpUserPrompt: input.getAcpUserPrompt(),
+       subagents: [...input.streamState.subagents.values()],
+-    });
++    }));
+   };
+   publish({});
+   let structuredInterruptionSeen = false;
+@@ -1372,7 +1373,13 @@
+   return { userPrompt, ...(attachments.length ? { attachments } : {}) };
+ }
+ 
++const toolOutputPresentationCache = new WeakMap<StreamUiToolCall, { out: string | undefined; errorMessage: string | undefined; inferredStatus: ReturnType<typeof inferToolOutputStatus> }>();
+ function toAgentToolCall(toolCall: StreamUiToolCall): AgentMsgToolCall {
++  let output = toolOutputPresentationCache.get(toolCall);
++  if (!output || output.out !== toolCall.out) {
++    output = { out: toolCall.out, errorMessage: extractStructuredToolErrorMessage(toolCall.out), inferredStatus: inferToolOutputStatus(toolCall.out) };
++    toolOutputPresentationCache.set(toolCall, output);
++  }
+   return {
+     id: toolCall.id,
+     name: toolCall.name,
+@@ -1381,8 +1388,8 @@
+     input: toolCall.input,
+     out: toolCall.out,
+     acpKind: toolCall.acpKind,
+-    status: toolCall.status ?? (toolCall.out ? inferToolOutputStatus(toolCall.out) : 'running'),
+-    errorMessage: extractStructuredToolErrorMessage(toolCall.out),
++    status: toolCall.status ?? output.inferredStatus ?? 'running',
++    errorMessage: output.errorMessage,
+     agentName: toolCall.agentName,
+     stepName: toolCall.stepName,
+   };
+--- a/src/client/lilka/utils/stream-update-scheduler.ts
++++ b/src/client/lilka/utils/stream-update-scheduler.ts
+@@ -1,5 +1,6 @@
+ export type StreamUpdateScheduler<T> = {
+   schedule: (value: T) => void;
++  scheduleLazy: (read: () => T) => void;
+   cancel: () => void;
+ };
+ 
+@@ -27,6 +28,7 @@
+   const fallbackDelayMs = options.fallbackDelayMs ?? 50;
+ 
+   let latestValue: T | undefined;
++  let latestReader: (() => T) | undefined;
+   let hasValue = false;
+   let frameId: number | null = null;
+   let fallbackId: FallbackTimer | null = null;
+@@ -37,15 +39,27 @@
+     frameId = null;
+     fallbackId = null;
+     if (!hasValue) return;
+-    const value = latestValue as T;
++    const read = latestReader;
++    const pendingValue = latestValue;
++    latestReader = undefined;
+     latestValue = undefined;
+     hasValue = false;
++    const value = read ? read() : pendingValue as T;
+     commit(value);
+   };
+ 
+   return {
+     schedule(value) {
++      latestReader = undefined;
+       latestValue = value;
++      hasValue = true;
++      if (frameId !== null || fallbackId !== null) return;
++      frameId = requestFrame(flush);
++      fallbackId = setFallback(flush, fallbackDelayMs);
++    },
++    scheduleLazy(read) {
++      latestValue = undefined;
++      latestReader = read;
+       hasValue = true;
+       if (frameId !== null || fallbackId !== null) return;
+       frameId = requestFrame(flush);
+@@ -57,6 +71,7 @@
+       frameId = null;
+       fallbackId = null;
+       latestValue = undefined;
++      latestReader = undefined;
+       hasValue = false;
+     },
+   };
+--- a/src/client/lilka/utils/reasoningText.ts
++++ b/src/client/lilka/utils/reasoningText.ts
+@@ -7,3 +7,75 @@
+   result = result.replace(/<think\b[^>]*>[\s\S]*$/i, '');
+   return result;
+ }
++
++/** Incremental equivalent of stripInlineReasoningTags; only unfinished tag prefixes are revisited. */
++export function createInlineReasoningParser() {
++  let visible = '';
++  let raw = '';
++  let fallback = false;
++  let strayClosingSeen = false;
++  let pending = '';
++  let mode: 'outside' | 'inside' | 'opening' = 'outside';
++  let openingStart = 0;
++  let skipWhitespace = false;
++  let scannedCharacters = 0;
++  const currentText = () => visible + (mode === 'outside' ? pending : '');
++  return {
++    get scannedCharacters() { return scannedCharacters; },
++    append(delta: string) {
++      const previousText = currentText();
++      const previousLength = previousText.length;
++      raw += delta;
++      let changedFrom = previousLength - (mode === 'outside' ? pending.length : 0);
++      for (let offset = 0; offset < delta.length;) {
++        const char = delta[offset];
++        if (mode === 'opening') {
++          if (char === '<') fallback = true;
++          scannedCharacters++; offset++;
++          if (char === '>') { visible = visible.slice(0, openingStart); changedFrom = Math.min(changedFrom, openingStart); mode = 'inside'; }
++          else visible += char;
++          continue;
++        }
++        if (pending) {
++          scannedCharacters++; offset++;
++          pending += char;
++          const lower = pending.toLowerCase();
++          if (lower === '</think>') {
++            if (mode === 'outside' && strayClosingSeen) { visible += pending; pending = ''; skipWhitespace = false; continue; }
++            if (mode === 'outside') { visible = ''; changedFrom = 0; strayClosingSeen = true; }
++            mode = 'outside'; pending = ''; skipWhitespace = true;
++          } else if (lower.startsWith('<think') && lower.length > 6 && !/\w/.test(lower[6])) {
++            if (mode === 'inside') { pending = ''; }
++            else if (char === '>') { if (/<(?:\/?(?:t(?:h(?:i(?:n(?:k)?)?)?)?)?)?$/i.test(visible.slice(-8))) fallback = true; mode = 'inside'; pending = ''; }
++            else { if (/<(?:\/?(?:t(?:h(?:i(?:n(?:k)?)?)?)?)?)?$/i.test(visible.slice(-8))) fallback = true; openingStart = visible.length; visible += pending; mode = 'opening'; pending = ''; }
++          } else if (!'<think'.startsWith(lower) && !'</think>'.startsWith(lower)) {
++            const restart = char === '<';
++            if (mode === 'outside') visible += restart ? pending.slice(0, -1) : pending;
++            pending = restart ? '<' : '';
++          }
++          continue;
++        }
++        if (mode === 'outside' && skipWhitespace) {
++          if (/\s/.test(char)) { scannedCharacters++; offset++; continue; }
++          skipWhitespace = false;
++        }
++        if (char === '<') { pending = '<'; scannedCharacters++; offset++; continue; }
++        const next = delta.indexOf('<', offset);
++        const end = next === -1 ? delta.length : next;
++        if (mode === 'outside') visible += delta.slice(offset, end);
++        scannedCharacters += end - offset;
++        offset = end;
++      }
++      let text = currentText();
++      if (fallback) {
++        scannedCharacters += raw.length;
++        text = stripInlineReasoningTags(raw);
++        changedFrom = 0;
++        while (changedFrom < previousText.length && changedFrom < text.length && previousText[changedFrom] === text[changedFrom]) changedFrom++;
++        // Ambiguous malformed markup keeps the legacy regex semantics.
++        visible = text; pending = ''; mode = 'outside';
++      }
++      return { text, retract: previousLength - changedFrom, append: text.slice(changedFrom) };
++    },
++  };
++}
+--- a/src/client/lilka/utils/stream-event-state.ts
++++ b/src/client/lilka/utils/stream-event-state.ts
+@@ -1,5 +1,5 @@
+ import { t as uiText } from '@/client/lilka/i18n';
+-import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
++import { createInlineReasoningParser } from '@/client/lilka/utils/reasoningText';
+ import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
+ import { type ActionSurfaceActivity, parseActionSurfaceActivity } from './action-surface-activity';
+ import { type CognitiveOperationActivity, parseCognitiveOperationActivity } from './cognitive-operation-activity';
+@@ -223,26 +223,28 @@
+   }
+ }
+ 
++const textParsers = new WeakMap<StreamUiState, ReturnType<typeof createInlineReasoningParser>>();
+ export function reduceStreamTextDelta(state: StreamUiState, text: string, rawEvent?: Record<string, unknown>): StreamUiState {
+   if (!text) return state;
+-  const delta = text;
+-  if (!delta) return state;
+-  state.rawText += delta;
+-
+-  // Incremental strip: only re-process if text contains tag markers, otherwise just append
+-  if (delta.includes('<') || state.rawText.includes('<think')) {
+-    const previousLength = state.text.length;
+-    state.text = stripInlineReasoningTags(state.rawText);
+-    appendTextPart(
+-      state,
+-      state.text.slice(previousLength),
+-      getPartAgentName(rawEvent) ?? state.currentAgentName,
+-      getPartStepName(rawEvent) ?? state.currentStepName,
+-    );
+-  } else {
+-    state.text += delta;
+-    appendTextPart(state, delta, getPartAgentName(rawEvent) ?? state.currentAgentName, getPartStepName(rawEvent) ?? state.currentStepName);
+-  }
++  let parser = textParsers.get(state);
++  if (!parser) {
++    parser = createInlineReasoningParser();
++    if (state.rawText) parser.append(state.rawText);
++    textParsers.set(state, parser);
++  }
++  state.rawText += text;
++  const update = parser.append(text);
++  let retract = update.retract;
++  // A tag split across events may replace a previously visible partial prefix.
++  for (let index = state.parts.length - 1; index >= 0 && retract > 0; index--) {
++    const part = state.parts[index];
++    if (part.type !== 'text') continue;
++    const count = Math.min(retract, part.text.length);
++    part.text = part.text.slice(0, part.text.length - count);
++    retract -= count;
++  }
++  state.text = update.text;
++  appendTextPart(state, update.append, getPartAgentName(rawEvent) ?? state.currentAgentName, getPartStepName(rawEvent) ?? state.currentStepName);
+   return state;
+ }
+ 

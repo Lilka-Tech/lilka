@@ -1,0 +1,694 @@
+{
+  "schemaVersion": 1,
+  "reviewedAtUtc": "2026-10-22T12:54:30.647239+00:00",
+  "reviewKind": "Read-only actual packaged evidence peer; no new launch, tests, build or source changes",
+  "result": "Both first-process populated-cold scoped functional/CPU oracles passed; performance acceptance not claimed",
+  "runs": [
+    {
+      "profile": "representative",
+      "artifacts": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-representative-r2/artifacts",
+      "cliStatus": "passed",
+      "packagedStatus": "quality-passed-performance-inconclusive",
+      "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+      "launchAttempts": 1,
+      "fixtureBeforeFirstSpawn": {
+        "skillCount": 1028,
+        "fileCount": 8056,
+        "contentBytes": 45119058,
+        "entityFileCount": 84,
+        "entityCount": 85,
+        "schemaSource": "all actual Lilka entity exports synchronized; versioned migrations and app bootstrap have NOT run",
+        "firstPackagedLaunch": true,
+        "materializationBeforeLaunch": "absent",
+        "endpointPolicy": "no-provider-or-network-config"
+      },
+      "canonical": {
+        "before": {
+          "skillCount": 1028,
+          "fileCount": 8056,
+          "contentBytes": 45119058,
+          "skillsSha256": "e3e179320795b4df8ba806264854e7c038775687ec852528a8fb73cc4a352bc7",
+          "filesSha256": "cbc989bdcb22e61f4c2a98fedd191a737ff2510cd11e0f9de4b8d03c2617c698"
+        },
+        "rawAfter": {
+          "skillCount": 1028,
+          "fileCount": 8056,
+          "contentBytes": 45119058,
+          "skillsSha256": "1cdb7013b292a5e29fb1d5013933b35e373ffa8b3c8b726af8cb4599230db0dd",
+          "filesSha256": "cbc989bdcb22e61f4c2a98fedd191a737ff2510cd11e0f9de4b8d03c2617c698"
+        },
+        "expectedMigrationProjectedAfter": {
+          "skillCount": 1028,
+          "fileCount": 8056,
+          "contentBytes": 45119058,
+          "skillsSha256": "e3e179320795b4df8ba806264854e7c038775687ec852528a8fb73cc4a352bc7",
+          "filesSha256": "cbc989bdcb22e61f4c2a98fedd191a737ff2510cd11e0f9de4b8d03c2617c698"
+        },
+        "onlyPermittedTransformation": {
+          "field": "skill_entity.originProjectId",
+          "from": null,
+          "to": "4a7bcf11-e1c4-4dc8-96b4-ca4858562532",
+          "targetVerifiedBy": "project_entity.localFolderPath equals private HOME",
+          "allOtherCanonicalFieldsAndFileContentUnchanged": true
+        },
+        "checks": "Before-spawn artifact matches scenario before and projected after; full file hash and non-origin skill fields unchanged. Actual postmigration origin field is not silently omitted."
+      },
+      "packages": {
+        "files": 8056,
+        "bytes": 45119058,
+        "sha256": "df78d5a1e64da847a827e36c59c8436db7f9f171eb625014c78c2565900c0394"
+      },
+      "catalog": {
+        "pages": 11,
+        "fixtureSkills": 1028
+      },
+      "inferenceCounts": {
+        "conversation_generation_run_entity": 0,
+        "execution_model_call_entity": 0
+      },
+      "cpu": {
+        "phases": [
+          {
+            "phase": "bootstrap-pre-listen",
+            "invocations": 1,
+            "firstStartedAtMs": 1114.294,
+            "lastEndedAtMs": 1368.388875,
+            "userCpuMicroseconds": 323394,
+            "systemCpuMicroseconds": 75626,
+            "pid": 60057,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "bootstrap-deferred",
+            "invocations": 1,
+            "firstStartedAtMs": 1374.484167,
+            "lastEndedAtMs": 6946.551667,
+            "userCpuMicroseconds": 2787449,
+            "systemCpuMicroseconds": 4444257,
+            "pid": 60057,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "database-initialize",
+            "invocations": 1,
+            "firstStartedAtMs": 897.331584,
+            "lastEndedAtMs": 943.4545,
+            "userCpuMicroseconds": 145846,
+            "systemCpuMicroseconds": 5771,
+            "pid": 60057,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "database-migrations",
+            "invocations": 1,
+            "firstStartedAtMs": 943.473459,
+            "lastEndedAtMs": 958.738625,
+            "userCpuMicroseconds": 19847,
+            "systemCpuMicroseconds": 4255,
+            "pid": 60057,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "skill-revisions",
+            "invocations": 1,
+            "firstStartedAtMs": 1629.769334,
+            "lastEndedAtMs": 1629.82575,
+            "userCpuMicroseconds": 54,
+            "systemCpuMicroseconds": 2,
+            "pid": 60057,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "skill-catalog",
+            "invocations": 7,
+            "firstStartedAtMs": 1629.829209,
+            "lastEndedAtMs": 6478.09375,
+            "userCpuMicroseconds": 2066740,
+            "systemCpuMicroseconds": 4143685,
+            "pid": 60057,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "skill-source-review",
+            "invocations": 6,
+            "firstStartedAtMs": 1630.382625,
+            "lastEndedAtMs": 6308.428834,
+            "userCpuMicroseconds": 1977980,
+            "systemCpuMicroseconds": 3989726,
+            "pid": 60057,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "skill-materialization",
+            "invocations": 1038,
+            "firstStartedAtMs": 1630.5175,
+            "lastEndedAtMs": 6477.983125,
+            "userCpuMicroseconds": 2066017,
+            "systemCpuMicroseconds": 4143488,
+            "pid": 60057,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          }
+        ],
+        "exactRecordedTimestampCrosschecks": [
+          {
+            "phase": "bootstrap-pre-listen",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "bootstrap-deferred",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "database-initialize",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "database-migrations",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "skill-revisions",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "skill-catalog",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "skill-source-review",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "skill-materialization",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          }
+        ],
+        "probeSamples": 6432,
+        "probeBytes": 177308,
+        "probeFailed": false,
+        "probeSaturated": false,
+        "probeClosedAtArchivedSnapshot": false,
+        "limits": {
+          "maxSamples": 262144,
+          "maxOutputBytes": 33554432
+        },
+        "meaning": "Real process.cpuUsage counter deltas for same backend PID at exact existing performance.now boundary keys. CPU sampling follows timestamp capture; observer cost is included. Repeated phase first→last interval includes gaps, unrelated/parallel process work and nested phases; totals are not additive/exclusive.",
+        "observerOverhead": "Forwarding performance.now captures CPU plus periodic synchronous private-file flush. This is instrumentation-only, not valid latency baseline or causal attribution.",
+        "closedFlag": "closed=false is the last pre-termination probe snapshot; it is not ownership-zero evidence. Owned process exit and socket settlement are separately confirmed."
+      },
+      "startupPhases": [
+        {
+          "phase": "bootstrap-pre-listen",
+          "invocations": 1,
+          "elapsedMs": 254.094875,
+          "contentSelects": 84,
+          "contentBytes": 431139,
+          "contentUnknownRows": 5162,
+          "fsContentReads": 20,
+          "fsContentWrites": 20,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "bootstrap-deferred",
+          "invocations": 1,
+          "elapsedMs": 5572.067499999999,
+          "contentSelects": 53,
+          "contentBytes": 121966,
+          "contentUnknownRows": 595,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "database-initialize",
+          "invocations": 1,
+          "elapsedMs": 46.12291600000003,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "database-migrations",
+          "invocations": 1,
+          "elapsedMs": 15.265165999999908,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "skill-revisions",
+          "invocations": 1,
+          "elapsedMs": 0.05641599999989921,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "skill-catalog",
+          "invocations": 7,
+          "elapsedMs": 3.208625000000211,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "skill-source-review",
+          "invocations": 6,
+          "elapsedMs": 0.6768750000005639,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "skill-materialization",
+          "invocations": 1038,
+          "elapsedMs": 4837.928828999995,
+          "contentSelects": 3114,
+          "contentBytes": 45241024,
+          "contentUnknownRows": 2066,
+          "fsContentReads": 8086,
+          "fsContentWrites": 8066,
+          "packagesRebuilt": 1038,
+          "packagesSkipped": 0
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 8,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "platformCleanup": {
+        "status": "actual-http-server-closed",
+        "wasListening": true,
+        "everListening": true,
+        "closedObserved": true,
+        "remainingSockets": 0,
+        "closeCallback": "success"
+      },
+      "inputs": [
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-representative-r2/artifacts/cold-launch-result.json",
+          "bytes": 147577,
+          "sha256": "d6ac9038be2ee4186650783a09a14dc53210009c533b858214fe1d9148d1c416"
+        },
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-representative-r2/artifacts/startup-populated-cold.json",
+          "bytes": 61730,
+          "sha256": "8714af8aaac943ca42d6bc6938512501c8021894fd66317a504a9010cda598bf"
+        },
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-representative-r2/artifacts/cold-before-first-spawn.json",
+          "bytes": 46750,
+          "sha256": "753da1d29fc28cad16173f154bce9cbb5f62a49e73279c1ad68e6526a42ef8df"
+        },
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-representative-r2/artifacts/startup-cpu/60057.json",
+          "bytes": 177308,
+          "sha256": "89a41bed44c2e6f28a332b4f2c39c49c0e6215d5798f11efb5d1cc0313a7f159"
+        }
+      ]
+    },
+    {
+      "profile": "large",
+      "artifacts": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-large-r1/artifacts",
+      "cliStatus": "passed",
+      "packagedStatus": "quality-passed-performance-inconclusive",
+      "sourceFingerprint": "3f03bd76e7c7780ca72b8f2746b791d2bd89e153030d679feb7fd47079510f96",
+      "launchAttempts": 1,
+      "fixtureBeforeFirstSpawn": {
+        "skillCount": 2056,
+        "fileCount": 16112,
+        "contentBytes": 90238116,
+        "entityFileCount": 84,
+        "entityCount": 85,
+        "schemaSource": "all actual Lilka entity exports synchronized; versioned migrations and app bootstrap have NOT run",
+        "firstPackagedLaunch": true,
+        "materializationBeforeLaunch": "absent",
+        "endpointPolicy": "no-provider-or-network-config"
+      },
+      "canonical": {
+        "before": {
+          "skillCount": 2056,
+          "fileCount": 16112,
+          "contentBytes": 90238116,
+          "skillsSha256": "224ed037419dd2701e9cdc1b82e3e03783d0a41f65400bc9ed15e82795e7fd40",
+          "filesSha256": "e34b2d357a1d94c8e7fb1471730057d84a3e02ddf7c16567b9fe48d8613c0358"
+        },
+        "rawAfter": {
+          "skillCount": 2056,
+          "fileCount": 16112,
+          "contentBytes": 90238116,
+          "skillsSha256": "19e3b5d61bf4caade8bd11bf533c4b934b9e02e858a21778211661b90d29b684",
+          "filesSha256": "e34b2d357a1d94c8e7fb1471730057d84a3e02ddf7c16567b9fe48d8613c0358"
+        },
+        "expectedMigrationProjectedAfter": {
+          "skillCount": 2056,
+          "fileCount": 16112,
+          "contentBytes": 90238116,
+          "skillsSha256": "224ed037419dd2701e9cdc1b82e3e03783d0a41f65400bc9ed15e82795e7fd40",
+          "filesSha256": "e34b2d357a1d94c8e7fb1471730057d84a3e02ddf7c16567b9fe48d8613c0358"
+        },
+        "onlyPermittedTransformation": {
+          "field": "skill_entity.originProjectId",
+          "from": null,
+          "to": "5fc1c1cd-8a83-4093-88be-eab0d831cfae",
+          "targetVerifiedBy": "project_entity.localFolderPath equals private HOME",
+          "allOtherCanonicalFieldsAndFileContentUnchanged": true
+        },
+        "checks": "Before-spawn artifact matches scenario before and projected after; full file hash and non-origin skill fields unchanged. Actual postmigration origin field is not silently omitted."
+      },
+      "packages": {
+        "files": 16112,
+        "bytes": 90238116,
+        "sha256": "dae77345a2d4af683b621fd43fe43aa053e7f717d4ddd9e71a377e63ffee4536"
+      },
+      "catalog": {
+        "pages": 21,
+        "fixtureSkills": 2056
+      },
+      "inferenceCounts": {
+        "conversation_generation_run_entity": 0,
+        "execution_model_call_entity": 0
+      },
+      "cpu": {
+        "phases": [
+          {
+            "phase": "bootstrap-pre-listen",
+            "invocations": 1,
+            "firstStartedAtMs": 1152.439333,
+            "lastEndedAtMs": 1684.584208,
+            "userCpuMicroseconds": 636856,
+            "systemCpuMicroseconds": 111590,
+            "pid": 60452,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "bootstrap-deferred",
+            "invocations": 1,
+            "firstStartedAtMs": 1690.226458,
+            "lastEndedAtMs": 11529.386625,
+            "userCpuMicroseconds": 4240792,
+            "systemCpuMicroseconds": 8240943,
+            "pid": 60452,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "database-initialize",
+            "invocations": 1,
+            "firstStartedAtMs": 896.985958,
+            "lastEndedAtMs": 945.221958,
+            "userCpuMicroseconds": 150680,
+            "systemCpuMicroseconds": 6230,
+            "pid": 60452,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "database-migrations",
+            "invocations": 1,
+            "firstStartedAtMs": 945.23375,
+            "lastEndedAtMs": 961.998375,
+            "userCpuMicroseconds": 20867,
+            "systemCpuMicroseconds": 5470,
+            "pid": 60452,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "skill-revisions",
+            "invocations": 1,
+            "firstStartedAtMs": 2067.277667,
+            "lastEndedAtMs": 2067.314208,
+            "userCpuMicroseconds": 34,
+            "systemCpuMicroseconds": 1,
+            "pid": 60452,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "skill-catalog",
+            "invocations": 12,
+            "firstStartedAtMs": 2067.318125,
+            "lastEndedAtMs": 11092.585792,
+            "userCpuMicroseconds": 3479748,
+            "systemCpuMicroseconds": 7882620,
+            "pid": 60452,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "skill-source-review",
+            "invocations": 11,
+            "firstStartedAtMs": 2067.842333,
+            "lastEndedAtMs": 10849.541167,
+            "userCpuMicroseconds": 3390522,
+            "systemCpuMicroseconds": 7660592,
+            "pid": 60452,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          },
+          {
+            "phase": "skill-materialization",
+            "invocations": 2066,
+            "firstStartedAtMs": 2067.99575,
+            "lastEndedAtMs": 11092.524292,
+            "userCpuMicroseconds": 3479092,
+            "systemCpuMicroseconds": 7882469,
+            "pid": 60452,
+            "meaning": "Whole-process inclusive CPU between first start/last end; nested/parallel work overlaps, not additive or exclusive."
+          }
+        ],
+        "exactRecordedTimestampCrosschecks": [
+          {
+            "phase": "bootstrap-pre-listen",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "bootstrap-deferred",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "database-initialize",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "database-migrations",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "skill-revisions",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "skill-catalog",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "skill-source-review",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          },
+          {
+            "phase": "skill-materialization",
+            "exactBoundaryCpuMatches": true,
+            "pidMatches": true
+          }
+        ],
+        "probeSamples": 8567,
+        "probeBytes": 241443,
+        "probeFailed": false,
+        "probeSaturated": false,
+        "probeClosedAtArchivedSnapshot": false,
+        "limits": {
+          "maxSamples": 262144,
+          "maxOutputBytes": 33554432
+        },
+        "meaning": "Real process.cpuUsage counter deltas for same backend PID at exact existing performance.now boundary keys. CPU sampling follows timestamp capture; observer cost is included. Repeated phase first→last interval includes gaps, unrelated/parallel process work and nested phases; totals are not additive/exclusive.",
+        "observerOverhead": "Forwarding performance.now captures CPU plus periodic synchronous private-file flush. This is instrumentation-only, not valid latency baseline or causal attribution.",
+        "closedFlag": "closed=false is the last pre-termination probe snapshot; it is not ownership-zero evidence. Owned process exit and socket settlement are separately confirmed."
+      },
+      "startupPhases": [
+        {
+          "phase": "bootstrap-pre-listen",
+          "invocations": 1,
+          "elapsedMs": 532.144875,
+          "contentSelects": 84,
+          "contentBytes": 431139,
+          "contentUnknownRows": 10302,
+          "fsContentReads": 20,
+          "fsContentWrites": 20,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "bootstrap-deferred",
+          "invocations": 1,
+          "elapsedMs": 9839.160166999998,
+          "contentSelects": 53,
+          "contentBytes": 121966,
+          "contentUnknownRows": 595,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "database-initialize",
+          "invocations": 1,
+          "elapsedMs": 48.23599999999999,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "database-migrations",
+          "invocations": 1,
+          "elapsedMs": 16.764625000000024,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "skill-revisions",
+          "invocations": 1,
+          "elapsedMs": 0.03654099999994287,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "skill-catalog",
+          "invocations": 12,
+          "elapsedMs": 6.450665999998819,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "skill-source-review",
+          "invocations": 11,
+          "elapsedMs": 1.1726249999987886,
+          "contentSelects": 0,
+          "contentBytes": 0,
+          "contentUnknownRows": 0,
+          "fsContentReads": 0,
+          "fsContentWrites": 0,
+          "packagesRebuilt": 0,
+          "packagesSkipped": 0
+        },
+        {
+          "phase": "skill-materialization",
+          "invocations": 2066,
+          "elapsedMs": 9007.665032999968,
+          "contentSelects": 6198,
+          "contentBytes": 90360082,
+          "contentUnknownRows": 4122,
+          "fsContentReads": 16142,
+          "fsContentWrites": 16122,
+          "packagesRebuilt": 2066,
+          "packagesSkipped": 0
+        }
+      ],
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 8,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM"
+      },
+      "platformCleanup": {
+        "status": "actual-http-server-closed",
+        "wasListening": true,
+        "everListening": true,
+        "closedObserved": true,
+        "remainingSockets": 0,
+        "closeCallback": "success"
+      },
+      "inputs": [
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-large-r1/artifacts/cold-launch-result.json",
+          "bytes": 259649,
+          "sha256": "e1678c92d8445428c32736c53b875eaf472b4ce728c95ba5c2e804d40fe6fc4f"
+        },
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-large-r1/artifacts/startup-populated-cold.json",
+          "bytes": 109031,
+          "sha256": "f716b717a732100e52a782f45c8663e6dfe38f92ba454126ab82e0c6ce6d9667"
+        },
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-large-r1/artifacts/cold-before-first-spawn.json",
+          "bytes": 91964,
+          "sha256": "b4b5531bd8ceb3fc6cf5d0fcc3e755e2fec805077556a8dbc31c6e3eaa4dc87a"
+        },
+        {
+          "path": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-large-r1/artifacts/startup-cpu/60452.json",
+          "bytes": 241443,
+          "sha256": "806b3813bef5f1a8514add4cb73580d1df53e65a4fbe82294acdae7533912b3f"
+        }
+      ]
+    }
+  ],
+  "preservedNegative": {
+    "path": "/tmp/lilka-performance-implementation-20261021/v36-extension-cold-representative-r1/artifacts",
+    "classification": "Packaged quality/oracles passed, CLI failed fixture HTTP cleanup ERR_SERVER_NOT_RUNNING; not counted as final passed launch. Immutable original remains preserved.",
+    "fixEvidence": "Real Bun HTTP held-response/socket cleanup, arbitrary callback failure and pre-abort guard are among6focused component tests; final artifact0Vwd3g, log/tmp/lilka-cold-startup-http-cleanup-final.log."
+  },
+  "reviewLimits": [
+    "DataSource actual full entity schema was populated before the FIRST packaged process; versioned migrations and app bootstrap had not run. This is not normal-API seed followed by reopen.",
+    "Cold means first packaged process/new private data root, not dropped OS filesystem cache or physical disk cold-cache benchmark.",
+    "Artifacts establish package/content equality through the actual runtime oracle; private roots were cleaned. This peer reread archived reports and CPU raw samples, not deleted source SQLite or packages.",
+    "Eight recorded phases have real inclusive CPU intervals; absent noninvoked ninth phase is not fabricated as zero.",
+    "Application/global performance, production Chromium equivalence and universal isolation are separate gates. Startup and ACP latency regressions from uninstrumented repeated comparison are not explained or invalidated by this instrumented run.",
+    "Both cleanup8/0 and actual HTTP closed event/0sockets are confirmed; do not infer all native hooks from supervisor count alone."
+  ],
+  "sourceAndHarnessFrozen": true
+}

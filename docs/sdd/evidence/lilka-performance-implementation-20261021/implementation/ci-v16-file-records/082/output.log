@@ -1,0 +1,23 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/shared/helpers/sqlite-write-coordinator.test.ts:
+(pass) registers a manager-owned transaction so nested journal writes share its manager and commit [8.83ms]
+(pass) serializes read-modify-write transactions from independent default managers [4.85ms]
+(pass) joins an explicit manager so nested writes roll back with the outer transaction and the queue recovers [0.71ms]
+(pass) allows nested repository writes without deadlocking the owning operation [0.35ms]
+(pass) does not reuse a committed transaction manager for the next transaction in one synchronization slot [0.55ms]
+(pass) does not let a delayed descendant reuse an expired queue owner [21.49ms]
+(pass) retries a transient SQLITE_BUSY write and eventually succeeds without surfacing the error [68.08ms]
+(pass) gives up after exhausting retries and rethrows a persistent lock error [1193.32ms]
+(pass) does not retry non-lock errors [0.65ms]
+(pass) reuses the active transaction manager for a nested runSerializedTransaction instead of opening a second transaction [0.59ms]
+(pass) nested runSerializedTransaction shares the outer transaction atomicity (rolls back together) [0.67ms]
+(pass) retries the transient nested-transaction error and eventually succeeds [16.41ms]
+(pass) runSerializedManagerTransaction reuses the active owner transaction instead of opening a second one [0.79ms]
+(pass) rolls back a nested runSerializedManagerTransaction with the outer serialized transaction [0.45ms]
+(pass) A04 bounds and instruments the shared SQLite queue, awaits capacity and cancels waiting journal admission [1.46ms]
+
+ 15 pass
+ 0 fail
+ 40 expect() calls
+Ran 15 tests across 1 file. [1482.00ms]

@@ -1,0 +1,35 @@
+{
+  "version": "v38",
+  "status": "failed",
+  "campaigns": [
+    {
+      "name": "optimistic-acp-feedback",
+      "modes": [
+        "--local-campaign=optimistic-acp-feedback"
+      ],
+      "startedAtUtc": "2026-10-23T01:08:01.178410+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-optimistic-acp-feedback-20261023T010801Z.log",
+      "exitCode": 1,
+      "finishedAtUtc": "2026-10-23T01:08:17.025793+00:00",
+      "status": "failed",
+      "error": {
+        "name": "Error",
+        "message": "ACP_FIXTURE_EVENT_TIMEOUT"
+      },
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 18,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-2JQPby/artifacts",
+      "strictLoopback": true
+    }
+  ]
+}

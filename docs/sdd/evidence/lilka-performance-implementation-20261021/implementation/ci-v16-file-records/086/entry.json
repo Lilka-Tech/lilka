@@ -1,0 +1,33 @@
+{
+  "group": "journal-replay-backpressure-restart",
+  "file": "test/harness/desktop/scenarios/backend/dialogue-storage-budget.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 8,
+  "failed": 0,
+  "durationMs": 575,
+  "sourceSha256": "7583229d47504309b739e88cf813c36131cedccc6021208d6979a197d190ebed",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "469ad13c-3254-49e7-8ee3-b00ca3a738fc",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-vjn12j/artifacts"
+}

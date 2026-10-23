@@ -80,6 +80,19 @@ export const McpResponseSchema = McpSchemas.full.extend({
   envData: z.record(z.string(), z.string()).nullable().optional(),
   tools: z.array(McpToolResponseSchema).nullable().optional(),
 });
+export const McpCatalogResponseSchema = McpResponseSchema.pick({
+  id: true,
+  name: true,
+  transport: true,
+  command: true,
+  url: true,
+  originCapabilityId: true,
+  originProjectId: true,
+  isProjectShadow: true,
+  connectionStatus: true,
+})
+  .extend({ toolCount: z.number().int().nonnegative() })
+  .array();
 export const McpListResponseSchema = z.array(McpResponseSchema);
 
 export type CreateMcpInput = z.infer<typeof CreateMcpSchema>;

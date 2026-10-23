@@ -1,3 +1,4 @@
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { describe, expect, it, mock } from 'bun:test';
 import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
@@ -19,7 +20,7 @@ function fixture(tokens: number, actualBudget = false, checkpoint: any = null, l
       ? actualWindow
       : ({ estimateMessagesTokens: () => tokens, estimatePromptTokens: () => 0, estimateTextTokens: () => 0, boundWithExclusions: bound } as any),
     { findHistoryByConversationId: async () => [{ id: 'old' }, { id: 'recent' }, { id: 'latest' }], markMessagesExcludedFromContext: async () => {} } as any,
-    { findActive: async () => checkpoint } as any,
+    { findActiveBounded: async () => checkpoint } as any,
     { compact } as any,
     { getModelInstanceAsync: async () => ({}) } as any,
     { info() {}, warn() {} } as any,
@@ -34,6 +35,7 @@ function fixture(tokens: number, actualBudget = false, checkpoint: any = null, l
     content,
   );
   const input = {
+    contextOwner: new ContextSourceOwner(),
     conversationId: 'conversation' as any,
     projectId: 'project' as any,
     generationRunId: 'run',
@@ -45,6 +47,7 @@ function fixture(tokens: number, actualBudget = false, checkpoint: any = null, l
     currentPrompt: [],
     model: { contextWindow: 10000 } as any,
   };
+  Object.defineProperty(input, "durableHistory", { enumerable: true, get: () => input.history });
   return { service, input, events, compact, bound };
 }
 

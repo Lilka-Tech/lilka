@@ -1,4 +1,11 @@
-import { explicitSkillDelivery } from '../services/capability-context';
+import { retainTranscriptValue } from '../services/journal-transcript-retention';
+import { JournalTranscriptSourceService, type JournalTranscriptOwner } from '../services/journal-transcript-source.service';
+import { JournalTranscriptRetention } from '../services/journal-transcript-retention';
+import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
+import { fullPersistenceRecovery } from '../services/full-persistence-recovery';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
+import { findLocalResourceError } from '../services/local-resource-error';
+import { StreamRunRetention, StreamCapacityError } from '@/server/lilka/messages/domain/services/stream-resource-budget';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -45,7 +52,7 @@ import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
-import { ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
+import { type CapturedConversationContextPlan, ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
 import { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
@@ -55,6 +62,7 @@ import { AcpWarmSessionService } from '../services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from '../services/agent-capability-resolver.service';
 import { resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
+import { explicitSkillDelivery } from '../services/capability-context';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
 import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
 import { FreeResourceReadinessService } from '../services/free-resource-readiness.service';
@@ -71,12 +79,19 @@ import { ObservedGenerationMetrics } from '../services/observed-generation-metri
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { StableAgentLifecycle } from '../services/stable-agent-lifecycle';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
-import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
-import { mergePersistableStreamParts } from '../services/stream-part-coalescence';
+import { routerStreamIdleTimeout, StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
+import { mergePersistableStreamParts, narrativePartText } from '../services/stream-part-coalescence';
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 import type { StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
 import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
+
+type DeliveryRecoveryContext = {
+  version: 1;
+  parsedPrompt: ParsedUserPrompt[];
+  capturedContextPlan: CapturedConversationContextPlan | null;
+  sessionContext: string | null;
+};
 
 @Injectable()
 export class GenerateConversationStreamUseCase {
@@ -109,10 +124,12 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly contextHooks?: ConversationContextHookContract,
     @Optional() private readonly stableLifecycle?: StableAgentLifecycle,
     @Optional() private readonly contextHookPlanSlot?: never,
-    @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
+    @Optional()
+    private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly removedContextSelectionSlot?: never,
     @Optional() private readonly removedTelemetrySlot?: never,
     @Optional() private readonly freeReadiness?: FreeResourceReadinessService,
+    @Optional() private readonly transcriptSources?: JournalTranscriptSourceService,
   ) {}
 
   private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
@@ -120,8 +137,65 @@ export class GenerateConversationStreamUseCase {
     return merged || undefined;
   }
 
+  private async validateDeliveryResume(input: StartConversationGenerationInput, borrowedOwner?: ContextSourceOwner) {
+    const owner = borrowedOwner ?? new ContextSourceOwner();
+    try { return await this.validateDeliveryResumeOwned(input, owner); }
+    finally { if (!borrowedOwner) owner.close(); }
+  }
+
+  private async validateDeliveryResumeOwned(input: StartConversationGenerationInput, owner: ContextSourceOwner) {
+    if (!input.resumeUserMessageId) {
+      if (input.deliveryRecovery) throw new BadRequestException('SUBAGENT_RESUME_MESSAGE_REQUIRED');
+      return undefined;
+    }
+    const user = await this.messagesRepository.findContextMessageById(input.resumeUserMessageId, owner);
+    const settings = await this.userSettingsService.getOrCreateDefault();
+    if (input.accountUserId && input.accountUserId !== (settings.activeAccountId ?? settings.id))
+      throw new BadRequestException('SUBAGENT_PRINCIPAL_CHANGED');
+    const identity = resolveAuthorIdentity(settings);
+    const provenance = user.providerMetadata?.conversationMessage as StartConversationGenerationInput['conversationMessage'];
+    const content =
+      typeof user.content === 'string'
+        ? user.content
+        : user.content.flatMap((part) => (part.type === 'text' && 'text' in part ? [part.text] : [])).join('');
+    if (
+      !input.conversationId ||
+      user.conversationId !== input.conversationId ||
+      user.role !== MessageRole.USER ||
+      user.actorUserId !== identity.authorId ||
+      !input.conversationMessage ||
+      !provenance ||
+      provenance.targetConversationId !== input.conversationId ||
+      content !== input.userPrompt.trim() ||
+      provenance.message !== content ||
+      Object.entries(input.conversationMessage).some(([key, value]) => provenance[key as keyof typeof provenance] !== value) ||
+      input.editFromMessageId ||
+      input.commandId ||
+      input.attachments?.length ||
+      input.uploadedAttachmentParts?.length
+    ) {
+      throw new BadRequestException('SUBAGENT_RESUME_MESSAGE_MISMATCH');
+    }
+    const snapshot = user.providerMetadata?.subagentRecoveryContext as DeliveryRecoveryContext | undefined;
+    // An interrupted hook may already have produced effects. Without its completed
+    // snapshot recovery needs reconciliation, never a second hook execution.
+    if (input.deliveryRecovery && (snapshot?.version !== 1 || !Array.isArray(snapshot.parsedPrompt))) {
+      throw new BadRequestException('SUBAGENT_RETRY_CONTEXT_REQUIRES_RECONCILIATION');
+    }
+    if (!(await this.messagesRepository.hasActiveContextMessage(input.conversationId, user.id))) throw new BadRequestException('SUBAGENT_RESUME_CONTEXT_ANCHOR_MISSING');
+    return user;
+  }
+
   async *execute(input: StartConversationGenerationInput): AsyncGenerator<MessageStreamChunk, string, unknown> {
     let agent = await this.agentService.queryAgentById(input.agentId);
+    if (input.subagentExecutionContext) {
+      const inherited = input.subagentExecutionContext;
+      if ((inherited.currentDepth ?? 1) >= (inherited.maxDepth ?? 3)) throw new BadRequestException('SUBAGENT_MAX_DEPTH');
+      const entries = resolveAgentExecutionEntries(agent);
+      if (entries[0]?.type !== 'model') throw new BadRequestException('SUBAGENT_NATIVE_ENGINE_REQUIRED');
+      if (entries.some((entry) => inherited.ancestorDeniedEngines?.some((denied) => denied.kind === entry.type && denied.id === entry.id)))
+        throw new BadRequestException('SUBAGENT_ANCESTOR_ENGINE_DENIED');
+    }
     const inheritedEngineAgentId = input.hookEngineSourceAgentId ?? input.compressionSourceAgentId;
     if (inheritedEngineAgentId) {
       if (input.lifecycleTrigger !== 'child' || !input.hookActionPath?.length)
@@ -129,7 +203,8 @@ export class GenerateConversationStreamUseCase {
       const source = await this.agentService.queryAgentById(inheritedEngineAgentId);
       assertAgentProjectScope(source, input.projectId);
       const parent = input.parentConversationId ? await this.conversationService.queryById(input.parentConversationId) : null;
-      if (parent && (parent.projectId ?? null) !== (input.projectId ?? null)) throw new BadRequestException('Hook engine source conversation belongs to another project');
+      if (parent && (parent.projectId ?? null) !== (input.projectId ?? null))
+        throw new BadRequestException('Hook engine source conversation belongs to another project');
       agent = {
         ...agent,
         model: source.model,
@@ -144,10 +219,13 @@ export class GenerateConversationStreamUseCase {
         fallbackAcpProviders: source.fallbackAcpProviders,
       };
     }
-    const scopedInput: StartConversationGenerationInput & { generationRunId: UUID } = {
+    const scopedInput: StartConversationGenerationInput & {
+      generationRunId: UUID;
+    } = {
       ...input,
       generationRunId: input.generationRunId ?? (randomUUID() as UUID),
     };
+    await this.validateDeliveryResume(scopedInput);
     // Lifecycle hooks need the persisted identity even on the first message of a new chat.
     // Authorize before creating the conversation or executing any hook.
     if (this.stableLifecycle) {
@@ -157,12 +235,18 @@ export class GenerateConversationStreamUseCase {
       }
       assertAgentProjectScope(agent, existing ? existing.projectId : scopedInput.projectId);
       if (!scopedInput.conversationId) {
-        scopedInput.conversationId = await this.resolveConversationId({ ...scopedInput, targetName: agent.name });
-        yield { type: 'conversation-created', conversationId: scopedInput.conversationId };
+        scopedInput.conversationId = await this.resolveConversationId({
+          ...scopedInput,
+          targetName: agent.name,
+        });
+        yield {
+          type: 'conversation-created',
+          conversationId: scopedInput.conversationId,
+        };
       }
     }
     const stream = this.executeForAgent(scopedInput, agent, []);
-    if (!this.stableLifecycle) return yield* stream;
+    if (!this.stableLifecycle || input.deliveryRecovery) return yield* stream;
     const lifecycleProjectId =
       input.projectId ??
       (scopedInput.conversationId ? ((await this.conversationService.queryById(scopedInput.conversationId)).projectId ?? undefined) : undefined) ??
@@ -175,7 +259,7 @@ export class GenerateConversationStreamUseCase {
       userId: input.accountUserId,
       actionPath: input.hookActionPath,
       conversationId: scopedInput.conversationId,
-      userMessageCount: await this.countUserMessages(scopedInput.conversationId),
+      userMessageCount: await this.countUserMessages(scopedInput.conversationId, scopedInput.resumeUserMessageId),
     };
     const turn = this.stableLifecycle.executeStream(
       {
@@ -209,6 +293,17 @@ export class GenerateConversationStreamUseCase {
     agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
     observedStreamParts: StoredStreamPart[],
   ): AsyncGenerator<MessageStreamChunk, string, unknown> {
+    const contextOwner = new ContextSourceOwner();
+    try { return yield* this.executeForAgentOwned(input, agent, observedStreamParts, contextOwner); }
+    finally { contextOwner.close(); }
+  }
+
+  private async *executeForAgentOwned(
+    input: Parameters<GenerateConversationStreamUseCase['execute']>[0],
+    agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
+    observedStreamParts: StoredStreamPart[],
+    contextOwner: ContextSourceOwner,
+  ): AsyncGenerator<MessageStreamChunk, string, unknown> {
     const observedMetrics = new ObservedGenerationMetrics(Date.now, input.requestStartedAt);
     this.logger.info(
       `Generating conversation message stream: ${JSON.stringify({
@@ -222,6 +317,8 @@ export class GenerateConversationStreamUseCase {
 
     let resultStream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult | undefined, unknown> | undefined;
     let resolvedConversationId: UUID | null = null;
+    const runRetention = new StreamRunRetention();
+    const transcriptRetention = this.transcriptSources && this.executionJournal ? new JournalTranscriptRetention() : undefined;
     let partialText = '';
     const partialStreamParts: StoredStreamPart[] = [];
     const fallbackEvents: Array<{
@@ -232,8 +329,12 @@ export class GenerateConversationStreamUseCase {
       hadToolActivity?: boolean;
       continuationPartsCount?: number;
     }> = [];
-    const journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null } = { call: null, buffer: null };
+    const journalState: {
+      call: ExecutionModelCallEntity | null;
+      buffer: JournalPartBuffer | null;
+    } = { call: null, buffer: null };
     let assistantPersisted = false;
+    let primaryFailure: unknown;
     /** Tracks the model entity that was actually used for cost calculation (ISSUE 1). */
     let usedModelEntity: ModelEntity | null | undefined;
     let completedGeneration: AssistantGenerationResult | undefined;
@@ -248,7 +349,10 @@ export class GenerateConversationStreamUseCase {
       `Loaded agent for conversation message stream: ${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, model: agent.model?.name })}`,
     );
 
-    const conversationId = await this.resolveConversationId({ ...input, targetName: agent.name });
+    const conversationId = await this.resolveConversationId({
+      ...input,
+      targetName: agent.name,
+    });
     resolvedConversationId = conversationId;
     if (!input.conversationId) {
       yield { type: 'conversation-created', conversationId };
@@ -294,12 +398,16 @@ export class GenerateConversationStreamUseCase {
     // plus a display name. No avatar/photo is stored.
     const authorIdentity = resolveAuthorIdentity(input.accountUserId ? { ...userSettings, activeAccountId: input.accountUserId } : userSettings);
 
-    const parsedPrompt: ParsedUserPrompt[] = [
-      ...this.userPromptParser.parse(resolvedPrompt.prompt),
-      ...resolvedPrompt.parts,
-      ...attachmentParts,
-      ...(input.uploadedAttachmentParts ?? []),
-    ];
+    const resumedUser = await this.validateDeliveryResume(input, contextOwner);
+    const recoverySnapshot = resumedUser?.providerMetadata?.subagentRecoveryContext as DeliveryRecoveryContext | undefined;
+    const parsedPrompt: ParsedUserPrompt[] = input.deliveryRecovery
+      ? recoverySnapshot!.parsedPrompt
+      : [
+          ...this.userPromptParser.parse(resolvedPrompt.prompt),
+          ...resolvedPrompt.parts,
+          ...attachmentParts,
+          ...(input.uploadedAttachmentParts ?? []),
+        ];
     let acpPromptPartsPromise: Promise<ParsedUserPrompt[]> | null = null;
     const resolveAcpPrompt = async (): Promise<string> => {
       if (!agent.model?.inputModalities?.includes('audio') || !input.attachments?.length) return this.toAcpUserPrompt(parsedPrompt);
@@ -325,17 +433,17 @@ export class GenerateConversationStreamUseCase {
 
     const systemPrompt = agent.systemPrompt ?? undefined;
 
-    const [loadedConversationHistory, activeContextHistory] = await Promise.all([
-      this.messagesRepository.findHistoryByConversationId(conversationId),
-      this.messagesRepository.findContextHistoryByConversationId(conversationId),
-    ]);
-    const history = activeContextHistory;
+    const activeContextHistory = await this.messagesRepository.findContextHistoryByConversationId(conversationId, contextOwner);
+    const recoveryAnchor = input.resumeUserMessageId ? activeContextHistory.findIndex((message) => message.id === input.resumeUserMessageId) : -1;
+    if (input.resumeUserMessageId && recoveryAnchor < 0) throw new BadRequestException('SUBAGENT_RESUME_CONTEXT_ANCHOR_MISSING');
+    const history = recoveryAnchor >= 0 ? activeContextHistory.slice(0, recoveryAnchor) : activeContextHistory;
     let executionContextHistory = history;
     let conversationContext: string | undefined;
     let turnHookContext: string | null = null;
     let sessionContext: string | null = null;
-    const capturedContextPlan =
-      projectId && conversation.kind !== ConversationKind.AGENCY
+    const capturedContextPlan = input.deliveryRecovery
+      ? recoverySnapshot!.capturedContextPlan
+      : projectId && conversation.kind !== ConversationKind.AGENCY
         ? await this.contextHooks?.capture({
             projectId,
             agentId: input.agentId,
@@ -347,19 +455,33 @@ export class GenerateConversationStreamUseCase {
           })
         : undefined;
     const activeProjectId = conversation.projectId ?? input.projectId ?? null;
-    sessionContext = selectConversationSessionContext({
-      inherited: conversation.parentConversationId ? conversation.sessionContext : null,
-      persisted: conversation.sessionContext,
-      hookInstructions: capturedContextPlan?.instructions,
+    sessionContext = input.deliveryRecovery
+      ? recoverySnapshot!.sessionContext
+      : selectConversationSessionContext({
+          inherited: conversation.parentConversationId ? conversation.sessionContext : null,
+          persisted: conversation.sessionContext,
+          hookInstructions: capturedContextPlan?.instructions,
+        });
+    const conversationTrace = await this.executionTraces?.ensureConversationTrace({
+      projectId: projectId ?? null, principalId: privateMemoryPrincipal,
+      conversationId, generationRunId,
     });
-    const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
+    const transcriptOwner: JournalTranscriptOwner = { ownerKind:'conversation',conversationId,generationRunId,principalId:privateMemoryPrincipal };
+    const resolveJournalTranscript = async () => {
+      if (!conversationTrace || !this.transcriptSources) throw new Error('JOURNAL_TRANSCRIPT_SOURCE_UNAVAILABLE');
+      await journalState.buffer?.flush();
+      return this.transcriptSources.materializeForContext(conversationTrace.id,transcriptOwner,contextOwner,input.abortSignal);
+    };
     if (conversationTrace && input.lifecycleTrigger === 'child' && input.hookActionPath?.length) {
       await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
         type: 'hook.model-run.started',
         source: 'hook',
         idempotencyKey: `hook:model-run:${generationRunId}`,
         occurredAt: new Date(),
-        payload: { parentRunId: input.parentRunId ?? null, actionPath: input.hookActionPath },
+        payload: {
+          parentRunId: input.parentRunId ?? null,
+          actionPath: input.hookActionPath,
+        },
       });
     }
     // Editing a past user message resends an edited prompt: supersede that
@@ -368,34 +490,63 @@ export class GenerateConversationStreamUseCase {
     // then a fresh user message + generation continue from there.
     if (input.editFromMessageId && conversationId) {
       try {
-        const editAnchor = await this.messagesRepository.findById(input.editFromMessageId);
+        const editAnchor = await this.messagesRepository.findContextMessageById(input.editFromMessageId, contextOwner);
         if (editAnchor.conversationId === conversationId) {
           const superseded = await this.messagesRepository.deleteConversationMessagesFrom(editAnchor);
           this.logger.info(`Edit truncation superseded ${superseded} message(s) from ${input.editFromMessageId} in ${conversationId}`);
         }
       } catch (error) {
         this.logger.warn(
-          { error: error instanceof Error ? error.message : String(error), editFromMessageId: input.editFromMessageId },
+          {
+            error: error instanceof Error ? error.message : String(error),
+            editFromMessageId: input.editFromMessageId,
+          },
           'Edit truncation skipped: anchor message not found',
         );
       }
     }
-    const userMessage = await this.messagesRepository.createUserConversationMessage(
-      conversationId,
-      parsedPrompt,
-      authorIdentity.authorId as UUID,
-      generationRunId,
-      authorIdentity.authorName,
-    );
-    if (resolvedPrompt.appliedCommandProvenance) {
+    const userMessage =
+      resumedUser ??
+      (await this.messagesRepository.createUserConversationMessage(
+        conversationId,
+        parsedPrompt,
+        authorIdentity.authorId as UUID,
+        generationRunId,
+        authorIdentity.authorName,
+      ));
+    if (!resumedUser && (resolvedPrompt.appliedCommandProvenance || input.conversationMessage)) {
       await this.messagesRepository.updateMessage(userMessage.id, {
         providerMetadata: {
-          command: resolvedPrompt.appliedCommandProvenance,
-          originalPrompt: resolvedPrompt.originalPrompt,
-          effectivePrompt: resolvedPrompt.prompt,
+          ...(userMessage.providerMetadata ?? {}),
+          ...(resolvedPrompt.appliedCommandProvenance
+            ? {
+                command: resolvedPrompt.appliedCommandProvenance,
+                originalPrompt: resolvedPrompt.originalPrompt,
+                effectivePrompt: resolvedPrompt.prompt,
+              }
+            : {}),
+          ...(input.conversationMessage ? { conversationMessage: input.conversationMessage } : {}),
         },
       });
     }
+    if (input.resumeUserMessageId && !input.deliveryRecovery) {
+      const snapshot: DeliveryRecoveryContext = {
+        version: 1,
+        parsedPrompt,
+        capturedContextPlan: capturedContextPlan ?? null,
+        sessionContext,
+      };
+      await this.messagesRepository.updateMessage(userMessage.id, {
+        providerMetadata: {
+          ...userMessage.providerMetadata,
+          subagentRecoveryContext: snapshot,
+        },
+      });
+    }
+    await input.onUserMessagePersisted?.({
+      messageId: userMessage.id,
+      generationRunId,
+    });
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!conversationTrace || !this.executionJournal) return null;
       const call = await this.executionJournal.startModelCall({
@@ -407,7 +558,7 @@ export class GenerateConversationStreamUseCase {
         phase: backendAttempt === 1 ? 'initial' : 'retry',
       });
       journalState.call = await this.executionJournal.getModelCall(call.id);
-      journalState.buffer = new JournalPartBuffer(this.executionJournal, conversationTrace.id, call.id);
+      journalState.buffer = new JournalPartBuffer(this.executionJournal, conversationTrace.id, call.id, 16, 64 * 1024, { signal: input.abortSignal });
       return journalState.call;
     };
     if (projectId && conversation.kind !== ConversationKind.AGENCY) {
@@ -447,7 +598,7 @@ export class GenerateConversationStreamUseCase {
     this.logger.info(
       `Loaded conversation history: ${JSON.stringify({
         conversationId,
-        messages: loadedConversationHistory.length,
+        messages: activeContextHistory.length,
         activeContextMessages: activeContextHistory.length,
         boundedMessages: history.length,
         contextStrategy: agent.contextStrategy,
@@ -516,10 +667,11 @@ export class GenerateConversationStreamUseCase {
               }
               const handoffHistory = this.fallbackContinuation.prependHandoffHistory(executionContextHistory, continuationHandoff);
               const backendContext = await this.prepareConversationContext.execute({
+                contextOwner,
                 conversationId,
                 strategy: agent.contextStrategy,
                 history: handoffHistory,
-                durableHistory: loadedConversationHistory,
+                currentMessageId: userMessage.id,
                 currentPrompt: parsedPrompt,
                 backend: 'acp',
                 contextOverhead: [
@@ -540,13 +692,17 @@ export class GenerateConversationStreamUseCase {
                 continuationHandoff,
               );
               if (backendContext.checkpointCreated && backendContext.checkpoint) {
-                yield { type: 'context-compacted', checkpoint: this.toContextCheckpointEvent(backendContext.checkpoint) };
+                yield {
+                  type: 'context-compacted',
+                  checkpoint: this.toContextCheckpointEvent(backendContext.checkpoint),
+                };
               }
               if (backendContext.checkpoint && journalState.call && this.contextCheckpoints) {
                 await this.contextCheckpoints.linkResumeModelCall(backendContext.checkpoint.id, journalState.call.id);
               }
               await this.markJournalCallSent(journalState);
               resultStream = this.acpStream.generateStream({
+                transcriptRetention: conversationTrace ? transcriptRetention : undefined, resolveJournalTranscript,
                 memoryPrincipal: privateMemoryPrincipal,
                 agent,
                 engine: { kind: 'acp', id: entry.entity.id },
@@ -558,7 +714,12 @@ export class GenerateConversationStreamUseCase {
                 suppliedSkillIds: explicitSkillDelivery(parsedPrompt).skillIds,
                 images: parsedPrompt.flatMap((part) => {
                   if (part.type !== 'file' || !part.mediaType.startsWith('image/') || !part.dataUrl) return [];
-                  return [{ mimeType: part.mediaType, data: part.dataUrl.slice(part.dataUrl.indexOf(',') + 1) }];
+                  return [
+                    {
+                      mimeType: part.mediaType,
+                      data: part.dataUrl.slice(part.dataUrl.indexOf(',') + 1),
+                    },
+                  ];
                 }),
                 workspaceCwd: effectiveContext?.currentPath,
                 projectId: conversation.projectId ?? input.projectId,
@@ -590,10 +751,11 @@ export class GenerateConversationStreamUseCase {
             } else {
               const handoffHistory = this.fallbackContinuation.prependHandoffHistory(executionContextHistory, continuationHandoff);
               const backendContext = await this.prepareConversationContext.execute({
+                contextOwner,
                 conversationId,
                 strategy: agent.contextStrategy,
                 history: handoffHistory,
-                durableHistory: loadedConversationHistory,
+                currentMessageId: userMessage.id,
                 currentPrompt: parsedPrompt,
                 backend: 'model',
                 model: this.withContextWindowCap(entry.entity, input.compressionSourceAgentId ? null : userSettings.contextWindowCapTokens),
@@ -615,7 +777,10 @@ export class GenerateConversationStreamUseCase {
                 continuationHandoff,
               );
               if (backendContext.checkpointCreated && backendContext.checkpoint) {
-                yield { type: 'context-compacted', checkpoint: this.toContextCheckpointEvent(backendContext.checkpoint) };
+                yield {
+                  type: 'context-compacted',
+                  checkpoint: this.toContextCheckpointEvent(backendContext.checkpoint),
+                };
               }
               if (backendContext.checkpoint && journalState.call && this.contextCheckpoints) {
                 await this.contextCheckpoints.linkResumeModelCall(backendContext.checkpoint.id, journalState.call.id);
@@ -628,6 +793,8 @@ export class GenerateConversationStreamUseCase {
                 );
               }
               resultStream = this.aiContract.generateStream({
+                transcriptRetention: conversationTrace ? transcriptRetention : undefined, resolveJournalTranscript,
+                subagentExecutionContext: input.subagentExecutionContext,
                 userProfileId: privateMemoryPrincipal,
                 agent: { ...agent, systemPrompt, fallbackModels: [] },
                 userSettings,
@@ -663,7 +830,7 @@ export class GenerateConversationStreamUseCase {
             yield { type: 'generation-progress', phase: 'waiting-provider' };
             const guardedStream = withStreamIdleTimeout(resultStream as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>, {
               backend: entryName,
-              timeoutMs: userSettings.defaultTimeout,
+              timeoutMs: routerStreamIdleTimeout(userSettings.defaultTimeout, entry.type === 'model' ? entry.entity.routerConfig : undefined),
               onTimeout: () => attemptController.abort(),
               isPaused: () =>
                 this.acpUserPromptCoordinator.hasPending(generationRunId) ||
@@ -672,11 +839,14 @@ export class GenerateConversationStreamUseCase {
             });
             const onStreamChunk = async (chunk: MessageStreamChunk) => {
               observedMetrics.capture(chunk);
-              observedStreamParts.push(chunk as StoredStreamPart);
-              await journalState.buffer?.append(chunk);
+              if (transcriptRetention && conversationTrace) transcriptRetention.append(observedStreamParts,chunk as StoredStreamPart);
+              else runRetention.append(observedStreamParts, chunk as StoredStreamPart);
+              const journaled = await journalState.buffer?.append(chunk);
               if (this.shouldTrackPartialStreamPart(chunk)) {
-                partialStreamParts.push(chunk as StoredStreamPart);
+                if (transcriptRetention && conversationTrace) transcriptRetention.append(partialStreamParts,chunk as StoredStreamPart);
+                else runRetention.append(partialStreamParts, chunk as StoredStreamPart);
               }
+              return journaled ?? chunk;
             };
             completedGeneration = yield* workBrowserStreamJournal.track(
               onStreamChunk,
@@ -694,6 +864,8 @@ export class GenerateConversationStreamUseCase {
             usedModelEntity = entry.type === 'model' ? entry.entity : null;
             break;
           } catch (error) {
+            // Stop provider/tool continuation before awaiting diagnostic recovery.
+            attemptController.abort(error);
             lastError = error;
             if (agent.lilkaFreeRouting && !input.abortSignal?.aborted) {
               this.freeReadiness?.recordFailure(
@@ -736,7 +908,7 @@ export class GenerateConversationStreamUseCase {
               nextEntry !== undefined &&
               this.isRetryableError(error, entry.type);
             if (canRetry && nextEntry) {
-              continuationState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, partialStreamParts, {
+              continuationState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, transcriptRetention?.externalized ? await resolveJournalTranscript() : partialStreamParts, {
                 name: entryName,
                 type: entry.type,
                 reason: this.errorMessage(error),
@@ -744,7 +916,9 @@ export class GenerateConversationStreamUseCase {
               this.acpUserPromptCoordinator.cancelPending(generationRunId);
               this.subagentDialogueCoordinator?.cancelAll(generationRunId, 'cancelled');
               const mergedParts = continuationState.partialStreamParts;
-              const hadToolActivity = mergedParts.some((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error');
+              const hadToolActivity = mergedParts.some(
+                (part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error',
+              );
               const fallbackEvent = {
                 type: 'provider-fallback' as const,
                 from: entryName,
@@ -810,10 +984,16 @@ export class GenerateConversationStreamUseCase {
       if (citationValidation && (citationValidation.valid.length || citationValidation.invalid.length)) {
         generation.providerMetadata = {
           ...(generation.providerMetadata ?? {}),
-          knowledgeCitations: { valid: citationValidation.valid, invalid: citationValidation.invalid },
+          knowledgeCitations: {
+            valid: citationValidation.valid,
+            invalid: citationValidation.invalid,
+          },
         };
         if (citationValidation.warning) {
-          const warning = { type: 'text-delta' as const, text: citationValidation.warning };
+          const warning = {
+            type: 'text-delta' as const,
+            text: citationValidation.warning,
+          };
           generation.text += warning.text;
           generation.streamParts.push(warning);
           await journalState.buffer?.append(warning);
@@ -821,9 +1001,17 @@ export class GenerateConversationStreamUseCase {
         }
       }
       if (fallbackEvents.length > 0) {
-        generation.providerMetadata = { ...(generation.providerMetadata ?? {}), fallbackEvents };
+        generation.providerMetadata = {
+          ...(generation.providerMetadata ?? {}),
+          fallbackEvents,
+        };
       }
       await journalState.buffer?.flush();
+      if (transcriptRetention?.externalized && conversationTrace && this.transcriptSources) {
+        const snapshot=await this.transcriptSources.capture(conversationTrace.id,transcriptOwner,value=>retainTranscriptValue(runRetention,value));
+        generation.streamParts=snapshot.streamParts;
+        if(journalTranscriptReferenceFromParts(snapshot.streamParts)&&snapshot.anchor)generation.journalTranscriptAnchor=snapshot.anchor;
+      }
 
       // Use the model that actually ran for cost calculation, falling back to agent.model for legacy path
       const costModel = resolveGenerationCostModel(usedModelEntity ?? agent.model, null, generation.providerMetadata);
@@ -843,7 +1031,8 @@ export class GenerateConversationStreamUseCase {
         generation.usage.costStatus = cost.status;
         generation.usage.costUsd = cost.amountUsd ?? undefined;
         generation.usage.contextWindow = costModel.contextWindow ?? undefined;
-        generation.usage.effectiveContextWindow = resolveEffectiveContextWindow(costModel.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
+        generation.usage.effectiveContextWindow =
+          resolveEffectiveContextWindow(costModel.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
       }
 
       const assistantMessage = await this.messagesRepository.createAssistantConversationMessage(
@@ -852,13 +1041,18 @@ export class GenerateConversationStreamUseCase {
         activeAccountId as UUID | null,
         generationRunId,
       );
+      // Canonical save owns the identity even if a later diagnostic write fails.
+      assistantPersisted = true;
       if (journalState.call) {
         await this.executionJournal?.correlateMessage(journalState.call.id, assistantMessage.id);
-        await this.executionJournal?.closeModelCall(journalState.call.id, 'completed', { finishReason: generation.finishReason, usage: generation.usage });
+        await this.executionJournal?.closeModelCall(journalState.call.id, 'completed', {
+          finishReason: generation.finishReason,
+          usage: generation.usage,
+        });
         const persistedCall = await this.executionJournal?.getModelCall(journalState.call.id);
         await this.messagesRepository.updateMessage(assistantMessage.id, {
           executionId: conversationTrace?.id,
-          modelCallId: journalState.call.id,
+          modelCallId: generation.journalTranscriptAnchor?.modelCallId ?? journalState.call.id,
           generationRunId,
           generationStartedAt: persistedCall?.sentAt ?? journalState.call.preparedAt,
         });
@@ -870,7 +1064,11 @@ export class GenerateConversationStreamUseCase {
           messageId: assistantMessage.id,
           idempotencyKey: `message:${assistantMessage.id}:persisted`,
           occurredAt: assistantMessage.persistedAt ?? new Date(),
-          payload: { conversationId, role: assistantMessage.role, partCount: generation.streamParts.length },
+          payload: {
+            conversationId,
+            role: assistantMessage.role,
+            partCount: generation.streamParts.length,
+          },
         });
       }
       assistantPersisted = true;
@@ -886,7 +1084,6 @@ export class GenerateConversationStreamUseCase {
       if (checkpointProjectId)
         void (async () => {
           try {
-            const allMessages = await this.messagesRepository.findHistoryByConversationId(conversationId as UUID);
             await this.moduleRef.get(HarnessCheckpointService, { strict: false }).conversationCompleted({
               projectId: checkpointProjectId,
               conversationId,
@@ -896,7 +1093,11 @@ export class GenerateConversationStreamUseCase {
               targetRef: conversation.targetId ?? null,
               targetName: conversation.targetName ?? null,
               pinned: conversation.pinned ?? false,
-              messages: allMessages,
+              withMessages: async (consume) => {
+                const sharingOwner = new ContextSourceOwner();
+                try { return await consume(await this.messagesRepository.findHistoryByConversationId(conversationId as UUID, sharingOwner)); }
+                finally { sharingOwner.close(); }
+              },
               occurredAt: assistantMessage.persistedAt ?? new Date(),
             });
           } catch {
@@ -916,9 +1117,17 @@ export class GenerateConversationStreamUseCase {
 
       return generation.text;
     } catch (error) {
-      if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error }).catch(() => undefined);
+      primaryFailure = error;
+      const recovery = fullPersistenceRecovery(error);
+      const persistTerminal = <T>(operation: () => Promise<T>): Promise<T> => recovery ? recovery.run(operation) : operation();
+      if (recovery) try { this.logger.error({ code: 'SQLITE_FULL', conversationId: resolvedConversationId ?? input.conversationId,
+        generationRunId, executionId: conversationTrace?.id ?? null, modelCallId: journalState.call?.id ?? null }, 'Local storage prevented generation persistence'); } catch { /* Logging cannot replace the original storage failure or skip settlement. */ }
+      await journalState.buffer?.settleFailure(error);
+      const runCancelled = Boolean(input.abortSignal?.aborted || this.isAbortError(error));
+      if (journalState.call)
+        await persistTerminal(async () => this.executionJournal?.closeModelCall(journalState.call!.id, runCancelled ? 'cancelled' : 'failed', { error })).catch(() => undefined);
       if (conversationTrace) {
-        await this.executionTraces
+        await persistTerminal(async () => this.executionTraces
           ?.appendExecutionEvent(conversationTrace.id, {
             type: 'generation.interrupted',
             source: 'system',
@@ -929,32 +1138,69 @@ export class GenerateConversationStreamUseCase {
               message: this.errorMessage(error),
               canResend: true,
             },
-          })
+          }))
           .catch(() => undefined);
-        await this.executionTraces?.closeExecution(conversationTrace.id, this.isAbortError(error) ? 'cancelled' : 'failed', { error }).catch(() => undefined);
+        await persistTerminal(async () => this.executionTraces?.closeExecution(conversationTrace.id, runCancelled ? 'cancelled' : 'failed', { error })).catch(() => undefined);
       }
-      const interruptionParts: StoredStreamPart[] = [
-        ...continuationState.partialStreamParts,
-        ...partialStreamParts,
-        ...(!partialText && !continuationState.partialText ? [{ type: 'error' as const, error: this.errorMessage(error) }] : []),
-      ];
-      const interruptedText = `${continuationState.partialText}${partialText}`;
-      const interruptedGeneration = this.resolvePersistedGeneration(undefined, interruptedText || this.errorMessage(error), interruptionParts);
-      if (!assistantPersisted && resolvedConversationId && interruptedGeneration) {
-        interruptedGeneration.providerMetadata = { ...interruptedGeneration.providerMetadata, lilkaGenerationMetrics: observedMetrics.result() };
-        const failedMessage = await this.messagesRepository.createAssistantConversationMessage(
-          resolvedConversationId,
-          interruptedGeneration,
-          activeAccountId as UUID | null,
-        );
-        await this.messagesRepository.updateMessage(failedMessage.id, {
-          lifecycleStatus: this.isAbortError(error) ? 'cancelled' : 'failed',
-          ...(this.isAbortError(error) ? { cancelledAt: new Date(), completedAt: null } : { failedAt: new Date(), completedAt: null }),
-          executionId: conversationTrace?.id ?? null,
-          modelCallId: journalState.call?.id ?? null,
-          generationRunId,
-        });
-        await this.conversationService.touch(resolvedConversationId);
+      if (!assistantPersisted && resolvedConversationId) {
+        try {
+          let interruptionParts: StoredStreamPart[];
+          let interruptedText: string;
+          let interruptedAnchor: AssistantGenerationResult['journalTranscriptAnchor'];
+          if (conversationTrace && this.transcriptSources) {
+            runRetention.clear(); observedStreamParts.length=0; partialStreamParts.length=0;
+            const snapshot=await this.transcriptSources.capture(conversationTrace.id,transcriptOwner,value=>retainTranscriptValue(runRetention,value));
+            interruptionParts=snapshot.streamParts;interruptedText=snapshot.text;
+            if(journalTranscriptReferenceFromParts(snapshot.streamParts)&&snapshot.anchor)interruptedAnchor=snapshot.anchor;
+          } else if (conversationTrace && this.executionJournal) {
+            // Provisional transport output is never a failed canonical message.
+            partialText = '';
+            runRetention.clear();
+            observedStreamParts.length = 0;
+            partialStreamParts.length = 0;
+            continuationState = this.fallbackContinuation.createEmpty();
+            interruptionParts = [];
+            await this.executionJournal.visitCommittedConversationParts(conversationTrace.id, (part) => runRetention.append(interruptionParts, part));
+            interruptedText = interruptionParts
+              .filter((part) => ['text', 'text-delta'].includes(part.type))
+              .map(narrativePartText)
+              .join('');
+          } else {
+            interruptionParts = [
+              ...continuationState.partialStreamParts,
+              ...partialStreamParts,
+              ...(!partialText && !continuationState.partialText ? [{ type: 'error' as const, error: this.errorMessage(error) }] : []),
+            ];
+            interruptedText = `${continuationState.partialText}${partialText}` || this.errorMessage(error);
+          }
+          const interruptedGeneration: AssistantGenerationResult = {
+            ...(interruptedAnchor ? {journalTranscriptAnchor:interruptedAnchor} : {}),
+            text: interruptedText,
+            streamParts: mergePersistableStreamParts(interruptionParts),
+            providerMetadata: {
+              lilkaGenerationMetrics: observedMetrics.result(),
+            },
+          };
+          const failedMessageId = randomUUID() as UUID;
+          const interruptedAt = new Date();
+          const failedMessage = await persistTerminal(() => this.messagesRepository.createAssistantConversationMessage(
+            resolvedConversationId, interruptedGeneration, activeAccountId as UUID | null, generationRunId,
+            { id: failedMessageId, lifecycleStatus: runCancelled ? 'cancelled' : 'failed',
+              executionId: conversationTrace?.id ?? null, modelCallId: interruptedAnchor?.modelCallId ?? journalState.call?.id ?? null, at: interruptedAt },
+          ));
+          assistantPersisted = true;
+          // Production repository inserts lifecycle/ownership atomically. Legacy
+          // repository implementations may require this compatibility patch.
+          if (!['completed', 'failed', 'cancelled'].includes(failedMessage.lifecycleStatus)) await persistTerminal(() => this.messagesRepository.updateMessage(failedMessage.id, {
+            lifecycleStatus: runCancelled ? 'cancelled' : 'failed',
+            ...(runCancelled ? { cancelledAt: interruptedAt, completedAt: null } : { failedAt: interruptedAt, completedAt: null }),
+            executionId: conversationTrace?.id ?? null, modelCallId: interruptedAnchor?.modelCallId ?? journalState.call?.id ?? null, generationRunId,
+          }));
+          await persistTerminal(() => this.conversationService.touch(resolvedConversationId));
+        } catch (recoveryError) {
+          // Preserve the original failure; never replace unavailable journal data with provisional output.
+          this.logger.error({ error: this.errorMessage(recoveryError) }, 'Failed to persist committed conversation prefix');
+        }
       }
       // Failed runs may still have changed files. Preserve that partial result in
       // the run-owned scope so Cowork never silently loses agent output.
@@ -965,8 +1211,20 @@ export class GenerateConversationStreamUseCase {
 
       throw error;
     } finally {
-      if (resultStream?.return) {
-        await resultStream.return(undefined as never);
+      try {
+        if (resultStream?.return) {
+          try {
+            await resultStream.return(undefined as never);
+          } catch (cleanupError) {
+            if (!primaryFailure) throw cleanupError;
+            this.logger.error({ error: this.errorMessage(cleanupError) }, 'Provider cleanup failed after generation failure');
+          }
+        }
+      } finally {
+        runRetention.clear();
+        transcriptRetention?.clear();
+        observedStreamParts.length = 0;
+        partialStreamParts.length = 0;
       }
     }
   }
@@ -975,10 +1233,9 @@ export class GenerateConversationStreamUseCase {
    * User messages in the conversation, including the prompt of the run about to
    * start (it is persisted later, inside the stream).
    */
-  private async countUserMessages(conversationId?: UUID): Promise<number> {
+  private async countUserMessages(conversationId?: UUID, persistedIncomingId?: UUID): Promise<number> {
     if (!conversationId) return 1;
-    const messages = await this.messagesRepository.findHistoryByConversationId(conversationId);
-    return messages.filter((message) => message.role === MessageRole.USER).length + 1;
+    return (await this.messagesRepository.countUserMessages(conversationId, persistedIncomingId)) + 1;
   }
 
   private errorMessage(error: unknown): string {
@@ -1001,7 +1258,10 @@ export class GenerateConversationStreamUseCase {
     completed: AssistantGenerationResult | undefined,
     partialText: string,
     partialStreamParts: StoredStreamPart[],
-    continuation?: { partialText: string; partialStreamParts: StoredStreamPart[] },
+    continuation?: {
+      partialText: string;
+      partialStreamParts: StoredStreamPart[];
+    },
   ): AssistantGenerationResult | undefined {
     // The completed result summarizes this attempt's deltas; it is not another
     // response to append. Only failed attempts belong before the final attempt.
@@ -1045,7 +1305,9 @@ export class GenerateConversationStreamUseCase {
 
   private toContextCheckpointEvent(checkpoint: ContextCheckpointEntity): ConversationContextCheckpoint {
     const backend = checkpoint.modelMetadata?.backend === 'acp' ? ('acp' as const) : ('model' as const);
-    const sourceMessageIds = checkpoint.sourceReferences.flatMap((reference) => (reference.startsWith('message:') ? [reference.slice('message:'.length)] : []));
+    const sourceMessageIds = checkpoint.sourceReferences.flatMap((reference) =>
+      reference.startsWith('message:') ? [reference.slice('message:'.length)] : [],
+    );
     return {
       id: checkpoint.id,
       version: checkpoint.version,
@@ -1068,7 +1330,16 @@ export class GenerateConversationStreamUseCase {
     return (agent.toolCallPermissions ?? []).flatMap((permission) => {
       if (permission.kind !== ToolCallPermissionKind.MCP || !permission.mcp) return [];
       const mcp = permission.mcp;
-      return [{ name: mcp.name, transport: mcp.transport, command: mcp.command, args: mcp.args, url: mcp.url, envData: mcp.envData }];
+      return [
+        {
+          name: mcp.name,
+          transport: mcp.transport,
+          command: mcp.command,
+          args: mcp.args,
+          url: mcp.url,
+          envData: mcp.envData,
+        },
+      ];
     });
   }
 
@@ -1078,8 +1349,17 @@ export class GenerateConversationStreamUseCase {
   }
 
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
+    if (this.errorMessage(error).includes('CONTEXT_SOURCE_CAPACITY')) return false;
+    if (findLocalResourceError(error)) return false;
     if (error instanceof StreamIdleTimeoutError) return true;
     if (this.isAbortError(error)) return false;
+    const message = this.errorMessage(error).toLowerCase();
+    if (
+      error instanceof StreamCapacityError ||
+      isInternalPersistenceError(message) ||
+      (message.includes('closed_execution_') && message.includes('budget'))
+    )
+      return false;
     // The configured execution sequence is the explicit recovery policy for both backends.
     return backendType === 'model' || backendType === 'acp';
   }
@@ -1113,11 +1393,27 @@ export class GenerateConversationStreamUseCase {
   private fireAgentResponseCompleteTriggers(conversationId: UUID, projectId?: UUID | null): void {
     if (!projectId) return;
     try {
-      const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, { strict: false });
+      const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, {
+        strict: false,
+      });
       const context = `Agent response completed for conversation ${conversationId}.`;
-      fireEventTrigger.execute({ type: TriggerType.AGENT_RESPONSE_COMPLETE, projectId, context, source: { conversationId } }).catch(() => {});
+      fireEventTrigger
+        .execute({
+          type: TriggerType.AGENT_RESPONSE_COMPLETE,
+          projectId,
+          context,
+          source: { conversationId },
+        })
+        .catch(() => {});
       // Preserve the existing system event for persisted triggers and internal workflows.
-      fireEventTrigger.execute({ type: TriggerType.CONVERSATION_END, projectId, context, source: { conversationId } }).catch(() => {});
+      fireEventTrigger
+        .execute({
+          type: TriggerType.CONVERSATION_END,
+          projectId,
+          context,
+          source: { conversationId },
+        })
+        .catch(() => {});
     } catch (error) {
       this.logger.warn(`Agent response complete trigger unavailable: ${this.errorMessage(error)}`);
     }
@@ -1125,7 +1421,9 @@ export class GenerateConversationStreamUseCase {
 
   private resetIdleTimers(): void {
     try {
-      const idleTimerRegistry = this.moduleRef.get(IdleTimerRegistryContract, { strict: false });
+      const idleTimerRegistry = this.moduleRef.get(IdleTimerRegistryContract, {
+        strict: false,
+      });
       idleTimerRegistry.resetAll();
     } catch {
       // Idle timer registry not available — skip silently
@@ -1135,7 +1433,11 @@ export class GenerateConversationStreamUseCase {
   private async captureConversationTraceContext(
     traceId: string | undefined,
     contextSnapshot: Record<string, unknown>,
-    input: { attachments?: LocalAttachmentRef[]; uploadedAttachmentParts?: ParsedUserPrompt[]; context?: WorkspaceContext },
+    input: {
+      attachments?: LocalAttachmentRef[];
+      uploadedAttachmentParts?: ParsedUserPrompt[];
+      context?: WorkspaceContext;
+    },
     _memoryContext: import('@/server/lilka/memories/domain/services/memory-context.types').MemoryContextBundle,
     _knowledgeContext: string,
     resolvedPrompt: Awaited<ReturnType<PromptDirectiveResolverService['resolve']>>,
@@ -1148,9 +1450,14 @@ export class GenerateConversationStreamUseCase {
           ...((contextSnapshot.requestMetadata as Record<string, unknown> | undefined) ?? {}),
           ...(input.context ? { workspace: input.context } : {}),
           ...(input.attachments?.length || input.uploadedAttachmentParts?.length
-            ? { attachments: [...(input.attachments ?? []), ...(input.uploadedAttachmentParts ?? [])] }
+            ? {
+                attachments: [...(input.attachments ?? []), ...(input.uploadedAttachmentParts ?? [])],
+              }
             : {}),
-          prompt: { original: resolvedPrompt.originalPrompt, effective: resolvedPrompt.prompt },
+          prompt: {
+            original: resolvedPrompt.originalPrompt,
+            effective: resolvedPrompt.prompt,
+          },
           ...(resolvedPrompt.appliedCommandProvenance ? { appliedCommand: resolvedPrompt.appliedCommandProvenance } : {}),
         },
       },

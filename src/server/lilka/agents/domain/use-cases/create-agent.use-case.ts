@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
+import { existingDefaultProjectId } from '@/server/lilka/shared/domain/default-project-ownership';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
@@ -17,6 +18,7 @@ import type { AgentEntity } from '../entities/agent.entity';
 import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 import { normalizeAgentCapabilityModes } from '../services/agent-capability-mode.policy';
+import { normalizeAgentIoProfile } from '../services/agent-io-profile.policy';
 import { AgentLilkaFreeDefaultService } from '../services/agent-lilka-free-default.service';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
@@ -57,11 +59,14 @@ export class CreateAgentUseCase {
     if (input.scopeType === AgentScopeType.GLOBAL && input.scopeProjectId) {
       throw new BadRequestException('A global agent cannot have a project scope');
     }
+    const scopeProjectId = input.scopeProjectId ?? (await existingDefaultProjectId(this.database));
     const data = {
       ...input,
-      scopeType: input.scopeType ?? (input.scopeProjectId && input.type !== AgentType.SYSTEM ? AgentScopeType.PROJECT : AgentScopeType.GLOBAL),
+      scopeProjectId: scopeProjectId as UUID | null,
+      scopeType: input.scopeType ?? (scopeProjectId && input.type !== AgentType.SYSTEM ? AgentScopeType.PROJECT : AgentScopeType.GLOBAL),
     };
     this.logger.info(`Creating agent with name ${data.name}`);
+    const ioProfile = normalizeAgentIoProfile(data.ioProfile);
 
     await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never, data.scopeProjectId as string | null | undefined);
     await this.assertAdvisorPermissionsInScope(
@@ -90,6 +95,7 @@ export class CreateAgentUseCase {
     let normalizedData = normalizeAgentCapabilityModes(
       this.normalizeExecutionData({
         ...mutationData,
+        ...(ioProfile !== undefined ? { ioProfile } : {}),
         description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
       }),
     );

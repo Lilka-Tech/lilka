@@ -1,14 +1,13 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
-export type PersonalSettingsSection = 'account' | 'appearance' | 'notifications' | 'voice' | 'memory' | 'hooks';
+export type PersonalSettingsSection = 'account' | 'appearance' | 'notifications' | 'memory' | 'hooks';
 export type ProjectsHubView = 'projects' | 'notifications' | 'marketplace' | 'console' | 'settings';
 
 export const PERSONAL_SETTINGS_SECTIONS: readonly { id: PersonalSettingsSection; label: string; icon: IconName }[] = [
   { id: 'account', label: uiText('components.account.4d0751'), icon: 'User' },
   { id: 'appearance', label: uiText('settings.appearance.8ecb9f'), icon: 'Settings' },
   { id: 'notifications', label: uiText('inbox.notifications.e9c967'), icon: 'Bell' },
-  { id: 'voice', label: uiText('components.voice.0d1c9a'), icon: 'Mic' },
   { id: 'memory', label: uiText('console.my.memory.c4baca'), icon: 'Brain' },
   { id: 'hooks', label: 'Hooks', icon: 'Bolt' },
 ];
@@ -38,3 +37,7 @@ export const projectsHubPath = (view: ProjectsHubView = 'projects', section?: Pe
   if (view === 'console' && section) params.set('section', section);
   return `/projects?${params.toString()}`;
 };
+
+/** Keep saved Voice links pointing to the single device transcription surface. */
+export const legacyVoiceSettingsPath = (section: string | null | undefined): string | null =>
+  section === 'voice' ? projectsHubPath('console', 'transcription') : null;

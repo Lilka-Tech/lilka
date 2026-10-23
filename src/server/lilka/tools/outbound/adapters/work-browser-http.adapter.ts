@@ -77,7 +77,7 @@ export class WorkBrowserHttpAdapter extends WorkBrowserPort {
     const projectId = typeof body.projectId === 'string' ? body.projectId : '';
     const tabId = typeof body.tabId === 'string' ? body.tabId : undefined;
     if (projectId) {
-      workBrowserStreamJournal.emitBridgeCommand({
+      await workBrowserStreamJournal.emitBridgeCommand({
         projectId,
         command,
         tabId,

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-10-18T18:58:09.690Z",
-  "totalFiles": 1507,
-  "totalBatches": 1395,
+  "generatedAt": "2026-10-18T21:38:48.803Z",
+  "totalFiles": 1517,
+  "totalBatches": 1403,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -2080,6 +2080,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/console/router-model-options.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/console/router-model-options.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/console/router-model-options.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/contexts/AppModeContext.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -3808,18 +3820,6 @@
       ]
     },
     {
-      "id": "pure:file:test/unit/client/lilka/features/console/acp-registry-bindings-manager.dom.test.tsx",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/features/console/acp-registry-bindings-manager.dom.test.tsx"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/features/console/acp-registry-bindings-manager.dom.test.tsx"
-      ]
-    },
-    {
       "id": "pure:file:test/unit/client/lilka/features/console/catalog-search-retention.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -3856,6 +3856,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/console/custom-models-settings.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/console/custom-models-settings.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/console/custom-models-settings.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/console/intelligence-tools.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -3877,6 +3889,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/features/console/lilka-free-wizard.dom.test.tsx"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/console/mcp-inventory.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/console/mcp-inventory.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/console/mcp-inventory.dom.test.tsx"
       ]
     },
     {
@@ -6582,6 +6606,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/custom-model-router-config.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/custom-model-router-config.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/custom-model-router-config.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/custom-model-routing.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7458,6 +7494,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/mcp-catalog-summary.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/mcp-catalog-summary.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/mcp-catalog-summary.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/mcp/mcp.router.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8010,6 +8058,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/router-model-factory.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/router-model-factory.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/router-model-factory.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/runtime-write-isolation.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8031,6 +8091,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/scheduler/cron-persistence.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/skill-catalog-pagination.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/skill-catalog-pagination.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/skill-catalog-pagination.integration.test.ts"
       ]
     },
     {
@@ -8331,6 +8403,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/tools/tools.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/transcription-provider-upload.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/transcription-provider-upload.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/transcription-provider-upload.integration.test.ts"
       ]
     },
     {
@@ -8910,18 +8994,6 @@
       ]
     },
     {
-      "id": "sqlite:file:test/unit/server/lilka/modules/acps/domain/services/acp-registry-bindings.service.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/acps/domain/services/acp-registry-bindings.service.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/acps/domain/services/acp-registry-bindings.service.test.ts"
-      ]
-    },
-    {
       "id": "sqlite:file:test/unit/server/lilka/modules/acps/domain/services/acp-registry.service.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8931,6 +9003,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/acps/domain/services/acp-registry.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/acps/domain/services/remove-profile-acp-bindings.seed.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/acps/domain/services/remove-profile-acp-bindings.seed.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/acps/domain/services/remove-profile-acp-bindings.seed.test.ts"
       ]
     },
     {
@@ -9483,42 +9567,6 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/appearance-themes/outbound/seed/lilka-medium-light-appearance-theme.data.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/ai-port-factory.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/apple-intelligence/ai-port-factory.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/apple-intelligence/ai-port-factory.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/provider-name.enum.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/apple-intelligence/provider-name.enum.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/apple-intelligence/provider-name.enum.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/apple-intelligence/providers-config.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/apple-intelligence/providers-config.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/apple-intelligence/providers-config.test.ts"
       ]
     },
     {
@@ -11595,6 +11643,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/domain/services/resumable-agent-executor.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/router-stream-idle-timeout.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/router-stream-idle-timeout.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/router-stream-idle-timeout.test.ts"
       ]
     },
     {
@@ -15642,6 +15702,30 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/tools/domain/services/remote-transcription.service.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/tools/domain/services/remote-transcription.service.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/tools/domain/services/remote-transcription.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/tools/domain/services/transcription-backend.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/tools/domain/services/transcription-backend.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/tools/domain/services/transcription-backend.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/tools/domain/services/transcription.service.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -16143,6 +16227,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/user-settings/authorship-end-to-end.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/user-settings/desktop-trpc.context.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/user-settings/desktop-trpc.context.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/user-settings/desktop-trpc.context.test.ts"
       ]
     },
     {
@@ -16713,7 +16809,9 @@
       ],
       "concurrency": 2,
       "files": [
-        "test/unit/server/shared/modules/ai/generation-execution-policy.test.ts"
+        "test/unit/server/shared/modules/ai/generation-execution-policy.test.ts",
+        "test/unit/server/shared/modules/ai/router-language-model.test.ts",
+        "test/unit/server/shared/modules/ai/router-model-provider-policy.test.ts"
       ]
     },
     {

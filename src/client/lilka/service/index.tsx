@@ -4,6 +4,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "./query-client";
 import {
 	createTRPCClient,
+	createWSClient,
+	wsLink,
 	httpLink,
 	httpSubscriptionLink,
 	splitLink,
@@ -37,10 +39,22 @@ const localTrpc = createTRPCReact<AppRouter>({ context: localTrpcContext });
 export const trpc: ReturnType<typeof createTRPCReact<AppRouter>> = localTrpc;
 const LocalTrpcProvider = localTrpc.Provider;
 
+// One multiplexed connection for every local stream, shared by imperative and
+// React clients. SSE connections exhaust Chromium's HTTP/1 per-origin pool and
+// leave unrelated queries queued while terminals/watchers stay open.
+const localSubscriptionClient = createWSClient({
+	url: () => {
+		const url = new URL(config.trpcUrl, window.location.href);
+		url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+		return url.href;
+	},
+	lazy: { enabled: true, closeMs: 1_000 },
+});
+
 const createLocalLinks = (): TRPCLink<AppRouter>[] => [
 	splitLink({
 		condition: (op) => op.type === "subscription",
-		true: httpSubscriptionLink({ url: config.trpcUrl }),
+		true: wsLink({ client: localSubscriptionClient }),
 		false: httpLink({ url: config.trpcUrl }),
 	}),
 ];

@@ -1,0 +1,6 @@
+{
+  "status": "failed",
+  "scope": "real UI submit/queue/cancel plus strict ACP lifecycle; no fabricated provider state",
+  "cases": [],
+  "failure": "fixture.releaseBarrier is not a function. (In 'fixture.releaseBarrier(\"init-held\")', 'fixture.releaseBarrier' is undefined)"
+}

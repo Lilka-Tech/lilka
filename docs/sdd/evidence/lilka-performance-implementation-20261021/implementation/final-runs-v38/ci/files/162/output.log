@@ -1,0 +1,12 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/context-source-capacity.test.ts:
+(pass) context capacity rejects before entity hydration and keeps canonical source unchanged [91.28ms]
+(pass) bounded source preserves active/canonical/all semantics and tied-date order [68.36ms]
+(pass) checkpoint summary and sourceReferences are admitted in SQL before JSON decode [65.39ms]
+(pass) oversized legacy diagnostic VARCHAR is charged before entity hydration too [62.57ms]
+
+ 4 pass
+ 0 fail
+ 10 expect() calls
+Ran 4 tests across 1 file. [583.00ms]

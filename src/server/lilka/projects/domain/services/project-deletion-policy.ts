@@ -144,6 +144,11 @@ async function deleteCascadeRows(manager: EntityManager, projectId: string): Pro
 /** Remove local project configuration; never traverse its workspace or Harness. */
 export async function deleteProjectLocalMetadata(manager: EntityManager, projectId: string): Promise<void> {
   const metadata = manager.connection?.entityMetadatas ?? [];
+  if(tableExists(manager,'execution_trace_entity')){
+    for(const [table,owner] of [['trace_event_entity','traceId'],['response_part_batch_entity','executionId'],['context_snapshot_entity','traceId'],['execution_model_call_entity','executionId']]){
+      if(tableExists(manager,table))await manager.query(`DELETE FROM ${table} WHERE ${owner} IN (SELECT id FROM execution_trace_entity WHERE projectId=?)`,[projectId]);
+    }
+  }
   if ((await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='behavior_prompt_history'")).length)
     await manager.query('DELETE FROM behavior_prompt_history WHERE projectId = ?', [projectId]);
   const revisionSets = metadata.find((item) => item.tableName === 'project_workspace_revision_set_entity');

@@ -1,0 +1,42 @@
+{
+  "kind": "owned-private-HFS-pressure",
+  "nonce": "f5d67609-c8d9-4eb9-b2a1-e588dffc1ce7",
+  "root": "/private/tmp/lilka-quality-DLfU5H/tmp/owned-disk-image-0Inxdr",
+  "imagePath": "/private/tmp/lilka-quality-DLfU5H/tmp/owned-disk-image-0Inxdr/fixture.dmg",
+  "mountpoint": "/private/tmp/lilka-quality-DLfU5H/data/disk-pressure-db-f5d67609-c8d9-4eb9-b2a1-e588dffc1ce7",
+  "imageMiB": 512,
+  "steps": [
+    "image-created"
+  ],
+  "attached": true,
+  "detached": true,
+  "imageMetadata": {
+    "inode": 287298168,
+    "bytes": 536870912
+  },
+  "attachOutcome": "detached",
+  "device": "/dev/disk4s1",
+  "volumeUUID": "7D6046E1-8525-3E58-B082-A2761F326261",
+  "volumeMetadata": {
+    "filesystemType": "hfs",
+    "volumeName": "LilkaFixture-f5d67609",
+    "volumeUUID": "7D6046E1-8525-3E58-B082-A2761F326261",
+    "device": "/dev/disk4s1",
+    "mountpoint": "/private/tmp/lilka-quality-DLfU5H/data/disk-pressure-db-f5d67609-c8d9-4eb9-b2a1-e588dffc1ce7",
+    "totalBytes": 536829952
+  },
+  "initialCapacity": {
+    "totalBytes": 536829952,
+    "freeBytes": 524238848,
+    "blockBytes": 4096,
+    "device": "/dev/disk4s1",
+    "volumeUUID": "7D6046E1-8525-3E58-B082-A2761F326261"
+  },
+  "runId": "572a20d2-a441-49d8-a96f-2f4475dac444",
+  "databasePath": "/private/tmp/lilka-quality-DLfU5H/data/disk-pressure-db-f5d67609-c8d9-4eb9-b2a1-e588dffc1ce7/lilka.db",
+  "stopProof": {
+    "runId": "572a20d2-a441-49d8-a96f-2f4475dac444",
+    "remainingOwned": 0
+  },
+  "imageRemoved": true
+}

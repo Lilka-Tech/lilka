@@ -1,0 +1,33 @@
+{
+  "group": "acp-budgets-diagnostics",
+  "file": "test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-manager.adapter.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 7,
+  "failed": 0,
+  "durationMs": 2088,
+  "sourceSha256": "daa8e9d658ff068e4c38ad4e4289273564dff70ecd8ada40c663f46376179ea8",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "6fae49b4-72c7-4a8a-9ca4-0422008d5891",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-hXIInn/artifacts"
+}

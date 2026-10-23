@@ -60,6 +60,59 @@ export class TaskRepositoryAdapter implements TaskRepository {
     return result;
   }
 
+  private materializeMetadata(values: Record<string, unknown>): TaskEntity {
+    if (Buffer.byteLength(JSON.stringify(values), 'utf8') > 12000) {
+      const core = new Set(['id', 'type', 'status', 'input', 'output', 'agencyId', 'projectId', 'stepId', 'startStepId', 'targetStepId', 'spawnedByTaskId', 'dependsOnTaskId', 'createdAt', 'updatedAt', 'archivedAt']);
+      for (const key of Object.keys(values)) if (!core.has(key)) values[key] = null;
+      values.output = '[Full task output is available in task details]';
+    }
+    return this.repo.create(values as Partial<TaskEntity>);
+  }
+
+  async getStoredFieldRange(id: string, field: string, offset = 0, limitBytes = 16384) {
+    if (!['input', 'output', 'stepExecutions', 'terminalOutcome'].includes(field) || !Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limitBytes) || limitBytes < 4 || limitBytes > 16384) throw new Error('TASK_RANGE_INVALID');
+    const [row] = await this.repo.query(`SELECT length(COALESCE("${field}",'')) total, substr(COALESCE("${field}",''), ?, ?) text FROM task_entity WHERE id=?`, [offset + 1, Math.floor(limitBytes / 4), id]);
+    if (!row) throw new Error('TASK_NOT_FOUND');
+    const consumed = Array.from(row.text as string).length;
+    if (offset > Number(row.total)) throw new Error('TASK_RANGE_OFFSET_INVALID');
+    return { field, offset, nextOffset: offset + consumed < Number(row.total) ? offset + consumed : null, totalCharacters: Number(row.total), text: row.text as string, offsetUnit: 'unicode-code-points' as const };
+  }
+
+  async findMetadataById(id: string): Promise<TaskEntity | null> {
+    const columns = this.repo.metadata.columns.filter(column => !column.isVirtual);
+    const query = this.repo.createQueryBuilder('task');
+    query.select(columns.map(column => `CASE WHEN length(CAST(task."${column.databaseName}" AS BLOB)) <= 512 THEN task."${column.databaseName}" ELSE NULL END AS "${column.propertyName}"`));
+    query.addSelect(columns.map(column => `coalesce(length(CAST(task."${column.databaseName}" AS BLOB)),0)`).join(' + '), '__originalBytes');
+    const row = await query.where('task.id = :id', { id }).getRawOne<Record<string, unknown>>();
+    if (!row) return null;
+    const values: Record<string, unknown> = {};
+    for (const column of columns) {
+      values[column.propertyName] = this.repo.manager.connection.driver.prepareHydratedValue(row[column.propertyName], column);
+    }
+    values.input ??= '[Full task input is available in task details]';
+    return Object.assign(this.materializeMetadata(values), { presentationOriginalBytes: Number(row.__originalBytes) || 0 });
+  }
+
+  async findMetadataByAgencyWorkspace(agencyId: string, limit = 50): Promise<Array<{ task: TaskEntity; originalBytes: number }>> {
+    const count = Math.min(50, Math.max(1, limit));
+    const sample = await this.repo.createQueryBuilder('task').select('task.projectId', 'projectId').where('task.agencyId = :agencyId', { agencyId }).orderBy('task.createdAt', 'DESC').limit(1).getRawOne<{ projectId: string | null }>();
+    const columns = this.repo.metadata.columns.filter(column => !column.isVirtual);
+    const query = this.repo.createQueryBuilder('task');
+    query.select(columns.map(column => `CASE WHEN length(CAST(task."${column.databaseName}" AS BLOB)) <= 512 THEN task."${column.databaseName}" ELSE NULL END AS "${column.propertyName}"`));
+    query.addSelect(columns.map(column => `coalesce(length(CAST(task."${column.databaseName}" AS BLOB)),0)`).join(' + '), 'originalBytes');
+    query.where('task.agencyId = :agencyId', { agencyId });
+    if (sample?.projectId) query.orWhere('(task.projectId = :projectId AND task.stepExecutions LIKE :pattern)', { projectId: sample.projectId, pattern: `%"agencyId":"${agencyId}"%` });
+    const rows = await query.orderBy('task.createdAt', 'DESC').addOrderBy('task.id', 'DESC').limit(count).getRawMany<Record<string, unknown>>();
+    return rows.map(row => {
+      const values: Record<string, unknown> = {};
+      for (const column of columns) {
+        values[column.propertyName] = this.repo.manager.connection.driver.prepareHydratedValue(row[column.propertyName], column);
+      }
+      values.input ??= '[Full task input is available in task details]';
+      return { task: this.materializeMetadata(values), originalBytes: Number(row.originalBytes) || 0 };
+    });
+  }
+
   async findByAgencyWorkspace(agencyId: string, projectId: string | null | undefined, limit?: number) {
     this.logger.debug(`input=${agencyId} projectId=${projectId ?? 'none'} limit=${limit ?? 'none'}`);
     const direct = await this.findByAgencyId(agencyId, limit);

@@ -1,0 +1,40 @@
+{
+  "group": "owned-loopback-electron",
+  "file": "test/unit/client/lilka/electron/work-browser-bridge.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 4,
+  "failed": 0,
+  "durationMs": 425,
+  "sourceSha256": "6aea6b606f9b6ba4ba9f60761a1b96f50370d2d5c3e5f93c023f99e078f0fac9",
+  "isolation": {
+    "loopback": true,
+    "loopbackIPv6": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "arbitraryLoopbackDenied": [],
+    "loopbackAllowlist": {
+      "enforced": false,
+      "scope": "qualified legacy dynamic loopback profile"
+    },
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "423930ba-97c8-4924-8364-e0ec528c5a76",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-IJRXcJ/artifacts"
+}

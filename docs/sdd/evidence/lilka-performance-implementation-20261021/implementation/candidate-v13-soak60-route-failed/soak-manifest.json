@@ -1,0 +1,40 @@
+{
+  "scenario": "SC32",
+  "status": "failed",
+  "durationMinutes": 60,
+  "plan": {
+    "cadenceMs": 60000,
+    "expectedRequests": 120,
+    "checkpointNames": [
+      "SC32-10min",
+      "SC32-30min",
+      "SC32-60min"
+    ]
+  },
+  "completedCycles": 0,
+  "checkpoints": [],
+  "cycles": [],
+  "coverage": {
+    "realPackagedUi": true,
+    "http": true,
+    "sqliteFileOracle": true,
+    "editorInputUndo": true,
+    "browserGuests": true,
+    "routeCleanup": true,
+    "externalModels": false,
+    "prototypeOverrides": false,
+    "acpEveryCycle": true,
+    "teamAtCheckpoints": true,
+    "cpuRssMeasuredByScenario": false
+  },
+  "failure": {
+    "name": "TimeoutError",
+    "message": "click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /fixture-editor-retention\\.ts/i }).first()\u001b[22m\n",
+    "completedCycles": 0
+  },
+  "fixtureScope": {
+    "projectId": "e4e65a1b-7258-42b4-8d80-e0edf25695e7",
+    "workspace": "/private/tmp/lilka-quality-ubHGBe/workspaces/soak-60min"
+  },
+  "elapsedMs": 32098.528375
+}

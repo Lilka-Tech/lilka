@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/skill-mutation-revision-cache.test.ts:
+(pass) actual mutation create/update/file/rename/clone/reviewed package caches exact revision before FIRST warm bootstrap [95.94ms]
+(pass) script synchronization keeps revision, while arbitrary stale snapshots cannot bless a newer DB token [33.89ms]
+(pass) external file corruption and raw SQL file mutation invalidate cache; source revocation still denies warm reuse [28.38ms]
+(pass) snapshot commit resolves explicit package revision and concurrent normal mutation shares DB-before-FS lock order [32.71ms]
+(pass) post-commit cache resolver failure never rolls back committed DB or published files [7.58ms]
+(pass) failed mutation restores previous DB revision, files and cache without a warm content reload [19.55ms]
+
+ 6 pass
+ 0 fail
+ 79 expect() calls
+Ran 6 tests across 1 file. [526.00ms]

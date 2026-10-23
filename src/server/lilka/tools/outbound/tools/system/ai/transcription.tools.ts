@@ -11,7 +11,7 @@ export class TranscriptionToolsProvider {
     return {
       list_transcription_models: {
         name: 'list_transcription_models',
-        description: 'Inspect supported local Whisper checkpoints, verified availability and download progress. Read-only: never downloads, installs or changes the user preference. Missing weights require an explicit user download in Settings > Voice or Console > Transcription.',
+        description: 'Inspect supported local Whisper checkpoints, verified availability and download progress. Read-only: never downloads, installs or changes the user preference. Missing weights require an explicit user download in Console > Transcription.',
         group: 'ai',
         parametersSchema: { type: 'object', properties: {}, additionalProperties: false },
         execute: async () => ({ configuration: await this.transcriptionService.getConfiguration(), models: await this.transcriptionService.models.list() }),
@@ -25,7 +25,7 @@ export class TranscriptionToolsProvider {
     return {
       name: 'transcribe_audio',
       description:
-        'Transcribe a local audio file using local OpenAI Whisper (ffmpeg + whisper CLI). Converts the input to 16kHz mono WAV when needed, then returns the transcript and timestamped segments. Use for mp3, wav, m4a, ogg, flac, and audio extracted from containers. Prerequisites are not bundled: if ffmpeg or whisper is missing, install them with run_shell (brew install ffmpeg; pipx install openai-whisper && pipx ensurepath) and retry.',
+        'Transcribe a local audio file with the backend selected in Console > Transcription. Remote transcription sends the file to the explicitly configured provider and returns text, with segments when supplied. Local Whisper requires ffmpeg and a downloaded checkpoint. An explicit model override selects local Whisper.',
       group: 'ai',
       parametersSchema: {
         type: 'object',
@@ -34,7 +34,7 @@ export class TranscriptionToolsProvider {
           model: {
             type: 'string',
             enum: ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'],
-            description: 'Optional explicit override of the user-selected local Whisper model. If omitted, uses Settings > Voice (base only when no preference exists). The checkpoint must already be installed and verified; inspect list_transcription_models first.',
+            description: 'Optional explicit override of the user-selected local Whisper model. If omitted, uses Console > Transcription (local base only when no preference exists). The checkpoint must already be installed and verified; inspect list_transcription_models first.',
           },
           language: {
             type: 'string',
@@ -53,7 +53,7 @@ export class TranscriptionToolsProvider {
     return {
       name: 'transcribe_video',
       description:
-        'Analyze a local video file: probe metadata, transcribe its audio track with local Whisper, and optionally extract representative frames for visual review. Set mode to audio_only to skip frame extraction. Prerequisites are not bundled: if ffmpeg or whisper is missing, install them with run_shell (brew install ffmpeg; pipx install openai-whisper && pipx ensurepath) and retry. When frames are included, they are returned to the model as images for multimodal analysis.',
+        'Analyze a local video file: probe metadata, transcribe its audio track with the backend selected in Console > Transcription, and optionally extract representative frames for visual review. Set mode to audio_only to skip frame extraction. Video probing and extraction require ffmpeg. Local transcription also requires Whisper; remote transcription uses the configured provider. When frames are included, they are returned to the model as images for multimodal analysis.',
       group: 'ai',
       parametersSchema: {
         type: 'object',
@@ -62,7 +62,7 @@ export class TranscriptionToolsProvider {
           model: {
             type: 'string',
             enum: ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'],
-            description: 'Optional explicit override of the user-selected local Whisper model. If omitted, uses Settings > Voice (base only when no preference exists). The checkpoint must already be installed and verified; inspect list_transcription_models first.',
+            description: 'Optional explicit override of the user-selected local Whisper model. If omitted, uses Console > Transcription (local base only when no preference exists). The checkpoint must already be installed and verified; inspect list_transcription_models first.',
           },
           language: {
             type: 'string',

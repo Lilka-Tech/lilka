@@ -1,0 +1,23 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/domain/use-cases/prepare-conversation-context.use-case.test.ts:
+(pass) PrepareConversationContextUseCase checkpoints > runs the core compressor only when the captured compression Hook selects it [0.86ms]
+(pass) PrepareConversationContextUseCase checkpoints > passes the actual source and persists a delegated agent summary without a second model call [0.14ms]
+(pass) PrepareConversationContextUseCase checkpoints > manually compacts eligible history while retaining the latest complete turn for model and ACP conversations [0.10ms]
+(pass) PrepareConversationContextUseCase checkpoints > forwards the manual focus instruction to compaction and omits it on the automatic path [0.38ms]
+(pass) PrepareConversationContextUseCase checkpoints > forces sliding window and never calls compaction when Intelligence disables it globally [0.07ms]
+(pass) PrepareConversationContextUseCase checkpoints > sends only the bounded tail for sliding window and excludes old messages without deleting them [0.07ms]
+(pass) PrepareConversationContextUseCase checkpoints > sends the checkpoint summary plus the bounded tail for compaction and records only compacted sources as excluded [0.09ms]
+(pass) PrepareConversationContextUseCase checkpoints > uses the active append-only checkpoint as the effective conversation summary [0.06ms]
+(pass) PrepareConversationContextUseCase checkpoints > leaves ACP history intact for token-aware compaction by the ACP adapter [0.08ms]
+(pass) PrepareConversationContextUseCase checkpoints > rebuilds the first compaction from durable history after sliding-window exclusions [0.09ms]
+(pass) PrepareConversationContextUseCase checkpoints > does not reuse an active checkpoint whose source was superseded by a revision [0.09ms]
+(pass) manual compaction feedback > reports no_op with the existing checkpoint and leaves the latest turn intact [0.08ms]
+(pass) manual compaction feedback > reports observed strategy from the resulting checkpoint (conversation-context-window-fallback) [0.12ms]
+(pass) manual compaction feedback > reports observed strategy from the resulting checkpoint (conversation-context-window) [0.03ms]
+(pass) manual compaction feedback > reports observed strategy from the resulting checkpoint (conversation-context-window) [0.02ms]
+
+ 15 pass
+ 0 fail
+ 39 expect() calls
+Ran 15 tests across 1 file. [375.00ms]

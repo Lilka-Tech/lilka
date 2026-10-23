@@ -1,0 +1,27 @@
+[
+  {
+    "path": "src/server/lilka/messages/outbound/adapters/acp-diagnostic-buffer.ts",
+    "beforeSha256": null,
+    "afterSha256": "9df3871f1016cc66f1af71b708163746b83efc9b9c02a84e066bbd1a021d4df8"
+  },
+  {
+    "path": "src/server/lilka/messages/outbound/adapters/acp-live-connection.type.ts",
+    "beforeSha256": "d021521f81d577bd18cf9ae984c03f6e4cb2924a0faa8ecec7c02bdd3b67b699",
+    "afterSha256": "3d21020a8e79734f4acdc2f0616e0e220379a0addd2899b7ef3bdb40961af177"
+  },
+  {
+    "path": "src/server/lilka/messages/outbound/adapters/acp-stream.adapter.ts",
+    "beforeSha256": "ebb74575786981094a2805a686b873521c015cf7b3eb6a7ccef1e1caec520e55",
+    "afterSha256": "5465fa6a81a6d8fdd2cde10234d874bc807f53e50f5579bc7ca8e45c4d9a60e3"
+  },
+  {
+    "path": "src/server/lilka/messages/outbound/adapters/acp-process-manager.adapter.ts",
+    "beforeSha256": "571874d0704677990a532010efe477f90393bf3ba77dd14ac272dea1c6e5b8a2",
+    "afterSha256": "01c64cff3492d6ca237345d0c670d7297b7b12c3fd52dab0f99f06ef47c035a2"
+  },
+  {
+    "path": "src/server/lilka/messages/outbound/adapters/terminate-acp-process.ts",
+    "beforeSha256": null,
+    "afterSha256": "b14088fabb00dd945abb1f17b3ef85b67ff9e4c84e294df5b3696acda2b16466"
+  }
+]

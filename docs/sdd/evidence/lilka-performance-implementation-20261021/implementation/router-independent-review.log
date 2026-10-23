@@ -1,0 +1,28 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/router-admission-repro.test.ts:
+(pass) SC37 Router concrete candidates respect cap one without a composite-lease deadlock and preserve the final decision [45.88ms]
+(pass) SC37 every concrete candidate, generative judge and streaming synthesis owns the actual provider lease at cap one [17.10ms]
+(pass) SC37 cancel while a second concrete Router engine is queued never sends that engine, judge or synthesis [27.82ms]
+(pass) SC37 cancelling the composite response reader fences queued engines even without an external AbortSignal [25.18ms]
+(pass) SC37 real System1 closed decision and generative synthesis use concrete provider identities under global cap one [9.41ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/execution-admission.test.ts:
+(pass) SC13 admission bounds 1 requests across two teams [1.31ms]
+(pass) SC13 admission bounds 4 requests across two teams [2.36ms]
+(pass) SC13 admission bounds 16 requests across two teams [6.92ms]
+(pass) SC13 admission bounds 40 requests across two teams [16.01ms]
+(pass) SC15 SC36 cancel before grant and immediately after grant fences provider dispatch [0.27ms]
+(pass) SC14 SC22 minimum capacity releases parent inference before child and ask_parent inference [0.16ms]
+(pass) SC14 real HTTP SDK nested parent child ask_parent completes at minimum provider capacity [14.19ms]
+(pass) SC36 opaque prompt phases preserve tool ownership and admit nested work at capacity one [0.44ms]
+(pass) SC15 dispatch cancellation wins while durable beforeDispatch is in flight [0.09ms]
+(pass) SC15 abort without stream consumer holds lease until provider cancellation acknowledges [1.30ms]
+(pass) SC37 oldest eligible provider work progresses without blocked-provider head-of-line deadlock [0.11ms]
+(pass) SC15 actual HTTP SDK cancellation releases provider ownership and never dispatches continuation [4.63ms]
+
+ 17 pass
+ 0 fail
+ 251 expect() calls
+Ran 17 tests across 2 files. [953.00ms]
+Isolated test artifacts: /private/tmp/lilka-quality-5B0HCa/artifacts

@@ -1,0 +1,7 @@
+{
+  "observedAtUtc": "2026-10-21T20:54:08.657496+00:00",
+  "observer": "system-sqlite3-readonly",
+  "exitCode": 0,
+  "output": "run|running\nmessage|user|completed|46\nok\n",
+  "stderr": ""
+}

@@ -1,6 +1,7 @@
 import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
+
 const writes: unknown[] = [];
 const mutation = {
   isPending: false,
@@ -12,7 +13,9 @@ const mutation = {
 };
 mock.module('@/client/lilka/service', () => ({
   trpc: {
-    useUtils: () => ({ mcpRouter: { queryMcps: { invalidate: async () => {} } } }),
+    useUtils: () => ({
+      mcpRouter: { queryMcps: { invalidate: async () => {} }, queryMcpCatalog: { invalidate: async () => {} }, queryMcpById: { invalidate: async () => {} } },
+    }),
     mcpRouter: {
       securityPolicyInfo: { useQuery: () => ({ data: { allowedStdioCommands: ['node'] } }) },
       createMcp: { useMutation: () => mutation },

@@ -1,0 +1,34 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/contracts/supervisor-close.test.ts:
+(pass) supervisor retains ownership after cleanup failure and permits a later cleanup retry [3102.68ms]
+(pass) ledger retains a discovered detached child after its launcher exits and cleanup removes only owned PIDs [1085.38ms]
+
+test/harness/desktop/contracts/isolation.test.ts:
+(pass) child environment has no inherited credentials and exclusive writable roots [2.14ms]
+(pass) OS policy allows loopback and denies external network and outside writes [716.33ms]
+(pass) supervisor rejects root override and closes an owned resistant child [1024.23ms]
+(pass) known local-service port denial prevents even a connection to a live synthetic sentinel [380.76ms]
+
+test/harness/desktop/tests/contracts/macro-readiness.test.ts:
+(pass) partial macro app resolves current health dependencies without a preload and stays in its private root [4383.66ms]
+
+test/harness/desktop/tests/contracts/acp-isolation.test.ts:
+(pass) H01 OS supervisor launches real ACP without bypassing isolation [843.35ms]
+
+test/harness/desktop/tests/contracts/packaged-runner.test.ts:
+(pass) Packaged harness gates > new local defaults or missing OS port proof block bootstrap instead of reaching a real provider [0.33ms]
+(pass) Packaged harness gates > outer-Seatbelt-only is explicit, macOS-only and impossible without this run’s full proof [0.13ms]
+(pass) Packaged harness gates > rejects public endpoints, credentials and non-origin URLs [0.06ms]
+(pass) Packaged harness gates > build receipt detects dirty source and sidecar divergence, not just the asar [73.76ms]
+(pass) Packaged harness gates > missing build proof prevents launch and still invokes cleanup with a setup failure report [1.94ms]
+(pass) Packaged harness gates > a signaled app exit fails before any CDP attachment instead of waiting for the scenario deadline [57.22ms]
+(pass) Packaged harness gates > single-run or unavailable metrics never produce statistical pass [0.35ms]
+(pass) Packaged harness gates > repeated-run gate rejects regressions, preserves uncertainty and requires frozen budgets [5.04ms]
+(pass) Independent durable quality oracle > does not accept lost/duplicated/wrong-order or provisional assistant data [0.28ms]
+(pass) Independent durable quality oracle > reads a SQLite file independently and rejects a completed-looking duplicate [6.57ms]
+
+ 18 pass
+ 0 fail
+ 74 expect() calls
+Ran 18 tests across 5 files. [11.71s]

@@ -19,6 +19,8 @@ const wrapperStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
+  minWidth: 0,
+  maxWidth: '100%',
   pointerEvents: 'auto',
   // biome-ignore lint/style/useNamingConvention: vendor-prefixed CSS property required by Electron drag regions
   WebkitAppRegion: 'no-drag',
@@ -291,7 +293,7 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
             <select
               aria-label={uiText('projects.select.repository.ab595a')}
               value={activeRepository?.repositoryPath ?? ''}
-              style={{ ...triggerStyle, maxWidth: 'min(240px, 24vw)' }}
+              style={{ ...triggerStyle, fieldSizing: 'content', minWidth: 0, maxWidth: 'min(240px, 24vw)', flex: '0 1 auto' }}
               onChange={(event) => {
                 const repositoryPath = event.target.value;
                 setSearchParams(
@@ -311,7 +313,7 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
               ))}
             </select>
           ) : (
-            <span style={{ ...nameSpanStyle, maxWidth: 'min(240px, 24vw)' }} title={folderLabel}>
+            <span style={{ ...nameSpanStyle, flex: '0 1 auto', maxWidth: 'min(240px, 24vw)' }} title={folderLabel}>
               {folderLabel}
             </span>
           )}

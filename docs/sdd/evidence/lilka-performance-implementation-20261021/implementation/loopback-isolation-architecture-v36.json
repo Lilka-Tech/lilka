@@ -1,0 +1,32 @@
+{
+  "status": "native-macos-app-profile-remains-qualified",
+  "sourceProofs": [
+    {
+      "path": "src/client/lilka/electron/desktop-runtime.ts",
+      "symbol": "reserveLoopbackPort",
+      "behavior": "Loopback server listen(0), releases and spawns backend on runtime selected port."
+    },
+    {
+      "path": "src/client/lilka/electron/work-browser-bridge.ts",
+      "symbol": "startWorkBrowserBridge",
+      "behavior": "Token protected listener chooses ephemeral port inside running main process."
+    },
+    {
+      "path": "test/harness/desktop/runner/supervisor.mjs",
+      "symbol": "createHarnessSupervisor",
+      "behavior": "Inherited Seatbelt profile fixed before child spawn; default allows loopback and denies inventoried personal service ports."
+    }
+  ],
+  "whyNoFalseFix": "Static port allowlist cannot know runtime chosen ports before inherited policy is fixed. Removing general loopback without authentic endpoint allocation would break the product path; reserving unrelated ports or reporting routing as OS isolation would not prove it.",
+  "requiredArchitecture": "Private VM/OS network namespace with its own loopback, or reviewed explicit endpoint allocation across product internal bridges and fixtures, then full new-build campaigns.",
+  "sameBundleGeneralLoopbackAllowlistImplemented": false,
+  "publicEgressDenied": true,
+  "nativeProfileCannotBeCalledHermetic": true,
+  "toolAvailability": {
+    "tart": null,
+    "limactl": "/opt/homebrew/bin/limactl",
+    "docker": "/opt/homebrew/bin/docker",
+    "qemu-system-aarch64": null,
+    "vfkit": null
+  }
+}

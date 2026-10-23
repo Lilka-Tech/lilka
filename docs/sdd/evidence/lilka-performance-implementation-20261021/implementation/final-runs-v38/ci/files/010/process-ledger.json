@@ -1,0 +1,59 @@
+{
+  "runId": "6c547a3a-0712-44ce-9ae4-0650d07ef9ac",
+  "ledger": [
+    {
+      "pid": 94901,
+      "ppid": 93359,
+      "pgid": 94901,
+      "startTime": "Thu Oct 22 22:36:27 2026",
+      "rssKiB": 32,
+      "role": "ci-host-contract-file"
+    },
+    {
+      "pid": 94903,
+      "ppid": 94901,
+      "pgid": 94901,
+      "startTime": "Thu Oct 22 22:36:27 2026",
+      "rssKiB": 16880,
+      "role": "descendant"
+    },
+    {
+      "pid": 94904,
+      "ppid": 94903,
+      "pgid": 94901,
+      "startTime": "Thu Oct 22 22:36:27 2026",
+      "rssKiB": 32160,
+      "role": "descendant"
+    },
+    {
+      "pid": 94907,
+      "ppid": 94901,
+      "pgid": 94901,
+      "startTime": "Thu Oct 22 22:36:27 2026",
+      "rssKiB": 16960,
+      "role": "descendant"
+    },
+    {
+      "pid": 94909,
+      "ppid": 94907,
+      "pgid": 94901,
+      "startTime": "Thu Oct 22 22:36:27 2026",
+      "rssKiB": 32384,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-23T01:36:27.597Z",
+      "startedAtMonotonicMs": 33825.406666,
+      "pendingLaunches": 0,
+      "elapsedMs": 276.98079199999484,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

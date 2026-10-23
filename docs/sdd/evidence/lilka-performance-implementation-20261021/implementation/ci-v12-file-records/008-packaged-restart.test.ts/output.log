@@ -1,0 +1,25 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/tests/contracts/packaged-restart.test.ts:
+(pass) internal restart uses same private DB/build/environment, new CDP and owned endpoint; concurrent callers share one restart [321.62ms]
+(pass) restart rejects stop failure without accepting an unverified incarnation [184.94ms]
+(pass) restart rejects hash failure without accepting an unverified incarnation [227.05ms]
+(pass) restart rejects executable failure without accepting an unverified incarnation [175.16ms]
+(pass) restart rejects ownership failure without accepting an unverified incarnation [179.75ms]
+(pass) restart rejects environment failure without accepting an unverified incarnation [126.89ms]
+(pass) restart rejects database-symlink failure without accepting an unverified incarnation [120.58ms]
+(pass) restart support never admits preseeded data on first boot [128.12ms]
+(pass) explicit stopped-database fixture runs after verified exit and records DB hashes before launching same build [210.29ms]
+(pass) explicit database fixture refuses missing-id without relaunch [221.37ms]
+(pass) explicit database fixture refuses throws without relaunch [188.93ms]
+(pass) explicit database fixture refuses db-symlink without relaunch [199.61ms]
+(pass) explicit database fixture refuses changes-build without relaunch [216.87ms]
+(pass) explicit original-reference to current build upgrade keeps private DB and verifies both receipts before spawning [264.22ms]
+(pass) ordinary fresh build cannot use upgradeBuild escape hatch [164.50ms]
+(pass) explicit kill-owned restart sends SIGKILL only to supervisor mode and records crash phase [202.32ms]
+(pass) unknown termination mode is rejected before stopping or launching another incarnation [183.05ms]
+
+ 17 pass
+ 0 fail
+ 88 expect() calls
+Ran 17 tests across 1 file. [3.36s]

@@ -1,0 +1,33 @@
+{
+  "group": "agents-admission-team-context",
+  "file": "test/integration/server/lilka/messages/acp-team-coordinator.integration.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 16,
+  "failed": 0,
+  "durationMs": 5231,
+  "sourceSha256": "30a22b7a8f194e8fc074af257fbe317e95a2bc06b51cf8ce3d4ae2183a270ebc",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "3fb48f1b-39e2-413d-8704-c9d3537178d3",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-Wft7fj/artifacts"
+}

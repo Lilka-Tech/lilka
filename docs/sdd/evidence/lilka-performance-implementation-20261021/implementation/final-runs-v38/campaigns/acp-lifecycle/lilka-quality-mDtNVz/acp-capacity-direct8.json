@@ -1,0 +1,155 @@
+{
+  "status": "passed",
+  "kind": "direct8",
+  "expectedChildren": 8,
+  "progress": [
+    {
+      "stage": "starting"
+    },
+    {
+      "stage": "warm-ready",
+      "warmSessionId": "be403ad8-9b8a-4745-8c7f-ba36c3dacdc0",
+      "providerId": "74199e34-0f83-46f1-81da-9010e93eca94",
+      "probePids": [
+        76207
+      ]
+    },
+    {
+      "stage": "warm-ready",
+      "warmSessionId": "287214f3-b859-4e69-a70d-e4ed51df2877",
+      "providerId": "da2bcc30-dc2d-43e8-9a06-2983eb2b4fba",
+      "probePids": [
+        76232
+      ]
+    },
+    {
+      "stage": "warm-ready",
+      "warmSessionId": "e5f58a73-da03-4fe8-b36c-a48b73ebce90",
+      "providerId": "109f9d74-a68d-407a-b2a0-46b6f231fe67",
+      "probePids": [
+        76247
+      ]
+    },
+    {
+      "stage": "warm-ready",
+      "warmSessionId": "460fb8a3-afa0-4bb3-b423-1f8fc4118b96",
+      "providerId": "1d405298-5c6f-4f43-8225-712a33caef07",
+      "probePids": [
+        76269
+      ]
+    },
+    {
+      "stage": "inference-held",
+      "runId": "5feb9ea5-bfbd-4a0b-80a3-fd49c5aae6fe",
+      "providerId": "245f8104-44ee-4251-8c8e-7f15a0292a63",
+      "businessPids": [
+        76288
+      ]
+    },
+    {
+      "stage": "inference-held",
+      "runId": "7a3592f7-9bbf-433b-9819-88d4f4fadad0",
+      "providerId": "a7cd9912-8124-4220-9310-0328967626b8",
+      "businessPids": [
+        76297
+      ]
+    },
+    {
+      "stage": "inference-held",
+      "runId": "dc3166fc-020a-4a0e-977f-9420447fee10",
+      "providerId": "c8eea0fa-8c25-4d12-b112-d8168014e646",
+      "businessPids": [
+        76308
+      ]
+    },
+    {
+      "stage": "inference-held",
+      "runId": "dc2155af-5b2c-48b2-9a79-25c79a553240",
+      "providerId": "6768a2e9-d798-4bdf-9429-9d997acc1bec",
+      "businessPids": [
+        76330
+      ]
+    },
+    {
+      "stage": "capacity-observation",
+      "businessPids": [
+        76220,
+        76239,
+        76260,
+        76279,
+        76288,
+        76297,
+        76308,
+        76330
+      ],
+      "probePids": [
+        76207,
+        76232,
+        76247,
+        76269
+      ],
+      "observedFixturePids": [
+        76220,
+        76239,
+        76260,
+        76279,
+        76288,
+        76297,
+        76308,
+        76330
+      ]
+    },
+    {
+      "stage": "overflow-attempt"
+    }
+  ],
+  "stage": "overflow-attempt",
+  "result": {
+    "status": "passed",
+    "kind": "direct8",
+    "capacity": "ACP_PROCESS_CAPACITY",
+    "actualLivingChildren": 8,
+    "idleWarmChildren": 4,
+    "activeInferenceChildren": 4,
+    "overflowSpawnCount": 0,
+    "readinessProbes": [
+      {
+        "pid": 76207,
+        "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+        "inferenceLane": "explicit-readiness-not-business",
+        "initialize": 1,
+        "sessionNew": 1,
+        "prompts": 1,
+        "exitObserved": true
+      },
+      {
+        "pid": 76232,
+        "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+        "inferenceLane": "explicit-readiness-not-business",
+        "initialize": 1,
+        "sessionNew": 1,
+        "prompts": 1,
+        "exitObserved": true
+      },
+      {
+        "pid": 76247,
+        "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+        "inferenceLane": "explicit-readiness-not-business",
+        "initialize": 1,
+        "sessionNew": 1,
+        "prompts": 1,
+        "exitObserved": true
+      },
+      {
+        "pid": 76269,
+        "prompt": "Connection test. Reply only OK. Do not inspect files or run commands.",
+        "inferenceLane": "explicit-readiness-not-business",
+        "initialize": 1,
+        "sessionNew": 1,
+        "prompts": 1,
+        "exitObserved": true
+      }
+    ],
+    "transientPeakInterpretation": "Readiness probe exists only while establishing each idle warm child; alive process cap observation excludes exited probes, never their work."
+  }
+}

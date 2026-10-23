@@ -1,0 +1,791 @@
+{
+  "schemaVersion": 1,
+  "runId": "54edb1fe-511c-4f7a-b09d-c2a51311b3ef",
+  "status": "quality-passed-performance-inconclusive",
+  "clockDomain": "orchestrator-performance-now",
+  "startedAtUtc": "2026-10-21T23:06:48.189Z",
+  "phases": [
+    {
+      "phase": "preflight-complete",
+      "elapsedMs": 633.15125,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "app-spawned",
+      "elapsedMs": 867.6705000000001,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "ui-backend-endpoint-ready",
+      "elapsedMs": 3898.0762910000003,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-ui-submit",
+      "elapsedMs": 4362.151416,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-durable-observed",
+      "elapsedMs": 5805.305541,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-ui-submit",
+      "elapsedMs": 5811.480083,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-durable-observed",
+      "elapsedMs": 6065.40725,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-ui-submit",
+      "elapsedMs": 6111.003291,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-1-durable-observed",
+      "elapsedMs": 6572.5118330000005,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-ui-submit",
+      "elapsedMs": 6578.254333,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "turn-2-durable-observed",
+      "elapsedMs": 6926.7663330000005,
+      "clockDomain": "orchestrator-performance-now"
+    },
+    {
+      "phase": "quality-complete",
+      "elapsedMs": 7711.430458,
+      "clockDomain": "orchestrator-performance-now"
+    }
+  ],
+  "restartPhases": [],
+  "backendIncarnations": [
+    {
+      "index": 0,
+      "endpoint": "http://127.0.0.1:51890",
+      "host": "127.0.0.1",
+      "port": 51890,
+      "pid": 53059,
+      "electronPid": 53053,
+      "cdpPort": 51889,
+      "readyElapsedMs": 3899.4328750000004,
+      "clockDomain": "orchestrator-performance-now",
+      "processIdentity": {
+        "pid": 53059,
+        "ppid": 53053,
+        "pgid": 53059,
+        "startTime": "Wed Oct 21 20:06:49 2026",
+        "rssKiB": 697968,
+        "role": "descendant"
+      },
+      "appOutputTails": {
+        "stdout": "",
+        "stderr": "\nDevTools listening on ws://127.0.0.1:51889/devtools/browser/93442154-d5f2-430d-b697-a75d0fc84e4f\n[53053:1021/200655.973212:ERROR:content/browser/gpu/gpu_process_host.cc:996] GPU process exited unexpectedly: exit_code=15\n[53053:1021/200655.981502:ERROR:content/browser/network_service_instance_impl.cc:608] Network service crashed or was terminated, restarting service.\n"
+      }
+    }
+  ],
+  "samples": [
+    {
+      "elapsedMs": 867.566416,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 53053,
+          "status": "available",
+          "startTime": "000000001792624008823672",
+          "cpuUserNs": 150683250,
+          "cpuSystemNs": 37354916,
+          "rssBytes": 129236992,
+          "physicalFootprintBytes": 35292720,
+          "cpuSeconds": 0.188038166
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 1677.3324580000003,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 53053,
+          "status": "available",
+          "startTime": "000000001792624008823672",
+          "cpuUserNs": 159327958,
+          "cpuSystemNs": 44445291,
+          "rssBytes": 138739712,
+          "physicalFootprintBytes": 38585928,
+          "cpuSeconds": 0.203773249
+        },
+        {
+          "pid": 53057,
+          "status": "available",
+          "startTime": "000000001792624008981422",
+          "cpuUserNs": 51370000,
+          "cpuSystemNs": 20214791,
+          "rssBytes": 59424768,
+          "physicalFootprintBytes": 145556344,
+          "cpuSeconds": 0.071584791
+        },
+        {
+          "pid": 53058,
+          "status": "available",
+          "startTime": "000000001792624008983100",
+          "cpuUserNs": 24495833,
+          "cpuSystemNs": 12663166,
+          "rssBytes": 45105152,
+          "physicalFootprintBytes": 6652792,
+          "cpuSeconds": 0.037158999
+        },
+        {
+          "pid": 53059,
+          "status": "available",
+          "startTime": "000000001792624009015281",
+          "cpuUserNs": 1012683041,
+          "cpuSystemNs": 72330208,
+          "rssBytes": 538034176,
+          "physicalFootprintBytes": 204555248,
+          "cpuSeconds": 1.085013249
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 2675.892083,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 53053,
+          "status": "available",
+          "startTime": "000000001792624008823672",
+          "cpuUserNs": 222547458,
+          "cpuSystemNs": 82134583,
+          "rssBytes": 159105024,
+          "physicalFootprintBytes": 42305240,
+          "cpuSeconds": 0.304682041
+        },
+        {
+          "pid": 53057,
+          "status": "available",
+          "startTime": "000000001792624008981422",
+          "cpuUserNs": 51382750,
+          "cpuSystemNs": 20255291,
+          "rssBytes": 59424768,
+          "physicalFootprintBytes": 11027320,
+          "cpuSeconds": 0.071638041
+        },
+        {
+          "pid": 53058,
+          "status": "available",
+          "startTime": "000000001792624008983100",
+          "cpuUserNs": 24932500,
+          "cpuSystemNs": 13133083,
+          "rssBytes": 45383680,
+          "physicalFootprintBytes": 6800248,
+          "cpuSeconds": 0.038065583
+        },
+        {
+          "pid": 53059,
+          "status": "available",
+          "startTime": "000000001792624009015281",
+          "cpuUserNs": 2166911708,
+          "cpuSystemNs": 340298583,
+          "rssBytes": 678772736,
+          "physicalFootprintBytes": 303105272,
+          "cpuSeconds": 2.507210291
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 3804.065291,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 53053,
+          "status": "available",
+          "startTime": "000000001792624008823672",
+          "cpuUserNs": 380862041,
+          "cpuSystemNs": 161316333,
+          "rssBytes": 198115328,
+          "physicalFootprintBytes": 57820960,
+          "cpuSeconds": 0.542178374
+        },
+        {
+          "pid": 53057,
+          "status": "available",
+          "startTime": "000000001792624008981422",
+          "cpuUserNs": 97008000,
+          "cpuSystemNs": 47823500,
+          "rssBytes": 95469568,
+          "physicalFootprintBytes": 369738712,
+          "cpuSeconds": 0.1448315
+        },
+        {
+          "pid": 53058,
+          "status": "available",
+          "startTime": "000000001792624008983100",
+          "cpuUserNs": 32719250,
+          "cpuSystemNs": 25388416,
+          "rssBytes": 51740672,
+          "physicalFootprintBytes": 7586680,
+          "cpuSeconds": 0.058107666
+        },
+        {
+          "pid": 53059,
+          "status": "available",
+          "startTime": "000000001792624009015281",
+          "cpuUserNs": 2591562208,
+          "cpuSystemNs": 472641458,
+          "rssBytes": 714719232,
+          "physicalFootprintBytes": 259327248,
+          "cpuSeconds": 3.064203666
+        },
+        {
+          "pid": 53117,
+          "status": "available",
+          "startTime": "000000001792624011645033",
+          "cpuUserNs": 264627041,
+          "cpuSystemNs": 41594833,
+          "rssBytes": 179650560,
+          "physicalFootprintBytes": 79660400,
+          "cpuSeconds": 0.306221874
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 4794.476875,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 53053,
+          "status": "available",
+          "startTime": "000000001792624008823672",
+          "cpuUserNs": 450861500,
+          "cpuSystemNs": 200036583,
+          "rssBytes": 202932224,
+          "physicalFootprintBytes": 60016440,
+          "cpuSeconds": 0.650898083
+        },
+        {
+          "pid": 53057,
+          "status": "available",
+          "startTime": "000000001792624008981422",
+          "cpuUserNs": 147109625,
+          "cpuSystemNs": 79439458,
+          "rssBytes": 109920256,
+          "physicalFootprintBytes": 508150840,
+          "cpuSeconds": 0.226549083
+        },
+        {
+          "pid": 53058,
+          "status": "available",
+          "startTime": "000000001792624008983100",
+          "cpuUserNs": 44434583,
+          "cpuSystemNs": 42225458,
+          "rssBytes": 52936704,
+          "physicalFootprintBytes": 7914360,
+          "cpuSeconds": 0.086660041
+        },
+        {
+          "pid": 53059,
+          "status": "available",
+          "startTime": "000000001792624009015281",
+          "cpuUserNs": 2793840458,
+          "cpuSystemNs": 519441541,
+          "rssBytes": 719978496,
+          "physicalFootprintBytes": 261670184,
+          "cpuSeconds": 3.313281999
+        },
+        {
+          "pid": 53117,
+          "status": "available",
+          "startTime": "000000001792624011645033",
+          "cpuUserNs": 584557708,
+          "cpuSystemNs": 72315166,
+          "rssBytes": 243351552,
+          "physicalFootprintBytes": 134055376,
+          "cpuSeconds": 0.656872874
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 5799.493791,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 53053,
+          "status": "available",
+          "startTime": "000000001792624008823672",
+          "cpuUserNs": 478279333,
+          "cpuSystemNs": 210546000,
+          "rssBytes": 203653120,
+          "physicalFootprintBytes": 60557112,
+          "cpuSeconds": 0.688825333
+        },
+        {
+          "pid": 53057,
+          "status": "available",
+          "startTime": "000000001792624008981422",
+          "cpuUserNs": 215281541,
+          "cpuSystemNs": 133403083,
+          "rssBytes": 123273216,
+          "physicalFootprintBytes": 782779520,
+          "cpuSeconds": 0.348684624
+        },
+        {
+          "pid": 53058,
+          "status": "available",
+          "startTime": "000000001792624008983100",
+          "cpuUserNs": 49674000,
+          "cpuSystemNs": 47922291,
+          "rssBytes": 52953088,
+          "physicalFootprintBytes": 7914360,
+          "cpuSeconds": 0.097596291
+        },
+        {
+          "pid": 53059,
+          "status": "available",
+          "startTime": "000000001792624009015281",
+          "cpuUserNs": 2962062708,
+          "cpuSystemNs": 551539833,
+          "rssBytes": 731168768,
+          "physicalFootprintBytes": 268059968,
+          "cpuSeconds": 3.513602541
+        },
+        {
+          "pid": 53117,
+          "status": "available",
+          "startTime": "000000001792624011645033",
+          "cpuUserNs": 664102625,
+          "cpuSystemNs": 78932208,
+          "rssBytes": 254132224,
+          "physicalFootprintBytes": 143001040,
+          "cpuSeconds": 0.743034833
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    },
+    {
+      "elapsedMs": 6820.617583,
+      "status": "available",
+      "processes": [
+        {
+          "pid": 53053,
+          "status": "available",
+          "startTime": "000000001792624008823672",
+          "cpuUserNs": 532196875,
+          "cpuSystemNs": 234122458,
+          "rssBytes": 203898880,
+          "physicalFootprintBytes": 60770104,
+          "cpuSeconds": 0.766319333
+        },
+        {
+          "pid": 53057,
+          "status": "available",
+          "startTime": "000000001792624008981422",
+          "cpuUserNs": 467972291,
+          "cpuSystemNs": 283623250,
+          "rssBytes": 129810432,
+          "physicalFootprintBytes": 809141376,
+          "cpuSeconds": 0.751595541
+        },
+        {
+          "pid": 53058,
+          "status": "available",
+          "startTime": "000000001792624008983100",
+          "cpuUserNs": 66153333,
+          "cpuSystemNs": 69468375,
+          "rssBytes": 52953088,
+          "physicalFootprintBytes": 7865208,
+          "cpuSeconds": 0.135621708
+        },
+        {
+          "pid": 53059,
+          "status": "available",
+          "startTime": "000000001792624009015281",
+          "cpuUserNs": 3391904541,
+          "cpuSystemNs": 619402000,
+          "rssBytes": 734232576,
+          "physicalFootprintBytes": 260146496,
+          "cpuSeconds": 4.011306541
+        },
+        {
+          "pid": 53117,
+          "status": "available",
+          "startTime": "000000001792624011645033",
+          "cpuUserNs": 954688375,
+          "cpuSystemNs": 102215958,
+          "rssBytes": 281100288,
+          "physicalFootprintBytes": 169608656,
+          "cpuSeconds": 1.056904333
+        },
+        {
+          "pid": 53192,
+          "status": "available",
+          "startTime": "000000001792624014860297",
+          "cpuUserNs": 19527791,
+          "cpuSystemNs": 11994458,
+          "rssBytes": 29114368,
+          "physicalFootprintBytes": 14090840,
+          "cpuSeconds": 0.031522249
+        }
+      ],
+      "sharedRssCaveat": true,
+      "physicalFootprint": {
+        "status": "available",
+        "unit": "bytes",
+        "source": "macOS proc_pid_rusage RUSAGE_INFO_V4",
+        "caveat": "Per-process OS footprint; sums do not prove exclusive physical allocation"
+      },
+      "processErrors": []
+    }
+  ],
+  "quality": {
+    "status": "passed",
+    "fixtureScope": {
+      "projectId": "7c09ba93-cf78-4a6d-949b-77281c22ea5f",
+      "workspace": "/private/tmp/lilka-quality-YzrbGJ/workspaces/quality-smoke"
+    },
+    "coverage": {
+      "httpTurns": 2,
+      "acpTurns": 2,
+      "realBackend": true,
+      "sqliteFile": true,
+      "realProviderAdapter": true,
+      "tools": false,
+      "teams": false,
+      "nativeCapture": false,
+      "cloudAuth": false,
+      "localCampaign": "replay-intralot"
+    },
+    "session": {
+      "kind": "existing-local-account-storage-seam",
+      "validatesCloudAuth": false
+    },
+    "timings": {
+      "http": [
+        {
+          "turn": 1,
+          "submitToVisibleMs": 1440.2600830000001,
+          "submitToDurableObservedMs": 1443.1563749999996,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        },
+        {
+          "turn": 2,
+          "submitToVisibleMs": 251.79287499999919,
+          "submitToDurableObservedMs": 253.92616699999962,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        }
+      ],
+      "acp": [
+        {
+          "turn": 1,
+          "submitToVisibleMs": 459.54775000000063,
+          "submitToDurableObservedMs": 461.5082080000002,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        },
+        {
+          "turn": 2,
+          "submitToVisibleMs": 346.74225000000024,
+          "submitToDurableObservedMs": 348.51187500000015,
+          "clockDomain": "orchestrator-performance-now",
+          "visibilityIsNotPaint": true
+        }
+      ]
+    },
+    "durable": [
+      {
+        "conversationId": "39b4c606-7b95-44ca-b681-65356d467680",
+        "users": 2,
+        "assistants": 2,
+        "completed": true
+      },
+      {
+        "conversationId": "2b16bee9-1f81-4b2a-aa1b-e776ad4041e8",
+        "users": 2,
+        "assistants": 2,
+        "completed": true
+      }
+    ],
+    "localCampaign": {
+      "scenario": "C3-intralot",
+      "status": "passed",
+      "uiPartialBatchCursor": false,
+      "protocolCursor": true,
+      "abaUi": "pending-public-owner-contract",
+      "longHistory": "pending-next-module",
+      "dualTaskObservers": "pending-product-surface-map",
+      "uiStructure": {
+        "assistantCount": 1,
+        "visible": true,
+        "visibleParts": [
+          true,
+          true,
+          true
+        ],
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "INTRALOT_A"
+          },
+          {
+            "kind": "reasoning",
+            "text": "INTRALOT_REASONING"
+          },
+          {
+            "kind": "text",
+            "text": "INTRALOT_BINTRALOT_FINAL"
+          }
+        ]
+      },
+      "acceptanceScope": "public-partIndex-cursor-and-actual-ui-final",
+      "cursor": {
+        "executionId": "9e96f94f-e304-41b9-98c4-d29e9a1f853b",
+        "afterSequence": 6,
+        "afterPartIndex": 0
+      },
+      "suffixIds": [
+        "9e96f94f-e304-41b9-98c4-d29e9a1f853b:6:1",
+        "9e96f94f-e304-41b9-98c4-d29e9a1f853b:6:2",
+        "9e96f94f-e304-41b9-98c4-d29e9a1f853b:6:3",
+        "9e96f94f-e304-41b9-98c4-d29e9a1f853b:6:4",
+        "9e96f94f-e304-41b9-98c4-d29e9a1f853b:6:5",
+        "9e96f94f-e304-41b9-98c4-d29e9a1f853b:6:6",
+        "9e96f94f-e304-41b9-98c4-d29e9a1f853b:6:7"
+      ],
+      "invalidEpochRejected": true,
+      "dispatches": 1
+    }
+  },
+  "performance": {
+    "status": "inconclusive",
+    "reason": "Local functional test only: Chromium inner sandbox disabled under verified inherited outer Seatbelt; not production-equivalent rendering/security/performance"
+  },
+  "capabilities": {
+    "physicalFootprint": "available",
+    "nativePermissions": "not-tested",
+    "platformCoverage": "darwin",
+    "chromiumInnerSandbox": false,
+    "outerSeatbeltOnly": true,
+    "productionFlagsEquivalent": false
+  },
+  "build": {
+    "executable": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/MacOS/Lilka",
+    "asar": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/app.asar",
+    "server": "/Users/caleul/Documents/Work/Projects/lilka/dist-electron-out/mac-arm64/Lilka.app/Contents/Resources/runtime/server/main.js",
+    "sourceFingerprint": "4dfd8cbe68cb2cb85ba726d934121d97004926c4ddd05e9799ed31b7b84656aa",
+    "appSha256": "811356dc747d506273d76eebebb02c137bcacaf89e3037970267057696b97352",
+    "serverSha256": "f755456599ffc861b865b6c14b20a2fa6083f9a001aedfe133880d116fdd8c45",
+    "executableSha256": "d921bdb39608b6700b15800dfb2c18ae10d3ee34874f3cc85a7a9eca52815e92"
+  },
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "54edb1fe-511c-4f7a-b09d-c2a51311b3ef",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "localServicePolicy": {
+    "blockedPorts": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "endpoints": [
+      {
+        "source": "src/server/lilka/providers/outbound/seed/providers.config.ts",
+        "origin": "http://localhost:1234",
+        "port": 1234
+      },
+      {
+        "source": "src/server/lilka/providers/outbound/seed/providers.config.ts",
+        "origin": "http://localhost:11434",
+        "port": 11434
+      },
+      {
+        "source": "src/server/lilka/knowledge-labs/domain/services/local-embedding-provider.service.ts",
+        "origin": "http://127.0.0.1:11434",
+        "port": 11434
+      },
+      {
+        "source": "src/server/shared/hooks/project-system-one-settings.schema.ts",
+        "origin": "http://127.0.0.1:1235",
+        "port": 1235
+      },
+      {
+        "source": "src/server/lilka/secrets/domain/services/remote-platform-session.service.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/lilka/tasks/outbound/adapters/http-cloud-platform.adapter.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/lilka/agencies/domain/use-cases/publish-agency-cloud-artifact.use-case.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:5173",
+        "port": 5173
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:5173",
+        "port": 5173
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:3000",
+        "port": 3000
+      },
+      {
+        "source": "src/server/shared/modules/env/env.port.ts",
+        "origin": "http://localhost:3000",
+        "port": 3000
+      },
+      {
+        "source": "src/client/lilka/electron/desktop-runtime.ts",
+        "origin": "http://127.0.0.1:3001",
+        "port": 3001
+      },
+      {
+        "source": "src/client/lilka/electron/main.ts",
+        "origin": "http://127.0.0.1:3000",
+        "port": 3000
+      }
+    ],
+    "limitation": "Known defaults denied for fresh isolated data. This is not a general loopback endpoint allowlist; arbitrary local services are not declared isolated."
+  },
+  "appOutputTails": {
+    "stdout": "",
+    "stderr": "\nDevTools listening on ws://127.0.0.1:51889/devtools/browser/93442154-d5f2-430d-b697-a75d0fc84e4f\n[53053:1021/200655.973212:ERROR:content/browser/gpu/gpu_process_host.cc:996] GPU process exited unexpectedly: exit_code=15\n[53053:1021/200655.981502:ERROR:content/browser/network_service_instance_impl.cc:608] Network service crashed or was terminated, restarting service.\n"
+  },
+  "processSampling": {
+    "total": 7,
+    "missingOrError": 0,
+    "dropped": 0,
+    "peakSummedRssBytes": 1431109632,
+    "peakSummedFootprintBytes": 1321622680
+  },
+  "backendOwnership": {
+    "host": "127.0.0.1",
+    "port": 51890,
+    "pid": 53059
+  },
+  "health": {
+    "product": "lilka",
+    "runtime": "desktop",
+    "version": "0.0.1",
+    "database": "ready",
+    "liveness": {
+      "activeGenerations": 0,
+      "eventLoopLagMs": 223
+    }
+  },
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 13,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "elapsedMs": 8132.091958,
+  "processSummary": {
+    "status": "available",
+    "observedCpuSecondsLowerBound": 6.753269705,
+    "observedPeakSummedRssBytes": 1431109632,
+    "observedPeakSummedFootprintBytes": 1321622680,
+    "sampleCount": 7,
+    "missingOrErrorSamples": 0,
+    "caveat": "Polling can miss short-lived processes and between-sample peaks; summed RSS is not exclusive physical memory",
+    "lifetime": {
+      "total": 7,
+      "missingOrError": 0,
+      "dropped": 0,
+      "peakSummedRssBytes": 1431109632,
+      "peakSummedFootprintBytes": 1321622680
+    },
+    "retainedWindow": {
+      "capacity": 1200,
+      "count": 7,
+      "fromElapsedMs": 867.566416,
+      "cpuLowerBoundWindowOnly": true
+    }
+  }
+}

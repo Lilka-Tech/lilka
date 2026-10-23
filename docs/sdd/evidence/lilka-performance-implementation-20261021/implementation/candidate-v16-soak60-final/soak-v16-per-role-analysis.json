@@ -1,0 +1,171 @@
+{
+  "kind": "descriptive-stable-identity-role-attribution",
+  "sourceHashes": {
+    "/private/tmp/lilka-quality-31mHY4/artifacts/soak-manifest.json": "134025ff7a3faca5252228c274b692239b5134f92aa942a3d3f42b7e6fd7d78e",
+    "/tmp/lilka-performance-implementation-20261021/native-role-observation-v16.json": "b3cc305ff1b7a352ec3f34b186d2829be421e462fd7cd25392832efdf75a1b46"
+  },
+  "roles": [
+    {
+      "pid": 7849,
+      "nativeStartTime": "000000001792608481816088",
+      "psStartIdentity": "Wed Oct 21 15:48:01 2026",
+      "role": "electron-main",
+      "utilitySubtype": null,
+      "observations": 60,
+      "metrics": {
+        "rssMiB": {
+          "first5Median": 195.609375,
+          "last5Median": 163.796875,
+          "deltaMedian": -31.8125,
+          "maximum": 201.953125,
+          "slopePerMinute": -0.34527622734616714
+        },
+        "footprintMiB": {
+          "first5Median": 57.11113739013672,
+          "last5Median": 70.75187683105469,
+          "deltaMedian": 13.640739440917969,
+          "maximum": 71.51750183105469,
+          "slopePerMinute": 0.15168757891094187
+        }
+      },
+      "observedCpuSecondsDelta": 44.233743958,
+      "averageOneCorePercentBetweenFirstLast": 1.2495307332725256
+    },
+    {
+      "pid": 7853,
+      "nativeStartTime": "000000001792608481991488",
+      "psStartIdentity": "Wed Oct 21 15:48:01 2026",
+      "role": "gpu-process",
+      "utilitySubtype": null,
+      "observations": 60,
+      "metrics": {
+        "rssMiB": {
+          "first5Median": 128.984375,
+          "last5Median": 136.3125,
+          "deltaMedian": 7.328125,
+          "maximum": 157.65625,
+          "slopePerMinute": 0.05271893505843817
+        },
+        "footprintMiB": {
+          "first5Median": 812.5011672973633,
+          "last5Median": 885.6106796264648,
+          "deltaMedian": 73.10951232910156,
+          "maximum": 913.9700546264648,
+          "slopePerMinute": 0.21599906248188736
+        }
+      },
+      "observedCpuSecondsDelta": 153.631604709,
+      "averageOneCorePercentBetweenFirstLast": 4.339840911231589
+    },
+    {
+      "pid": 7854,
+      "nativeStartTime": "000000001792608481993919",
+      "psStartIdentity": "Wed Oct 21 15:48:01 2026",
+      "role": "utility",
+      "utilitySubtype": "network.mojom.NetworkService",
+      "observations": 60,
+      "metrics": {
+        "rssMiB": {
+          "first5Median": 50.609375,
+          "last5Median": 49.25,
+          "deltaMedian": -1.359375,
+          "maximum": 52.890625,
+          "slopePerMinute": -0.02492098741390332
+        },
+        "footprintMiB": {
+          "first5Median": 8.360221862792969,
+          "last5Median": 8.672744750976562,
+          "deltaMedian": 0.31252288818359375,
+          "maximum": 8.782119750976562,
+          "slopePerMinute": 0.004898450953745652
+        }
+      },
+      "observedCpuSecondsDelta": 11.20617875,
+      "averageOneCorePercentBetweenFirstLast": 0.31655617403685865
+    },
+    {
+      "pid": 7856,
+      "nativeStartTime": "000000001792608482025611",
+      "psStartIdentity": "Wed Oct 21 15:48:02 2026",
+      "role": "backend-bun",
+      "utilitySubtype": null,
+      "observations": 60,
+      "metrics": {
+        "rssMiB": {
+          "first5Median": 829.15625,
+          "last5Median": 419.984375,
+          "deltaMedian": -409.171875,
+          "maximum": 831.65625,
+          "slopePerMinute": -1.895110538525372
+        },
+        "footprintMiB": {
+          "first5Median": 258.6732711791992,
+          "last5Median": 485.1107711791992,
+          "deltaMedian": 226.4375,
+          "maximum": 495.3763961791992,
+          "slopePerMinute": 1.5474923344721947
+        }
+      },
+      "observedCpuSecondsDelta": 75.849205333,
+      "averageOneCorePercentBetweenFirstLast": 2.142615674763405
+    },
+    {
+      "pid": 7881,
+      "nativeStartTime": "000000001792608484154933",
+      "psStartIdentity": "Wed Oct 21 15:48:04 2026",
+      "role": "renderer",
+      "utilitySubtype": null,
+      "observations": 60,
+      "metrics": {
+        "rssMiB": {
+          "first5Median": 331.59375,
+          "last5Median": 380.5,
+          "deltaMedian": 48.90625,
+          "maximum": 400.046875,
+          "slopePerMinute": 1.182698566637368
+        },
+        "footprintMiB": {
+          "first5Median": 218.56426239013672,
+          "last5Median": 354.0175476074219,
+          "deltaMedian": 135.45328521728516,
+          "maximum": 360.5487747192383,
+          "slopePerMinute": 2.2108370568451017
+        }
+      },
+      "observedCpuSecondsDelta": 124.804684041,
+      "averageOneCorePercentBetweenFirstLast": 3.5255276721244484
+    },
+    {
+      "pid": 8100,
+      "nativeStartTime": "000000001792608491398752",
+      "psStartIdentity": "Wed Oct 21 15:48:11 2026",
+      "role": "utility",
+      "utilitySubtype": "audio.mojom.AudioService",
+      "observations": 59,
+      "metrics": {
+        "rssMiB": {
+          "first5Median": 57.109375,
+          "last5Median": 49.140625,
+          "deltaMedian": -7.96875,
+          "maximum": 57.515625,
+          "slopePerMinute": -0.07770520824120049
+        },
+        "footprintMiB": {
+          "first5Median": 11.078994750976562,
+          "last5Median": 10.844619750976562,
+          "deltaMedian": -0.234375,
+          "maximum": 11.266494750976562,
+          "slopePerMinute": -0.00351965331585208
+        }
+      },
+      "observedCpuSecondsDelta": 2.230520667,
+      "averageOneCorePercentBetweenFirstLast": 0.06409490098530496
+    }
+  ],
+  "limits": [
+    "Roles observed by restricted ps at19:02UTC and joined only by PID plus native start identity.",
+    "Per-role memory is OS process accounting, not Bun/V8 heap or exclusive physical RAM.",
+    "No claim of memory leak or absence; GPU-process attribution does not identify GPU allocation owner/content.",
+    "Native sampling precedes route teardown. No flags-equivalent production lane."
+  ]
+}

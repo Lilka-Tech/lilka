@@ -1,0 +1,7 @@
+import importlib.util,json,pathlib,copy
+W=pathlib.Path('/tmp/lilka-performance-implementation-20261021');spec=importlib.util.spec_from_file_location('foreground',W/'analyze-soak-r02-v36-foreground.py');a=importlib.util.module_from_spec(spec);spec.loader.exec_module(a)
+m=json.loads((W/'audit-inventory-v36-final-r2.json').read_text());source=m['soaks'][0]['manifest'];g=json.loads(pathlib.Path(source).read_text())['cycles'][0]['supplemental']['resources']['generation'];assert a._foreground_resource_errors(g)==[]
+cases=[('bool-liveScopes',lambda x:x['streams']['dialogue'].__setitem__('liveScopes',False)),('bool-liveQuestions',lambda x:x['streams']['dialogue'].__setitem__('liveQuestions',False)),('oversized-stage',lambda x:x['streams']['transport'].__setitem__('usedBytes',17*1048576)),('queued-payload',lambda x:x['streams']['transport'].__setitem__('queuedPackets',1)),('bad-storage',lambda x:x['storage'].__setitem__('logicalBytes',x['storage']['maxLogicalBytes']+1))];proof=[]
+for name,mutate in cases:
+ x=copy.deepcopy(g);mutate(x);errors=a._foreground_resource_errors(x);assert errors,name;proof.append({'case':name,'rejected':True,'errors':errors})
+p=W/'foreground-analyzer-negatives-v36-final.json';p.open('x').write(json.dumps({'scope':'pure metadata analysis, no apps/providers/source tests','sourceManifest':source,'positiveActualAccepted':True,'cases':proof},indent=2)+'\n');print(p)

@@ -129,8 +129,10 @@ it('persists a failed task message when capability validation fails before gener
         messages.push(message);
         return message;
       },
-      createAssistantTaskMessage: async (_id: string, _stepId: string, generation: any) => {
-        const message = { id: 'assistant', role: 'assistant', ...generation };
+      createAssistantTaskMessage: async (_id: string, _stepId: string, generation: any, _actor:unknown, terminal:import('@/server/lilka/messages/domain/repositories/messages.repository').InterruptedAssistantPersistence) => {
+        expect(terminal.lifecycleStatus).toBe('failed');
+        expect(terminal.id).toMatch(/^[0-9a-f-]{36}$/);
+        const message = { id: terminal.id, role: 'assistant', ...generation, lifecycleStatus:terminal.lifecycleStatus,failedAt:terminal.at,completedAt:null };
         messages.push(message);
         return message;
       },

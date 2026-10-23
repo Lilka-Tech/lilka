@@ -1,0 +1,24 @@
+{
+  "status": "failed",
+  "mode": "bootstrap-interruption",
+  "sourceFingerprint": "b66c567d85c4234837f7b55698a8aa86b6e25a20f3fe53e8dcf5efe6aa2f8daf",
+  "outerSeatbeltOnly": true,
+  "fontAssetsRequested": [
+    "/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf"
+  ],
+  "productionPerformanceAccepted": false,
+  "output": "/tmp/lilka-performance-implementation-20261021/startup-live-relocation/results/bootstrap-interruption-1792642851137",
+  "error": {
+    "name": "Error",
+    "message": "LANE_NOT_PASSED"
+  },
+  "roots": [
+    {
+      "runId": "2db77dc8-a8d1-44dd-85f6-9c42d6312de5",
+      "root": "/private/tmp/lilka-quality-JFkXBr",
+      "cleanupVerified": true,
+      "dataCleanupPerformed": true,
+      "canonicalAfterStopCaptured": true
+    }
+  ]
+}

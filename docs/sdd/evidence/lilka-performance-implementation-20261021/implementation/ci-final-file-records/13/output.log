@@ -1,0 +1,11 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/datasets/stream-payloads.test.ts:
+(pass) F19 current reducer preserves independent golden at every two-chunk boundary [0.95ms]
+(pass) F19 payloads reproducible and final text matches oracle with/without reasoning [0.26ms]
+(pass) actual scheduler bounds commits but eagerly evaluated caller preparation still runs per event [0.82ms]
+
+ 3 pass
+ 0 fail
+ 135 expect() calls
+Ran 3 tests across 1 file. [56.00ms]

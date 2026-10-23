@@ -1,0 +1,115 @@
+{
+  "runId": "ab1879f9-367f-4fc4-b1d4-cdc6b604c4a9",
+  "ledger": [
+    {
+      "pid": 89657,
+      "ppid": 89637,
+      "pgid": 89657,
+      "startTime": "Thu Oct 22 00:11:01 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 89660,
+      "ppid": 89637,
+      "pgid": 89660,
+      "startTime": "Thu Oct 22 00:11:01 2026",
+      "rssKiB": 32,
+      "role": "electron-main"
+    },
+    {
+      "pid": 89668,
+      "ppid": 89660,
+      "pgid": 89660,
+      "startTime": "Thu Oct 22 00:11:03 2026",
+      "rssKiB": 1104,
+      "role": "descendant"
+    },
+    {
+      "pid": 89669,
+      "ppid": 89660,
+      "pgid": 89660,
+      "startTime": "Thu Oct 22 00:11:03 2026",
+      "rssKiB": 1040,
+      "role": "descendant"
+    },
+    {
+      "pid": 89672,
+      "ppid": 89660,
+      "pgid": 89672,
+      "startTime": "Thu Oct 22 00:11:03 2026",
+      "rssKiB": 68576,
+      "role": "descendant"
+    },
+    {
+      "pid": 89711,
+      "ppid": 89660,
+      "pgid": 89660,
+      "startTime": "Thu Oct 22 00:11:05 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 89719,
+      "ppid": 89672,
+      "pgid": 89672,
+      "startTime": "Thu Oct 22 00:11:05 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 89770,
+      "ppid": 89672,
+      "pgid": 89770,
+      "startTime": "Thu Oct 22 00:11:08 2026",
+      "rssKiB": 34688,
+      "role": "descendant"
+    },
+    {
+      "pid": 89783,
+      "ppid": 89672,
+      "pgid": 89783,
+      "startTime": "Thu Oct 22 00:11:08 2026",
+      "rssKiB": 33616,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 89795,
+      "ppid": 89672,
+      "pgid": 89672,
+      "startTime": "Thu Oct 22 00:11:09 2026",
+      "rssKiB": 7328,
+      "role": "descendant"
+    },
+    {
+      "pid": 90111,
+      "ppid": 89660,
+      "pgid": 89660,
+      "startTime": "Thu Oct 22 00:11:29 2026",
+      "rssKiB": 39632,
+      "role": "descendant"
+    },
+    {
+      "pid": 90112,
+      "ppid": 89660,
+      "pgid": 89660,
+      "startTime": "Thu Oct 22 00:11:29 2026",
+      "rssKiB": 43216,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-22T03:11:29.714Z",
+      "startedAtMonotonicMs": 29027.214292,
+      "pendingLaunches": 0,
+      "elapsedMs": 400.8340829999979,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

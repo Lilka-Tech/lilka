@@ -1,9 +1,10 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
 import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
-import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
+import { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editor-surface-contract';
+import { RetainedLazySurface } from '@/client/lilka/components/molecules/RetainedLazySurface';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
 import { EditorTerminalSessionLifetimeOwner } from '@/client/lilka/features/code/components/TerminalSessionLifetimeOwner';
 import { EditorProvider, useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
@@ -25,6 +26,8 @@ import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
 import { useWorkConversationIndexHost } from './workConversationIndexHostContext';
 import { toWorkspaceSelectionInput } from './workspace-selection-input';
 import { resolveWorkspaceFilesRoot } from './workspace-files-root';
+
+const CodeEditorArea = lazy(() => import('@/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.js').then(module => ({ default: module.CodeEditorArea })));
 
 const explorerShellStyle: CSSProperties = {
   flex: 1,
@@ -320,7 +323,10 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
             display: auxiliaryView === 'files' || auxiliaryView === 'changes' ? 'flex' : 'none',
           }}
         >
+          <RetainedLazySurface active={auxiliaryView === 'files' || auxiliaryView === 'changes'}>
+          <Suspense fallback={null}>
           <CodeEditorArea
+            surfaceActive={auxiliaryView === 'files' || auxiliaryView === 'changes'}
             workspaceChange={workspaceChange}
             auxiliaryActive={auxiliaryView === 'changes'}
             auxiliaryContent={
@@ -345,6 +351,8 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
             onTerminalShortcut={() => void handleNewTerminal()}
             dockTabsInTitleBar={auxiliaryView === 'files' ? 'files' : null}
           />
+          </Suspense>
+          </RetainedLazySurface>
         </div>
         <div
           style={{

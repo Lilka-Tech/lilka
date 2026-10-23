@@ -1,0 +1,374 @@
+{
+  "version": "v38",
+  "status": "passed-functional-qualified-performance",
+  "campaigns": [
+    {
+      "name": "basic",
+      "modes": [],
+      "startedAtUtc": "2026-10-23T01:08:58.799596+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-basic-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:09:07.628934+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 41
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-nIw8mZ/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "expanded",
+      "modes": [
+        "--static-backgrounds",
+        "--editor-retention",
+        "--guest-lifecycle",
+        "--team",
+        "--reconnect",
+        "--cancel-restart"
+      ],
+      "startedAtUtc": "2026-10-23T01:09:07.629732+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-expanded-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:09:32.709605+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 43,
+        "remaining": 0,
+        "stopAttempt": 2,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 45
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-YQFiOP/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "parallel-team",
+      "modes": [
+        "--parallel-team"
+      ],
+      "startedAtUtc": "2026-10-23T01:09:32.710359+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-parallel-team-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:09:43.134787+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-F1fDGM/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "fanout40",
+      "modes": [
+        "--fanout=40"
+      ],
+      "startedAtUtc": "2026-10-23T01:09:43.136083+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-fanout40-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:09:56.125220+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-Rh2V3Y/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "two-teams40",
+      "modes": [
+        "--fanout=40",
+        "--two-teams"
+      ],
+      "startedAtUtc": "2026-10-23T01:09:56.125898+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-two-teams40-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:10:10.781208+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 16,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-9SC5cE/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "queued-cancel",
+      "modes": [
+        "--queued-cancel"
+      ],
+      "startedAtUtc": "2026-10-23T01:10:10.781974+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-queued-cancel-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:10:22.706292+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-QG7Wzs/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "dialogue",
+      "modes": [
+        "--dialogue"
+      ],
+      "startedAtUtc": "2026-10-23T01:10:22.706952+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-dialogue-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:10:32.064462+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 16,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-JHEbJS/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "dialogue-interruptions",
+      "modes": [
+        "--dialogue-interruptions"
+      ],
+      "startedAtUtc": "2026-10-23T01:10:32.065605+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-dialogue-interruptions-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:10:48.791732+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 25,
+        "remaining": 0,
+        "stopAttempt": 2,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-QC4UkZ/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "bounded-replay",
+      "modes": [
+        "--bounded-replay"
+      ],
+      "startedAtUtc": "2026-10-23T01:10:48.792620+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-bounded-replay-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:10:57.658031+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 13,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-w91Ult/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "crash-matrix",
+      "modes": [
+        "--crash-matrix"
+      ],
+      "startedAtUtc": "2026-10-23T01:10:57.658668+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-crash-matrix-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:11:47.648371+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 56,
+        "remaining": 0,
+        "stopAttempt": 7,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 47
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-NfjVJ1/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "workflow",
+      "modes": [
+        "--workflow"
+      ],
+      "startedAtUtc": "2026-10-23T01:11:47.649344+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-workflow-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:11:57.928652+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 12,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-gQf2tJ/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "router",
+      "modes": [
+        "--router"
+      ],
+      "startedAtUtc": "2026-10-23T01:11:57.929374+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-router-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:12:06.485492+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 14,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-Ow97ny/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "storage-quota",
+      "modes": [
+        "--storage-quota"
+      ],
+      "startedAtUtc": "2026-10-23T01:12:06.486175+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-storage-quota-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:12:18.169974+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 15,
+        "remaining": 0,
+        "stopAttempt": 1,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 42
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-TJmDpC/artifacts",
+      "strictLoopback": true
+    },
+    {
+      "name": "startup-large",
+      "modes": [
+        "--startup-large"
+      ],
+      "startedAtUtc": "2026-10-23T01:12:18.170668+00:00",
+      "log": "/tmp/lilka-performance-implementation-20261021/strict-v38-startup-large-20261023T010858Z.log",
+      "exitCode": 0,
+      "finishedAtUtc": "2026-10-23T01:15:00.178466+00:00",
+      "status": "quality-passed-performance-inconclusive",
+      "error": null,
+      "cleanup": {
+        "status": "exit-confirmed",
+        "ownedCount": 68,
+        "remaining": 0,
+        "stopAttempt": 9,
+        "signal": "SIGTERM",
+        "loopbackReservations": {
+          "status": "reservations-closed",
+          "reserved": 121,
+          "handedOff": 48
+        }
+      },
+      "artifacts": "/private/tmp/lilka-quality-NCSrxB/artifacts",
+      "strictLoopback": true
+    }
+  ]
+}

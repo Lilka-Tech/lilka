@@ -39,6 +39,7 @@ const CONVERSATION_MEMORY_TOOL_NAMES = [
   'memory_delete',
   'memory_move',
 
+  'send_message_to_conversation',
   'list_recent_conversations',
   'search_conversations',
   'read_conversation_messages',
@@ -503,7 +504,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       ].includes(name)
     )
       args.__activeTaskId = options?.taskContext?.taskId ?? null;
-    if (name === 'rename_current_conversation') args.__activeConversationId = options?.conversationId ?? null;
+    if (name === 'rename_current_conversation' || name === 'send_message_to_conversation') args.__activeConversationId = options?.conversationId ?? null;
     return args;
   }
 

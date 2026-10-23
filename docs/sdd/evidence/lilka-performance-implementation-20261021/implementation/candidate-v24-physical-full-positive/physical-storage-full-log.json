@@ -1,0 +1,19 @@
+{
+  "code": "SQLITE_FULL",
+  "conversationId": "df77208a-1854-4bc6-8693-e119ca388d64",
+  "lineDigest": "af8f6fac418994d67aad8b17bfd25dd220f583917cf3929a44551a4a49a81ddc",
+  "observedAt": "2026-10-21T21:17:24.570Z",
+  "sqliteEnumValue": 13,
+  "sqliteEnumValueIsObservedErrno": false,
+  "source": "actual-application-backend-log",
+  "correlatedIdentities": [
+    "df77208a-1854-4bc6-8693-e119ca388d64"
+  ],
+  "correlation": "same-log-record",
+  "observedAtUtc": "2026-10-21T21:17:24.570Z",
+  "lineDigestSha256": "af8f6fac418994d67aad8b17bfd25dd220f583917cf3929a44551a4a49a81ddc",
+  "logBytesReadSinceMark": 692,
+  "originalRecordBytes": 444,
+  "evidence": "physical-storage-full-log.json",
+  "record": "{\"level\":50,\"time\":1792617444548,\"pid\":67284,\"hostname\":\"MacBook-Pro-de-Caleul.local\",\"reqId\":\"req-47\",\"context\":\"GenerateConversationStreamUseCase\",\"code\":\"SQLITE_FULL\",\"conversationId\":\"df77208a-1854-4bc6-8693-e119ca388d64\",\"generationRunId\":\"a0fd4a3e-5c9c-4e63-ba99-7691477a42c6\",\"executionId\":\"21e191f3-b76b-473b-a631-7966bdbb04d4\",\"modelCallId\":\"6e90cfbd-59c9-49ce-a62a-133dfca1d959\",\"msg\":\"Local storage prevented generation persistence\"}"
+}

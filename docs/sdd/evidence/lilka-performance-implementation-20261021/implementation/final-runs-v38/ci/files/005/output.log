@@ -1,0 +1,18 @@
+bun test v1.4.2 (744846f84)
+
+test/harness/desktop/tests/contracts/immutable-reference.test.ts:
+fatal: not a git repository (or any of the parent directories): .git
+(pass) immutable source archive remains verifiable after checkout changes; normal build guard still rejects stale checkout [249.90ms]
+(pass) immutable inventory rejects source tampering [5.54ms]
+(pass) immutable inventory rejects bundle tampering [5.87ms]
+(pass) immutable inventory rejects extra tampering [5.35ms]
+(pass) immutable inventory rejects receipt tampering [3.71ms]
+(pass) immutable inventory rejects manifest tampering [4.12ms]
+(pass) immutable inventory rejects link tampering [6.62ms]
+(pass) immutable inventory rejects pin tampering [3.33ms]
+(pass) immutable reference refuses absent external pin and different app root [3.70ms]
+
+ 9 pass
+ 0 fail
+ 12 expect() calls
+Ran 9 tests across 1 file. [299.00ms]

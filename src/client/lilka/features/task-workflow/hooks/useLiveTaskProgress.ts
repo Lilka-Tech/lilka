@@ -1,32 +1,37 @@
+import { retainPresentationQuery } from '@/client/lilka/hooks/presentation-query-residency';
+import { useResidentPayloadLease } from '@/client/lilka/hooks/useResidentPayloadLease';
+import { t as uiText } from '@/client/lilka/i18n';
+import {
+  buildLiveTaskProgressLinesFromTimeline,
+  deriveStatusFromTask,
+  EMPTY_STATE,
+  type LiveTaskProgressState,
+  type LiveTaskProgressTimeline,
+  mergeProgressLines,
+  readTaskStatus,
+} from './task-progress-state';
+import { taskProgressVisualStore } from './task-progress-visual.store';
+
+export {
+  buildLiveTaskProgressLinesFromTimeline,
+  type LiveTaskProgressMessage,
+  type LiveTaskProgressState,
+  type LiveTaskProgressTimeline,
+  mergeProgressLines,
+  reduceLiveTaskProgressEvent,
+} from './task-progress-state';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
-import { appendLiveProgressLine, type LiveProgressLine, toLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
+import type { LiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { applyCloudTaskLiveEvent, type CloudTaskLiveEvent } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { isTerminalExecutionEvent, taskLiveSubscriptionManager } from '@/client/lilka/features/task-workflow/hooks/task-live-subscription.manager';
-import { t as uiText } from '@/client/lilka/i18n';
-import { apiTrpc, trpc } from '@/client/lilka/service';
+import { sharedAgencyCacheSubscription, createAgencyCacheWriter } from './agency-cache-subscription';
+import { boundTaskCacheRow, boundTaskCacheRows } from './task-cache-presentation';
+import { apiTrpcClient, trpc } from '@/client/lilka/service';
 
 export const DISABLED_TASK_PROGRESS_ID = '00000000-0000-0000-0000-000000000000';
-
-export interface LiveTaskProgressMessage {
-  stepId?: string | null;
-  streamParts?: unknown[];
-  createdAt?: string | Date;
-}
-
-export interface LiveTaskProgressTimeline<Task = unknown> {
-  task: Task;
-  events?: unknown[];
-  messages: LiveTaskProgressMessage[];
-  isLive?: boolean;
-}
-
-export interface LiveTaskProgressState {
-  lines: LiveProgressLine[];
-  status: 'idle' | 'running' | 'completed' | 'error';
-  errorMessage: string | null;
-}
 
 export interface LiveTaskProgressResult<Task = unknown> {
   lines: LiveProgressLine[];
@@ -46,96 +51,6 @@ interface UseLiveTaskProgressOptions<Task> {
   onEvent?: (event: Record<string, unknown>) => void;
   onComplete?: (event: Record<string, unknown>) => void;
   onError?: (error: Error, event?: Record<string, unknown>) => void;
-}
-
-const EMPTY_STATE: LiveTaskProgressState = {
-  lines: [],
-  status: 'idle',
-  errorMessage: null,
-};
-
-function readTaskStatus(task: unknown): string | null {
-  if (!task || typeof task !== 'object') return null;
-  const status = (task as { status?: unknown }).status;
-  return typeof status === 'string' ? status : null;
-}
-
-function deriveStatusFromTask(taskStatus: string | null, current: LiveTaskProgressState['status']): LiveTaskProgressState['status'] {
-  if (taskStatus === 'running') return 'running';
-  if (taskStatus === 'completed') return 'completed';
-  if (taskStatus === 'failed' || taskStatus === 'cancelled') return current === 'running' ? 'error' : current;
-  if (current === 'running') return 'running';
-  return current;
-}
-
-export function mergeProgressLines(base: LiveProgressLine[], incoming: LiveProgressLine[]): LiveProgressLine[] {
-  return incoming.reduce<LiveProgressLine[]>((lines, line) => appendLiveProgressLine(lines, line), [...base]);
-}
-
-export function buildLiveTaskProgressLinesFromTimeline(timeline: LiveTaskProgressTimeline | null | undefined): LiveProgressLine[] {
-  if (!timeline) return [];
-
-  const taskId = typeof (timeline.task as { id?: unknown }).id === 'string' ? (timeline.task as { id: string }).id : undefined;
-  const items: Array<{ sortKey: number; line: LiveProgressLine }> = [];
-
-  for (const rawEvent of timeline.events ?? []) {
-    const event = rawEvent as Record<string, unknown>;
-    const line = toLiveProgressLine(event);
-    if (!line) continue;
-    const createdAt = typeof event.createdAt === 'string' ? Date.parse(event.createdAt) : Number.NaN;
-    items.push({ sortKey: Number.isFinite(createdAt) ? createdAt : items.length, line });
-  }
-
-  for (const message of timeline.messages) {
-    const createdAt =
-      message.createdAt instanceof Date ? message.createdAt.getTime() : typeof message.createdAt === 'string' ? Date.parse(message.createdAt) : Number.NaN;
-    const sortKey = Number.isFinite(createdAt) ? createdAt : items.length;
-
-    for (const part of message.streamParts ?? []) {
-      const line = toLiveProgressLine({
-        ...(part && typeof part === 'object' ? (part as Record<string, unknown>) : {}),
-        taskId,
-        stepId: message.stepId ?? undefined,
-      });
-      if (line) items.push({ sortKey, line });
-    }
-  }
-
-  items.sort((left, right) => left.sortKey - right.sortKey);
-
-  return items.reduce<LiveProgressLine[]>((lines, item) => appendLiveProgressLine(lines, item.line), []);
-}
-
-export function reduceLiveTaskProgressEvent(state: LiveTaskProgressState, raw: unknown): LiveTaskProgressState {
-  if (!raw || typeof raw !== 'object') return state;
-  const event = raw as Record<string, unknown>;
-  const type = typeof event.type === 'string' ? event.type : null;
-
-  if (type === 'task-updated') {
-    const status = typeof event.status === 'string' ? event.status : null;
-    return {
-      ...state,
-      status: deriveStatusFromTask(status, state.status === 'idle' ? 'running' : state.status),
-    };
-  }
-
-  const line = toLiveProgressLine(event);
-  const lines = line ? appendLiveProgressLine(state.lines, line) : state.lines;
-
-  if (type === 'done') {
-    return { lines, status: 'completed', errorMessage: null };
-  }
-
-  if (type === 'error' && event.kind !== 'step.failed') {
-    const errorMessage = typeof event.error === 'string' ? event.error : 'Agency execution failed';
-    return { lines, status: 'error', errorMessage };
-  }
-
-  if (type === 'step-start' || type === 'text-delta' || type === 'tool-call' || type === 'tool-result') {
-    return { lines, status: 'running', errorMessage: null };
-  }
-
-  return { lines, status: state.status === 'idle' ? 'running' : state.status, errorMessage: null };
 }
 
 /** Only persisted workspace metadata can invalidate the corresponding project's catalog. */
@@ -160,7 +75,8 @@ export function useLiveTaskProgress<Task = unknown>({
   utilsRef.current = utils;
   const resolvedTaskId = taskId ?? DISABLED_TASK_PROGRESS_ID;
   const isCloudTask = executionVenue === 'cloud';
-  const isEnabled = enabled && Boolean(taskId) && !isCloudTask;
+  const progressAdmitted = useResidentPayloadLease(`task:${resolvedTaskId}`, 1024 * 1024, enabled && Boolean(taskId) && !isCloudTask);
+  const isEnabled = enabled && Boolean(taskId) && !isCloudTask && progressAdmitted;
   const [state, setState] = useState<LiveTaskProgressState>(EMPTY_STATE);
   const [timelineTask, setTimelineTask] = useState<Task | null>(null);
   const [liveStopped, setLiveStopped] = useState(false);
@@ -175,14 +91,25 @@ export function useLiveTaskProgress<Task = unknown>({
   onErrorRef.current = onError;
 
   const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
-    { taskId: resolvedTaskId },
+    { taskId: resolvedTaskId, presentationOnly: true },
     {
+      gcTime: 0,
       enabled: isEnabled,
       refetchInterval: false,
     },
   );
 
+  useEffect(() => {
+    if (!isEnabled) return;
+    return retainPresentationQuery(`task-progress:${resolvedTaskId}`, () => {
+      void utilsRef.current.taskRouter.queryTaskExecutionTimeline.reset({ taskId: resolvedTaskId, presentationOnly: true });
+      setState(EMPTY_STATE);
+      setTimelineTask(null);
+    });
+  }, [isEnabled, resolvedTaskId]);
   const timeline = timelineQuery.data as LiveTaskProgressTimeline<Task> | undefined;
+  const timelineRef = useRef(timeline);
+  timelineRef.current = timeline;
   // Subscribe immediately. Waiting for the first timeline snapshot makes short
   // tasks miss their entire live phase; cursor replay reconciles late attaches.
   const shouldSubscribe = isEnabled && subscribe && !liveStopped;
@@ -190,10 +117,11 @@ export function useLiveTaskProgress<Task = unknown>({
   refetchTimelineRef.current = timelineQuery.refetch;
 
   const reset = useCallback(() => {
+    if (taskId) taskProgressVisualStore.reset(taskId);
     setState(EMPTY_STATE);
     setTimelineTask(null);
     setLiveStopped(false);
-  }, []);
+  }, [taskId]);
 
   useEffect(() => {
     if (!resolvedTaskId) return;
@@ -206,6 +134,7 @@ export function useLiveTaskProgress<Task = unknown>({
     if (!timeline) return;
     setTimelineTask(timeline.task);
     onTimelineTaskRef.current?.(timeline.task);
+    if (shouldSubscribe && taskId && taskProgressVisualStore.mergeTimeline(taskId, timeline)) return;
     const timelineLines = buildLiveTaskProgressLinesFromTimeline(timeline);
     const nextTaskStatus = readTaskStatus(timeline.task);
     setState((current) => ({
@@ -217,7 +146,7 @@ export function useLiveTaskProgress<Task = unknown>({
     // A terminal timeline snapshot is not a transport watermark. Keep the
     // message observer alive until the manager sees the provider flush marker;
     // otherwise a fast final refetch can discard separately delivered chunks.
-  }, [timeline]);
+  }, [timeline, shouldSubscribe, taskId]);
 
   const handleExecutionEvent = useCallback(
     (raw: unknown) => {
@@ -227,7 +156,7 @@ export function useLiveTaskProgress<Task = unknown>({
       const workspaceProjectId = persistedWorkspaceProjectId(event);
       if (workspaceProjectId) void utilsRef.current.worktreeRouter.listProjectWorktrees.invalidate({ projectId: workspaceProjectId });
       if (type === 'task-updated' && event.task) {
-        const liveTask = event.task as Task;
+        const liveTask = boundTaskCacheRow(event.task as object) as Task;
         setTimelineTask(liveTask);
         onTimelineTaskRef.current?.(liveTask);
       }
@@ -237,7 +166,6 @@ export function useLiveTaskProgress<Task = unknown>({
           void utilsRef.current?.taskRouter.queryTaskComments.invalidate({ taskId: commentTaskId });
         }
       }
-      setState((current) => reduceLiveTaskProgressEvent(current, event));
 
       if (type === 'done') {
         onCompleteRef.current?.(event);
@@ -270,14 +198,9 @@ export function useLiveTaskProgress<Task = unknown>({
         void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId });
       }
       if (event.type === 'stream-gap') {
-        setState((current) => ({
-          ...current,
-          errorMessage: uiText('task-workflow.part.of.the.live.history.expired.reconciling.with.the.11d0f5'),
-        }));
         void refetchTimelineRef.current();
         return;
       }
-      setState((current) => reduceLiveTaskProgressEvent(current, event));
     },
     [taskId],
   );
@@ -285,10 +208,13 @@ export function useLiveTaskProgress<Task = unknown>({
   useEffect(() => {
     if (!shouldSubscribe || !taskId) return;
 
+    const unsubscribeVisual = taskProgressVisualStore.subscribe(taskId, setState);
+    if (timelineRef.current) taskProgressVisualStore.mergeTimeline(taskId, timelineRef.current);
     const unsubscribeExecution = taskLiveSubscriptionManager.subscribeExecution(taskId, handleExecutionEvent);
     const unsubscribeMessage = taskLiveSubscriptionManager.subscribeMessage(taskId, handleMessageChunk);
 
     return () => {
+      unsubscribeVisual();
       unsubscribeExecution();
       unsubscribeMessage();
     };
@@ -298,12 +224,12 @@ export function useLiveTaskProgress<Task = unknown>({
     () => ({
       lines: state.lines,
       status: state.status,
-      errorMessage: state.errorMessage,
+      errorMessage: !progressAdmitted && enabled ? uiText('chat.history.budget.waiting') : state.errorMessage,
       timelineTask,
       reset,
       refetchTimeline: timelineQuery.refetch,
     }),
-    [reset, state.errorMessage, state.lines, state.status, timelineQuery.refetch, timelineTask],
+    [reset, state.errorMessage, state.lines, state.status, timelineQuery.refetch, timelineTask, progressAdmitted, enabled],
   );
 }
 
@@ -401,16 +327,16 @@ export function mergeAgencyKanbanTasksWithExecutionEvent(
   const index = tasks.findIndex((task) => task.id === taskId);
   if (index === -1) {
     if (event.type === 'task-updated' && event.task && typeof event.task === 'object') {
-      return [event.task as Record<string, unknown>, ...tasks];
+      return boundTaskCacheRows([event.task as Record<string, unknown>, ...tasks]);
     }
     if (!canBootstrapAgencyTaskFromEvent(event)) return tasks;
     const stub = createAgencyTaskStub(taskId, event);
-    return [applyAgencyExecutionEventToTask(stub, event), ...tasks];
+    return boundTaskCacheRows([applyAgencyExecutionEventToTask(stub, event), ...tasks]);
   }
 
   const next = [...tasks];
   next[index] = applyAgencyExecutionEventToTask(tasks[index], event);
-  return next;
+  return boundTaskCacheRows(next);
 }
 
 export function useAgencyTaskLiveSync(agencyId: string, enabled = true): void {
@@ -421,23 +347,25 @@ export function useAgencyTaskLiveSync(agencyId: string, enabled = true): void {
   useEffect(() => {
     if (!enabled) return;
 
-    return taskLiveSubscriptionManager.subscribeAgencyExecution(agencyId, (raw) => {
-      const event = raw as Record<string, unknown>;
-      const taskId = typeof event.taskId === 'string' ? event.taskId : null;
-      if (!taskId) return;
-      const workspaceProjectId = persistedWorkspaceProjectId(event);
-      if (workspaceProjectId) void utilsRef.current.worktreeRouter.listProjectWorktrees.invalidate({ projectId: workspaceProjectId });
-
-      utilsRef.current.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
-        const current = (old ?? []) as Array<Record<string, unknown>>;
-        const next = mergeAgencyKanbanTasksWithExecutionEvent(current, taskId, event);
-        return next === current ? old : (next as never);
+    const writer = createAgencyCacheWriter<Record<string, unknown>>(
+      () => (utilsRef.current.taskRouter.queryTasksByAgencyMetadata.getData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }) ?? []) as unknown as Record<string, unknown>[],
+      tasks => utilsRef.current.taskRouter.queryTasksByAgencyMetadata.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, tasks as never),
+      (tasks, raw) => {
+        const event = raw as Record<string, unknown>;
+        const taskId = typeof event.taskId === 'string' ? event.taskId : null;
+        return taskId ? mergeAgencyKanbanTasksWithExecutionEvent(tasks, taskId, event) : tasks;
+      },
+    );
+    const release = sharedAgencyCacheSubscription.subscribe(`local:${agencyId}`,
+      receive => taskLiveSubscriptionManager.subscribeAgencyExecution(agencyId, receive),
+      raw => {
+        const event = raw as Record<string, unknown>;
+        writer.receive(event);
+        const projectId = persistedWorkspaceProjectId(event);
+        if (projectId) void utilsRef.current.worktreeRouter.listProjectWorktrees.invalidate({ projectId });
+        if ((event.type === 'task.comment.posted' || event.kind === 'task.comment.posted') && typeof event.taskId === 'string') void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId: event.taskId });
       });
-
-      if (event.type === 'task.comment.posted' || event.kind === 'task.comment.posted') {
-        void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId });
-      }
-    });
+    return () => { release(); writer.dispose(); };
   }, [agencyId, enabled]);
 }
 
@@ -446,22 +374,20 @@ export function useAgencyCloudTaskLiveSync(agencyId: string, enabled = true): vo
   const utilsRef = useRef(utils);
   utilsRef.current = utils;
 
-  apiTrpc.cloudTasks.subscribeAgencyCloudTasks.useSubscription(
-    { agencyId },
-    {
-      enabled,
-      onData: (raw) => {
-        const event = raw as unknown as CloudTaskLiveEvent;
-        utilsRef.current.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
-          const current = (old ?? []) as TaskLike[];
-          const next = applyCloudTaskLiveEvent(current, event);
-          return next === current ? old : (next as never);
-        });
-
-        if (event.type === 'task.comment') {
-          void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId: event.task.id });
-        }
-      },
-    },
-  );
+  useEffect(() => {
+    if (!enabled) return;
+    const writer = createAgencyCacheWriter<TaskLike>(
+      () => (utilsRef.current.taskRouter.queryTasksByAgencyMetadata.getData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }) ?? []) as unknown as TaskLike[],
+      tasks => utilsRef.current.taskRouter.queryTasksByAgencyMetadata.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, tasks as never),
+      (tasks, raw) => boundTaskCacheRows(applyCloudTaskLiveEvent(tasks, raw as CloudTaskLiveEvent)),
+    );
+    const release = sharedAgencyCacheSubscription.subscribe(`cloud:${agencyId}`,
+      receive => { const subscription = apiTrpcClient.cloudTasks.subscribeAgencyCloudTasks.subscribe({ agencyId }, { onData: receive }); return () => subscription.unsubscribe(); },
+      raw => {
+        const event = raw as CloudTaskLiveEvent;
+        writer.receive(event);
+        if (event.type === 'task.comment') void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId: event.task.id });
+      });
+    return () => { release(); writer.dispose(); };
+  }, [agencyId, enabled]);
 }

@@ -3,7 +3,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 
-export type AcpWarmSessionStatus = 'idle' | 'warming' | 'ready' | 'busy' | 'error';
+export type AcpWarmSessionStatus = 'idle' | 'warming' | 'ready' | 'busy' | 'error' | 'unsupported';
 
 export interface UseAcpWarmSessionOptions {
   projectId: string | null | undefined;
@@ -11,6 +11,8 @@ export interface UseAcpWarmSessionOptions {
   agentId: string | null | undefined;
   workspaceCwd?: string;
   enabled?: boolean;
+  /** Explicit opt-in only. The default opens ACP on send. */
+  warmOnMount?: boolean;
 }
 
 export interface UseAcpWarmSessionReturn {
@@ -22,6 +24,15 @@ export interface UseAcpWarmSessionReturn {
   synchronize: () => void;
   /** Replaces the current discovery in place (e.g. after a live config-option change) without re-warming. */
   patchDiscovery: (discovery: AcpDiscoveryResultResponse) => void;
+}
+
+/** A missing optional RPC procedure says nothing about the provider session itself. */
+export function isWarmSessionProcedureUnsupported(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as { message?: unknown; data?: { code?: unknown } };
+  return (record.data?.code === 'NOT_FOUND' || record.data?.code === 'METHOD_NOT_SUPPORTED') &&
+    typeof record.message === 'string' && record.message.includes('acpRouter.ensureWarmSession') &&
+    /procedure/i.test(record.message) && /no |not found/i.test(record.message);
 }
 
 const HEARTBEAT_MS = 30_000;
@@ -51,7 +62,7 @@ function releaseDeferredSessions(releases: WarmSessionReleases) {
   for (const [sessionId, identity] of releases.deferred) releaseUnusedSession(releases, sessionId, identity);
 }
 
-export function useAcpWarmSession({ projectId, conversationId, agentId, workspaceCwd, enabled = true }: UseAcpWarmSessionOptions): UseAcpWarmSessionReturn {
+export function useAcpWarmSession({ projectId, conversationId, agentId, workspaceCwd, enabled = true, warmOnMount = false }: UseAcpWarmSessionOptions): UseAcpWarmSessionReturn {
   const [providerName, setProviderName] = useState<string | null>(null);
   const [warmSessionId, setWarmSessionId] = useState<string | null>(null);
   const [status, setStatus] = useState<AcpWarmSessionStatus>('idle');
@@ -66,10 +77,13 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
   const releasesRef = useRef<WarmSessionReleases>({ owner: null, deferred: new Map() });
   const workspaceCwdRef = useRef(workspaceCwd);
   const [refreshToken, setRefreshToken] = useState(0);
+  const manualScopeRef = useRef<string | null>(null);
 
   workspaceCwdRef.current = workspaceCwd;
 
   const refresh = useCallback(() => {
+    if (!enabled || !projectId || !conversationId || !agentId) return;
+    manualScopeRef.current = `${projectId}:${conversationId}:${agentId}`;
     const currentId = warmSessionIdRef.current;
     if (currentId) {
       warmSessionIdRef.current = null;
@@ -77,7 +91,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
       void trpcClient.acpRouter.releaseWarmSession.mutate({ warmSessionId: currentId }).catch(() => {});
     }
     setRefreshToken((value) => value + 1);
-  }, []);
+  }, [enabled, projectId, conversationId, agentId]);
 
   const patchDiscovery = useCallback((next: AcpDiscoveryResultResponse) => {
     synchronizationRef.current += 1;
@@ -89,7 +103,14 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
   }, [warmSessionId]);
 
   useEffect(() => {
-    if (!enabled || !projectId || !conversationId || !agentId) {
+    const scopeIdentity = `${projectId}:${conversationId}:${agentId}`;
+    const isScopeSwitch = scopeIdentityRef.current !== scopeIdentity;
+    // A manual request authorizes only this chat/agent/project. Leaving that
+    // scope consumes the authorization; returning does not restart a process.
+    if (isScopeSwitch && manualScopeRef.current !== scopeIdentity) manualScopeRef.current = null;
+    scopeIdentityRef.current = scopeIdentity;
+    if (!enabled || !projectId || !conversationId || !agentId || (!warmOnMount && manualScopeRef.current !== scopeIdentity)) {
+      if (!enabled || !projectId || !conversationId || !agentId) manualScopeRef.current = null;
       warmSessionIdRef.current = null;
       setStatus('idle');
       setProviderName(null);
@@ -98,14 +119,11 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
       return;
     }
 
-    const scopeIdentity = `${projectId}:${conversationId}:${agentId}`;
     const scopeKey = `${scopeIdentity}:${refreshToken}`;
     // A true scope switch (different chat/agent) must clear stale options; a
     // same-scope reconnect (only refreshToken changed) or a benign re-render
     // must NOT — otherwise the options bar tears down and rebuilds, which the
     // user sees as "flickering" (load → unload → load) during generation.
-    const isScopeSwitch = scopeIdentityRef.current !== scopeIdentity;
-    scopeIdentityRef.current = scopeIdentity;
     scopeKeyRef.current = scopeKey;
     const owner = { identity: scopeIdentity, pending: true, sessionId: null as string | null };
     releasesRef.current.owner = owner;
@@ -150,10 +168,18 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
           modes: result.modes,
           availableCommands: result.availableCommands,
         });
-      } catch {
+      } catch (error) {
         if (!disposed) {
           owner.pending = false;
           releaseDeferredSessions(releasesRef.current);
+          if (isWarmSessionProcedureUnsupported(error)) {
+            warmSessionIdRef.current = null;
+            setWarmSessionId(null);
+            setProviderName(null);
+            setStatus('unsupported');
+            setDiscovery(null);
+            return;
+          }
           setStatus('error');
           setDiscovery({
             ok: false,
@@ -184,7 +210,7 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
       // the hook (cleared in the disabled branch). Clearing on every cleanup made
       // the options bar blink out on any benign dependency change.
     };
-  }, [enabled, projectId, conversationId, agentId, refreshToken]);
+  }, [enabled, warmOnMount, projectId, conversationId, agentId, refreshToken]);
 
   const synchronize = useCallback(() => {
     const sessionId = warmSessionIdRef.current;

@@ -1,0 +1,17 @@
+{
+  "group": "harness-contracts",
+  "file": "test/harness/desktop/tests/contracts/packaged-restart.test.ts",
+  "mode": "host-macos",
+  "status": "passed",
+  "code": 0,
+  "passed": 20,
+  "failed": 0,
+  "durationMs": 2143,
+  "sourceSha256": "627a73f1eed030c6cdc5a47ba9a5691419226f1e3a3d6214bbdd8fc82f7fe8bb",
+  "isolation": {
+    "enforcement": "host-macos-contract-only",
+    "reason": "These tests create their own H01 supervisor/policy or inspect host process ownership; nesting Seatbelt prevents proving the outer boundary.",
+    "privateEnvironment": true
+  },
+  "artifacts": "/private/tmp/lilka-quality-LBCUkD/artifacts"
+}

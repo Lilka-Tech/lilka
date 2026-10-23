@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/messages/domain/services/message-stream.service.test.ts:
+(pass) MessageStreamService durable replay > replays every chunk type and preserves subagent metadata [101.76ms]
+(pass) MessageStreamService durable replay > rejects an epoch-less stale cursor after restart and replays from zero [0.15ms]
+(pass) MessageStreamService durable replay > signals a durable retention gap instead of silently continuing [0.07ms]
+(pass) MessageStreamService durable replay > does not persist or log from the compatibility publisher [0.04ms]
+(pass) MessageStreamService durable replay > removes the abort listener after every completed poll [113.78ms]
+(pass) SC22 cancels an observer blocked in storage while keeping the uncancellable read charged until settlement [0.41ms]
+
+ 6 pass
+ 0 fail
+ 114 expect() calls
+Ran 6 tests across 1 file. [515.00ms]

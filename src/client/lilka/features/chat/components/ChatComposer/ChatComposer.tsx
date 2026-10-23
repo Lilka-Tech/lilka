@@ -710,14 +710,15 @@ export function ChatComposer({
               }}
             >
               <div
+                role="status"
+                aria-live="polite"
                 style={{
                   fontSize: 11,
                   fontWeight: 650,
                   color: 'var(--lk-fg-2)',
                 }}
               >
-                {uiText('components.queue.6c08b6')}
-                {queuedMessages.length})
+                {uiText('chat.progress.queued', { count: queuedMessages.length })}
               </div>
               {queuedMessages.map((message, index) => (
                 <QueuedMessageRow

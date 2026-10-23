@@ -1,3 +1,4 @@
+import { QueryConversationCheckpointPageSchema, ConversationCheckpointPageSchema, QueryConversationCheckpointRangeSchema, ConversationCheckpointRangeSchema } from '../dtos/conversation.dto';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -44,6 +45,11 @@ export class ConversationRouter {
   ) {
     this.logger.setContext(ConversationRouter.name);
   }
+
+  @Query({ input: QueryConversationCheckpointPageSchema, output: ConversationCheckpointPageSchema })
+  queryConversationCheckpointPage(@Input() input: { id: string; beforeVersion?: number; limit?: number }) { return this.queryConversationByIdUseCase.checkpointPage(input.id, input.beforeVersion, input.limit); }
+  @Query({ input: QueryConversationCheckpointRangeSchema, output: ConversationCheckpointRangeSchema })
+  queryConversationCheckpointRange(@Input() input: { id: string; checkpointId: string; field: 'summary' | 'sourceReferences'; offset?: number; limitBytes?: number }) { return this.queryConversationByIdUseCase.checkpointRange(input.id, input.checkpointId, input.field, input.offset, input.limitBytes); }
 
   @Query({
     input: QueryConversationsSchema,

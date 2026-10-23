@@ -1,0 +1,17 @@
+{
+  "scenario": "SC04",
+  "status": "failed",
+  "steps": [],
+  "coverage": {
+    "publicApi": true,
+    "realUi": true,
+    "fileSqlite": true,
+    "realOwnedSigkill": true,
+    "sourceSeam": false,
+    "memoryStageInvokesModels": false,
+    "oneReconcilePerCycleMeasured": false,
+    "queryWriteCountsMeasured": false,
+    "focusDeliveryAsserted": false
+  },
+  "failure": "Other memories must be Markdown documents in subfolders"
+}

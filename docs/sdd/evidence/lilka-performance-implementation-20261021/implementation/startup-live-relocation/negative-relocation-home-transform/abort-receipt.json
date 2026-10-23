@@ -1,0 +1,8 @@
+{
+  "reason": "Root observed copied default HOME project transformed to workspace instead of target HOME; fixture mapping must preserve role",
+  "pid": 19988,
+  "startIdentity": "Thu Oct 22 01:08:27 2026",
+  "command": "bun --no-env-file /tmp/lilka-performance-implementation-20261021/startup-live-relocation/run.mjs --execute-owned-startup --mode=relocation --font-asset=/Users/caleul/Library/Fonts/JetBrainsMono[wght].ttf --receipt=/tmp/lilka-performance-implementation-20261021/candidate-v34-build-receipt.json",
+  "signal": "SIGINT",
+  "at": "2026-10-22T04:11:49.410533+00:00"
+}

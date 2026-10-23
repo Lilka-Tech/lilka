@@ -6,6 +6,7 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { NullableAgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
@@ -201,6 +202,7 @@ export const AgentResponseSchema = z.object({
   injectKnowledgeContext: z.boolean(),
   injectProjectMemory: z.boolean(),
   injectUserMemory: z.boolean(),
+  ioProfile: NullableAgentIoProfileSchema,
   cognitivePolicy: RemovedTopologyFieldSchema,
   runtimeProfile: RemovedTopologyFieldSchema,
   runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
@@ -306,6 +308,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     injectKnowledgeContext: entity.injectKnowledgeContext ?? true,
     injectProjectMemory: entity.injectProjectMemory ?? true,
     injectUserMemory: entity.injectUserMemory ?? true,
+    ioProfile: entity.ioProfile ?? null,
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
     knowledgeLabs:
       entity.knowledgeLabBindings
@@ -359,6 +362,30 @@ type ExecutionSequenceResponseEntry =
  * whether `model` or `acpProvider` are non-null alongside an empty `executionSequence`
  * — that indicates "legacy, not yet migrated" (transient state until next server boot).
  */
+export const SpecializedAgentPreflightInputSchema = z.object({
+  agentId: UuidSchema,
+  engineSource: z.enum(['agent', 'conversation']),
+  operationKind: z.string().max(128).optional(),
+  expectedContract: z.object({ id: z.string().min(1).max(128), version: z.number().int().min(1) }).optional(),
+});
+
+export const SpecializedAgentPreflightResultSchema = z.object({
+  ok: z.boolean(),
+  status: z.enum(['ready', 'blocked']),
+  digest: z.string(),
+  diagnostics: z.array(
+    z.object({
+      code: z.string(),
+      severity: z.enum(['error', 'warning']),
+      path: z.string(),
+      action: z.string(),
+    }),
+  ),
+});
+
+export type SpecializedAgentPreflightInput = z.infer<typeof SpecializedAgentPreflightInputSchema>;
+export type SpecializedAgentPreflightResultDto = z.infer<typeof SpecializedAgentPreflightResultSchema>;
+
 function buildExecutionSequenceResponse(entity: AgentEntity): ExecutionSequenceResponseEntry[] {
   const resolved = entity.resolvedExecutionSequence;
   if (!resolved || resolved.length === 0) return [];

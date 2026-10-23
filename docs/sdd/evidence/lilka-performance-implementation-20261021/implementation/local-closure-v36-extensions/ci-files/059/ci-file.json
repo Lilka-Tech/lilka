@@ -1,0 +1,34 @@
+{
+  "group": "backend-data-context-export",
+  "file": "test/harness/desktop/scenarios/backend/diagnostic-storage-budget.test.ts",
+  "mode": "h01",
+  "status": "passed",
+  "code": 0,
+  "passed": 11,
+  "failed": 0,
+  "durationMs": 852,
+  "sourceSha256": "a70b7c7568d47de6e88dc0239e383aa895d38137c8b160fdfdcac83fe768ea9c",
+  "isolation": {
+    "loopback": true,
+    "privateUnix": true,
+    "outsideUnixDenied": true,
+    "externalDenied": true,
+    "outsideWriteDenied": true,
+    "envReadDenied": true,
+    "localServicePortsDenied": [
+      1234,
+      1235,
+      3000,
+      3001,
+      5173,
+      11434
+    ],
+    "fontAssets": [],
+    "probeRuntime": "/Users/caleul/.nvm/versions/node/v24.13.0/bin/node",
+    "enforcement": "macOS sandbox-exec inherited process policy",
+    "platform": "darwin",
+    "runId": "c7371962-8e26-4184-9c04-ad0335e6df6d",
+    "credentialIsolation": "environment allowlist, personal-home read deny, securityd lookup deny; no claim of separate OS account"
+  },
+  "artifacts": "/private/tmp/lilka-quality-rowxUr/artifacts"
+}

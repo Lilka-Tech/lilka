@@ -1,0 +1,15 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/idle-resources.test.ts:
+(pass) idle resource window has real one-core CPU units, identity checks and explicit unavailable metrics [0.36ms]
+(pass) idle durations are bounded integers and diagnostic defaults remain unchanged [0.18ms]
+(pass) real restore lifecycle measures a separate window after native normal and foreground; cleanup detaches [4005.52ms]
+(pass) missing native minimize makes hidden and restoration unavailable, never passed [2002.67ms]
+(pass) owned native minimize proves hidden window even with DOM visible, while invalid ownership never passes [4004.48ms]
+(pass) idle explicitly disconnects only completed fixture then proves process exit, with before/after identities [0.47ms]
+(pass) DOM visible never approves a native hidden window before or after the visible interval [4002.80ms]
+
+ 7 pass
+ 0 fail
+ 64 expect() calls
+Ran 7 tests across 1 file. [14.03s]

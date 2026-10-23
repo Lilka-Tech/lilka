@@ -1,0 +1,21 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/transport-replay-http.test.ts:
+(pass) actual transport retains canonical replay through single serialization/send [117.83ms]
+(pass) actual transport retains canonical replay through batch serialization/send [43.65ms]
+(pass) actual transport retains canonical replay through jsonl serialization/send [46.12ms]
+(pass) JSONL disconnect retains credit while actual RPC/SQL work is held, then releases after real settlement [36.64ms]
+(pass) normal 4MiB history API preserves full output [42.45ms]
+(pass) actual SSE heartbeat and source frames are charged until write ack; cancellation awaits real iterator finalizer [46.95ms]
+(pass) actual SSE serialized-error uses charged frame, preserves prefix once and releases after stream finishes [36.00ms]
+(pass) actual SQLite result callback held before decode retains page credit through disconnect; no DTO escapes after closed transport [33.55ms]
+(pass) native HTTP queue disposal is distinct from ack; late callback is idempotent and never frees unsettled source finalizer [34.23ms]
+(pass) installed JSONL adapter initial head, undefined and query error frames are owned and settle [31.31ms]
+(pass) actual serialization preflight rejects accessor before execution and releases response ownership [31.19ms]
+(pass) isolated existing V5 snapshot preserves legitimate 45MiB skill payload without replay policy cap [143.05ms]
+(pass) mixed replay batch rejects oversized unrelated result explicitly and preserves replay without dispatch [113.94ms]
+
+ 13 pass
+ 0 fail
+ 77 expect() calls
+Ran 13 tests across 1 file. [1404.00ms]

@@ -36,6 +36,8 @@ export function SkillsLayout() {
   const [newGroup, setNewGroup] = useState('');
   const [showGroupForm, setShowGroupForm] = useState(false);
   const utils = trpc.useUtils();
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const createGroup = trpc.skillGroupRouter.createSkillGroup.useMutation({
     onSuccess: () => {
       setNewGroup('');
@@ -44,9 +46,12 @@ export function SkillsLayout() {
     },
   });
 
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery({});
+  const skillsQuery = trpc.skillRouter.querySkillCatalog.useQuery(
+    { cursor: cursors.at(-1), limit: 100, search: catalogSearch || undefined },
+    { gcTime: 0 },
+  );
   const groupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
-  const skills = skillsQuery.data ?? [];
+  const skills = skillsQuery.data?.items ?? [];
   const groups = groupsQuery.data ?? [];
 
   const selected = useMemo(() => skills.find((skill) => skill.id === selectedId) ?? null, [skills, selectedId]);
@@ -174,6 +179,25 @@ export function SkillsLayout() {
             )}
           </form>
         )}
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button
+            variant="ghost"
+            disabled={cursors.length === 1 || skillsQuery.isFetching}
+            onClick={() => setCursors((values) => values.slice(0, -1))}
+          >
+            {uiText('performance.catalog.previous.page')}
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={!skillsQuery.data?.nextCursor || skillsQuery.isFetching}
+            onClick={() => {
+              const next = skillsQuery.data?.nextCursor;
+              if (next) setCursors((values) => [...values, next]);
+            }}
+          >
+            {uiText('performance.catalog.next.page')}
+          </Button>
+        </div>
         <ConsoleCatalogGrid
           sections={sections}
           isLoading={skillsQuery.isLoading}
@@ -181,6 +205,11 @@ export function SkillsLayout() {
           emptyTitle={uiText('console.no.skills.74747e')}
           emptyDescription={uiText('console.create.a.skill.to.get.started.be0ac6')}
           searchPlaceholder={uiText('console.search.skills.05e50f')}
+          searchValue={catalogSearch}
+          onSearchChange={(value) => {
+            setCatalogSearch(value);
+            setCursors([null]);
+          }}
           onItemClick={(id) => {
             setSelectedId(id);
             setIsCreating(false);

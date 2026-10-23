@@ -96,6 +96,10 @@ const presets: Array<[string, string, string, string, string, string]> = [
 export function nativeBackgroundCopy(item: { name: string; description: string | null; isBuiltin: boolean }, language: UiLanguage = UI_LANGUAGE) {
   const row = item.isBuiltin ? presets.find(([identity]) => identity === item.name) : undefined;
   if (!row) return { name: item.name, description: item.description };
+  if (row[0].includes('(React Bits)')) {
+    const offset = language === 'pt' ? 0 : language === 'es' ? 4 : 2;
+    return { name: row[offset]!.replace(' (React Bits)', '').replace('WebGL ', ''), description: language === 'pt' ? 'Fundo decorativo estático nas cores do tema.' : language === 'es' ? 'Fondo decorativo estático con los colores del tema.' : 'Static decorative background using the theme colors.' };
+  }
   const offset = language === 'pt' ? 0 : language === 'es' ? 4 : 2;
   return { name: row[offset]!, description: row[offset + 1]! };
 }

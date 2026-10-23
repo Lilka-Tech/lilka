@@ -73,6 +73,8 @@ export interface ElectronAPI {
   onWorkBrowserOpenUrl?: (
     listener: (payload: { projectId: string; url: string; openInNewTab: boolean }) => void,
   ) => () => void;
+  getWorkBrowserGuestProtection?: (id: number) => Promise<import('../electron/work-browser-guest-lifecycle').WorkBrowserGuestProtection | null>;
+  onWorkBrowserGuestProtection?: (listener: (state: import('../electron/work-browser-guest-lifecycle').WorkBrowserGuestProtection) => void) => () => void;
   registerWorkBrowserTab?: (payload: {
     projectId: string;
     tabId: string;

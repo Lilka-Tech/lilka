@@ -1,0 +1,17 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/agents/dialogue-global-budget.test.ts:
+(pass) many suspended runs share dialogue stage and aggregate budget; owner completion returns every credit [1.31ms]
+(pass) tiny run IDs cannot create unbounded live questions or scopes; context counts also reserve bytes [4.95ms]
+(pass) cancel retains credits through blocked real SQLite writer and terminal persistence; failed insert reclaims credits [27.88ms]
+(pass) failed context reservation and shutdown reject new ownership without leaving empty scopes [0.27ms]
+(pass) concurrent failed context operation does not release a later successful context owner [10.08ms]
+(pass) raw over-limit per-run history is rejected using SQL metadata before any history body read [92.89ms]
+(pass) durable getter keeps SQL payload credit during cancel and rejects a late unowned read result [6.54ms]
+(pass) cancelled context writer cannot resume prompt construction after its owner closes [5.97ms]
+(pass) cancel retains live answer context until its actual consumer settles and bounds generated fragments before concatenation [0.32ms]
+
+ 9 pass
+ 0 fail
+ 56 expect() calls
+Ran 9 tests across 1 file. [410.00ms]

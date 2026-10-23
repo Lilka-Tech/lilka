@@ -1,0 +1,17 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/team-fanout.test.ts:
+(pass) fanout keeps the original four-worker fixture contract and rejects unsupported dimensions [0.53ms]
+(pass) matched golden 1x1 uses bounded unordered waves and every result before synthesis [10.25ms]
+(pass) matched golden 1x4 uses bounded unordered waves and every result before synthesis [4.22ms]
+(pass) matched golden 1x16 uses bounded unordered waves and every result before synthesis [8.45ms]
+(pass) matched golden 1x40 uses bounded unordered waves and every result before synthesis [37.75ms]
+(pass) matched golden 2x40 uses bounded unordered waves and every result before synthesis [246.86ms]
+(pass) running-cap oracle rejects provider/team excess, duplicate dispatch and completion without admission [0.69ms]
+(pass) two-project forty-worker SQLite oracle validates exact scoped inputs/results/receipts and rejects the last corrupted worker [207.44ms]
+(pass) two-project normal seed reuses the first fixture model/provider without creating a second provider budget identity [0.96ms]
+
+ 9 pass
+ 0 fail
+ 381 expect() calls
+Ran 9 tests across 1 file. [538.00ms]

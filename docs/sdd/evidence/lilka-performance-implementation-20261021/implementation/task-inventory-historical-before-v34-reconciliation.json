@@ -1,0 +1,757 @@
+{
+  "qualification": "Historical task inventory, superseded current behavior; no current acceptance implied",
+  "tasks": [
+    {
+      "id": "H01",
+      "title": "Isolador de ambiente, rede e ownership",
+      "domain": "Harness e medição",
+      "status": "partial",
+      "evidenceAndLimit": "Isolamento privado e política OS herdada macOS implementados; provas negativas de rede/secret/write, identidade/árvore, sentinela e deadlines executadas. Crash V13 seis SIGKILLs e cleanup zero owned observados. Não equivale a conta/VM sem credenciais; loopback tem escopo declarado, Keychain não é isolado por HOME; Windows Job Objects seguem lacuna de implementação e fork hostil antes de observação não está contido.",
+      "dependsOn": [],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/001-isolation.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/002-supervisor-close.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/086-acp-process-tree.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/packaged-report.json"
+      ]
+    },
+    {
+      "id": "H02",
+      "title": "Provider HTTP por roteiro e contratos de protocolo",
+      "domain": "Harness e medição",
+      "status": "implemented-validated-local",
+      "evidenceAndLimit": "Provider HTTP loopback com roteiro estrito, request recorder/barreiras, SDK real, tools e falhas foi implementado e executado em contratos e packaged. Aceite restrito aos formatos explicitamente implementados pelo fake OpenAI-compatible; não cobre automaticamente Responses/Anthropic/Gemini nem inteligência/billing/auth reais.",
+      "dependsOn": [
+        "H01"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/016-model-http.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json"
+      ]
+    },
+    {
+      "id": "H03",
+      "title": "ACP cooperativo e resistente por subprocesso",
+      "domain": "Harness e medição",
+      "status": "implemented-validated-local",
+      "evidenceAndLimit": "Fixture ACP usa stdio real, nonce/controle separado, roteiro estrito, cancel/resistência/stderr/descendentes e ownership validada. SC21 casos 3/4/5 executaram ACP tool-call/update com efeito argv privado e ACK; não são run_shell/PTY nativo nem demonstram todo bridge MCP/delegação possível de agentes ACP externos.",
+      "dependsOn": [
+        "H01"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/012-fixture.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/032-acp-effect.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json"
+      ]
+    },
+    {
+      "id": "H04",
+      "title": "Factories de dados, schemas e workspaces",
+      "domain": "Harness e medição",
+      "status": "implemented-validated-local",
+      "evidenceAndLimit": "Factories/seeds privadas e versionadas, fileSQLite, workspaces/volumes e schema fixtures foram executados. Upgrade V13 usou o bundle original preservado criando banco completo real e migrations correntes, sem copiar banco pessoal ou trocar synchronize no packaged. Não extrapola para versões históricas sem fixture ou para todos volumes/formatos possíveis.",
+      "dependsOn": [
+        "H01"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/014-datasets.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/042-schema-legacy-matrix.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v13-upgrade/packaged-report.json"
+      ]
+    },
+    {
+      "id": "H05",
+      "title": "Runner Electron empacotado e fluxo real de aceite",
+      "domain": "Harness e medição",
+      "status": "partial",
+      "evidenceAndLimit": "Runner packaged da fonte/receipt congelados, backend real, fileSQLite e UI/CDP executados; expanded V13 passou HTTP/ACP, tools/team, reconnect/cancel-restart e editor/browser. Conta local fixture não valida cloud OAuth. Modo macOS outerSeatbeltOnly tem sandbox interno Chromium explicitamente desligado por incompatibilidade de sandbox aninhado; configuração normal/nativo/download/capture permanecem gates abertos.",
+      "dependsOn": [
+        "H01",
+        "H02",
+        "H03",
+        "H04"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-build-receipt.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/packaged-report.json"
+      ]
+    },
+    {
+      "id": "H06",
+      "title": "Instrumentação de fases, filas, processos e UI",
+      "domain": "Harness e medição",
+      "status": "partial",
+      "evidenceAndLimit": "CPU acumulada/identidade/RSS/footprint via inspector nativo, marks em relógios declarados e diagnostics de filas/bytes/rows implementados. Observações V13 reais presentes; unsupported aparece explicitamente, não como zero. Paint/GPU/energia, janela nativa oculta e plataformas não executadas não estão aprovados; footprint somado não é RAM exclusiva e sampling perde picos/processos curtos.",
+      "dependsOn": [
+        "H01",
+        "H05"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/007-native-resource-sampler.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/030-resource-diagnostics.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json"
+      ]
+    },
+    {
+      "id": "H07",
+      "title": "Oráculos e contratos de admissão, cursor e durabilidade",
+      "domain": "Harness e medição",
+      "status": "implemented-validated-local",
+      "evidenceAndLimit": "Oráculos independentes de cursor/source range/epoch, batching, prefixo confirmado, terminal e efeitos receberam negativos e execução real. V13 crash seis fronteiras passou; replay/cancel-restart expanded passou; falha quota corrigida distingue durable/provisional e impede duplicação após canonical save. Isso valida variantes registradas, não aprova todos SCs por associação nem promete durabilidade de eventos provisórios.",
+      "dependsOn": [
+        "H02",
+        "H03",
+        "H04",
+        "H05"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/077-journal-prefix-review.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/078-generate-conversation-committed-prefix.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json"
+      ]
+    },
+    {
+      "id": "H08",
+      "title": "Gates de CI, baseline e testes do próprio harness",
+      "domain": "Harness e medição",
+      "status": "partial",
+      "evidenceAndLimit": "CI global V26 aprovado:165 arquivos/844 testes/0 falhas e inputs unchanged. Build e typecheck aprovados da fonte72f40a4d... . Matriz final empacotada em execução; upgrade/idle/soaks independentes pendentes. O CI macOS não aprova execução Windows/Linux nem métricas de produção.",
+      "dependsOn": [
+        "H05",
+        "H06",
+        "H07"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/005-immutable-reference.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/ci-v13-file-records/011-ci-manifest.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+        "/tmp/lilka-performance-implementation-20261021/soak-v13-retake-launch.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v16.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v16-upgrade/packaged-report.json"
+      ]
+    },
+    {
+      "id": "D01",
+      "title": "Índice skillId e hidratação em lote",
+      "domain": "Dados e inicialização",
+      "status": "functional-packaged-specific-variants-passed",
+      "evidenceAndLimit": "Índice idempotente e hidratação por lotes implementados; SQLite/EXPLAIN e comparação antes/depois locais. Campanhas startup small/representative V10 com 1.028/8.056 skills passaram. Não reclassificar como estatística de produção nem retake V13 desses volumes. V12 also passed startup-small and startup-representative scoped functional campaigns; source receipt remains V12, not V13.",
+      "dependsOn": [
+        "H04",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/harness/desktop/scenarios/backend/data-regressions.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/data-baseline-before.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/data-private-v2-after.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-startup-small/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-startup-representative/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "D02",
+      "title": "Catálogos de metadados com filtro e paginação SQL",
+      "domain": "Dados e inicialização",
+      "status": "implemented-local-tests-passed",
+      "evidenceAndLimit": "Catálogo SQL metadata-only com scopes, busca e keyset; seleção explícita carrega detalhe. Contratos SQL/DOM no CI V13; packaged expanded não demonstra sozinho todas combinações local/shared/orphan/denied. V12 also passed startup-small and startup-representative scoped functional campaigns; source receipt remains V12, not V13.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "D01",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/integration/server/lilka/skill-catalog-pagination.integration.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/D02-skills-dom.log"
+      ]
+    },
+    {
+      "id": "D03",
+      "title": "Sincronização incremental de pacotes no bootstrap",
+      "domain": "Dados e inicialização",
+      "status": "implemented-local-tests-passed",
+      "evidenceAndLimit": "Revisão SQLite via triggers, manifest/stat e recuperação de cache implementados; init antes tabelas/sourcebinding revogado e corrupção cobertos localmente. Warm unchanged 3 SELECT/0 writes/0 content reads conforme evidência local; não confundir com eliminação de todos stats. Upgrade original→V13 passou; não implica todos kill points de materialização de pacotes. V12 also passed startup-small and startup-representative scoped functional campaigns; source receipt remains V12, not V13.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "D01",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v13-upgrade/packaged-report.json"
+      ]
+    },
+    {
+      "id": "D04",
+      "title": "Reconciliação de memória única e orientada a mudança",
+      "domain": "Dados e inicialização",
+      "status": "implemented-local-tests-passed",
+      "evidenceAndLimit": "Reconciliação única e noop sem update/transaction implementados e fixture SQLite validada. Par idle original/candidato V13 é diagnóstico sob configuração outer-seatbelt, sem atribuição causal isolada D04 nem gate estatístico de produção. V12 also passed startup-small and startup-representative scoped functional campaigns; source receipt remains V12, not V13.",
+      "dependsOn": [
+        "H04",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/data-private-v2-after.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json"
+      ]
+    },
+    {
+      "id": "D05",
+      "title": "Histórico de contexto no SQL e contagem agregada",
+      "domain": "Dados e inicialização",
+      "status": "context-budget-ownership-implemented-local-regressions-passed-final-campaigns-pending",
+      "evidenceAndLimit": "PERF28/44 corrigidos com inventário SQL antes de decode, teto de origem e owner compartilhado até finalização real; regressões locais incluídas no CI V24. Campanhas finais history100/1000/10000 e fonte V26 ainda pendentes; não alegar aceite estatístico.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "H07",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/harness/desktop/scenarios/backend/checkpoint-presentation-sql.test.ts",
+        "test/harness/desktop/scenarios/backend/closed-execution-details-sql.test.ts",
+        "test/harness/desktop/scenarios/backend/closed-run-metadata-sql.test.ts",
+        "test/harness/desktop/scenarios/backend/conversation-metadata-hotpaths.test.ts",
+        "test/harness/desktop/scenarios/backend/export-spool.test.ts",
+        "test/harness/desktop/scenarios/backend/history-sql.test.ts",
+        "test/harness/desktop/scenarios/backend/prepare-context-sqlite.test.ts",
+        "test/harness/desktop/scenarios/backend/task-metadata-sql.test.ts",
+        "test/unit/client/lilka/features/chat/closed-execution-details.dom.test.tsx",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/prepare-context-sqlite-review.md",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/D05-conversation-metadata-hotpaths.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "U01",
+      "title": "Fundos estáticos e remoção de previews",
+      "domain": "Frontend e experiência",
+      "status": "functional-packaged-passed",
+      "evidenceAndLimit": "Every supported background uses static CSS, zero selector previews; V13 real UI apply/durable selection passed. One diagnostic idle pair observed original59.897%→candidate1.541% of one core, canvas1→0, animation0; single outer-seatbelt pair is not statistical/production performance acceptance; native minimize unavailable.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/frontend-implementation.md",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "U02",
+      "title": "Estado de gerações compartilhado e polling adaptativo",
+      "domain": "Frontend e experiência",
+      "status": "implemented-local-tests-passed-with-packaged-smoke",
+      "evidenceAndLimit": "Shared adaptive generations state, visibility epochs and last-observer cleanup validated; deterministic two-observer60s counts82→5, empty/hidden41→0. V13 packaged smoke passed. Idle pair is a combined application observation, not attribution of CPU delta to this hook; actual minimized window capability unavailable.",
+      "dependsOn": [
+        "H05",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/frontend-idle-counters-observed.json",
+        "test/unit/client/lilka/hooks/shared-generation-activity.manager.test.ts"
+      ]
+    },
+    {
+      "id": "U03",
+      "title": "Monaco lazy e prefetch escalonado",
+      "domain": "Frontend e experiência",
+      "status": "functional-packaged-passed",
+      "evidenceAndLimit": "V13 actual Monaco lazy initial absence, real keyboard unsaved edit, hide/restore and undo preserving exact disk original passed. Constructor automaticLayout:false and owned active-only ResizeObserver tested; no claim all native/editor cost variants passed.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "test/unit/client/lilka/features/code/plain-text-monaco-editor.dom.test.tsx",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "U04",
+      "title": "Lifecycle e descarte seguro de guests do browser",
+      "domain": "Frontend e experiência",
+      "status": "implemented-packaged-core-native-gate-pending",
+      "evidenceAndLimit": "V13 actual guests active-only restoration, cleanLRU3, dirty retention, native audio play/pause, hash/surface/fullroute cleanup passed. Native download completion remains REQUIRED PENDING: CDP selected guest context unsupported before configuration ACK; unavailable never counts pass.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/guest-lifecycle-fixture.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "U05",
+      "title": "Snapshots no flush e cache por revisão de tool",
+      "domain": "Frontend e experiência",
+      "status": "implemented-local-tests-passed-with-packaged-variants",
+      "evidenceAndLimit": "Flush-time snapshots and per-revision parsed tool cache validated by actual hook/DOM regressions. V12 fanout1/16/40 and V13 expanded exercise functional stream delivery. Event-to-paint distributions and causal CPU gain not established; earlier reducer microbench is diagnostic only.",
+      "dependsOn": [
+        "H02",
+        "H05",
+        "H06",
+        "H07",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "test/unit/client/lilka/hooks/useConversationStream.optimistic.dom.test.tsx",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/frontend-stream-candidate-observed.json"
+      ]
+    },
+    {
+      "id": "U06",
+      "title": "Parser incremental de reasoning inline",
+      "domain": "Frontend e experiência",
+      "status": "implemented-local-tests-passed-with-packaged-smoke",
+      "evidenceAndLimit": "Incremental reasoning parser retains stateless semantics including malformed fallback, prefix differential and legitimate repeated deltas. V13 packaged HTTP/ACP smoke passed but does not cover every fragmentation distribution or prove statistical parser acceleration.",
+      "dependsOn": [
+        "H02",
+        "H05",
+        "H07",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/frontend-implementation.md",
+        "test/harness/desktop/diagnostics/reasoning-parser-differential.ts"
+      ]
+    },
+    {
+      "id": "U07",
+      "title": "Markdown por blocos e metadados de tool estáveis",
+      "domain": "Frontend e experiência",
+      "status": "implemented-local-tests-passed-with-packaged-smoke",
+      "evidenceAndLimit": "Stable finished Markdown blocks and tool metadata/revision cache tested; complex syntax uses explicit fallback and oversized live presentation defers rather than corrupting canonical content. V13 smoke is scoped, not every Markdown fixture or render latency acceptance.",
+      "dependsOn": [
+        "H02",
+        "H05",
+        "H07",
+        "U05",
+        "U06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "test/unit/client/lilka/components/molecules/AgentMsg/streaming-blocks.test.tsx"
+      ]
+    },
+    {
+      "id": "U08",
+      "title": "Histórico paginado e estado de stream/filhos limitado",
+      "domain": "Frontend e experiência",
+      "status": "implemented-local-tests-passed-with-packaged-replay-recovery",
+      "evidenceAndLimit": "History SQL/UI paginated, resident budget8MiB/conversation32MiBglobal, explicit original pages64KiB; canonical data preserved. Actual hook longHTTP/ACP handover and bounded detail/abort/foreign-owner tests pass. V12 bounded ring replay real UI plus V13 six-point crash/recovery pass; not all history-long/search/native/soak variants accepted.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "H07",
+        "D05",
+        "A03",
+        "U05",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "test/unit/client/lilka/hooks/history-window.dom.test.tsx",
+        "test/unit/client/lilka/features/chat/closed-execution-details.dom.test.tsx",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-bounded-replay/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "U09",
+      "title": "Flush de progresso de tasks e cleanup de observadores",
+      "domain": "Frontend e experiência",
+      "status": "implemented-local-tests-passed-with-packaged-team-workflow",
+      "evidenceAndLimit": "Shared local/cloud progress subscriptions, bounded visual store240KiB/256lines, kanban metadata50rows, owner/epoch/cursor fences and cleanup tested. V12 dialogue/workflow/team variants pass actual UI/backend/SQLite; cloud remains synthetic boundary, not authenticated cloud/platform acceptance.",
+      "dependsOn": [
+        "H05",
+        "H06",
+        "H07",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "test/unit/client/lilka/features/task-workflow/hooks/task-progress-visual.store.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-dialogue/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-workflow/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "A01",
+      "title": "Admissão por desktop/time/provider sem deadlock",
+      "domain": "Agentes e durabilidade",
+      "status": "functional-packaged-specific-variants-passed",
+      "evidenceAndLimit": "Admissão desktop/time/provider e fila limitada com fences/leases suspensas implementadas. V12 fanout1/16/40, Router cap1 e diálogo 7 requests estritos passaram; two40 e queued cancel têm evidência V10. A correção V13 orphan não reexecuta essas variantes automaticamente. Copilot/providers externos somente contratos locais, sem modelos reais. V16 also eagerly reconciles previous-epoch admission ledger before DataSource/listen, without providerdispatch; connection factory rejects swap while prior real write pending. Actual restart passed.",
+      "dependsOn": [
+        "H05",
+        "H06",
+        "H07",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts",
+        "test/harness/desktop/scenarios/agents/execution-admission.test.ts",
+        "test/harness/desktop/scenarios/agents/router-admission-repro.test.ts",
+        "test/harness/desktop/scenarios/agents/router-scope-isolation.test.ts",
+        "test/harness/desktop/scenarios/queued-cancellation.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-fanout1/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-fanout16/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-fanout40/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-router/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-dialogue/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-two-teams40/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-queued-cancel/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v16-dialogue-interruptions/dialogue-interruptions.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "A02",
+      "title": "Canal de eventos limitado e produtor aguardando capacidade",
+      "domain": "Agentes e durabilidade",
+      "status": "implemented-local-tests-passed-packaged-integrated",
+      "evidenceAndLimit": "Canal awaited limitado por bytes e agregado com pending/inflight, produtor cancelável e retenção até I/O real implementados. Fixtures consumidor/writer lentos e cancel no CI V13; team/replay/quota packaged exercitam integração, não equivalem à medição de todo cenário de saturação.",
+      "dependsOn": [
+        "H05",
+        "H06",
+        "H07",
+        "A01",
+        "A04",
+        "A03",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/unit/server/lilka/modules/execution-traces/domain/services/journal-part-buffer.test.ts",
+        "test/unit/server/lilka/modules/messages/domain/services/bounded-event-channel.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-storage-quota/storage-quota.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-bounded-replay/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "A03",
+      "title": "Replay durável paginado e handoff live/restart",
+      "domain": "Agentes e durabilidade",
+      "status": "transport-and-inline-child-journal-corrected-scoped-L2-final-CI-pending",
+      "evidenceAndLimit": "PERF42 transport owner cobre body/JSONL/SSE/WS até finalização real. PERF50 agora grava journal próprio por filho antes do provider e recupera prefixo confirmado por canônico estável/receipt sem redispatch. V25 paired cancel e dois SIGKILL/boot passaram. V26 final CI e matriz completa pendentes; não extrapolar os dois casos para todos os contratos de replay.",
+      "dependsOn": [
+        "H05",
+        "H06",
+        "H07",
+        "A04",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/harness/desktop/scenarios/agents/conversation-live-window.test.ts",
+        "test/harness/desktop/scenarios/backend/journal-prefix-review.test.ts",
+        "test/unit/client/lilka/hooks/conversation-journal-replay.test.ts",
+        "test/unit/server/lilka/modules/execution-traces/domain/services/conversation-journal-replay.test.ts",
+        "test/unit/server/lilka/modules/messages/domain/services/conversation-orphan-prefix-recovery.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-bounded-replay/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v13-upgrade/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "A04",
+      "title": "Journal com budget total, flush e falhas de storage",
+      "domain": "Agentes e durabilidade",
+      "status": "functional-packaged-specific-variants-passed",
+      "evidenceAndLimit": "Journal pending/inflight/closures limitado e SQLite quota lógica 256MiB/1M rows com reservas terminais implementados; não é quota física DB/WAL. Defeito SC19 V11 corrigido: settle I/O real, apenas prefixo confirmado no failed canonical e identidade após save preservada. V12 SC19 passou; CI V13 inclui regressões SQLite/UseCase multiattempt, corrupção, 129 calls e callback failure.",
+      "dependsOn": [
+        "H05",
+        "H06",
+        "H07",
+        "A01",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/harness/desktop/scenarios/backend/diagnostic-storage-budget.test.ts",
+        "test/harness/desktop/scenarios/backend/journal-prefix-review.test.ts",
+        "test/unit/server/lilka/modules/execution-traces/domain/services/journal-part-buffer.test.ts",
+        "test/unit/server/lilka/modules/messages/domain/use-cases/generate-conversation-stream.use-case.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-storage-quota/storage-quota.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "A05",
+      "title": "Estado de time normalizado e validação compartilhada",
+      "domain": "Agentes e durabilidade",
+      "status": "implemented-local-tests-passed-packaged-team-variants",
+      "evidenceAndLimit": "Workers normalizados, CAS e leitura/update targeted evitam reserializar/hidratar resultados alheios; terminal receipt não regride. Fixtures giant workers/concurrency/grants no CI V13. Fanouts packaged validam resultados/receipts exatos; não tomar isso como prova de todas revogações/restart legados.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "H06",
+        "H07",
+        "A01",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-fanout40/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v10-two-teams40/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "A06",
+      "title": "Budget agregado de diálogo e contexto com proveniência",
+      "domain": "Agentes e durabilidade",
+      "status": "implemented-reviewed-local-tests-and-packaged-cancel-restart-passed",
+      "evidenceAndLimit": "Global dialogue RAM8MiB withinaggregate32MiB,1024scopes/questions; SQLlogical64MiB/100krows,bootrecoveryquestions/receipts andcontextprecharge/realconsumerownership. V16actualcancel+SIGKILLrestart passed cap1,exactfourrequestseach,no redispatch,terminalquestion/two receipts,stableIDs/grants/users,dialogue0bytes/0scopes/0questions andcleanup16/0. CancellationkeepsboundedconversationLive23136B intentionally; restartaggregate0. SQLhistorybounded,notzero. Unknownrestart outcome requiresreconciliation even retryFailed. Native/platform/fullSCgates not implied.",
+      "dependsOn": [
+        "H05",
+        "H07",
+        "D05",
+        "A01",
+        "A05",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/harness/desktop/scenarios/agents/discovery-sdk-dialogue.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-dialogue/dialogue-team.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/a06-global-budget-review.md",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v14-dialogue-interruptions-receipt-failed/dialogue-interruptions.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v16-dialogue-interruptions/dialogue-interruptions.json"
+      ]
+    },
+    {
+      "id": "P01",
+      "title": "Warm-up econômico e pool global limitado",
+      "domain": "ACP e processos",
+      "status": "backend-budget-and-manual-idle-discovery-implemented-final-ACP-campaigns-pending",
+      "evidenceAndLimit": "PERF43/46 corrigem autorização manual com escopo e evitam autodescoberta idle; contratos/DOM executados. Fixture readiness/capacity ajustada sem liberar prompt genérico. Retake final ACP lifecycle/policy/native-pressure V26 ainda pendente.",
+      "dependsOn": [
+        "H03",
+        "H05",
+        "H06",
+        "A01",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/harness/desktop/scenarios/acp/setup-budget.test.ts",
+        "test/unit/server/lilka/modules/messages/domain/services/acp-warm-session.service.test.ts",
+        "test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-manager.adapter.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "P02",
+      "title": "stderr bounded e logging incremental",
+      "domain": "ACP e processos",
+      "status": "cooperative-active-prompt-cancel-gap-confirmed-fix-in-progress",
+      "evidenceAndLimit": "Ring stderr 64KiB por conexão, descarte explícito e logs apenas metadata implementados; UTF8/wrap e dois turnos stdio real demonstram platô/não relog lifetime e ausência de segredo. CI V13; sem necessidade de provider externo para esse contrato.",
+      "dependsOn": [
+        "H03",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/P02-real-stdio-harness.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/P02-independent-review.md"
+      ]
+    },
+    {
+      "id": "P03",
+      "title": "Saída real, escalada exclusiva e teardown aguardado",
+      "domain": "ACP e processos",
+      "status": "POSIX-implemented-Windows-source-contracts-passed-native-validation-pending",
+      "evidenceAndLimit": "Ownership POSIX por identidade/árvore e shutdown cooperativo mantido. Novo launcher Windows usa CREATE_SUSPENDED, Job assignment antes de ResumeThread, pipe privado autenticado, KILL_ON_JOB_CLOSE e confirmação job-empty+helper-exit antes de liberar admissão. 9 contratos de protocolo/build e 7 regressões do manager passaram no macOS. Windows SDK/compilação/descendentes/breakaway/parentdeath/packaged não foram executados; não equivalem a PASS nativo. H01 Windows rede/FS continua gate independente.",
+      "dependsOn": [
+        "H03",
+        "H05",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/unit/server/lilka/modules/messages/outbound/adapters/acp-process-manager.adapter.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/P03-process-tree-tests.log",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/crash-matrix.json"
+      ]
+    },
+    {
+      "id": "P04",
+      "title": "Retry/fallback com orçamento e cancelamento",
+      "domain": "ACP e processos",
+      "status": "implemented-local-tests-passed-packaged-router-workflow",
+      "evidenceAndLimit": "Deadline/retries/backoff/circuit por revisão e bounded late cleanup singleflight implementados; fixtures de 1000 waiters/cancel/recovery/timeout e erros terminais no CI V13. Router cap1/workflow V12 passed não equivale à matriz packaged de todos cenários ACP unavailable/auth/config-revision.",
+      "dependsOn": [
+        "H03",
+        "H05",
+        "H06",
+        "P01",
+        "P03",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "test/harness/desktop/scenarios/acp/setup-budget.test.ts",
+        "test/unit/server/lilka/modules/messages/domain/services/acp-warm-session.service.test.ts",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-router/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v12-workflow/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json"
+      ]
+    },
+    {
+      "id": "N01",
+      "title": "Watcher com escopo, ignores e coalescência",
+      "domain": "Desktop e recursos",
+      "status": "implemented-local-native-fixture-passed",
+      "evidenceAndLimit": "Canonical shared watcher scopes, pre-recursion ignores, bounded roots/pending/global counts and handoff close validated with actual macOS filesystem fixtures including100kfiles. V13 CI passes; ordinary packaged editor exercises filesystem path but not full native cross-platform watcher matrix. Windows/Linux remain external gates.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/N01-persistent-watcher.json"
+      ]
+    },
+    {
+      "id": "N02",
+      "title": "Captura de histórico com orçamento por superfície",
+      "domain": "Desktop e recursos",
+      "status": "implemented-local-fixture-passed-native-gate-pending",
+      "evidenceAndLimit": "Selected-window capture enumerates zero thumbnails before one chosen capture with image/time/AX budgets and negative auth/activation fixtures. Native screen pixels/accessibility consent and protected/system surfaces remain PENDING; synthetic adapter success is not native capture acceptance.",
+      "dependsOn": [
+        "H04",
+        "H05",
+        "H06",
+        "H08"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "test/harness/desktop/scenarios/backend/history-selected-capture.test.ts",
+        "test/integration/server/lilka/history-capture-activation.integration.test.ts"
+      ]
+    },
+    {
+      "id": "R01",
+      "title": "Aceitação integrada e matriz de plataformas",
+      "domain": "Validação e nova análise",
+      "status": "partial",
+      "evidenceAndLimit": "V16allconfiguredsource typecheck passed,CI124files/671tests0fail inputsunchanged;15packagedcampaigns +original→V16 upgrade passed,allcleanup0. IncludesA06cancel/SIGKILLhierarchy,quota/replay/Router/workflow,6crashpoints,fanout1/16/40,two40worker teams,queuedcancel,startupsmall/representative andexpanded. V16fresh60minsoakpassed60cycles+10/30/60checkpoints+cleanup1418/0. CurrentworkingchangesnotvalidatedbyV16soak. Fullmultiplatform/native/statisticalacceptance remainsunmet; WindowsJobObjects implementationmissing. Finalread-onlyauditidentifiedadditionalmandatoryLOCALvariants andPERF42transportownershipgap; do notclaimonlyexternalgates remain.",
+      "dependsOn": [
+        "H08",
+        "D01",
+        "D02",
+        "D03",
+        "D04",
+        "D05",
+        "U01",
+        "U02",
+        "U03",
+        "U04",
+        "U05",
+        "U06",
+        "U07",
+        "U08",
+        "U09",
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "N01",
+        "N02"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/typecheck-v13-result.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v13.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-crash-matrix/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-expanded/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v13-upgrade/packaged-report.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/candidate-v13-soak60-route-failed/packaged-report.json",
+        "/tmp/lilka-performance-implementation-20261021/soak-v13-retake-launch.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/desktop-ci-results-v16.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/campaign-matrix-v16.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/original-to-v16-upgrade/packaged-report.json"
+      ]
+    },
+    {
+      "id": "R02",
+      "title": "Nova rodada de análise por workload e gargalo residual",
+      "domain": "Validação e nova análise",
+      "status": "partial",
+      "evidenceAndLimit": "Nova análise registra causa/qualidade e par diagnóstico original→V13: 59.89730775833909→1.5405114946549998% de um núcleo, cerca30s por lado, uma réplica. Não é medição fan/energia/GPU ou estatística de produção. Faltam repetições pareadas/intervalos de incerteza e análise residual após soak/gates; quota lógica não é quota física SQLite/WAL.",
+      "dependsOn": [
+        "R01"
+      ],
+      "evidenceRefs": [
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/round2-analysis-v13.md",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/idle-original-vs-candidate-v13-diagnostic.json",
+        "docs/sdd/evidence/lilka-performance-implementation-20261021/implementation/round2-analysis-v12.md"
+      ]
+    }
+  ]
+}

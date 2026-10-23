@@ -1,0 +1,10 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/history-sql.test.ts:
+(pass) D05 SQL count, stable tied-date pages, excluded context and bounded durable detail [1766.32ms]
+(pass) D05 full history export streams all durable rows with redaction and releases abandoned download capacity [1766.94ms]
+
+ 2 pass
+ 0 fail
+ 122 expect() calls
+Ran 2 tests across 1 file. [4.98s]

@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -162,5 +162,51 @@ describe('owned backend exit acknowledgement', () => {
         await rm(root, { recursive: true, force: true });
       }
     });
+  }
+});
+
+
+describe('desktop runtime database environment', () => {
+  for (const mode of ['default', 'absolute', 'relative'] as const) {
+    it(`creates the actual SQLite database at the ${mode} path before ready health`, async () => {
+      const root = await mkdtemp(path.join(tmpdir(), 'lilka-runtime-db-'));
+      const previous = process.env.LILKA_DATABASE_PATH;
+      const userDataPath = path.join(root, 'data');
+      const expected = mode === 'default' ? path.join(userDataPath, 'lilka.db') : path.join(root, 'volume', 'custom.db');
+      let controller: Awaited<ReturnType<typeof startDesktopRuntime>> | undefined;
+      try {
+        if (mode === 'default') delete process.env.LILKA_DATABASE_PATH;
+        else process.env.LILKA_DATABASE_PATH = mode === 'relative' ? path.relative(process.cwd(), expected) : expected;
+        const paths = resolveDesktopRuntimePaths(root);
+        for (const file of [paths.executable, paths.serverEntry, paths.ptyLibrary]) {
+          await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, 'fixture');
+        }
+        await mkdir(path.dirname(expected), { recursive: true });
+        controller = await startDesktopRuntime({
+          resourcesPath: root, userDataPath, logsPath: path.join(root, 'logs'), version: '1.2.3',
+          reuseLegacyServer: false, resolvePathImpl: () => process.env.PATH ?? '',
+          spawnImpl: ((_executable, _args, options) => {
+            expect(options?.env?.LILKA_DATABASE_PATH).toBe(expected);
+            expect(options?.env?.LILKA_DATA_DIR).toBe(userDataPath);
+            expect(options?.cwd).toBe(userDataPath);
+            return spawn(process.execPath, ['-e', "const {Database}=require('bun:sqlite');const db=new Database(process.env.LILKA_DATABASE_PATH);db.exec('CREATE TABLE runtime_path_proof(id INTEGER)');db.close();setInterval(()=>{},1000)"], options);
+          }) as typeof spawn,
+          fetchImpl: (async () => {
+            try { await access(expected); return Response.json(healthy); }
+            catch { return new Response('starting', {status:503}); }
+          }) as typeof fetch,
+        });
+        expect(controller.owned).toBe(true);
+        const {Database} = await import('bun:sqlite');
+        const db = new Database(expected, {readonly:true});
+        try { expect(db.query("SELECT name FROM sqlite_master WHERE name='runtime_path_proof'").get()).toEqual({name:'runtime_path_proof'}); }
+        finally { db.close(); }
+        if (mode !== 'default') await expect(access(path.join(userDataPath, 'lilka.db'))).rejects.toThrow();
+      } finally {
+        await controller?.stop();
+        if (previous === undefined) delete process.env.LILKA_DATABASE_PATH; else process.env.LILKA_DATABASE_PATH = previous;
+        await rm(root, {recursive:true,force:true});
+      }
+    }, 15000);
   }
 });

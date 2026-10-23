@@ -1,10 +1,11 @@
-import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { BadRequestException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { DataSource } from 'typeorm';
+import { z } from 'zod';
 import {
+  SkillCatalogPageInputSchema,
   CloneSkillToProjectInput,
   type CreateSkillFileInput,
   CreateSkillFileSchema,
@@ -25,6 +26,9 @@ import {
   type UpdateSkillInput,
 } from '@/server/lilka/skills/domain/types/skill.types';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import {skillStartupDiagnostics} from '@/server/shared/helpers/skill-startup-observability';
+import {SkillStartupDiagnosticsSchema} from '@/server/shared/types/skill-startup-diagnostics';
+import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import type { UUID } from '@/server/shared/types/uuid';
 import { SkillEntity } from '../../domain/entities/skill.entity';
 import { SkillFileEntity } from '../../domain/entities/skill-file.entity';
@@ -77,6 +81,7 @@ import {
   toSkillListResponse,
   toSkillResponse,
 } from '../dtos/skill.dto';
+import { querySkillCatalogPage } from '../queries/query-skill-catalog-page';
 
 @Router()
 export class SkillRouter {
@@ -105,15 +110,31 @@ export class SkillRouter {
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
+  @Query({output:SkillStartupDiagnosticsSchema})
+  querySkillStartupDiagnostics(){return skillStartupDiagnostics(this.dataSource);}
+
+  @Query({
+    input: SkillCatalogPageInputSchema,
+    output: z.object({ items: SkillResponseSchema.omit({ files: true }).array(), nextCursor: z.string().nullable() }),
+  })
+  async querySkillCatalog(@Input() input: z.input<typeof SkillCatalogPageInputSchema>) {
+    return querySkillCatalogPage(this.dataSource, input);
+  }
+
   @Query({
     input: QuerySkillsInput,
     output: SkillListResponseSchema,
   })
   async querySkills(
     @Input()
-    input?: { includeInvalid?: boolean; projectId?: string; includeGlobal?: boolean; includeReadOnly?: boolean },
+    input?: { includeInvalid?: boolean; projectId?: string; includeGlobal?: boolean; includeReadOnly?: boolean; metadataOnly?: boolean },
   ) {
     this.logger.debug(`input=${JSON.stringify(input ?? {})}`);
+    if(input?.metadataOnly){
+      let cursor:string|null=null;const items:Awaited<ReturnType<typeof querySkillCatalogPage>>['items']=[];let bytes=0;
+      do{const page=await querySkillCatalogPage(this.dataSource,{...input,cursor,limit:200});for(const item of page.items){bytes+=Buffer.byteLength(JSON.stringify(item));if(bytes>8*1024*1024||items.length>=5000)throw new BadRequestException('SKILL_CATALOG_REQUIRES_PAGING');items.push(item);}cursor=page.nextCursor;}while(cursor);
+      return items;
+    }
     const [result, error] = await ResultHelper.execute(async () => {
       const [skills, err] = await this.querySkillsUseCase.execute(input);
       if (err) throw err;

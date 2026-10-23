@@ -1,0 +1,115 @@
+{
+  "runId": "a1efc907-eed8-4b65-b225-0adc8224a77c",
+  "ledger": [
+    {
+      "pid": 9888,
+      "ppid": 9876,
+      "pgid": 9888,
+      "startTime": "Wed Oct 21 22:59:14 2026",
+      "rssKiB": 32,
+      "role": "isolation-proof"
+    },
+    {
+      "pid": 9899,
+      "ppid": 9876,
+      "pgid": 9899,
+      "startTime": "Wed Oct 21 22:59:14 2026",
+      "rssKiB": 32,
+      "role": "electron-main"
+    },
+    {
+      "pid": 9904,
+      "ppid": 9899,
+      "pgid": 9899,
+      "startTime": "Wed Oct 21 22:59:15 2026",
+      "rssKiB": 34592,
+      "role": "descendant"
+    },
+    {
+      "pid": 9905,
+      "ppid": 9899,
+      "pgid": 9899,
+      "startTime": "Wed Oct 21 22:59:15 2026",
+      "rssKiB": 39120,
+      "role": "descendant"
+    },
+    {
+      "pid": 9907,
+      "ppid": 9899,
+      "pgid": 9907,
+      "startTime": "Wed Oct 21 22:59:15 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 9936,
+      "ppid": 9899,
+      "pgid": 9899,
+      "startTime": "Wed Oct 21 22:59:17 2026",
+      "rssKiB": 22448,
+      "role": "descendant"
+    },
+    {
+      "pid": 9943,
+      "ppid": 9907,
+      "pgid": 9907,
+      "startTime": "Wed Oct 21 22:59:17 2026",
+      "rssKiB": 7040,
+      "role": "descendant"
+    },
+    {
+      "pid": 9990,
+      "ppid": 9907,
+      "pgid": 9990,
+      "startTime": "Wed Oct 21 22:59:20 2026",
+      "rssKiB": 28688,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 9998,
+      "ppid": 9907,
+      "pgid": 9907,
+      "startTime": "Wed Oct 21 22:59:20 2026",
+      "rssKiB": 1232,
+      "role": "descendant"
+    },
+    {
+      "pid": 10000,
+      "ppid": 9907,
+      "pgid": 10000,
+      "startTime": "Wed Oct 21 22:59:20 2026",
+      "rssKiB": 28048,
+      "role": "acp-fixture"
+    },
+    {
+      "pid": 10027,
+      "ppid": 9899,
+      "pgid": 9899,
+      "startTime": "Wed Oct 21 22:59:20 2026",
+      "rssKiB": 32,
+      "role": "descendant"
+    },
+    {
+      "pid": 10028,
+      "ppid": 9899,
+      "pgid": 9899,
+      "startTime": "Wed Oct 21 22:59:20 2026",
+      "rssKiB": 38704,
+      "role": "descendant"
+    }
+  ],
+  "remaining": [],
+  "stopHistory": [
+    {
+      "signal": "SIGTERM",
+      "startedAtUtc": "2026-10-22T01:59:20.828Z",
+      "startedAtMonotonicMs": 6954.155042,
+      "pendingLaunches": 0,
+      "elapsedMs": 403.2646249999998,
+      "remaining": [],
+      "status": "exit-confirmed",
+      "errors": []
+    }
+  ],
+  "cleanupErrors": []
+}

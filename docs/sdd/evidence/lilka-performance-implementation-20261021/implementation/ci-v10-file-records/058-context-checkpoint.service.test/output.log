@@ -1,0 +1,13 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/execution-traces/domain/services/context-checkpoint.service.test.ts:
+(pass) ContextCheckpointService > appends immutable versions and advances the active pointer [1.21ms]
+(pass) ContextCheckpointService > is idempotent and serializes concurrent writes for one owner [0.11ms]
+(pass) ContextCheckpointService > records a failed checkpoint without moving the active pointer backward or forward [0.41ms]
+(pass) ContextCheckpointService > survives service restart with a real sqlite schema and active pointer [22.47ms]
+(pass) ContextCheckpointService > allocates unique monotonic versions across independent sqlite connections [28.92ms]
+
+ 5 pass
+ 0 fail
+ 12 expect() calls
+Ran 5 tests across 1 file. [292.00ms]

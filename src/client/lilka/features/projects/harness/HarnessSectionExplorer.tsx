@@ -137,7 +137,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
   const skillsQuery = trpc.skillRouter.querySkills.useQuery(
-    { projectId, includeGlobal: false, includeReadOnly: true },
+    { metadataOnly: true, projectId, includeGlobal: false, includeReadOnly: true },
     { enabled: Boolean(projectId), staleTime: 10_000 },
   );
 

@@ -1,0 +1,57 @@
+[
+  {
+    "path": "src/client/lilka/features/appearance/backgrounds/BackgroundCanvas.tsx",
+    "beforeSha256": "469831ae9ab5f232dadf727821685ac9b6ee31c063fe0142b2a933b432337c0e",
+    "afterSha256": "b2f1deb6adfb5b4b4e3c7502db64ac87384363dfea141e73d4b725283aa836ea"
+  },
+  {
+    "path": "src/client/lilka/features/appearance/native-background-copy.ts",
+    "beforeSha256": "abd9b334eeffaa01db3429c39f3d06b773fe0f6744d38d53e839b21bc58349e6",
+    "afterSha256": "c9b4658300a8ccbc8d8e98eb0231853406e16d073445bb4b5ccfb11037823e3d"
+  },
+  {
+    "path": "src/client/lilka/features/console/views/AppearanceView/BackgroundManager.tsx",
+    "beforeSha256": "18dcc3c9ad63ad5dbf85b4e2faec4057816c74785e4e88d52184979426d5e5f1",
+    "afterSha256": "761e1f50dc4846c98e04867d3855fff2b9140e0c5a7b7185e67ffe9949100bb0"
+  },
+  {
+    "path": "src/client/lilka/features/console/views/AppearanceView/ConversationReadabilityManager.tsx",
+    "beforeSha256": "c915353ffef31e3d904d02598e0ebc4412a4b171f93ccab9a134725c62e070e0",
+    "afterSha256": "18b71297871d568345d85ec8561bcfcd7e0cf78c23c88455e1893364350c8377"
+  },
+  {
+    "path": "src/client/lilka/i18n/pt.ts",
+    "beforeSha256": "04c35925d5a9a39db310d4c57dd6d4f1aaf3a51cb5b92c1b7c64484e1930f054",
+    "afterSha256": "84fddb9e565d25fd2448e4098ffe26ed27c6d962dd92d1bc041845a881987468"
+  },
+  {
+    "path": "src/client/lilka/i18n/es.ts",
+    "beforeSha256": "46b511dad6705ecdb9ca9dfa9f6c2abc476a5c3b772301de458aeac39907422c",
+    "afterSha256": "5c9b1a0ace403b4bc1ad9ef1dad949849542e3368d06d9f60fe457288336799d"
+  },
+  {
+    "path": "src/client/lilka/i18n/en.generated.ts",
+    "beforeSha256": "f47587abb81a6df15b2b9515ba2d2853732ca225f78b485e638fa7c1d39428de",
+    "afterSha256": "ad6e032e20f77924c1090c1a7a4054fb071e01caf756160505fc0e77f0edd94d"
+  },
+  {
+    "path": "src/client/lilka/hooks/useConversationStream.ts",
+    "beforeSha256": "6086f23e02524ed37df393f4a14c4efa19eaccea9a3734acbf573a12349bf6a2",
+    "afterSha256": "22e731f5d9d1ca02b77fd8982c5a03279e0f16120444c82251b9607fd1a8dec0"
+  },
+  {
+    "path": "src/client/lilka/utils/stream-update-scheduler.ts",
+    "beforeSha256": "6b0cf43fc853d869f531cf770fa1ba9840cc11be073a45ff6d1886e37f685bc9",
+    "afterSha256": "b00d183af0e6a9976e6fd96769e30bdee2499c9f9f9ca1170fe41e788c796062"
+  },
+  {
+    "path": "src/client/lilka/utils/reasoningText.ts",
+    "beforeSha256": "9b0b521cb3ba9bfeebbc219e1c6c99536cc0317ff49574c9f52d1d23e1fd70cf",
+    "afterSha256": "417439c50f08686f345e9b3148db0173e950f1b2224f7e0ad727bf010be37912"
+  },
+  {
+    "path": "src/client/lilka/utils/stream-event-state.ts",
+    "beforeSha256": "777474981f95d77cbd4b4a45836896174c087e212ec705432ba45f96378b3b59",
+    "afterSha256": "8f3e6f4290ea9e05ab0051c2a28fbbb56cc0c2f5959a86c5cb062d0f06808074"
+  }
+]

@@ -1,4 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
+import { JournalRetainedParts } from '../../domain/services/journal-transcript-retention';
+import { findLocalResourceError } from '../../domain/services/local-resource-error';
+import { admissionJournalFor } from '../../domain/services/admission-journal';
+import { DataSource } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { admittedLanguageModel } from '../../domain/services/execution-admission';
+import { createHash, randomUUID } from 'node:crypto';
 import type { SharedV3ProviderOptions } from '@ai-sdk/provider';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -24,7 +31,6 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
-import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { a2uiGenerativeInstructionBlock } from '@/server/shared/prompts/a2ui-generative.prompt';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
@@ -106,6 +112,7 @@ export class AiAdapter implements AiContract {
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     private readonly a2uiResponseStream: A2uiResponseStreamService,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() @InjectDataSource() private readonly admissionDataSource?: DataSource,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
   ) {}
 
@@ -123,7 +130,7 @@ export class AiAdapter implements AiContract {
     ]
       .filter(Boolean)
       .join('\n\n');
-    const settings = this.toCallSettings(input.model, input.agent, input.userSettings, input.signal);
+    const settings = this.toCallSettings(input.agent, input.userSettings, input.signal);
     const options = this.buildProviderOptions(input.model, input.agent) as SharedV3ProviderOptions;
     const prompt = this.aiStreamMapper.prepareProviderPrompt({
       systemPrompt,
@@ -143,7 +150,16 @@ export class AiAdapter implements AiContract {
     });
     const contextWindow = resolveEffectiveContextWindow(input.model.contextWindow, input.userSettings.contextWindowCapTokens ?? null) ?? undefined;
     const copilot = input.model.provider?.name === 'github-copilot-account';
-    const model = copilot ? undefined : await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(input.model));
+    const baseModel = copilot ? undefined : await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(input.model));
+    const model = baseModel
+      ? (admittedLanguageModel(baseModel as object, {
+          team: input.agent.id,
+          provider: input.model.provider?.id ?? input.model.provider?.name ?? input.model.id,
+          signal: input.signal,
+          beforeDispatch: input.onProviderRequest,
+          journal: admissionJournalFor(this.admissionDataSource),
+        }) as typeof baseModel)
+      : undefined;
     this.aiStreamMapper.assertWithinPreflightBudget({
       settings,
       model: model ?? input.model.name,
@@ -154,7 +170,6 @@ export class AiAdapter implements AiContract {
       providerOptions: options,
       contextWindow,
     });
-    await input.onProviderRequest?.();
     if (copilot) {
       let content = '';
       let usage: DomainLanguageModelUsage | undefined;
@@ -165,6 +180,8 @@ export class AiAdapter implements AiContract {
         messages: prompt.messages,
         tools: {},
         abortSignal: input.signal,
+        admissionTeamId: input.agent.id,
+        onProviderRequest: input.onProviderRequest,
       })) {
         if (chunk.type === 'text-delta') content += chunk.text;
         if (chunk.type === 'finish') usage = this.aiStreamMapper.toDomainUsage(chunk.totalUsage);
@@ -211,18 +228,20 @@ export class AiAdapter implements AiContract {
     const { agent, userSettings, parsedPrompt, history } = params;
     const child = params.childExecution;
     if (child && (child.depth > child.maxDepth || child.depth < 1)) throw new Error('SUBAGENT_MAX_DEPTH');
-    const maxChildDepth = child?.maxDepth ?? 3;
+    const maxChildDepth = child?.maxDepth ?? params.subagentExecutionContext?.maxDepth ?? 3;
     const executionContext: SubagentExecutionContext = {
+      ...params.subagentExecutionContext,
+      admissionTeamId: params.subagentExecutionContext?.admissionTeamId ?? params.generationRunId ?? params.conversationId ?? agent.id,
       workspaceRoot: params.context?.currentPath,
       projectId: params.projectId,
       conversationId: params.conversationId,
       generationRunId: params.generationRunId,
       traceId: params.traceId,
       userProfileId: params.userProfileId ?? resolvePrivateMemoryPrincipal(userSettings),
-      currentDepth: child?.depth ?? 0,
+      currentDepth: child?.depth ?? params.subagentExecutionContext?.currentDepth ?? 0,
       maxDepth: maxChildDepth,
-      ancestorDeniedEngines: child?.ancestorDeniedEngines,
-      agentPath: [...new Set([...(child?.agentPath ?? []), agent.id])],
+      ancestorDeniedEngines: child?.ancestorDeniedEngines ?? params.subagentExecutionContext?.ancestorDeniedEngines,
+      agentPath: [...new Set([...(child?.agentPath ?? params.subagentExecutionContext?.agentPath ?? []), agent.id])],
     };
     const compressionEnabled = false;
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
@@ -263,7 +282,7 @@ export class AiAdapter implements AiContract {
             // intercepted, never executed by the registry), so do not expose them to a Copilot caller.
             subagentToolNames: models[0]?.provider?.name === 'github-copilot-account' ? [] : [...SUBAGENT_TOOL_NAMES],
             advisorBindings: models[0]?.provider?.name === 'github-copilot-account' ? {} : advisorBindings,
-            currentDepth: 0,
+            currentDepth: executionContext.currentDepth ?? 0,
             maxDepth: maxChildDepth,
             hasParentConversation: Boolean(params.parentConversationId),
             abortSignal: params.abortSignal,
@@ -334,12 +353,13 @@ export class AiAdapter implements AiContract {
               contextWindow: effectiveContextWindow,
             } as ModelEntity);
       const state = this.aiStreamMapper.createState();
+      if (params.transcriptRetention) state.streamParts = new JournalRetainedParts(params.transcriptRetention);
       state.generationMetrics = new GenerationMetrics();
       // A caller that owns the durable journal also owns the causal identity.
       // UUID fallback keeps standalone adapter consumers backwards compatible.
       const modelCallId = index === 0 && params.modelCallId ? params.modelCallId : randomUUID();
       try {
-        const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal);
+        const settings = this.toCallSettings(agent, userSettings, params.abortSignal);
         if (child?.maxOutputTokens) settings.maxOutputTokens = child.maxOutputTokens;
         const tools = index === 0 ? preBuiltTools : await buildTools(resolvedCapabilities);
         const providerOptions = this.buildProviderOptions(model, agent);
@@ -389,7 +409,7 @@ export class AiAdapter implements AiContract {
                 next = await stream.next();
               }
               adapter.aiStreamMapper.captureSubagentResult(state, next.value);
-              yield next.value.text;
+              yield next.value.conversationMessage || next.value.results?.length ? next.value : next.value.text;
             };
           }
         };
@@ -405,6 +425,7 @@ export class AiAdapter implements AiContract {
             .trim(),
           useCompaction: compressionEnabled,
           maxToolSteps: child?.maxToolSteps,
+          stopAfterAcceptedSubmit: child?.stopAfterAcceptedSubmit,
           traceId: params.traceId,
           preflightPrompt: undefined,
           taskId: params.taskId,
@@ -412,6 +433,7 @@ export class AiAdapter implements AiContract {
           conversationId: params.conversationId,
           projectId: params.projectId,
           modelId: model.id,
+          admissionTeamId: executionContext.admissionTeamId,
           providerKind: model.provider?.name ?? null,
           toolChoice: effectiveToolChoice,
           activeTools: effectiveActiveTools,
@@ -664,6 +686,9 @@ export class AiAdapter implements AiContract {
       }
 
       if (!callerOwnsDelegation && this.shouldInterceptSubagentCall(chunk, model, sdkSubagentTools)) {
+        const call = { ...this.aiStreamMapper.normalizeChunk(chunk), occurredAt: new Date().toISOString() };
+        await onStreamPart?.(call);
+        yield call;
         const subagentResult = yield* this.handleSubagentToolCall(
           chunk.toolName,
           chunk.input,
@@ -677,6 +702,18 @@ export class AiAdapter implements AiContract {
           sessionContext,
         );
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
+        if (subagentResult.conversationMessage || subagentResult.results?.length) {
+          const sentResult = {
+            type: 'tool-result' as const,
+            toolCallId: chunk.toolCallId,
+            toolName: chunk.toolName,
+            output: subagentResult,
+            occurredAt: new Date().toISOString(),
+          };
+          state.streamParts.push(sentResult);
+          await onStreamPart?.(sentResult);
+          yield sentResult;
+        }
         continue;
       }
 
@@ -849,7 +886,9 @@ export class AiAdapter implements AiContract {
       workingDirectory?: string;
       abortSignal?: AbortSignal;
       maxToolSteps?: number;
+      stopAfterAcceptedSubmit?: boolean;
       traceId?: string;
+      admissionTeamId?: string;
     },
   ) {
     if (model.provider?.name === 'github-copilot-account') {
@@ -863,6 +902,7 @@ export class AiAdapter implements AiContract {
           workingDirectory: options?.workingDirectory,
           abortSignal: options?.abortSignal,
           onProviderRequest: options?.onProviderRequest,
+          admissionTeamId: options?.admissionTeamId,
         }),
         text: Promise.resolve(''),
       } as Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>;
@@ -870,7 +910,13 @@ export class AiAdapter implements AiContract {
     const modelInstance = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
     const buildInput = {
       settings,
-      model: modelInstance,
+      model: admittedLanguageModel(modelInstance as object, {
+        team: options?.admissionTeamId ?? options?.conversationId ?? model.id,
+        provider: model.provider?.id ?? model.provider?.name ?? model.id,
+        signal: options?.abortSignal,
+        beforeDispatch: options?.onProviderRequest,
+        journal: admissionJournalFor(this.admissionDataSource),
+      }) as typeof modelInstance,
       providerOptions,
       systemPrompt,
       instructionBlocks,
@@ -883,7 +929,9 @@ export class AiAdapter implements AiContract {
       activeTools: options?.activeTools,
       initialToolChoiceOnly: options?.initialToolChoiceOnly,
       maxToolSteps: options?.maxToolSteps,
-      onProviderRequest: options?.onProviderRequest,
+      stopAfterAcceptedSubmit: options?.stopAfterAcceptedSubmit,
+      // Actual provider dispatch owns this hook after its admission grant.
+      onProviderRequest: undefined,
     };
 
     return this.aiStreamMapper.buildStreamResult(buildInput);
@@ -944,7 +992,7 @@ export class AiAdapter implements AiContract {
       existing.openrouter = { reasoning: { max_tokens: 256 } };
     }
 
-    if (agent?.reasoningEffort != null && providerName !== ProviderName.APPLE_INTELLIGENCE) {
+    if (agent?.reasoningEffort != null) {
       existing.openai = {
         ...((existing.openai as Record<string, unknown>) ?? {}),
         reasoningEffort: agent.reasoningEffort,
@@ -1018,6 +1066,15 @@ export class AiAdapter implements AiContract {
               text: 'Error: message_subagent can only be used inside a conversation that owns subagents.',
             };
           const subagentId = String(args.subagentId ?? '').trim();
+          if (toolName === 'inspect_subagent_delivery') {
+            if (!subagentId || !args.receiptId) return { text: 'Error: inspection requires subagentId and receiptId.' };
+            return dispatcher.inspectDelivery({
+              callerConversationId: callerConversationId as UUID,
+              subagentId: subagentId as UUID,
+              receiptId: String(args.receiptId),
+              accountUserId: executionContext?.userProfileId as UUID | undefined,
+            });
+          }
           const message = String(args.message ?? '').trim();
           if (!subagentId) return { text: 'Error: message_subagent requires a "subagentId".' };
           if (!message)
@@ -1029,6 +1086,16 @@ export class AiAdapter implements AiContract {
               callerConversationId: callerConversationId as UUID,
               subagentId: subagentId as UUID,
               message,
+              operationId:
+                typeof args.operationId === 'string'
+                  ? args.operationId
+                  : executionContext?.generationRunId
+                    ? `${executionContext.generationRunId}:message:${subagentId}:${createHash('sha256').update(message).digest('hex')}`
+                    : undefined,
+              retryFailed: args.retryFailed === true,
+              executionContext: executionContext
+                ? { ...executionContext, currentDepth: (executionContext.currentDepth ?? 0) + 1, parentAgentId: agent.id }
+                : undefined,
               abortSignal,
               accountUserId: executionContext?.userProfileId as UUID | undefined,
             });
@@ -1090,6 +1157,7 @@ export class AiAdapter implements AiContract {
                 parentAgent: agent,
                 model,
                 prompt: String(args.prompt ?? ''),
+                name: typeof args.name === 'string' ? args.name : undefined,
                 systemPrompt: String(args.systemPrompt ?? ''),
                 depth: (executionContext?.currentDepth ?? 0) + 1,
                 userSettings,
@@ -1104,6 +1172,7 @@ export class AiAdapter implements AiContract {
                 objective: String(args.objective ?? ''),
                 suggestedTasks: Array.isArray(args.suggestedTasks) ? args.suggestedTasks.map(String) : [],
                 leaderSystemPrompt: String(args.leaderSystemPrompt ?? ''),
+                leaderName: typeof args.leaderName === 'string' ? args.leaderName : undefined,
                 depth: (executionContext?.currentDepth ?? 0) + 1,
                 userSettings,
                 memoryContext,
@@ -1137,20 +1206,20 @@ export class AiAdapter implements AiContract {
     );
   }
 
-  private toCallSettings(model: ModelEntity, agent: AgentEntity | undefined, userSettings: UserSettingsEntity, abortSignal?: AbortSignal): CallSettings {
+  private toCallSettings(agent: AgentEntity | undefined, userSettings: UserSettingsEntity, abortSignal?: AbortSignal): CallSettings {
     // Local inference speed is hardware/model dependent and can legitimately
     // spend minutes producing reasoning before visible text. A fixed wall-clock
     // timeout aborts healthy LM Studio streams; the caller's cancellation signal
     // remains attached so Stop and task cancellation still work.
     // Stream liveness is enforced by the orchestration layer as a resettable
     // idle timeout. A wall-clock timeout here would abort healthy long streams.
-    return applyAiCallSettingsPolicy(model, {
+    return {
       temperature: this.optionalNumber(agent?.temperature ?? userSettings.defaultTemperature),
       topP: this.optionalNumber(agent?.topP ?? userSettings.defaultTopP),
       presencePenalty: this.optionalNumber(agent?.presencePenalty ?? userSettings.defaultPresencePenalty),
       frequencyPenalty: this.optionalNumber(agent?.frequencyPenalty ?? userSettings.defaultFrequencyPenalty),
       abortSignal: this.buildAbortSignal(undefined, abortSignal),
-    });
+    };
   }
 
   private optionalNumber(value: number | null | undefined): number | undefined {
@@ -1159,6 +1228,7 @@ export class AiAdapter implements AiContract {
 
   private toAiModelConfig(model: ModelEntity): AiModelConfig {
     return {
+      id: model.id,
       name: model.name,
       provider: {
         name: model.provider?.name ?? '',
@@ -1179,6 +1249,7 @@ export class AiAdapter implements AiContract {
   }
 
   private toModelMessages(currentPrompt: ParsedUserPrompt[], history: MessageEntity[]): ModelMessage[] {
+    for(const message of history) if(journalTranscriptReferenceFromParts(message.streamParts))throw new Error('JOURNAL_TRANSCRIPT_UNRESOLVED_PROVIDER_HISTORY');
     const historyMessages = history.flatMap((msg) => {
       if (msg.input && msg.output) {
         return [{ role: 'user', content: msg.input } as ModelMessage, ...this.toAssistantHistoryMessages(msg)];
@@ -1400,7 +1471,7 @@ export class AiAdapter implements AiContract {
   private resolveModelSequence(primaryModel: ModelEntity, fallbackModels: ModelEntity[]): ModelEntity[] {
     const seen = new Set<string>();
     return [primaryModel, ...fallbackModels].filter((model) => {
-      const identity = `${model.id}:${model.credentialId ?? "primary"}`;
+      const identity = `${model.id}:${model.credentialId ?? 'primary'}`;
       if (seen.has(identity)) return false;
       seen.add(identity);
       return true;
@@ -1410,7 +1481,7 @@ export class AiAdapter implements AiContract {
   private canTryNextModel(error: unknown, index: number, modelCount: number): boolean {
     if (index >= modelCount - 1) return false;
     const rootError = error instanceof AiModelFallbackError ? error.originalError : error;
-    if (this.isAbortError(rootError)) return false;
+    if (this.isAbortError(rootError) || findLocalResourceError(rootError)) return false;
     if (error instanceof AiModelFallbackError) return true;
     if (this.isRateLimitError(error)) return true;
     return true;
@@ -1430,7 +1501,7 @@ export class AiAdapter implements AiContract {
 
   private hasMeaningfulStreamOutput(state: AiStreamState): boolean {
     if (state.accumulatedText.trim().length > 0) return true;
-    return state.streamParts.some((part) => ['text-delta', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error', 'a2ui-message'].includes(part.type));
+    return (state.streamParts instanceof JournalRetainedParts && state.streamParts.hasSemanticOutput) || state.streamParts.some((part) => ['text-delta', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error', 'a2ui-message'].includes(part.type));
   }
 
   private isRateLimitError(error: unknown): boolean {

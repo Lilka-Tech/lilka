@@ -29,11 +29,18 @@ function makeManager() {
           entity.id = `id-${++counter}`;
           rows.push(entity);
         } else if (!rows.includes(entity)) {
-          rows.push(entity);
+          const index = rows.findIndex((row) => row.id === entity.id);
+          if (index >= 0) rows[index] = entity;
+          else rows.push(entity);
         }
         return entity;
       },
       findOne: async ({ where }: any) => rows.find((row) => matches(row, where)) ?? null,
+      find: async ({ where }: any) => rows.filter((row) => matches(row, where)),
+      delete: async (id: string) => {
+        const index = rows.findIndex((row) => row.id === id);
+        if (index >= 0) rows.splice(index, 1);
+      },
     };
   };
 
@@ -51,13 +58,13 @@ function makeSeed() {
 }
 
 describe('LilkaFreeSeed', () => {
-  it('creates the umbrella provider and virtual model on first run', async () => {
+  it('creates the built-in custom model on first run', async () => {
     const { seed } = makeSeed();
 
     const { provider, model } = await seed.seed();
 
-    expect(provider.name).toBe(ProviderName.LILKA_FREE);
-    expect(provider.billingMode).toBe(ProviderBillingMode.FREE);
+    expect(provider.name).toBe('custom-models');
+    expect(provider.billingMode).toBe(ProviderBillingMode.UNKNOWN);
     expect(provider.configurationRequired).toBe(false);
     expect(provider.baseUrl).toBe('');
 
@@ -74,7 +81,7 @@ describe('LilkaFreeSeed', () => {
     await seed.seed();
     await seed.seed();
 
-    expect((store.get(ProviderEntity) ?? []).filter((p) => p.name === ProviderName.LILKA_FREE)).toHaveLength(1);
+    expect((store.get(ProviderEntity) ?? []).filter((p) => p.name === 'custom-models')).toHaveLength(1);
     expect((store.get(ModelEntity) ?? []).filter((m: ModelEntity) => m.name === LILKA_FREE_MODEL_NAME)).toHaveLength(1);
   });
 
@@ -88,10 +95,20 @@ describe('LilkaFreeSeed', () => {
       configurationRequired: true,
     } as ProviderEntity);
 
-    const { provider } = await seed.seed();
+    const legacyModel = {
+      id: 'preserved-model',
+      name: LILKA_FREE_MODEL_NAME,
+      provider: (store.get(ProviderEntity) ?? [])[0],
+      executionSequence: [{ type: 'acp', id: 'user-connection' }],
+    };
+    (store.get(ModelEntity) ?? []).push(legacyModel);
+    const { provider, model } = await seed.seed();
 
-    expect(provider.id).toBe('legacy');
-    expect(provider.billingMode).toBe(ProviderBillingMode.FREE);
+    expect(provider.name).toBe('custom-models');
+    expect(model.id).toBe('preserved-model');
+    expect(model.executionSequence).toEqual([{ type: 'acp', id: 'user-connection' }]);
+    expect((store.get(ProviderEntity) ?? []).some((entry) => entry.name === ProviderName.LILKA_FREE)).toBe(false);
+    expect(provider.billingMode).toBe(ProviderBillingMode.UNKNOWN);
     expect(provider.configurationRequired).toBe(false);
   });
 });

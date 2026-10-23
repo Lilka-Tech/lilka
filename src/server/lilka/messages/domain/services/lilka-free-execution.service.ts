@@ -7,7 +7,7 @@ import { ModelsRepository } from '@/server/lilka/models/domain/repositories/mode
 import { assertCustomModelTarget, modelWithCredential } from '@/server/lilka/models/domain/services/custom-model.service';
 import { buildFreeResourcePool, findLilkaFreeFacadeModel } from '@/server/lilka/providers/domain/services/free-resource-pool';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
 
 import { FreeResourceReadinessService } from './free-resource-readiness.service';
 
@@ -24,7 +24,7 @@ export class LilkaFreeExecutionService {
     let working = source;
     let entries = working.resolvedExecutionSequence ?? [];
 
-    if (!entries.some((entry) => entry.type === 'model' && entry.entity.provider?.name === ProviderName.LILKA_FREE)) {
+    if (!entries.some((entry) => entry.type === 'model' && isLilkaFreeModel(entry.entity))) {
       if (this.isUnconfiguredForLilkaFreeDefault(working)) {
         const [models, acps] = await Promise.all([this.models.findAll(), this.acps.find()]);
         const facade = findLilkaFreeFacadeModel(models);
@@ -71,7 +71,7 @@ export class LilkaFreeExecutionService {
       }
     }
 
-    if (!entries.some((entry) => entry.type === 'model' && entry.entity.provider?.name === ProviderName.LILKA_FREE)) return source;
+    if (!entries.some((entry) => entry.type === 'model' && isLilkaFreeModel(entry.entity))) return source;
 
     const [models, acps] = await Promise.all([this.models.findAll(), this.acps.find()]);
     const pool = buildFreeResourcePool(

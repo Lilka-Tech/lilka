@@ -1,0 +1,86 @@
+{
+  "status": "exit-confirmed",
+  "reason": "Root interrupted soak to fix A06; CLI SIGINT exited without cleanup handler; recovery from recorded native owned identities, no success inferred for interrupted soak",
+  "observedAtUtc": "2026-10-21T17:46:45.596612+00:00",
+  "before": [
+    {
+      "pid": 58560,
+      "ppid": 58367,
+      "startTime": "000000001792604392006952",
+      "status": "R"
+    },
+    {
+      "pid": 58403,
+      "ppid": 58367,
+      "startTime": "000000001792604385378903",
+      "status": "R"
+    },
+    {
+      "pid": 58375,
+      "ppid": 58367,
+      "startTime": "000000001792604383257001",
+      "status": "R"
+    },
+    {
+      "pid": 58373,
+      "ppid": 58367,
+      "startTime": "000000001792604383224805",
+      "status": "R"
+    },
+    {
+      "pid": 58372,
+      "ppid": 58367,
+      "startTime": "000000001792604383222130",
+      "status": "R"
+    },
+    {
+      "pid": 58367,
+      "ppid": 1,
+      "startTime": "000000001792604383033357",
+      "status": "R"
+    }
+  ],
+  "actions": [
+    {
+      "pid": 58367,
+      "startTime": "000000001792604383033357",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 58372,
+      "startTime": "000000001792604383222130",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 58373,
+      "startTime": "000000001792604383224805",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 58375,
+      "startTime": "000000001792604383257001",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 58403,
+      "startTime": "000000001792604385378903",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 58560,
+      "startTime": "000000001792604392006952",
+      "signal": "SIGTERM"
+    }
+  ],
+  "remaining": [],
+  "ownedIdentities": {
+    "58367": "000000001792604383033357",
+    "58372": "000000001792604383222130",
+    "58373": "000000001792604383224805",
+    "58375": "000000001792604383257001",
+    "58403": "000000001792604385378903",
+    "58560": "000000001792604392006952",
+    "63941": "000000001792604805370571",
+    "63939": "000000001792604805364286"
+  }
+}

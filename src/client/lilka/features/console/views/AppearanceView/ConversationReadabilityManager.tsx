@@ -1,96 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { AgentMsgPartsList } from '@/client/lilka/components/molecules/AgentMsg';
-import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import {
   type ConversationReadability,
-  ConversationReadabilityPreview,
-  conversationReadabilityStyle,
   DEFAULT_CONVERSATION_READABILITY,
   useConversationReadability,
-  useReducedDecorativeMotion,
 } from '@/client/lilka/contexts/ConversationReadabilityContext';
-import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 import { t as uiText } from '@/client/lilka/i18n';
-
-function ReadingPreview() {
-  const { preference } = useConversationReadability();
-  const reduced = useReducedDecorativeMotion();
-  return (
-    <section
-      aria-label={uiText('console.conversation.readability.preview.f6b758')}
-      onClickCapture={(event) => {
-        if ((event.target as HTMLElement).closest('a')) event.preventDefault();
-      }}
-      style={{
-        ...conversationReadabilityStyle(preference),
-        position: 'relative',
-        overflow: 'hidden',
-        border: '1px solid var(--lk-border)',
-        borderRadius: 10,
-        padding: 16,
-        minWidth: 0,
-      }}
-    >
-      <BackgroundCanvas
-        definition={{
-          manifestVersion: '1.0',
-          kind: 'ambient',
-          renderer: 'css',
-          effect: 'gradient-flow',
-          colors: ['var(--lk-accent)', 'var(--lk-bg)'],
-          opacity: 0.3,
-          scale: 24,
-          intensity: 0.5,
-          speed: 1,
-          reactive: false,
-        }}
-      />
-      <div style={{ position: 'relative', display: 'grid', gap: 'var(--lk-chat-message-gap)', minWidth: 0, color: 'var(--lk-fg)' }}>
-        <span role="status">
-          {preference.motion === 'off'
-            ? uiText('console.decorative.effects.disabled.in.the.preview.a2f697')
-            : reduced
-              ? uiText('console.reduced.motion.in.the.preview.1b6df7')
-              : uiText('console.full.motion.in.the.preview.7c4cba')}
-        </span>
-        <UserMsg text={uiText('components.how.does.the.result.look.5cbc20')} />
-        <AgentMsgPartsList
-          compact={false}
-          parts={[
-            {
-              type: 'text',
-              text: uiText('console.the.response.remains.readable.with.emphasis.lists.code.and.dd34ff'),
-            },
-            {
-              type: 'tool-call',
-              toolCall: {
-                id: 'readability-preview',
-                name: 'file_read',
-                input: '{"path":"exemplo.txt"}',
-                out: uiText('console.sample.content.no.tool.was.executed.18f9ae'),
-                status: 'done',
-              },
-            },
-          ]}
-        />
-        <div
-          role="alert"
-          style={{
-            border: '1px solid var(--lk-err)',
-            color: 'var(--lk-err)',
-            background: 'var(--lk-panel)',
-            padding: 10,
-            borderRadius: 8,
-            overflowWrap: 'anywhere',
-          }}
-        >
-          <strong>{uiText('console.example.error.888fd9')}</strong> {uiText('console.could.not.open.the.file.check.the.path.and.8a4012')}
-        </div>
-      </div>
-    </section>
-  );
-}
 
 export function ConversationReadabilityManager() {
   const { preference, apply } = useConversationReadability();
@@ -142,9 +57,6 @@ export function ConversationReadabilityManager() {
           </select>
         </label>
       </div>
-      <ConversationReadabilityPreview preference={draft}>
-        <ReadingPreview />
-      </ConversationReadabilityPreview>
       <div className="lk-form-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <Button
           type="button"

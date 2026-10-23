@@ -25,7 +25,7 @@ export class QuerySkillsUseCase {
   async execute(options: QuerySkillsOptions = {}): Promise<Result<SkillWithFiles[]>> {
     this.logger.debug(`input=${JSON.stringify(options)}`);
     const result = await ResultHelper.execute(async () => {
-      const skills = await this.skillRepository.findAll();
+      const skills = await this.skillRepository.findAll(options);
       const scoped = skills.filter((skill) => {
         if (options.projectId && skill.originProjectId !== options.projectId && !((options.includeGlobal ?? true) && !skill.originProjectId)) return false;
         if (!options.projectId && options.includeGlobal === false && !skill.originProjectId) return false;

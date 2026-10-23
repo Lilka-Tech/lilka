@@ -11,6 +11,21 @@ export type ToolDbSource = 'internal' | 'instruction';
 
 export type ToolExecuteIn = 'registry' | 'discovery' | 'subagent';
 
+export type HttpToolAuthBinding = {
+  /** Stable vault/configuration reference. It is safe to export; its resolved value is not. */
+  ref: string;
+  target: {
+    kind: 'header';
+    name: string;
+    scheme?: 'raw' | 'bearer';
+  };
+};
+
+export type HttpToolBinding = {
+  version: 1;
+  auth?: HttpToolAuthBinding[];
+};
+
 /** Trusted server context; never populated from model arguments. Missing project denotes an administrative call. */
 export type ToolExecutionScope = {
   projectId?: string | null;
@@ -37,6 +52,8 @@ export type ToolDefinition = {
   dbSource?: ToolDbSource;
   /** Where runtime execution is handled when execute is absent. */
   executeIn?: ToolExecuteIn;
+  /** Declarative HTTP metadata. Contains reference names only, never resolved credentials. */
+  httpBinding?: HttpToolBinding;
   /** Optional conversion for multimodal tool results (e.g. images). Passed to AI SDK tool(). */
   // biome-ignore lint/suspicious/noExplicitAny: AI SDK generic
   toModelOutput?: (options: { toolCallId: string; input: any; output: any }) => unknown;

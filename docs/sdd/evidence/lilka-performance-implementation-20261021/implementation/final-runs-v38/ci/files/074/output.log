@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/startup-populated-cold.test.ts:
+(pass) actual complete entity schema seeded before any app boot; fileSQLite exact counts/digests survive reopen without materialization or endpoints [305.91ms]
+(pass) exact phase CPU boundary matching is inclusive and failclosed on missing/saturated/wrong probe; native Bun performance forwarding measured separately [3.11ms]
+(pass) cold CLI requires exact unique explicit inputs and no unknown capability flags [0.22ms]
+(pass) actual Bun BUN_OPTIONS preload records CPU timestamps from node:perf_hooks before child exits [34.92ms]
+(pass) actual Bun HTTP fixture closes listener and live sockets once; repeated close uses the same settled proof [6.68ms]
+(pass) real HTTP close callback failure remains rejected after actual listener close; pre-aborted CLI never prepares or launches [1.49ms]
+
+ 6 pass
+ 0 fail
+ 41 expect() calls
+Ran 6 tests across 1 file. [570.00ms]

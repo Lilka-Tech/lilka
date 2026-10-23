@@ -21,7 +21,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
 import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
-import { prefetchRouteChunksIdle, type RouteChunkKey, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
+import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
 
@@ -196,21 +196,6 @@ function AppShellRoutes() {
   useEffect(() => {
     void utils.notificationRouter.queryNotifications.prefetch(INBOX_NOTIFICATIONS_QUERY);
   }, [utils]);
-
-  // Warm up the chunks of the destinations the user is most likely to hit next,
-  // during idle time, so navigation does not pay the download+parse cost on
-  // click. The current top-level section informs the priority order.
-  useEffect(() => {
-    const segment = pathnameMode(location.pathname);
-    const priority: RouteChunkKey[] =
-      segment === 'projects'
-        ? // On the projects list/workspace, the workspace surfaces dominate.
-          ['projectWorkspace', 'projectWork', 'harness', 'console']
-        : // Elsewhere, returning to projects is the most common next move.
-          ['projects', 'projectWorkspace', 'console'];
-    const handle = prefetchRouteChunksIdle(priority);
-    return () => handle.cancel();
-  }, [location.pathname]);
 
   // Lilka runs as a single unified chrome (the titlebar). Mark the body so the
   // titlebar styles apply in every runtime (Electron and browser/tests alike).

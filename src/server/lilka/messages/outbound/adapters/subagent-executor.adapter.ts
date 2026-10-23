@@ -1,3 +1,11 @@
+import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
+import { JournalTranscriptRetention } from '../../domain/services/journal-transcript-retention';
+import { StreamRunRetention } from '../../domain/services/stream-resource-budget';
+import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import { InlineChildJournalAttempt } from '../../domain/services/inline-child-journal';
+import { acceptedDiscoverySubmission } from '../../domain/services/task-control-tool-result';
+import { BoundedEventChannel as AsyncEventChannel } from '@/server/lilka/messages/domain/services/bounded-event-channel';
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -22,19 +30,28 @@ import type {
   SubagentGenerationResult,
   SubagentStreamEvent,
 } from '@/server/shared/types/message-generation.type';
-import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
+import { isSubagentMessageToolName, SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
+import { SubagentMessageDispatcherContract } from '../../domain/contracts/subagent-message-dispatcher.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { AgentCapabilityResolverService, type ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
+import { PersistedSubagentService } from '../../domain/services/persisted-subagent.service';
 import { SubagentDialogueCoordinator } from '../../domain/services/subagent-dialogue-coordinator.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { childDeniedEngines, childRuntimeModel, childRuntimeTextStream, prepareChildContext, snapshotChildAgent } from './cognitive-child-stream';
 
+const CHILD_RETENTION = Symbol('inline-child-retention');
+const CHILD_TRANSCRIPT = Symbol('inline-child-transcript');
+type ChargedChildContext = SubagentExecutionContext & { [CHILD_RETENTION]?: StreamRunRetention; [CHILD_TRANSCRIPT]?: {owner:JournalTranscriptRetention;parts:StoredStreamPart[]} };
+type InlineSubagentExecutionContext = SubagentExecutionContext & { parentDialogueRunId?: string | null; answeringParentQuestion?: boolean };
+
 type SubagentToolCallArgs = {
+  name?: string;
+  leaderName?: string;
   prompt?: string;
   systemPrompt?: string;
   objective?: string;
@@ -49,37 +66,6 @@ type SubagentToolCallArgs = {
  * and exactly one consumer iterates it; {@link close} ends iteration once the
  * buffer drains.
  */
-class AsyncEventChannel<T> implements AsyncIterable<T> {
-  private readonly buffer: T[] = [];
-  private closed = false;
-  private resolveNext?: () => void;
-
-  push(item: T): void {
-    if (this.closed) return;
-    this.buffer.push(item);
-    this.resolveNext?.();
-    this.resolveNext = undefined;
-  }
-
-  close(): void {
-    this.closed = true;
-    this.resolveNext?.();
-    this.resolveNext = undefined;
-  }
-
-  async *[Symbol.asyncIterator](): AsyncGenerator<T> {
-    while (true) {
-      if (this.buffer.length > 0) {
-        yield this.buffer.shift() as T;
-        continue;
-      }
-      if (this.closed) return;
-      await new Promise<void>((resolve) => {
-        this.resolveNext = resolve;
-      });
-    }
-  }
-}
 
 /**
  * Result of a single subagent model turn. Extends the normal generation result
@@ -117,6 +103,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     parentAgent: AgentEntity;
     model: ModelEntity;
     prompt: string;
+    name?: string;
     systemPrompt: string;
     depth: number;
     role?: 'team-leader' | 'worker';
@@ -140,8 +127,9 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         maxDepth: Math.min(SubagentExecutorAdapter.MAX_DEPTH, params.executionContext?.maxDepth ?? Number.POSITIVE_INFINITY),
       },
     };
-    const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings, memoryContext, sessionContext } = params;
-    const subagentId = randomUUID();
+    let { parentAgent } = params;
+    const { model, prompt, systemPrompt, depth, role = 'worker', userSettings, memoryContext, sessionContext } = params;
+    let subagentId: string = randomUUID();
     params.executionContext = {
       ...params.executionContext,
       childId: subagentId,
@@ -155,14 +143,44 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         depth,
         error: 'Maximum subagent depth reached',
       };
-      return { text: 'Error: Maximum subagent depth reached' };
+      return { text: 'Error: Maximum subagent depth reached', error: 'Maximum subagent depth reached' };
     }
 
+    let persistence: PersistedSubagentService | undefined;
+    let handle: Awaited<ReturnType<PersistedSubagentService['beginInline']>> | undefined;
+    if (params.executionContext?.conversationId) {
+      if (!this.moduleRef) throw new Error('PERSISTED_SUBAGENT_SERVICE_UNAVAILABLE');
+      persistence = this.moduleRef.get(PersistedSubagentService, { strict: false });
+      if (!persistence) throw new Error('PERSISTED_SUBAGENT_SERVICE_UNAVAILABLE');
+      handle = await persistence.beginInline({
+        parentConversationId: params.executionContext.conversationId as UUID,
+        parentAgent,
+        model,
+        prompt,
+        systemPrompt,
+        title: params.name,
+        accountUserId: params.executionContext.userProfileId as UUID | undefined,
+      });
+      parentAgent = handle.agent;
+      subagentId = handle.conversationId;
+      params.executionContext = {
+        ...params.executionContext,
+        conversationId: handle.conversationId,
+        parentDialogueRunId: params.executionContext.generationRunId,
+        generationRunId: handle.generationRunId,
+        userProfileId: handle.accountUserId,
+        childId: handle.conversationId,
+        parentAgentId: parent.id,
+      } as InlineSubagentExecutionContext;
+    }
+    const childRetention = new StreamRunRetention();
+    const childTranscript={owner:new JournalTranscriptRetention(),parts:[] as StoredStreamPart[]};
+    params.executionContext = {...params.executionContext,[CHILD_RETENTION]:childRetention,[CHILD_TRANSCRIPT]:childTranscript} as ChargedChildContext;
+    let finalized = false;
     this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
-    yield { type: 'subagent-start', subagentId, depth, role: systemPrompt };
-
     try {
-      const generation = yield* this.runSubagentTurns({
+      yield { type: 'subagent-start', subagentId, depth, role: systemPrompt };
+      let generation = yield* this.runSubagentTurns({
         model,
         systemPrompt,
         prompt,
@@ -196,15 +214,42 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         generation.usage.effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
       }
 
-      yield {
-        type: 'subagent-done',
-        subagentId,
-        depth,
-        result: generation.text,
-      };
+      const cancelled = Boolean(params.abortSignal?.aborted || generation.cancelled);
+      if (cancelled) generation = { ...generation, cancelled: true };
+      const failure = cancelled
+        ? new Error('SUBAGENT_CANCELLED')
+        : generation.error
+          ? new Error(generation.error)
+          : generation.finishReason === 'error'
+            ? new Error('SUBAGENT_GENERATION_FAILED')
+            : undefined;
+      if (handle && persistence) {
+        finalized = true;
+        generation = await persistence.finishInline(handle, generation, failure, value=>childRetention.retain(value));
+      }
+      if (failure) {
+        yield { type: 'subagent-error', subagentId, depth, error: failure.message };
+        return { ...generation, error: failure.message };
+      }
+      yield { type: 'subagent-done', subagentId, depth, result: generation.text };
       return generation;
+    } catch (error) {
+      if (handle && persistence && !finalized) {
+        finalized = true;
+        const failure = error instanceof Error ? error.message : String(error);
+        const result = await persistence.finishInline(handle, { text: '', error: failure, ...(params.abortSignal?.aborted ? { cancelled: true } : {}) }, error, value=>childRetention.retain(value));
+        yield { type: 'subagent-error', subagentId, depth, error: failure };
+        return { ...result, error: failure };
+      }
+      throw error;
     } finally {
-      // StableAgentLifecycle owns child run terminalization.
+      try {
+      if (handle && persistence && !finalized) {
+        finalized = true;
+        const error = new Error('SUBAGENT_CANCELLED');
+        await persistence.finishInline(handle, { text: '', error: error.message, cancelled: true }, error, value=>childRetention.retain(value));
+      }
+      } finally {childRetention.clear();childTranscript.owner.clear();}
     }
   }
 
@@ -214,6 +259,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     objective: string;
     suggestedTasks: string[];
     leaderSystemPrompt: string;
+    leaderName?: string;
     depth: number;
     userSettings: UserSettingsEntity;
     memoryContext?: MemoryContextBundle;
@@ -242,6 +288,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       model,
       prompt,
       systemPrompt: leaderSystemPrompt,
+      name: params.leaderName,
       depth,
       role: 'team-leader',
       userSettings,
@@ -280,16 +327,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       toolExecutionMode: parentAgent.toolExecutionMode ?? ToolExecutionMode.SYNC,
       skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
       attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-      subagentDiscovery: this.buildSubagentDiscovery(
-        parentAgent,
-        model,
-        userSettings,
-        depth,
-        memoryContext,
-        sessionContext,
-        abortSignal,
-        executionContext,
-      ),
+      subagentDiscovery: this.buildSubagentDiscovery(parentAgent, model, userSettings, depth, memoryContext, sessionContext, abortSignal, executionContext),
       currentDepth: depth,
       maxDepth: executionContext?.maxDepth ?? SubagentExecutorAdapter.MAX_DEPTH,
       // Copilot streams reject declaration-only (intercepted) tools; do not expose them there.
@@ -313,9 +351,65 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): SubagentDiscoveryContext {
+    let parentQuestions = 0;
+    let submitted = false;
     return {
       depth: depth + 1,
       executeSubagent: async (toolName, args) => {
+        abortSignal?.throwIfAborted();
+        if (toolName === 'ask_parent') {
+          if ((executionContext as InlineSubagentExecutionContext | undefined)?.answeringParentQuestion)
+            throw new Error('SUBAGENT_PARENT_ANSWER_RECURSION_FORBIDDEN');
+          const question = String(args.question ?? '').trim();
+          const context = args.context !== undefined ? String(args.context) : undefined;
+          const runId = (executionContext as InlineSubagentExecutionContext | undefined)?.parentDialogueRunId;
+          const childId = executionContext?.conversationId;
+          if (!question) throw new Error('ask_parent requires a non-empty question');
+          if (!this.dialogueCoordinator || !runId || !childId) throw new Error('SUBAGENT_PARENT_DIALOGUE_PROVENANCE_REQUIRED');
+          if (++parentQuestions > SubagentExecutorAdapter.MAX_TOOL_STEPS) throw new Error('SUBAGENT_PARENT_QUESTION_LIMIT_EXCEEDED');
+          const questionId = randomUUID();
+          const { promise } = this.dialogueCoordinator.enqueueQuestionWithId({
+            runId: runId as UUID,
+            questionId,
+            subagentId: childId,
+            depth,
+            question,
+            context,
+            abortSignal: this.buildAbortSignal(SubagentExecutorAdapter.ASK_PARENT_TIMEOUT_MS, abortSignal),
+          });
+          const outcome = await promise;
+          abortSignal?.throwIfAborted();
+          if (outcome.status !== 'answered')
+            throw new Error(outcome.status === 'cancelled' ? 'SUBAGENT_PARENT_QUESTION_CANCELLED' : 'SUBAGENT_PARENT_QUESTION_FAILED');
+          return { text: outcome.answer, dialogue: { questionId, runId, subagentId: childId, status: 'answered' } };
+        }
+        if (toolName === 'submit_result') {
+          const result = typeof args.result === 'string' ? args.result : '';
+          if (!result.trim()) throw new Error('submit_result requires a non-empty result');
+          if (submitted) throw new Error('SUBAGENT_RESULT_ALREADY_SUBMITTED');
+          submitted = true;
+          return { accepted: true, result };
+        }
+        if (isSubagentMessageToolName(toolName)) {
+          const dispatcher = this.moduleRef?.get(SubagentMessageDispatcherContract, { strict: false });
+          const callerConversationId = executionContext?.conversationId as UUID | undefined;
+          if (!dispatcher || !callerConversationId) return { text: 'Error: persisted child messaging requires an owning conversation.' };
+          const subagentId = String(args.subagentId ?? '').trim() as UUID;
+          if (toolName === 'inspect_subagent_delivery')
+            return dispatcher.inspectDelivery({
+              callerConversationId,
+              subagentId,
+              receiptId: String(args.receiptId ?? ''),
+              accountUserId: executionContext?.userProfileId as UUID | undefined,
+            });
+          return dispatcher.dispatch({
+            callerConversationId,
+            subagentId,
+            message: String(args.message ?? ''),
+            abortSignal,
+            accountUserId: executionContext?.userProfileId as UUID | undefined,
+          });
+        }
         if (toolName === 'ask_advisor') {
           const advisorStream = this.advisorExecutor.consultAdvisorStream({
             callerAgent: parentAgent,
@@ -334,12 +428,14 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           while (!next.done) next = await advisorStream.next();
           return next.value ?? { text: '' };
         }
+        if (toolName !== 'spawn_subagent' && toolName !== 'spawn_subagent_team') throw new Error('SUBAGENT_DISCOVERY_TOOL_UNSUPPORTED');
         const stream =
           toolName === 'spawn_subagent'
             ? this.executeSubagentStream({
                 parentAgent,
                 model,
                 prompt: String(args.prompt ?? ''),
+                name: typeof args.name === 'string' ? args.name : undefined,
                 systemPrompt: String(args.systemPrompt ?? ''),
                 depth: depth + 1,
                 userSettings,
@@ -354,6 +450,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                 objective: String(args.objective ?? ''),
                 suggestedTasks: Array.isArray(args.suggestedTasks) ? args.suggestedTasks.map(String) : [],
                 leaderSystemPrompt: String(args.leaderSystemPrompt ?? ''),
+                leaderName: typeof args.leaderName === 'string' ? args.leaderName : undefined,
                 depth: depth + 1,
                 userSettings,
                 memoryContext,
@@ -404,9 +501,12 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         createdAt: new Date(),
         contextExcluded: false,
       }));
-      return {
-        fullStream: childRuntimeTextStream(
-          runtime.generateStream({
+      const childJournal = executionContext?.conversationId && executionContext.generationRunId && executionContext.childId === executionContext.conversationId
+        ? await InlineChildJournalAttempt.prepare(moduleRef.get(ExecutionJournalService, { strict: false }), moduleRef.get(ExecutionTraceService, { strict: false }), {
+          projectId: executionContext.projectId??null, principalId: executionContext.userProfileId??undefined, conversationId: executionContext.conversationId, generationRunId: executionContext.generationRunId, modelId: model.id, signal: abortSignal,
+        }) : undefined;
+      const rawStream = runtime.generateStream({
+            transcriptRetention:childJournal?(executionContext as ChargedChildContext|undefined)?.[CHILD_TRANSCRIPT]?.owner:undefined,
             agent: child,
             model: childRuntimeModel(child, model),
             userSettings,
@@ -420,9 +520,12 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             projectId: executionContext?.projectId ?? undefined,
             conversationId: executionContext?.conversationId ?? undefined,
             generationRunId: executionContext?.generationRunId ?? undefined,
-            traceId: executionContext?.traceId,
+            traceId: childJournal?.executionId ?? executionContext?.traceId,
+            modelCallId: childJournal?.modelCallId,
+            onProviderRequest: childJournal?.beforeDispatch,
             agentId: child.id,
             abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+            subagentExecutionContext: executionContext,
             childExecution: {
               depth,
               maxDepth: executionContext?.maxDepth ?? SubagentExecutorAdapter.MAX_DEPTH,
@@ -448,9 +551,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
                   executionContext,
                 ),
             },
-          }),
-        ),
-      };
+          });
+      return { fullStream: childRuntimeTextStream(childJournal ? childJournal.track(rawStream) : rawStream), completeAttempt:childJournal?.markNormalStop };
     }
   }
 
@@ -491,6 +593,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     }
 
     const priorTurns: Array<{ role: 'assistant' | 'user'; content: string }> = [];
+    const childResults: SubagentGenerationResult[] = [];
     let aggregatedUsage: DomainLanguageModelUsage | undefined;
     let aggregatedProviderMetadata: DomainProviderMetadata | undefined;
     // Bound the number of ask_parent round-trips so a subagent cannot pause the
@@ -528,11 +631,14 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         params.sessionContext,
       );
 
+      childResults.push(...(generation.results ?? []));
       aggregatedUsage = LanguageModelUsageHelper.add(aggregatedUsage, generation.usage);
       aggregatedProviderMetadata = aggregatedProviderMetadata ?? generation.providerMetadata;
 
       if (!generation.pausedForParent) {
         return {
+          ...generation,
+          ...(childResults.length ? { results: childResults } : {}),
           text: generation.text,
           usage: aggregatedUsage,
           finishReason: generation.finishReason,
@@ -563,6 +669,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         yield { type: 'subagent-error', subagentId, depth, error };
         return {
           text: `Error: ${error}`,
+          error,
           usage: aggregatedUsage,
           providerMetadata: aggregatedProviderMetadata,
         };
@@ -605,13 +712,19 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
+    const coordinationAbort = new AbortController();
+    params = { ...params, abortSignal: params.abortSignal ? AbortSignal.any([params.abortSignal, coordinationAbort.signal]) : coordinationAbort.signal };
     const { model, systemPrompt, prompt, parentAgent, userSettings, depth, subagentId, runId } = params;
-    const channel = new AsyncEventChannel<SubagentStreamEvent>();
+    const cancelQuestions = () => this.dialogueCoordinator?.cancelAll(runId, 'aborted');
+    params.abortSignal?.addEventListener('abort', cancelQuestions, { once: true });
+    const channel = new AsyncEventChannel<SubagentStreamEvent>({ signal: params.abortSignal });
 
     let aggregatedUsage: DomainLanguageModelUsage | undefined;
     let aggregatedProviderMetadata: DomainProviderMetadata | undefined;
     let leaderText = '';
     let leaderFinishReason: FinishReason | undefined;
+    let leaderError: string | undefined;
+    const workerResults: SubagentGenerationResult[] = [];
     const foldResult = (result: SubagentGenerationResult) => {
       aggregatedUsage = LanguageModelUsageHelper.add(aggregatedUsage, result.usage);
       aggregatedProviderMetadata = aggregatedProviderMetadata ?? result.providerMetadata;
@@ -621,7 +734,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     const workerTasks = new Set<Promise<void>>();
     const trackWorker = (task: Promise<void>) => {
       workerTasks.add(task);
-      task.finally(() => workerTasks.delete(task));
+      void task.finally(() => workerTasks.delete(task)).catch(() => undefined);
     };
 
     // Accumulated question→answer pairs the leader answered so each answer turn
@@ -643,7 +756,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           const { answer, result } = await this.generateLeaderAnswer(pending, answeredPairs, params);
           foldResult(result);
           answeredPairs.push({ question: pending.question, answer });
-          channel.push({
+          await channel.push({
             type: 'subagent-answer',
             subagentId,
             depth,
@@ -674,11 +787,18 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           params.abortSignal,
           params.executionContext,
         );
+        const discoveryCalls = new Map<string, { toolName: string; input: unknown }>();
         for await (const chunk of stream.fullStream) {
+          const submission = this.discoverySubmission(chunk, discoveryCalls);
+          if (submission !== undefined) {
+            stream.completeAttempt?.();
+            leaderText = submission;
+            break;
+          }
           if (params.abortSignal?.aborted) break;
           if (chunk.type === 'text-delta') {
             leaderText += chunk.text;
-            channel.push({
+            await channel.push({
               type: 'subagent-text-delta',
               subagentId,
               depth,
@@ -686,7 +806,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             });
           } else if (chunk.type === 'tool-call' && !('invalid' in chunk && chunk.invalid) && chunk.toolName === 'spawn_subagent') {
             const input = chunk.input as SubagentToolCallArgs;
-            channel.push({
+            await channel.push({
               type: 'subagent-tool-call',
               subagentId,
               depth,
@@ -694,7 +814,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
               args: chunk.input,
             });
             if (!input.prompt || !input.systemPrompt) {
-              channel.push({
+              await channel.push({
                 type: 'subagent-error',
                 subagentId,
                 depth,
@@ -703,9 +823,22 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
               continue;
             }
             // Launch the worker CONCURRENTLY; do not block the leader stream on it.
-            trackWorker(this.driveWorker(input.prompt, input.systemPrompt, depth + 1, channel, foldResult, params));
+            trackWorker(
+              this.driveWorker(
+                input.prompt,
+                input.systemPrompt,
+                depth + 1,
+                channel,
+                (result) => {
+                  workerResults.push(result);
+                  foldResult(result);
+                },
+                { ...params, name: input.name },
+              ),
+            );
           } else if (chunk.type === 'tool-call' && !('invalid' in chunk && chunk.invalid) && chunk.toolName === 'submit_result') {
-            channel.push({
+            stream.completeAttempt?.();
+            await channel.push({
               type: 'subagent-tool-call',
               subagentId,
               depth,
@@ -715,7 +848,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             leaderText = String((chunk.input as { result?: unknown }).result || '');
             break;
           } else if (chunk.type === 'tool-call') {
-            channel.push({
+            await channel.push({
               type: 'subagent-tool-call',
               subagentId,
               depth,
@@ -734,7 +867,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        channel.push({
+        leaderError = message;
+        await channel.push({
           type: 'subagent-error',
           subagentId,
           depth,
@@ -747,14 +881,13 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     // Close the channel once the leader stream is done AND all workers finished
     // AND the queue is empty. The answer loop is stopped explicitly (it would
     // otherwise wait forever on an empty queue).
-    (async () => {
+    const completion = (async () => {
       try {
         await leaderDriver;
         // A worker blocked on `ask_parent` stays in `workerTasks` until answered,
         // so waiting for all worker tasks to settle also drains the queue: each
         // pending question corresponds to a live worker awaiting the answer loop.
         while (workerTasks.size > 0) {
-          if (params.abortSignal?.aborted) break;
           await Promise.race([...workerTasks]);
         }
       } finally {
@@ -765,18 +898,27 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         await answerLoop.catch(() => undefined);
         channel.close();
       }
-    })();
+    })().catch((error) => channel.cancel(error));
 
     try {
       for await (const event of channel) {
         yield event;
       }
+    } catch (error) {
+      if (!params.abortSignal?.aborted) throw error;
     } finally {
-      if (params.abortSignal?.aborted) this.dialogueCoordinator?.cancelAll(runId, 'aborted');
+      coordinationAbort.abort();
+      channel.cancel(new Error('Subagent event observer closed'));
+      this.dialogueCoordinator?.cancelAll(runId, 'aborted');
+      await Promise.allSettled([leaderDriver, completion]);
+      await Promise.allSettled([...workerTasks]);
+      params.abortSignal?.removeEventListener('abort', cancelQuestions);
     }
 
     return {
       text: leaderText,
+      results: workerResults,
+      ...(leaderError ? { error: leaderError } : {}),
       usage: aggregatedUsage,
       finishReason: leaderFinishReason,
       providerMetadata: aggregatedProviderMetadata,
@@ -800,6 +942,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       parentAgent: AgentEntity;
       userSettings: UserSettingsEntity;
       subagentId: string;
+      name?: string;
       memoryContext?: MemoryContextBundle;
       sessionContext?: string;
       abortSignal?: AbortSignal;
@@ -807,7 +950,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     },
   ): Promise<void> {
     if (depth >= (params.executionContext?.maxDepth ?? SubagentExecutorAdapter.MAX_DEPTH)) {
-      channel.push({
+      await channel.push({
         type: 'subagent-error',
         subagentId: params.subagentId,
         depth,
@@ -821,6 +964,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         model: params.model,
         prompt,
         systemPrompt,
+        name: params.name,
         depth,
         role: 'worker',
         userSettings: params.userSettings,
@@ -831,13 +975,14 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       });
       let next = await worker.next();
       while (!next.done) {
-        channel.push(next.value);
+        await channel.push(next.value);
         next = await worker.next();
       }
       if (next.value) foldResult(next.value);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      channel.push({
+      foldResult({ text: '', error: message });
+      await channel.push({
         type: 'subagent-error',
         subagentId: params.subagentId,
         depth,
@@ -877,64 +1022,94 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       executionContext?: SubagentExecutionContext;
     },
   ): Promise<{ answer: string; result: SubagentGenerationResult }> {
-    const priorContext: Array<{ role: 'assistant' | 'user'; content: string }> = [];
-    for (const pair of answeredPairs) {
+    const dialogueRunId = params.executionContext?.generationRunId;
+    const releaseContextUse = dialogueRunId ? this.dialogueCoordinator?.beginContextUse(dialogueRunId as UUID) : undefined;
+    try {
+      if (dialogueRunId) {
+        // Reserve references and the formatting allowance before constructing growing prompt copies.
+        const contextParts = [
+          params.prompt,
+          pending.question,
+          pending.context ?? '',
+          pending.questionId,
+          pending.subagentId,
+          'One of your workers is blocked and asked you this question: Additional context from the worker: Answer the question directly and concisely so the worker can continue. Reply with ONLY the answer text — do not call any tools.',
+          ' '.repeat(128),
+        ];
+        for (const pair of answeredPairs) contextParts.push(pair.question, pair.answer, 'A worker asked: ""');
+        await this.dialogueCoordinator?.consumeContext(dialogueRunId as UUID, contextParts);
+      }
+      const priorContext: Array<{ role: 'assistant' | 'user'; content: string }> = [];
+      for (const pair of answeredPairs) {
+        priorContext.push({
+          role: 'user',
+          content: `A worker asked: "${pair.question}"`,
+        });
+        priorContext.push({ role: 'assistant', content: pair.answer });
+      }
+      const contextSuffix = pending.context ? `\n\nAdditional context from the worker:\n${pending.context}` : '';
       priorContext.push({
         role: 'user',
-        content: `A worker asked: "${pair.question}"`,
+        content:
+          `[dialogue-source questionId=${pending.questionId} subagentId=${pending.subagentId}]\nOne of your workers is blocked and asked you this question:\n\n"${pending.question}"${contextSuffix}\n\n` +
+          'Answer the question directly and concisely so the worker can continue. Reply with ONLY the answer text — do not call any tools.',
       });
-      priorContext.push({ role: 'assistant', content: pair.answer });
-    }
-    const contextSuffix = pending.context ? `\n\nAdditional context from the worker:\n${pending.context}` : '';
-    priorContext.push({
-      role: 'user',
-      content:
-        `One of your workers is blocked and asked you this question:\n\n"${pending.question}"${contextSuffix}\n\n` +
-        'Answer the question directly and concisely so the worker can continue. Reply with ONLY the answer text — do not call any tools.',
-    });
 
-    const stream = await this.startStream(
-      params.model,
-      params.systemPrompt,
-      params.prompt,
-      params.parentAgent,
-      params.userSettings,
-      params.depth,
-      'team-leader',
-      params.memoryContext,
-      params.sessionContext,
-      params.abortSignal,
-      params.executionContext,
-      priorContext,
-    );
+      const stream = await this.startStream(
+        params.model,
+        params.systemPrompt,
+        params.prompt,
+        params.parentAgent,
+        params.userSettings,
+        params.depth,
+        'team-leader',
+        params.memoryContext,
+        params.sessionContext,
+        params.abortSignal,
+        { ...params.executionContext, answeringParentQuestion: true } as InlineSubagentExecutionContext,
+        priorContext,
+      );
 
-    let answer = '';
-    let usage: DomainLanguageModelUsage | undefined;
-    let finishReason: FinishReason | undefined;
-    let providerMetadata: DomainProviderMetadata | undefined;
-    for await (const chunk of stream.fullStream) {
-      if (chunk.type === 'text-delta') {
-        answer += chunk.text;
-      } else if (chunk.type === 'tool-call' && !('invalid' in chunk && chunk.invalid) && chunk.toolName === 'submit_result') {
-        // If the leader mistakenly submits a result, treat it as the answer text.
-        answer = String((chunk.input as { result?: unknown }).result || answer);
-      } else if (chunk.type === 'finish') {
-        usage = LanguageModelUsageHelper.add(usage, this.toDomainUsage(chunk.totalUsage));
-        finishReason = chunk.finishReason;
-        providerMetadata = providerMetadata ?? this.toDomainProviderMetadata((chunk as { providerMetadata?: ProviderMetadata }).providerMetadata);
-      } else if (chunk.type === 'finish-step') {
-        finishReason = finishReason ?? chunk.finishReason;
-        providerMetadata = providerMetadata ?? this.toDomainProviderMetadata(chunk.providerMetadata);
+      let answer = '';
+      let usage: DomainLanguageModelUsage | undefined;
+      let finishReason: FinishReason | undefined;
+      let providerMetadata: DomainProviderMetadata | undefined;
+      const discoveryCalls = new Map<string, { toolName: string; input: unknown }>();
+      for await (const chunk of stream.fullStream) {
+        const submission = this.discoverySubmission(chunk, discoveryCalls);
+        if (submission !== undefined) {
+          if (dialogueRunId) this.dialogueCoordinator?.retainAnswerFragment(dialogueRunId as UUID, submission);
+          answer = submission;
+          continue;
+        }
+        if (chunk.type === 'text-delta') {
+          if (dialogueRunId) this.dialogueCoordinator?.retainAnswerFragment(dialogueRunId as UUID, chunk.text);
+          answer += chunk.text;
+        } else if (chunk.type === 'tool-call' && !('invalid' in chunk && chunk.invalid) && chunk.toolName === 'submit_result') {
+          // If the leader mistakenly submits a result, treat it as the answer text.
+          const submitted = String((chunk.input as { result?: unknown }).result || answer);
+          if (dialogueRunId) this.dialogueCoordinator?.retainAnswerFragment(dialogueRunId as UUID, submitted);
+          answer = submitted;
+        } else if (chunk.type === 'finish') {
+          usage = LanguageModelUsageHelper.add(usage, this.toDomainUsage(chunk.totalUsage));
+          finishReason = chunk.finishReason;
+          providerMetadata = providerMetadata ?? this.toDomainProviderMetadata((chunk as { providerMetadata?: ProviderMetadata }).providerMetadata);
+        } else if (chunk.type === 'finish-step') {
+          finishReason = finishReason ?? chunk.finishReason;
+          providerMetadata = providerMetadata ?? this.toDomainProviderMetadata(chunk.providerMetadata);
+        }
+        // All other tool-calls (including ask_parent) are ignored on the answer turn
+        // so the leader cannot recurse into another pause while answering.
       }
-      // All other tool-calls (including ask_parent) are ignored on the answer turn
-      // so the leader cannot recurse into another pause while answering.
-    }
 
-    const finalAnswer = answer.trim() || 'Proceed using your best judgement.';
-    return {
-      answer: finalAnswer,
-      result: { text: finalAnswer, usage, finishReason, providerMetadata },
-    };
+      const finalAnswer = answer.trim() || 'Proceed using your best judgement.';
+      return {
+        answer: finalAnswer,
+        result: { text: finalAnswer, usage, finishReason, providerMetadata },
+      };
+    } finally {
+      releaseContextUse?.();
+    }
   }
 
   /**
@@ -950,7 +1125,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): AsyncGenerator<SubagentStreamEvent, string, unknown> {
-    const runId = executionContext?.generationRunId ?? undefined;
+    const runId = (executionContext as InlineSubagentExecutionContext | undefined)?.parentDialogueRunId ?? executionContext?.generationRunId ?? undefined;
     if (!this.dialogueCoordinator || !runId) {
       const answer = 'No parent agent is available to answer; proceed using your best judgement.';
       yield {
@@ -1000,8 +1175,13 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     return answer;
   }
 
+  private discoverySubmission(chunk: TextStreamPart<ToolSet>, calls: Map<string, { toolName: string; input: unknown }>): string | undefined {
+    if (chunk.type === 'tool-call' && chunk.toolName === 'execute_tool') calls.set(chunk.toolCallId, { toolName: chunk.toolName, input: chunk.input });
+    return chunk.type === 'tool-result' ? acceptedDiscoverySubmission(calls.get(chunk.toolCallId), chunk.output) : undefined;
+  }
+
   private async *processStream(
-    result: { fullStream: AsyncIterable<TextStreamPart<ToolSet>> },
+    result: { fullStream: AsyncIterable<TextStreamPart<ToolSet>>;completeAttempt?:()=>void },
     subagentId: string,
     depth: number,
     parentAgent: AgentEntity,
@@ -1013,11 +1193,21 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     sessionContext?: string,
   ): AsyncGenerator<SubagentStreamEvent, ProcessTurnResult> {
     let accumulatedText = '';
+    const childResults: SubagentGenerationResult[] = [];
     let usage: DomainLanguageModelUsage | undefined;
     let finishReason: FinishReason | undefined;
     let providerMetadata: DomainProviderMetadata | undefined;
 
+    const discoveryCalls = new Map<string, { toolName: string; input: unknown }>();
     for await (const chunk of result.fullStream) {
+      const transcript=(executionContext as ChargedChildContext|undefined)?.[CHILD_TRANSCRIPT];
+      if(transcript)transcript.owner.append(transcript.parts,chunk as StoredStreamPart);
+      const submission = this.discoverySubmission(chunk, discoveryCalls);
+      if (submission !== undefined) {
+        result.completeAttempt?.();
+        accumulatedText = submission;
+        break;
+      }
       if (chunk.type === 'text-delta') {
         accumulatedText += chunk.text;
         yield {
@@ -1032,15 +1222,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         model.provider?.name !== 'github-copilot-account' &&
         chunk.toolName === 'ask_advisor'
       ) {
-        const childResult = yield* this.consultAdvisorAsSubagent(
-          chunk.input,
-          parentAgent,
-          subagentId,
-          depth,
-          userSettings,
-          abortSignal,
-          executionContext,
-        );
+        const childResult = yield* this.consultAdvisorAsSubagent(chunk.input, parentAgent, subagentId, depth, userSettings, abortSignal, executionContext);
         accumulatedText += `\n[Advisor result]: ${childResult.text}\n`;
         usage = LanguageModelUsageHelper.add(usage, childResult.usage);
         providerMetadata = providerMetadata ?? childResult.providerMetadata;
@@ -1078,6 +1260,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             question,
             context,
           };
+          result.completeAttempt?.();
           // Stop this turn and hand control back to the turn loop, which will
           // fetch the parent's answer and resume with a fresh turn.
           return {
@@ -1085,11 +1268,13 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             usage,
             finishReason,
             providerMetadata,
+            results: childResults,
             pausedForParent: { questionId, question, context },
           };
         }
 
         if (chunk.toolName === 'submit_result') {
+          result.completeAttempt?.();
           yield {
             type: 'subagent-tool-call',
             subagentId,
@@ -1114,6 +1299,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
           memoryContext,
           sessionContext,
         );
+        childResults.push(childResult);
         accumulatedText += `\n[Subagent result]: ${childResult.text}\n`;
         usage = LanguageModelUsageHelper.add(usage, childResult.usage);
         providerMetadata = providerMetadata ?? childResult.providerMetadata;
@@ -1145,9 +1331,9 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     if (!accumulatedText.trim() && finishReason === 'tool-calls') {
       const error = `Subagent stopped after tool calls without a final result (maximum ${SubagentExecutorAdapter.MAX_TOOL_STEPS} tool steps).`;
       yield { type: 'subagent-error', subagentId, depth, error };
-      return { text: `Error: ${error}`, usage, finishReason, providerMetadata };
+      return { text: `Error: ${error}`, error, usage, finishReason, providerMetadata };
     }
-    return { text: accumulatedText, usage, finishReason, providerMetadata };
+    return { text: accumulatedText, usage, finishReason, providerMetadata, ...(childResults.length ? { results: childResults } : {}) };
   }
 
   private toDomainProviderMetadata(metadata?: ProviderMetadata): DomainProviderMetadata | undefined {
@@ -1194,6 +1380,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         parentAgent,
         model,
         prompt: typedArgs.prompt,
+        name: typedArgs.name,
         systemPrompt: typedArgs.systemPrompt,
         depth: currentDepth + 1,
         role: 'worker',
@@ -1221,6 +1408,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         objective: typedArgs.objective,
         suggestedTasks: typedArgs.suggestedTasks,
         leaderSystemPrompt: typedArgs.leaderSystemPrompt,
+        leaderName: typedArgs.leaderName,
         depth: currentDepth + 1,
         userSettings,
         memoryContext,

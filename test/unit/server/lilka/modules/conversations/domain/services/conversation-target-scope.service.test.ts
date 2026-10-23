@@ -85,7 +85,7 @@ describe('conversation target project boundary', () => {
     const updateConversation = mock(async (_id: string, data: object) => data);
     const update = new UpdateConversationUseCase(
       logger,
-      { findConversationById: async () => ({ ...conversation, projectId: 'project-a' }), updateConversation } as never,
+      { findConversationMetadataById: async () => ({ ...conversation, projectId: 'project-a' }), findLatestMessageId: async () => null, updateConversation } as never,
       scope,
       { list: () => [], append: () => [] } as never,
       { execute: async () => ({}) } as never,

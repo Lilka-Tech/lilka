@@ -1,3 +1,4 @@
+import { TaskExecutionEpochFence } from './task-execution-epoch';
 import { trpcClient } from '@/client/lilka/service';
 
 type EventListener = (event: Record<string, unknown>) => void;
@@ -9,7 +10,9 @@ type TaskSubscriptionEntry = {
   messageUnsub: (() => void) | null;
   lastExecutionSequence: number;
   lastMessageSequence: number;
+  lastMessagePartIndex?: number;
   executionId: string | null;
+  epochFence: TaskExecutionEpochFence;
   terminalSeen: boolean;
   executionRetries?: number;
   messageRetries?: number;
@@ -101,6 +104,7 @@ export class TaskLiveSubscriptionManager {
       lastExecutionSequence: 0,
       lastMessageSequence: 0,
       executionId: null,
+      epochFence: new TaskExecutionEpochFence(),
       terminalSeen: false,
       messageProbeTimer: null,
       executionRetryTimer: null,
@@ -154,6 +158,14 @@ export class TaskLiveSubscriptionManager {
       {
         onData: (raw) => {
           const event = raw as Record<string, unknown>;
+          if (!entry.epochFence.accept(event.executionId)) return;
+          if (typeof event.executionId === 'string' && event.executionId !== entry.executionId) {
+            entry.messageUnsub?.();
+            entry.messageUnsub = null;
+            entry.executionId = event.executionId;
+            entry.lastMessageSequence = 0;
+            entry.lastMessagePartIndex = undefined;
+          }
           entry.executionRetries = 0;
           const status = typeof event.status === 'string' ? event.status : null;
           if (status === 'running' || status === 'pending' || event.type === 'step-start') {
@@ -199,15 +211,17 @@ export class TaskLiveSubscriptionManager {
     if (entry.messageUnsub) return;
 
     const subscription = this.client.messageRouter.subscribeTaskMessageStream.subscribe(
-      { taskId, executionId: entry.executionId, fromSequence: entry.lastMessageSequence },
+      { taskId, executionId: entry.executionId, fromSequence: entry.lastMessageSequence, fromPartIndex: entry.lastMessagePartIndex },
       {
         onData: (raw) => {
           const event = raw as Record<string, unknown>;
+          if (!entry.epochFence.accept(event.executionId)) return;
           entry.messageRetries = 0;
           const eventExecutionId = typeof event.executionId === 'string' ? event.executionId : null;
           if (event.type === 'stream-resync-required') {
             entry.executionId = eventExecutionId;
             entry.lastMessageSequence = 0;
+            entry.lastMessagePartIndex = undefined;
             for (const listener of entry.messageListeners) listener(event);
             entry.messageUnsub?.();
             entry.messageUnsub = null;
@@ -218,6 +232,7 @@ export class TaskLiveSubscriptionManager {
             const recoverySequence = typeof event.recoverySequence === 'number' ? event.recoverySequence : 0;
             entry.executionId = eventExecutionId;
             entry.lastMessageSequence = Math.max(0, recoverySequence);
+            entry.lastMessagePartIndex = undefined;
             for (const listener of entry.messageListeners) listener(event);
             entry.messageUnsub?.();
             entry.messageUnsub = null;
@@ -227,16 +242,19 @@ export class TaskLiveSubscriptionManager {
           if (eventExecutionId && entry.executionId !== eventExecutionId) {
             entry.executionId = eventExecutionId;
             entry.lastMessageSequence = 0;
+            entry.lastMessagePartIndex = undefined;
             entry.terminalSeen = false;
             entry.messageProbeAttempts = 0;
           }
           const sequence = typeof event.sequence === 'number' ? event.sequence : null;
+          const partIndex = typeof event.partIndex === 'number' ? event.partIndex : undefined;
+          if (sequence !== null && partIndex !== undefined && (sequence < entry.lastMessageSequence || (sequence === entry.lastMessageSequence && entry.lastMessagePartIndex !== undefined && partIndex <= entry.lastMessagePartIndex))) return;
+          // Advance only after every semantic observer applied this event.
+          for (const listener of entry.messageListeners) listener(event);
           if (sequence !== null) {
+            if (sequence > entry.lastMessageSequence) entry.lastMessagePartIndex = partIndex;
+            else if (partIndex !== undefined) entry.lastMessagePartIndex = partIndex;
             entry.lastMessageSequence = Math.max(entry.lastMessageSequence, sequence);
-          }
-
-          for (const listener of entry.messageListeners) {
-            listener(event);
           }
           if (isMessageFlushEvent(event)) {
             entry.messageUnsub?.();

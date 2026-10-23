@@ -1,3 +1,7 @@
+import {JournalTranscriptDetails} from '@/client/lilka/features/chat/components/MessagesList/JournalTranscriptDetails';
+import { MessageDurableDetails } from '@/client/lilka/features/chat/components/MessagesList/MessageDurableDetails';
+import { useConversationHistoryWindow } from '@/client/lilka/hooks/useConversationHistoryWindow';
+import type { UUID } from '@/server/shared/types/uuid';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
@@ -227,7 +231,7 @@ const tabLabels: Record<ActivityTab, string> = {
 
 export function TaskExecutionHistory({
   records,
-  messages = [],
+  messages: providedMessages = [],
   emptyText = uiText('task-workflow.no.steps.recorded.for.this.execution.yet.3c3bce'),
   originalTaskInput,
   task,
@@ -241,6 +245,8 @@ export function TaskExecutionHistory({
   const [activityTab, setActivityTab] = useState<ActivityTab>(initialTab);
   const { getAccessToken } = useAuth();
   const isCloudTask = isCloudExecutionTask(task);
+  const history = useConversationHistoryWindow(task?.id ?? '00000000-0000-0000-0000-000000000000', Boolean(task?.id && !isCloudTask && activityTab === 'actions'), 0, 'task');
+  const messages = isCloudTask ? providedMessages : history.messages as unknown as TaskExecutionMessageLike[];
   const [cloudComments, setCloudComments] = useState<CloudTaskCommentPayload[]>([]);
   const [cloudCommentsLoading, setCloudCommentsLoading] = useState(false);
   const [cloudCommentsError, setCloudCommentsError] = useState<string | null>(null);
@@ -317,6 +323,7 @@ export function TaskExecutionHistory({
 
   return (
     <div style={historyRootStyle}>
+      {task && !isCloudTask && <MessageDurableDetails kind="task-row" conversationId={task.id as UUID} messageId={task.id as UUID} originalBytes={task.presentation?.originalBytes ?? 0} />}
       {task && (
         <div role="tablist" aria-label={uiText('task-workflow.task.details.f8bc13')} style={tabListStyle}>
           {tabs.map((tab) => (
@@ -387,7 +394,17 @@ export function TaskExecutionHistory({
               {uiText('task-workflow.could.not.load.detailed.activity.448f7f')} {historyError}
             </div>
           )}
-          {task && <TaskActivityTimeline task={task} records={records} messages={messages} originalTaskInput={originalTaskInput} />}
+          {task && <>
+            <nav aria-label={uiText('chat.history.navigation')}>
+              <input aria-label={uiText('chat.history.search')} maxLength={200} value={history.navigation.search} onChange={event => history.navigation.setSearch(event.target.value)} />
+              <button type="button" disabled={!history.navigation.older || history.navigation.isLoading} onClick={() => history.navigation.older?.()}>{uiText('chat.history.older')}</button>
+              <button type="button" disabled={!history.navigation.newer || history.navigation.isLoading} onClick={() => history.navigation.newer?.()}>{uiText('chat.history.newer')}</button>
+            </nav>
+            {history.error && <p role="alert">{history.error.message}</p>}
+            <TaskActivityTimeline task={task} records={records} messages={messages} originalTaskInput={originalTaskInput} />
+            {history.messages.map(message=><JournalTranscriptDetails key={`journal:${message.id}`} kind="task" ownerId={task.id as UUID} messageId={message.id} parts={message.streamParts} />)}
+            {history.messages.filter(message => message.presentation?.detailAvailable).map(message => <MessageDurableDetails key={message.id} kind="task" conversationId={task.id as UUID} messageId={message.id} originalBytes={message.presentation!.originalBytes} />)}
+          </>}
           {!task && records.length === 0 && <div style={emptyStateStyle}>{emptyText}</div>}
           {task && <TaskRelationChain task={task} relatedTasks={relatedTasks} agencyName={agencyName} onSelectTask={onSelectTask} />}
         </>

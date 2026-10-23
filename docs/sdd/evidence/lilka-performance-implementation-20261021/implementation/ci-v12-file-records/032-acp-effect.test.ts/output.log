@@ -1,0 +1,11 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/crash-effect/acp-effect.test.ts:
+(pass) SC21 actual stdio owned effect before-effect preserves tool order and cancellation without PTY [146.28ms]
+(pass) SC21 actual stdio owned effect after-effect preserves tool order and cancellation without PTY [153.96ms]
+(pass) SC21 actual stdio owned effect complete preserves tool order and cancellation without PTY [177.26ms]
+
+ 3 pass
+ 0 fail
+ 28 expect() calls
+Ran 3 tests across 1 file. [498.00ms]

@@ -1,3 +1,4 @@
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -84,6 +85,55 @@ export class ContextCheckpointService {
     const pointer = await this.pointers.findOne({ where: { ownerKey: this.ownerKey(ownerType, ownerId), ownerType, ownerId } });
     if (!pointer) return null;
     return this.checkpoints.findOne({ where: { id: pointer.activeCheckpointId, ownerType, ownerId, version: pointer.activeVersion } });
+  }
+
+  async findActiveIdentity(ownerType: ContextCheckpointOwnerType, ownerId: string): Promise<{ id: string } | null> {
+    const pointer = await this.pointers.findOne({ where: { ownerKey: this.ownerKey(ownerType, ownerId), ownerType, ownerId } });
+    return pointer ? { id: pointer.activeCheckpointId } : null;
+  }
+
+  async findActiveBounded(ownerType: ContextCheckpointOwnerType, ownerId: string, owner: ContextSourceOwner): Promise<ContextCheckpointEntity | null> {
+    return runSerializedTransaction(this.dataSource, async (manager) => {
+      const pointer = await manager.getRepository(ContextCheckpointPointerEntity).findOne({ where: { ownerKey: this.ownerKey(ownerType, ownerId), ownerType, ownerId } });
+      if (!pointer) return null;
+      return owner.hydrate(async () => {
+        const bytes = manager.getRepository(ContextCheckpointEntity).metadata.columns.map(column => `COALESCE(length(CAST("${column.databaseName.replaceAll('"','""')}" AS BLOB)),0)`).join(' + ');
+        const [row] = await manager.query(`SELECT COUNT(*) rows,COALESCE(SUM(${bytes}),0) bytes FROM context_checkpoint_entity WHERE id=? AND ownerType=? AND ownerId=? AND version=?`, [pointer.activeCheckpointId, ownerType, ownerId, pointer.activeVersion]);
+        return { rows: Number(row.rows), bytes: Number(row.bytes) };
+      }, () => manager.getRepository(ContextCheckpointEntity).findOne({ where: { id: pointer.activeCheckpointId, ownerType, ownerId, version: pointer.activeVersion } }));
+    });
+  }
+
+  async presentationPage(ownerId: string, beforeVersion?: number, limit = 32) {
+    const count = Math.min(32, Math.max(1, limit));
+    const query = this.checkpoints.createQueryBuilder('checkpoint').select([
+      'checkpoint.id AS id', 'checkpoint.version AS version', 'checkpoint.createdAt AS createdAt',
+      "CASE WHEN length(CAST(checkpoint.summary AS BLOB)) <= 512 THEN checkpoint.summary ELSE 'Full checkpoint summary is available in details' END AS summary",
+      'checkpoint.tokensBefore AS tokensBefore', 'checkpoint.summaryTokens AS summaryTokens', 'checkpoint.retainedTokens AS retainedTokens', 'checkpoint.tokensAfter AS tokensAfter',
+      "CASE WHEN checkpoint.reason LIKE '%fallback%' THEN 1 ELSE 0 END AS fallbackUsed",
+      "CASE WHEN json_valid(checkpoint.modelMetadata) THEN json_extract(checkpoint.modelMetadata,'$.backend') ELSE NULL END AS backend",
+      "(SELECT count(*) FROM json_each(CASE WHEN json_valid(checkpoint.sourceReferences) THEN checkpoint.sourceReferences ELSE '[]' END) WHERE value LIKE 'message:%') AS sourceMessageCount",
+      "(SELECT value FROM json_each(CASE WHEN json_valid(checkpoint.sourceReferences) THEN checkpoint.sourceReferences ELSE '[]' END) WHERE value LIKE 'message:%' AND length(value) <= 100 ORDER BY key DESC LIMIT 1) AS coveredReference",
+      "length(COALESCE(checkpoint.summary,'')) AS summaryCharacters",
+    ]).where('checkpoint.ownerType = :type AND checkpoint.ownerId = :id AND checkpoint.status = :status', { type: 'conversation', id: ownerId, status: 'completed' }).andWhere("checkpoint.summary IS NOT NULL AND checkpoint.summary != ''");
+    if (beforeVersion !== undefined) query.andWhere('checkpoint.version < :version', { version: beforeVersion });
+    const rows = await query.orderBy('checkpoint.version', 'DESC').limit(count + 1).getRawMany<Record<string, unknown>>();
+    const createdAtColumn = this.checkpoints.metadata.findColumnWithPropertyName('createdAt')!;
+    const checkpoints = rows.slice(0, count).map(row => {
+      const backend = row.backend === 'acp' ? 'acp' as const : 'model' as const;
+      const anchor = typeof row.coveredReference === 'string' ? row.coveredReference.slice('message:'.length) : null;
+      return { id: String(row.id), version: Number(row.version), summary: String(row.summary), createdAt: this.checkpoints.manager.connection.driver.prepareHydratedValue(row.createdAt, createdAtColumn) as Date, sourceMessageIds: anchor ? [anchor] : [], sourceMessageCount: Number(row.sourceMessageCount), coveredUntilMessageId: anchor, tokensBefore: Number(row.tokensBefore), summaryTokens: Number(row.summaryTokens), retainedTokens: Number(row.retainedTokens), tokensAfter: Number(row.tokensAfter), fallbackUsed: Boolean(row.fallbackUsed), backend, continuity: backend === 'acp' ? 'not_retransmitted' as const : 'replaced' as const, detailAvailable: true, summaryCharacters: Number(row.summaryCharacters) };
+    }).reverse();
+    return { checkpoints, nextVersion: rows.length > count ? checkpoints[0]?.version ?? null : null };
+  }
+
+  async presentationRange(ownerId: string, checkpointId: string, field: 'summary' | 'sourceReferences', offset = 0, limitBytes = 16384) {
+    if (!['summary','sourceReferences'].includes(field) || !Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limitBytes) || limitBytes < 4 || limitBytes > 16384) throw new Error('CHECKPOINT_RANGE_INVALID');
+    const [row] = await this.checkpoints.query(`SELECT length(COALESCE("${field}",'')) total, substr(COALESCE("${field}",''), ?, ?) text FROM context_checkpoint_entity WHERE id=? AND ownerType='conversation' AND ownerId=?`, [offset + 1, Math.floor(limitBytes / 4), checkpointId, ownerId]);
+    if (!row) throw new Error('CHECKPOINT_NOT_IN_CONVERSATION');
+    const consumed = Array.from(row.text as string).length;
+    if (offset > Number(row.total)) throw new Error('CHECKPOINT_RANGE_OFFSET_INVALID');
+    return { field, offset, nextOffset: offset + consumed < Number(row.total) ? offset + consumed : null, totalCharacters: Number(row.total), text: row.text as string, offsetUnit: 'unicode-code-points' as const };
   }
 
   findByOwner(ownerType: ContextCheckpointOwnerType, ownerId: string): Promise<ContextCheckpointEntity[]> {

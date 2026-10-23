@@ -37,4 +37,28 @@ describe('AcpToolInputTracker', () => {
       input: { tool: 'list_agencies', arguments: {} },
     });
   });
+  for (const provider of ['Cursor', 'Kiro']) it(`keeps authoritative ${provider} cross-chat results when provider replaces the receipt`, () => {
+    const tracker = new AcpToolInputTracker();
+    const toolName = provider === 'Cursor' ? 'lilka-workspace: execute_tool' : '@lilka-workspace/execute_tool';
+    const args = { name: 'send_message_to_conversation', args: { conversationId: 'target', message: 'Hello' } };
+    tracker.registerToolCall('send-call', toolName, 'other', provider === 'Cursor' ? { providerIdentifier: 'lilka-workspace', toolName: 'execute_tool', args } : args);
+    const output = { success: true, conversationMessage: { sourceConversationId: 'origin', sourceConversationTitle: 'Origin', targetConversationId: 'target', targetConversationTitle: 'Target', message: 'Hello' } };
+    const chunks = tracker.observeWorkspaceResult('execute_tool', args, output);
+    expect(chunks).toEqual([
+      { type: 'tool-call', toolCallId: 'send-call', toolName: 'send_message_to_conversation', input: args.args },
+      { type: 'tool-result', toolCallId: 'send-call', toolName: 'send_message_to_conversation', output },
+    ]);
+    expect(tracker.reconcileAuthoritativeResult({ type: 'tool-result', toolCallId: 'send-call', toolName, output: { success: true } })).toEqual(chunks[1]);
+    expect(tracker.reconcileAuthoritativeResult({ type: 'tool-call', toolCallId: 'send-call', toolName, input: args })).toMatchObject({ toolName: 'send_message_to_conversation' });
+  });
+
+  it('keeps all persisted team member receipts when Cursor summarizes the spawn result', () => {
+    const tracker = new AcpToolInputTracker();
+    tracker.registerToolCall('team-call', 'lilka-workspace: spawn_subagent_team', 'other', { tasks: [] });
+    const output = { success: true, results: [{ subagentId: 'child-1', conversationMessage: { message: 'one' } }, { subagentId: 'child-2', conversationMessage: { message: 'two' } }] };
+    const chunks = tracker.observeWorkspaceResult('spawn_subagent_team', { tasks: [] }, output);
+    expect(chunks[1]).toEqual({ type: 'tool-result', toolCallId: 'team-call', toolName: 'spawn_subagent_team', output });
+    expect(tracker.reconcileAuthoritativeResult({ type: 'tool-result', toolCallId: 'team-call', toolName: 'lilka-workspace: spawn_subagent_team', output: { success: true } })).toEqual(chunks[1]);
+  });
+
 });

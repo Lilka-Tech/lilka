@@ -17,6 +17,7 @@ import {
 
 export const CLOUD_HARNESS_BUILTIN_SHELL_TOOL = 'run_shell' as const;
 export const CLOUD_HARNESS_BUILTIN_HTTP_TOOL = 'http_request' as const;
+export const CLOUD_HARNESS_BUILTIN_WEB_SEARCH_TOOL = 'web_search' as const;
 
 type HarnessToolDefinition = {
   artifact: ToolArtifactV1;
@@ -52,6 +53,10 @@ export class CloudHarnessToolRegistry {
       }
       if (name === CLOUD_HARNESS_BUILTIN_HTTP_TOOL) {
         this.registerTool(tools, name, this.httpRequestAdapter(allowedHosts));
+        continue;
+      }
+      if (name === CLOUD_HARNESS_BUILTIN_WEB_SEARCH_TOOL) {
+        this.registerTool(tools, name, this.webSearchAdapter(allowedHosts));
         continue;
       }
       const definition = definitions.get(name);
@@ -159,6 +164,34 @@ export class CloudHarnessToolRegistry {
         const cwd = await this.resolveWorkspacePath(workspaceRoot, typeof input.cwd === 'string' ? input.cwd : undefined);
         const timeoutMs = this.boundTimeout(typeof input.timeoutMs === 'number' ? input.timeoutMs : 30_000);
         return this.runShell(command, cwd, timeoutMs);
+      },
+    };
+  }
+
+  private webSearchAdapter(allowedHosts: string[]): CloudToolAdapter {
+    return {
+      call: async (_name, toolInput) => {
+        const input = this.asRecord(toolInput);
+        const query = typeof input.query === 'string' ? input.query.trim() : '';
+        if (query.length < 2) throw new Error('web_search requires a query of at least 2 characters');
+        const baseUrl = (process.env.LILKA_SEARXNG_BASE_URL ?? '').trim().replace(/\/$/, '');
+        if (!baseUrl) {
+          throw new Error('web_search in cloud harness requires LILKA_SEARXNG_BASE_URL and an allowlisted SearXNG host');
+        }
+        const url = new URL('/search', `${baseUrl}/`);
+        url.searchParams.set('q', query);
+        url.searchParams.set('format', 'json');
+        const endpoint = await this.egress.assertAllowed(url.toString(), allowedHosts);
+        const response = await fetch(endpoint, {
+          method: 'GET',
+          headers: { Accept: 'application/json', 'User-Agent': process.env.LILKA_WEB_SEARCH_USER_AGENT ?? 'LilkaHarnessBot/1.0' },
+          redirect: 'error',
+          signal: AbortSignal.timeout(Number(process.env.LILKA_WEB_SEARCH_TIMEOUT_MS ?? 15_000)),
+        });
+        const text = await response.text();
+        if (!response.ok) throw new Error(`web_search failed with status ${response.status}`);
+        const truncated = text.length > 32_768 ? `${text.slice(0, 32_768)}…` : text;
+        return { status: response.status, body: truncated };
       },
     };
   }

@@ -158,8 +158,22 @@ export function coalesceJournalPart(last: JournalPart | undefined, chunk: Messag
   const incoming = narrativePartText(chunk);
   if (!incoming) return last;
   const combined = `${narrativePartText(last.payload as StoredStreamPart)}${incoming}`;
+  const lastSource = (last.payload as { journalSource?: Record<string, unknown> }).journalSource;
+  const incomingSource = (chunk as unknown as { journalSource?: Record<string, unknown> }).journalSource;
   return {
     ...last,
-    payload: { type: 'reasoning-delta', text: combined },
+    payload: {
+      type: 'reasoning-delta',
+      text: combined,
+      ...(lastSource && incomingSource
+        ? {
+            journalSource: {
+              ...lastSource,
+              sourceEnd: incomingSource.sourceEnd,
+              textEnd: incomingSource.textEnd,
+            },
+          }
+        : {}),
+    },
   };
 }

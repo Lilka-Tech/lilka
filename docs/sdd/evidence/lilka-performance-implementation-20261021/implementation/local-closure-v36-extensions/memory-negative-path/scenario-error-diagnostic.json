@@ -1,0 +1,21 @@
+{
+  "phase": "scenario-before-cleanup",
+  "diagnostic": {
+    "limits": {
+      "maxDepth": 4,
+      "maxNodes": 16,
+      "maxFieldCharacters": 1024
+    },
+    "nodes": 1,
+    "tree": {
+      "name": {
+        "text": "TRPCClientError",
+        "truncated": false
+      },
+      "message": {
+        "text": "Other memories must be Markdown documents in subfolders",
+        "truncated": false
+      }
+    }
+  }
+}

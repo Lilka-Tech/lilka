@@ -1,7 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
-import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export const KNOWLEDGE_LAB_PROJECT_FK_MIGRATION = '202609040002-knowledge-lab-project-foreign-key';
 
@@ -31,7 +31,7 @@ export class KnowledgeLabProjectOwnershipMigrationSeed implements OnModuleInit {
         (key: { from: string; table: string; on_delete: string }) => key.from === 'projectId' && key.table === 'project_entity' && key.on_delete === 'CASCADE',
       )
     ) {
-      await this.dataSource.transaction((manager) => this.markApplied(manager));
+      await runSerializedTransaction(this.dataSource, (manager) => this.markApplied(manager));
       return;
     }
     if (foreignKeys.some((key: { from: string }) => key.from === 'projectId'))
@@ -48,7 +48,7 @@ export class KnowledgeLabProjectOwnershipMigrationSeed implements OnModuleInit {
     // across disable/rebuild/restore; otherwise DROP TABLE would cascade existing children.
     await this.dataSource.query('PRAGMA foreign_keys=OFF');
     try {
-      await this.dataSource.transaction(async (manager) => {
+      await runSerializedTransaction(this.dataSource, async (manager) => {
         await manager.query(replacement);
         await manager.query(`INSERT INTO knowledge_lab_entity_fk_next (${quotedColumns}) SELECT ${quotedColumns} FROM knowledge_lab_entity`);
         await manager.query('DROP TABLE knowledge_lab_entity');

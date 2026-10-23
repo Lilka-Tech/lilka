@@ -1,0 +1,11 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/client/lilka/features/appearance/static-backgrounds.dom.test.tsx:
+(pass) real contexts mount only static CSS for all legacy effects, without animation frames or canvas [13.80ms]
+(pass) real selector and reading controls mount no renderer and still apply choices [29.93ms]
+(pass) off preference remains authoritative with real readability provider [0.96ms]
+
+ 3 pass
+ 0 fail
+ 61 expect() calls
+Ran 3 tests across 1 file. [249.00ms]

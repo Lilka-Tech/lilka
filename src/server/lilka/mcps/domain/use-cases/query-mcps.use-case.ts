@@ -11,6 +11,10 @@ export class QueryMcpsUseCase {
     private readonly mcpRepository: McpRepository,
   ) {}
 
+  executeCatalog() {
+    return this.mcpRepository.findCatalog();
+  }
+
   async execute(): Promise<McpEntity[]> {
     this.logger.info('Querying MCPs');
 

@@ -1,0 +1,14 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/crash-matrix.test.ts:
+(pass) SC21 golden matrix explicitly separates HTTP boundaries from ACP owned-effect boundaries [0.17ms]
+(pass) SC21 prefix and terminal oracle rejects changed digest, hidden redispatch and duplicate side effects [0.71ms]
+(pass) SC21 ACP recovery oracle rejects global re-admission and second prompt independently of HTTP fixtures [0.20ms]
+(pass) SC21 actual ACP mapper upsert is one logical intent with exact correlated ACK; incompatible snapshots fail [3.73ms]
+(pass) SC21 snapshot-to-kill metadata append is allowed only with immutable anchored prefix; completed boundary stays exact [0.49ms]
+(pass) SC21 real readonly SQLite snapshot anchors a durable call even before its first batch; foreign or replaced calls fail [51.56ms]
+
+ 6 pass
+ 0 fail
+ 53 expect() calls
+Ran 6 tests across 1 file. [85.00ms]

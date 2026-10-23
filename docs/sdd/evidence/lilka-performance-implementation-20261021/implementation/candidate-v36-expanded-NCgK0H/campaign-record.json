@@ -1,0 +1,25 @@
+{
+  "name": "expanded",
+  "modes": [
+    "--static-backgrounds",
+    "--editor-retention",
+    "--guest-lifecycle",
+    "--team",
+    "--reconnect",
+    "--cancel-restart"
+  ],
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v36-expanded-20261022T051737Z.log",
+  "startedAtUtc": "2026-10-22T05:17:37.226955+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T05:17:58.754847+00:00",
+  "artifacts": "/private/tmp/lilka-quality-NCgK0H/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 44,
+    "remaining": 0,
+    "stopAttempt": 2,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

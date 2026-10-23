@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "id": "initialize-transient-retry",
+      "status": "passed",
+      "initializes": 3,
+      "prompts": 1
+    },
+    {
+      "id": "auth-terminal",
+      "status": "passed",
+      "prompts": 0
+    },
+    {
+      "id": "human-question-actual-ui",
+      "status": "passed",
+      "staleRejected": true
+    },
+    {
+      "id": "cancel-pending-human-actual-ui",
+      "status": "passed"
+    },
+    {
+      "id": "setup-deadline",
+      "status": "passed",
+      "prompts": 0
+    },
+    {
+      "id": "cancel-after-initialize-error",
+      "status": "passed",
+      "callsAtFence": 1,
+      "observationMs": 1500,
+      "limitation": "No claim that cancellation won before an already granted retry."
+    },
+    {
+      "id": "executionSequence-ACP-to-local-model",
+      "status": "passed",
+      "acpPrompts": 1
+    },
+    {
+      "status": "passed",
+      "kind": "negative-model-only-router-contract",
+      "dispatched": 0,
+      "error": "[\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"model\"\n    ],\n    \"path\": [\n      \"routerConfig\",\n      \"candidates\",\n      0,\n      \"type\"\n    ],\n    \"message\": \"Invalid input: expected \\\"model\\\"\"\n  }\n]"
+    },
+    {
+      "id": "fallback-unavailable-terminal",
+      "status": "passed"
+    }
+  ],
+  "stage": "fallback-unavailable"
+}

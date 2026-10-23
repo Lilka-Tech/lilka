@@ -1,0 +1,17 @@
+{
+  "name": "delegation-grants",
+  "log": "/tmp/lilka-performance-implementation-20261021/quality-candidate-v32-local-delegation-grants-20261022T022256Z.log",
+  "startedAtUtc": "2026-10-22T02:23:07.418423+00:00",
+  "exitCode": 0,
+  "finishedAtUtc": "2026-10-22T02:23:18.528514+00:00",
+  "artifacts": "/private/tmp/lilka-quality-4dnOfH/artifacts",
+  "status": "quality-passed-performance-inconclusive",
+  "cleanup": {
+    "status": "exit-confirmed",
+    "ownedCount": 23,
+    "remaining": 0,
+    "stopAttempt": 1,
+    "signal": "SIGTERM"
+  },
+  "error": null
+}

@@ -1,6 +1,8 @@
+import type { AcpBoundedReader } from './acp-bounded-reader';
 import type { Interface as ReadlineInterface } from 'node:readline';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { AcpDiagnosticSnapshot } from './acp-diagnostic-buffer';
 import type { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
 import type { AcpOrchestrationBridge } from './acp-orchestration-bridge';
 import type { AcpProcess } from './acp-process-manager.adapter';
@@ -54,7 +56,7 @@ export type AcpIncomingRequestContext = {
 export type AcpLiveConnection = {
   isolatedAgentMode?: string;
   acpProcess: AcpProcess;
-  rl: ReadlineInterface;
+  rl: ReadlineInterface | AcpBoundedReader;
   iterator: AsyncIterator<string>;
   sessionId: string;
   requestId: { current: number };
@@ -67,6 +69,7 @@ export type AcpLiveConnection = {
   mcpObservabilityBridges: AcpMcpObservabilityBridge[];
   pendingToolInputChunks: MessageStreamChunk[];
   stderrOutput: string;
+  takeStderrDiagnostics?: () => AcpDiagnosticSnapshot | null;
   /** MCP server names registered for this session via session/new. */
   mcpServerNames: string[];
   discovery: AcpDiscoveryResult;

@@ -1,12 +1,13 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
 export class PluginSchemaMigrationSeed implements OnModuleInit {
   constructor(private readonly dataSource: DataSource) {}
 
   async onModuleInit(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.query(
         `CREATE TABLE IF NOT EXISTS native_plugin (id varchar PRIMARY KEY NOT NULL, namespace varchar NOT NULL UNIQUE, name varchar NOT NULL, description text NOT NULL DEFAULT '', format varchar NOT NULL, scope varchar NOT NULL, projectId varchar, status varchar NOT NULL DEFAULT 'review-required', trusted boolean NOT NULL DEFAULT 0, degradedReason text, activeVersionId varchar, createdAt datetime NOT NULL DEFAULT (datetime('now')), updatedAt datetime NOT NULL DEFAULT (datetime('now')))`,
       );

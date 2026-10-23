@@ -1,0 +1,35 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/scenarios/backend/conversation-metadata-hotpaths.test.ts:
+(pass) D05 1000x16KiB history is not selected by actual Router guards, touch or title; full updates and transition anchors retain messages [590.21ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/conversations/domain/use-cases/conversation-lifecycle.test.ts:
+(pass) conversation lifecycle > rejects whitespace before repository and workspace side effects [1.84ms]
+(pass) conversation lifecycle > trims rename while retaining identity and other fields [0.07ms]
+(pass) conversation lifecycle > awaits runtime settlement before deleting history/worktree (success) [0.46ms]
+(pass) conversation lifecycle > awaits runtime settlement before deleting history/worktree (cancel) [0.08ms]
+(pass) conversation lifecycle > awaits runtime settlement before deleting history/worktree (release) [0.02ms]
+(pass) conversation lifecycle > dispatches stable run boundaries when deleting a project conversation [0.13ms]
+(pass) conversation lifecycle > skips SessionEnd when deleting an already archived conversation [0.07ms]
+(pass) conversation lifecycle > rejects archive mutations before repository writes or lifecycle events [0.22ms]
+(pass) conversation lifecycle > cascade-deletes hidden side chats before deleting the parent conversation [0.10ms]
+(pass) conversation lifecycle > skips worktree cleanup for side chats because the parent owns the shared worktree [0.06ms]
+(pass) conversation lifecycle > still cleans up the worktree for a root (non-side) conversation [0.06ms]
+(pass) clears ACP selections only when the conversation changes agents [0.12ms]
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/unit/server/lilka/modules/conversations/domain/services/conversation-target-scope.service.test.ts:
+(pass) conversation target project boundary > rejects a foreign internal agent before creating a conversation or worktree [0.18ms]
+(pass) conversation target project boundary > allows the owning project and global internal agents, but refuses missing ownership/context [0.08ms]
+(pass) conversation target project boundary > blocks a legacy foreign internal conversation before touching it or preparing execution [3.22ms]
+(pass) conversation target project boundary > rejects a foreign acp agent before creating a conversation or worktree [0.01ms]
+(pass) conversation target project boundary > allows the owning project and global acp agents, but refuses missing ownership/context [0.01ms]
+(pass) conversation target project boundary > blocks a legacy foreign acp conversation before touching it or preparing execution [0.02ms]
+(pass) conversation target project boundary > allows owned draft prewarm but requires persistence for acquisition and rejects foreign drafts [0.10ms]
+(pass) conversation target project boundary > validates agency ownership and target/project changes before update [0.10ms]
+(pass) conversation target project boundary > rejects ACP prewarm and acquisition before starting a process, including a spoofed project [0.31ms]
+
+ 22 pass
+ 0 fail
+ 71 expect() calls
+Ran 22 tests across 3 files. [1099.00ms]
+Isolated test artifacts: /private/tmp/lilka-quality-AIf2Vv/artifacts

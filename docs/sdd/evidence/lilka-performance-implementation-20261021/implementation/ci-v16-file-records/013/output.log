@@ -1,0 +1,17 @@
+bun test v1.4.2 (744846f84)
+
+../../../Users/caleul/Documents/Work/Projects/lilka/test/harness/desktop/fixtures/acp/fixture.test.ts:
+(pass) script is explicit and validated; no default success [0.21ms]
+(pass) actual stdio supports multiple sessions, two turns, tools and strict prompt oracle [90.80ms]
+(pass) separate control barrier permits actual cancel and bounded stderr [89.54ms]
+(pass) resistant descendant is owned, ignores TERM and exits through independent watchdog/control [115.80ms]
+(pass) watchdog ends TERM-resistant process without protocol cooperation [433.88ms]
+(pass) independent current-message envelope oracle validates user content strictly [87.17ms]
+(pass) explicit prompt-matched mode admits exact global turn order across new processes [147.48ms]
+(pass) rejected synthetic prompt diagnostics preserve bounded final envelope and digest [86.87ms]
+(pass) explicit H01 host ownership works without a global run id and rejects mismatched or escaped context [101.12ms]
+
+ 9 pass
+ 0 fail
+ 37 expect() calls
+Ran 9 tests across 1 file. [1172.00ms]
