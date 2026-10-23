@@ -47,6 +47,9 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
+import { applySpecializedMaterializationToGeneration } from '@/server/shared/specialized-agents/specialized-run-materialization';
+import { acceptSpecializedOutputForConsumer } from '@/server/shared/specialized-agents/specialized-output-consumer';
 import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
 import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
@@ -1033,6 +1036,18 @@ export class GenerateConversationStreamUseCase {
         generation.usage.contextWindow = costModel.contextWindow ?? undefined;
         generation.usage.effectiveContextWindow =
           resolveEffectiveContextWindow(costModel.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
+      }
+
+      applySpecializedMaterializationToGeneration({
+        ioProfile: agent.ioProfile,
+        lifecycleTrigger: input.lifecycleTrigger,
+        generationRunId,
+        userPrompt: input.userPrompt,
+        generation,
+      });
+      if (input.lifecycleTrigger !== 'child' && agent.ioProfile && AgentIoProfileSchema.safeParse(agent.ioProfile).data?.outputContract) {
+        const accepted = acceptSpecializedOutputForConsumer(agent.ioProfile, generation.text);
+        if (!accepted.ok) throw new BadRequestException({ code: accepted.code, message: accepted.message });
       }
 
       const assistantMessage = await this.messagesRepository.createAssistantConversationMessage(
