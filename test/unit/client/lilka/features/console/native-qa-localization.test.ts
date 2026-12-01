@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test';
 import { nativeBackgroundCopy } from '@/client/lilka/features/appearance/native-background-copy';
 import { providerDiagnosticCopy } from '@/client/lilka/features/console/views/SettingsView/tabs/provider-diagnostic-copy';
-import { BUILTIN_BACKGROUND_PRESETS } from '@/server/lilka/appearance-backgrounds/outbound/seed/appearance-background.seed';
+import { BUILTIN_BACKGROUND_PRESETS } from '@/server/lilka/backgrounds/outbound/seed/appearance-background.seed';
 
 it('localizes every native background without changing persisted identity or custom metadata', () => {
   for (const preset of BUILTIN_BACKGROUND_PRESETS) {

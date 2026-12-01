@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ConversationLiveWindow } from "@/server/lilka/messages/domain/services/conversation-live-window";
 import { ConversationGenerationRunService } from "@/server/lilka/messages/domain/services/conversation-generation-run.service";
-import { streamResourceSnapshot } from "@/server/lilka/messages/domain/services/stream-resource-budget";
+import { streamResourceSnapshot } from "@/server/shared/helpers/http/stream-resource-budget";
 test("A03 live ring bounds per-run bytes/events and shared aggregate across forty roots then releases ownership", () => {
 	const before = streamResourceSnapshot(),
 		ring = new ConversationLiveWindow(),

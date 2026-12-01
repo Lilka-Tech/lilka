@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
-import { AppearanceIconEntity } from '@/server/lilka/appearance-icons/domain/entities/appearance-icon.entity';
-import { AppearanceIconRepository } from '@/server/lilka/appearance-icons/domain/repositories/appearance-icon.repository';
-import { SaveAppearanceIconUseCase } from '@/server/lilka/appearance-icons/domain/use-cases/save-appearance-icon.use-case';
-import { AppearanceThemeEntity } from '@/server/lilka/appearance-themes/domain/entities/appearance-theme.entity';
-import { AppearanceThemeRepository } from '@/server/lilka/appearance-themes/domain/repositories/appearance-theme.repository';
-import { SaveAppearanceThemeUseCase } from '@/server/lilka/appearance-themes/domain/use-cases/save-appearance-theme.use-case';
+import { AppearanceIconEntity } from '@/server/lilka/icons/domain/entities/appearance-icon.entity';
+import { AppearanceIconRepository } from '@/server/lilka/icons/domain/repositories/appearance-icon.repository';
+import { SaveAppearanceIconUseCase } from '@/server/lilka/icons/domain/use-cases/save-appearance-icon.use-case';
 import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
+import { AppearanceThemeEntity } from '@/server/lilka/themes/domain/entities/appearance-theme.entity';
+import { AppearanceThemeRepository } from '@/server/lilka/themes/domain/repositories/appearance-theme.repository';
+import { SaveAppearanceThemeUseCase } from '@/server/lilka/themes/domain/use-cases/save-appearance-theme.use-case';
 
 const logger = { info() {} } as never;
 describe('managed appearance atomicity and native identities', () => {

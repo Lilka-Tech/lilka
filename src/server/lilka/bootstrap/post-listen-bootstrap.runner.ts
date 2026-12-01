@@ -1,8 +1,7 @@
 import { Injectable, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { ExecutionJournalRecoveryService } from '@/server/lilka/messages/journal/application/services/execution-journal-recovery.service';
-import { AppearanceIconSeed } from '../appearance-icons/outbound/seed/appearance-icon.seed';
-import { AppearanceThemeSeed } from '../appearance-themes/outbound/seed/appearance-theme.seed';
+import { AppearanceIconSeed } from '../icons/outbound/seed/appearance-icon.seed';
 import { HistoryCaptureCredentialService } from '../memories/domain/services/history-capture-credential.service';
 import { HistoryDeletionWorkerService } from '../memories/domain/services/history-deletion-worker.service';
 import { HistoryRetentionService } from '../memories/domain/services/history-retention.service';
@@ -11,6 +10,7 @@ import { ConversationGenerationBootstrapService } from '../messages/domain/servi
 import { SubagentDeliveryService } from '../messages/domain/services/subagent-delivery.service';
 import { TaskBootstrapService } from '../tasks/domain/services/task-bootstrap.service';
 import { TaskExecutionRecoveryService } from '../tasks/domain/services/task-execution-recovery.service';
+import { AppearanceThemeSeed } from '../themes/outbound/seed/appearance-theme.seed';
 import { ModelPreferenceSeed } from '../user-settings/outbound/seed/model-preference.seed';
 
 export interface PostListenBootstrappable {

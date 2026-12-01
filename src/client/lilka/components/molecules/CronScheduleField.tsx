@@ -3,14 +3,14 @@ import { useMemo, useState } from 'react';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
-import { describeCronExpression } from '@/client/lilka/utils/describeCronExpression';
 import {
   buildCronExpression,
   type CronSchedulePreset,
   type CronScheduleValue,
   normalizeDaysOfWeek,
   parseCronExpression,
-} from '@/shared/helpers/cron-schedule.helper';
+} from '@/client/lilka/lib/cron-schedule.helper';
+import { describeCronExpression } from '@/client/lilka/utils/describeCronExpression';
 import { inputStyle } from './inputStyle';
 
 type CronScheduleFieldProps = {

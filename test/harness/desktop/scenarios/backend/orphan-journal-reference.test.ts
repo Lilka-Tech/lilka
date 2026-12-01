@@ -9,7 +9,7 @@ import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/se
 import { JournalTranscriptSourceService } from '@/server/lilka/messages/domain/services/journal-transcript-source.service';
 import { ConversationOrphanPrefixRecoveryService } from '@/server/lilka/messages/domain/services/conversation-orphan-prefix-recovery.service';
 import { preflightMessageJournalReference } from '@/server/lilka/messages/domain/services/message-journal-reference.service';
-import { streamResourceSnapshot } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 
 async function fixture(mode:'raw'|'legacy'|'mixed'|'corrupt'='raw'){
   const parts=[{type:'text-delta',text:'RAW_CONFIRMED_PREFIX'},...Array.from({length:64},(_,index)=>({type:'tool-result',toolCallId:`owned-${index}`,output:nativePressureOutput(index)}))];

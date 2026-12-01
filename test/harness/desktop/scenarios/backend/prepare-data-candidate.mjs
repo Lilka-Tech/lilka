@@ -35,7 +35,7 @@ export async function prepareDataCandidate({ candidateRoot, repoRoot }) {
         '  skill!: Relation<SkillEntity>;\n\n  @RelationId((file: SkillFileEntity) => file.skill)\n  skillId!: UUID;',
       ),
   );
-  await edit('src/server/lilka/database/initialize-lilka-data-source.ts', (source) =>
+  await edit('src/server/lilka/bootstrap/initialize-lilka-data-source.ts', (source) =>
     source
       .replace(
         '/** Runs before Nest',
@@ -189,7 +189,7 @@ export async function prepareDataCandidateTests({ candidateRoot, repoRoot }) {
 it('D01 existing-db lookup migration is idempotent and preserves files', async () => {
   const fixture = await createDataFixture(root('legacy-index'));
   try {
-    const { migrateSkillFileLookupSchema } = await import('../../../../../src/server/lilka/database/initialize-lilka-data-source');
+    const { migrateSkillFileLookupSchema } = await import('../../../../../src/server/lilka/bootstrap/initialize-lilka-data-source');
     await fixture.db.query('DROP INDEX "IDX_skill_file_entity_skillId"');
     await migrateSkillFileLookupSchema(fixture.db); await migrateSkillFileLookupSchema(fixture.db);
     expect((await fixture.db.query('SELECT COUNT(*) count FROM skill_file_entity'))[0].count).toBe(fixture.dataset.manifest.totalFiles);

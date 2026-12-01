@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import type { Logger, QueryRunner } from 'typeorm';
-import { initializeLilkaDataSource } from '../../../../../src/server/lilka/database/initialize-lilka-data-source';
+import { initializeLilkaDataSource } from '../../../../../src/server/lilka/bootstrap/initialize-lilka-data-source';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../../../../../src/server/lilka/memories/domain/memory-runtime.types';
 import { NativeMemoryMigrationService } from '../../../../../src/server/lilka/memories/domain/services/native-memory-migration.service';
 import { NativeMemoryProjectionService } from '../../../../../src/server/lilka/memories/domain/services/native-memory-projection.service';

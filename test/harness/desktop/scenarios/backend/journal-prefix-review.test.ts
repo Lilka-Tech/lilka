@@ -10,7 +10,7 @@ import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/ent
 import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
 import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
-import { StreamResourceBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { StreamResourceBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 const absent = { findOne: async () => null, find: async () => [], findBy: async () => [], update: async () => undefined };
 const logger = { info() {}, debug() {}, warn() {}, error() {} };
 async function fixture() {
@@ -120,7 +120,7 @@ test('cancelled pending prefix waits for real inflight SQLite commit and keeps i
 });
 
 test('committed legacy narrative uses the existing normalization contract and replay page credit survives until callback completion', async () => {
-  const { replayStreamBudget, desktopStreamBudget } = await import('@/server/lilka/messages/domain/services/stream-resource-budget');
+  const { replayStreamBudget, desktopStreamBudget } = await import('@/server/shared/helpers/http/stream-resource-budget');
   const { narrativePartText } = await import('@/server/lilka/messages/domain/services/stream-part-coalescence');
   const { db, journal, trace } = await fixture();
   try {

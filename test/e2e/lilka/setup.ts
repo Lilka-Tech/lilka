@@ -7,11 +7,10 @@ import { LoggerModule } from 'nestjs-pino';
 import { AcpsModule } from '@/server/lilka/acps/acps.module';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
-import { AppearanceIconsModule } from '@/server/lilka/appearance-icons/appearance-icons.module';
-import { AppearanceThemesModule } from '@/server/lilka/appearance-themes/appearance-themes.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
+import { IconsModule } from '@/server/lilka/icons/icons.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
@@ -20,6 +19,7 @@ import { ProvidersModule } from '@/server/lilka/providers/providers.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TasksModule } from '@/server/lilka/tasks/tasks.module';
+import { ThemesModule } from '@/server/lilka/themes/themes.module';
 import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
@@ -109,6 +109,6 @@ export const e2eModules = {
   conversations: ConversationsModule,
   messages: MessagesModule,
   filesystem: FilesystemModule,
-  'appearance-themes': AppearanceThemesModule,
-  'appearance-icons': AppearanceIconsModule,
+  themes: ThemesModule,
+  icons: IconsModule,
 };

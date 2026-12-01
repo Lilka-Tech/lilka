@@ -256,7 +256,7 @@ test('legacy schema defers only captured orphan IDs until actual generation boot
     const before = await f.db.query('SELECT * FROM message_entity ORDER BY id');
     expect(await recoverOrphanSubagentReceipts(f.db)).toEqual({ recovered: 0, skipped: 1 });
     expect(await f.db.query('SELECT * FROM message_entity ORDER BY id')).toEqual(before);
-    const { streamResourceSnapshot } = await import('@/server/lilka/messages/domain/services/stream-resource-budget');
+    const { streamResourceSnapshot } = await import('@/server/shared/helpers/http/stream-resource-budget');
     const held = streamResourceSnapshot().replay.usedBytes;
     expect(held).toBe(1024 * 512);
     await f.db.destroy();

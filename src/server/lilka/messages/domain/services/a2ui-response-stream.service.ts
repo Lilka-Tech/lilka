@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { A2uiMessageValidationService } from '@/server/lilka/a2ui/domain/services/a2ui-message-validation.service';
+import { A2uiMessageValidationService } from '@/server/lilka/messages/domain/services/a2ui-message-validation.service';
+import { A2uiStreamExtractor, type A2uiStreamExtractorEvent } from '@/server/shared/a2ui/a2ui-stream-extractor';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
-import { A2uiStreamExtractor, type A2uiStreamExtractorEvent } from '@/shared/a2ui/a2ui-stream-extractor';
 
 @Injectable()
 export class A2uiResponseStreamService {

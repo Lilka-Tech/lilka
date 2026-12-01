@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { SubagentDialogueCoordinator } from '@/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service';
-import { dialogueResourceSnapshot, desktopStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { dialogueResourceSnapshot, desktopStreamBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 const run = () => randomUUID() as UUID;

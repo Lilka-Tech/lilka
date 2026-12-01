@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { A2uiMessageValidationService } from '@/server/lilka/a2ui/domain/services/a2ui-message-validation.service';
+import { A2uiMessageValidationService } from '@/server/lilka/messages/domain/services/a2ui-message-validation.service';
 
 describe('A2uiMessageValidationService', () => {
   const service = new A2uiMessageValidationService();

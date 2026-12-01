@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { EntitySchema, getMetadataArgsStorage } from 'typeorm';
 import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { materializeJournalMessage } from '@/server/lilka/messages/domain/services/journal-history-materializer';
-import { streamResourceSnapshot } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { MessagesRepositoryAdapter } from '@/server/lilka/messages/outbound/adapters/messages.repository.adapter';
 import { ConversationExportController } from '@/server/lilka/messages/inbound/routers/conversation-export.controller';

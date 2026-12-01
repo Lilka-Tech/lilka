@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { DataSource, EntitySchema, getMetadataArgsStorage } from 'typeorm';
-import { AppearanceBackgroundEntity } from '@/server/lilka/appearance-backgrounds/domain/entities/appearance-background.entity';
+import { AppearanceBackgroundEntity } from '@/server/lilka/backgrounds/domain/entities/appearance-background.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { AppearanceBackgroundRepository } from '@/server/lilka/appearance-backgrounds/domain/repositories/appearance-background.repository';
+import { AppearanceBackgroundRepository } from '@/server/lilka/backgrounds/domain/repositories/appearance-background.repository';
 
 test('appearance activation keeps exactly one active background on concurrent same-connection reads and invalid IDs preserve state',async()=>{
  if(!process.env.LILKA_HARNESS_RUN_ID||!process.env.LILKA_DATA_DIR)throw Error('PRIVATE_HARNESS_REQUIRED');

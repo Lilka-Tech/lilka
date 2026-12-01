@@ -1,6 +1,6 @@
 /** Private fixture: complements REAL adapter tests, not a substitute for them. */
 import { expect, test } from 'bun:test';
-import { desktopStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { desktopStreamBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 import { TransportOwner, transportSnapshot } from '@/server/shared/helpers/http/transport-owner';
 import { frameLedger, wrapTransportTransformer } from '@/server/shared/helpers/http/http-frame-ledger';
 

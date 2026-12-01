@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createOpenAI } from '@ai-sdk/openai';
 import { jsonSchema } from 'ai';
-import { A2uiMessageValidationService } from '@/server/lilka/a2ui/domain/services/a2ui-message-validation.service';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
@@ -16,6 +15,7 @@ import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/hi
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryContextService } from '@/server/lilka/memories/domain/services/memory-context.service';
 import { NativeMemoryStoreService } from '@/server/lilka/memories/domain/services/native-memory-store.service';
+import { A2uiMessageValidationService } from '@/server/lilka/messages/domain/services/a2ui-message-validation.service';
 import { A2uiResponseStreamService } from '@/server/lilka/messages/domain/services/a2ui-response-stream.service';
 import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
 import { ConversationContextHookService } from '@/server/lilka/messages/domain/services/conversation-context-hook.service';

@@ -2,7 +2,7 @@ import { expect, it } from 'bun:test';
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { MockLanguageModelV3 } from 'ai/test';
 import { z } from 'zod';
-import { A2uiMessageValidationService } from '@/server/lilka/a2ui/domain/services/a2ui-message-validation.service';
+import { A2uiMessageValidationService } from '@/server/lilka/messages/domain/services/a2ui-message-validation.service';
 import { A2uiResponseStreamService } from '@/server/lilka/messages/domain/services/a2ui-response-stream.service';
 import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';

@@ -1,4 +1,4 @@
-import { A2UI_JSONL_FENCE_OPEN, A2UI_PROTOCOL_VERSION } from '@/shared/a2ui/constants';
+import { A2UI_JSONL_FENCE_OPEN, A2UI_PROTOCOL_VERSION } from '@/server/shared/a2ui/constants';
 
 /**
  * Instruction block appended when an agent may emit declarative UI via A2UI v0.9.

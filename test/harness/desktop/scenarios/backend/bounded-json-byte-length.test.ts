@@ -2,7 +2,7 @@ import {expect,test} from 'bun:test';
 import {boundedJsonByteLength} from '@/server/shared/helpers/bounded-json-byte-length';
 import {BoundedEventChannel} from '@/server/lilka/messages/domain/services/bounded-event-channel';
 import {ConversationLiveWindow} from '@/server/lilka/messages/domain/services/conversation-live-window';
-import {StreamRunRetention,streamResourceSnapshot,desktopStreamBudget} from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import {StreamRunRetention,streamResourceSnapshot,desktopStreamBudget} from '@/server/shared/helpers/http/stream-resource-budget';
 import {JournalPartBuffer} from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
 
 test('exact DTO encoding size preserves Unicode, escapes, codecs, class data, aliases and JSON omission',()=>{

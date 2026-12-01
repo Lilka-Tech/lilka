@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { findLocalResourceError } from '@/server/lilka/messages/domain/services/local-resource-error';
-import { StreamCapacityError } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { findLocalResourceError } from '@/server/shared/helpers/local-resource-error';
+import { StreamCapacityError } from '@/server/shared/helpers/http/stream-resource-budget';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
 

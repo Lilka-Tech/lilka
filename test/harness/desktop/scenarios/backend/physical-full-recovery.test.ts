@@ -6,7 +6,7 @@ import {FullPersistenceRecovery,fullPersistenceRecovery,isSqliteFull}from'@/serv
 import {MessageEntity}from'@/server/lilka/messages/domain/entities/message.entity';
 import {MessagesRepositoryAdapter}from'@/server/lilka/messages/outbound/adapters/messages.repository.adapter';
 import {ConversationGenerationRunService}from'@/server/lilka/messages/domain/services/conversation-generation-run.service';
-import {StreamRunRetention,desktopStreamBudget}from'@/server/lilka/messages/domain/services/stream-resource-budget';
+import {StreamRunRetention,desktopStreamBudget}from'@/server/shared/helpers/http/stream-resource-budget';
 import type {InterruptedAssistantPersistence}from'@/server/lilka/messages/domain/repositories/messages.repository';
 import type {UUID}from'@/server/shared/types/uuid';
 const logger={info(){},debug(){},warn(){},error(){},setContext(){}};

@@ -1,6 +1,6 @@
 /** Private fixture. Not executed. Intended destination: test/harness/desktop/scenarios/agents/transport-owner.test.ts */
 import { expect, test } from 'bun:test';
-import { StreamResourceBudget, desktopStreamBudget, replayStreamBudget, reserveStreamBytes } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { StreamResourceBudget, desktopStreamBudget, replayStreamBudget, reserveStreamBytes } from '@/server/shared/helpers/http/stream-resource-budget';
 import { frameLedger } from '@/server/shared/helpers/http/http-frame-ledger';
 import { jsonEncodingAllowance, TransportOwner, transportSnapshot } from '@/server/shared/helpers/http/transport-owner';
 

@@ -10,7 +10,7 @@ import {ResponsePartBatchEntity} from '@/server/lilka/messages/journal/domain/en
 import {TraceRedactionService} from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import {JournalTranscriptSourceService} from '@/server/lilka/messages/domain/services/journal-transcript-source.service';
 import {ConversationOrphanPrefixRecoveryService} from '@/server/lilka/messages/domain/services/conversation-orphan-prefix-recovery.service';
-import {streamResourceSnapshot} from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import {streamResourceSnapshot} from '@/server/shared/helpers/http/stream-resource-budget';
 import {EntitySchema,getMetadataArgsStorage} from 'typeorm';
 import {MessageEntity} from '@/server/lilka/messages/domain/entities/message.entity';
 import {randomUUID} from 'node:crypto';

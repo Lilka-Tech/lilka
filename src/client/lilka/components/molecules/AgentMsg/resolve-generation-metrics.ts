@@ -1,4 +1,4 @@
-import { durationToMilliseconds, estimateGeneratedTokens, metricNumber } from '@/shared/generation-metrics';
+import { durationToMilliseconds, estimateGeneratedTokens, metricNumber } from '@/client/lilka/lib/generation-metrics';
 
 export type MetricsUsage = { inputTokens?: number; outputTokens?: number; costUsd?: number; costStatus?: 'local' | 'calculated' | 'unavailable' };
 
