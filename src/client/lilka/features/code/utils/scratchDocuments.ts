@@ -35,7 +35,12 @@ export function getScratchDocumentLabel(path: string): string | null {
 /** Resolve an explicit relative Save As target. The server still validates real paths. */
 export function scratchSavePath(root: string, name: string): string {
   const parts = name.trim().replace(/\\/g, '/').split('/');
-  if (!root || !name.trim() || /^(?:[A-Za-z]:|[/\\])/.test(name.trim()) || parts.some(part => !part || part === '.' || part === '..' || /[\0-\x1f]/.test(part))) {
+  if (
+    !root ||
+    !name.trim() ||
+    /^(?:[A-Za-z]:|[/\\])/.test(name.trim()) ||
+    parts.some((part) => !part || part === '.' || part === '..' || [...part].some((char) => char.charCodeAt(0) < 32))
+  ) {
     throw new Error('Choose a relative file path inside the active workspace.');
   }
   return `${root.replace(/[/\\]+$/, '')}/${parts.join('/')}`;

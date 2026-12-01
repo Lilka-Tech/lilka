@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Optional, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Injectable, type OnModuleDestroy, type OnModuleInit, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { DialogueScopeRetention } from '@/server/shared/helpers/http/stream-resource-budget';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { DialogueScopeRetention } from './stream-resource-budget';
-import { ensureDialogueStorageBudget, dialogueStorageUsage, isDialogueStorageQuotaError } from './dialogue-storage-budget';
 import type { UUID } from '@/server/shared/types/uuid';
+import { dialogueStorageUsage, ensureDialogueStorageBudget, isDialogueStorageQuotaError } from './dialogue-storage-budget';
 
 /**
  * A single subagent → parent question waiting to be answered by the parent's
@@ -657,7 +657,8 @@ export class SubagentDialogueCoordinator implements OnModuleInit, OnModuleDestro
     }
   }
 
-  private settle(questionId: string, outcome: SubagentQuestionOutcome, persistOutcome = true): void {
+  private settle(questionId: string, initialOutcome: SubagentQuestionOutcome, persistOutcome = true): void {
+    let outcome = initialOutcome;
     const queued = this.byQuestionId.get(questionId);
     if (!queued || queued.settled) return;
     if (outcome.status !== 'answered') {

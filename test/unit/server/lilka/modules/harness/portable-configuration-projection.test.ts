@@ -68,13 +68,6 @@ it('projects Skills, Lilka agents and agencies into their portable namespaces', 
                 maxRetries: 3,
               },
             ],
-            versions: [
-              {
-                version: 2,
-                snapshotJson: { name: 'Release v2', entryStepRef: 'step:one' },
-                isCurrent: true,
-              },
-            ],
           },
         ],
       },
@@ -85,7 +78,6 @@ it('projects Skills, Lilka agents and agencies into their portable namespaces', 
     expect((await store.readAgent(root, 'release')).systemPrompt).toBe('Ship safely');
     expect((await store.readAgent(root, 'release')).config.knowledgeLabRefs).toEqual(['00000000-0000-4000-8000-000000000081']);
     expect((await store.readAgency(root, 'release')).config.entryStepId).toBe('step:one');
-    expect((await store.readAgency(root, 'release')).config.versions).toEqual(snapshot.harness.agencies[0]?.versions);
     expect((await store.readAgency(root, 'release')).config.steps[0]?.curationStage).toBe('summary');
     const imports = await new PortableConfigurationImportService(new PortableFilesystem()).inspect(root, new Set(['skill:deploy']));
     expect(imports.map((item) => item.kind).sort()).toEqual(['agency', 'agent', 'skill']);
@@ -121,7 +113,6 @@ it('projects Skills, Lilka agents and agencies into their portable namespaces', 
       files: [{ path: 'SKILL.md', content: '# Skill' }],
       clonedFrom: { version: '2.1.0' },
     });
-    expect(adopted.snapshot.harness.agencies[0]?.versions).toEqual(snapshot.harness.agencies[0]?.versions);
     expect(adopted.snapshot.meta.linkedAgencyRefs).toContain('agency:release');
     const importedAgent = imports.find((item) => item.kind === 'agent');
     expect(importedAgent).toMatchObject({

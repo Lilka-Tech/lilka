@@ -1,11 +1,10 @@
-import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
-import { KnowledgeUploadAttemptService } from './domain/services/knowledge-upload-attempt.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConnectorsModule } from '@/server/lilka/connectors/connectors.module';
 import { ConversationAutoIngestContract } from '@/server/lilka/conversations/domain/contracts/conversation-auto-ingest.contract';
-import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { ProjectDefaultKnowledgeLabContract } from '@/server/lilka/projects/domain/contracts/project-default-knowledge-lab.contract';
+import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { SqliteVecExtensionService } from '@/server/shared/database/sqlite-vec.service';
 import { KnowledgeConnectorReader } from './domain/contracts/knowledge-connector-reader.contract';
 import { VectorExtensionContract } from './domain/contracts/vector-extension.contract';
 import { AgentKnowledgeLabBindingEntity } from './domain/entities/agent-knowledge-lab-binding.entity';
@@ -31,6 +30,7 @@ import { KnowledgePortableService } from './domain/services/knowledge-portable.s
 import { KnowledgeReconciliationService } from './domain/services/knowledge-reconciliation.service';
 import { KnowledgeRetrievalService } from './domain/services/knowledge-retrieval.service';
 import { KnowledgeSourceExtractorService } from './domain/services/knowledge-source-extractor.service';
+import { KnowledgeUploadAttemptService } from './domain/services/knowledge-upload-attempt.service';
 import { KnowledgeVectorStoreService } from './domain/services/knowledge-vector-store.service';
 import { LocalEmbeddingProviderService } from './domain/services/local-embedding-provider.service';
 import { AddKnowledgeSourceUseCase } from './domain/use-cases/add-knowledge-source.use-case';
@@ -58,15 +58,11 @@ import { KnowledgeNoteRepositoryAdapter } from './outbound/adapters/knowledge-no
 import { KnowledgeSourceRepositoryAdapter } from './outbound/adapters/knowledge-source.repository.adapter';
 import { ProjectDefaultKnowledgeLabAdapter } from './outbound/adapters/project-default-knowledge-lab.adapter';
 import { VectorExtensionAdapter } from './outbound/adapters/vector-extension.adapter';
-import { KnowledgeLabProjectOwnershipMigrationSeed } from './outbound/seed/knowledge-lab-project-ownership-migration.seed';
-import { KnowledgeV2MigrationSeed } from './outbound/seed/knowledge-v2-migration.seed';
-import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project-default-knowledge-lab-migration.seed';
 
 @Module({
   imports: [
     UserSettingsModule,
     ConnectorsModule,
-    DatabaseModule,
     TypeOrmModule.forFeature([
       KnowledgeLabEntity,
       KnowledgeSourceEntity,
@@ -103,13 +99,11 @@ import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project
     CreateKnowledgeArtifactUseCase,
     AgentKnowledgeLabBindingService,
     KnowledgeAccessPolicyService,
-    KnowledgeV2MigrationSeed,
-    KnowledgeLabProjectOwnershipMigrationSeed,
-    ProjectDefaultKnowledgeLabMigrationSeed,
     EnsureProjectDefaultKnowledgeLabService,
     EntityExtractorService,
     KnowledgeGraphService,
     KnowledgeVectorStoreService,
+    SqliteVecExtensionService,
     { provide: VectorExtensionContract, useClass: VectorExtensionAdapter },
     { provide: ProjectDefaultKnowledgeLabContract, useClass: ProjectDefaultKnowledgeLabAdapter },
     { provide: ConversationAutoIngestContract, useClass: ConversationAutoIngestAdapter },

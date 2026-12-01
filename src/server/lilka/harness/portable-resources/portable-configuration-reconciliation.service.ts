@@ -440,7 +440,6 @@ export class PortableConfigurationReconciliationService {
           curationStage: step.curationStage,
           parentRef: step.parentId,
         })),
-        versions: config.versions ?? current?.versions ?? [],
       };
       if (current) Object.assign(current, replacement);
       else next.harness.agencies.push(replacement);

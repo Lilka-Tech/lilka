@@ -1,36 +1,37 @@
-import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
-import { DiagnosticStorageQuotaError } from '@/server/lilka/execution-traces/application/services/diagnostic-storage-budget';
-import { StreamCapacityError } from '@/server/lilka/messages/domain/services/stream-resource-budget';
 import { describe, expect, it } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { DataSource } from 'typeorm';
+import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
 import { ConversationContextHookService } from '@/server/lilka/messages/domain/services/conversation-context-hook.service';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError } from '@/server/lilka/messages/domain/services/stream-idle-timeout';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
+import { DiagnosticStorageQuotaError, migrateDiagnosticStorageBudget } from '@/server/lilka/messages/journal/application/services/diagnostic-storage-budget';
+import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
+import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { StreamCapacityError } from '@/server/shared/helpers/http/stream-resource-budget';
 import { GenerationUnsupportedError } from '@/server/shared/modules/ai/generation-execution-policy';
 
-import { DataSource } from 'typeorm';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { migrateDiagnosticStorageBudget } from '@/server/lilka/execution-traces/application/services/diagnostic-storage-budget';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { ResponsePartBatchEntity } from '@/server/lilka/execution-traces/domain/entities/response-part-batch.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
-import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
 function createLogger(onStorageFull?: () => void) {
   return {
     setContext: () => {},
     info: () => {},
     warn: () => {},
-    error: (entry: unknown) => { if(entry && typeof entry==='object' && 'code' in entry && entry.code==='SQLITE_FULL') onStorageFull?.(); },
+    error: (entry: unknown) => {
+      if (entry && typeof entry === 'object' && 'code' in entry && entry.code === 'SQLITE_FULL') onStorageFull?.();
+    },
     debug: () => {},
     trace: () => {},
   } as any;
@@ -98,13 +99,7 @@ for (const mode of ['quota', 'zero', 'post-save', 'physical-full', 'physical-can
       undefined,
       db,
     );
-    const journal = new ExecutionJournalService(
-      db.getRepository(ExecutionModelCallEntity),
-      db.getRepository(ResponsePartBatchEntity),
-      traces,
-      redaction,
-      db,
-    );
+    const journal = new ExecutionJournalService(db.getRepository(ExecutionModelCallEntity), db.getRepository(ResponsePartBatchEntity), traces, redaction, db);
     const conversationId = crypto.randomUUID(),
       agentId = crypto.randomUUID(),
       projectId = crypto.randomUUID(),
@@ -139,8 +134,10 @@ for (const mode of ['quota', 'zero', 'post-save', 'physical-full', 'physical-can
               yield { type: 'text-delta', text: 'CONFIRMED_PREFIX' };
               await new Promise((r) => setTimeout(r, 130));
             }
-            if (physical) { const [{page_count:pages}]=await db.query('PRAGMA page_count'); await db.query(`PRAGMA max_page_count=${Number(pages)}`); }
-            else if (mode !== 'post-save') await db.query('UPDATE diagnostic_storage_budget SET maxBytes=usedBytes,maxRows=usedRows WHERE id=1');
+            if (physical) {
+              const [{ page_count: pages }] = await db.query('PRAGMA page_count');
+              await db.query(`PRAGMA max_page_count=${Number(pages)}`);
+            } else if (mode !== 'post-save') await db.query('UPDATE diagnostic_storage_budget SET maxBytes=usedBytes,maxRows=usedRows WHERE id=1');
             yield { type: 'text-delta', text: physical ? 'UNCOMMITTED_TAIL'.repeat(2000) : 'UNCOMMITTED_TAIL' };
             if (mode !== 'post-save') {
               await new Promise((r) => setTimeout(r, 130));
@@ -274,7 +271,9 @@ for (const mode of ['quota', 'zero', 'post-save', 'physical-full', 'physical-can
         createLogger(() => {
           fullObservations++;
           if (mode === 'physical-cancel') cancellation.abort(new Error('Actual input cancellation during FULL recovery'));
-          releaseStorage = setTimeout(() => { void db.query('PRAGMA max_page_count=2147483646'); }, 20);
+          releaseStorage = setTimeout(() => {
+            void db.query('PRAGMA max_page_count=2147483646');
+          }, 20);
         }),
       );
 
@@ -298,7 +297,13 @@ for (const mode of ['quota', 'zero', 'post-save', 'physical-full', 'physical-can
           }
         })(),
       ).rejects.toThrow(physical ? 'SQLITE_FULL' : 'DIAGNOSTIC_STORAGE_QUOTA_EXCEEDED');
-      if (physical) { expect(fullObservations).toBe(1); expect(cancellation.signal.aborted).toBe(mode === 'physical-cancel'); const expectedStatus=mode==='physical-cancel'?'cancelled':'failed'; expect((await db.query('SELECT status FROM execution_model_call_entity')).map((row: {status:string})=>row.status)).toEqual([expectedStatus]); expect((await db.query('SELECT status FROM execution_trace_entity')).map((row: {status:string})=>row.status)).toEqual([expectedStatus]); }
+      if (physical) {
+        expect(fullObservations).toBe(1);
+        expect(cancellation.signal.aborted).toBe(mode === 'physical-cancel');
+        const expectedStatus = mode === 'physical-cancel' ? 'cancelled' : 'failed';
+        expect((await db.query('SELECT status FROM execution_model_call_entity')).map((row: { status: string }) => row.status)).toEqual([expectedStatus]);
+        expect((await db.query('SELECT status FROM execution_trace_entity')).map((row: { status: string }) => row.status)).toEqual([expectedStatus]);
+      }
       const rows = await db.query('SELECT * FROM canonical_message');
       expect(rows).toHaveLength(1);
       expect(rows[0].generationRunId).toBe(runId);

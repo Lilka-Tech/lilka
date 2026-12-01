@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ProjectSystemSeedContract } from '@/server/lilka/projects/domain/contracts/project-system-seed.contract';
-import { ProjectLilkagentSeedService } from '../../domain/services/project-lilkagent.seed.service';
+import { ProjectLilkagentSeedService } from '../../application/services/project-lilkagent.seed.service';
 
 /** Binds project creation to the per-project lilkagent bootstrap agent. */
 @Injectable()

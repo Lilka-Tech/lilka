@@ -4,12 +4,12 @@ import type { DataSource } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { EffectiveHookPlanResolver } from '@/server/lilka/hooks/application/planning';
 import type { HookPlanDefinition } from '@/server/lilka/hooks/application/planning/effective-hook-plan-resolver';
 import { HookConfigurationRepository, HookRevisionConflictError } from '@/server/lilka/hooks/domain';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
@@ -17,6 +17,7 @@ import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { HookActionConfigSchema, HookActionGraphSchema, type HookEventName } from '@/server/shared/hooks';
 import type { UUID } from '@/server/shared/types/uuid';
+import { HookDotAgentsService } from '../application/services/hook-dotagents.service';
 import { HookMigrationDiagnosticEntity } from '../domain/entities/hook-migration-diagnostic.entity';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '../outbound/actions/registered-skill-script.catalog';
 import { type HookDefinitionDraft, HookDefinitionDraftSchema } from './dtos/hook-configuration.dto';
@@ -30,6 +31,7 @@ export class HookConfigurationService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly skillScripts?: SkillScriptService,
     private readonly skillFileSync?: SkillFileSyncService,
+    private readonly dotagents?: HookDotAgentsService,
   ) {
     this.repository = new HookConfigurationRepository(dataSource);
   }
@@ -79,7 +81,7 @@ export class HookConfigurationService {
   async create(actorId: string, draft: HookDefinitionDraft) {
     await this.assertOwner(actorId, draft.owner);
     await this.assertReferences(draft);
-    return this.repository.createDefinition(
+    const created = await this.repository.createDefinition(
       {
         ownerType: draft.owner.type,
         ownerId: draft.owner.id,
@@ -92,17 +94,20 @@ export class HookConfigurationService {
         revision: 1,
         migrationSource: null,
       },
-      draft.actions.map(({ config, failurePolicy }) => ({
+      draft.actions.map(({ config, failurePolicy, parallel }) => ({
         id: config.id,
         kind: config.kind,
         enabled: config.enabled,
         order: config.order,
+        parallel,
         condition: config.condition,
         config,
         failurePolicy,
         revision: 1,
       })),
     );
+    await this.syncDotAgents(created);
+    return created;
   }
 
   async update(actorId: string, id: string, expectedRevision: number, draft: HookDefinitionDraft) {
@@ -121,11 +126,12 @@ export class HookConfigurationService {
           condition: draft.condition,
           decisionPrelude: draft.decisionPrelude ?? null,
         },
-        draft.actions.map(({ config, failurePolicy }) => ({
+        draft.actions.map(({ config, failurePolicy, parallel }) => ({
           id: config.id,
           kind: config.kind,
           enabled: config.enabled,
           order: config.order,
+          parallel,
           condition: config.condition,
           config,
           failurePolicy,
@@ -133,6 +139,7 @@ export class HookConfigurationService {
         })),
       );
       await this.clearMigrationDiagnostics(current);
+      await this.syncDotAgents(updated);
       return updated;
     } catch (error) {
       if (error instanceof HookRevisionConflictError) throw new ConflictException(error.message);
@@ -145,6 +152,7 @@ export class HookConfigurationService {
     try {
       await this.repository.deleteDefinition(id, expectedRevision);
       await this.clearMigrationDiagnostics(current);
+      await this.dotagents?.removeHook(current as never).catch(() => undefined);
     } catch (error) {
       if (error instanceof HookRevisionConflictError) throw new ConflictException(error.message);
       throw error;
@@ -193,10 +201,11 @@ export class HookConfigurationService {
         condition: draft.condition,
         decisionPrelude: draft.decisionPrelude ?? null,
         revision: replaced?.revision ?? 0,
-        actions: draft.actions.map(({ config, failurePolicy }) => ({
+        actions: draft.actions.map(({ config, failurePolicy, parallel }) => ({
           id: config.id,
           enabled: config.enabled,
           order: config.order,
+          parallel,
           revision: 0,
           condition: config.condition ?? null,
           config,
@@ -213,7 +222,13 @@ export class HookConfigurationService {
     });
   }
 
-  async executions(actorId: string, projectId: string, cursor = '0', limit = 50, scope?: { conversationId?: string; taskId?: string; generationRunId?: string }) {
+  async executions(
+    actorId: string,
+    projectId: string,
+    cursor = '0',
+    limit = 50,
+    scope?: { conversationId?: string; taskId?: string; generationRunId?: string },
+  ) {
     await this.assertOwner(actorId, { type: 'project', id: projectId });
     const offset = Number(cursor);
     const query = this.dataSource
@@ -225,7 +240,8 @@ export class HookConfigurationService {
     if (scope?.conversationId) query.andWhere('trace.conversationId = :conversationId', { conversationId: scope.conversationId });
     if (scope?.taskId) query.andWhere('trace.taskId = :taskId', { taskId: scope.taskId });
     if (scope?.generationRunId) query.andWhere('trace.generationRunId = :generationRunId', { generationRunId: scope.generationRunId });
-    const rows = await query.orderBy('event.occurredAt', 'DESC')
+    const rows = await query
+      .orderBy('event.occurredAt', 'DESC')
       .addOrderBy('event.sequence', 'DESC')
       .addOrderBy('event.id', 'DESC')
       .skip(offset)
@@ -243,6 +259,38 @@ export class HookConfigurationService {
       items,
       nextCursor: rows.length > limit ? String(offset + items.length) : null,
     };
+  }
+
+  async listDotAgentsFiles(actorId: string, projectId: string) {
+    await this.assertProjectOwner(actorId, projectId);
+    if (!this.dotagents) return { files: [] };
+    return { files: await this.dotagents.listFiles(projectId) };
+  }
+
+  async exportDotAgentsProject(actorId: string, projectId: string) {
+    await this.assertProjectOwner(actorId, projectId);
+    if (!this.dotagents) return { exported: 0, files: [] };
+    return this.dotagents.exportProject(projectId);
+  }
+
+  async importDotAgentsHooks(actorId: string, projectId: string) {
+    await this.assertProjectOwner(actorId, projectId);
+    if (!this.dotagents) return { imported: 0, created: 0, diagnostics: [{ name: '', error: 'HOOK_DOTAGENTS_UNAVAILABLE' }] };
+    return this.dotagents.importAll(projectId, { userOwnerId: actorId });
+  }
+
+  async writeDotAgentsHook(actorId: string, projectId: string, name: string, yaml: string, expectedYaml?: string) {
+    await this.assertProjectOwner(actorId, projectId);
+    if (!this.dotagents) throw new NotFoundException('HOOK_DOTAGENTS_UNAVAILABLE');
+    const file = await this.dotagents.writeFile(projectId, name, yaml, { expectedYaml });
+    const imported = await this.dotagents.importFile(projectId, file.name, file.yaml, { userOwnerId: actorId });
+    return { ...file, imported };
+  }
+
+  async exportDotAgentsHook(actorId: string, id: string) {
+    const definition = await this.owned(actorId, id);
+    if (!this.dotagents) throw new NotFoundException('HOOK_DOTAGENTS_UNAVAILABLE');
+    return this.dotagents.exportHook(definition as never);
   }
 
   async diagnostics(actorId: string, owner: HookDefinitionDraft['owner']) {
@@ -275,6 +323,11 @@ export class HookConfigurationService {
           diagnostic: row.code,
         })),
     ];
+  }
+
+  /** DB is authoritative for the runtime; the YAML projection is best-effort after commit. */
+  private async syncDotAgents(definition: unknown): Promise<void> {
+    await this.dotagents?.exportHook(definition as never).catch(() => undefined);
   }
 
   private async clearMigrationDiagnostics(definition: { id: string; ownerId: string; migrationSource: { kind: string; id: string } | null }) {

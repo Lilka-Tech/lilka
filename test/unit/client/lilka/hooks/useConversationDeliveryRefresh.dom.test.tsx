@@ -9,20 +9,35 @@ it('refreshes only the visible conversation through parent completion until its 
   const timers = new Map<number, () => void>();
   const intervals: number[] = [];
   let nextTimer = 0;
-  browser.setInterval = ((callback: () => void, delay: number) => { intervals.push(delay); timers.set(++nextTimer, callback); return nextTimer; }) as typeof browser.setInterval;
-  browser.clearInterval = ((id: number) => { timers.delete(id); }) as typeof browser.clearInterval;
+  browser.setInterval = ((callback: () => void, delay: number) => {
+    intervals.push(delay);
+    timers.set(++nextTimer, callback);
+    return nextTimer;
+  }) as typeof browser.setInterval;
+  browser.clearInterval = ((id: number) => {
+    timers.delete(id);
+  }) as typeof browser.clearInterval;
   const { createRoot } = await import('react-dom/client');
   const container = document.createElement('div');
   const root = createRoot(container);
   const calls: string[] = [];
   function Probe({ active = false, status, visible = true, id = 'root' }: { active?: boolean; status?: string; visible?: boolean; id?: string }) {
-    useConversationDeliveryRefresh({ conversationId: id, surfaceActive: visible, activeGeneration: active,
+    useConversationDeliveryRefresh({
+      conversationId: id,
+      surfaceActive: visible,
+      activeGeneration: active,
       messages: status ? [{ conversationId: 'root', providerMetadata: { subagentDeliveryReceipt: { executionStatus: status } } }] : [],
-      refresh: current => { calls.push(current); },
+      refresh: (current) => {
+        calls.push(current);
+      },
     });
     return null;
   }
-  const tick = async () => act(async () => { for (const callback of timers.values()) callback(); await Promise.resolve(); });
+  const tick = async () =>
+    act(async () => {
+      for (const callback of timers.values()) callback();
+      await Promise.resolve();
+    });
   try {
     await act(async () => root.render(<Probe />));
     expect(timers.size).toBe(0);
@@ -44,7 +59,7 @@ it('refreshes only the visible conversation through parent completion until its 
     await act(async () => root.render(<Probe active id="other-chat" />));
     await tick();
     expect(calls.at(-1)).toBe('other-chat');
-    expect(intervals.every(interval => interval === 2_000)).toBe(true);
+    expect(intervals.every((interval) => interval === 2_000)).toBe(true);
   } finally {
     await act(async () => root.unmount());
     expect(timers.size).toBe(0);

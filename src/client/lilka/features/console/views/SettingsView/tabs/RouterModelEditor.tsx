@@ -1,5 +1,6 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { t as uiText } from '@/client/lilka/i18n';
 import { isRouterModelEligible, type RouterConfig, type RouterEntry } from './router-model-options';
 
 type Model = {
@@ -75,7 +76,7 @@ export function RouterModelEditor({
                 ? 'Usar o modelo decisor'
                 : 'Selecione um modelo…'}
             </option>
-            {entry.id && !selected ? <option value={entry.id}>Modelo indisponível — selecione outro</option> : null}
+            {entry.id && !selected ? <option value={entry.id}>{uiText('settings.router.modelUnavailable')}</option> : null}
             {options.map((model) => (
               <option key={model.id} value={model.id}>
                 {model.provider?.name} · {model.name}
@@ -85,10 +86,10 @@ export function RouterModelEditor({
           </select>
         </label>
         {selected?.interactionKind === 'choice' ? (
-          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>Usa a conexão própria do modelo System 1.</span>
+          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('settings.router.system1OwnConnection')}</span>
         ) : (
           <label style={{ minWidth: 160 }}>
-            Conexão
+            {uiText('settings.router.connection')}
             <select
               className={INPUT_CLASS}
               aria-label={`Conexão de ${label}`}
@@ -96,9 +97,9 @@ export function RouterModelEditor({
               disabled={disabled || !entry.id}
               onChange={(event) => change({ ...entry, credentialId: event.target.value || undefined })}
             >
-              <option value="">Chave principal</option>
+              <option value="">{uiText('settings.router.primaryKey')}</option>
               {entry.credentialId && !credentials.some((key) => key.id === entry.credentialId) ? (
-                <option value={entry.credentialId}>Conexão indisponível</option>
+                <option value={entry.credentialId}>{uiText('settings.router.connectionUnavailable')}</option>
               ) : null}
               {credentials.map((key) => (
                 <option key={key.id} value={key.id}>
@@ -114,12 +115,9 @@ export function RouterModelEditor({
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12 }}>
-        A cada interação, os participantes recebem o pedido em paralelo. O decisor avalia as respostas antes de entregar o resultado. Somente o decisor pode ser
-        System 1. Conexões ACP e modelos da conta GitHub Copilot não participam deste modo.
-      </p>
+      <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.router.parallel.help')}</p>
       <fieldset disabled={disabled} style={{ border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-sm)', padding: 12 }}>
-        <legend>Participantes em paralelo</legend>
+        <legend>{uiText('settings.router.parallel.title')}</legend>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {config.candidates.map((entry, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: Controlled rows retain focus by position while participants are edited.
@@ -134,7 +132,7 @@ export function RouterModelEditor({
                 disabled={disabled || config.candidates.length <= 1}
                 onClick={() => onChange({ ...config, candidates: config.candidates.filter((_, position) => position !== index) })}
               >
-                Remover
+                {uiText('common.remove')}
               </Button>
             </div>
           ))}
@@ -144,25 +142,23 @@ export function RouterModelEditor({
           disabled={disabled || config.candidates.length >= 20}
           onClick={() => onChange({ ...config, candidates: [...config.candidates, { type: 'model', id: '' }] })}
         >
-          Adicionar participante
+          {uiText('settings.router.parallel.add')}
         </Button>
-        <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>
-          Escolha de 1 a 20 participantes distintos. Você pode usar o mesmo modelo com conexões diferentes.
-        </div>
+        <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', marginTop: 6 }}>{uiText('settings.router.parallel.limits')}</div>
       </fieldset>
       {picker('Modelo decisor', config.decisionModel, 'decision', (entry) => onChange({ ...config, decisionModel: entry }))}
       <label>
-        Resposta final
+        {uiText('settings.router.finalResponse')}
         <select
           className={INPUT_CLASS}
-          aria-label="Resposta final"
+          aria-label={uiText('settings.router.finalResponse')}
           value={config.mode}
           disabled={disabled}
           onChange={(event) => onChange({ ...config, mode: event.target.value as RouterConfig['mode'] })}
         >
-          <option value="select">Selecionar a melhor resposta</option>
-          <option value="synthesize">Mesclar em uma nova resposta</option>
-          <option value="auto">Decisor escolhe entre selecionar e mesclar</option>
+          <option value="select">{uiText('settings.router.mode.select')}</option>
+          <option value="synthesize">{uiText('settings.router.mode.synthesize')}</option>
+          <option value="auto">{uiText('settings.router.mode.auto')}</option>
         </select>
       </label>
       {config.mode !== 'select' ? (
@@ -170,16 +166,14 @@ export function RouterModelEditor({
           {picker('Modelo de síntese', config.synthesisModel ?? { type: 'model', id: '' }, 'synthesis', (entry) =>
             onChange({ ...config, synthesisModel: entry.id ? entry : undefined }),
           )}
-          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
-            O modelo de síntese escreve a resposta combinada após a decisão. Essa etapa acrescenta tempo e consumo.
-          </div>
+          <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('settings.router.synthesis.help')}</div>
         </>
       ) : null}
       <label>
-        Critérios de decisão
+        {uiText('settings.router.criteria')}
         <textarea
           className={INPUT_CLASS}
-          aria-label="Critérios de decisão"
+          aria-label={uiText('settings.router.criteria')}
           rows={3}
           maxLength={10000}
           value={config.criteria}
@@ -188,13 +182,13 @@ export function RouterModelEditor({
         />
       </label>
       <details>
-        <summary>Tempo e consumo</summary>
+        <summary>{uiText('settings.router.budget.title')}</summary>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
           <label>
-            Prazo dos participantes (segundos)
+            {uiText('settings.router.budget.candidateTimeout')}
             <input
               className={INPUT_CLASS}
-              aria-label="Prazo dos participantes (segundos)"
+              aria-label={uiText('settings.router.budget.candidateTimeout')}
               type="number"
               min={0.1}
               step={0.1}
@@ -205,10 +199,10 @@ export function RouterModelEditor({
             />
           </label>
           <label>
-            Prazo do decisor (segundos)
+            {uiText('settings.router.budget.decisionTimeout')}
             <input
               className={INPUT_CLASS}
-              aria-label="Prazo do decisor (segundos)"
+              aria-label={uiText('settings.router.budget.decisionTimeout')}
               type="number"
               min={0.1}
               step={0.1}
@@ -219,10 +213,10 @@ export function RouterModelEditor({
             />
           </label>
           <label>
-            Limite de tokens por resposta
+            {uiText('settings.router.budget.maxTokens')}
             <input
               className={INPUT_CLASS}
-              aria-label="Limite de tokens por resposta"
+              aria-label={uiText('settings.router.budget.maxTokens')}
               type="number"
               min={1}
               max={32768}
@@ -232,10 +226,7 @@ export function RouterModelEditor({
             />
           </label>
         </div>
-        <p style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
-          O decisor usa as respostas completas disponíveis dentro do prazo. Cada participante chamado consome recursos, mesmo quando sua resposta não é
-          escolhida.
-        </p>
+        <p style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.router.budget.help')}</p>
       </details>
     </div>
   );

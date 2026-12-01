@@ -40,7 +40,7 @@ describe('tool permission card delivery', () => {
     const html = renderTool(true);
     expect(html).toContain('generate_video_with_a_long_name</div>');
     expect(html).toContain('overflow-wrap:anywhere');
-    expect(html).toContain('System 1: context_dependent');
+    expect(html).toContain('Permission selected');
     expect(html).not.toContain('choice / generate by context');
     expect(html).toContain('flex-direction:column');
   });

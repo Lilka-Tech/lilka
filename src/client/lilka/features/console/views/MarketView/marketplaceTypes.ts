@@ -11,6 +11,7 @@ export const MARKETPLACE_TYPES = {
   toolPack: { label: 'tool pack', category: 'Tool packs', icon: 'Box' },
   theme: { label: uiText('components.theme.ed63f7'), category: uiText('components.themes.e0ea95'), icon: 'Settings' },
   iconTheme: { label: uiText('console.icons.dbc999'), category: uiText('console.icons.3cd9b3'), icon: 'Image' },
+  hook: { label: 'Hooks', category: 'DotAgents', icon: 'Prompt' },
 } satisfies Record<ListingType, { label: string; category: string; icon: IconName }>;
 
 export const marketplaceTypeLabel = (type: ListingType): string => MARKETPLACE_TYPES[type].label;

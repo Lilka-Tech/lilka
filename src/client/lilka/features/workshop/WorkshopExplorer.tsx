@@ -1,8 +1,10 @@
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { EditorialBadge } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -12,36 +14,13 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
+import { encodeDotAgentsPackId, encodeDotAgentsToolId, parseDotAgentsPackId, parseDotAgentsToolId } from './editors/tools/dotagentsToolId';
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
-
-const explorerStyle: CSSProperties = {
-  width: 280,
-  minWidth: 240,
-  maxWidth: 320,
-  display: 'flex',
-  flexDirection: 'column',
-  borderRight: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg)',
-  overflow: 'hidden',
-  flexShrink: 0,
-};
 
 const searchWrapStyle: CSSProperties = {
   padding: '0 14px 10px',
   flexShrink: 0,
-};
-
-const searchInputStyle: CSSProperties = {
-  width: '100%',
-  height: 30,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 6,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  padding: '0 10px 0 30px',
-  fontSize: 12,
-  boxSizing: 'border-box',
 };
 
 const searchIconStyle: CSSProperties = {
@@ -51,32 +30,6 @@ const searchIconStyle: CSSProperties = {
   transform: 'translateY(-50%)',
   pointerEvents: 'none',
   color: 'var(--lk-fg-3)',
-};
-
-const listStyle: CSSProperties = {
-  flex: 1,
-  overflowY: 'auto',
-  overflowX: 'hidden',
-  padding: '0 8px 12px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-};
-
-const itemStyle: CSSProperties = {
-  width: '100%',
-  border: '1px solid transparent',
-  borderRadius: 8,
-  padding: '10px 12px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 3,
-  cursor: 'pointer',
-  textAlign: 'left',
-  fontFamily: 'var(--lk-ff)',
-  color: 'var(--lk-fg)',
-  background: 'transparent',
-  transition: 'background 0.1s, border-color 0.1s',
 };
 
 const itemNameStyle: CSSProperties = {
@@ -100,18 +53,8 @@ const itemMetaStyle: CSSProperties = {
 const itemBadgeRowStyle: CSSProperties = {
   display: 'flex',
   gap: 4,
-  marginTop: 2,
+  marginTop: 3,
   flexWrap: 'wrap',
-};
-
-const badgeStyle: CSSProperties = {
-  fontSize: 10,
-  fontWeight: 600,
-  padding: '1px 6px',
-  borderRadius: 4,
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  color: 'var(--lk-fg-3)',
 };
 
 const contextMenuStyle: CSSProperties = {
@@ -247,6 +190,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState>(null);
+  const navigate = useNavigate();
   const utils = trpc.useUtils();
   const { toggleWorkshopExplorerHidden } = useWorkspaceChrome();
 
@@ -269,6 +213,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
   const saveTool = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: (tool) => {
       void utils.customToolRouter.list.invalidate({ projectId });
+      void utils.toolRouter.listScopedTools.invalidate();
       onSelectResource((tool as { ref: string }).ref);
       toast.showSuccess(uiText('workshop.tool.created.configure.and.test.it.before.granting.access.e969d3'));
     },
@@ -276,8 +221,18 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
   const saveToolPack = trpc.customToolRouter.savePack.useMutation({
     onSuccess: (pack) => {
       void utils.customToolRouter.list.invalidate({ projectId });
+      void utils.toolRouter.listScopedTools.invalidate();
       onSelectResource(`pack:${(pack as { ref: string }).ref}`);
       toast.showSuccess(uiText('workshop.tool.pack.created.with.an.initial.tool.2e9d4d'));
+    },
+  });
+  const restoreDefaultTools = trpc.toolRouter.restoreDefaultTools.useMutation({
+    onSuccess: (result) => {
+      void utils.toolRouter.listScopedTools.invalidate();
+      void utils.toolRouter.listOfficialPacks.invalidate();
+      void utils.toolRouter.queryTools.invalidate();
+      void utils.toolGroupRouter.queryToolGroups.invalidate();
+      toast.showSuccess(`Tools padrão restauradas em ~/.agents/tools/ (${result.totalTools} tools).`);
     },
   });
 
@@ -313,6 +268,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     onSuccess: () => {
       setDeleteConfirm(null);
       void utils.customToolRouter.list.invalidate({ projectId });
+      void utils.toolRouter.listScopedTools.invalidate();
       onSelectResource('');
       toast.showInfo(uiText('components.tool.removed.79dbc6'));
     },
@@ -321,6 +277,31 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     onSuccess: () => {
       setDeleteConfirm(null);
       void utils.customToolRouter.list.invalidate({ projectId });
+      void utils.toolRouter.listScopedTools.invalidate();
+      onSelectResource('');
+      toast.showInfo(uiText('components.tool.pack.removed.e299ee'));
+    },
+  });
+  const deleteDotAgentsTool = trpc.toolRouter.deleteScopedTool.useMutation({
+    onSuccess: () => {
+      setDeleteConfirm(null);
+      void utils.toolRouter.listScopedTools.invalidate();
+      void utils.toolRouter.listOfficialPacks.invalidate();
+      void utils.toolRouter.queryTools.invalidate();
+      void utils.toolGroupRouter.queryToolGroups.invalidate();
+      void utils.customToolRouter.list.invalidate();
+      onSelectResource('');
+      toast.showInfo(uiText('components.tool.removed.79dbc6'));
+    },
+  });
+  const deleteDotAgentsPack = trpc.toolRouter.deleteToolPack.useMutation({
+    onSuccess: () => {
+      setDeleteConfirm(null);
+      void utils.toolRouter.listScopedTools.invalidate();
+      void utils.toolRouter.listOfficialPacks.invalidate();
+      void utils.toolRouter.queryTools.invalidate();
+      void utils.toolGroupRouter.queryToolGroups.invalidate();
+      void utils.customToolRouter.list.invalidate();
       onSelectResource('');
       toast.showInfo(uiText('components.tool.pack.removed.e299ee'));
     },
@@ -362,9 +343,29 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     if (type === 'agents') deleteAgent.mutate({ id });
     else if (type === 'agencies') deleteAgency.mutate({ id });
     else if (type === 'commands') deleteCommand.mutate({ projectId, id });
-    else if (type === 'tools' && id.startsWith('pack:')) deleteToolPack.mutate({ projectId, packRef: id.slice(5), force: false });
-    else if (type === 'tools') deleteTool.mutate({ projectId, toolRef: id, force: false });
-  }, [deleteConfirm, deleteAgent, deleteAgency, deleteCommand, deleteTool, deleteToolPack, projectId]);
+    else if (type === 'tools') {
+      const parsedTool = parseDotAgentsToolId(id);
+      const parsedPack = parseDotAgentsPackId(id);
+      if (parsedTool) {
+        deleteDotAgentsTool.mutate({
+          scope: parsedTool.scope,
+          projectId: parsedTool.scope === 'project' ? projectId : null,
+          slug: parsedTool.slug,
+          packSlug: parsedTool.packSlug,
+        });
+      } else if (parsedPack) {
+        deleteDotAgentsPack.mutate({
+          scope: parsedPack.scope,
+          projectId: parsedPack.scope === 'project' ? projectId : null,
+          slug: parsedPack.slug,
+        });
+      } else if (id.startsWith('pack:')) {
+        deleteToolPack.mutate({ projectId, packRef: id.slice(5), force: false });
+      } else {
+        deleteTool.mutate({ projectId, toolRef: id, force: false });
+      }
+    }
+  }, [deleteConfirm, deleteAgent, deleteAgency, deleteCommand, deleteTool, deleteToolPack, deleteDotAgentsTool, deleteDotAgentsPack, projectId]);
 
   const handleCancelDelete = useCallback(() => {
     setDeleteConfirm(null);
@@ -490,17 +491,10 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
   };
 
   const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
+  void toggleWorkshopExplorerHidden;
 
   return (
     <aside
-      style={{
-        ...explorerStyle,
-        display: undefined,
-        width: undefined,
-        minWidth: undefined,
-        maxWidth: undefined,
-        background: undefined,
-      }}
       className={harnessStyles.workshopExplorer}
       aria-label={uiText('workshop.explorer.175ffa', {
         value0: typeConfig.label,
@@ -541,11 +535,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
             })}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{
-              ...searchInputStyle,
-              height: undefined,
-              background: undefined,
-            }}
+            style={{ paddingLeft: 30, boxSizing: 'border-box', width: '100%' }}
             className={harnessStyles.workshopSearch}
             aria-label={uiText('workshop.search.8a4181', {
               value0: typeConfig.label.toLowerCase(),
@@ -579,17 +569,43 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           </Button>
         ) : null}
         {resourceType === 'tools' ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            onClick={handleCreatePack}
-            aria-label={uiText('workshop.create.tool.pack.85fdd4')}
-            disabled={saveToolPack.isPending}
-            style={{ height: 28, width: 28 }}
-          >
-            <Icon name="Tool" size="sm" />
-          </Button>
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              onClick={() => navigate('/console/market')}
+              aria-label={uiText('workshop.openMarketplace')}
+              title={uiText('workshop.openMarketplace')}
+              style={{ height: 28, width: 28 }}
+            >
+              <Icon name="Market" size="sm" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              onClick={() => restoreDefaultTools.mutate({ overwriteExisting: false })}
+              aria-label={uiText('workshop.restoreDefaultTools')}
+              title={uiText('workshop.restoreDefaultTools')}
+              disabled={restoreDefaultTools.isPending}
+              style={{ height: 28, width: 28 }}
+            >
+              <Icon name="Refresh" size="sm" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              onClick={handleCreatePack}
+              aria-label={uiText('workshop.create.tool.pack.85fdd4')}
+              title={uiText('workshop.create.tool.pack.85fdd4')}
+              disabled={saveToolPack.isPending}
+              style={{ height: 28, width: 28 }}
+            >
+              <Icon name="Tool" size="sm" />
+            </Button>
+          </>
         ) : null}
         <Button
           variant="primary"
@@ -647,13 +663,23 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           type={deleteConfirm.type}
           onConfirm={handleConfirmDelete}
           onCancel={handleCancelDelete}
-          isPending={deleteAgent.isPending || deleteAgency.isPending || deleteCommand.isPending || deleteTool.isPending || deleteToolPack.isPending}
+          isPending={
+            deleteAgent.isPending ||
+            deleteAgency.isPending ||
+            deleteCommand.isPending ||
+            deleteTool.isPending ||
+            deleteToolPack.isPending ||
+            deleteDotAgentsTool.isPending ||
+            deleteDotAgentsPack.isPending
+          }
           errorMessage={
             deleteAgent.error?.message ??
             deleteAgency.error?.message ??
             deleteCommand.error?.message ??
             deleteTool.error?.message ??
-            deleteToolPack.error?.message
+            deleteToolPack.error?.message ??
+            deleteDotAgentsTool.error?.message ??
+            deleteDotAgentsPack.error?.message
           }
         />
       )}
@@ -728,105 +754,225 @@ function ToolExplorerList({
   search: string;
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
-  const query = trpc.customToolRouter.list.useQuery({ projectId });
-  const tools = useMemo(() => {
-    const all = (query.data?.tools ?? []).filter(
-      (tool) => Boolean(tool.ref) && `${tool.name} ${tool.description ?? ''}`.toLowerCase().includes(search.toLowerCase()),
-    );
-    return {
-      workbench: all.filter((tool) => (tool.executor as { type?: string } | null)?.type !== 'cognitive-runtime'),
-      cognitiveRuntime: all.filter((tool) => (tool.executor as { type?: string } | null)?.type === 'cognitive-runtime'),
-    };
-  }, [query.data, search]);
-  const packs = useMemo(
-    () => (query.data?.packs ?? []).filter((pack) => `${pack.name} ${pack.description ?? ''}`.toLowerCase().includes(search.toLowerCase())),
-    [query.data, search],
-  );
-  if (query.isLoading)
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'user' | 'project'>('all');
+  const scopedQuery = trpc.toolRouter.listScopedTools.useQuery({ projectId });
+
+  const grouped = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const rawPacks = (scopedQuery.data?.packs ?? []).filter((pack) => scopeFilter === 'all' || pack.scope === scopeFilter);
+    const rawTools = (scopedQuery.data?.tools ?? []).filter((tool) => {
+      if (scopeFilter !== 'all' && tool.scope !== scopeFilter) return false;
+      if (!query) return true;
+      const def = tool.definition as Record<string, unknown>;
+      const hay =
+        `${tool.slug} ${String(def.name ?? '')} ${String(def.display_name ?? '')} ${String(def.description ?? '')} ${tool.packSlug ?? ''}`.toLowerCase();
+      return hay.includes(query);
+    });
+
+    const packMap = new Map<
+      string,
+      {
+        key: string;
+        scope: 'user' | 'project';
+        slug: string;
+        name: string;
+        description: string;
+        tools: typeof rawTools;
+      }
+    >();
+
+    for (const pack of rawPacks) {
+      const key = `${pack.scope}:${pack.slug}`;
+      const def = pack.definition as Record<string, unknown>;
+      packMap.set(key, {
+        key,
+        scope: pack.scope,
+        slug: pack.slug,
+        name: String(def.name ?? pack.slug),
+        description: String(def.description ?? ''),
+        tools: [],
+      });
+    }
+
+    const standalone: typeof rawTools = [];
+    for (const tool of rawTools) {
+      if (!tool.packSlug) {
+        standalone.push(tool);
+        continue;
+      }
+      const key = `${tool.scope}:${tool.packSlug}`;
+      let bucket = packMap.get(key);
+      if (!bucket) {
+        bucket = {
+          key,
+          scope: tool.scope,
+          slug: tool.packSlug,
+          name: tool.packSlug,
+          description: '',
+          tools: [],
+        };
+        packMap.set(key, bucket);
+      }
+      bucket.tools.push(tool);
+    }
+
+    const packBuckets = [...packMap.values()]
+      .filter((bucket) => {
+        if (!query) return true;
+        return bucket.tools.length > 0 || `${bucket.name} ${bucket.slug} ${bucket.description}`.toLowerCase().includes(query);
+      })
+      .sort((a, b) => {
+        if (a.scope !== b.scope) return a.scope === 'project' ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+
+    return { packBuckets, standalone };
+  }, [scopedQuery.data, scopeFilter, search]);
+
+  if (scopedQuery.isLoading)
     return (
-      <InlineStatus icon="Refresh" compact>
-        {uiText('components.loading.9e0a40')}
-      </InlineStatus>
+      <div style={{ padding: 20, textAlign: 'center' }}>
+        <InlineStatus icon="Refresh" compact>
+          {uiText('components.loading.9e0a40')}
+        </InlineStatus>
+      </div>
     );
-  if (!tools.workbench.length && !tools.cognitiveRuntime.length && !packs.length)
+  if (scopedQuery.isError)
     return (
-      <EmptyState
-        icon="Tool"
-        title={uiText('workshop.no.tools.1b1707')}
-        description={uiText('workshop.create.this.project.s.first.tool.f52781')}
-        density="panel"
-      />
-    );
-  return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="group" aria-label={uiText('components.tool.list.f4358c')}>
-      {packs.map((pack) => (
-        <ResourceListItem
-          key={`pack:${pack.ref}`}
-          id={`pack:${pack.ref}`}
-          name={pack.name}
-          description={pack.description}
-          isActive={activeResourceId === `pack:${pack.ref}`}
-          onSelect={onSelectResource}
-          badges={['pack', pack.version, pack.status]}
-          onContextMenu={(event) => onContextMenu(event, `pack:${pack.ref}`, pack.name, false)}
+      <div style={{ padding: 12 }}>
+        <EmptyState
+          icon="X"
+          title={uiText('connectors.error.8dba36')}
+          description={scopedQuery.error?.message || uiText('workshop.no.tools.1b1707')}
+          actions={[{ label: uiText('components.try.again.04fc24'), variant: 'secondary', onClick: () => void scopedQuery.refetch() }]}
+          density="panel"
+          tone="error"
         />
-      ))}
-      {tools.workbench.length ? (
-        <div
-          style={{
-            padding: '6px 10px 2px',
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: '0.04em',
-            color: 'var(--lk-fg-3)',
-          }}
-        >
-          {uiText('workshop.toolCategory.workbench.a1c060')}
+      </div>
+    );
+
+  const hasAny = grouped.packBuckets.length > 0 || grouped.standalone.length > 0;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      <div style={{ display: 'flex', gap: 4, padding: '0 14px 8px', flexShrink: 0 }}>
+        {(
+          [
+            { id: 'all', label: 'Todas' },
+            { id: 'user', label: '~/.agents' },
+            { id: 'project', label: 'Projeto' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setScopeFilter(tab.id)}
+            style={{
+              flex: 1,
+              padding: '4px 6px',
+              fontSize: 11,
+              fontWeight: scopeFilter === tab.id ? 600 : 500,
+              borderRadius: 6,
+              border: '1px solid var(--lk-border)',
+              background: scopeFilter === tab.id ? 'var(--lk-accent-soft)' : 'transparent',
+              color: scopeFilter === tab.id ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+              cursor: 'pointer',
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {!hasAny ? (
+        <div style={{ padding: 12 }}>
+          <EmptyState icon="Tool" title={uiText('workshop.no.tools.1b1707')} description={uiText('workshop.noToolsInScope')} density="panel" />
         </div>
-      ) : null}
-      {tools.workbench.map((tool) => {
-        const ref = tool.ref ?? '';
-        return (
-          <ResourceListItem
-            key={ref}
-            id={ref}
-            name={tool.displayName ?? tool.name}
-            description={tool.description}
-            isActive={activeResourceId === tool.ref}
-            onSelect={onSelectResource}
-            badges={[String((tool.executor as { type?: string } | null)?.type ?? 'unresolved'), tool.version ?? 'draft', tool.status]}
-            onContextMenu={(event) => onContextMenu(event, ref, tool.displayName ?? tool.name, false)}
-          />
-        );
-      })}
-      {tools.cognitiveRuntime.length ? (
-        <div
-          style={{
-            padding: '10px 10px 2px',
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: '0.04em',
-            color: 'var(--lk-fg-3)',
-          }}
-        >
-          {uiText('workshop.toolCategory.cognitiveRuntime.a1c061')}
+      ) : (
+        <div className={harnessStyles.workshopList} role="group" aria-label={uiText('components.tool.list.f4358c')}>
+          {grouped.packBuckets.map((bucket) => {
+            const packId = encodeDotAgentsPackId(bucket.scope, bucket.slug);
+            return (
+              <div key={bucket.key} style={{ marginBottom: 8 }}>
+                <ResourceListItem
+                  id={packId}
+                  name={bucket.name}
+                  description={bucket.description || `.agents/tools/${bucket.slug}/`}
+                  isActive={activeResourceId === packId}
+                  onSelect={onSelectResource}
+                  badges={[
+                    { label: bucket.scope === 'project' ? 'Projeto' : 'Global', tone: bucket.scope === 'project' ? 'ok' : 'accent' },
+                    { label: `${bucket.tools.length} tools` },
+                  ]}
+                  onContextMenu={(event) => onContextMenu(event, packId, bucket.name, false)}
+                />
+                <div style={{ paddingLeft: 10 }}>
+                  {bucket.tools.map((tool) => {
+                    const def = tool.definition as Record<string, unknown>;
+                    const toolId = encodeDotAgentsToolId(tool.scope, tool.packSlug, tool.slug);
+                    const name = String(def.display_name ?? def.name ?? tool.slug);
+                    const enabled = def.enabled !== false;
+                    return (
+                      <ResourceListItem
+                        key={toolId}
+                        id={toolId}
+                        name={name}
+                        description={String(def.description ?? '')}
+                        isActive={activeResourceId === toolId}
+                        onSelect={onSelectResource}
+                        badges={[
+                          { label: String(def.kind ?? 'builtin') },
+                          ...(tool.overridesGlobal ? [{ label: 'override', tone: 'accent' as const }] : []),
+                          ...(!enabled ? [{ label: 'off', tone: 'warn' as const }] : []),
+                        ]}
+                        onContextMenu={(event) => onContextMenu(event, toolId, name, false)}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+
+          {grouped.standalone.length > 0 ? (
+            <div>
+              <div
+                style={{
+                  padding: '6px 10px 2px',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  letterSpacing: '0.04em',
+                  color: 'var(--lk-fg-3)',
+                }}
+              >
+                {uiText('workshop.standaloneTools')}
+              </div>
+              {grouped.standalone.map((tool) => {
+                const def = tool.definition as Record<string, unknown>;
+                const toolId = encodeDotAgentsToolId(tool.scope, null, tool.slug);
+                const name = String(def.display_name ?? def.name ?? tool.slug);
+                const enabled = def.enabled !== false;
+                return (
+                  <ResourceListItem
+                    key={toolId}
+                    id={toolId}
+                    name={name}
+                    description={String(def.description ?? '')}
+                    isActive={activeResourceId === toolId}
+                    onSelect={onSelectResource}
+                    badges={[
+                      { label: tool.scope === 'project' ? 'Projeto' : 'Global', tone: tool.scope === 'project' ? 'ok' : 'accent' },
+                      { label: String(def.kind ?? 'builtin') },
+                      ...(!enabled ? [{ label: 'off', tone: 'warn' as const }] : []),
+                    ]}
+                    onContextMenu={(event) => onContextMenu(event, toolId, name, false)}
+                  />
+                );
+              })}
+            </div>
+          ) : null}
         </div>
-      ) : null}
-      {tools.cognitiveRuntime.map((tool) => {
-        const ref = tool.ref ?? '';
-        return (
-          <ResourceListItem
-            key={ref}
-            id={ref}
-            name={tool.displayName ?? tool.name}
-            description={tool.description}
-            isActive={activeResourceId === tool.ref}
-            onSelect={onSelectResource}
-            badges={['cognitive-runtime', tool.version ?? 'draft', tool.status]}
-            onContextMenu={(event) => onContextMenu(event, ref, tool.displayName ?? tool.name, false)}
-          />
-        );
-      })}
+      )}
     </div>
   );
 }
@@ -868,7 +1014,8 @@ function AgentExplorerList({
         <EmptyState
           icon="X"
           title={uiText('connectors.error.8dba36')}
-          description={uiText('workshop.failed.to.load.agents.1d089b')}
+          description={agentsQuery.error?.message || uiText('workshop.failed.to.load.agents.1d089b')}
+          actions={[{ label: uiText('components.try.again.04fc24'), variant: 'secondary', onClick: () => void agentsQuery.refetch() }]}
           density="panel"
           tone="error"
         />
@@ -890,9 +1037,14 @@ function AgentExplorerList({
   }
 
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="group" aria-label={uiText('workshop.agent.list.a50f8c')}>
+    <div className={harnessStyles.workshopList} role="group" aria-label={uiText('workshop.agent.list.a50f8c')}>
       {agents.map((agent) => {
         const isProtected = isNativeAgentIdentity(agent);
+        const badges: Array<{ label: string; tone?: 'neutral' | 'accent' | 'ok' }> = [
+          agent.scopeProjectId ? { label: 'Projeto', tone: 'ok' } : { label: 'Global', tone: 'neutral' },
+        ];
+        if (agent.type === 'system') badges.push({ label: uiText('components.system.c00416'), tone: 'accent' });
+        if (agent.acpProvider) badges.push({ label: 'ACP', tone: 'accent' });
         return (
           <ResourceListItem
             key={agent.id}
@@ -901,7 +1053,7 @@ function AgentExplorerList({
             description={agent.description}
             isActive={agent.id === activeResourceId}
             onSelect={onSelectResource}
-            badges={[agent.type === 'system' ? uiText('components.system.c00416') : null, agent.acpProvider ? 'ACP' : null].filter(Boolean) as string[]}
+            badges={badges}
             onContextMenu={(e) => onContextMenu(e, agent.id, agent.name, isProtected)}
           />
         );
@@ -947,7 +1099,8 @@ function AgencyExplorerList({
         <EmptyState
           icon="X"
           title={uiText('connectors.error.8dba36')}
-          description={uiText('workshop.failed.to.load.agencies.adc912')}
+          description={agenciesQuery.error?.message || uiText('workshop.failed.to.load.agencies.adc912')}
+          actions={[{ label: uiText('components.try.again.04fc24'), variant: 'secondary', onClick: () => void agenciesQuery.refetch() }]}
           density="panel"
           tone="error"
         />
@@ -969,19 +1122,22 @@ function AgencyExplorerList({
   }
 
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="group" aria-label={uiText('workshop.agency.list.6321aa')}>
-      {agencies.map((agency) => (
-        <ResourceListItem
-          key={agency.id}
-          id={agency.id}
-          name={agency.name}
-          description={agency.description}
-          isActive={agency.id === activeResourceId}
-          onSelect={onSelectResource}
-          badges={[]}
-          onContextMenu={(e) => onContextMenu(e, agency.id, agency.name, false)}
-        />
-      ))}
+    <div className={harnessStyles.workshopList} role="group" aria-label={uiText('workshop.agency.list.6321aa')}>
+      {agencies.map((agency) => {
+        const scopedProjectId = (agency as { projectId?: string | null }).projectId;
+        return (
+          <ResourceListItem
+            key={agency.id}
+            id={agency.id}
+            name={agency.name}
+            description={agency.description}
+            isActive={agency.id === activeResourceId}
+            onSelect={onSelectResource}
+            badges={[scopedProjectId ? { label: 'Projeto', tone: 'ok' } : { label: 'Global', tone: 'neutral' }]}
+            onContextMenu={(e) => onContextMenu(e, agency.id, agency.name, false)}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -1028,7 +1184,8 @@ function CommandExplorerList({
         <EmptyState
           icon="X"
           title={uiText('connectors.error.8dba36')}
-          description={uiText('workshop.failed.to.load.commands.d789f5')}
+          description={commandsQuery.error?.message || uiText('workshop.failed.to.load.commands.d789f5')}
+          actions={[{ label: uiText('components.try.again.04fc24'), variant: 'secondary', onClick: () => void commandsQuery.refetch() }]}
           density="panel"
           tone="error"
         />
@@ -1050,7 +1207,7 @@ function CommandExplorerList({
   }
 
   return (
-    <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="group" aria-label={uiText('components.command.list.45a1e7')}>
+    <div className={harnessStyles.workshopList} role="group" aria-label={uiText('components.command.list.45a1e7')}>
       {commands.map((cmd) => (
         <ResourceListItem
           key={cmd.id}
@@ -1073,7 +1230,7 @@ interface ResourceListItemProps {
   description?: string | null;
   isActive: boolean;
   onSelect: (id: string) => void;
-  badges: string[];
+  badges: Array<{ label: string; tone?: 'neutral' | 'accent' | 'ok' | 'warn' | 'err' }>;
   onContextMenu?: (e: React.MouseEvent) => void;
 }
 
@@ -1082,17 +1239,10 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, o
     <div style={{ display: 'flex', alignItems: 'stretch', minWidth: 0 }}>
       <button
         type="button"
-        role="button"
         aria-pressed={isActive}
         onClick={() => onSelect(id)}
         onContextMenu={onContextMenu}
-        style={{
-          ...itemStyle,
-          padding: undefined,
-          border: undefined,
-          background: undefined,
-          boxShadow: undefined,
-        }}
+        style={{ flex: 1, minWidth: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 3 }}
         className={`${harnessStyles.workshopItem} ${isActive ? harnessStyles.workshopItemActive : ''}`}
       >
         <span style={itemNameStyle}>{name || uiText('components.unnamed.54e5aa')}</span>
@@ -1100,9 +1250,9 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, o
         {badges.length > 0 && (
           <span style={itemBadgeRowStyle}>
             {badges.map((badge) => (
-              <span key={badge} style={badgeStyle}>
-                {badge}
-              </span>
+              <EditorialBadge key={badge.label} tone={badge.tone ?? 'neutral'}>
+                {badge.label}
+              </EditorialBadge>
             ))}
           </span>
         )}
@@ -1118,6 +1268,7 @@ function ResourceListItem({ id, name, description, isActive, onSelect, badges, o
             background: 'transparent',
             color: 'var(--lk-fg-3)',
             cursor: 'pointer',
+            padding: '0 6px',
           }}
         >
           ⋯

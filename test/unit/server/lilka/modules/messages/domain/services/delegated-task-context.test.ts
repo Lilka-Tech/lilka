@@ -3,7 +3,13 @@ import { buildDelegatedTaskContext } from '@/server/lilka/messages/domain/servic
 
 describe('delegated workflow context', () => {
   it('separates parent objective, received input and trusted local execution identity', () => {
-    const context = buildDelegatedTaskContext({ taskId: 'task-a', stepId: 'child-step', stepName: 'Review', originalObjective: 'Delegate to review agency', receivedInput: 'Review marker A' });
+    const context = buildDelegatedTaskContext({
+      taskId: 'task-a',
+      stepId: 'child-step',
+      stepName: 'Review',
+      originalObjective: 'Delegate to review agency',
+      receivedInput: 'Review marker A',
+    });
     expect(context).toContain('already invoked this sub-agency');
     expect(context).toContain('Current step: child-step (Review)');
     expect(context).toContain('<original_objective_background>\nDelegate to review agency\n</original_objective_background>');

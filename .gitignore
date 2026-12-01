@@ -5,6 +5,7 @@ dist
 node_modules/
 .*
 !.github/
+!.fallowrc.json
 !.github/**
 !src/infrastructure/env/.env.example
 !src/client/lilka/.env.example

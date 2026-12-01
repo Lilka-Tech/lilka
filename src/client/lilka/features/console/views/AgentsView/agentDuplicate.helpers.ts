@@ -1,5 +1,6 @@
 import { t as uiText } from '@/client/lilka/i18n';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+
 interface AgentSource {
   id: string;
   name: string;

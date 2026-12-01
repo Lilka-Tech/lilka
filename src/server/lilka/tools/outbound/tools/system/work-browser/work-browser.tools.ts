@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
-import { WORK_BROWSER_TOOL_GROUP, type ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
+import { type ToolDefinition, WORK_BROWSER_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
 import { type WorkBrowserToolFailure, workBrowserBridgeUnavailable, wrapWorkBrowserError } from './work-browser-tool-result';
 
 function requireProjectId(scope?: { projectId?: string | null }, args?: { __activeProjectId?: string | null }): string {

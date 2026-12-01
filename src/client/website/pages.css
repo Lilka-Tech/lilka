@@ -1,0 +1,310 @@
+/* Company and Katec pages — same shell and tokens as the product landing. */
+.company-page,
+.katec-page {
+  --page-pad: clamp(72px, 9vw, 136px);
+}
+
+.company-hero,
+.katec-hero {
+  display: grid;
+  gap: 22px;
+  padding-block: var(--page-pad) clamp(56px, 7vw, 96px);
+}
+
+.company-eyebrow,
+.company-kicker,
+.katec-eyebrow,
+.katec-kicker {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.company-hero h1,
+.katec-hero h1 {
+  margin: 0;
+  max-width: 20ch;
+  font-size: clamp(40px, 6.2vw, 82px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+}
+
+.company-lede,
+.katec-lede {
+  margin: 0;
+  max-width: 66ch;
+  font-size: clamp(18px, 1.6vw, 22px);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.company-actions,
+.katec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 28px;
+  margin-top: 8px;
+}
+
+.company-note,
+.katec-note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+.company-section,
+.katec-section {
+  display: grid;
+  gap: 20px;
+  padding-block: clamp(64px, 8vw, 112px);
+  border-top: 1px solid var(--rule);
+}
+
+.company-section h2,
+.katec-section h2 {
+  margin: 0;
+  max-width: 26ch;
+  font-size: clamp(30px, 3.8vw, 50px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+
+.company-section h3,
+.katec-section h3 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+
+.company-section p,
+.katec-section p {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--ink-2);
+}
+
+.company-thesis p:last-child {
+  margin-bottom: 0;
+}
+
+.company-product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 12px;
+}
+
+.company-product-card {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 28px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper-sunk) 70%, transparent);
+}
+
+.company-product-kind {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.company-product-card h3 {
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+
+.company-product-card p {
+  color: var(--ink-2);
+  font-size: 16px;
+}
+
+.company-product-card .landing-link {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+.company-principle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 32px;
+  margin-top: 10px;
+}
+
+.company-principle {
+  display: grid;
+  gap: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.company-principle h3 {
+  font-size: 17px;
+}
+
+.company-principle p {
+  font-size: 15.5px;
+}
+
+.company-contact {
+  padding-bottom: clamp(96px, 12vw, 168px);
+}
+
+/* Katec ------------------------------------------------------------ */
+.katec-layer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 12px 0 0;
+}
+
+.katec-layer {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 18px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--paper-sunk) 65%, transparent);
+}
+
+.katec-layer dt {
+  margin: 0;
+}
+
+.katec-layer code {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.katec-layer dd {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.katec-hook-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  margin-top: 12px;
+}
+
+.katec-hook {
+  display: grid;
+  gap: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.katec-hook h3 {
+  font-family: var(--mono);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
+.katec-install {
+  gap: 24px;
+}
+
+.katec-install-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 8px;
+}
+
+.katec-install-card {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 22px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper-sunk) 70%, transparent);
+}
+
+.install-command {
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.install-command code {
+  font-family: inherit;
+  white-space: pre;
+}
+
+.katec-download-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  font-size: 14px;
+}
+
+.katec-next {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.katec-next ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 22px;
+  color: var(--ink-2);
+}
+
+.katec-requirements {
+  margin-top: 12px;
+  padding: 16px 18px;
+  border-left: 2px solid var(--blue);
+  background: color-mix(in srgb, var(--paper-sunk) 55%, transparent);
+  font-size: 14.5px;
+}
+
+.katec-lilka {
+  padding-bottom: clamp(96px, 12vw, 168px);
+}
+
+@media (max-width: 1023px) {
+  .company-product-grid,
+  .company-principle-grid,
+  .katec-layer-grid,
+  .katec-hook-grid,
+  .katec-install-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .company-hero h1,
+  .katec-hero h1 {
+    font-size: clamp(36px, 11vw, 52px);
+  }
+
+  .company-product-card,
+  .katec-install-card {
+    padding: 20px;
+  }
+}

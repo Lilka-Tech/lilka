@@ -35,24 +35,28 @@ export function buildWorkbookBytes(sheets: EditableSheet[], bookType: Xlsx.BookT
     }
     const before = baseline.find((item) => item.name === sheet.name)?.rows ?? [];
     let range = existing['!ref'] ? Xlsx.utils.decode_range(existing['!ref']) : null;
-    sheet.rows.forEach((row, r) => row.forEach((value, c) => {
-      if (formatCell(before[r]?.[c] ?? '') === formatCell(value)) return;
-      const address = Xlsx.utils.encode_cell({ r, c });
-      const prior = existing[address];
-      const next = { ...prior };
-      delete next.f;
-      delete next.F;
-      delete next.w;
-      delete next.h;
-      delete next.r;
-      // Text inputs should retain a numeric cell's type when the new text is numeric.
-      const numeric = typeof value === 'string' && value.trim() !== '' && prior?.t === 'n' && Number.isFinite(Number(value));
-      const typed = numeric ? Number(value) : value;
-      next.t = typed === null ? 'z' : typeof typed === 'number' ? 'n' : typeof typed === 'boolean' ? 'b' : 's';
-      next.v = typed ?? undefined;
-      existing[address] = next;
-      range = range ? { s: { r: Math.min(range.s.r, r), c: Math.min(range.s.c, c) }, e: { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) } } : { s: { r, c }, e: { r, c } };
-    }));
+    sheet.rows.forEach((row, r) => {
+      row.forEach((value, c) => {
+        if (formatCell(before[r]?.[c] ?? '') === formatCell(value)) return;
+        const address = Xlsx.utils.encode_cell({ r, c });
+        const prior = existing[address];
+        const next = { ...prior };
+        delete next.f;
+        delete next.F;
+        delete next.w;
+        delete next.h;
+        delete next.r;
+        // Text inputs should retain a numeric cell's type when the new text is numeric.
+        const numeric = typeof value === 'string' && value.trim() !== '' && prior?.t === 'n' && Number.isFinite(Number(value));
+        const typed = numeric ? Number(value) : value;
+        next.t = typed === null ? 'z' : typeof typed === 'number' ? 'n' : typeof typed === 'boolean' ? 'b' : 's';
+        next.v = typed ?? undefined;
+        existing[address] = next;
+        range = range
+          ? { s: { r: Math.min(range.s.r, r), c: Math.min(range.s.c, c) }, e: { r: Math.max(range.e.r, r), c: Math.max(range.e.c, c) } }
+          : { s: { r, c }, e: { r, c } };
+      });
+    });
     if (range) existing['!ref'] = Xlsx.utils.encode_range(range);
   }
   // SheetJS preserves the parsed structure, but cannot guarantee fidelity of every Excel feature.

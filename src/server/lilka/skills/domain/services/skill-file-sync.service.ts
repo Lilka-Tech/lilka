@@ -1,14 +1,14 @@
-import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { ensureSkillPackageRevisions, skillPackageRevision } from './skill-package-revision';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
 import { SkillRepository, type SkillWithFiles } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
 import { SkillFilePathPolicy } from './skill-file-path.policy';
 import { assertSkillMemorySources, type SkillMaterializationReview } from './skill-memory-source-guard';
+import { ensureSkillPackageRevisions, skillPackageRevision } from './skill-package-revision';
 import { skillStorageKey } from './skill-storage-root';
 
 @Injectable()
@@ -81,20 +81,33 @@ export class SkillFileSyncService {
     }
   }
 
-  async syncIncrementalToFilesystem(metadata: {id:string;name:string;originProjectId?:string|null;originCapabilityId?:string|null;installationOrigin?:string;revision:string}, review?:SkillMaterializationReview): Promise<boolean> {
+  async syncIncrementalToFilesystem(
+    metadata: { id: string; name: string; originProjectId?: string | null; originCapabilityId?: string | null; installationOrigin?: string; revision: string },
+    review?: SkillMaterializationReview,
+  ): Promise<boolean> {
     if (!this.db) throw new Error('SKILL_INCREMENTAL_DATABASE_REQUIRED');
-    if(review?.db===this.db && review.checked.has(metadata.id)){if(review.blocked.has(metadata.id))throw new Error('Skill procedure requires review after supporting source deletion or revision');}
-    else await assertSkillMemorySources(this.db,metadata.id);
-    if (await this.filesystemService.hasCurrentRevision(skillStorageKey(metadata),metadata.revision)) return false;
-    for(let attempt=0;attempt<3;attempt++){
-      const revision=await skillPackageRevision(this.db,metadata.id);
-      const skill=await this.repo.findById(metadata.id);
-      if(!skill)return false;
-      if(revision!==await skillPackageRevision(this.db,metadata.id))continue;
-      await assertSkillMemorySources(this.db,skill.id);
-      await this.filesystemService.changeSkillDirectory({previousName:skillStorageKey(skill),nextName:skillStorageKey(skill),files:SkillFilePathPolicy.filterSkillFiles(skill.files).map(file=>({path:file.path,content:file.content})),reuseIdentical:true,sourceRevision:revision},async()=>{
-        if(revision!==await skillPackageRevision(this.db!,metadata.id))throw new Error('SKILL_PACKAGE_REVISION_CHANGED');
-      });
+    if (review?.db === this.db && review.checked.has(metadata.id)) {
+      if (review.blocked.has(metadata.id)) throw new Error('Skill procedure requires review after supporting source deletion or revision');
+    } else await assertSkillMemorySources(this.db, metadata.id);
+    if (await this.filesystemService.hasCurrentRevision(skillStorageKey(metadata), metadata.revision)) return false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const revision = await skillPackageRevision(this.db, metadata.id);
+      const skill = await this.repo.findById(metadata.id);
+      if (!skill) return false;
+      if (revision !== (await skillPackageRevision(this.db, metadata.id))) continue;
+      await assertSkillMemorySources(this.db, skill.id);
+      await this.filesystemService.changeSkillDirectory(
+        {
+          previousName: skillStorageKey(skill),
+          nextName: skillStorageKey(skill),
+          files: SkillFilePathPolicy.filterSkillFiles(skill.files).map((file) => ({ path: file.path, content: file.content })),
+          reuseIdentical: true,
+          sourceRevision: revision,
+        },
+        async () => {
+          if (revision !== (await skillPackageRevision(this.db!, metadata.id))) throw new Error('SKILL_PACKAGE_REVISION_CHANGED');
+        },
+      );
       return true;
     }
     throw new Error('SKILL_PACKAGE_REVISION_UNSTABLE');
@@ -113,13 +126,16 @@ export class SkillFileSyncService {
         const revision = await skillPackageRevision(this.db!, skillId);
         const [skill, rawFiles] = await Promise.all([this.repo.findById(skillId), this.fileRepo.findBySkillId(skillId)]);
         if (!skill) return;
-        if (!revision || revision !== await skillPackageRevision(this.db!, skillId)) continue;
+        if (!revision || revision !== (await skillPackageRevision(this.db!, skillId))) continue;
         await assertSkillMemorySources(this.db!, skillId);
-        const files = SkillFilePathPolicy.filterSkillFiles(rawFiles).map(file => ({ path: file.path, content: file.content }));
-        await this.filesystemService.changeSkillDirectory({ previousName: skillStorageKey(skill), nextName: skillStorageKey(skill), files, reuseIdentical: options?.reuseIdentical, sourceRevision: revision }, async () => {
-          if (revision !== await skillPackageRevision(this.db!, skillId)) throw new Error('SKILL_PACKAGE_REVISION_CHANGED');
-          await assertSkillMemorySources(this.db!, skillId);
-        });
+        const files = SkillFilePathPolicy.filterSkillFiles(rawFiles).map((file) => ({ path: file.path, content: file.content }));
+        await this.filesystemService.changeSkillDirectory(
+          { previousName: skillStorageKey(skill), nextName: skillStorageKey(skill), files, reuseIdentical: options?.reuseIdentical, sourceRevision: revision },
+          async () => {
+            if (revision !== (await skillPackageRevision(this.db!, skillId))) throw new Error('SKILL_PACKAGE_REVISION_CHANGED');
+            await assertSkillMemorySources(this.db!, skillId);
+          },
+        );
         return;
       }
       throw new Error('SKILL_PACKAGE_REVISION_UNSTABLE');

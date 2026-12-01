@@ -1,5 +1,5 @@
 import { boundedJsonByteLength } from '@/server/shared/helpers/bounded-json-byte-length';
-import { channelStreamBudget, reserveStreamBytes, StreamCapacityError, type StreamResourceBudget } from './stream-resource-budget';
+import { channelStreamBudget, reserveStreamBytes, StreamCapacityError, type StreamResourceBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 
 type Entry<T> = { value: T; bytes: number; release: () => void };
 

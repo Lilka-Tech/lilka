@@ -10,36 +10,53 @@ const ORIGINAL_ENV = {
   app: process.env.VITE_LILKA_APP_URL,
   mac: process.env.VITE_LILKA_DOWNLOAD_URL,
   windows: process.env.VITE_LILKA_WINDOWS_DOWNLOAD_URL,
+  linux: process.env.VITE_LILKA_LINUX_DOWNLOAD_URL,
 };
 
-function renderHome() {
+function renderAt(path: string) {
   process.env.VITE_LILKA_APP_URL = 'https://app.lilka.test/workspace';
-  return renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/'] }, createElement(App)));
+  return renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(App)));
 }
 
-describe('website App links', () => {
+function renderLilka() {
+  return renderAt('/lilka');
+}
+
+describe('website App routes', () => {
   afterEach(() => {
     for (const [name, value] of Object.entries({
       VITE_LILKA_APP_URL: ORIGINAL_ENV.app,
       VITE_LILKA_DOWNLOAD_URL: ORIGINAL_ENV.mac,
       VITE_LILKA_WINDOWS_DOWNLOAD_URL: ORIGINAL_ENV.windows,
+      VITE_LILKA_LINUX_DOWNLOAD_URL: ORIGINAL_ENV.linux,
     })) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     }
   });
 
-  it('renders download links with the configured URLs', () => {
+  it('renders the Lilka Tech company home with links to both products', () => {
+    const html = renderAt('/');
+
+    expect(html).toContain('Software and AI systems that do the work.');
+    expect(html).toContain('href="/lilka"');
+    expect(html).toContain('contact@lilka.tech');
+    expect((html.match(/<h1/g) || []).length).toBe(1);
+  });
+
+  it('renders download links with the configured URLs on /lilka', () => {
     process.env.VITE_LILKA_DOWNLOAD_URL = 'https://downloads.lilka.test/lilka.dmg';
     process.env.VITE_LILKA_WINDOWS_DOWNLOAD_URL = 'https://downloads.lilka.test/lilka.exe';
-    const html = renderHome();
+    process.env.VITE_LILKA_LINUX_DOWNLOAD_URL = 'https://downloads.lilka.test/lilka.AppImage';
+    const html = renderLilka();
 
     expect(html).toContain('href="https://downloads.lilka.test/lilka.dmg"');
     expect(html).toContain('href="https://downloads.lilka.test/lilka.exe"');
+    expect(html).toContain('href="https://downloads.lilka.test/lilka.AppImage"');
   });
 
   it('follows the narrative section order with product tours', () => {
-    const html = renderHome();
+    const html = renderLilka();
     const positions = landingSectionOrder.map((id) => html.indexOf(`id="${id}"`));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
@@ -60,7 +77,7 @@ describe('website App links', () => {
   });
 
   it('shows the calm water scene in the hero, with no run ledger anywhere on the page', () => {
-    const html = renderHome();
+    const html = renderLilka();
     expect(html).toContain(landingCopy.hero.title);
     expect(html).toContain('water-scene');
     expect(html).not.toContain('hero-ledger');
@@ -77,34 +94,36 @@ describe('website App links', () => {
     }
   });
 
-  it('provides narrative navigation and a security link', () => {
-    const html = renderHome();
+  it('provides narrative navigation, product navigation and a security link', () => {
+    const html = renderLilka();
     expect(html).toContain(`href="#${landingCopy.product.id}"`);
     expect(html).toContain(`href="#${landingCopy.inspect.id}"`);
     expect(html).toContain(`href="#${landingCopy.intent.id}"`);
     expect(html).toContain('href="https://github.com/Lilka-Tech/lilka#readme"');
     expect(html).toContain('href="/security"');
+    expect(html).toContain('href="/"');
     expect(html).toContain(landingCopy.download.button);
   });
 
   it('renders expanded legal pages with table of contents and cross-links', () => {
     process.env.VITE_LILKA_APP_URL = 'https://app.lilka.test/workspace';
 
-    const privacy = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/privacy'] }, createElement(App)));
+    const privacy = renderAt('/privacy');
     expect(privacy).toContain('Privacy at Lilka');
     expect(privacy).toContain('At a glance');
     expect(privacy).toContain('Contents');
     expect(privacy).toContain('Work and Harness');
     expect(privacy).toContain('href="/retention"');
     expect(privacy).toContain('href="mailto:contact@lilka.tech"');
+    expect(privacy).toContain('~/.config/lilkatech/lilka/');
 
-    const retention = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/retention'] }, createElement(App)));
+    const retention = renderAt('/retention');
     expect(retention).toContain('Data retention and deletion');
     expect(retention).toContain('legal-table');
     expect(retention).toContain('30 days');
     expect(retention).toContain('legal hold');
 
-    const terms = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/terms'] }, createElement(App)));
+    const terms = renderAt('/terms');
     expect(terms).toContain('Lilka Terms');
     expect(terms).toContain('Elastic License 2.0');
     expect(terms).toContain('Related documents');
@@ -112,21 +131,20 @@ describe('website App links', () => {
 
   it('renders the contribution agreement and real contributor attribution', () => {
     process.env.VITE_LILKA_APP_URL = 'https://app.lilka.test';
-    const render = (path: string) => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(App)));
     for (const path of ['/contribute', '/cla']) {
-      const html = render(path);
+      const html = renderAt(path);
       expect(html).toContain('Record your acceptance on the PR');
       expect(html).toContain('No acceptance recorded on this page.');
       expect(html).toContain('SHA-256:');
       expect(html).toContain('disabled');
     }
-    const credits = render('/contributors');
+    const credits = renderAt('/contributors');
     expect(credits).toContain('Caleul Raposo Caixeta');
     expect(credits).toContain('https://github.com/Caleul');
   });
 
-  it('links footer legal pages from the homepage', () => {
-    const html = renderHome();
+  it('links footer legal pages from the company home', () => {
+    const html = renderAt('/');
 
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('href="/retention"');
@@ -134,13 +152,13 @@ describe('website App links', () => {
     expect(html).toContain('Data retention');
   });
 
-  it('publishes English SEO metadata that matches the homepage positioning', async () => {
+  it('publishes English SEO metadata that matches the company home positioning', async () => {
     const document = await Bun.file(new URL('../../../../src/client/website/index.html', import.meta.url)).text();
 
     expect(document).toContain('<html lang="en">');
-    expect(document).toContain('<title>Lilka — Turn intent into systems that run</title>');
-    expect(document).toContain('name="description" content="Tell Lilka how you want something to work.');
-    expect(document).toContain('property="og:title" content="Lilka — Turn intent into systems that run"');
+    expect(document).toContain('<title>Lilka Tech — Software and AI systems that do the work</title>');
+    expect(document).toContain('name="description" content="Lilka Tech builds custom software');
+    expect(document).toContain('property="og:title" content="Lilka Tech — Software and AI systems that do the work"');
     expect(document).toContain('property="og:image" content="https://lilka.tech/assets/tours/transparency.jpg"');
     expect(document).toContain('rel="canonical" href="https://lilka.tech/"');
     expect(document).toContain('name="twitter:card" content="summary_large_image"');
@@ -152,6 +170,7 @@ describe('website App links', () => {
     const sitemap = await Bun.file(new URL('../../../../src/client/website/public/sitemap.xml', import.meta.url)).text();
 
     expect(robots).toContain('Sitemap: https://lilka.tech/sitemap.xml');
+    expect(sitemap).toContain('<loc>https://lilka.tech/lilka</loc>');
     expect(sitemap).toContain('<loc>https://lilka.tech/privacy</loc>');
     expect(sitemap).toContain('<loc>https://lilka.tech/contributors</loc>');
     expect(sitemap).not.toContain('<loc>https://lilka.tech/cla</loc>');

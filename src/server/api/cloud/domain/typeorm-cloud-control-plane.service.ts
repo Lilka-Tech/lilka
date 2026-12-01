@@ -1,12 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { CloudTaskEntity } from '@/server/api/cloud-tasks/domain/entities/cloud-task.entity';
 import { CloudProjectAuthService } from '@/server/api/cloud-tasks/domain/services/cloud-project-auth.service';
 import { CloudRevisionTargetService } from '@/server/api/cloud-tasks/domain/services/cloud-revision-target.service';
 import { CloudTaskService } from '@/server/api/cloud-tasks/domain/services/cloud-task.service';
-import { type CloudRunState, CLOUD_JOB_SCHEMA_VERSION } from '@/server/shared/cloud/cloud-job.contract';
+import { CLOUD_JOB_SCHEMA_VERSION, type CloudRunState } from '@/server/shared/cloud/cloud-job.contract';
+import { canonicalize } from './cloud-manifest';
 import { CloudRunQueuePort } from './cloud-ports';
 import { CloudMarketplaceAccessContract, CloudQuotaReservationContract } from './contracts/cloud-commerce.contract';
 import {
@@ -23,6 +24,7 @@ import { CloudKillSwitchService } from './services/cloud-kill-switch.service';
 
 @Injectable()
 export class TypeOrmCloudControlPlaneService {
+  private readonly logger = new Logger(TypeOrmCloudControlPlaneService.name);
   constructor(
     private readonly dataSource: DataSource,
     private readonly quota: CloudQuotaReservationContract,
@@ -173,6 +175,123 @@ export class TypeOrmCloudControlPlaneService {
     const cloudTask = await this.cloudTasksRepo.findOneBy({ cloudRunId: run.id, tenantId });
     if (!cloudTask) throw new BadRequestException('Cloud task mirror was not created for agency run');
     return { run, cloudTask: this.cloudTasks.toTaskPayload(cloudTask) };
+  }
+
+  async getAppRun(tenantId: string, userId: string, appId: string, runId: string) {
+    const [row] = await this.dataSource.query(
+      `SELECT a."projectId", ar."revisionId", r.id, r.status, r.outcome
+         FROM cloud_app_run ar JOIN cloud_app a ON a.id=ar."appId" AND a."tenantId"=ar."tenantId"
+         JOIN cloud_run r ON r.id=ar."runId" AND r."tenantId"=ar."tenantId"
+        WHERE ar."tenantId"=$1 AND ar."appId"=$2 AND ar."runId"=$3`,
+      [tenantId, appId, runId],
+    );
+    if (!row) throw new NotFoundException('Cloud app run not found');
+    await this.projectAuth.assertRunProjectAccess(userId, row.projectId, 'viewer', tenantId);
+    return { runId: row.id, revisionId: row.revisionId, status: row.status, outcome: row.outcome };
+  }
+
+  async createAppRun(
+    tenantId: string,
+    userId: string,
+    input: { appId: string; revisionId: string; agencyName: string; idempotencyKey: string; payload: unknown },
+  ): Promise<{ runId: string }> {
+    const [app] = await this.dataSource.query(
+      `SELECT a."projectId",a."activeRevisionId",r.manifest FROM cloud_app a
+        JOIN cloud_app_revision r ON r."tenantId"=a."tenantId" AND r."appId"=a.id
+        WHERE a."tenantId"=$1 AND a.id=$2 AND r.id=$3`,
+      [tenantId, input.appId, input.revisionId],
+    );
+    if (!app) throw new NotFoundException('Cloud app revision not found');
+    await this.projectAuth.assertRunProjectAccess(userId, app.projectId, 'editor', tenantId);
+    const requestedAgency = (app.manifest.agencies as Array<{ name: string; deploymentRevisionId: string }>).find((agency) => agency.name === input.agencyName);
+    if (!requestedAgency) throw new NotFoundException('Agency is not part of this app revision');
+    const payloadHash = 'inline:sha256:' + createHash('sha256').update(canonicalize(input.payload)).digest('hex');
+    const idempotencyKey =
+      'app:' +
+      createHash('sha256')
+        .update(JSON.stringify([tenantId, input.appId, userId, input.idempotencyKey]))
+        .digest('hex');
+    const existing = await this.runs.findOneBy({ tenantId, idempotencyKey });
+    if (existing) {
+      if (existing.trigger.appRevisionId !== input.revisionId || existing.trigger.agencyName !== input.agencyName || existing.inputRef !== payloadHash)
+        throw new ConflictException('Idempotency key was used for a different app execution');
+      return { runId: existing.id };
+    }
+    if (app.activeRevisionId !== input.revisionId) throw new ConflictException('Cloud app revision is not active');
+    const revision = await this.revisions.findOneBy({ id: requestedAgency.deploymentRevisionId, tenantId, targetKind: 'agency' });
+    if (!revision) throw new NotFoundException('Pinned agency revision is unavailable');
+    await this.assertRevisionReady(tenantId, revision.deploymentId, revision);
+    await this.killSwitches.assertExecutionAllowed({ tenantId, deploymentId: revision.deploymentId, artifactDigest: revision.artifactDigest });
+    const agencyId = await this.revisionTargets.resolveAgencyId(tenantId, revision.id);
+    await this.quota.reserveCloudRun(tenantId, idempotencyKey);
+    const accepted = await this.dataSource.transaction(async (manager) => {
+      const [current] = await manager.query('SELECT "activeRevisionId" FROM cloud_app WHERE "tenantId"=$1 AND id=$2 FOR UPDATE', [tenantId, input.appId]);
+      const replay = await manager.findOneBy(CloudRunEntity, { tenantId, idempotencyKey });
+      if (replay) {
+        if (replay.trigger.appRevisionId !== input.revisionId || replay.trigger.agencyName !== input.agencyName || replay.inputRef !== payloadHash)
+          throw new ConflictException('Idempotency key was used for a different app execution');
+        return { runId: replay.id, created: false };
+      }
+      if (current?.activeRevisionId !== input.revisionId) throw new ConflictException('Cloud app revision is not active');
+      const runId = randomUUID();
+      const modules = (app.manifest.modules as Array<{ name: string; versionId: string; digest: string; configuration: Record<string, unknown> }>).map(
+        ({ name, versionId, digest, configuration }) => ({ name, versionId, digest, configuration }),
+      );
+      const payload = modules.length ? { input: input.payload, modules } : input.payload;
+      const trigger = { type: 'app', appId: input.appId, appRevisionId: input.revisionId, agencyName: input.agencyName, projectId: app.projectId, payload };
+      await manager.save(
+        manager.create(CloudRunEntity, {
+          id: runId,
+          tenantId,
+          deploymentId: revision.deploymentId,
+          deploymentRevisionId: revision.id,
+          artifactDigest: revision.artifactDigest,
+          idempotencyKey,
+          trigger,
+          inputRef: payloadHash,
+          status: 'queued',
+        }),
+      );
+      await manager.save(
+        manager.create(CloudTaskEntity, {
+          tenantId,
+          projectId: app.projectId,
+          agencyId,
+          cloudRunId: runId,
+          trigger,
+          status: 'pending',
+          executionVenue: 'cloud',
+        }),
+      );
+      await manager.query(`INSERT INTO cloud_app_run ("runId","tenantId","appId","revisionId","agencyName","createdBy") VALUES ($1,$2,$3,$4,$5,$6)`, [
+        runId,
+        tenantId,
+        input.appId,
+        input.revisionId,
+        input.agencyName,
+        userId,
+      ]);
+      await manager.insert(CloudRunOutboxEntity, {
+        schemaVersion: CLOUD_JOB_SCHEMA_VERSION,
+        tenantId,
+        runId,
+        priority: 0,
+        availableAt: new Date(),
+        attempts: 0,
+      });
+      await manager.query(
+        `INSERT INTO cloud_audit_event ("tenantId","correlationId","actorId",action,details)
+         VALUES ($1,$2,$3,'cloud_app.run_queued',$4)`,
+        [tenantId, randomUUID(), userId, { appId: input.appId, revisionId: input.revisionId, runId }],
+      );
+      return { runId, created: true };
+    });
+    if (accepted.created) {
+      void this.runQueue.enqueue({ runId: accepted.runId, tenantId, deploymentRevisionId: revision.id, priority: 0 }).catch(() => {
+        this.logger.warn(`Queue notification failed for app run ${accepted.runId}; outbox remains available`);
+      });
+    }
+    return { runId: accepted.runId };
   }
 
   async createRun(

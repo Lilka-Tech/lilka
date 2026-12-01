@@ -1,9 +1,9 @@
-import lockfile from 'proper-lockfile';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { open, mkdir, link, rm, rename, type FileHandle } from 'node:fs/promises';
+import { type FileHandle, link, mkdir, open, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, basename } from 'node:path';
+import { basename, join } from 'node:path';
+import lockfile from 'proper-lockfile';
 
 // Fixed public checkpoint provenance: https://github.com/openai/whisper/blob/main/whisper/__init__.py
 export const WHISPER_CHECKPOINTS = {
@@ -44,7 +44,7 @@ export class WhisperModelStore {
     }
   }
   private async verifyPath({ path, hash }: { path: string; hash: string }): Promise<string | null> {
-    let file;
+    let file: FileHandle | undefined;
     try {
       file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
       const info = await file.stat();
@@ -111,7 +111,9 @@ export class WhisperModelStore {
       stale: 30000,
       update: 10000,
       retries: { retries: 20, minTimeout: 50, maxTimeout: 250 },
-      onCompromised: () => { compromised = true; },
+      onCompromised: () => {
+        compromised = true;
+      },
     });
     let backup: string | undefined;
     try {
@@ -140,7 +142,7 @@ export class WhisperModelStore {
   }
   private async download(descriptor: { url: string; hash: string; path: string }, job: Job) {
     const partial = `${descriptor.path}.${randomUUID()}.partial`;
-    let file;
+    let file: FileHandle | undefined;
     const timeout = setTimeout(() => job.controller.abort(), 60 * 60_000);
     try {
       await mkdir(this.directory, { recursive: true, mode: 0o700 });

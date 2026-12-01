@@ -2,8 +2,8 @@ import { ForbiddenException, Injectable, NotFoundException, UnauthorizedExceptio
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { ProjectSnapshotUnitOfWorkContract } from '../contracts/project-snapshot-unit-of-work.contract';
 import { ProjectRepository } from '../repositories/project.repository';
-import { BuildProjectSnapshotUseCase } from './build-project-snapshot.use-case';
 import { ApplyProjectSnapshotUseCase } from './apply-project-snapshot.use-case';
+import { BuildProjectSnapshotUseCase } from './build-project-snapshot.use-case';
 
 /** Copies the portable contract, never local authority, credentials or workspace access. */
 @Injectable()
@@ -28,10 +28,14 @@ export class CloneLocalProjectUseCase {
     snapshot.meta.remoteVersion = 0;
     snapshot.meta.gitOrigins = [];
     // A clone grants no filesystem watch or workspace-file access. Content is portable.
-    for (const trigger of snapshot.triggers) { trigger.isActive = false; trigger.folderPath = null; }
+    for (const trigger of snapshot.triggers) {
+      trigger.isActive = false;
+      trigger.folderPath = null;
+    }
     return this.unitOfWork.run(this, async (tx) => {
       const current = await tx.projects.findById(projectId);
-      if (!current || current.ownerId !== source.ownerId || current.remoteId !== source.remoteId) throw new ForbiddenException('PROJECT_CLONE_AUTHORITY_CHANGED');
+      if (!current || current.ownerId !== source.ownerId || current.remoteId !== source.remoteId)
+        throw new ForbiddenException('PROJECT_CLONE_AUTHORITY_CHANGED');
       const fresh = await tx.projects.create({ name: snapshot.meta.name, ownerId: actorId, localFolderPath: null, visibility: ProjectVisibility.PRIVATE });
       return tx.apply.execute(fresh.id, snapshot);
     });

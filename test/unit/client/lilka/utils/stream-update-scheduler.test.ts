@@ -56,5 +56,61 @@ describe('createStreamUpdateScheduler', () => {
   });
 });
 
-it('derives only the newest snapshot at flush and never evaluates cancelled work',()=>{let frame:FrameRequestCallback|undefined;let derivations=0;const commits:number[]=[];const scheduler=createStreamUpdateScheduler<number>(value=>commits.push(value),{requestFrame:cb=>(frame=cb,1),cancelFrame:()=>{},setFallback:()=>1 as any,clearFallback:()=>{}});for(let i=0;i<10000;i++)scheduler.scheduleLazy(()=>{derivations++;return i;});expect(derivations).toBe(0);frame?.(0);expect(derivations).toBe(1);expect(commits).toEqual([9999]);scheduler.scheduleLazy(()=>{derivations++;return -1;});scheduler.cancel();frame?.(0);expect(derivations).toBe(1);expect(commits).toEqual([9999]);});
-it('an immediate value supersedes a pending reader and fallback flush runs once',()=>{let frame:FrameRequestCallback|undefined;let fallback:(()=>void)|undefined;let reads=0;const commits:number[]=[];const scheduler=createStreamUpdateScheduler<number>(value=>commits.push(value),{requestFrame:cb=>(frame=cb,1),cancelFrame:()=>{},setFallback:cb=>(fallback=cb,1 as any),clearFallback:()=>{}});scheduler.scheduleLazy(()=>{reads++;return 1;});scheduler.schedule(2);fallback?.();frame?.(0);expect(reads).toBe(0);expect(commits).toEqual([2]);});
+it('derives only the newest snapshot at flush and never evaluates cancelled work', () => {
+  let frame: FrameRequestCallback | undefined;
+  let derivations = 0;
+  const commits: number[] = [];
+  const scheduler = createStreamUpdateScheduler<number>((value) => commits.push(value), {
+    requestFrame: (cb) => {
+      frame = cb;
+      return 1;
+    },
+    cancelFrame: () => {},
+    setFallback: () => 1 as any,
+    clearFallback: () => {},
+  });
+  for (let i = 0; i < 10000; i++)
+    scheduler.scheduleLazy(() => {
+      derivations++;
+      return i;
+    });
+  expect(derivations).toBe(0);
+  frame?.(0);
+  expect(derivations).toBe(1);
+  expect(commits).toEqual([9999]);
+  scheduler.scheduleLazy(() => {
+    derivations++;
+    return -1;
+  });
+  scheduler.cancel();
+  frame?.(0);
+  expect(derivations).toBe(1);
+  expect(commits).toEqual([9999]);
+});
+it('an immediate value supersedes a pending reader and fallback flush runs once', () => {
+  let frame: FrameRequestCallback | undefined;
+  let fallback: (() => void) | undefined;
+  let reads = 0;
+  const commits: number[] = [];
+  const scheduler = createStreamUpdateScheduler<number>((value) => commits.push(value), {
+    requestFrame: (cb) => {
+      frame = cb;
+      return 1;
+    },
+    cancelFrame: () => {},
+    setFallback: (cb) => {
+      fallback = cb;
+      return 1 as any;
+    },
+    clearFallback: () => {},
+  });
+  scheduler.scheduleLazy(() => {
+    reads++;
+    return 1;
+  });
+  scheduler.schedule(2);
+  fallback?.();
+  frame?.(0);
+  expect(reads).toBe(0);
+  expect(commits).toEqual([2]);
+});

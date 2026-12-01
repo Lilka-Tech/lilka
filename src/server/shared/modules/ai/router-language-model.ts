@@ -1,4 +1,3 @@
-import { findLocalResourceError } from '@/server/lilka/messages/domain/services/local-resource-error';
 import type {
   LanguageModelV3,
   LanguageModelV3CallOptions,
@@ -6,6 +5,7 @@ import type {
   LanguageModelV3StreamPart,
   LanguageModelV3Usage,
 } from '@ai-sdk/provider';
+import { findLocalResourceError } from '@/server/shared/helpers/local-resource-error';
 import type { CustomModelRouterConfig } from '../../types/custom-model-router';
 
 export type RouterDecision = {
@@ -163,7 +163,12 @@ export function createRouterLanguageModel(options: RouterModelOptions): Language
       candidateDeadline.dispose();
     }
     call.abortSignal?.throwIfAborted();
-    for (const item of settled) { if (item.status === 'rejected') { const fatal = findLocalResourceError(item.reason); if (fatal) throw fatal; } }
+    for (const item of settled) {
+      if (item.status === 'rejected') {
+        const fatal = findLocalResourceError(item.reason);
+        if (fatal) throw fatal;
+      }
+    }
     const candidates = settled.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : []));
     if (!candidates.length) throw new Error('ROUTER_NO_CANDIDATE_RESPONSE');
     const state: RouterDecisionState = {

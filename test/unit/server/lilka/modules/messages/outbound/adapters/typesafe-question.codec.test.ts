@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { type DecisionQuestion, TypeSafeQuestionCodec } from '@/server/lilka/messages/outbound/adapters/typesafe-question.codec';
+import { type DecisionQuestion, TypeSafeQuestionCodec } from '@/server/lilka/messages/domain/services/typesafe-question.codec';
 
 const codec = new TypeSafeQuestionCodec();
 const choice: DecisionQuestion = {

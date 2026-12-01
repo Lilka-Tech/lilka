@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
+import { WebFetchService } from '@/server/lilka/tools/application/services/web-fetch.service';
 import type { HttpFetchContract } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
 import { HtmlContentExtractorService } from '@/server/lilka/tools/domain/services/html-content-extractor.service';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
 import { WebOutboundRateLimiterService } from '@/server/lilka/tools/domain/services/web-outbound-rate-limiter.service';
 import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/types/tool.types';
-import { WebFetchService } from '@/server/lilka/tools/application/services/web-fetch.service';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';

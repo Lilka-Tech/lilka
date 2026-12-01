@@ -39,6 +39,9 @@ mock.module('@/client/lilka/service', () => ({
       },
       toolRouter: { queryCapabilityCatalog: { invalidate: async () => {} } },
     }),
+    localSecretRouter: {
+      listUserProjectSecrets: { useQuery: () => ({ data: [] }) },
+    },
     customToolRouter: {
       list: { useQuery: () => ({ data: { tools: [tool] } }) },
       test: {

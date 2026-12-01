@@ -1,5 +1,5 @@
+import { type AgentIoProfile, AgentIoProfileSchema } from './agent-io-profile.schema';
 import { CONTEXT_COMPRESSION_CONTRACT_V1 } from './context-compression.contract';
-import { AgentIoProfileSchema, type AgentIoProfile } from './agent-io-profile.schema';
 import { REGISTERED_OUTPUT_CONTRACTS, validateRegisteredOutputEnvelope } from './output-contracts.registry';
 import { mapAssistantResponse, mapToolResultResponse, type ToolResultCandidate } from './response-mapping';
 
@@ -13,12 +13,7 @@ function wrapMappedData(profile: AgentIoProfile, mapped: Record<string, unknown>
 
   const kind = envelopeKindForContract(contract);
   if (contract.id === 'context-compression' && contract.version === 1) {
-    const summary =
-      typeof mapped.summary === 'string'
-        ? mapped.summary
-        : typeof mapped.kind === 'string'
-          ? JSON.stringify(mapped)
-          : JSON.stringify(mapped);
+    const summary = typeof mapped.summary === 'string' ? mapped.summary : typeof mapped.kind === 'string' ? JSON.stringify(mapped) : JSON.stringify(mapped);
     return JSON.stringify({ kind: CONTEXT_COMPRESSION_CONTRACT_V1, summary });
   }
 

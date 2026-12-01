@@ -57,8 +57,17 @@ mock.module('@/client/lilka/service', () => ({
           calls.push({ kind: 'account', input });
         },
       },
-      saveRemotePreferences: { mutate: async (input: any) => { calls.push({ kind: 'savePreferences', input }); return { id: 'local' }; } },
-      updateUserSettings: { mutate: async (input: any) => { calls.push({ kind: 'updateLocalPreferences', input }); } },
+      saveRemotePreferences: {
+        mutate: async (input: any) => {
+          calls.push({ kind: 'savePreferences', input });
+          return { id: 'local' };
+        },
+      },
+      updateUserSettings: {
+        mutate: async (input: any) => {
+          calls.push({ kind: 'updateLocalPreferences', input });
+        },
+      },
       queryUserSettings: {
         query: async () => {
           if (!preferencesEnabled) throw new Error('no preferences fixture');
@@ -70,10 +79,26 @@ mock.module('@/client/lilka/service', () => ({
   },
   apiTrpcClient: {
     userRouter: {
-      getPreferences: { query: async () => profileId === 'internal-a' ? new Promise(resolve => { finishPreferencesA = resolve; }) : ({ revision: 2, preferences: null, defaultTemperature: 0.2, defaultTimeout: 30000 }) },
-      updatePreferences: { mutate: async (input: any) => { calls.push({ kind: 'pushPreferences', input }); return { revision: 3 }; } },
+      getPreferences: {
+        query: async () =>
+          profileId === 'internal-a'
+            ? new Promise((resolve) => {
+                finishPreferencesA = resolve;
+              })
+            : { revision: 2, preferences: null, defaultTemperature: 0.2, defaultTimeout: 30000 },
+      },
+      updatePreferences: {
+        mutate: async (input: any) => {
+          calls.push({ kind: 'pushPreferences', input });
+          return { revision: 3 };
+        },
+      },
       getMyProfile: {
-        query: async () => { calls.push({ kind: 'profile', input: profileId }); if (profileFailure) throw Object.assign(new Error('unavailable'), { data: { httpStatus: 503 } }); return { id: profileId, displayName: profileId }; },
+        query: async () => {
+          calls.push({ kind: 'profile', input: profileId });
+          if (profileFailure) throw Object.assign(new Error('unavailable'), { data: { httpStatus: 503 } });
+          return { id: profileId, displayName: profileId };
+        },
       },
     },
     authRouter: {
@@ -334,13 +359,15 @@ it('retries an already ready session without losing tenant or leaving controls d
     expect(calls.filter((call) => call.kind === 'session').map((call) => Boolean(call.input.accessToken))).toEqual([false, true]);
     const revisions = calls.filter((call) => call.kind === 'session' || call.kind === 'account').map((call) => call.input.clientRevision);
     expect(revisions.every((revision, index) => index === 0 || revision > revisions[index - 1])).toBe(true);
-  } finally { await ui.close(); }
+  } finally {
+    await ui.close();
+  }
 });
 
 it('revokes local principal A before profile B lookup, even when that API lookup fails', async () => {
   const ui = await setup();
   try {
-    expect(calls.filter(call => call.kind === 'account').at(-1)?.input.userId).toBe('internal-a');
+    expect(calls.filter((call) => call.kind === 'account').at(-1)?.input.userId).toBe('internal-a');
     calls.length = 0;
     profileId = 'internal-b';
     profileFailure = true;
@@ -349,10 +376,12 @@ it('revokes local principal A before profile B lookup, even when that API lookup
     await ui.flush();
     expect(captured.user.sub).toBe('subject-b');
     expect(captured.remoteSessionStatus).toBe('error');
-    expect(calls.filter(call => call.kind === 'account').at(-1)?.input.userId).toBeNull();
-    expect(calls.findIndex(call => call.kind === 'account' && call.input.userId === null)).toBeLessThan(calls.findIndex(call => call.kind === 'profile'));
-    expect(calls.some(call => call.kind === 'session' && call.input.accessToken)).toBe(false);
-  } finally { await ui.close(); }
+    expect(calls.filter((call) => call.kind === 'account').at(-1)?.input.userId).toBeNull();
+    expect(calls.findIndex((call) => call.kind === 'account' && call.input.userId === null)).toBeLessThan(calls.findIndex((call) => call.kind === 'profile'));
+    expect(calls.some((call) => call.kind === 'session' && call.input.accessToken)).toBe(false);
+  } finally {
+    await ui.close();
+  }
 });
 
 it('discards late preference response A after storage switches to B', async () => {
@@ -364,15 +393,17 @@ it('discards late preference response A after storage switches to B', async () =
     ui.browser.localStorage.setItem('lilka:api-auth-session', JSON.stringify(stored('b')));
     await act(async () => window.dispatchEvent(new ui.browser.StorageEvent('storage', { key: 'lilka:api-auth-session' })));
     await ui.flush();
-    expect(calls.filter(call => call.kind === 'savePreferences').map(call => call.input.defaultTemperature)).toEqual([0.2]);
+    expect(calls.filter((call) => call.kind === 'savePreferences').map((call) => call.input.defaultTemperature)).toEqual([0.2]);
     await act(async () => lateA({ revision: 77, preferences: null, defaultTemperature: 0.99 }));
     await ui.flush();
-    expect(calls.filter(call => call.kind === 'savePreferences').map(call => call.input.defaultTemperature)).toEqual([0.2]);
+    expect(calls.filter((call) => call.kind === 'savePreferences').map((call) => call.input.defaultTemperature)).toEqual([0.2]);
     expect(captured.user.sub).toBe('subject-b');
-  } finally { await ui.close(); }
+  } finally {
+    await ui.close();
+  }
 });
 
-it.each([503, 'network', 'timeout'] as const)('preserves renewable session on transient refresh %s and recovers on retry', async failure => {
+it.each([503, 'network', 'timeout'] as const)('preserves renewable session on transient refresh %s and recovers on retry', async (failure) => {
   const ui = await setup(true);
   try {
     const error = failure === 503 ? Object.assign(new Error('service unavailable'), { data: { httpStatus: 503 } }) : new Error(failure);
@@ -381,19 +412,23 @@ it.each([503, 'network', 'timeout'] as const)('preserves renewable session on tr
     expect(captured.user.sub).toBe('subject-a');
     expect(captured.isAuthenticated).toBe(true);
     expect(captured.remoteSessionStatus).toBe('error');
-    expect(calls.some(call => call.kind === 'session' && call.input.accessToken)).toBe(false);
+    expect(calls.some((call) => call.kind === 'session' && call.input.accessToken)).toBe(false);
     expect(JSON.parse(ui.browser.localStorage.getItem('lilka:api-auth-session')!).refreshToken).toBe('refresh-a');
     let retry!: Promise<string | null>;
-    await act(async () => { retry = captured.getAccessToken(); });
+    await act(async () => {
+      retry = captured.getAccessToken();
+    });
     expect(refreshCalls).toEqual(['refresh-a', 'refresh-a']);
     await act(async () => finishRefreshA!(response('a')));
     expect(await retry).toBe('access-a');
     await ui.flush();
     expect(captured.remoteSessionStatus).toBe('ready');
-  } finally { await ui.close(); }
+  } finally {
+    await ui.close();
+  }
 });
 
-it.each([401, 403])('clears rejected refresh credentials on %s', async httpStatus => {
+it.each([401, 403])('clears rejected refresh credentials on %s', async (httpStatus) => {
   const ui = await setup(true);
   try {
     await act(async () => rejectRefreshA!(Object.assign(new Error('refresh rejected'), { data: { httpStatus } })));
@@ -402,8 +437,10 @@ it.each([401, 403])('clears rejected refresh credentials on %s', async httpStatu
     expect(captured.isAuthenticated).toBe(false);
     expect(await captured.getAccessToken()).toBeNull();
     expect(ui.browser.localStorage.getItem('lilka:api-auth-session')).toBeNull();
-    expect(calls.filter(call => call.kind === 'account').at(-1)?.input.userId).toBeNull();
-  } finally { await ui.close(); }
+    expect(calls.filter((call) => call.kind === 'account').at(-1)?.input.userId).toBeNull();
+  } finally {
+    await ui.close();
+  }
 });
 
 it('storage clear revokes both renderer session and local account principal', async () => {
@@ -415,6 +452,8 @@ it('storage clear revokes both renderer session and local account principal', as
     expect(captured.user).toBeNull();
     expect(captured.isAuthenticated).toBe(false);
     expect(await captured.getAccessToken()).toBeNull();
-    expect(calls.filter(call => call.kind === 'account').at(-1)?.input.userId).toBeNull();
-  } finally { await ui.close(); }
+    expect(calls.filter((call) => call.kind === 'account').at(-1)?.input.userId).toBeNull();
+  } finally {
+    await ui.close();
+  }
 });

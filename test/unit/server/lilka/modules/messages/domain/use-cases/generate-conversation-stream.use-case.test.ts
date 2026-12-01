@@ -1,15 +1,15 @@
-import {DiagnosticStorageQuotaError} from '@/server/lilka/execution-traces/application/services/diagnostic-storage-budget';
-import {StreamCapacityError} from '@/server/lilka/messages/domain/services/stream-resource-budget';
 import { describe, expect, it } from 'bun:test';
 import { ConversationContextHookService } from '@/server/lilka/messages/domain/services/conversation-context-hook.service';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError } from '@/server/lilka/messages/domain/services/stream-idle-timeout';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
+import { DiagnosticStorageQuotaError } from '@/server/lilka/messages/journal/application/services/diagnostic-storage-budget';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { StreamCapacityError } from '@/server/shared/helpers/http/stream-resource-budget';
 import { GenerationUnsupportedError } from '@/server/shared/modules/ai/generation-execution-policy';
 
 function createLogger() {
@@ -148,8 +148,8 @@ describe('GenerateConversationStreamUseCase', () => {
             capturedAcpInput = input;
             if (input.abortSignal?.aborted) yield { type: 'text-delta', text: '' } as any;
             yield { type: 'reasoning-delta', text: 'partial primary reasoning' } as any;
-            if(scenario==='quota-full')throw new DiagnosticStorageQuotaError();
-            if(scenario==='stream-capacity')throw new StreamCapacityError('fixture capacity exceeded');
+            if (scenario === 'quota-full') throw new DiagnosticStorageQuotaError();
+            if (scenario === 'stream-capacity') throw new StreamCapacityError('fixture capacity exceeded');
             throw new Error('ACP process exited with code 1');
           },
         } as any,
@@ -236,9 +236,17 @@ describe('GenerateConversationStreamUseCase', () => {
         createLogger(),
       );
 
-      if(scenario==='quota-full'||scenario==='stream-capacity'){
-        await expect((async()=>{for await(const _chunk of useCase.execute({conversationId:conversationId as any,agentId:agentId as any,userPrompt:'fixture'})){}})()).rejects.toThrow(scenario==='quota-full'?'DIAGNOSTIC_STORAGE_QUOTA_EXCEEDED':'fixture capacity exceeded');
-        expect(capturedAcpInput).toBeDefined();expect(capturedModelInput).toBeUndefined();expect(prepareCalls).toBe(1);return;
+      if (scenario === 'quota-full' || scenario === 'stream-capacity') {
+        await expect(
+          (async () => {
+            for await (const _chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'fixture' })) {
+            }
+          })(),
+        ).rejects.toThrow(scenario === 'quota-full' ? 'DIAGNOSTIC_STORAGE_QUOTA_EXCEEDED' : 'fixture capacity exceeded');
+        expect(capturedAcpInput).toBeDefined();
+        expect(capturedModelInput).toBeUndefined();
+        expect(prepareCalls).toBe(1);
+        return;
       }
 
       if (scenario !== 'harness') {
@@ -1231,7 +1239,7 @@ it('reuses one delivered USER and its frozen hook context during recovery withou
       findContextMessageById: async () => user,
       hasActiveContextMessage: async () => true,
       findHistoryByConversationId: async () => [user],
-      countUserMessages: async (_id: string, excludedId?: string) => excludedId === user.id ? 0 : 1,
+      countUserMessages: async (_id: string, excludedId?: string) => (excludedId === user.id ? 0 : 1),
       findContextHistoryByConversationId: async () => [user],
       createUserConversationMessage: async () => {
         creates++;
@@ -1292,8 +1300,11 @@ it('rejects invalid or ambiguous delivery recovery before any lifecycle hook run
     };
     const useCase = Object.assign(Object.create(GenerateConversationStreamUseCase.prototype), {
       agentService: { queryAgentById: async () => ({ id: 'agent' }) },
-      messagesRepository: { findContextMessageById: async () => user,
-      hasActiveContextMessage: async () => false, findContextHistoryByConversationId: async () => [] },
+      messagesRepository: {
+        findContextMessageById: async () => user,
+        hasActiveContextMessage: async () => false,
+        findContextHistoryByConversationId: async () => [],
+      },
       userSettingsService: { getOrCreateDefault: async () => ({ id: 'account' }) },
       stableLifecycle: {
         executeStream: () => {

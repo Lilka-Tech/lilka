@@ -4,17 +4,16 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
-import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
@@ -79,7 +78,6 @@ export class BuildProjectSnapshotUseCase {
     @InjectRepository(RecordingEntity) private readonly recordings: Repository<RecordingEntity>,
     @InjectRepository(TriggerEntity) private readonly triggers: Repository<TriggerEntity>,
     @InjectRepository(ImprovementProposalEntity) private readonly improvements: Repository<ImprovementProposalEntity>,
-    @Optional() @Inject(AgencyVersionRepository) private readonly agencyVersionRepository?: AgencyVersionRepository,
     @Optional() @Inject(SyncProjectGitOriginsUseCase) private readonly syncProjectGitOriginsUseCase?: SyncProjectGitOriginsUseCase,
     @Optional() @Inject(ModelsRepository) private readonly modelsRepository?: ModelsRepository,
     @Optional() @Inject(ProvidersRepository) private readonly providersRepository?: ProvidersRepository,
@@ -161,7 +159,8 @@ export class BuildProjectSnapshotUseCase {
       for (const entry of modelDependencies(model)) {
         if (entry.type !== 'model') continue;
         const target = models.find((candidate) => candidate.id === entry.id);
-        if (model.routerConfig && target?.provider.name === 'github-copilot-account') throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router.');
+        if (model.routerConfig && target?.provider.name === 'github-copilot-account')
+          throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router.');
         if (
           !target ||
           target.routerConfig ||
@@ -361,7 +360,6 @@ export class BuildProjectSnapshotUseCase {
         const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'agency', agency.id);
         agencyRefs.set(agency.id, ref);
         const detailed = await this.agencyRepository.findById(agency.id);
-        const versions = (await this.agencyVersionRepository?.findVersionsByAgency(agency.id)) ?? [];
         const processingPolicy = (value: unknown) =>
           mapConversationProcessingReferences(value, async (kind, id) =>
             kind === 'agent'
@@ -379,40 +377,6 @@ export class BuildProjectSnapshotUseCase {
           outputFormat: detailed.outputFormat,
           ...(detailed.conversationProcessing !== undefined ? { conversationProcessing: await processingPolicy(detailed.conversationProcessing) } : {}),
           entryStepRef: detailed.entryStepId ? (stepRefs.get(detailed.entryStepId) ?? null) : null,
-          versions: await Promise.all(
-            versions.map(async (version) => ({
-              version: version.version,
-              snapshotJson: await (async () => {
-                const {
-                  id: _id,
-                  emoji: _legacyEmoji,
-                  projectId: _project,
-                  entryStepId,
-                  parentAgencyId,
-                  steps: _steps,
-                  parentAgency: _parent,
-                  ...configuration
-                } = sanitizeObject(version.snapshotJson as Record<string, unknown>) ?? {};
-                return {
-                  ...configuration,
-                  ...(configuration.conversationProcessing !== undefined
-                    ? { conversationProcessing: await processingPolicy(configuration.conversationProcessing) }
-                    : {}),
-                  ...(entryStepId !== undefined
-                    ? {
-                        entryStepRef: typeof entryStepId === 'string' ? (stepRefs.get(entryStepId) ?? null) : null,
-                      }
-                    : {}),
-                  ...(parentAgencyId !== undefined
-                    ? {
-                        parentAgencyRef: typeof parentAgencyId === 'string' ? (agencyRefs.get(parentAgencyId) ?? null) : null,
-                      }
-                    : {}),
-                };
-              })(),
-              isCurrent: version.isCurrent,
-            })),
-          ),
           steps: (detailed.steps ?? []).map((s) => ({
             ref: stepRefs.get(s.id) ?? buildHarnessRef('step', s.id),
             name: s.name,
@@ -842,6 +806,7 @@ export class BuildProjectSnapshotUseCase {
                 kind: action.kind,
                 enabled: action.enabled,
                 order: action.order,
+                parallel: action.parallel === true,
                 condition: action.condition as never,
                 reference,
                 config: config as never,
@@ -857,11 +822,7 @@ export class BuildProjectSnapshotUseCase {
     );
   }
 
-  private serializeAgentIoProfile(
-    ioProfile: AgentIoProfile,
-    toolRefs: ReadonlyMap<string, string>,
-    modelRefs: ReadonlyMap<string, string>,
-  ): AgentIoProfile {
+  private serializeAgentIoProfile(ioProfile: AgentIoProfile, toolRefs: ReadonlyMap<string, string>, modelRefs: ReadonlyMap<string, string>): AgentIoProfile {
     const cloned = structuredClone(ioProfile);
     if (cloned.response?.source.toolRef && toolRefs.has(cloned.response.source.toolRef)) {
       cloned.response.source.toolRef = toolRefs.get(cloned.response.source.toolRef)!;

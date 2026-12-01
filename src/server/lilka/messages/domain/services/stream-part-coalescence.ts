@@ -1,4 +1,4 @@
-import type { JournalPart } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import type { JournalPart } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
 import type { MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
 

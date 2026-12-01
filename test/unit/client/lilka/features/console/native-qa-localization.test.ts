@@ -2,11 +2,13 @@ import { expect, it } from 'bun:test';
 import { nativeBackgroundCopy } from '@/client/lilka/features/appearance/native-background-copy';
 import { providerDiagnosticCopy } from '@/client/lilka/features/console/views/SettingsView/tabs/provider-diagnostic-copy';
 import { BUILTIN_BACKGROUND_PRESETS } from '@/server/lilka/appearance-backgrounds/outbound/seed/appearance-background.seed';
+
 it('localizes every native background without changing persisted identity or custom metadata', () => {
   for (const preset of BUILTIN_BACKGROUND_PRESETS) {
     const item = { name: preset.name, description: preset.description, isBuiltin: true };
     const before = JSON.stringify(item);
-    expect(nativeBackgroundCopy(item, 'pt').description).toBe(preset.description);
+    const expected = preset.name.includes('(React Bits)') ? 'Fundo decorativo estático nas cores do tema.' : preset.description;
+    expect(nativeBackgroundCopy(item, 'pt').description).toBe(expected);
     expect(nativeBackgroundCopy(item, 'en').description).not.toBe(preset.description);
     expect(nativeBackgroundCopy(item, 'es').description).not.toBe(preset.description);
     expect(JSON.stringify(item)).toBe(before);

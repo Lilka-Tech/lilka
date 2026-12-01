@@ -2,12 +2,12 @@ import 'reflect-metadata';
 import { expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntitySchema } from 'typeorm';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
-import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
+import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 
 it('records personal curation under its principal without adopting another task trace', async () => {

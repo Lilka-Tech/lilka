@@ -204,7 +204,7 @@ it('on Plus, cloud execution is enabled but secrets remain locked (tier distinct
     const plusCard = Array.from(container.querySelectorAll('article')).find((a) => a.getAttribute('aria-label') === 'Plus');
     expect(plusCard?.textContent).toContain('Current');
     // Secrets & sharing is a Pro-only feature, so it stays Locked on Plus.
-    expect(container.textContent).toContain('Secrets & sharing');
+    expect(container.textContent).toContain('Managed secrets & sharing');
     expect(container.textContent).toContain('Locked');
     expect(container.textContent).toContain('Webhook triggersLocked');
     expect(container.textContent).toContain('Cloud agenciesEnabled');

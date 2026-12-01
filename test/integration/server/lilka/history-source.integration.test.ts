@@ -4,13 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { ChronicleEntity } from '@/server/lilka/memories/domain/entities/chronicle.entity';
 import { CurationBatchEntity } from '@/server/lilka/memories/domain/entities/curation-batch.entity';
+import { HistoryCaptureCoverageEntity } from '@/server/lilka/memories/domain/entities/history-capture-coverage.entity';
 import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/history-setting.entity';
 import { HistorySourceEntity } from '@/server/lilka/memories/domain/entities/history-source.entity';
 import { HistoryPolicySchema } from '@/server/lilka/memories/domain/history.types';
 import { HistoryService } from '@/server/lilka/memories/domain/services/history.service';
 import { HistoryArtifactMissingError } from '@/server/lilka/memories/domain/services/history-private-storage.service';
-import { HistorySchemaMigrationSeed } from '@/server/lilka/memories/outbound/seed/history-schema-migration.seed';
-import { HistorySourceSchemaMigrationSeed } from '@/server/lilka/memories/outbound/seed/history-source-schema-migration.seed';
 
 it('rejects individual capture before history consent and after an account switch during artifact staging', async () => {
   const db = await new DataSource({
@@ -137,8 +136,8 @@ it('persists device opt-in, rejects revoked/cross-user ingestion and expires raw
   const db = await new DataSource({
     type: 'sqlite',
     database: ':memory:',
-    entities: [HistorySettingEntity, HistorySourceEntity, ChronicleEntity, CurationBatchEntity],
-    synchronize: false,
+    entities: [HistorySettingEntity, HistorySourceEntity, ChronicleEntity, CurationBatchEntity, HistoryCaptureCoverageEntity],
+    synchronize: true,
   }).initialize();
   const objects = new Map<string, unknown>();
   let principalId = randomUUID();
@@ -160,24 +159,16 @@ it('persists device opt-in, rejects revoked/cross-user ingestion and expires raw
     },
   };
   try {
-    const migration = new HistorySourceSchemaMigrationSeed(db);
-    await migration.runPostListenBootstrap();
-    await migration.runPostListenBootstrap();
-    await new HistorySchemaMigrationSeed(db).runPostListenBootstrap();
     const service = new HistoryService(db, { execute: async () => ({ activeAccountId: principalId }) } as any, files as any);
     const initial = await service.setting();
     expect(initial.policy.enabled).toBe(false);
     expect(initial.trainingDataConsent).toBe(true);
     expect(initial.trainingDataConsentUpdatedAt).toBeNull();
-    await db.getRepository(HistorySettingEntity).update(initial.id, { trainingDataConsent: false });
-    await migration.runPostListenBootstrap();
-    expect((await service.setting()).trainingDataConsent).toBe(true);
     await expect(service.configure({ chroniclesEnabled: true }, initial.version + 1)).rejects.toThrow('configuration changed');
     expect((await service.setting()).chroniclesEnabled).toBe(false);
     const optedOut = await service.configure({ trainingDataConsent: false });
     expect(optedOut.trainingDataConsent).toBe(false);
     expect(optedOut.trainingDataConsentUpdatedAt).toBeInstanceOf(Date);
-    await migration.runPostListenBootstrap();
     expect((await service.setting()).trainingDataConsent).toBe(false);
     const enabled = await service.configure({ policy: HistoryPolicySchema.parse({ enabled: true, excludedDomains: ['secret.example'] }) });
     expect(enabled.historyEnabledAfter).toBeInstanceOf(Date);

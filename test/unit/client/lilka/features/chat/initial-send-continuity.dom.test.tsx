@@ -71,6 +71,10 @@ const queryUtils = {
     queryConversationById: { invalidate: async () => {}, fetch: async () => ({ messages: history }) },
     queryConversations: { invalidate: async () => {} },
   },
+  messageRouter: {
+    queryConversationMessagesPage: { reset: async () => {} },
+    queryTaskMessagesPage: { reset: async () => {} },
+  },
 };
 mock.module('@/client/lilka/service', () => ({
   trpc: {
@@ -80,6 +84,10 @@ mock.module('@/client/lilka/service', () => ({
       queryConversationById: { useQuery: () => ({ data: { kind: 'agent', targetId: 'agent-1', messages: history }, isLoading: history.length === 0 }) },
     },
     agencyRouter: { queryAgencyById: { useQuery: () => ({}) } },
+    messageRouter: {
+      queryConversationMessagesPage: { useQuery: () => ({ data: { items: [], nextCursor: null }, refetch: async () => {}, isLoading: false }) },
+      queryTaskMessagesPage: { useQuery: () => ({ data: { items: [], nextCursor: null }, refetch: async () => {}, isLoading: false }) },
+    },
   },
   trpcClient: {
     messageRouter: {

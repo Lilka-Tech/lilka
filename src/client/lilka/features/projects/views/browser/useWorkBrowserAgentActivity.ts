@@ -6,10 +6,7 @@ export type WorkBrowserAgentActivity = {
   tabId?: string;
 };
 
-export function useWorkBrowserAgentActivity(
-  projectId: string | undefined,
-  onActivity: (activity: WorkBrowserAgentActivity) => void,
-): void {
+export function useWorkBrowserAgentActivity(projectId: string | undefined, onActivity: (activity: WorkBrowserAgentActivity) => void): void {
   useEffect(() => {
     if (!projectId?.trim()) return;
     const scoped = projectId.trim();

@@ -43,13 +43,23 @@ const create = (name = 'Original') =>
   service.create({ name, description: 'Original description', content: '# Original prompt', files: [{ path: 'rules/rule.md', content: 'Rule' }] });
 describe('skills database and filesystem lifecycle', () => {
   it('creates a structured script draft atomically with a matching executable manifest', async () => {
-    const files = buildScriptSkillFiles({ enabled: true, name: 'marker', runtime: 'sh', arguments: '', effects: 'Print only', content: 'printf QA_MARKER' }, 'Script fixture', 'Inert script fixture');
+    const files = buildScriptSkillFiles(
+      { enabled: true, name: 'marker', runtime: 'sh', arguments: '', effects: 'Print only', content: 'printf QA_MARKER' },
+      'Script fixture',
+      'Inert script fixture',
+    );
     const created = await service.create({ name: 'Script fixture', description: 'Inert script fixture', files });
     const stored = await db.getRepository(SkillFileEntity).find({ where: { skill: { id: created.id } } });
-    expect(stored.map((file) => file.path).sort()).toEqual(['SKILL.md','manifest.json','scripts/marker.sh']);
+    expect(stored.map((file) => file.path).sort()).toEqual(['SKILL.md', 'manifest.json', 'scripts/marker.sh']);
     expect(JSON.parse(stored.find((file) => file.path === 'manifest.json')!.content).scripts[0].entrypoint).toBe('scripts/marker.sh');
     const before = await db.getRepository(SkillEntity).count();
-    await expect(service.create({ name: 'Invalid script fixture', description: 'Inert invalid fixture', files: [{ path: 'manifest.json', content: JSON.stringify({ scripts: [{ entrypoint: '../escape.sh' }] }) }] })).rejects.toThrow();
+    await expect(
+      service.create({
+        name: 'Invalid script fixture',
+        description: 'Inert invalid fixture',
+        files: [{ path: 'manifest.json', content: JSON.stringify({ scripts: [{ entrypoint: '../escape.sh' }] }) }],
+      }),
+    ).rejects.toThrow();
     expect(await db.getRepository(SkillEntity).count()).toBe(before);
   });
   it('keeps project and read-only filters through the router into database reads', async () => {
@@ -154,7 +164,8 @@ describe('skills database and filesystem lifecycle', () => {
   it('imports two snapshot skill packages in one transaction and restores both if the commit fails', async () => {
     const snapshot = (suffix: string) =>
       ['First', 'Second'].map((name) => ({
-        projectId: 'project-a', name,
+        projectId: 'project-a',
+        name,
         previousName: `projects/project-a/${name}`,
         nextName: `projects/project-a/${name}`,
         files: [{ path: 'SKILL.md', content: `# ${name} ${suffix}` }],

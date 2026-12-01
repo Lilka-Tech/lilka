@@ -1,10 +1,6 @@
 import { type InputHTMLAttributes, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useProjectSecretNames } from '@/client/lilka/hooks/useProjectSecretNames';
-import {
-  applySecretReferenceCompletion,
-  detectSecretReferenceCompletion,
-  filterSecretNameSuggestions,
-} from '@/client/lilka/lib/secret-reference-completion';
+import { applySecretReferenceCompletion, detectSecretReferenceCompletion, filterSecretNameSuggestions } from '@/client/lilka/lib/secret-reference-completion';
 
 type SecretReferenceInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> & {
   projectId?: string | null;
@@ -41,10 +37,7 @@ export function SecretReferenceInput({ projectId, extraSecretNames = [], value, 
 
   const projectNames = useProjectSecretNames(projectId);
   const allNames = useMemo(() => [...new Set([...projectNames, ...extraSecretNames])], [extraSecretNames, projectNames]);
-  const suggestions = useMemo(
-    () => (trigger ? filterSecretNameSuggestions(allNames, trigger.query) : []),
-    [allNames, trigger],
-  );
+  const suggestions = useMemo(() => (trigger ? filterSecretNameSuggestions(allNames, trigger.query) : []), [allNames, trigger]);
 
   const refreshCompletion = useCallback(
     (nextValue: string, cursor: number) => {
@@ -113,16 +106,18 @@ export function SecretReferenceInput({ projectId, extraSecretNames = [], value, 
           onBlur?.(event);
         }}
         onClick={(event) => refreshCompletion(event.currentTarget.value, event.currentTarget.selectionStart ?? 0)}
+        role="combobox"
         aria-controls={open ? listId : undefined}
         aria-expanded={open}
         aria-autocomplete="list"
       />
       {open && suggestions.length > 0 ? (
-        <ul id={listId} role="listbox" style={listStyle}>
+        <div id={listId} role="listbox" style={listStyle}>
           {suggestions.map((name, index) => (
-            <li
+            <div
               key={name}
               role="option"
+              tabIndex={-1}
               aria-selected={index === activeIndex}
               style={{
                 padding: '6px 8px',
@@ -136,9 +131,9 @@ export function SecretReferenceInput({ projectId, extraSecretNames = [], value, 
               }}
             >
               {name}
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       ) : null}
     </div>
   );

@@ -32,3 +32,12 @@ export const RevokeLocalUserProjectSecretSchema = z.object({
 export const RevealLocalSecretResponseSchema = z.object({
   value: z.string(),
 });
+
+export const UpsertLocalUserProjectSecretSchema = CreateLocalUserProjectSecretSchema;
+
+export const ProjectEnvInfoSchema = z.object({
+  envPath: z.string().nullable(),
+  examplePath: z.string().nullable(),
+  requiredKeys: z.array(z.string()),
+  missingKeys: z.array(z.string()),
+});

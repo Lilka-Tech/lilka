@@ -1,8 +1,8 @@
 /** Private fixture. Not executed. Intended destination: test/harness/desktop/scenarios/agents/transport-owner.test.ts */
 import { expect, test } from 'bun:test';
 import { StreamResourceBudget, desktopStreamBudget, replayStreamBudget, reserveStreamBytes } from '@/server/lilka/messages/domain/services/stream-resource-budget';
-import { frameLedger } from '@/server/lilka/transport/http-frame-ledger';
-import { jsonEncodingAllowance, TransportOwner, transportSnapshot } from '@/server/lilka/transport/transport-owner';
+import { frameLedger } from '@/server/shared/helpers/http/http-frame-ledger';
+import { jsonEncodingAllowance, TransportOwner, transportSnapshot } from '@/server/shared/helpers/http/transport-owner';
 
 function gate() { let release!: () => void; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; }
 
@@ -102,7 +102,7 @@ test('sparse array holes are bounded before stringify; class/Date/Buffer/Map/Set
 });
 
 test('batch observer is explicitly unavailable; isolated observer never discounts a second owner', async () => {
-  const { transportOwnerUsage } = await import('@/server/lilka/transport/transport-budget-state');
+  const { transportOwnerUsage } = await import('@/server/shared/helpers/http/transport-budget-state');
   const first = new TransportOwner(), second = new TransportOwner();
   try {
     expect(transportOwnerUsage(first.ownerId).activeResultOwners).toBe(1);
@@ -114,7 +114,7 @@ test('batch observer is explicitly unavailable; isolated observer never discount
 });
 
 test('retired FIFO payload owner cleanup cannot erase a later cached-object association', async () => {
-  const { associatePayload, takePayloadOwner, payloadOwnedBy } = await import('@/server/lilka/transport/transport-owner');
+  const { associatePayload, takePayloadOwner, payloadOwnedBy } = await import('@/server/shared/helpers/http/transport-owner');
   const cached = { text: 'same-cache' }, first = new TransportOwner('ws'), second = new TransportOwner('ws');
   try {
     associatePayload(cached, first);

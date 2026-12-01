@@ -42,9 +42,18 @@ function createSessionStorageMock(): Storage {
 const originalSessionStorage = (globalThis as Record<string, unknown>).sessionStorage;
 (globalThis as Record<string, unknown>).sessionStorage = createSessionStorageMock();
 
+import { Window } from 'happy-dom';
 import type { AgencyPaneTab } from '@/client/lilka/features/chat/components/AgencyKanbanPane';
-// Import AFTER sessionStorage is available on globalThis
-import { readStoredPaneTab, writeStoredPaneTab } from '@/client/lilka/features/chat/components/AgencyKanbanPane';
+
+const browser = new Window();
+Object.assign(globalThis, {
+  window: browser,
+  document: browser.document,
+  HTMLElement: browser.HTMLElement,
+  Node: browser.Node,
+});
+// Import AFTER sessionStorage and DOM globals are available on globalThis.
+const { readStoredPaneTab, writeStoredPaneTab } = await import('@/client/lilka/features/chat/components/AgencyKanbanPane');
 
 // ---------------------------------------------------------------------------
 // Arbitraries

@@ -4,20 +4,31 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 let result: any = { status: 'no_op', strategy: null, checkpoint: null };
-mock.module('@/client/lilka/service', () => ({ trpc: {
-  useUtils: () => ({ conversationRouter: { queryConversationById: { invalidate: async () => {} } } }),
-  userSettingsRouter: { queryUserSettings: { useQuery: () => ({ data: {} }) }, updateUserSettings: { useMutation: () => ({}) } },
-  messageRouter: { compactConversationContextNow: { useMutation: () => ({ isSuccess: true, data: result }) } },
-} }));
+mock.module('@/client/lilka/service', () => ({
+  trpc: {
+    useUtils: () => ({ conversationRouter: { queryConversationById: { invalidate: async () => {} } } }),
+    userSettingsRouter: { queryUserSettings: { useQuery: () => ({ data: {} }) }, updateUserSettings: { useMutation: () => ({}) } },
+    messageRouter: { compactConversationContextNow: { useMutation: () => ({ isSuccess: true, data: result }) } },
+  },
+}));
 const { ContextWindowControl } = await import('@/client/lilka/features/chat/components/ContextWindowControl/ContextWindowControl');
 let cleanup = () => {};
 afterEach(() => cleanup());
 async function view() {
   const browser = new Window();
-  Object.assign(globalThis, { window: browser, document: browser.document, HTMLElement: browser.HTMLElement, Node: browser.Node, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
   const container = document.createElement('div');
   const root = createRoot(container);
-  cleanup = () => { act(() => root.unmount()); browser.close(); };
+  cleanup = () => {
+    act(() => root.unmount());
+    browser.close();
+  };
   await act(async () => root.render(<ContextWindowControl conversationId="qa-conversation" />));
   await act(async () => container.querySelector('button')?.click());
   return container;

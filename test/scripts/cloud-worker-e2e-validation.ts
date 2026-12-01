@@ -4,6 +4,7 @@ import { strict as assert } from 'node:assert';
 import { chmod } from 'node:fs/promises';
 import { DataSource } from 'typeorm';
 import { ApiAccessTokenService } from '@/server/api/auth/domain/services/api-access-token.service';
+
 const directory = process.env.CLOUD_FIXTURE_OUTPUT ?? '/validation';
 const provision = await Bun.file(`${directory}/provision.json`).json();
 const plan = await Bun.file(`${directory}/fixture-plan.json`).json();
@@ -23,7 +24,12 @@ const headers = {
 };
 const origin = process.env.CLOUD_FIXTURE_API_ORIGIN ?? 'https://api.lilka.tech';
 const apiOrigin = new URL(origin);
-if (apiOrigin.username || apiOrigin.password || (apiOrigin.protocol !== 'https:' && !(apiOrigin.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(apiOrigin.hostname)))) throw Error('Fixture API origin must be HTTPS or explicit local loopback');
+if (
+  apiOrigin.username ||
+  apiOrigin.password ||
+  (apiOrigin.protocol !== 'https:' && !(apiOrigin.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(apiOrigin.hostname)))
+)
+  throw Error('Fixture API origin must be HTTPS or explicit local loopback');
 let idempotencyKey: string;
 async function http(path: string, method = 'GET', body?: unknown) {
   const response = await fetch(`${origin}/v1/cloud/${path}`, {

@@ -92,13 +92,16 @@ if (manifestFiles.length !== scannedFiles.length || manifestFiles.some((file, in
 
 const { shardIndex, shardCount } = readShardConfig();
 const mediaTests = new Set(JSON.parse(readFileSync('scripts/ci/media-tests.json', 'utf8')));
+// OS filesystem-event timing is unstable while other suites saturate the watcher;
+// these run in their own dedicated job when native coverage is enabled.
+const nativeTimingTests = new Set(['test/unit/server/lilka/modules/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter.test.ts']);
+const excludedByTier = (batch) => process.env.LILKA_TEST_EXCLUDE_POSTGRES === 'true' && batch.tier === 'postgres';
+const excludedByMedia = (batch) => process.env.LILKA_TEST_EXCLUDE_MEDIA === 'true' && batch.files.some((file) => mediaTests.has(file));
+const excludedByNativeTiming = (batch) => process.env.LILKA_TEST_SKIP_NATIVE === 'true' && batch.files.some((file) => nativeTimingTests.has(file));
+const batchSelected = (batch) => !excludedByTier(batch) && !excludedByMedia(batch) && !excludedByNativeTiming(batch);
 const selectedManifest = {
   ...manifest,
-  batches: manifest.batches.filter(
-    (batch) =>
-      (process.env.LILKA_TEST_EXCLUDE_POSTGRES !== 'true' || batch.tier !== 'postgres') &&
-      (process.env.LILKA_TEST_EXCLUDE_MEDIA !== 'true' || !batch.files.some((file) => mediaTests.has(file))),
-  ),
+  batches: manifest.batches.filter(batchSelected),
 };
 selectedManifest.batches = assignShards(selectedManifest.batches, JSON.parse(readFileSync('test/fixtures/ci/batch-durations.json', 'utf8')), shardCount);
 selectedManifest.totalBatches = selectedManifest.batches.length;

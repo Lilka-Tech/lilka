@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LocalSecretCacheService } from '@/server/lilka/secrets/domain/services/local-secret-cache.service';
 import {
-  LocalAesSafeStorageAdapter,
   decryptWithLocalAesKey,
   encryptWithLocalAesKey,
   isLocalAesCiphertext,
+  LocalAesSafeStorageAdapter,
 } from '@/server/lilka/secrets/outbound/adapters/local-aes-safe-storage.helper';
-import { LocalSecretCacheService } from '@/server/lilka/secrets/domain/services/local-secret-cache.service';
 
 describe('local AES safe storage fallback', () => {
   let keyDir = '';
@@ -33,8 +33,7 @@ describe('local AES safe storage fallback', () => {
     const adapter = new LocalAesSafeStorageAdapter(keyPath);
     const rows: Array<Record<string, unknown>> = [];
     const repo = {
-      findOneBy: async (where: Record<string, string>) =>
-        rows.find((row) => row.projectId === where.projectId && row.secretId === where.secretId) ?? null,
+      findOneBy: async (where: Record<string, string>) => rows.find((row) => row.projectId === where.projectId && row.secretId === where.secretId) ?? null,
       create: (input: Record<string, unknown>) => ({ ...input }),
       save: async (input: Record<string, unknown>) => {
         rows.push(input);

@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { groupWorktrees, listBranchPickerEntries, WorkspaceChangesBar, worktreeDisplayLabel } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
-import type { WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 
 function makeWorktree(overrides: Partial<WorktreeDescriptor>): WorktreeDescriptor {
   return {

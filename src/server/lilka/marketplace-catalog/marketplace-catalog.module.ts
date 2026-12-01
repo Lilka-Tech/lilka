@@ -7,10 +7,9 @@ import { FreeGitPublicationService } from './application/free-git-publication.se
 import { GhGithubClient } from './application/gh-github.client';
 import { MarketplaceInstallationEntity } from './domain/marketplace-installation.entity';
 import { MarketplaceCatalogRouter } from './inbound/marketplace-catalog.router';
-import { MarketplaceInstallationMigrationSeed } from './outbound/marketplace-installation-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([MarketplaceInstallationEntity]), SkillsModule, PluginsModule],
-  providers: [GhGithubClient, FreeGitPublicationService, MarketplaceCatalogService, MarketplaceCatalogRouter, MarketplaceInstallationMigrationSeed],
+  providers: [GhGithubClient, FreeGitPublicationService, MarketplaceCatalogService, MarketplaceCatalogRouter],
 })
 export class MarketplaceCatalogModule {}

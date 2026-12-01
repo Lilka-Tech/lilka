@@ -82,7 +82,7 @@ test('D02 D03 metadata scope, stable pages, warm bootstrap avoids content hydrat
 
 test('D03 initialization before source tables can be retried on the same datasource', async () => {
   if (!process.env.LILKA_HARNESS_RUN_ID || !process.env.LILKA_DATA_DIR) throw new Error('PRIVATE_HARNESS_REQUIRED');
-  const { initializeLilkaDataSource } = await import('@/server/lilka/database/initialize-lilka-data-source');
+  const { initializeLilkaDataSource } = await import('@/server/lilka/bootstrap/initialize-lilka-data-source');
   const db = await initializeLilkaDataSource({
     type: 'sqlite',
     database: path.join(process.env.LILKA_DATA_DIR, 'revision-premigration.sqlite'),

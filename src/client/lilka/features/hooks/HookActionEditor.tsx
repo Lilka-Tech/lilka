@@ -58,6 +58,8 @@ export interface HookActionEditorItem {
   kind: HookActionKind;
   enabled: boolean;
   order: number;
+  /** Joins this step with the previous one when the hook runs. */
+  parallel?: boolean;
   reference: string;
   input: string;
   promptTemplate?: string;

@@ -79,7 +79,12 @@ const requested = new Map<RouteChunkKey, Promise<void>>();
 export function prefetchRouteChunk(key: RouteChunkKey): Promise<void> {
   const existing = requested.get(key);
   if (existing) return existing;
-  const pending = Promise.resolve().then(() => routeChunkLoaders[key]()).then(() => undefined).catch(() => { requested.delete(key); });
+  const pending = Promise.resolve()
+    .then(() => routeChunkLoaders[key]())
+    .then(() => undefined)
+    .catch(() => {
+      requested.delete(key);
+    });
   requested.set(key, pending);
   return pending;
 }
@@ -106,8 +111,16 @@ export function prefetchRouteChunksIdle(keys: RouteChunkKey[], timeoutMs = 1500)
   let index = 0;
   const next = () => {
     if (cancelled || index >= keys.length) return;
-    pending = onIdle(() => { if (cancelled) return; void prefetchRouteChunk(keys[index++]).finally(next); }, timeoutMs);
+    pending = onIdle(() => {
+      if (cancelled) return;
+      void prefetchRouteChunk(keys[index++]).finally(next);
+    }, timeoutMs);
   };
   next();
-  return { cancel: () => { cancelled = true; pending?.cancel(); } };
+  return {
+    cancel: () => {
+      cancelled = true;
+      pending?.cancel();
+    },
+  };
 }

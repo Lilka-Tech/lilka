@@ -1,5 +1,7 @@
-import { EXPLORER_TAB_KEY, type CodeWorkspaceChange } from './editor-surface-contract';
-export { EXPLORER_TAB_KEY, type CodeWorkspaceChange } from './editor-surface-contract';
+import { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from './editor-surface-contract';
+
+export { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from './editor-surface-contract';
+
 import { isCodeEditorShortcutTargetBlocked, resolveEditorShortcutAction, useEditorTabs } from '@client/lilka/features/code/hooks/useEditorTabs';
 import { useMonacoEditor } from '@client/lilka/features/code/hooks/useMonacoEditor';
 import {
@@ -14,11 +16,11 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
+import { RenameDialog } from '@/client/lilka/features/chat/components/RenameDialog';
 import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
 import {
   editorTabAddButtonStyleFor,
@@ -27,18 +29,20 @@ import {
   editorTabsBarStyle,
   editorTabsScrollStyleFor,
 } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
-import {
-  useWorkPanelTabsHost,
-  workPanelTabsHostForView,
-  type WorkPanelTabsDockView,
-} from '@/client/lilka/features/projects/views/workPanelTabsHostContext';
 import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
-import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath, scratchSavePath, updateScratchDocument } from '@/client/lilka/features/code/utils/scratchDocuments';
+import {
+  getScratchDocument,
+  getScratchDocumentLabel,
+  isScratchDocumentPath,
+  scratchSavePath,
+  updateScratchDocument,
+} from '@/client/lilka/features/code/utils/scratchDocuments';
+import { useWorkPanelTabsHost, type WorkPanelTabsDockView, workPanelTabsHostForView } from '@/client/lilka/features/projects/views/workPanelTabsHostContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
-import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { filesystemContent } from '../../../documents/filesystemContent';
 import { buildDocumentDescriptor, resolveViewerStrategy } from '../../../documents/registry';
 import { htmlBrowserStrategy } from '../../../documents/strategies/html/html-browser.strategy';
@@ -56,7 +60,6 @@ const containerStyle: CSSProperties = {
 };
 
 const MAX_AUTOMATIC_TEXT_BYTES = 10 * 1024 * 1024;
-
 
 function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
@@ -76,8 +79,6 @@ function tabDisplayName(path: string): string {
 }
 
 type LargeTextFile = { path: string; sizeBytes: number };
-
-
 
 interface CodeEditorAreaProps {
   surfaceActive?: boolean;
@@ -168,7 +169,7 @@ export function CodeEditorArea({
   const activeOpenFile = openFiles.find((file) => file.path === activeFilePath) ?? null;
   const visibleFileTabs = useMemo(() => openTabs.filter(isFileTab), [openTabs]);
   const showTabsBar = dockTabsInTitleBar
-    ? visibleFileTabs.length > 0
+    ? !auxiliaryActive && (permanentExplorerTab && !hideExplorerTab ? true : visibleFileTabs.length > 0)
     : hideExplorerTab && permanentExplorerTab
       ? !auxiliaryActive && visibleFileTabs.length > 0
       : !auxiliaryActive || !permanentExplorerTab || hideExplorerTab;
@@ -650,184 +651,189 @@ export function CodeEditorArea({
   const tabsBarSurfaceStyle = tabsDocked ? editorTabsBarDockedStyle : editorTabsBarStyle;
 
   const tabsBar = showTabsBar ? (
+    <div
+      className={`lk-code-editor-tabs${tabsDocked ? ' lk-code-editor-tabs--docked' : ''}`}
+      style={tabsBarSurfaceStyle}
+      role="tablist"
+      aria-label="Open files"
+    >
+      {auxiliaryTabs}
+      {permanentExplorerTab && !hideExplorerTab ? (
         <div
-          className={`lk-code-editor-tabs${tabsDocked ? ' lk-code-editor-tabs--docked' : ''}`}
-          style={tabsBarSurfaceStyle}
-          role="tablist"
-          aria-label="Open files"
+          role="tab"
+          aria-selected={showExplorer}
+          tabIndex={0}
+          title={uiText('components.files.be74c5')}
+          className="lk-browser-tab lk-browser-tab--pinned"
+          onClick={handleExplorerTabActivate}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleExplorerTabActivate();
+            }
+          }}
+          style={{
+            ...editorTabStyle(showExplorer, false, tabsDocked),
+            justifyContent: 'center',
+            flex: '0 0 38px',
+            width: 38,
+            minWidth: 38,
+            maxWidth: 38,
+            padding: 0,
+            marginRight: 2,
+            marginBottom: showExplorer ? -1 : 0,
+          }}
         >
-          {auxiliaryTabs}
-          {permanentExplorerTab && !hideExplorerTab ? (
-            <div
-              role="tab"
-              aria-selected={showExplorer}
-              tabIndex={0}
-              title={uiText('components.files.be74c5')}
-              onClick={handleExplorerTabActivate}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleExplorerTabActivate();
-                }
-              }}
-              style={{
-                ...editorTabStyle(showExplorer, false, tabsDocked),
-                justifyContent: 'center',
-                width: 42,
-                minWidth: 42,
-                maxWidth: 42,
-              }}
-            >
-              <Icon name="Folder" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
-            </div>
-          ) : null}
-          <div style={editorTabsScrollStyleFor(tabsDocked)}>
-            {renderedTabs.map((tab) => {
-              const key = tabKey(tab);
-              const tabActive = (!auxiliaryActive || hideExplorerTab) && key === activeTabKey;
-
-              if (isTerminalTab(tab)) {
-                return (
-                  <div
-                    key={key}
-                    role="tab"
-                    aria-selected={tabActive}
-                    tabIndex={0}
-                    title={tab.label}
-                    onClick={() => {
-                      onEditorTabActivate?.();
-                      setActiveTab(key);
-                    }}
-                    onAuxClick={(e) => {
-                      if (e.button === 1) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleCloseTerminal(e, tab.id, tab.sessionId);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onEditorTabActivate?.();
-                        setActiveTab(key);
-                      }
-                    }}
-                    style={editorTabStyle(tabActive, true, tabsDocked)}
-                  >
-                    <Icon
-                      name="Terminal"
-                      size="sm"
-                      style={{ width: 12, height: 12, flexShrink: 0, color: tabActive ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
-                    />
-                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tab.label}</span>
-                    <button
-                      type="button"
-                      aria-label={`Close ${tab.label}`}
-                      onClick={(e) => handleCloseTerminal(e, tab.id, tab.sessionId)}
-                      style={{
-                        marginLeft: 2,
-                        display: 'grid',
-                        placeItems: 'center',
-                        width: 14,
-                        height: 14,
-                        border: 0,
-                        background: 'transparent',
-                        color: 'var(--lk-fg-4)',
-                        cursor: 'pointer',
-                        borderRadius: 3,
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
-                    </button>
-                  </div>
-                );
-              }
-
-              // File tab
-              const ai = isAiSpecPath(tab.path);
-              const relativePath = projectRoot ? tab.path.replace(`${projectRoot}/`, '') : tab.path;
-              return (
-                <div
-                  key={tab.path}
-                  role="tab"
-                  aria-selected={tabActive}
-                  tabIndex={0}
-                  title={relativePath}
-                  onClick={() => {
-                    onEditorTabActivate?.();
-                    setActiveFile(tab.path);
-                  }}
-                  onAuxClick={(e) => handleTabMiddleClick(e, tab.path)}
-                  onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
-                  style={editorTabStyle(tabActive, true, tabsDocked)}
-                >
-                  <FileSystemIconGlyph
-                    icon={fileIconFor(basename(tab.path), false, false)}
-                    resolvedIcon={resolvedTabIcons.get(tab.path)}
-                    isDirectory={false}
-                    color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
-                  />
-                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tabDisplayName(tab.path)}</span>
-                  {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)', flexShrink: 0 }} />}
-                  {tab.changedOnDisk && !isScratchDocumentPath(tab.path) && (
-                    <button
-                      type="button"
-                      aria-label={`Reload ${tabDisplayName(tab.path)} from disk`}
-                      title={uiText('components.reload.from.disk.753dc0')}
-                      onClick={(e) => handleReloadFromDisk(e, tab.path, tab.language)}
-                      style={{
-                        display: 'grid',
-                        placeItems: 'center',
-                        width: 14,
-                        height: 14,
-                        border: 0,
-                        background: 'transparent',
-                        color: 'var(--lk-run)',
-                        cursor: 'pointer',
-                        borderRadius: 3,
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Icon name="Refresh" size="sm" style={{ width: 10, height: 10 }} />
-                    </button>
-                  )}
-                  {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10, flexShrink: 0 }} />}
-                  <button
-                    type="button"
-                    aria-label={`Close ${tabDisplayName(tab.path)}`}
-                    onClick={(e) => handleCloseTab(e, tab.path)}
-                    style={{
-                      marginLeft: 2,
-                      display: 'grid',
-                      placeItems: 'center',
-                      width: 14,
-                      height: 14,
-                      border: 0,
-                      background: 'transparent',
-                      color: 'var(--lk-fg-4)',
-                      cursor: 'pointer',
-                      borderRadius: 3,
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
-                  </button>
-                </div>
-              );
-            })}
-            {trailingTabs}
-            <button
-              type="button"
-              aria-label={uiText('code.new.file.cf9b44')}
-              title={uiText('code.new.file.cf9b44')}
-              onClick={() => openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext')}
-              style={editorTabAddButtonStyleFor(tabsDocked)}
-            >
-              <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
-            </button>
-          </div>
+          <Icon name="Folder" size="sm" style={{ width: 13, height: 13, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
         </div>
+      ) : null}
+      <div className="lk-code-editor-tabs__scroll" style={editorTabsScrollStyleFor(tabsDocked)}>
+        {renderedTabs.map((tab) => {
+          const key = tabKey(tab);
+          const tabActive = (!auxiliaryActive || hideExplorerTab) && key === activeTabKey;
+
+          if (isTerminalTab(tab)) {
+            return (
+              <div
+                key={key}
+                role="tab"
+                aria-selected={tabActive}
+                tabIndex={0}
+                title={tab.label}
+                className="lk-browser-tab"
+                onClick={() => {
+                  onEditorTabActivate?.();
+                  setActiveTab(key);
+                }}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleCloseTerminal(e, tab.id, tab.sessionId);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onEditorTabActivate?.();
+                    setActiveTab(key);
+                  }
+                }}
+                style={editorTabStyle(tabActive, true, tabsDocked)}
+              >
+                <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: tabActive ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tab.label}</span>
+                <button
+                  type="button"
+                  aria-label={`Close ${tab.label}`}
+                  onClick={(e) => handleCloseTerminal(e, tab.id, tab.sessionId)}
+                  style={{
+                    marginLeft: 2,
+                    display: 'grid',
+                    placeItems: 'center',
+                    width: 14,
+                    height: 14,
+                    border: 0,
+                    background: 'transparent',
+                    color: 'var(--lk-fg-4)',
+                    cursor: 'pointer',
+                    borderRadius: 3,
+                    flexShrink: 0,
+                  }}
+                >
+                  <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+                </button>
+              </div>
+            );
+          }
+
+          // File tab
+          const ai = isAiSpecPath(tab.path);
+          const relativePath = projectRoot ? tab.path.replace(`${projectRoot}/`, '') : tab.path;
+          return (
+            <div
+              key={tab.path}
+              role="tab"
+              aria-selected={tabActive}
+              tabIndex={0}
+              title={relativePath}
+              className="lk-browser-tab"
+              onClick={() => {
+                onEditorTabActivate?.();
+                setActiveFile(tab.path);
+              }}
+              onAuxClick={(e) => handleTabMiddleClick(e, tab.path)}
+              onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
+              style={editorTabStyle(tabActive, true, tabsDocked)}
+            >
+              <FileSystemIconGlyph
+                icon={fileIconFor(basename(tab.path), false, false)}
+                resolvedIcon={resolvedTabIcons.get(tab.path)}
+                isDirectory={false}
+                color={ai ? 'var(--lk-accent)' : 'var(--lk-fg-4)'}
+              />
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tabDisplayName(tab.path)}</span>
+              {tab.isDirty && <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--lk-fg-3)', flexShrink: 0 }} />}
+              {tab.changedOnDisk && !isScratchDocumentPath(tab.path) && (
+                <button
+                  type="button"
+                  aria-label={`Reload ${tabDisplayName(tab.path)} from disk`}
+                  title={uiText('components.reload.from.disk.753dc0')}
+                  onClick={(e) => handleReloadFromDisk(e, tab.path, tab.language)}
+                  style={{
+                    display: 'grid',
+                    placeItems: 'center',
+                    width: 14,
+                    height: 14,
+                    border: 0,
+                    background: 'transparent',
+                    color: 'var(--lk-run)',
+                    cursor: 'pointer',
+                    borderRadius: 3,
+                    flexShrink: 0,
+                  }}
+                >
+                  <Icon name="Refresh" size="sm" style={{ width: 10, height: 10 }} />
+                </button>
+              )}
+              {ai && <Icon name="Sparkles" size="sm" style={{ color: 'var(--lk-accent)', width: 10, height: 10, flexShrink: 0 }} />}
+              <button
+                type="button"
+                className="lk-browser-tab__close"
+                aria-label={`Close ${tabDisplayName(tab.path)}`}
+                onClick={(e) => handleCloseTab(e, tab.path)}
+                style={{
+                  marginLeft: 2,
+                  display: 'grid',
+                  placeItems: 'center',
+                  width: 16,
+                  height: 16,
+                  border: 0,
+                  background: 'transparent',
+                  color: 'var(--lk-fg-4)',
+                  cursor: 'pointer',
+                  borderRadius: 4,
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name="X" size="sm" style={{ width: 10, height: 10 }} />
+              </button>
+            </div>
+          );
+        })}
+        {trailingTabs}
+        <button
+          type="button"
+          className="lk-browser-tab__add"
+          aria-label={uiText('code.new.file.cf9b44')}
+          title={uiText('code.new.file.cf9b44')}
+          onClick={() => openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext')}
+          style={editorTabAddButtonStyleFor(tabsDocked)}
+        >
+          <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+        </button>
+      </div>
+    </div>
   ) : null;
 
   return (
@@ -927,17 +933,26 @@ export function CodeEditorArea({
         )}
       </div>
       <RenameDialog
-        isOpen={Boolean(scratchSave)} initialValue="" isPending={scratchSaving} errorMessage={scratchSaveError}
-        title={uiText('code.save.scratch.title')} description={uiText('code.save.scratch.help')}
-        inputLabel={uiText('code.file.name.ddccf2')} cancelLabel={uiText('components.cancel.c111e0')}
-        confirmLabel={uiText('chat.save.93bf2d')} onCancel={() => { if (!scratchSaving) setScratchSave(null); }}
+        isOpen={Boolean(scratchSave)}
+        initialValue=""
+        isPending={scratchSaving}
+        errorMessage={scratchSaveError}
+        title={uiText('code.save.scratch.title')}
+        description={uiText('code.save.scratch.help')}
+        inputLabel={uiText('code.file.name.ddccf2')}
+        cancelLabel={uiText('components.cancel.c111e0')}
+        confirmLabel={uiText('chat.save.93bf2d')}
+        onCancel={() => {
+          if (!scratchSaving) setScratchSave(null);
+        }}
         onConfirm={async (name) => {
           if (!scratchSave || scratchSaving) return;
           setScratchSaving(true);
           const endWrite = beginWrite();
           try {
             const current = currentWorkspaceRef.current;
-            if (current.root !== scratchSave.root || current.projectId !== scratchSave.projectId) throw new Error(uiText('code.save.scratch.workspace.changed'));
+            if (current.root !== scratchSave.root || current.projectId !== scratchSave.projectId)
+              throw new Error(uiText('code.save.scratch.workspace.changed'));
             const content = getContent(scratchSave.path) ?? getScratchDocument(scratchSave.path)?.content;
             if (content === undefined) throw new Error(uiText('code.save.scratch.unavailable'));
             const path = scratchSavePath(scratchSave.root, name);
@@ -962,7 +977,10 @@ export function CodeEditorArea({
             setScratchSave(null);
           } catch (error) {
             setScratchSaveError(error instanceof Error ? error.message : uiText('code.save.scratch.unavailable'));
-          } finally { endWrite(); setScratchSaving(false); }
+          } finally {
+            endWrite();
+            setScratchSaving(false);
+          }
         }}
       />
       {auxiliaryActive ? <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>{auxiliaryContent}</div> : null}

@@ -1,4 +1,4 @@
-import { projectAgenciesPath, projectAgencyTaskPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { projectAgenciesPath, projectAgencyTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 
 type Metadata = Record<string, unknown> | null | undefined;
 type TaskDestination = { projectId?: string | null; agencyId?: string | null };

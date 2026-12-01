@@ -1,13 +1,13 @@
-import { admissionJournalFor } from '../../domain/services/admission-journal';
-import { DataSource } from 'typeorm';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { InferencePhaseAdmission } from '../../domain/services/execution-admission';
 import { approveAll, type CopilotSession, type Tool as CopilotTool, type SessionEvent } from '@github/copilot-sdk';
 import { Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
 import type { ModelMessage, TextStreamPart, ToolSet } from 'ai';
 import { asSchema } from 'ai';
+import { DataSource } from 'typeorm';
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
 import { GitHubCopilotRuntimeService } from '@/server/lilka/oauth-connections/domain/services/github-copilot-runtime.service';
+import { admissionJournalFor } from '../../domain/services/admission-journal';
+import { InferencePhaseAdmission } from '../../domain/services/execution-admission';
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 
 type StreamChunk = TextStreamPart<ToolSet>;

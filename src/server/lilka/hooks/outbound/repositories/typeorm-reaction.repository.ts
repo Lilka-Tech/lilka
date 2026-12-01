@@ -3,16 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import type { ReactionDispatch, ReactionRepository } from '../../application/reactions';
 import { HookReactionDispatchEntity } from '../../domain/entities/hook-reaction-dispatch.entity';
-import { HookReactionSnapshotMigrationSeed } from '../migration/hook-reaction-snapshot-migration.seed';
 
 @Injectable()
 export class TypeOrmReactionRepository implements ReactionRepository {
-  constructor(
-    @InjectRepository(HookReactionDispatchEntity) private readonly rows: Repository<HookReactionDispatchEntity>,
-    private readonly migration?: HookReactionSnapshotMigrationSeed,
-  ) {}
+  constructor(@InjectRepository(HookReactionDispatchEntity) private readonly rows: Repository<HookReactionDispatchEntity>) {}
   async createUnique(input: Omit<ReactionDispatch, 'status' | 'attempt'>): Promise<ReactionDispatch> {
-    await this.migration?.run();
     const existing = await this.rows.findOneBy({ hookExecutionId: input.hookExecutionId, actionId: input.actionId });
     if (existing) return this.toDispatch(existing);
     try {
@@ -22,7 +17,6 @@ export class TypeOrmReactionRepository implements ReactionRepository {
     }
   }
   async claim(id: string): Promise<ReactionDispatch | null> {
-    await this.migration?.run();
     const result = await this.rows
       .createQueryBuilder()
       .update()
@@ -41,7 +35,6 @@ export class TypeOrmReactionRepository implements ReactionRepository {
     await this.rows.update({ id }, { status: 'failed', failureCode: errorCode });
   }
   async recoverRunning(staleBefore = new Date()) {
-    await this.migration?.run();
     // Startup only: bulk reset stale claims without materializing the backlog.
     // The periodic worker drains later pages; it never invokes this reset.
     await this.rows
@@ -53,7 +46,6 @@ export class TypeOrmReactionRepository implements ReactionRepository {
     return this.ready(100);
   }
   async ready(limit: number): Promise<string[]> {
-    await this.migration?.run();
     const ready = await this.rows.find({
       where: [{ status: 'pending' }, { status: 'retry' }],
       order: { updatedAt: 'ASC', id: 'ASC' },

@@ -54,9 +54,7 @@ export class LocalSecretCacheService {
       await runSerializedRepositoryWrite(this.cache, () => this.cache.save(existing));
       return;
     }
-    await runSerializedRepositoryWrite(this.cache, () =>
-      this.cache.save(this.cache.create({ projectId: cacheKey, secretId, ciphertext, version })),
-    );
+    await runSerializedRepositoryWrite(this.cache, () => this.cache.save(this.cache.create({ projectId: cacheKey, secretId, ciphertext, version })));
   }
 
   async read(cacheKey: string, secretId: string): Promise<string | null> {
@@ -67,8 +65,6 @@ export class LocalSecretCacheService {
   }
 
   async evict(cacheKey: string, secretId?: string): Promise<void> {
-    await runSerializedRepositoryWrite(this.cache, () =>
-      this.cache.delete(secretId ? { projectId: cacheKey, secretId } : { projectId: cacheKey }),
-    );
+    await runSerializedRepositoryWrite(this.cache, () => this.cache.delete(secretId ? { projectId: cacheKey, secretId } : { projectId: cacheKey }));
   }
 }

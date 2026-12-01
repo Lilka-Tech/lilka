@@ -96,9 +96,25 @@ describe('ACP workspace direct tools', () => {
   });
   for (const provider of ['Cursor', 'Kiro']) {
     it(`preserves ${provider} chat delivery metadata over the real MCP stdio boundary`, async () => {
-      const conversationMessage = { sourceConversationId: `${provider}-origin`, sourceConversationTitle: `${provider} chat`, targetConversationId: 'child-1', targetConversationTitle: 'Child', message: 'Hello child' };
+      const conversationMessage = {
+        sourceConversationId: `${provider}-origin`,
+        sourceConversationTitle: `${provider} chat`,
+        targetConversationId: 'child-1',
+        targetConversationTitle: 'Child',
+        message: 'Hello child',
+      };
       let captured: any;
-      const fixture = await create({ type: 'object', properties: { conversationId: { type: 'string' }, message: { type: 'string' } }, required: ['conversationId', 'message'] }, async (args) => { captured = args; return { success: true, conversationMessage }; }, undefined, undefined, undefined, 'send_message_to_conversation');
+      const fixture = await create(
+        { type: 'object', properties: { conversationId: { type: 'string' }, message: { type: 'string' } }, required: ['conversationId', 'message'] },
+        async (args) => {
+          captured = args;
+          return { success: true, conversationMessage };
+        },
+        undefined,
+        undefined,
+        undefined,
+        'send_message_to_conversation',
+      );
       fixture.bridge.setExecutionContext({ conversationId: conversationMessage.sourceConversationId });
       const client = new Client({ name: provider.toLowerCase(), version: 'fixture' });
       const transport = new StdioClientTransport({ command: fixture.config.command, args: fixture.config.args, env: fixture.env, stderr: 'pipe' });
@@ -107,13 +123,32 @@ describe('ACP workspace direct tools', () => {
         const response = await client.callTool({ name: 'send_message_to_conversation', arguments: { conversationId: 'child-1', message: 'Hello child' } });
         expect(captured.__activeConversationId).toBe(conversationMessage.sourceConversationId);
         expect(JSON.parse((response.content as any)[0].text)).toEqual({ success: true, conversationMessage });
-      } finally { await client.close(); await transport.close(); }
+      } finally {
+        await client.close();
+        await transport.close();
+      }
     });
   }
   it('publishes the actual workspace result to the server observer before ACP can replace it', async () => {
-    const receipt = { conversationMessage: { sourceConversationId: 'origin', sourceConversationTitle: 'Origin', targetConversationId: 'target', targetConversationTitle: 'Target', message: 'Hello' } };
+    const receipt = {
+      conversationMessage: {
+        sourceConversationId: 'origin',
+        sourceConversationTitle: 'Origin',
+        targetConversationId: 'target',
+        targetConversationTitle: 'Target',
+        message: 'Hello',
+      },
+    };
     const seen: unknown[] = [];
-    const fixture = await create(undefined, async () => receipt, undefined, undefined, undefined, 'execute_tool', (name, args, result) => seen.push({ name, args, result }));
+    const fixture = await create(
+      undefined,
+      async () => receipt,
+      undefined,
+      undefined,
+      undefined,
+      'execute_tool',
+      (name, args, result) => seen.push({ name, args, result }),
+    );
     const args = { name: 'send_message_to_conversation', args: { conversationId: 'target', message: 'Hello' } };
     expect((await fixture.call('execute_tool', args)).status).toBe(200);
     expect(seen).toEqual([{ name: 'execute_tool', args, result: receipt }]);
@@ -191,7 +226,10 @@ describe('ACP effective tool outcome', () => {
   it('preserves an explicit execution failure and emits the error hook once', async () => {
     const phases: string[] = [];
     const fixture = await create(undefined, async () => ({ success: false, code: 'SCRIPT_EXIT_FAILED', error: 'exit 7' }), undefined, undefined, {
-      execute: async (event: any, state: any) => { phases.push(event.phase); return state; },
+      execute: async (event: any, state: any) => {
+        phases.push(event.phase);
+        return state;
+      },
     });
     const response = await fixture.call('status', {});
     expect(response.status).toBe(200);
@@ -201,7 +239,10 @@ describe('ACP effective tool outcome', () => {
   it('preserves successful data and does not classify a domain negative as failure', async () => {
     const phases: string[] = [];
     const fixture = await create(undefined, async () => ({ success: false, found: false }), undefined, undefined, {
-      execute: async (event: any, state: any) => { phases.push(event.phase); return state; },
+      execute: async (event: any, state: any) => {
+        phases.push(event.phase);
+        return state;
+      },
     });
     expect((await fixture.call('status', {})).body.result).toEqual({ success: false, found: false });
     expect(phases).toEqual(['before', 'after']);

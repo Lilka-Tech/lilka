@@ -15,7 +15,6 @@ for (const name of [
   'AgencyParticipantsSection',
   'AgencyRulesSection',
   'AgencyVariablesSection',
-  'AgencyVersionsSection',
 ]) {
   mock.module(`@/client/lilka/features/workshop/editors/agencies/${name}`, () => ({ [name]: () => <span>Private editor content</span> }));
 }

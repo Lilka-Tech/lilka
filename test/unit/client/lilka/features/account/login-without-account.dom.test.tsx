@@ -1,6 +1,7 @@
 import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
+
 const navigations: string[] = [];
 let mockLogins = 0;
 mock.module('react-router-dom', () => ({ useNavigate: () => (to: string) => navigations.push(to), Navigate: () => null }));

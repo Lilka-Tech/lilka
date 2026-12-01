@@ -208,7 +208,6 @@ function SectionListItem({ section, isActive, count, onSelect }: { section: Harn
   return (
     <button
       type="button"
-      role="button"
       aria-pressed={isActive}
       onClick={onSelect}
       onMouseEnter={() => setHovered(true)}

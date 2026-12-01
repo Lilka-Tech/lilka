@@ -1,4 +1,4 @@
-import type { DiffLine } from '@/server/lilka/worktrees/domain/file-change.types';
+import type { DiffLine } from '@/server/lilka/projects/worktrees/domain/file-change.types';
 import { highlightDiffLines } from './diffSyntaxHighlight';
 
 self.onmessage = (event: MessageEvent<{ id: number; lines: DiffLine[]; filePath: string }>) => {

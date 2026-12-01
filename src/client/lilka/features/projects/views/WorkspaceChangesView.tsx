@@ -4,12 +4,13 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import type { UUID } from '@/server/shared/types/uuid';
 import { repositoryFolderLabel, resolveWorkspaceRepository, workspaceNeedsRepositoryPicker } from '../projectGitWorkspace';
 import { AgencyTasksPanel } from './AgencyTasksPanel';
 import { BrokerReviewWorkspace } from './BrokerReviewWorkspace';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
+import { WorkPanelTopTabBar } from './WorkPanelTabBarPortal';
 import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
 import { toWorkspaceSelectionInput } from './workspace-selection-input';
 
@@ -197,164 +198,181 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
 
   const navigateToFilesRootRef = useRef<(() => void) | null>(null);
 
+  const sectionLabel = uiText(
+    (
+      {
+        files: 'projects.workspace.files.705374',
+        terminal: 'work.terminal',
+        subagents: 'subagents.title',
+        browser: 'components.browser.d4fd11',
+        conversations: 'components.conversations.86d0e6',
+        tasks: 'projects.tasks.and.runs.1c0514',
+        changes: 'chat.changes.bf529a',
+      } as Record<string, string>
+    )[auxiliaryView] ?? 'projects.workspace.review.4e8dfc',
+  );
+
   return (
     <aside
-      className="lk-work-side-panel-surface"
+      className="lk-work-side-panel-surface lk-work-side-panel-shell"
       style={{
         flex: 1,
         width: '100%',
         minWidth: 0,
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: 'row',
         minHeight: 0,
         borderRight: '1px solid var(--lk-border)',
         background: 'transparent',
       }}
       aria-label={uiText('projects.workspace.review.4e8dfc')}
     >
-      {auxiliaryView === 'tasks' ? <AgencyTasksPanel /> : null}
-      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: auxiliaryView === 'tasks' ? 'none' : 'flex' }}>
-        {renderedSessions.map((session) => {
-          const isActive = session.key === activeSession?.key;
-          return (
-            <BrokerReviewWorkspace
-              key={session.key}
-              active={isActive}
-              projectId={projectId}
-              sessionKey={session.key}
-              projectFolderPath={projectFolderPath}
-              rootPath={session.rootPath}
-              repositoryPath={session.repositoryPath}
-              repositories={repositories}
-              selection={isActive && activeSession ? activeSession.selection : session.selection}
-              changes={isActive ? visibleChanges : []}
-              branchComparison={Boolean(comparison)}
-              isLoading={isActive && (worktrees.isLoading || changes.isLoading)}
-              error={isActive ? ((worktrees.error ?? changes.error ?? openImportedLineage.error ?? importedLineages.error) as Error | null) : null}
-              auxiliaryView={auxiliaryView}
-              onAuxiliaryViewChange={setAuxiliaryView}
-              parentConversationId={isActive ? activeConversationId : null}
-              parentAgentId={isActive ? parentAgentId : null}
-              onRefreshChanges={() => void changes.refetch()}
-              onRegisterNavigateToFilesRoot={(handler) => {
-                if (isActive) navigateToFilesRootRef.current = handler;
-              }}
-              onSendLineComment={(comment) => {
-                window.dispatchEvent(new CustomEvent('lilka:work:add-review-to-chat', { detail: comment }));
-              }}
-            />
-          );
-        })}
-      </div>
-      {auxiliaryView === 'changes' && activeRepository ? (
-        <div
-          className="lk-diff-controls"
-          role="toolbar"
-          aria-label={uiText('projects.diff.mode')}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
-            alignItems: 'center',
-            gap: 6,
-            padding: 8,
-            borderTop: '1px solid var(--lk-border)',
-          }}
-        >
-          {showRepositoryPicker ? (
+      <div className="lk-work-side-panel-main">
+        <WorkPanelTopTabBar view={auxiliaryView} title={sectionLabel} ariaLabel={uiText('projects.side.panel.view.f35076')} />
+        {auxiliaryView === 'tasks' ? <AgencyTasksPanel /> : null}
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: auxiliaryView === 'tasks' ? 'none' : 'flex' }}>
+          {renderedSessions.map((session) => {
+            const isActive = session.key === activeSession?.key;
+            return (
+              <BrokerReviewWorkspace
+                key={session.key}
+                active={isActive}
+                projectId={projectId}
+                sessionKey={session.key}
+                projectFolderPath={projectFolderPath}
+                rootPath={session.rootPath}
+                repositoryPath={session.repositoryPath}
+                repositories={repositories}
+                selection={isActive && activeSession ? activeSession.selection : session.selection}
+                changes={isActive ? visibleChanges : []}
+                branchComparison={Boolean(comparison)}
+                isLoading={isActive && (worktrees.isLoading || changes.isLoading)}
+                error={isActive ? ((worktrees.error ?? changes.error ?? openImportedLineage.error ?? importedLineages.error) as Error | null) : null}
+                auxiliaryView={auxiliaryView}
+                onAuxiliaryViewChange={setAuxiliaryView}
+                parentConversationId={isActive ? activeConversationId : null}
+                parentAgentId={isActive ? parentAgentId : null}
+                onRefreshChanges={() => void changes.refetch()}
+                onRegisterNavigateToFilesRoot={(handler) => {
+                  if (isActive) navigateToFilesRootRef.current = handler;
+                }}
+                onSendLineComment={(comment) => {
+                  window.dispatchEvent(new CustomEvent('lilka:work:add-review-to-chat', { detail: comment }));
+                }}
+              />
+            );
+          })}
+        </div>
+        {auxiliaryView === 'changes' && activeRepository ? (
+          <div
+            className="lk-diff-controls"
+            role="toolbar"
+            aria-label={uiText('projects.diff.mode')}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+              alignItems: 'center',
+              gap: 6,
+              padding: 8,
+              borderTop: '1px solid var(--lk-border)',
+            }}
+          >
+            {showRepositoryPicker ? (
+              <select
+                className="lk-select lk-control-compact"
+                style={{ gridColumn: '1 / -1' }}
+                aria-label={uiText('projects.select.repository.ab595a')}
+                value={activeRepository.repositoryPath}
+                onChange={(event) => setRepositoryPath(event.target.value)}
+              >
+                {repositories.map((repository) => (
+                  <option key={repository.repositoryPath} value={repository.repositoryPath}>
+                    {repositoryFolderLabel(repository.repositoryRelativePath)}
+                  </option>
+                ))}
+              </select>
+            ) : null}
             <select
               className="lk-select lk-control-compact"
               style={{ gridColumn: '1 / -1' }}
-              aria-label={uiText('projects.select.repository.ab595a')}
-              value={activeRepository.repositoryPath}
-              onChange={(event) => setRepositoryPath(event.target.value)}
+              aria-label={uiText('projects.diff.mode')}
+              value={diffChoice.mode}
+              onChange={(event) => updateDiffChoice({ mode: event.target.value as 'branches' | 'uncommitted' })}
             >
-              {repositories.map((repository) => (
-                <option key={repository.repositoryPath} value={repository.repositoryPath}>
-                  {repositoryFolderLabel(repository.repositoryRelativePath)}
+              <option value="branches">{uiText('projects.diff.branches')}</option>
+              <option value="uncommitted">{uiText('projects.diff.uncommitted')}</option>
+            </select>
+            {diffChoice.mode === 'branches' ? (
+              <>
+                <select
+                  className="lk-select lk-control-compact"
+                  aria-label={uiText('projects.diff.base')}
+                  value={diffChoice.baseBranch}
+                  onChange={(event) => updateDiffChoice({ baseBranch: event.target.value })}
+                  style={{ flex: 1, minWidth: 0 }}
+                >
+                  {branchOptions.map((branch) => (
+                    <option key={branch} value={branch}>
+                      {branch}
+                    </option>
+                  ))}
+                </select>
+                <span aria-hidden="true">→</span>
+                <select
+                  className="lk-select lk-control-compact"
+                  aria-label={uiText('projects.diff.head')}
+                  value={diffChoice.headBranch}
+                  onChange={(event) => updateDiffChoice({ headBranch: event.target.value })}
+                  style={{ flex: 1, minWidth: 0 }}
+                >
+                  {branchOptions.map((branch) => (
+                    <option key={branch} value={branch}>
+                      {branch}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {importedLineages.data?.length ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 8px', borderTop: '1px solid var(--lk-border)', alignItems: 'center' }}>
+            <select
+              className="lk-select lk-control-compact"
+              aria-label={uiText('components.shared.workspace.32abb4')}
+              value={importedLineageRef}
+              onChange={(event) => setImportedLineageRef(event.target.value)}
+              style={{
+                flex: '1 1 160px',
+                minWidth: 0,
+                height: 28,
+                background: 'var(--lk-bg-2)',
+                color: 'var(--lk-fg)',
+                border: '1px solid var(--lk-border)',
+                borderRadius: 4,
+              }}
+            >
+              <option value="">{uiText('components.shared.workspaces.e3dde4')}</option>
+              {importedLineages.data.map((item) => (
+                <option key={item.ref} value={item.ref} disabled={!item.reviewed}>
+                  {item.repositoryRelativePath} · {item.destinationBranch} · {item.headSha.slice(0, 8)}
+                  {item.reviewed ? '' : uiText('projects.review.pending.4e4e2a')}
                 </option>
               ))}
             </select>
-          ) : null}
-          <select
-            className="lk-select lk-control-compact"
-            style={{ gridColumn: '1 / -1' }}
-            aria-label={uiText('projects.diff.mode')}
-            value={diffChoice.mode}
-            onChange={(event) => updateDiffChoice({ mode: event.target.value as 'branches' | 'uncommitted' })}
-          >
-            <option value="branches">{uiText('projects.diff.branches')}</option>
-            <option value="uncommitted">{uiText('projects.diff.uncommitted')}</option>
-          </select>
-          {diffChoice.mode === 'branches' ? (
-            <>
-              <select
-                className="lk-select lk-control-compact"
-                aria-label={uiText('projects.diff.base')}
-                value={diffChoice.baseBranch}
-                onChange={(event) => updateDiffChoice({ baseBranch: event.target.value })}
-                style={{ flex: 1, minWidth: 0 }}
-              >
-                {branchOptions.map((branch) => (
-                  <option key={branch} value={branch}>
-                    {branch}
-                  </option>
-                ))}
-              </select>
-              <span aria-hidden="true">→</span>
-              <select
-                className="lk-select lk-control-compact"
-                aria-label={uiText('projects.diff.head')}
-                value={diffChoice.headBranch}
-                onChange={(event) => updateDiffChoice({ headBranch: event.target.value })}
-                style={{ flex: 1, minWidth: 0 }}
-              >
-                {branchOptions.map((branch) => (
-                  <option key={branch} value={branch}>
-                    {branch}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : null}
-        </div>
-      ) : null}
-      {importedLineages.data?.length ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 8px', borderTop: '1px solid var(--lk-border)', alignItems: 'center' }}>
-          <select
-            className="lk-select lk-control-compact"
-            aria-label={uiText('components.shared.workspace.32abb4')}
-            value={importedLineageRef}
-            onChange={(event) => setImportedLineageRef(event.target.value)}
-            style={{
-              flex: '1 1 160px',
-              minWidth: 0,
-              height: 28,
-              background: 'var(--lk-bg-2)',
-              color: 'var(--lk-fg)',
-              border: '1px solid var(--lk-border)',
-              borderRadius: 4,
-            }}
-          >
-            <option value="">{uiText('components.shared.workspaces.e3dde4')}</option>
-            {importedLineages.data.map((item) => (
-              <option key={item.ref} value={item.ref} disabled={!item.reviewed}>
-                {item.repositoryRelativePath} · {item.destinationBranch} · {item.headSha.slice(0, 8)}
-                {item.reviewed ? '' : uiText('projects.review.pending.4e4e2a')}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="ghost"
-            type="button"
-            disabled={!importedLineages.data.some((item) => item.ref === importedLineageRef && item.reviewed) || openImportedLineage.isPending}
-            onClick={() => openImportedLineage.mutate({ projectId, lineageRef: importedLineageRef })}
-          >
-            {openImportedLineage.isPending ? uiText('components.opening.a46e25') : uiText('projects.open.workspace.e90243')}
-          </Button>
-        </div>
-      ) : null}
-      {/* biome-ignore lint/a11y/useSemanticElements: navigation toolbar container, not a form fieldset. */}
-      <div className="lk-worktree-bar-band" role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
+            <Button
+              variant="ghost"
+              type="button"
+              disabled={!importedLineages.data.some((item) => item.ref === importedLineageRef && item.reviewed) || openImportedLineage.isPending}
+              onClick={() => openImportedLineage.mutate({ projectId, lineageRef: importedLineageRef })}
+            >
+              {openImportedLineage.isPending ? uiText('components.opening.a46e25') : uiText('projects.open.workspace.e90243')}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <div className="lk-work-aux-rail">
+        <div className="lk-work-aux-rail__top" aria-hidden="true" />
         <ReviewPanelViewToggle
           view={auxiliaryView}
           onViewChange={(view) => setAuxiliaryView(view)}

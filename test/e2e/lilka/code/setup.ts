@@ -12,10 +12,7 @@ import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/creat
 import { AppearanceBackgroundsModule } from '@/server/lilka/appearance-backgrounds/appearance-backgrounds.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
-import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
-import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
-import { GitStatusModule } from '@/server/lilka/git-status/git-status.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
@@ -38,8 +35,9 @@ import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/to
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
-import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
+import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
+import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
@@ -66,7 +64,6 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
       TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
       TRPCModule.forRoot({ context: DesktopTrpcContext }),
       GlobalModule,
-      DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
       ProvidersModule,
       ModelsModule,
@@ -83,8 +80,7 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
       TasksModule,
       MemoriesModule,
       FilesystemModule,
-      FilesystemWatcherModule,
-      GitStatusModule,
+      TriggersModule,
       TerminalModule,
       OAuthConnectionsModule,
       AgencyModule,

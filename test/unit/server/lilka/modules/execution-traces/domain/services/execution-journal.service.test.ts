@@ -4,13 +4,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { ResponsePartBatchEntity } from '@/server/lilka/execution-traces/domain/entities/response-part-batch.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
-import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
+import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const absentRepository = {
@@ -148,9 +148,23 @@ describe('ExecutionJournalService', () => {
         ],
       });
       await journal.appendPartBatch({
-        executionId: trace.id, modelCallId: call.id,
-        parts: [{ partId: `${call.id}:2`, partIndex: 2, type: 'tool-result', occurredAt: new Date(), toolCallId,
-          payload: { type: 'tool-result', toolCallId, toolName: 'read', output: { ok: false, errorCode: 'AX_TIMEOUT', error: 'timed out', token: 'synthetic-private' } } }],
+        executionId: trace.id,
+        modelCallId: call.id,
+        parts: [
+          {
+            partId: `${call.id}:2`,
+            partIndex: 2,
+            type: 'tool-result',
+            occurredAt: new Date(),
+            toolCallId,
+            payload: {
+              type: 'tool-result',
+              toolCallId,
+              toolName: 'read',
+              output: { ok: false, errorCode: 'AX_TIMEOUT', error: 'timed out', token: 'synthetic-private' },
+            },
+          },
+        ],
       });
       await journal.closeModelCall(call.id, 'completed');
       const failures = await dataSource.getRepository(TraceEventEntity).find({ where: { traceId: trace.id, type: 'tool.call.failed' } });
@@ -446,15 +460,18 @@ describe('ExecutionJournalService', () => {
       expect(first?.body).not.toContain('secret-value');
       expect(first).not.toHaveProperty('canonicalBody');
       expect(replay).not.toHaveProperty('canonicalBody');
-      expect(await dataSource.getRepository(ResponsePartBatchEntity).findOneByOrFail({id:first!.id})).not.toHaveProperty('canonicalBody');
-      const [canonical]=await dataSource.query('SELECT canonicalBody,canonicalDigest,canonicalByteLength FROM response_part_batch_entity WHERE id=?',[first!.id]);
+      expect(await dataSource.getRepository(ResponsePartBatchEntity).findOneByOrFail({ id: first!.id })).not.toHaveProperty('canonicalBody');
+      const [canonical] = await dataSource.query('SELECT canonicalBody,canonicalDigest,canonicalByteLength FROM response_part_batch_entity WHERE id=?', [
+        first!.id,
+      ]);
       expect(canonical.canonicalBody).toContain('secret-value');
       expect(canonical.canonicalByteLength).toBe(Buffer.byteLength(canonical.canonicalBody));
-      const rawParts:unknown[]=[];await journal.visitCommittedConversationParts(trace.id,part=>rawParts.push(part),{canonical:true});
-      expect(rawParts[0]).toMatchObject({authorization:'Bearer secret-value'});
-      await dataSource.query('UPDATE response_part_batch_entity SET canonicalDigest=? WHERE id=?',['bad',first!.id]);
-      await expect(journal.appendPartBatch({executionId:trace.id,modelCallId:call.id,parts})).rejects.toThrow('Conflicting canonical response batch');
-      await dataSource.query('UPDATE response_part_batch_entity SET canonicalDigest=? WHERE id=?',[canonical.canonicalDigest,first!.id]);
+      const rawParts: unknown[] = [];
+      await journal.visitCommittedConversationParts(trace.id, (part) => rawParts.push(part), { canonical: true });
+      expect(rawParts[0]).toMatchObject({ authorization: 'Bearer secret-value' });
+      await dataSource.query('UPDATE response_part_batch_entity SET canonicalDigest=? WHERE id=?', ['bad', first!.id]);
+      await expect(journal.appendPartBatch({ executionId: trace.id, modelCallId: call.id, parts })).rejects.toThrow('Conflicting canonical response batch');
+      await dataSource.query('UPDATE response_part_batch_entity SET canonicalDigest=? WHERE id=?', [canonical.canonicalDigest, first!.id]);
       const lifecycleEvents = await eventRepository.find({ where: { traceId: trace.id }, order: { sequence: 'ASC' } });
       expect(lifecycleEvents.map((event) => event.sequence)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
       expect(lifecycleEvents.every((event) => event.attemptId === attemptId && event.stepVisitId === stepVisitId && event.stepId === stepId)).toBe(true);

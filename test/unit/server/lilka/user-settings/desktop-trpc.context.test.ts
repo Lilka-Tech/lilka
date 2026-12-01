@@ -6,9 +6,13 @@ import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlew
 test('desktop context reads only identity and immediately reflects account changes', async () => {
   let activeAccountId: string | null = null;
   const findOne = mock(async () => ({ id: 'installation', activeAccountId }));
-  const readPreferences = mock(async () => { throw new Error('Preferences must not load for request identity'); });
+  const readPreferences = mock(async () => {
+    throw new Error('Preferences must not load for request identity');
+  });
   const repository = new UserSettingsRepository({} as never, { findOne } as never, { find: readPreferences } as never);
-  const execute = mock(async () => { throw new Error('Existing identity must not trigger bootstrap'); });
+  const execute = mock(async () => {
+    throw new Error('Existing identity must not trigger bootstrap');
+  });
   const context = new DesktopTrpcContext(repository, { execute } as unknown as GetOrCreateDefaultUserSettingsUseCase);
 
   expect(await context.create({} as never)).toEqual({ userId: 'installation' });

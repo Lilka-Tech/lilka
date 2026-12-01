@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TypeSafeChoiceCodec } from '@/server/lilka/messages/outbound/adapters/typesafe-choice.codec';
+import { TypeSafeChoiceCodec } from '@/server/lilka/messages/domain/services/typesafe-choice.codec';
 
 const codec = new TypeSafeChoiceCodec();
 const candidates = [

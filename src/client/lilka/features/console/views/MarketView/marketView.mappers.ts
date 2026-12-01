@@ -1,5 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
-import type { MarketFilterId, MarketItem, MarketSortId } from './types';
+import type { MarketFilterId, MarketItem, MarketSortId, OfficialToolPreview } from './types';
 
 type AgencyCatalogEntry = {
   id: string;
@@ -44,6 +44,8 @@ type LocalInstallState = {
   activeThemeMarketplaceId: string | null;
   activeIconMarketplaceId: string | null;
   installedToolArtifacts?: Set<string>;
+  installedOfficialPackSlugs?: Set<string>;
+  officialPackRemovalTargets?: Map<string, MarketItem['removalTarget']>;
   installedPluginCatalogRefs?: Set<string>;
   removalTargets?: Map<string, MarketItem['removalTarget']>;
   installedArtifacts?: Set<string>;
@@ -53,13 +55,20 @@ export type GitMarketplaceCatalogEntry = {
   id: string;
   name: string;
   description: string;
-  type: 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
+  type: 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook';
   version: string;
   downloads: number;
   tags: string[];
   publishedAt: string;
   digest?: string;
-  source?: { kind: string; owner: string; repo: string; ref: string; path: string };
+  publisher?: string;
+  isDefault?: boolean;
+  toolCount?: number;
+  tools?: OfficialToolPreview[];
+  source?:
+    | { kind: 'github'; owner: string; repo: string; ref: string; path: string }
+    | { kind: 'official'; packSlug: string }
+    | { kind: string; owner?: string; repo?: string; ref?: string; path?: string; packSlug?: string };
 };
 
 export function marketplaceArtifactKey(catalog: 'public' | 'paid', listingId: string, version: string, digest?: string): string {
@@ -68,6 +77,9 @@ export function marketplaceArtifactKey(catalog: 'public' | 'paid', listingId: st
 
 export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], local: LocalInstallState): MarketItem[] {
   return entries.map((entry) => {
+    const isOfficial = entry.source?.kind === 'official' && typeof entry.source.packSlug === 'string';
+    const officialPackSlug = isOfficial && entry.source && 'packSlug' in entry.source ? entry.source.packSlug : undefined;
+    const githubOwner = entry.source && 'owner' in entry.source && typeof entry.source.owner === 'string' ? entry.source.owner : undefined;
     const key = marketplaceArtifactKey('public', entry.id, entry.version, entry.digest);
     const records = [...(local.installedArtifacts ?? [])].filter((value) => value.startsWith(`public:${entry.id}@`));
     const exact = records.includes(key);
@@ -76,8 +88,8 @@ export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], loc
     const appearanceActive = entry.type === 'theme' ? local.activeThemeMarketplaceId === entry.id : local.activeIconMarketplaceId === entry.id;
     return {
       id: `git-marketplace:${entry.id}@${entry.version}`,
-      sellerId: entry.source?.owner ?? 'lilka',
-      sellerName: entry.source?.owner ?? 'Lilka',
+      sellerId: isOfficial ? 'lilka' : (githubOwner ?? 'lilka'),
+      sellerName: isOfficial ? (entry.publisher ?? 'Lilka Official') : (githubOwner ?? 'Lilka'),
       sellerAvatarUrl: null,
       type: entry.type,
       title: entry.name,
@@ -94,10 +106,14 @@ export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], loc
       paidDigest: entry.digest?.replace(/^sha256:/, ''),
       appearanceMarketplaceId: entry.type === 'theme' || entry.type === 'iconTheme' ? entry.id : undefined,
       skillCatalogRef: entry.type === 'skill' ? `marketplace:${entry.id}@${entry.version}` : undefined,
-      sourceLabel: 'Lilka Marketplace',
+      officialPackSlug,
+      isDefaultPack: isOfficial ? entry.isDefault === true : undefined,
+      officialTools: isOfficial ? entry.tools : undefined,
+      sourceLabel: isOfficial ? (entry.isDefault ? 'Lilka Official · Padrão' : 'Lilka Official') : 'Lilka Marketplace',
       themePreviewTokens: entry.type === 'theme' ? local.themePreviewTokens?.get(entry.id) : undefined,
-      installed:
-        entry.type === 'plugin'
+      installed: officialPackSlug
+        ? local.installedOfficialPackSlugs?.has(officialPackSlug) === true
+        : entry.type === 'plugin'
           ? local.installedPluginCatalogRefs?.has(`${entry.id}@${entry.version}`) === true
           : hasRecord
             ? exact
@@ -108,8 +124,9 @@ export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], loc
                 : entry.type === 'tool' || entry.type === 'toolPack'
                   ? local.installedToolArtifacts?.has(marketplaceArtifactKey('public', entry.id, entry.version, entry.digest)) === true
                   : false,
-      removalTarget:
-        entry.type === 'theme' || entry.type === 'iconTheme'
+      removalTarget: officialPackSlug
+        ? local.officialPackRemovalTargets?.get(officialPackSlug)
+        : entry.type === 'theme' || entry.type === 'iconTheme'
           ? local.removalTargets?.get(`${entry.type}:${entry.id}`)
           : entry.type === 'plugin'
             ? local.removalTargets?.get(`plugin:${entry.id}@${entry.version}`)
@@ -118,7 +135,7 @@ export function toGitMarketplaceItems(entries: GitMarketplaceCatalogEntry[], loc
               : undefined,
       active: (entry.type === 'theme' || entry.type === 'iconTheme') && appearanceActive && (!hasRecord || exact),
       installable: true,
-      versionChangeAvailable: hasRecord && !exact,
+      versionChangeAvailable: !officialPackSlug && hasRecord && !exact,
     };
   });
 }
@@ -164,7 +181,11 @@ export function filterMarketItemsBySearch(items: MarketItem[], search: string): 
         (item) =>
           item.title.toLowerCase().includes(query) ||
           item.description.toLowerCase().includes(query) ||
-          item.tags.some((tag) => tag.toLowerCase().includes(query)),
+          item.tags.some((tag) => tag.toLowerCase().includes(query)) ||
+          item.officialPackSlug?.toLowerCase().includes(query) ||
+          item.officialTools?.some(
+            (tool) => tool.name.toLowerCase().includes(query) || tool.slug.toLowerCase().includes(query) || tool.description.toLowerCase().includes(query),
+          ),
       )
     : items;
 }

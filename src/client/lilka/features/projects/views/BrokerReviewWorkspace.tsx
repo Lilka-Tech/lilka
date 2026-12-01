@@ -12,8 +12,8 @@ import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/ho
 import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
-import type { FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
-import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { FileChangeEntry } from '@/server/lilka/projects/worktrees/domain/file-change.types';
+import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { useWorkBrowserAgentActivity } from './browser/useWorkBrowserAgentActivity';
 import { WorkBrowserPanel } from './browser/WorkBrowserPanel';
 import type { ReviewAuxiliaryView } from './ReviewPanelViewToggle';
@@ -264,7 +264,6 @@ function BrokerReviewWorkspaceContent({
           terminalSelection={selection}
           onFileSaved={onRefreshChanges}
           permanentExplorerTab
-          hideExplorerTab
           explorerContent={explorerContent}
           separateTerminalTabs
           onTerminalShortcut={() => void handleNewTerminal()}
@@ -308,8 +307,6 @@ const filesToolbarBarStyle: CSSProperties = {
   minHeight: 36,
   padding: '4px 8px',
   borderTop: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-3)',
-  WebkitBackdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
-  backdropFilter: 'blur(var(--lk-glass-blur)) saturate(var(--lk-glass-saturate))',
+  background: 'var(--lk-bg-2)',
   flexShrink: 0,
 };

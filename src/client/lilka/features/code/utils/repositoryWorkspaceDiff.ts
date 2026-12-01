@@ -1,4 +1,4 @@
-import type { DiffHunk, DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/worktrees/domain/file-change.types';
+import type { DiffHunk, DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/projects/worktrees/domain/file-change.types';
 
 const CONTEXT_LINES = 3;
 

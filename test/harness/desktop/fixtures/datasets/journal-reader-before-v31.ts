@@ -5,7 +5,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
 import type { JournalTranscriptReferencePart } from '@/server/shared/types/message-generation.type';
 import { resolvePrivateMemoryPrincipal } from '@/server/shared/helpers/private-memory-principal.helper';
-import { transportOwner } from '@/server/lilka/transport/transport-owner';
+import { transportOwner } from '@/server/shared/helpers/http/transport-owner';
 import { UserSettingsContract } from '@/server/lilka/messages/domain/contracts/user-settings.contract';
 import { replayStreamBudget, reserveStreamBytes, StreamCapacityError } from '@/server/lilka/messages/domain/services/stream-resource-budget';
 

@@ -1,5 +1,3 @@
-import {listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
-import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import Ajv from 'ajv';
@@ -7,9 +5,11 @@ import type { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runti
 import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { type ToolDefinition, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
+import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 import type { AttachedSkillMetadata, DomainToolSet } from '@/server/shared/types/message-generation.type';
+import { listenOwnedLoopback } from '@/shared/helpers/owned-loopback-endpoints';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpClientCapabilities } from './acp-types';
 
@@ -21,7 +21,13 @@ export type AcpWorkspaceMcpConfig = {
   env: Array<{ name: string; value: string }>;
 };
 
-type AcpWorkspaceExecutionContext = { taskId?: string; conversationId?: string; memoryPrincipal?: string | null; generationRunId?: string; abortSignal?: AbortSignal };
+type AcpWorkspaceExecutionContext = {
+  taskId?: string;
+  conversationId?: string;
+  memoryPrincipal?: string | null;
+  generationRunId?: string;
+  abortSignal?: AbortSignal;
+};
 
 type WorkspaceToolSchema = {
   name: string;
@@ -257,7 +263,9 @@ export class AcpWorkspaceBridge {
     };
     let errorPhaseEmitted = false;
     try {
-      const result = await this.executeWithHooks(event, args, () => { errorPhaseEmitted = true; });
+      const result = await this.executeWithHooks(event, args, () => {
+        errorPhaseEmitted = true;
+      });
       return result;
     } catch (error) {
       if (errorPhaseEmitted) throw error;

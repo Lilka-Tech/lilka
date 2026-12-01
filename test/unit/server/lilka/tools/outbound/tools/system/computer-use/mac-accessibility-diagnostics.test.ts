@@ -1,5 +1,6 @@
 import { expect, it } from 'bun:test';
 import { MacAccessibilityProvider } from '@/server/lilka/tools/outbound/tools/system/computer-use/perception/mac-accessibility.provider';
+
 it('reports timeout with bounded diagnostics and never leaks the AppleScript command', async () => {
   const provider = new MacAccessibilityProvider(async (command, options) => {
     expect(command.startsWith('exec osascript -e')).toBe(true);

@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { GiveToolCallPermissionUseCase } from '@/server/lilka/agents/capabilities/application/use-cases/give-tool-call-permission.use-case';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
-import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/application/use-cases/give-tool-call-permission.use-case';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -68,7 +68,9 @@ export class WorkspaceToolsPermissionsSeed {
 
   async seedPermissions(): Promise<void> {
     const agents = await this.queryAgentsUseCase.execute();
-    const defaultAgents = agents.filter((agent: AgentEntity) => agent.id === CONVERSATION_TITLER_AGENT_ID ? agent.type === AgentType.SYSTEM : DEFAULT_AGENT_NAMES.has(agent.name));
+    const defaultAgents = agents.filter((agent: AgentEntity) =>
+      agent.id === CONVERSATION_TITLER_AGENT_ID ? agent.type === AgentType.SYSTEM : DEFAULT_AGENT_NAMES.has(agent.name),
+    );
     if (defaultAgents.length === 0) return;
 
     const toolNames = [
@@ -82,18 +84,19 @@ export class WorkspaceToolsPermissionsSeed {
     ];
 
     for (const defaultAgent of defaultAgents) {
-      const selectedToolNames = defaultAgent.id === CONVERSATION_TITLER_AGENT_ID
-        ? toolNames.filter((name) => TITLER_TOOLS.has(name))
-        : MEMORY_CURATORS.has(defaultAgent.name)
-        ? toolNames.filter(
-            (name) =>
-              (defaultAgent.name === 'Chronicle Curator'
-                ? ['read_trigger_source', 'read_curation_sources', 'read_previous_chronicle', 'publish_chronicle'].includes(name)
-                : CURATOR_COMMON_TOOLS.has(name)) ||
-              (defaultAgent.name === OPERATIONAL_CURATOR &&
-                ['list_operational_memory_tools', 'read_operational_memory', 'write_operational_memory'].includes(name)),
-          )
-        : toolNames.filter((name) => !MEMORY_WRITE_TOOLS.has(name) && name !== 'read_trigger_source');
+      const selectedToolNames =
+        defaultAgent.id === CONVERSATION_TITLER_AGENT_ID
+          ? toolNames.filter((name) => TITLER_TOOLS.has(name))
+          : MEMORY_CURATORS.has(defaultAgent.name)
+            ? toolNames.filter(
+                (name) =>
+                  (defaultAgent.name === 'Chronicle Curator'
+                    ? ['read_trigger_source', 'read_curation_sources', 'read_previous_chronicle', 'publish_chronicle'].includes(name)
+                    : CURATOR_COMMON_TOOLS.has(name)) ||
+                  (defaultAgent.name === OPERATIONAL_CURATOR &&
+                    ['list_operational_memory_tools', 'read_operational_memory', 'write_operational_memory'].includes(name)),
+              )
+            : toolNames.filter((name) => !MEMORY_WRITE_TOOLS.has(name) && name !== 'read_trigger_source');
 
       if (MEMORY_CURATORS.has(defaultAgent.name)) {
         const desired = new Set(selectedToolNames);

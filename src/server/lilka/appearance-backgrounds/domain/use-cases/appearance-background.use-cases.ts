@@ -7,7 +7,7 @@ import { AppearanceBackgroundRepository } from '../repositories/appearance-backg
 export class QueryAppearanceBackgroundsUseCase {
   constructor(private readonly repository: AppearanceBackgroundRepository) {}
   execute() {
-    return this.repository.list().then((items) => items.filter((item) => item.isBuiltin));
+    return this.repository.list();
   }
 }
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 
 let existing: WorkspaceSelection | null = null;
 const checkout = {

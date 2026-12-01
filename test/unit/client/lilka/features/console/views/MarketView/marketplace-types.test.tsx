@@ -17,8 +17,9 @@ it('counts every catalog type and counts active plus installed only once', () =>
     iconTheme: 1,
     tool: 2,
     toolPack: 1,
-    installed: 8,
-    discover: 9,
+    hook: 1,
+    installed: 9,
+    discover: 10,
   });
 });
 for (const [type, label] of [

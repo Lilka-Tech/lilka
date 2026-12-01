@@ -39,9 +39,7 @@ describe('context-compression contract', () => {
   });
 
   it('rejects truncated v1 metadata', () => {
-    const parsed = parseCompressionAgentOutput(
-      JSON.stringify({ kind: CONTEXT_COMPRESSION_CONTRACT_V1, summary: 'done', meta: { truncated: true } }),
-    );
+    const parsed = parseCompressionAgentOutput(JSON.stringify({ kind: CONTEXT_COMPRESSION_CONTRACT_V1, summary: 'done', meta: { truncated: true } }));
     expect(parsed).toMatchObject({ ok: false, code: 'V1_MALFORMED' });
   });
 });

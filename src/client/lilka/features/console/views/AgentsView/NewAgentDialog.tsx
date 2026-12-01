@@ -207,7 +207,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
         });
         void utils.projectRouter.queryProjects.invalidate();
       }
-      onCreated(agent.id, undefined);
+      onCreated(agent.id, models.find((model) => model.id === selectedModelId)?.interactionKind === 'choice' ? 'identity' : undefined);
       onClose();
     },
     onError: (err) => {

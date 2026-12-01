@@ -61,7 +61,10 @@ test('chat reload retains history and manual compression executes the visible co
     await page.goto(hooks);
     const event = page.getByRole('combobox', { name: 'When the Hook runs', exact: true });
     await expect(event).toHaveValue('context_compression_before');
-    await page.getByRole('combobox', { name: / agent$/ }).first().selectOption({ label: 'Context Compressor' });
+    await page
+      .getByRole('combobox', { name: / agent$/ })
+      .first()
+      .selectOption({ label: 'Context Compressor' });
     const engines = page.getByRole('combobox', { name: /compression engine$/ });
     // Configure the fixture explicitly; a new rule defaults to its agent engine.
     await engines.first().selectOption('conversation');
@@ -109,10 +112,9 @@ test('chat reload retains history and manual compression executes the visible co
     await expect(page.getByRole('dialog', { name: 'Context window', exact: true }).getByRole('alert')).toHaveCount(0);
     const conversationId = new URL(conversationUrl).searchParams.get('conversation');
     expect(conversationId).toBeTruthy();
-    const compacted = await query<{ contextCheckpoints: Array<{ summary: string; sourceMessageCount: number }> }>(
-      'conversationRouter.queryConversationById',
-      { id: conversationId },
-    );
+    const compacted = await query<{ contextCheckpoints: Array<{ summary: string; sourceMessageCount: number }> }>('conversationRouter.queryConversationById', {
+      id: conversationId,
+    });
     expect(compacted.contextCheckpoints.at(-1)?.summary).toContain('QA COMPACTED HANDOFF');
     expect(compacted.contextCheckpoints.at(-1)?.sourceMessageCount).toBe(4);
     expect(await messageCount(conversationId!)).toBe(6);
@@ -136,10 +138,15 @@ test('chat reload retains history and manual compression executes the visible co
     await page.screenshot({ path: testInfo.outputPath('context-control-compact.png') });
     await page.goto(`/projects/${projectId}/harness/settings/hooks?event=context_limit_reached`);
     await expect(event).toHaveValue('context_limit_reached');
-    await page.getByRole('combobox', { name: / agent$/ }).first().selectOption({ label: 'Context Compressor' });
+    await page
+      .getByRole('combobox', { name: / agent$/ })
+      .first()
+      .selectOption({ label: 'Context Compressor' });
     await engines.first().selectOption('conversation');
     await prompt.fill('Preserve the QA request and verified answers. Return only a compact handoff summary.');
-    const limitHookSaved = page.waitForResponse(response => response.url().includes('hookConfigurationRouter.createHook') && response.request().method() === 'POST');
+    const limitHookSaved = page.waitForResponse(
+      (response) => response.url().includes('hookConfigurationRouter.createHook') && response.request().method() === 'POST',
+    );
     await page.getByRole('button', { name: 'Save project Hook', exact: true }).first().click();
     expect((await limitHookSaved).ok()).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('context-limit-hook.png') });

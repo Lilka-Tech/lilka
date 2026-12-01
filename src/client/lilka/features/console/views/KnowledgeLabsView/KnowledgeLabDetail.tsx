@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { config } from '@/client/lilka/config';
+import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import {
@@ -128,6 +128,7 @@ export function KnowledgeLabDetail({ labId, projectId, onDelete, onUpdated }: Kn
   const [uploading, setUploading] = useState(false);
   const [uploadAttempt, setUploadAttempt] = useState<{ file: File; id: string } | null>(null);
   const uploadRequest = useRef<AbortController | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset upload state when the lab, project, or signed-in user changes
   useEffect(() => {
     setUploadAttempt(null);
     setUploadError(null);

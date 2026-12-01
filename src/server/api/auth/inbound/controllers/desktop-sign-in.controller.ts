@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, Body, Controller, Get, Param, Post, Res, ServiceUnavailableException } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { DesktopSignInService } from '../../domain/services/desktop-sign-in.service';
 import { CompleteDesktopSignInSchema } from '../../domain/dtos/desktop-sign-in.input';
+import { DesktopSignInService } from '../../domain/services/desktop-sign-in.service';
 
 @Controller('v1/auth/desktop')
 export class DesktopSignInController {

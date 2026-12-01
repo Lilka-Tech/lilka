@@ -19,7 +19,9 @@ it('rejects a previous task after the same batch is reserved by a retry', async 
   };
   const service = new CurationSourceAccessService(
     {
-      getRepository: (entity: unknown) => ({ findOneBy: async () => (entity === TaskEntity ? { status, triggerExecution: { curation: taskAuthority } } : batch) }),
+      getRepository: (entity: unknown) => ({
+        findOneBy: async () => (entity === TaskEntity ? { status, triggerExecution: { curation: taskAuthority } } : batch),
+      }),
     } as any,
     { principal: async () => principalId, setting: async () => ({ version: 1, chroniclesEnabled: true, policy: {} }) } as any,
     {} as any,

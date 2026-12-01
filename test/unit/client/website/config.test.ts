@@ -11,6 +11,7 @@ describe('website config', () => {
       lilkaAppUrl: 'https://app.lilka.test',
       lilkaDownloadUrl: 'https://github.com/Lilka-Tech/lilka-releases/releases/latest/download/Lilka-mac-arm64.dmg',
       lilkaWindowsDownloadUrl: 'https://github.com/Lilka-Tech/lilka-releases/releases/latest/download/Lilka-win-x64.exe',
+      lilkaLinuxDownloadUrl: 'https://github.com/Lilka-Tech/lilka-releases/releases/latest/download/Lilka-linux-x86_64.AppImage',
     });
   });
 
@@ -20,10 +21,12 @@ describe('website config', () => {
         VITE_LILKA_APP_URL: 'https://app.lilka.test',
         VITE_LILKA_DOWNLOAD_URL: 'https://downloads.lilka.test/mac.dmg',
         VITE_LILKA_WINDOWS_DOWNLOAD_URL: 'https://downloads.lilka.test/windows.exe',
+        VITE_LILKA_LINUX_DOWNLOAD_URL: 'https://downloads.lilka.test/linux.AppImage',
       }),
     ).toMatchObject({
       lilkaDownloadUrl: 'https://downloads.lilka.test/mac.dmg',
       lilkaWindowsDownloadUrl: 'https://downloads.lilka.test/windows.exe',
+      lilkaLinuxDownloadUrl: 'https://downloads.lilka.test/linux.AppImage',
     });
   });
 

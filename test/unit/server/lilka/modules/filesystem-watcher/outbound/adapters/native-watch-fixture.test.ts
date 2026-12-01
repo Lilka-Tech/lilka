@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { NodeFsSyncWatchAdapter } from '@/server/lilka/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter';
+import { NodeFsSyncWatchAdapter } from '@/server/lilka/triggers/outbound/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter';
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function nextRelevant(iterator: AsyncGenerator<string[]>, predicate: (paths: string[]) => boolean) {

@@ -46,7 +46,7 @@ export class FileValidationService {
     }
 
     if (projectRoot) {
-      await this.assertWithinWorkspace(resolved, projectRoot, absolutePath);
+      await this.assertWithinWorkspace(resolved, projectRoot, absolutePath, { allowUserDotAgentsReadOnly: true });
     }
 
     return resolved;
@@ -78,7 +78,7 @@ export class FileValidationService {
     }
 
     if (projectRoot) {
-      await this.assertWithinWorkspace(resolved, projectRoot, absolutePath);
+      await this.assertWithinWorkspace(resolved, projectRoot, absolutePath, { allowUserDotAgentsReadOnly: false });
     }
 
     return resolved;
@@ -100,13 +100,26 @@ export class FileValidationService {
    * `validatePath`/`validateWritablePath`) sits inside `workspaceRoot`. The workspace root's own
    * realpath is cached (see class docs); the candidate path is never re-resolved here since it is
    * always passed in already canonical, which is what actually defeats symlink-escape attempts.
+   *
+   * When `allowUserDotAgentsReadOnly` is true (read/search paths only), `~/.agents/` is also
+   * permitted read-only so agents can inspect user-tier memory natively.
    */
-  async assertWithinWorkspace(resolvedPath: string, workspaceRoot: string | undefined, requestedPath?: string): Promise<void> {
+  async assertWithinWorkspace(
+    resolvedPath: string,
+    workspaceRoot: string | undefined,
+    requestedPath?: string,
+    options?: { allowUserDotAgentsReadOnly?: boolean },
+  ): Promise<void> {
     if (!workspaceRoot?.trim()) return;
 
     const resolvedRoot = await this.getCachedWorkspaceRootRealpath(workspaceRoot);
 
     if (this.isPathInsideRoot(resolvedRoot, resolvedPath)) return;
+
+    if (options?.allowUserDotAgentsReadOnly) {
+      const userAgentsRoot = await this.getUserDotAgentsRealpath();
+      if (userAgentsRoot && this.isPathInsideRoot(userAgentsRoot, resolvedPath)) return;
+    }
 
     const requested = requestedPath ? resolve(requestedPath) : null;
     const requestedInsideBundle = requested && this.isPathInsideRoot(resolve(workspaceRoot), requested);
@@ -115,6 +128,15 @@ export class FileValidationService {
       if (memberRoots.some((root) => this.isPathInsideRoot(root, resolvedPath))) return;
     }
     throw new BadRequestException(`Path "${resolvedPath}" is outside the workspace boundary "${resolvedRoot}"`);
+  }
+
+  private async getUserDotAgentsRealpath(): Promise<string | null> {
+    const rawRoot = resolve(homedir(), '.agents');
+    try {
+      return await realpath(rawRoot);
+    } catch {
+      return rawRoot;
+    }
   }
 
   private isPathInsideRoot(root: string, candidate: string): boolean {

@@ -9,6 +9,7 @@ export interface HookPlanAction {
   id: string;
   enabled: boolean;
   order: number;
+  parallel?: boolean;
   revision: number;
   condition: HookCondition | null;
   config: HookActionConfig | Record<string, unknown>;
@@ -63,6 +64,7 @@ export class EffectiveHookPlanResolver {
             id: action.id,
             enabled: action.enabled,
             order: action.order,
+            parallel: action.parallel === true,
             revision: action.revision,
             applicable: action.enabled && evaluation.matched,
             expression: evaluation.expression,

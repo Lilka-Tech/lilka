@@ -6,14 +6,14 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
 import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
-import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
+import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 import type { UUID } from '@/server/shared/types/uuid';
+import type { AcpProcessManagerContract } from '../contracts/acp-process-manager.contract';
 import { type AcpDiscoveryResult, type AcpLiveConnectionHandle, type AcpPermittedMcp, AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AgentCapabilityResolverService } from './agent-capability-resolver.service';
-import { AcpProcessManager } from '../../outbound/adapters/acp-process-manager.adapter';
 import { FreeResourceReadinessService, type ResourceReadiness } from './free-resource-readiness.service';
 
 export type AcpWarmSessionStatus = 'warming' | 'ready' | 'busy' | 'error';
@@ -79,21 +79,25 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     @Optional() @Inject(ModuleRef) private readonly moduleRef?: ModuleRef,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
     @Optional() private readonly readiness?: FreeResourceReadinessService,
-    @Optional() private readonly processManager?: AcpProcessManager,
+    @Optional() private readonly processManager?: AcpProcessManagerContract,
   ) {
-    this.cleanupTimer = setInterval(() => void this.pruneIdleSessions().catch(error => this.logger.warn({ error: this.errorMessage(error) }, 'ACP idle cleanup failed')), 30_000);
+    this.cleanupTimer = setInterval(
+      () => void this.pruneIdleSessions().catch((error) => this.logger.warn({ error: this.errorMessage(error) }, 'ACP idle cleanup failed')),
+      30_000,
+    );
     this.cleanupTimer.unref?.();
   }
 
   async onModuleDestroy(): Promise<void> {
     this.shuttingDown = true;
     clearInterval(this.cleanupTimer);
-    const results = await Promise.allSettled([...this.sessions.keys()].map(sessionId => this.release(sessionId, { force: true })));
-    for (const result of results) if (result.status === 'rejected') {
-      this.logger.warn({ error: this.errorMessage(result.reason) }, 'ACP shutdown cleanup failed');
-      // Do not reject this early Nest hook: the manager must still terminate all owned processes.
-      this.processManager?.recordShutdownCleanupFailure(result.reason);
-    }
+    const results = await Promise.allSettled([...this.sessions.keys()].map((sessionId) => this.release(sessionId, { force: true })));
+    for (const result of results)
+      if (result.status === 'rejected') {
+        this.logger.warn({ error: this.errorMessage(result.reason) }, 'ACP shutdown cleanup failed');
+        // Do not reject this early Nest hook: the manager must still terminate all owned processes.
+        this.processManager?.recordShutdownCleanupFailure(result.reason);
+      }
   }
 
   async ensure(input: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionSnapshot> {
@@ -106,13 +110,39 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
     const providers = agent.resolvedExecutionSequence?.filter((entry) => entry.type === 'acp') ?? [];
     if (!providers.length) return this.ensureOne(input, agent);
-    for (const [index, provider] of providers.entries()) {
+    for (const provider of providers) {
       const result = await this.ensureOne(input, this.forProvider(agent, provider.id));
       if (!result.ok) continue;
-      // Standby is speculative: only the explicitly requested primary is warmed.
+      this.warmStandby(
+        agent,
+        input,
+        result.warmSessionId,
+        providers.filter((candidate) => candidate.id !== provider.id),
+      );
       return result;
     }
     throw new Error('Nenhum ACP disponível para aquecimento. Confira autenticação, cota e modelos disponíveis.');
+  }
+
+  /** Warms the next ACP provider speculatively so failover borrows a live session. */
+  private warmStandby(agent: AgentEntity, input: EnsureAcpWarmSessionInput, primaryId: UUID, standbyProviders: Array<{ id: string }>): void {
+    const root = this.sessions.get(primaryId);
+    const standbyId = standbyProviders[0]?.id;
+    if (!root || !standbyId) return;
+    root.standbyPromise = (async () => {
+      const result = await this.ensureOne(input, this.forProvider(agent, standbyId), standbyId);
+      if (!result.ok || this.sessions.get(primaryId) !== root) return;
+      const sibling = this.sessions.get(result.warmSessionId);
+      if (!sibling) return;
+      sibling.providerId = standbyId;
+      root.siblings = [...(root.siblings ?? []).filter((id) => id !== result.warmSessionId), result.warmSessionId];
+    })()
+      .catch((error) => {
+        this.logger.warn(`ACP standby warm failed: ${this.errorMessage(error)}`);
+      })
+      .finally(() => {
+        root.standbyPromise = undefined;
+      });
   }
 
   private forProvider(agent: AgentEntity, providerId?: string): AgentEntity {
@@ -148,7 +178,9 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
 
     if (this.sessions.size >= AcpWarmSessionService.MAX_SESSIONS) {
-      const idle = [...this.sessions.values()].filter(item => item.status === 'ready' || item.status === 'error').sort((a, b) => a.lastHeartbeatAt - b.lastHeartbeatAt)[0];
+      const idle = [...this.sessions.values()]
+        .filter((item) => item.status === 'ready' || item.status === 'error')
+        .sort((a, b) => a.lastHeartbeatAt - b.lastHeartbeatAt)[0];
       if (idle) await this.release(idle.warmSessionId);
       // Recheck after async termination: concurrent initializers also reserve capacity.
       if (this.sessions.size >= AcpWarmSessionService.MAX_SESSIONS) throw new ConflictException('ACP_WARM_POOL_CAPACITY');
@@ -230,7 +262,8 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
     // Metadata reads above are asynchronous. Another request may have acquired
     // or released this entry while they were pending.
-    if (this.sessions.get(warmSessionId) !== entry || entry.releaseRequested || entry.status !== 'ready' || !entry.connection) throw new Error('ACP warm session is no longer available');
+    if (this.sessions.get(warmSessionId) !== entry || entry.releaseRequested || entry.status !== 'ready' || !entry.connection)
+      throw new Error('ACP warm session is no longer available');
     entry.discovery = this.acpStream.toDiscoveryResult(entry.connection);
     if (!entry.discovery.ok) {
       this.invalidate(warmSessionId, entry.discovery.error ?? 'ACP connection closed');
@@ -261,7 +294,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     if (entry.status === 'busy' && entry.connection) {
       if (entry.releaseRequested) {
         entry.status = 'ready';
-        void this.release(warmSessionId).catch(error => this.logger.warn({ error: this.errorMessage(error) }, 'ACP cleanup failed'));
+        void this.release(warmSessionId).catch((error) => this.logger.warn({ error: this.errorMessage(error) }, 'ACP cleanup failed'));
         return;
       }
       entry.discovery = this.acpStream.toDiscoveryResult(entry.connection);
@@ -283,7 +316,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       const connection = entry.connection;
       entry.connection = null;
       if (connection) void this.acpStream.closeConnection(connection, { closeSession: true, killProcess: true }).catch(() => {});
-    } else void this.release(warmSessionId).catch(error => this.logger.warn({ error: this.errorMessage(error) }, 'ACP cleanup failed'));
+    } else void this.release(warmSessionId).catch((error) => this.logger.warn({ error: this.errorMessage(error) }, 'ACP cleanup failed'));
   }
 
   getSnapshot(warmSessionId: UUID): AcpWarmSessionSnapshot | null {
@@ -354,7 +387,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       this.sessions.delete(warmSessionId);
       if (this.keyIndex.get(entry.key) === warmSessionId) this.keyIndex.delete(entry.key);
     })();
-    try { await entry.closePromise; } finally { entry.closePromise = undefined; }
+    try {
+      await entry.closePromise;
+    } finally {
+      entry.closePromise = undefined;
+    }
   }
 
   private async warmSession(

@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { ResponsePartBatchEntity } from '@/server/lilka/execution-traces/domain/entities/response-part-batch.entity';
+import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
 import { historyPrivateTaskInventory } from './history-private-task-inventory';
 
 /** Removes response payloads while retaining immutable replay tombstones. */

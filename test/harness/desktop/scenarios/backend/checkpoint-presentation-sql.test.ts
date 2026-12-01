@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { DataSource, EntitySchema, getMetadataArgsStorage } from 'typeorm';
-import { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
-import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
+import { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
+import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
 test('SC13/SC21 checkpoint UI SQL pages and unicode ranges retain full canonical model summaries and source references',async()=>{
  if(!process.env.LILKA_HARNESS_RUN_ID||!process.env.LILKA_DATA_DIR)throw Error('PRIVATE_HARNESS_REQUIRED');
  const root=path.join(process.env.LILKA_DATA_DIR,`checkpoint-ui-${crypto.randomUUID()}`);await mkdir(root,{recursive:true});

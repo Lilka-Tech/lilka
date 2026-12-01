@@ -242,13 +242,21 @@ describe('mergeAgencyKanbanTasksWithExecutionEvent', () => {
 
 describe('replay reconciliation', () => {
   it('deduplicates a rebuilt timeline step and its live transport UUID', () => {
-    const timeline = buildLiveTaskProgressLinesFromTimeline({ task: { id: 't' }, messages: [], events: [{ id: 'rebuilt', taskId: 't', stepId: 's', type: 'step-start', attempt: 1 }] });
+    const timeline = buildLiveTaskProgressLinesFromTimeline({
+      task: { id: 't' },
+      messages: [],
+      events: [{ id: 'rebuilt', taskId: 't', stepId: 's', type: 'step-start', attempt: 1 }],
+    });
     const live = reduceLiveTaskProgressEvent(emptyState(), { id: 'transport-uuid', taskId: 't', stepId: 's', type: 'step-start', attempt: 1 });
     expect(mergeProgressLines(timeline, live.lines)).toHaveLength(1);
   });
   it('keeps simultaneous branches and attempts distinct', () => {
     let state = emptyState();
-    for (const [stepId, attempt] of [['a', 1], ['b', 1], ['a', 2]] as const) {
+    for (const [stepId, attempt] of [
+      ['a', 1],
+      ['b', 1],
+      ['a', 2],
+    ] as const) {
       state = reduceLiveTaskProgressEvent(state, { taskId: 't', stepId, attempt, type: 'step-start' });
     }
     expect(state.lines).toHaveLength(3);
@@ -262,14 +270,19 @@ describe('replay reconciliation', () => {
 
 describe('persisted workspaces', () => {
   it('invalidates only the project identified by persisted task metadata', () => {
-    expect(persistedWorkspaceProjectId({ type: 'task-updated', task: { projectId: 'project-a', worktreePath: '/qa/worktree', worktreePersistedAt: '2026-10-17T00:00:00Z' } })).toBe('project-a');
+    expect(
+      persistedWorkspaceProjectId({
+        type: 'task-updated',
+        task: { projectId: 'project-a', worktreePath: '/qa/worktree', worktreePersistedAt: '2026-10-17T00:00:00Z' },
+      }),
+    ).toBe('project-a');
     expect(persistedWorkspaceProjectId({ type: 'task-updated', task: { projectId: 'project-b', worktreePath: '/qa/pending' } })).toBeNull();
     expect(persistedWorkspaceProjectId({ type: 'text-delta', projectId: 'project-a', text: 'workspace persisted' })).toBeNull();
   });
 });
 
 it('preserves the localized step-name fallback after extracting the shared progress reducer', () => {
-  const result = applyAgencyExecutionEventToTask({id:'task'}, {type:'step-start',taskId:'task',stepId:'step'});
+  const result = applyAgencyExecutionEventToTask({ id: 'task' }, { type: 'step-start', taskId: 'task', stepId: 'step' });
   expect(typeof (result.stepExecutions as any[])[0].stepName).toBe('string');
   expect((result.stepExecutions as any[])[0].stepName.length).toBeGreaterThan(0);
 });

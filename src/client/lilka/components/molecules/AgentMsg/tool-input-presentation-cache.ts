@@ -1,4 +1,5 @@
 import { collectPresentationSecrets } from '@/shared/helpers/presentation-redaction.helper';
+
 // Inputs are immutable revisions from the stream reducer; WeakMap does not own payload lifetime.
 const objectSecrets = new WeakMap<object, string[]>();
 export function cachedToolInputSecrets(input: unknown): string[] {
@@ -19,5 +20,7 @@ export class ToolInputPresentationCache {
     this.revisions.set(key, { input, secrets });
     return secrets;
   }
-  retain(keys: ReadonlySet<string>): void { for (const key of this.revisions.keys()) if (!keys.has(key)) this.revisions.delete(key); }
+  retain(keys: ReadonlySet<string>): void {
+    for (const key of this.revisions.keys()) if (!keys.has(key)) this.revisions.delete(key);
+  }
 }

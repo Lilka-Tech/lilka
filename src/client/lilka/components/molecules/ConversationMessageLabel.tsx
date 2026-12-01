@@ -1,6 +1,6 @@
 import { Link, useInRouterContext } from 'react-router-dom';
-import { projectWorkConversationPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t as uiText } from '@/client/lilka/i18n';
+import { projectWorkConversationPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 
 /** Keep the name navigable without reloading the application or losing active runs. */
 export function ConversationMessageLabel({

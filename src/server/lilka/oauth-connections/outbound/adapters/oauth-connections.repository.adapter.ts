@@ -1,8 +1,8 @@
-import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { OAuthConnectionEntity, type OAuthConnectionStatus } from '../../domain/entities/oauth-connection.entity';
 import { OAuthConnectionCreateData, OAuthConnectionsRepository } from '../../domain/repositories/oauth-connections.repository';
 import { decryptToken, encryptToken } from '../../domain/services/token-encryption.service';

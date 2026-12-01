@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
+import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
 import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
-import { LocalBootstrapState } from './database/local-bootstrap-state.service';
 
 export interface DesktopHealthResponse {
   product: 'lilka';

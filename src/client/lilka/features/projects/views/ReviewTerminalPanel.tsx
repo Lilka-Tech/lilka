@@ -1,12 +1,12 @@
 import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { editorTabAddButtonStyleFor, editorTabStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
-import { useWorkPanelTabBarDock, WorkPanelTabBarPortal } from './WorkPanelTabBarPortal';
 import { TerminalView } from '@/client/lilka/features/code/components/organisms/TerminalView/TerminalView';
 import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
+import { useWorkPanelTabBarDock, WorkPanelTabBarPortal } from './WorkPanelTabBarPortal';
 
 const panelStyle: CSSProperties = {
   flex: 1,
@@ -123,26 +123,29 @@ export function ReviewTerminalPanel({
               aria-selected={selected}
               tabIndex={visible ? 0 : -1}
               title={terminal.label}
+              className="lk-browser-tab"
               onClick={() => setActiveTerminalId(terminal.id)}
               onKeyDown={(event) => handleTabKeyDown(event, terminal.id)}
               style={editorTabStyle(selected, true, tabsDocked)}
             >
+              <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{terminal.label}</span>
               <button
                 type="button"
+                className="lk-browser-tab__close"
                 aria-label={uiText('projects.close.030ba4', { value0: terminal.label })}
                 onClick={(event) => void handleCloseTerminal(event, terminal.id, terminal.sessionId)}
                 style={{
                   marginLeft: 2,
                   display: 'grid',
                   placeItems: 'center',
-                  width: 14,
-                  height: 14,
+                  width: 16,
+                  height: 16,
                   border: 0,
                   background: 'transparent',
                   color: 'var(--lk-fg-4)',
                   cursor: 'pointer',
-                  borderRadius: 3,
+                  borderRadius: 4,
                   flexShrink: 0,
                 }}
               >
@@ -153,6 +156,7 @@ export function ReviewTerminalPanel({
         })}
         <button
           type="button"
+          className="lk-browser-tab__add"
           aria-label={uiText('code.new.terminal.ca1e38')}
           title={uiText('code.new.terminal.ca1e38')}
           onClick={() => void requestTerminal()}

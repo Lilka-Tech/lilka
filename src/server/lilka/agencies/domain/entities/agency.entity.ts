@@ -1,9 +1,8 @@
 import { Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { z } from 'zod';
-import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
-import { FilesystemWatcherEntity } from '@/server/lilka/filesystem-watcher/domain/entities/filesystem-watcher.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { FilesystemWatcherEntity } from '@/server/lilka/triggers/domain/filesystem-watcher/entities/filesystem-watcher.entity';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { type ConversationProcessingPolicy, ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -74,16 +73,6 @@ export class AgencyEntity {
     { cascade: true },
   )
   steps!: Relation<StepEntity[]>;
-
-  @OneToMany(
-    () => AgencyVersionEntity,
-    (version) => version.agency,
-    {
-      cascade: true,
-      onDelete: 'CASCADE',
-    },
-  )
-  versions!: Relation<AgencyVersionEntity[]>;
 
   @OneToMany(
     () => FilesystemWatcherEntity,

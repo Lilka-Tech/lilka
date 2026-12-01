@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { DataSource } from 'typeorm';
-import { mkdtempSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createLilkaSqliteDataSource } from '../../../shared/lilka-sqlite-test-db';
-import { KnowledgeUploadAttemptService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-upload-attempt.service';
+import { DataSource } from 'typeorm';
 import { KnowledgeSourceEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-source.entity';
+import { KnowledgeUploadAttemptService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-upload-attempt.service';
+import { createLilkaSqliteDataSource } from '../../../shared/lilka-sqlite-test-db';
 
 const dbDirectory = mkdtempSync(join(tmpdir(), 'lilka-upload-retry-db-'));
 const db = createLilkaSqliteDataSource();

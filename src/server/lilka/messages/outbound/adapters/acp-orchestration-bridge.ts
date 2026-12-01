@@ -1,6 +1,6 @@
-import {listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { listenOwnedLoopback } from '@/shared/helpers/owned-loopback-endpoints';
 import { buildSendTaskRouteCatalog, validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpOrchestrationIntent, AcpOrchestrationSession } from './acp-orchestration.types';

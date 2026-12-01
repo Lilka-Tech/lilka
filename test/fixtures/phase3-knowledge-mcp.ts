@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+
 const server = new McpServer({ name: 'phase3-local-knowledge', version: '1' });
 server.registerTool('lookup', { inputSchema: { query: z.string(), fail: z.boolean() } }, async ({ query, fail }) => {
   const endpoint = new URL(process.env.MCP_QA_CALLBACK_URL!);

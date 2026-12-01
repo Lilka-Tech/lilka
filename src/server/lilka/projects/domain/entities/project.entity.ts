@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import type { ProjectSystemOneSettings } from '@/server/shared/hooks/project-system-one-settings.schema';

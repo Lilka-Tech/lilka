@@ -4,7 +4,7 @@ import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.e
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
-import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import type { UUID } from '@/server/shared/types/uuid';
 
 @Injectable()

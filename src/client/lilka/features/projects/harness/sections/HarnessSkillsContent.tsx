@@ -1,6 +1,10 @@
+import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
+import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
+import { EditorialBadge, EditorialListItem, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { SkillEditorPanel } from '@/client/lilka/features/console/views/SkillsView/SkillEditorPanel';
@@ -14,13 +18,37 @@ export function HarnessSkillsContent() {
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('skill');
   const [creating, setCreating] = useState(false);
+  const [scopeFilter, setScopeFilter] = useState<string>('all');
+  const [search, setSearch] = useState('');
+
   const skillsQuery = trpc.skillRouter.querySkills.useQuery(
     { metadataOnly: true, projectId, includeGlobal: false, includeReadOnly: true },
     { enabled: Boolean(projectId), staleTime: 10_000 },
   );
   const groupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
-  const skills = skillsQuery.data ?? [];
-  const selected = useMemo(() => skills.find((skill) => skill.id === selectedId) ?? null, [selectedId, skills]);
+  const allSkills = skillsQuery.data ?? [];
+
+  const subprojectOptions = useMemo(() => {
+    const paths = new Set<string>();
+    for (const skill of allSkills) {
+      if (skill.scopeTier === 'subproject' && skill.subprojectPath) {
+        paths.add(skill.subprojectPath);
+      }
+    }
+    return [...paths].sort();
+  }, [allSkills]);
+
+  const skills = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return allSkills.filter((skill) => {
+      if (scopeFilter === 'root' && skill.scopeTier === 'subproject') return false;
+      if (scopeFilter !== 'all' && scopeFilter !== 'root' && skill.subprojectPath !== scopeFilter) return false;
+      if (!term) return true;
+      return skill.name.toLowerCase().includes(term) || (skill.subprojectPath ?? '').toLowerCase().includes(term);
+    });
+  }, [allSkills, scopeFilter, search]);
+
+  const selected = useMemo(() => allSkills.find((skill) => skill.id === selectedId) ?? null, [selectedId, allSkills]);
 
   const select = (id: string | null) => {
     const next = new URLSearchParams(params);
@@ -30,75 +58,110 @@ export function HarnessSkillsContent() {
     setCreating(false);
   };
 
+  const startCreate = () => {
+    select(null);
+    setCreating(true);
+  };
+
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, .75fr) minmax(420px, 1.7fr)', gap: 12, minHeight: 0 }}>
-      <section style={{ border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', padding: 12, overflow: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 13 }}>{uiText('ui.project.skills.e1ee90')}</h2>
-            <p style={{ margin: '3px 0 0', color: 'var(--lk-fg-3)', fontSize: 11.5 }}>{uiText('ui.independent.skill.packages.owned.by.this.p.8d0dda')}</p>
+    <div className={editorialStyles.masterDetail}>
+      <section className={editorialStyles.pane} aria-label={uiText('ui.project.skills.e1ee90')}>
+        <div className={editorialStyles.paneHeader}>
+          <div className={editorialStyles.panelTitleRow}>
+            <span className={editorialStyles.paneTitle}>{uiText('ui.project.skills.e1ee90')}</span>
+            <EditorialBadge mono>{skills.length}</EditorialBadge>
           </div>
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={() => {
-              select(null);
-              setCreating(true);
-            }}
-          >
-            {uiText('ui.new.b73f28')}
+          <Button size="sm" variant="primary" onClick={startCreate}>
+            <Plus size={13} /> {uiText('ui.new.b73f28')}
           </Button>
         </div>
-        {skillsQuery.isLoading ? <InlineStatus compact>{uiText('ui.loading.skills.ca8361')}</InlineStatus> : null}
-        {skillsQuery.error ? (
-          <InlineStatus compact tone="error">
-            {skillsQuery.error.message}
-          </InlineStatus>
-        ) : null}
-        {!skillsQuery.isLoading && !skills.length ? (
-          <EmptyState
-            icon="Sparkles"
-            title={uiText('ui.no.project.skills.a0992e')}
-            description={uiText('ui.create.one.here.or.clone.a.global.skill.fr.f63d32')}
+
+        <div style={{ padding: 10, borderBottom: '1px solid var(--lk-border)', display: 'grid', gap: 8, background: 'var(--lk-bg)' }}>
+          <FormField
+            placeholder={uiText('harness.skills.searchPlaceholder')}
+            aria-label={uiText('harness.skills.searchLabel')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
           />
-        ) : null}
-        <div style={{ display: 'grid', gap: 6 }}>
-          {skills.map((skill) => (
-            <button
-              key={skill.id}
-              type="button"
-              onClick={() => select(skill.id)}
-              style={{
-                border: selectedId === skill.id ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
-                borderRadius: 7,
-                background: 'var(--lk-bg-2)',
-                color: 'var(--lk-fg)',
-                padding: '9px 10px',
-                textAlign: 'left',
-                cursor: 'pointer',
-              }}
-            >
-              <strong>{skill.name}</strong>
-              <div style={{ color: 'var(--lk-fg-3)', fontSize: 11, marginTop: 3 }}>
-                {skill.fileCount} {uiText('ui.files.7b0bd3')}
-                {skill.clonedFrom ? ' · cloned' : ''}
-              </div>
-            </button>
-          ))}
+          {subprojectOptions.length > 0 ? (
+            <FormSelect aria-label={uiText('harness.skills.scopeFilterLabel')} value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value)}>
+              <option value="all">{uiText('harness.common.allScopes', { count: allSkills.length })}</option>
+              <option value="root">{uiText('harness.skills.scopeRoot')}</option>
+              {subprojectOptions.map((subPath) => (
+                <option key={subPath} value={subPath}>
+                  {uiText('harness.skills.subprojectLabel')} {subPath}
+                </option>
+              ))}
+            </FormSelect>
+          ) : null}
+        </div>
+
+        <div className={editorialStyles.paneBody} style={{ padding: 6, gap: 2 }}>
+          {skillsQuery.isLoading ? (
+            <div style={{ padding: 8 }}>
+              <InlineStatus compact>{uiText('ui.loading.skills.ca8361')}</InlineStatus>
+            </div>
+          ) : null}
+          {skillsQuery.error ? (
+            <div style={{ padding: 8 }}>
+              <InlineStatus compact tone="error">
+                {skillsQuery.error.message}
+              </InlineStatus>
+            </div>
+          ) : null}
+          {!skillsQuery.isLoading && !skillsQuery.error && !skills.length ? (
+            <EmptyState
+              icon="Sparkles"
+              title={search ? uiText('code.no.results.44deb7') : uiText('ui.no.project.skills.a0992e')}
+              description={search ? uiText('components.adjust.your.search.70fbbd') : uiText('ui.create.one.here.or.clone.a.global.skill.fr.f63d32')}
+              density="fill"
+            />
+          ) : null}
+
+          {skills.map((skill) => {
+            const tierTone = skill.scopeTier === 'subproject' ? 'accent' : skill.scopeTier === 'user' ? 'neutral' : 'ok';
+            const tierLabel =
+              skill.scopeTier === 'subproject' && skill.subprojectPath ? skill.subprojectPath : skill.scopeTier === 'user' ? '~/.agents' : 'Projeto';
+            const metaParts = [
+              `${skill.fileCount} ${uiText('ui.files.7b0bd3')}`,
+              skill.installationOrigin === 'system' ? 'system' : null,
+              skill.clonedFrom ? 'cloned' : null,
+            ].filter(Boolean);
+
+            return (
+              <EditorialListItem
+                key={skill.id}
+                active={selectedId === skill.id}
+                title={skill.name}
+                meta={metaParts.join(' · ')}
+                right={<EditorialBadge tone={tierTone}>{tierLabel}</EditorialBadge>}
+                onClick={() => select(skill.id)}
+              />
+            );
+          })}
         </div>
       </section>
-      <section style={{ border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', padding: 14, overflow: 'auto' }}>
+
+      <section className={editorialStyles.pane}>
         {selected || creating ? (
-          <SkillEditorPanel
-            skill={selected}
-            groups={groupsQuery.data ?? []}
-            isCreating={creating}
-            projectId={projectId}
-            onCreated={select}
-            onDeleted={() => select(null)}
-          />
+          <div className={editorialStyles.paneBody} style={{ padding: 16 }}>
+            <SkillEditorPanel
+              skill={selected}
+              groups={groupsQuery.data ?? []}
+              isCreating={creating}
+              projectId={projectId}
+              onCreated={select}
+              onDeleted={() => select(null)}
+            />
+          </div>
         ) : (
-          <EmptyState icon="Sparkles" title={uiText('ui.select.a.skill.5fd265')} description={uiText('ui.inspect.its.files.edit.the.package.or.crea.0c60b4')} />
+          <EmptyState
+            icon="Sparkles"
+            density="fill"
+            title={uiText('ui.select.a.skill.5fd265')}
+            description={uiText('ui.inspect.its.files.edit.the.package.or.crea.0c60b4')}
+            actions={[{ label: uiText('ui.new.b73f28'), variant: 'primary', onClick: startCreate }]}
+          />
         )}
       </section>
     </div>

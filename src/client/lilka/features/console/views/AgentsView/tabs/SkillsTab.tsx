@@ -1,4 +1,3 @@
-import { AcpDelegationReceiptsPanel } from './AcpDelegationReceiptsPanel';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -19,10 +18,12 @@ import type { CapabilityCatalogResponse } from '@/server/lilka/tools/inbound/dto
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
+import { AcpDelegationReceiptsPanel } from './AcpDelegationReceiptsPanel';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
   onOpenSkills?: () => void;
+  onOpenMarketplace?: () => void;
 }
 
 export type ToolItem = {
@@ -315,7 +316,7 @@ const skillsTabCss = `
 }
 `;
 
-export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
+export function SkillsTab({ agent, onOpenSkills, onOpenMarketplace }: SkillsTabProps) {
   const acpAgent = isAcpAgent(agent);
   const utils = trpc.useUtils();
   const [showInvalid, setShowInvalid] = useState(false);
@@ -344,7 +345,8 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
   const syncedAgentIdRef = useRef(agent.id);
 
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true,
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({
+    metadataOnly: true,
     includeInvalid: showInvalid,
     ...(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : {}),
     includeGlobal: true,
@@ -621,9 +623,24 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
         </InlineStatus>
       ) : null}
 
-      {acpAgent && agent.scopeProjectId ? <AcpDelegationReceiptsPanel key={`${agent.scopeProjectId}:${agent.id}`} projectId={agent.scopeProjectId} callerId={agent.id} /> : null}
+      {acpAgent && agent.scopeProjectId ? (
+        <AcpDelegationReceiptsPanel key={`${agent.scopeProjectId}:${agent.id}`} projectId={agent.scopeProjectId} callerId={agent.id} />
+      ) : null}
 
-      <CollapsibleCard defaultExpanded={false} title={uiText('console.tools.1edaef')} right={<Chip className="lk-mono">{selectedCatalogToolCount}</Chip>}>
+      <CollapsibleCard
+        defaultExpanded={false}
+        title={uiText('console.tools.1edaef')}
+        right={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Chip className="lk-mono">{selectedCatalogToolCount}</Chip>
+            {onOpenMarketplace ? (
+              <Button size="sm" variant="ghost" leftIcon={<Icon name="Market" size="sm" />} onClick={onOpenMarketplace}>
+                {uiText('common.marketplace')}
+              </Button>
+            ) : null}
+          </div>
+        }
+      >
         <div style={cardContentStyle}>
           <CatalogSearch
             label={uiText('console.search.tools.24757a')}
@@ -655,6 +672,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
               onGroupToggle={() => toggleToolGroup(section.id)}
               onGroupPermissionToggle={toggleToolGroupPermission}
               onToggle={toggleTool}
+              onOpenMarketplace={onOpenMarketplace}
             />
           ))}
           {!capabilityCatalogQuery.isLoading && !toolsCatalogError && toolSections.length === 0 ? (
@@ -1180,6 +1198,7 @@ export function ToolSection({
   onGroupToggle,
   onGroupPermissionToggle,
   onToggle,
+  onOpenMarketplace,
 }: {
   section: Section<ToolItem>;
   selected: Set<string>;
@@ -1188,6 +1207,7 @@ export function ToolSection({
   onGroupToggle: () => void;
   onGroupPermissionToggle: (toolIds: string[], checked: boolean) => void;
   onToggle: (id: string, checked: boolean) => void;
+  onOpenMarketplace?: () => void;
 }) {
   const toolIds = section.items.filter((tool) => tool.selectable).map((tool) => tool.id);
   const selectedCount = toolIds.filter((toolId) => selected.has(toolId)).length;
@@ -1237,6 +1257,9 @@ export function ToolSection({
         <div className="lk-agent-tool-grid">
           {section.items.map((tool) => {
             const tooltipLabel = buildToolTooltip(tool);
+            const isNotInstalled = tool.reasonCode === 'TOOL_NOT_INSTALLED';
+            const isDisabledInDotAgents = tool.reasonCode === 'TOOL_DISABLED_IN_DOTAGENTS';
+            const scopeTag = tool.owner.type === 'project' ? 'Projeto' : tool.owner.name?.includes('~/.agents') ? 'Global' : null;
             return (
               <div
                 key={tool.key}
@@ -1248,7 +1271,7 @@ export function ToolSection({
                   borderRadius: 8,
                   background: 'var(--lk-bg-2)',
                   border: '1px solid',
-                  borderColor: tool.effective ? 'var(--lk-accent)' : 'var(--lk-border)',
+                  borderColor: isNotInstalled ? 'var(--lk-warning)' : tool.effective ? 'var(--lk-accent)' : 'var(--lk-border)',
                   minWidth: 0,
                   color: 'var(--lk-fg)',
                 }}
@@ -1288,7 +1311,52 @@ export function ToolSection({
                   >
                     {tool.name}
                   </div>
+                  {scopeTag ? (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        padding: '1px 5px',
+                        borderRadius: 4,
+                        border: '1px solid var(--lk-border)',
+                        color: 'var(--lk-fg-3)',
+                      }}
+                    >
+                      {scopeTag}
+                    </span>
+                  ) : null}
                   {tool.reasonCode?.startsWith('ACP_') ? <span style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>{tool.reason}</span> : null}
+                  {isNotInstalled ? (
+                    <span
+                      style={{
+                        color: 'var(--lk-warning-fg, var(--lk-warning))',
+                        fontSize: 11,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      {uiText('skills.tools.notInstalled')}
+                      {onOpenMarketplace ? (
+                        <button
+                          type="button"
+                          onClick={onOpenMarketplace}
+                          style={{
+                            border: 0,
+                            background: 'transparent',
+                            color: 'var(--lk-accent)',
+                            cursor: 'pointer',
+                            padding: 0,
+                            fontSize: 11,
+                            textDecoration: 'underline',
+                          }}
+                        >
+                          {uiText('common.marketplace')}
+                        </button>
+                      ) : null}
+                    </span>
+                  ) : null}
+                  {isDisabledInDotAgents ? <span style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>{uiText('skills.tools.disabledInDotAgents')}</span> : null}
                 </div>
                 <button type="button" className="lk-agent-tool-info" aria-label={tooltipLabel}>
                   <Icon name="Info" size="sm" />

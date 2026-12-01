@@ -75,7 +75,9 @@ try {
   await page.waitForFunction(() => Boolean(window.electronAPI?.isElectron && window.electronAPI?.localServerUrl), null, { timeout: 60_000 });
   // This isolated local fixture exercises portable resources, not remote OAuth.
   // The UI now requires an explicit local account even though the sidecar is ready.
-  await page.evaluate(() => localStorage.setItem('lilka:mock-user', JSON.stringify({ name: 'Portable QA', email: 'portable-qa@lilka.local', provider: 'email' })));
+  await page.evaluate(() =>
+    localStorage.setItem('lilka:mock-user', JSON.stringify({ name: 'Portable QA', email: 'portable-qa@lilka.local', provider: 'email' })),
+  );
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('domcontentloaded');
   const endpoint = await page.evaluate(() => window.electronAPI.localServerUrl);
@@ -96,7 +98,10 @@ try {
       location.hash = `#/projects/${id}/harness/settings/general`;
     }, projectId);
     await page.waitForFunction((id) => location.hash.includes(id), projectId);
-    await page.getByRole('switch', { name: /synchron|share|compartilh/i }).first().waitFor({ state: 'visible', timeout: 60_000 });
+    await page
+      .getByRole('switch', { name: /synchron|share|compartilh/i })
+      .first()
+      .waitFor({ state: 'visible', timeout: 60_000 });
   };
 
   await openGeneral(migrationProject.id);
@@ -108,8 +113,13 @@ try {
       () => client.harnessRouter.executePortableMigration.mutate({ projectId }),
     ]) {
       let rejection;
-      try { await operation(); } catch (error) { rejection = error; }
-      if (!rejection || !/não está disponível na v0/.test(rejection.message)) throw new Error(`Legacy migration did not report its v0 unsupported contract: ${rejection?.message}`);
+      try {
+        await operation();
+      } catch (error) {
+        rejection = error;
+      }
+      if (!rejection || !/não está disponível na v0/.test(rejection.message))
+        throw new Error(`Legacy migration did not report its v0 unsupported contract: ${rejection?.message}`);
     }
   };
   await assertMigrationUnsupported(migrationProject.id);
@@ -164,8 +174,9 @@ try {
   await openGeneral(conflictProject.id);
   if (await page.getByRole('button', { name: /migrar|migrate/i }).count()) throw new Error('Unexpected legacy migration control in current Settings');
   await assertMigrationUnsupported(conflictProject.id);
-  if (await readFile(outside, 'utf8') !== 'outside portable boundary\n') throw new Error('Unsafe migration changed an outside file');
-  if (await readFile(path.join(migratable, '.lilka', 'resources', 'guides', 'release.md'), 'utf8') !== '# Release safely\n') throw new Error('Migration did not preserve the legacy source');
+  if ((await readFile(outside, 'utf8')) !== 'outside portable boundary\n') throw new Error('Unsafe migration changed an outside file');
+  if ((await readFile(path.join(migratable, '.lilka', 'resources', 'guides', 'release.md'), 'utf8')) !== '# Release safely\n')
+    throw new Error('Migration did not preserve the legacy source');
 
   console.log(
     JSON.stringify(

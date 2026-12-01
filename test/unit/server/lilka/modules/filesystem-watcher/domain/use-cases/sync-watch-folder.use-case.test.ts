@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { SyncWatchContract } from '@/server/lilka/filesystem-watcher/domain/contracts/sync-watch.contract';
-import { SubscribeFolderChangesUseCase } from '@/server/lilka/filesystem-watcher/domain/use-cases/sync-watch-folder.use-case';
+import { SyncWatchContract } from '@/server/lilka/triggers/domain/filesystem-watcher/contracts/sync-watch.contract';
+import { SubscribeFolderChangesUseCase } from '@/server/lilka/triggers/domain/filesystem-watcher/use-cases/sync-watch-folder.use-case';
 
 async function* events(...batches: string[][]): AsyncGenerator<string[]> {
   for (const batch of batches) yield batch;

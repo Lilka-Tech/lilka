@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { normalizeResourceName, resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { normalizeResourceName, resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { SkillEntity } from '../../domain/entities/skill.entity';
 import { SkillMutationService } from '../../domain/services/skill-mutation.service';
 

@@ -5,9 +5,10 @@ import path from 'node:path';
 import { assertCompleteRelease, assertPlatformAssets, platformAssets } from '../../../scripts/releases/desktop-assets.mjs';
 import { executeRelease } from '../../../scripts/releases/publish-desktop.mjs';
 
-const complete = Object.entries(platformAssets).flatMap(([platform, files]) =>
+const desktopComplete = Object.entries(platformAssets).flatMap(([platform, files]) =>
   [...files, `dist-bundle-report-${platform}.json`].map((name) => ({ name, size: 100 })),
 );
+const complete = desktopComplete;
 describe('desktop release publication boundary', () => {
   it('rejects release mutations from a pull request before invoking GitHub', () => {
     const child = Bun.spawnSync([process.execPath, path.resolve('scripts/releases/publish-desktop.mjs'), 'prepare'], {
@@ -17,8 +18,8 @@ describe('desktop release publication boundary', () => {
     expect(child.stderr.toString()).toContain('Pull requests cannot modify releases');
   });
   it('requires the installers, update metadata and reports from every platform', () => {
-    expect(() => assertCompleteRelease(complete)).not.toThrow();
-    for (const file of complete) expect(() => assertCompleteRelease(complete.filter((asset) => asset.name !== file.name))).toThrow();
+    expect(() => assertCompleteRelease(desktopComplete)).not.toThrow();
+    for (const file of desktopComplete) expect(() => assertCompleteRelease(desktopComplete.filter((asset) => asset.name !== file.name))).toThrow();
   });
   it('rejects empty assets and unsupported platform uploads', () => {
     expect(() => assertCompleteRelease(complete.map((asset) => ({ ...asset, size: 0 })))).toThrow();

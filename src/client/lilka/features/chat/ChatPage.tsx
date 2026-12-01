@@ -1,18 +1,15 @@
-import { resolveLocalApiUrl } from '@/client/lilka/config';
-import { useSharedGenerationActivity } from '@/client/lilka/hooks/useSharedGenerationActivity';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { resolveLinkedConversation, shouldWaitForLinkedConversation } from './resolve-linked-conversation';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { isBuiltInChatAgent, resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
-import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { StreamingIndicator } from '@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg/UserMsg';
 import { WorkspaceShellOrFrame } from '@/client/lilka/components/shells/WorkspaceShell';
+import { resolveLocalApiUrl } from '@/client/lilka/config';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { resolveBackgroundActivity } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundActivity';
@@ -20,7 +17,6 @@ import { publishConversationSubagents } from '@/client/lilka/features/chat/subag
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
 import { useActiveProjectWork } from '@/client/lilka/features/projects/contexts/ActiveProjectWorkContext';
-import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
 import { ResizableWorkSidePanel } from '@/client/lilka/features/projects/views/ResizableWorkSidePanel';
@@ -32,8 +28,10 @@ import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { useConversations } from '@/client/lilka/hooks/useConversations';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
+import { useSharedGenerationActivity } from '@/client/lilka/hooks/useSharedGenerationActivity';
 import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
+import { projectAgenciesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { SubagentState } from '@/client/lilka/types';
 import { getPrimaryAcpProvider, isAcpAgent, shouldExposeAcpOptionsInChat, shouldWarmAcpInChat } from '@/client/lilka/utils/agentPresentation';
@@ -44,7 +42,6 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
-import { collectPresentationSecrets, redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from './chatLayout';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
@@ -54,6 +51,7 @@ import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/C
 import { type ActiveConversationMenuOptions, ChatConversationList, ChatSidebar } from './components/ChatSidebar';
 import { ClosedRunInput } from './components/ClosedRunInput';
 import { ConversationWorkspacePicker } from './components/ConversationWorkspacePicker/ConversationWorkspacePicker';
+import { ImportChatMarkdownDialog, type ImportChatMarkdownPayload } from './components/ImportChatMarkdownDialog';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
@@ -64,6 +62,7 @@ import { type PendingInitialSend, useChatShellState } from './hooks/useChatShell
 import { useConversationRouteSelection } from './hooks/useConversationRouteSelection';
 import { useUnreadCompletions } from './hooks/useUnreadCompletions';
 import { ensureProjectOpeningConversation, resolveProjectOpeningIntent, shouldBindProjectConversation } from './projectOpeningConversation';
+import { resolveLinkedConversation, shouldWaitForLinkedConversation } from './resolve-linked-conversation';
 import { uploadAttachments } from './uploadAttachments';
 
 const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0';
@@ -158,69 +157,6 @@ function toSubagentStateMap(subagents: import('@/client/lilka/utils/stream-event
   }
   return map;
 }
-function downloadBlob(filename: string, content: string, mimeType: string) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-function exportConversationAsJson(conversation: ConversationResponse) {
-  const payload = {
-    id: conversation.id,
-    title: conversation.title,
-    kind: conversation.kind,
-    surface: conversation.surface,
-    targetId: conversation.targetId,
-    targetName: conversation.targetName ?? null,
-    createdAt: conversation.createdAt,
-    updatedAt: conversation.updatedAt,
-    messages: conversation.messages,
-  };
-  const filename = `${redactPresentationText(conversation.title, collectPresentationSecrets(conversation)).replace(/[^\w-]+/g, '_') || uiText('chat.conversation.64ad60')}.json`;
-  downloadBlob(filename, JSON.stringify(redactPresentationValue(payload), null, 2), 'application/json');
-}
-
-function exportConversationAsMarkdown(conversation: ConversationResponse) {
-  const secrets = collectPresentationSecrets(conversation);
-  const lines: string[] = [];
-  lines.push(`# ${redactPresentationText(conversation.title, secrets)}`);
-  lines.push('');
-  lines.push(uiText('chat.type.a94ec2', { value0: conversation.kind }));
-  if (conversation.targetName)
-    lines.push(
-      uiText('chat.agent.agency.8c429b', {
-        value0: redactPresentationText(conversation.targetName, secrets),
-      }),
-    );
-  lines.push(
-    uiText('chat.created.at.4a9b62', {
-      value0: new Date(conversation.createdAt).toISOString(),
-    }),
-  );
-  lines.push('');
-  for (const msg of conversation.messages) {
-    const label = msg.role === 'user' ? uiText('chat.user.f32c13') : msg.role === 'assistant' ? uiText('components.assistant.4bd9b3') : msg.role;
-    lines.push(`## ${label}`);
-    lines.push('');
-    lines.push(redactPresentationText(messageContentToText(msg.content), secrets));
-    lines.push('');
-    const toolParts = msg.streamParts?.filter((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error') ?? [];
-    if (toolParts.length) {
-      const content = JSON.stringify(redactPresentationValue(toolParts, secrets), null, 2);
-      const fence = '`'.repeat([...content.matchAll(/`+/g)].reduce((length, match) => Math.max(length, match[0].length + 1), 3));
-      lines.push(uiText('chat.tools.recorded.events.with.credentials.protected.de38ca'), '', `${fence}json`, content, fence, '');
-    }
-  }
-  const filename = `${redactPresentationText(conversation.title, secrets).replace(/[^\w-]+/g, '_') || uiText('chat.conversation.64ad60')}.md`;
-  downloadBlob(filename, lines.join('\n'), 'text/markdown');
-}
-
 export interface ChatPageProps {
   projectScope?: ProjectScope | null;
   hideContextNav?: boolean;
@@ -259,6 +195,8 @@ export function ChatPage({
     title: string;
   } | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [importChatOpen, setImportChatOpen] = useState(false);
+  const [importChatError, setImportChatError] = useState<string | null>(null);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [importAgentOpen, setImportAgentOpen] = useState(false);
   const pendingRowExportRef = useRef<{ conversationId: string; action: ChatAction } | null>(null);
@@ -423,6 +361,7 @@ export function ChatPage({
   const {
     conversations: globalConversations,
     create,
+    importMarkdown,
     update,
     remove,
     isLoading: isLoadingGlobalConversations,
@@ -559,13 +498,19 @@ export function ChatPage({
       ) as unknown as ClientConversationListItem[],
     [projectScopedConversations],
   );
-  const typedAllConversations = useMemo(() => (
-    projectScope
-      ? scopedChatConversations
-      : (globalConversations as unknown as ClientConversationListItem[]).filter((conversation) => conversation.kind !== ConversationKind.AGENCY)
-  ) as ClientConversationListItem[], [projectScope, scopedChatConversations, globalConversations]);
+  const typedAllConversations = useMemo(
+    () =>
+      (projectScope
+        ? scopedChatConversations
+        : (globalConversations as unknown as ClientConversationListItem[]).filter(
+            (conversation) => conversation.kind !== ConversationKind.AGENCY,
+          )) as ClientConversationListItem[],
+    [projectScope, scopedChatConversations, globalConversations],
+  );
   const linkedConversationQueryEnabled = Boolean(
-    activeConversationId && !typedAllConversations.some((conversation) => conversation.id === activeConversationId) && createdConversation?.id !== activeConversationId,
+    activeConversationId &&
+      !typedAllConversations.some((conversation) => conversation.id === activeConversationId) &&
+      createdConversation?.id !== activeConversationId,
   );
   const linkedConversationQuery = trpc.conversationRouter.queryConversationById.useQuery(
     { id: activeConversationId ?? '' },
@@ -594,7 +539,6 @@ export function ChatPage({
   const generatingConversationIds = useSharedGenerationActivity(conversationIds, isWorkspaceSurfaceActive);
 
   const unreadConversationIds = useUnreadCompletions(generatingConversationIds, activeConversationId, isWorkspaceSurfaceActive);
-
 
   useEffect(() => {
     if (!activeConversationId || !projectScope) return;
@@ -930,16 +874,38 @@ export function ChatPage({
         },
       );
     },
-    [
-      activeConversationId,
-      typedAllConversations,
-      remove,
-      setActiveConversationId,
-      showError,
-      showInfo,
-      handleManageAgent,
-      handleSelectConversation,
-    ],
+    [activeConversationId, typedAllConversations, remove, setActiveConversationId, showError, showInfo, handleManageAgent, handleSelectConversation],
+  );
+
+  const handleImportMarkdownConfirm = useCallback(
+    (payload: ImportChatMarkdownPayload) => {
+      setImportChatError(null);
+      importMarkdown.mutate(
+        {
+          markdown: payload.markdown,
+          filename: payload.filename ?? undefined,
+          title: payload.title,
+          targetId: payload.targetId,
+          targetName: payload.targetName,
+          kind: ConversationKind.AGENT,
+          surface: ConversationSurface.CHAT,
+          ...(projectScope ? { projectId: projectScope.projectId } : {}),
+        },
+        {
+          onSuccess: (created) => {
+            setImportChatOpen(false);
+            setImportChatError(null);
+            setCreatedConversation(created as unknown as ClientConversationListItem);
+            handleSelectConversation(created.id);
+            showSuccess(uiText('chat.importMarkdown.success'));
+          },
+          onError: (err) => {
+            setImportChatError(err.message ?? uiText('chat.importMarkdown.errorFailed'));
+          },
+        },
+      );
+    },
+    [handleSelectConversation, importMarkdown, projectScope, showSuccess],
   );
 
   const handleRenameConfirm = (nextTitle: string) => {
@@ -998,6 +964,10 @@ export function ChatPage({
       activeId: isDraftOpen ? null : activeConversationId,
       onSelect: handleSelectConversation,
       onNewConversation: handleStartAgentDraft,
+      onImportConversation: () => {
+        setImportChatError(null);
+        setImportChatOpen(true);
+      },
       onNewConversationInWorktree: projectScope && worktreeRepositories.length ? handleStartAgentDraftInWorktree : undefined,
       worktreeCreationDisabled: Boolean(worktreeDisabledReason),
       worktreeCreationDisabledReason: worktreeDisabledReason,
@@ -1194,6 +1164,18 @@ export function ChatPage({
           setRenameError(null);
         }}
         onConfirm={handleRenameConfirm}
+      />
+      <ImportChatMarkdownDialog
+        isOpen={importChatOpen}
+        agents={agents}
+        defaultAgentId={selectedAgentId ?? active?.targetId ?? null}
+        isPending={importMarkdown.isPending}
+        errorMessage={importChatError}
+        onCancel={() => {
+          setImportChatOpen(false);
+          setImportChatError(null);
+        }}
+        onConfirm={handleImportMarkdownConfirm}
       />
       {newAgentOpen && <NewAgentDialog scopeProjectId={projectScope?.projectId} onClose={() => setNewAgentOpen(false)} onCreated={handleAgentCreated} />}
       {importAgentOpen && projectScope && (
@@ -1757,21 +1739,7 @@ export function ActiveChatPane({
         onToastSuccess(uiText('chat.export.started.54f35b'));
       }
     },
-    [
-      conversation.createdAt,
-      conversation.id,
-      conversation.kind,
-      conversation.pinned,
-      conversation.surface,
-      conversation.targetName,
-      conversation.title,
-      conversation.updatedAt,
-      conversationTargetId,
-      messages,
-      onActivityOpenChange,
-      onManageAgent,
-      onToastSuccess,
-    ],
+    [conversation.id, conversationTargetId, onActivityOpenChange, onManageAgent, onToastSuccess],
   );
 
   const handleMenuActionRef = useRef(handleMenuAction);

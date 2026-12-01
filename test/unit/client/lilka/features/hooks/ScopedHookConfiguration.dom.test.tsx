@@ -15,7 +15,7 @@ let validationDiagnostics: Array<{ path: string; code: string }> = [];
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({ projectRouter: { invalidate: async () => undefined } }),
-    projectRouter: { cloneLocalProjectSnapshot: { useMutation: () => ({ isPending: false, mutateAsync: async () => ({ id: "owned-copy" }) }) } },
+    projectRouter: { cloneLocalProjectSnapshot: { useMutation: () => ({ isPending: false, mutateAsync: async () => ({ id: 'owned-copy' }) }) } },
     agentRouter: {
       queryAgents: {
         useQuery: () => ({
@@ -119,11 +119,11 @@ mock.module('@/client/lilka/service', () => ({
 
 import {
   emptyHookDraft,
+  fromSavedDefinition,
   type HookDraft,
   type HookOwner,
   hookOwner,
   ScopedHookConfiguration,
-  fromSavedDefinition,
   scopeContext,
   toMutationDraft,
 } from '@/client/lilka/features/hooks';
@@ -628,8 +628,26 @@ it('roundtrips saved disabled guarded actions and every stored failure policy wi
   const id = '00000000-0000-4000-8000-000000000099';
   const owner = hookOwner('project', '00000000-0000-4000-8000-000000000020');
   for (const failurePolicy of [{ kind: 'continue' }, { kind: 'stop' }, { kind: 'retry', maxAttempts: 3, delayMs: 50 }, { kind: 'fallback', actionId: id }]) {
-    const config = { id, kind: 'agent', enabled: false, order: 17, condition: { op: 'eq', path: 'tool.name', value: 'run_shell' }, agent: { type: 'agent', id }, inputTemplate: 'Original', timeoutMs: 3000 };
-    const saved = { id, revision: 7, event: 'tool_calling_after', resolution: 'compose', enabled: true, order: 42, condition: null, actions: [{ id, enabled: false, order: 17, config, failurePolicy }] };
+    const config = {
+      id,
+      kind: 'agent',
+      enabled: false,
+      order: 17,
+      condition: { op: 'eq', path: 'tool.name', value: 'run_shell' },
+      agent: { type: 'agent', id },
+      inputTemplate: 'Original',
+      timeoutMs: 3000,
+    };
+    const saved = {
+      id,
+      revision: 7,
+      event: 'tool_calling_after',
+      resolution: 'compose',
+      enabled: true,
+      order: 42,
+      condition: null,
+      actions: [{ id, enabled: false, order: 17, config, failurePolicy }],
+    };
     const draft = fromSavedDefinition(saved as any);
     draft.actions[0]!.promptTemplate = 'Changed prompt';
     const result = toMutationDraft(owner, draft);
@@ -646,5 +664,9 @@ it('offers owned copy for legacy local hooks and links to the copied hooks', asy
     expect(button).toBeDefined();
     await act(async () => button.click());
     expect(view.container.querySelector('a')?.getAttribute('href')).toBe('#/projects/owned-copy/harness/settings/hooks');
-  } finally { queryError = null; await act(async () => view.root.unmount()); view.browser.happyDOM.abort(); }
+  } finally {
+    queryError = null;
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+  }
 });

@@ -153,15 +153,32 @@ it('carries conversation and task identity from context assembly to Hook executi
 it('advertises and validates sleep bounds and mutually exclusive timing before creating a trigger', async () => {
   const { ScheduleTools } = await import('@/server/lilka/tools/outbound/tools/lilka/schedule.tools');
   const definitions = new Map<string, any>();
-  const registry = { register: (name: string, value: any) => definitions.set(name, value), get: (name: string) => definitions.get(name), values: () => [...definitions.values()] } as any;
+  const registry = {
+    register: (name: string, value: any) => definitions.set(name, value),
+    get: (name: string) => definitions.get(name),
+    values: () => [...definitions.values()],
+  } as any;
   let creates = 0;
-  new ScheduleTools(registry, { execute: async () => { creates++; return { id }; } } as any, {} as any, {} as any).registerAll();
+  new ScheduleTools(
+    registry,
+    {
+      execute: async () => {
+        creates++;
+        return { id };
+      },
+    } as any,
+    {} as any,
+    {} as any,
+  ).registerAll();
   const discovery = new ToolDiscoveryService(logger, registry, new WorkspaceToolDispatcher(logger, registry), {} as any);
   const context = { executionScope: { projectId: project, conversationId: actor, agentId: id } };
   for (const args of [{ delayMinutes: 0 }, { delayMinutes: -1 }, { delayMinutes: 525601 }, {}, { delayMinutes: 1, cronExpression: '* * * * *' }]) {
     expect(await discovery.execute('schedule_sleep', args, ['schedule_sleep'], undefined, [], context)).toMatchObject({ code: 'TOOL_VALIDATION_ERROR' });
   }
   expect(creates).toBe(0);
-  expect(await discovery.execute('schedule_sleep', { delayMinutes: .1 }, ['schedule_sleep'], undefined, [], context)).toMatchObject({ success: true, action: 'scheduled' });
+  expect(await discovery.execute('schedule_sleep', { delayMinutes: 0.1 }, ['schedule_sleep'], undefined, [], context)).toMatchObject({
+    success: true,
+    action: 'scheduled',
+  });
   expect(creates).toBe(1);
 });

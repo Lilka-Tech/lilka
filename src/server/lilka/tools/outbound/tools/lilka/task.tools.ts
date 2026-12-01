@@ -2,13 +2,13 @@ import { Injectable, Optional } from '@nestjs/common';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { TaskCommentEvidence } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
+import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import type { WorkspaceStrategy } from '@/server/lilka/tasks/domain/enums/workspace-strategy.enum';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import type { TaskType } from '@/server/lilka/tasks/domain/types/task.types';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
-import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
-import type { TaskCommentEvidence } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 import { WorkspaceToolsMappers } from '../workspace-mappers';
@@ -297,8 +297,20 @@ export class TaskTools {
           },
           required: ['taskId'],
         },
-        execute: async ({ taskId, stepId, attempt, cursor, limit, __activeProjectId }: {
-          taskId: string; stepId?: string; attempt?: number; cursor?: string; limit?: number; __activeProjectId?: string | null;
+        execute: async ({
+          taskId,
+          stepId,
+          attempt,
+          cursor,
+          limit,
+          __activeProjectId,
+        }: {
+          taskId: string;
+          stepId?: string;
+          attempt?: number;
+          cursor?: string;
+          limit?: number;
+          __activeProjectId?: string | null;
         }) => {
           const task = await this.requireProjectTask(taskId, __activeProjectId);
           if (!this.taskComments) throw new Error('Task comments are unavailable');
@@ -333,12 +345,14 @@ export class TaskTools {
             taskId: { type: 'string', description: 'Task UUID.' },
             body: { type: 'string', maxLength: 8000, description: 'Comment text, up to 8000 characters.' },
             evidence: {
-              type: 'array', maxItems: 20,
+              type: 'array',
+              maxItems: 20,
               items: {
                 type: 'object',
                 properties: {
                   kind: { type: 'string', enum: ['message', 'trace_event', 'tool_event', 'file', 'revision', 'comment'] },
-                  ref: { type: 'string' }, label: { type: 'string' },
+                  ref: { type: 'string' },
+                  label: { type: 'string' },
                 },
                 required: ['kind', 'ref'],
               },
@@ -346,8 +360,18 @@ export class TaskTools {
           },
           required: ['taskId', 'body'],
         },
-        execute: async ({ taskId, body, evidence, __activeProjectId, __activeAgentId }: {
-          taskId: string; body: string; evidence?: TaskCommentEvidence[]; __activeProjectId?: string | null; __activeAgentId?: string | null;
+        execute: async ({
+          taskId,
+          body,
+          evidence,
+          __activeProjectId,
+          __activeAgentId,
+        }: {
+          taskId: string;
+          body: string;
+          evidence?: TaskCommentEvidence[];
+          __activeProjectId?: string | null;
+          __activeAgentId?: string | null;
         }) => {
           const task = await this.requireProjectTask(taskId, __activeProjectId);
           if (!this.taskComments) throw new Error('Task comments are unavailable');

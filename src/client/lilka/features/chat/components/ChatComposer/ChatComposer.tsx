@@ -1,5 +1,5 @@
-import { Link, useInRouterContext } from 'react-router-dom';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentPicker, type AgentPickerItem } from '@/client/lilka/components/molecules/AgentPicker';
@@ -13,8 +13,8 @@ import { AcpOptionsBar } from '@/client/lilka/features/chat/components/AcpOption
 import type { AcpWarmSessionStatus } from '@/client/lilka/hooks/useAcpWarmSession';
 import { TEXTAREA_MIN_HEIGHT_PX, useAutoResizeTextarea } from '@/client/lilka/hooks/useAutoResizeTextarea';
 import type { QueuedConversationMessage } from '@/client/lilka/hooks/useConversationStream';
-import { trpc } from '@/client/lilka/service';
 import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 import { ContextWindowControl } from '../ContextWindowControl';
 
@@ -527,7 +527,10 @@ export function ChatComposer({
     if (selectedAgentId && mode === 'send') {
       try {
         const diagnostic = await api.messageRouter.queryExecutorReadiness.fetch({ agentId: selectedAgentId, ...(projectId ? { projectId } : {}) });
-        if (currentAgentId.current !== selectedAgentId) { setIsSubmitting(false); return; }
+        if (currentAgentId.current !== selectedAgentId) {
+          setIsSubmitting(false);
+          return;
+        }
         if (diagnostic.status === 'unavailable') {
           setExecutorUnavailable(true);
           setIsSubmitting(false);
@@ -535,7 +538,11 @@ export function ChatComposer({
         }
         setExecutorUnavailable(false);
       } catch (error) {
-        setSubmissionError({ message: error instanceof Error ? error.message : uiText('qa.executor.check.failed'), text: submittedText, attachmentNames: submittedAttachments.map((item) => item.name ?? item.id) });
+        setSubmissionError({
+          message: error instanceof Error ? error.message : uiText('qa.executor.check.failed'),
+          text: submittedText,
+          attachmentNames: submittedAttachments.map((item) => item.name ?? item.id),
+        });
         setIsSubmitting(false);
         return;
       }
@@ -662,10 +669,24 @@ export function ChatComposer({
           position: 'relative',
         }}
       >
-        {executorUnavailable ? <div role="alert" style={{ padding: 10, color: 'var(--lk-fg)' }}>
-          <p>{uiText('qa.executor.unavailable')}</p>
-          {inRouter ? <><Link to="/projects?view=console&section=providers">{uiText('qa.executor.configure')}</Link>{' · '}<Link to="/projects?view=console&section=acp">{uiText('integrations.acp.name')}</Link></> : <><a href="/projects?view=console&section=providers">{uiText('qa.executor.configure')}</a>{' · '}<a href="/projects?view=console&section=acp">{uiText('integrations.acp.name')}</a></>}
-        </div> : null}
+        {executorUnavailable ? (
+          <div role="alert" style={{ padding: 10, color: 'var(--lk-fg)' }}>
+            <p>{uiText('qa.executor.unavailable')}</p>
+            {inRouter ? (
+              <>
+                <Link to="/projects?view=console&section=providers">{uiText('qa.executor.configure')}</Link>
+                {' · '}
+                <Link to="/projects?view=console&section=acp">{uiText('integrations.acp.name')}</Link>
+              </>
+            ) : (
+              <>
+                <a href="/projects?view=console&section=providers">{uiText('qa.executor.configure')}</a>
+                {' · '}
+                <a href="/projects?view=console&section=acp">{uiText('integrations.acp.name')}</a>
+              </>
+            )}
+          </div>
+        ) : null}
         {submissionError && (
           <div
             role="alert"

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { SkillsTab } from '@/client/lilka/features/console/views/AgentsView/tabs/SkillsTab';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
@@ -20,9 +21,10 @@ interface AgentCapabilitiesSectionProps {
  * which provides skills, tools, MCPs management with add/remove/toggle.
  */
 export function AgentCapabilitiesSection({ agent }: AgentCapabilitiesSectionProps) {
+  const navigate = useNavigate();
   return (
     <div style={rootStyle}>
-      <SkillsTab agent={agent} />
+      <SkillsTab agent={agent} onOpenMarketplace={() => navigate('/console/market')} />
     </div>
   );
 }

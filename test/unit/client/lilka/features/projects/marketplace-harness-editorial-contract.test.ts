@@ -53,7 +53,7 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(layout).toContain('<Route path="settings/team" element={<HarnessRedirect to="settings/general" />} />');
     expect(layout).toContain('path="workshop/:resourceType/:resourceId/:section"');
     expect(layout).toContain('<Route path="overview" element={<HarnessRedirect to="resources/agents" />} />');
-    expect(layout).toContain('<Route path="resources/sharing" element={<HarnessRedirect to="settings/general" />} />');
+    expect(layout).toContain('<Route path="resources/sharing" element={<HarnessRedirect to="settings/subscription" />} />');
     expect(types).not.toContain("label: 'Visão geral'");
     expect(types).not.toContain("category: 'overview'");
     expect(types).not.toContain("label: 'TIG Roots'");
@@ -63,7 +63,7 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(styles).not.toContain('var(--lk-bg) 96%, var(--lk-accent)');
     expect(styles).toContain('.sectionItem:focus-visible');
     expect(agents).not.toContain('integrado automaticamente após o período de inatividade');
-    expect(memories).toContain('<MemoryScopeDetail scopeType={MemoryScopeType.PROJECT}');
+    expect(memories).toContain('<NativeMemoryWorkspace mode="project" projectId={projectId} />');
     expect(memories).not.toContain('<MemoryTriggerInfoCard />');
     expect(layout).toContain('onResourceTypeChange={handleResourceTypeChange}');
     expect(shell).toContain('showSectionPicker ? styles.sectionPickerVisible');

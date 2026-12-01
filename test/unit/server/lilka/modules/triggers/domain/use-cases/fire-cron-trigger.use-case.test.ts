@@ -170,7 +170,9 @@ it('records durable dispatch failure without requiring a task or preserving prov
   const repository = (useCase as any).triggerRepository;
   repository.beginAttempt = mock(async () => {});
   repository.finishAttempt = mock(async () => {});
-  (useCase as any).triggerScopePolicy.assertRunnable = async () => { throw new Error('private target detail'); };
+  (useCase as any).triggerScopePolicy.assertRunnable = async () => {
+    throw new Error('private target detail');
+  };
   await useCase.handle({ subscriberId: 'trigger-1', cronExpression: '* * * * *' });
   expect(repository.beginAttempt).toHaveBeenCalledTimes(1);
   expect(repository.finishAttempt.mock.calls[0][1]).toBe('failed');
@@ -181,7 +183,9 @@ it('records durable dispatch failure without requiring a task or preserving prov
 it('runs personal history cron attempts without requiring a project or ordinary task', async () => {
   const { useCase, createAgencyTask } = buildUseCase({ trigger: { projectId: null, historySettingId: 'history-personal-1' } });
   const repository = (useCase as any).triggerRepository;
-  repository.beginAttempt = mock(async (_id: string, trigger: { projectId: string | null }) => { expect(trigger.projectId).toBeNull(); });
+  repository.beginAttempt = mock(async (_id: string, trigger: { projectId: string | null }) => {
+    expect(trigger.projectId).toBeNull();
+  });
   repository.finishAttempt = mock(async () => {});
   const fire = mock(async () => {});
   (useCase as any).moduleRef.get = () => ({ fire });

@@ -5,7 +5,7 @@ import { readCoverage } from './lcov.mjs';
 
 const roots = {
   generation: 'src/server/lilka/messages/',
-  persistence: 'src/server/lilka/database/',
+  persistence: 'src/server/shared/database/',
   filesystem: 'src/server/lilka/filesystem/',
   marketplace: 'src/server/api/marketplace/',
   billing: 'src/server/api/billing/',

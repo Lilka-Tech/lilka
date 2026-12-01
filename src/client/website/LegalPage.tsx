@@ -7,7 +7,7 @@ export function LegalHeader() {
   return (
     <header className="legal-header">
       <a className="brand" href="/">
-        <img className="brand-wordmark legal-brand-wordmark" src={officialWordmark} alt="Lilka" />
+        <img className="brand-wordmark legal-brand-wordmark" src={officialWordmark} alt="Lilka Tech" />
       </a>
       <a className="text-link" href="/">
         Back to site <ArrowRight size={16} />
@@ -21,6 +21,10 @@ export function LegalFooter() {
     <footer className="footer legal-footer">
       <div className="page-width footer-inner legal-footer-inner">
         <div className="footer-group">
+          <strong>Products</strong>
+          <a href="/lilka">Lilka</a>
+        </div>
+        <div className="footer-group">
           <strong>Legal</strong>
           <a href="/privacy">Privacy</a>
           <a href="/retention">Retention</a>
@@ -33,7 +37,7 @@ export function LegalFooter() {
           <a href="mailto:contact@lilka.tech">contact@lilka.tech</a>
           <a href="mailto:support@lilka.tech">support@lilka.tech</a>
         </div>
-        <span className="footer-copyright">© 2026 Lilka · Version {legalVersion}</span>
+        <span className="footer-copyright">© 2026 Lilka Tech · Version {legalVersion}</span>
       </div>
     </footer>
   );

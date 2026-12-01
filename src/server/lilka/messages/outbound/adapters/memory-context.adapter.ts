@@ -1,7 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { BuildMemoryContextUseCase } from '@/server/lilka/memories/domain/use-cases/build-memory-context.use-case';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import type { MemoryContextContract } from '../../domain/contracts/memory-context.contract';
 
 @Injectable()

@@ -55,6 +55,7 @@ export class NativeMemoryProjectionService {
     nativeMemoryScope(input);
     if (input.scope.type === MemoryStoreScopeType.USER) return join(resolveLilkaDataDirectory(), 'memory', 'users', input.scope.id);
     if (!input.project?.harnessSharingEnabled) return null;
+    // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
     const resolved = await new PortableRootResolver().resolveForProject(input.project);
     return join(resolved.root, 'memory');
   }

@@ -1,6 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import type { ExecutableAgencyStep, QualityGateResult } from '../../domain/use-cases/types';
 import { TaskExecutionEventMapper } from './task-execution-event-mapper.service';
 import { TaskLiveEventService } from './task-live-event.service';

@@ -27,16 +27,24 @@ describe('daily-use and development isolation', () => {
   });
 
   it('rejects production roots, ancestors, descendants and relative overrides', () => {
-    for (const root of ['/private/tmp/lilka-home/.lilka', '/private/tmp/lilka-home/.lilka/test', '/private/tmp/lilka-home', 'relative']) {
+    for (const root of [
+      '/private/tmp/lilka-home/.config/lilkatech/lilka',
+      '/private/tmp/lilka-home/.config/lilkatech/lilka/test',
+      '/private/tmp/lilka-home/.lilka',
+      '/private/tmp/lilka-home/.lilka/test',
+      '/private/tmp/lilka-home',
+      'relative',
+    ]) {
       expect(() => developmentEnvironment({ LILKA_DEV_DATA_DIR: root }, '/private/tmp/lilka-home')).toThrow();
     }
   });
 
-  it('rejects symbolic links into the daily-use profile', () => {
+  it.each(['.lilka', '.config/lilkatech/lilka'])('rejects symbolic links into the daily-use profile (%s)', (productionDirectory) => {
     const home = mkdtempSync(path.join(tmpdir(), 'lilka-isolation-'));
     try {
-      mkdirSync(path.join(home, '.lilka'));
-      symlinkSync(path.join(home, '.lilka'), path.join(home, 'alias'));
+      const productionRoot = path.join(home, productionDirectory);
+      mkdirSync(productionRoot, { recursive: true });
+      symlinkSync(productionRoot, path.join(home, 'alias'));
       expect(() => developmentEnvironment({ LILKA_DEV_DATA_DIR: path.join(home, 'alias') }, home)).toThrow();
     } finally {
       rmSync(home, { recursive: true, force: true });

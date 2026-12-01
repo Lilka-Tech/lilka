@@ -2,15 +2,16 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { UserEntity } from '@/server/api/users/domain/entities/user.entity';
-import { TenantEntity } from '@/server/api/tenancy/domain/entities/tenant.entity';
-import { TenantMemberEntity } from '@/server/api/tenancy/domain/entities/tenant-member.entity';
+import { BillingCustomerEntity } from '@/server/api/billing/domain/entities/billing-customer.entity';
+import { BillingPlanEntity } from '@/server/api/billing/domain/entities/billing-plan.entity';
+import { BillingSubscriptionEntity } from '@/server/api/billing/domain/entities/billing-subscription.entity';
+import { TypeOrmBillingRepository } from '@/server/api/billing/outbound/adapters/typeorm-billing.repository';
 import { ProjectEntity } from '@/server/api/projects/domain/entities/project.entity';
 import { ProjectMemberEntity } from '@/server/api/projects/domain/entities/project-member.entity';
-import { BillingPlanEntity } from '@/server/api/billing/domain/entities/billing-plan.entity';
-import { BillingCustomerEntity } from '@/server/api/billing/domain/entities/billing-customer.entity';
-import { TypeOrmBillingRepository } from '@/server/api/billing/outbound/adapters/typeorm-billing.repository';
-import { BillingSubscriptionEntity } from '@/server/api/billing/domain/entities/billing-subscription.entity';
+import { TenantEntity } from '@/server/api/tenancy/domain/entities/tenant.entity';
+import { TenantMemberEntity } from '@/server/api/tenancy/domain/entities/tenant-member.entity';
+import { UserEntity } from '@/server/api/users/domain/entities/user.entity';
+
 const output = process.env.CLOUD_FIXTURE_OUTPUT;
 if (!output || !process.env.DATABASE_URL) throw new Error('Fixture output and database required');
 const filename = `${output}/provision.json`;

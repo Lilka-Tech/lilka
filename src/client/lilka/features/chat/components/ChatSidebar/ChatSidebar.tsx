@@ -27,6 +27,7 @@ export interface ChatSidebarProps {
   activeId: string | null;
   onSelect: (id: string) => void;
   onNewConversation?: () => void;
+  onImportConversation?: () => void;
   onNewConversationInWorktree?: () => void;
   worktreeBasePicker?: ReactNode;
   worktreeCreationDisabled?: boolean;
@@ -118,7 +119,7 @@ const conversationSkeletonRowStyle: CSSProperties = {
 
 function ConversationListSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <div aria-busy="true" aria-label={uiText('ui.loading.efa64f')} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <div role="status" aria-busy="true" aria-label={uiText('ui.loading.efa64f')} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} style={{ ...conversationSkeletonRowStyle, width: index % 3 === 0 ? '88%' : '100%' }} />
       ))}
@@ -406,6 +407,7 @@ export function ChatConversationList({
   activeId,
   onSelect,
   onNewConversation,
+  onImportConversation,
   onNewConversationInWorktree,
   worktreeBasePicker,
   worktreeCreationDisabled = false,
@@ -517,6 +519,21 @@ export function ChatConversationList({
               aria-label={uiText('work.searchThreads')}
             />
           </div>
+        )}
+
+        {!rail && onImportConversation && (
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            iconOnly
+            aria-label={uiText('chat.importMarkdown.button')}
+            title={uiText('chat.importMarkdown.button')}
+            onClick={onImportConversation}
+            style={{ width: 34, height: 34, flexShrink: 0 }}
+          >
+            <Icon name="FolderImport" size="sm" aria-hidden="true" />
+          </Button>
         )}
 
         {onNewConversation && (

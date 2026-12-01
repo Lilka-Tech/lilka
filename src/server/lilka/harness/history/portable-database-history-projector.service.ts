@@ -109,22 +109,15 @@ export class PortableDatabaseHistoryProjector {
       conversations += 1;
     }
     for await (const task of this.pages(
-      `SELECT id, agencyId, agencyVersionId, input, output, status, createdAt, updatedAt, spawnedByTaskId FROM task_entity WHERE projectId = ? AND agencyId IS NOT NULL AND status IN (${TERMINAL_STATUSES.map(() => '?').join(',')}) ORDER BY id`,
+      `SELECT id, agencyId, input, output, status, createdAt, updatedAt, spawnedByTaskId FROM task_entity WHERE projectId = ? AND agencyId IS NOT NULL AND status IN (${TERMINAL_STATUSES.map(() => '?').join(',')}) ORDER BY id`,
       [projectId, ...TERMINAL_STATUSES],
     )) {
       const id = this.string(task.id);
       const agencyId = this.string(reference('agency', task.agencyId)).replace(/^agency:/, '');
-      const versions = task.agencyVersionId
-        ? ((await this.dataSource.query('SELECT version FROM agency_version_entity WHERE id = ? AND agencyId = ?', [
-            task.agencyVersionId,
-            task.agencyId,
-          ])) as Array<{ version: number }>)
-        : [];
       await this.projection.writeTerminalTask(portableRoot, {
         id,
         agencyRef: agencyId,
-        agencyVersionRef: versions[0] ? `agency-version:${agencyId}:${versions[0].version}` : (this.optionalString(task.agencyVersionId) ?? agencyId),
-        ...(versions[0] ? { agencyVersionNumber: versions[0].version } : {}),
+        agencyVersionRef: agencyId,
         request: this.optionalString(task.input) ?? '',
         status: this.string(task.status) as 'completed' | 'failed' | 'cancelled',
         startedAt: this.date(task.createdAt),

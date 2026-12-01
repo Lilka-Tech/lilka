@@ -4,7 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
+import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { assertGenerationAllowed } from '@/server/shared/modules/ai/generation-execution-policy';
 import { AgencyContract } from '../contracts/agency.contract';
@@ -135,8 +135,10 @@ export class CreateTaskUseCase {
     if (data.conversationId) next.context = { ...(next.context ?? {}), originConversationId: data.conversationId };
     const parentTaskId = data.spawnedByTaskId ?? data.dependsOnTaskId;
     const parentTask = parentTaskId ? await this.taskRepository.findById(parentTaskId) : null;
-    if (!next.context?.originConversationId && parentTask?.context?.originConversationId) next.context = { ...(next.context ?? {}), originConversationId: parentTask.context.originConversationId };
-    if (!next.context?.originAgentId && parentTask?.context?.originAgentId) next.context = { ...(next.context ?? {}), originAgentId: parentTask.context.originAgentId };
+    if (!next.context?.originConversationId && parentTask?.context?.originConversationId)
+      next.context = { ...(next.context ?? {}), originConversationId: parentTask.context.originConversationId };
+    if (!next.context?.originAgentId && parentTask?.context?.originAgentId)
+      next.context = { ...(next.context ?? {}), originAgentId: parentTask.context.originAgentId };
     if (!next.projectId && parentTask?.projectId) next.projectId = parentTask.projectId;
     if (!next.workspaceSelection && parentTask?.workspaceSelection) next.workspaceSelection = parentTask.workspaceSelection;
     if (!next.workspaceSelection && next.projectId && !next.workspace && !next.newWorktreeBaseBranches)

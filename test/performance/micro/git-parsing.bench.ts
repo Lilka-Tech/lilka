@@ -8,8 +8,8 @@
 //
 // Run: bun test/performance/micro/git-parsing.bench.ts
 
-import { prefixGitStatusEntries } from '@/server/lilka/git-status/domain/helpers/git-workspace-status.helper';
-import { GitStatusPorcelainParser } from '@/server/lilka/git-status/outbound/helpers/git.helper';
+import { prefixGitStatusEntries } from '@/server/lilka/projects/git-status/domain/helpers/git-workspace-status.helper';
+import { GitStatusPorcelainParser } from '@/server/lilka/projects/git-status/outbound/helpers/git.helper';
 import { lineDelimitedPorcelain, nullTerminatedPorcelain, quotedPathsPorcelain } from '../fixtures/git-porcelain.mjs';
 import { parseArgs } from '../lib/args.mjs';
 import { compareToBaseline, comparisonToMarkdown, loadBaseline, saveBaseline } from '../lib/baseline.mjs';

@@ -12,13 +12,13 @@ import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalo
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { QueryModelsUseCase } from '@/server/lilka/models/domain/use-cases/query-models.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
-import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import type { StepKind } from '@/server/shared/constants/step-kind.constants';
+import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
@@ -484,9 +484,7 @@ export class ImportMarketplacePackageUseCase {
     }
     const parsedProfile = AgentIoProfileSchema.safeParse(agentDef.ioProfile);
     if (!parsedProfile.success) {
-      throw new BadRequestException(
-        `Marketplace agent ioProfile is invalid: ${parsedProfile.error.issues.map((issue) => issue.message).join('; ')}`,
-      );
+      throw new BadRequestException(`Marketplace agent ioProfile is invalid: ${parsedProfile.error.issues.map((issue) => issue.message).join('; ')}`);
     }
     const normalized = normalizeAgentIoProfile(parsedProfile.data);
     if (
@@ -518,10 +516,7 @@ export class ImportMarketplacePackageUseCase {
     }));
   }
   /** Marketplace policies describe capability and preference, never a local provider or model ID. */
-  private resolveModelBinding(
-    policy: MarketplacePackageAgent['modelPolicy'],
-    models: ModelEntity[],
-  ): { modelId?: string; fallbackModelIds?: string[] } {
+  private resolveModelBinding(policy: MarketplacePackageAgent['modelPolicy'], models: ModelEntity[]): { modelId?: string; fallbackModelIds?: string[] } {
     if (!policy) return {};
     const requirements = policy?.requirements ?? {};
     const compatible = models.filter(

@@ -1,6 +1,6 @@
 import { common, createLowlight } from 'lowlight';
 import { detectEditorLanguage } from '@/client/lilka/features/code/utils/detectEditorLanguage';
-import type { DiffLine } from '@/server/lilka/worktrees/domain/file-change.types';
+import type { DiffLine } from '@/server/lilka/projects/worktrees/domain/file-change.types';
 
 const highlighter = createLowlight(common);
 type HighlightNode = ReturnType<typeof highlighter.highlight>['children'][number];

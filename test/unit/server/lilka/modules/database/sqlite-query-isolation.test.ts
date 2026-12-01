@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'bun:test';
 import type { MiddlewareOptions } from 'nestjs-trpc';
 import { DataSource } from 'typeorm';
-import { SqliteQueryIsolationMiddleware } from '@/server/lilka/database/middlewares/sqlite-query-isolation.middleware';
+import { SqliteQueryIsolationMiddleware } from '@/server/lilka/bootstrap/middlewares/sqlite-query-isolation.middleware';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 

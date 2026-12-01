@@ -24,6 +24,8 @@ export const RecordingResponseSchema = z.object({
   name: z.string(),
   filename: z.string(),
   filePath: z.string(),
+  folderPath: z.string().nullable().optional(),
+  hasTranscript: z.boolean().default(false),
   durationMs: z.number(),
   fileSize: z.number(),
   sources: z
@@ -47,9 +49,20 @@ export function toRecordingResponse(entity: RecordingEntity): RecordingResponseT
     name: entity.name,
     filename: entity.filename,
     filePath: recordingFilePath(entity.projectId, entity.filename),
+    folderPath: null,
+    hasTranscript: false,
     durationMs: entity.durationMs,
     fileSize: entity.fileSize,
     sources: entity.sources ?? null,
     createdAt: entity.createdAt,
   };
 }
+
+// Reconstructed contracts: recording settings and transcripts.
+export const RecordingSettingsInput = z.object({ projectId: z.string() });
+export const RecordingSettingsResponseSchema = z.object({ autoTranscribe: z.boolean(), recordingsDir: z.string().optional() });
+export const RecordingTranscriptInput = z.object({ id: z.string(), projectId: z.string() });
+export const RecordingTranscriptResponseSchema = z.object({ content: z.string() });
+export const SaveRecordingTranscriptInput = z.object({ id: z.string(), projectId: z.string(), content: z.string() });
+export const TranscribeRecordingResponseSchema = z.object({ status: z.string(), error: z.string().nullable().optional() });
+export const UpdateRecordingSettingsInput = z.object({ projectId: z.string(), autoTranscribe: z.boolean() });

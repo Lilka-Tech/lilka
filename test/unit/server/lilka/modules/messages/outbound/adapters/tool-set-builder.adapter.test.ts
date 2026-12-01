@@ -1,5 +1,5 @@
-import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { describe, expect, it } from 'bun:test';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { ToolSetBuilderService } from '@/server/lilka/messages/domain/services/tool-set-builder.service';
 import { ToolSetBuilderAdapter } from '@/server/lilka/messages/outbound/adapters/tool-set-builder.adapter';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
@@ -151,7 +151,7 @@ describe('ToolSetBuilderAdapter', () => {
       undefined,
       customToolRuntime as any,
       curationPolicy,
-      hookSink ? { get: (token: any) => token === ScopedLifecycleSink ? hookSink : { recordToolError() {} } } as any : undefined,
+      hookSink ? ({ get: (token: any) => (token === ScopedLifecycleSink ? hookSink : { recordToolError() {} }) } as any) : undefined,
     );
     Object.assign(adapter as any, { discoveryService, toolRegistry, workspaceDispatcher, hookSink });
     return adapter;
@@ -165,12 +165,25 @@ describe('ToolSetBuilderAdapter', () => {
   describe('buildToolSet', () => {
     it('uses the real discovery builder result for one native failure hook, preserving payload and identity', async () => {
       const events: any[] = [];
-      const adapter = createAdapter(undefined, { execute: async (event, state) => { events.push(event); return state; } }) as any;
+      const adapter = createAdapter(undefined, {
+        execute: async (event, state) => {
+          events.push(event);
+          return state;
+        },
+      }) as any;
       adapter.discoveryService.execute = async () => ({ success: false, error: 'exit 7', code: 'SCRIPT_EXIT_FAILED' });
-      const tools = await adapter.buildToolSet([{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', kind: 'builtin' } }], { generationRunId: 'run-real', projectId: 'project-real', agentId: 'agent-real', toolUseMode: AgentCapabilityMode.DISCOVERY });
+      const tools = await adapter.buildToolSet([{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'run_shell', kind: 'builtin' } }], {
+        generationRunId: 'run-real',
+        projectId: 'project-real',
+        agentId: 'agent-real',
+        toolUseMode: AgentCapabilityMode.DISCOVERY,
+      });
       const output = await tools.execute_tool.execute({ name: 'run_shell', args: { command: 'marker' } }, { toolCallId: 'call-real' });
       expect(output).toEqual({ success: false, error: 'exit 7', code: 'SCRIPT_EXIT_FAILED' });
-      expect(events.map(event => [event.phase, event.operationId, event.toolName])).toEqual([['before', 'call-real', 'run_shell'], ['error', 'call-real', 'run_shell']]);
+      expect(events.map((event) => [event.phase, event.operationId, event.toolName])).toEqual([
+        ['before', 'call-real', 'run_shell'],
+        ['error', 'call-real', 'run_shell'],
+      ]);
     });
     it('only offers guide discovery tools when the agent granted them (never auto-injected by project)', async () => {
       // With a project but WITHOUT a guide grant, guide tools must not appear.
@@ -228,50 +241,50 @@ describe('ToolSetBuilderAdapter', () => {
     });
 
     it('intersects curation capabilities across progressive delivery without MCP/skills/background escape', async () => {
-        const allowed = new Set(['read_curation_sources', 'publish_reassessment_decision', 'send_task']);
-        let revoked = false;
-        const dispatches: string[] = [];
-        const adapter = createAdapter({
-          allowedTools: async (id: string) => {
-            expect(id).toBe('curation-task');
-            return allowed;
-          },
-          assertDispatch: async (id: string, name: string) => {
-            expect(id).toBe('curation-task');
-            dispatches.push(name);
-            if (revoked || !allowed.has(name)) throw new Error('revoked');
-          },
-        });
-        const tools = await adapter.buildToolSet(
-          [
-            { tool: { name: 'read_curation_sources' } },
-            { tool: { name: 'publish_reassessment_decision' } },
-            { tool: { name: 'run_shell' } },
-            { tool: { name: 'file_read' } },
-            { tool: { name: 'dangerous_custom', kind: 'custom', id: 'custom' } },
-            { kind: 'MCP', mcp: { name: 'external' } },
-          ] as any,
-          {
-            toolExecutionMode: ToolExecutionMode.ASYNC,
-            skillRefs: ['skill'],
-            taskContext: { taskId: 'curation-task', stepId: null, agencyId: null },
-          } as any,
-        );
-        expect(Object.keys(tools).sort()).toEqual(['execute_tool', 'search_tools']);
-        const calls: any[] = [];
-        (adapter as any).discoveryService.execute = async (...args: any[]) => {
-          calls.push(args);
-          return {};
-        };
-        await (tools.execute_tool as any).execute({ name: 'publish_reassessment_decision', args: { __activeTaskId: 'spoofed' }, blocking: false });
-        expect(calls[0][1].__activeTaskId).toBe('curation-task');
-        expect(calls[0][2].sort()).toEqual(['publish_reassessment_decision', 'read_curation_sources']);
-        expect(calls[0][4]).toEqual([]);
-        expect(dispatches).toEqual(['publish_reassessment_decision']);
-        revoked = true;
-        await expect((tools.execute_tool as any).execute({ name: 'publish_reassessment_decision', args: {} })).rejects.toThrow('revoked');
-        expect(calls).toHaveLength(1);
+      const allowed = new Set(['read_curation_sources', 'publish_reassessment_decision', 'send_task']);
+      let revoked = false;
+      const dispatches: string[] = [];
+      const adapter = createAdapter({
+        allowedTools: async (id: string) => {
+          expect(id).toBe('curation-task');
+          return allowed;
+        },
+        assertDispatch: async (id: string, name: string) => {
+          expect(id).toBe('curation-task');
+          dispatches.push(name);
+          if (revoked || !allowed.has(name)) throw new Error('revoked');
+        },
       });
+      const tools = await adapter.buildToolSet(
+        [
+          { tool: { name: 'read_curation_sources' } },
+          { tool: { name: 'publish_reassessment_decision' } },
+          { tool: { name: 'run_shell' } },
+          { tool: { name: 'file_read' } },
+          { tool: { name: 'dangerous_custom', kind: 'custom', id: 'custom' } },
+          { kind: 'MCP', mcp: { name: 'external' } },
+        ] as any,
+        {
+          toolExecutionMode: ToolExecutionMode.ASYNC,
+          skillRefs: ['skill'],
+          taskContext: { taskId: 'curation-task', stepId: null, agencyId: null },
+        } as any,
+      );
+      expect(Object.keys(tools).sort()).toEqual(['execute_tool', 'search_tools']);
+      const calls: any[] = [];
+      (adapter as any).discoveryService.execute = async (...args: any[]) => {
+        calls.push(args);
+        return {};
+      };
+      await (tools.execute_tool as any).execute({ name: 'publish_reassessment_decision', args: { __activeTaskId: 'spoofed' }, blocking: false });
+      expect(calls[0][1].__activeTaskId).toBe('curation-task');
+      expect(calls[0][2].sort()).toEqual(['publish_reassessment_decision', 'read_curation_sources']);
+      expect(calls[0][4]).toEqual([]);
+      expect(dispatches).toEqual(['publish_reassessment_decision']);
+      revoked = true;
+      await expect((tools.execute_tool as any).execute({ name: 'publish_reassessment_decision', args: {} })).rejects.toThrow('revoked');
+      expect(calls).toHaveLength(1);
+    });
     it('injects the authoritative conversation and project context into title tools', async () => {
       const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
       const adapter = createAdapter();
@@ -303,10 +316,23 @@ describe('ToolSetBuilderAdapter', () => {
     it('binds conversation message delivery to the server origin in ACP progressive tools', async () => {
       const adapter = createAdapter();
       const calls: any[] = [];
-      (adapter as any).discoveryService.execute = async (name: string, args: Record<string, unknown>) => { calls.push({ name, args }); return { conversationMessage: { message: args.message } }; };
-      const tools = await adapter.buildToolSet([{ tool: { name: 'send_message_to_conversation' } }] as any, { projectId: 'project-1', conversationId: 'origin-1', toolLifecycleOwner: 'acp' });
-      const result = await (tools.execute_tool as any).execute({ name: 'send_message_to_conversation', args: { conversationId: 'target-1', message: 'Hello', __activeConversationId: 'forged' } });
-      expect(calls[0]).toMatchObject({ name: 'send_message_to_conversation', args: { conversationId: 'target-1', message: 'Hello', __activeConversationId: 'origin-1', __activeProjectId: 'project-1' } });
+      (adapter as any).discoveryService.execute = async (name: string, args: Record<string, unknown>) => {
+        calls.push({ name, args });
+        return { conversationMessage: { message: args.message } };
+      };
+      const tools = await adapter.buildToolSet([{ tool: { name: 'send_message_to_conversation' } }] as any, {
+        projectId: 'project-1',
+        conversationId: 'origin-1',
+        toolLifecycleOwner: 'acp',
+      });
+      const result = await (tools.execute_tool as any).execute({
+        name: 'send_message_to_conversation',
+        args: { conversationId: 'target-1', message: 'Hello', __activeConversationId: 'forged' },
+      });
+      expect(calls[0]).toMatchObject({
+        name: 'send_message_to_conversation',
+        args: { conversationId: 'target-1', message: 'Hello', __activeConversationId: 'origin-1', __activeProjectId: 'project-1' },
+      });
       expect(JSON.stringify(result)).toContain('conversationMessage');
     });
 
@@ -368,39 +394,39 @@ describe('ToolSetBuilderAdapter', () => {
 
     it('passes only eligible project refs to composition executors through progressive delivery', async () => {
       const adapter = createAdapter();
-        (adapter as any).customToolRuntime = {
-          definition: async (entity: any, projectId: string, refs: Set<string>) =>
-            entity.projectId === projectId && entity.approved !== false
-              ? {
-                  name: entity.runtimeName,
-                  description: 'Parent',
-                  group: 'custom_tools',
-                  parametersSchema: { type: 'object' },
-                  execute: async () => [...refs].sort(),
-                }
-              : null,
-        };
-        (adapter as any).discoveryBuilder = {
-          build: async (_names: string[], _mcps: string[], options: any) => ({
-            parent_runtime: { execute: () => options.customTools.get('parent_runtime').execute({}) },
-          }),
-        };
-        const permissions = [
-          { tool: { id: 'parent', kind: 'custom', name: 'parent_runtime', runtimeName: 'parent_runtime', projectId: 'project-a', ref: 'parent' } },
-          { tool: { id: 'foreign', kind: 'custom', name: 'foreign_runtime', runtimeName: 'foreign_runtime', projectId: 'project-b', ref: 'shared-child' } },
-          {
-            tool: {
-              id: 'unapproved',
-              kind: 'custom',
-              name: 'pending_runtime',
-              runtimeName: 'pending_runtime',
-              projectId: 'project-a',
-              ref: 'pending-child',
-              approved: false,
-            },
+      (adapter as any).customToolRuntime = {
+        definition: async (entity: any, projectId: string, refs: Set<string>) =>
+          entity.projectId === projectId && entity.approved !== false
+            ? {
+                name: entity.runtimeName,
+                description: 'Parent',
+                group: 'custom_tools',
+                parametersSchema: { type: 'object' },
+                execute: async () => [...refs].sort(),
+              }
+            : null,
+      };
+      (adapter as any).discoveryBuilder = {
+        build: async (_names: string[], _mcps: string[], options: any) => ({
+          parent_runtime: { execute: () => options.customTools.get('parent_runtime').execute({}) },
+        }),
+      };
+      const permissions = [
+        { tool: { id: 'parent', kind: 'custom', name: 'parent_runtime', runtimeName: 'parent_runtime', projectId: 'project-a', ref: 'parent' } },
+        { tool: { id: 'foreign', kind: 'custom', name: 'foreign_runtime', runtimeName: 'foreign_runtime', projectId: 'project-b', ref: 'shared-child' } },
+        {
+          tool: {
+            id: 'unapproved',
+            kind: 'custom',
+            name: 'pending_runtime',
+            runtimeName: 'pending_runtime',
+            projectId: 'project-a',
+            ref: 'pending-child',
+            approved: false,
           },
-        ];
-        const tools: any = await adapter.buildToolSet(permissions as any, { projectId: 'project-a' });
+        },
+      ];
+      const tools: any = await adapter.buildToolSet(permissions as any, { projectId: 'project-a' });
       expect(await tools.parent_runtime.execute({})).toEqual(['parent']);
     });
 
@@ -464,12 +490,7 @@ describe('ToolSetBuilderAdapter', () => {
       const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
       const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry);
       const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
-      const adapterWithMcp = new ToolSetBuilderAdapter(
-        createPinoLoggerMock() as any,
-        domainService,
-        discoveryBuilder,
-        backgroundProcessRegistry,
-      );
+      const adapterWithMcp = new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder, backgroundProcessRegistry);
 
       const permissions = [{ kind: 'mcp', mcp: { name: 'myserver' } }];
       const tools = (await adapterWithMcp.buildToolSet(permissions as any, {
@@ -498,12 +519,7 @@ describe('ToolSetBuilderAdapter', () => {
       const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
       const discoveryBuilder = new DiscoveryToolSetBuilder(createPinoLoggerMock() as any, discoveryService, backgroundProcessRegistry);
       const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
-      const adapterWithMcp = new ToolSetBuilderAdapter(
-        createPinoLoggerMock() as any,
-        domainService,
-        discoveryBuilder,
-        backgroundProcessRegistry,
-      );
+      const adapterWithMcp = new ToolSetBuilderAdapter(createPinoLoggerMock() as any, domainService, discoveryBuilder, backgroundProcessRegistry);
 
       const permissions = [{ kind: 'mcp', mcp: { name: 'myserver' } }];
       const tools = (await adapterWithMcp.buildToolSet(permissions as any, {
@@ -646,8 +662,7 @@ describe('ToolSetBuilderAdapter', () => {
 
     it('runs run_shell synchronously by default instead of forcing await_process', async () => {
       const adapter = createAdapter() as any;
-      adapter.discoveryService.execute = async (name: string, args: Record<string, unknown>) =>
-        adapter.toolRegistry.get(name)?.execute?.(args);
+      adapter.discoveryService.execute = async (name: string, args: Record<string, unknown>) => adapter.toolRegistry.get(name)?.execute?.(args);
       const tools = (await adapter.buildToolSet([{ tool: { name: 'run_shell' } }] as any)) as Record<string, any>;
 
       const result = await tools.execute_tool.execute({ name: 'run_shell', args: { command: 'echo hi' } });
@@ -657,8 +672,7 @@ describe('ToolSetBuilderAdapter', () => {
 
     it('does not propagate an RTK boolean into run_shell arguments', async () => {
       const adapter = createAdapter() as any;
-      adapter.discoveryService.execute = async (name: string, args: Record<string, unknown>) =>
-        adapter.toolRegistry.get(name)?.execute?.(args);
+      adapter.discoveryService.execute = async (name: string, args: Record<string, unknown>) => adapter.toolRegistry.get(name)?.execute?.(args);
       const tools = (await adapter.buildToolSet([{ tool: { name: 'run_shell' } }] as any, { useRtk: true })) as Record<string, any>;
 
       const result = await tools.execute_tool.execute({ name: 'run_shell', args: { command: 'git status' } });
@@ -798,6 +812,5 @@ describe('ToolSetBuilderAdapter', () => {
 
       expect(tools.send_task).toBeDefined();
     });
-
   });
 });

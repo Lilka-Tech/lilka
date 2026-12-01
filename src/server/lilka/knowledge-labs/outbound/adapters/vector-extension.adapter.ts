@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { SqliteVecExtensionService } from '@/server/lilka/database/sqlite-vec.service';
+import { SqliteVecExtensionService } from '@/server/shared/database/sqlite-vec.service';
 import { VectorExtensionContract } from '../../domain/contracts/vector-extension.contract';
 
 /**

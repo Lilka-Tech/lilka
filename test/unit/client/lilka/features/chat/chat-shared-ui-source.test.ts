@@ -17,16 +17,13 @@ describe('chat shared UI extraction', () => {
     expect(chatActionsMenu).not.toContain('window.addEventListener');
   });
 
-  it('keeps agency drawers and JSON drawer on the shared DrawerShell primitive', () => {
+  it('keeps agency and JSON drawers on the shared DrawerShell primitive', () => {
     const configDrawer = source('src/client/lilka/features/chat/components/AgencyConfigDrawer/AgencyConfigDrawer.tsx');
-    const versionsDrawer = source('src/client/lilka/features/chat/components/AgencyVersionsDrawer/AgencyVersionsDrawer.tsx');
     const jsonDrawer = source('src/client/lilka/features/console/views/AgenciesView/JsonDrawer.tsx');
 
     expect(configDrawer).toContain('DrawerShell');
-    expect(versionsDrawer).toContain('DrawerShell');
     expect(jsonDrawer).toContain('DrawerShell');
     expect(configDrawer).not.toContain('backdropStyle');
-    expect(versionsDrawer).not.toContain('backdropStyle');
     expect(jsonDrawer).not.toContain('backdropStyle');
   });
 });

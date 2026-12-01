@@ -16,10 +16,7 @@ export abstract class WorkBrowserPort {
 
   abstract navigate(projectId: string, url: string, tabId?: string): Promise<{ url: string }>;
 
-  abstract screenshot(
-    projectId: string,
-    options?: { tabId?: string; annotate?: boolean },
-  ): Promise<{ mimeType: string; dataUrl: string; annotated?: boolean }>;
+  abstract screenshot(projectId: string, options?: { tabId?: string; annotate?: boolean }): Promise<{ mimeType: string; dataUrl: string; annotated?: boolean }>;
 
   abstract snapshot(
     projectId: string,
@@ -32,10 +29,5 @@ export abstract class WorkBrowserPort {
 
   abstract listPageTools(projectId: string, tabId?: string): Promise<unknown>;
 
-  abstract callPageTool(
-    projectId: string,
-    name: string,
-    args: Record<string, unknown>,
-    options?: { tabId?: string; confirm?: boolean },
-  ): Promise<unknown>;
+  abstract callPageTool(projectId: string, name: string, args: Record<string, unknown>, options?: { tabId?: string; confirm?: boolean }): Promise<unknown>;
 }

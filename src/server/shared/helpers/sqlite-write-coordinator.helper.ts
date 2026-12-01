@@ -1,6 +1,6 @@
-import { isSqliteFull } from './sqlite-storage-error.helper';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { DataSource, EntityManager } from 'typeorm';
+import { isSqliteFull } from './sqlite-storage-error.helper';
 
 const ownership = new AsyncLocalStorage<{ dataSource: DataSource; active: boolean; manager?: EntityManager; fullFailure?: unknown }>();
 const queues = new WeakMap<DataSource, Promise<unknown>>();
@@ -10,7 +10,9 @@ const transactionPoison = new WeakMap<DataSource, { handle: unknown; error: Erro
 export class SqliteTransactionRecoveryError extends Error {
   readonly code = 'SQLITE_TRANSACTION_RECOVERY_REQUIRED';
 }
-function sqliteHandle(dataSource: DataSource): unknown { return Reflect.get(dataSource.driver, 'databaseConnection'); }
+function sqliteHandle(dataSource: DataSource): unknown {
+  return Reflect.get(dataSource.driver, 'databaseConnection');
+}
 function sqliteTransactionState(dataSource: DataSource) {
   const runner = dataSource.createQueryRunner();
   return { runner, active: runner.isTransactionActive, depth: Reflect.get(runner, 'transactionDepth') as unknown };
@@ -18,9 +20,14 @@ function sqliteTransactionState(dataSource: DataSource) {
 /** Metadata only. A stale driver flag is not proof of a real SQLite transaction. */
 export function sqliteTransactionSnapshot(dataSource: DataSource) {
   if (dataSource.options?.type !== 'sqlite') return { supported: false as const };
-  const state = sqliteTransactionState(dataSource), poison = transactionPoison.get(dataSource);
-  return { supported: true as const, active: state.active, depth: typeof state.depth === 'number' ? state.depth : null,
-    poisoned: Boolean(poison && poison.handle === sqliteHandle(dataSource)) };
+  const state = sqliteTransactionState(dataSource),
+    poison = transactionPoison.get(dataSource);
+  return {
+    supported: true as const,
+    active: state.active,
+    depth: typeof state.depth === 'number' ? state.depth : null,
+    poisoned: Boolean(poison && poison.handle === sqliteHandle(dataSource)),
+  };
 }
 function assertHealthySqliteOwner(dataSource: DataSource) {
   if (dataSource.options?.type !== 'sqlite') return;
@@ -35,8 +42,9 @@ async function repairOwnedFull(dataSource: DataSource): Promise<void> {
   try {
     // The failed outer operation and TypeORM rollback have actually settled.
     // This slot began without an outer transaction and remains exclusively owned.
-    try { await state.runner.query('ROLLBACK'); }
-    catch (error) {
+    try {
+      await state.runner.query('ROLLBACK');
+    } catch (error) {
       const message = error instanceof Error ? error.message : '';
       if (!/^SQLITE_ERROR: cannot rollback - no transaction is active$/.test(message)) throw error;
     }
@@ -47,7 +55,11 @@ async function repairOwnedFull(dataSource: DataSource): Promise<void> {
     await state.runner.query('ROLLBACK');
     if (!Number.isSafeInteger(state.depth) || Number(state.depth) < 0 || !Reflect.set(state.runner, 'transactionDepth', 0))
       throw new Error('SQLite driver transaction state is unsupported');
-    if (!Reflect.set(state.runner, 'isTransactionActive', false) || state.runner.isTransactionActive !== false || Reflect.get(state.runner, 'transactionDepth') !== 0)
+    if (
+      !Reflect.set(state.runner, 'isTransactionActive', false) ||
+      state.runner.isTransactionActive !== false ||
+      Reflect.get(state.runner, 'transactionDepth') !== 0
+    )
       throw new Error('SQLite driver transaction state reset was not acknowledged');
   } catch {
     const error = new SqliteTransactionRecoveryError('SQLite transaction recovery could not verify autocommit');
@@ -57,8 +69,12 @@ async function repairOwnedFull(dataSource: DataSource): Promise<void> {
 }
 async function nestedWrite<T>(owner: { fullFailure?: unknown }, operation: () => Promise<T>): Promise<T> {
   if (owner.fullFailure) throw owner.fullFailure;
-  try { return await operation(); }
-  catch (error) { if (isSqliteFull(error)) owner.fullFailure ??= error; throw error; }
+  try {
+    return await operation();
+  } catch (error) {
+    if (isSqliteFull(error)) owner.fullFailure ??= error;
+    throw error;
+  }
 }
 
 export class SqliteWriteCapacityError extends Error {

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { WebSearchConfigService } from '../../domain/services/web-search-config.service';
 import { WebOutboundRateLimiterService } from '../../domain/services/web-outbound-rate-limiter.service';
+import { WebSearchConfigService } from '../../domain/services/web-search-config.service';
 import type { ToolExecutionScope } from '../../domain/types/tool.types';
 import {
   type WebSearchFailure,

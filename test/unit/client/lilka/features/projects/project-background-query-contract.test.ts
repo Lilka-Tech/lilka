@@ -43,7 +43,7 @@ describe('project background query contract', () => {
     const layout = read('src/client/lilka/features/console/views/McpView/McpLayout.tsx');
 
     expect(layout).not.toContain('refetchInterval: 5000');
-    expect(layout).toContain('mcpRouter.subscribeMcps.useSubscription');
-    expect(layout).toContain('mcpRouter.queryMcps.setData');
+    expect(layout).toContain('mcpRouter.subscribeMcpCatalog.useSubscription');
+    expect(layout).toContain('mcpRouter.queryMcpCatalog.setData');
   });
 });

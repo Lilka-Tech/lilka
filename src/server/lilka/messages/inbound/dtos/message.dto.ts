@@ -293,19 +293,44 @@ export const QueryConversationMessagesPageInputSchema = z.object({
   limit: z.number().int().min(1).max(200).optional(),
 });
 export const QueryConversationMessageDetailInputSchema = z.object({ conversationId: UuidSchema, messageId: UuidSchema });
-const MessageJournalCursorInputSchema = z.object({ messageId: UuidSchema, afterSequence: z.number().int().nonnegative().optional(), afterPartIndex: z.number().int().nonnegative().optional() });
+const MessageJournalCursorInputSchema = z.object({
+  messageId: UuidSchema,
+  afterSequence: z.number().int().nonnegative().optional(),
+  afterPartIndex: z.number().int().nonnegative().optional(),
+});
 export const QueryConversationMessageJournalPageSchema = MessageJournalCursorInputSchema.extend({ conversationId: UuidSchema });
 export const QueryTaskMessageJournalPageSchema = MessageJournalCursorInputSchema.extend({ taskId: UuidSchema });
 export const MessageJournalReferencePageSchema = z.object({
-  messageId: UuidSchema, ownerId: UuidSchema,
-  representation: z.enum(['canonical-raw','journal-redacted']),
+  messageId: UuidSchema,
+  ownerId: UuidSchema,
+  representation: z.enum(['canonical-raw', 'journal-redacted']),
   source: z.discriminatedUnion('ownerKind', [
-    z.object({ type: z.literal('journal-transcript-reference'), version: z.literal(1), executionId: UuidSchema, throughSequence: z.number().int().nonnegative(), ownerKind: z.literal('conversation') }),
-    z.object({ type: z.literal('journal-transcript-reference'), version: z.literal(1), executionId: UuidSchema, throughSequence: z.number().int().nonnegative(), ownerKind: z.literal('inline-child') }),
-    z.object({ type: z.literal('journal-transcript-reference'), version: z.literal(1), executionId: UuidSchema, throughSequence: z.number().int().nonnegative(), ownerKind: z.literal('task'), taskInputMessageId: UuidSchema }),
+    z.object({
+      type: z.literal('journal-transcript-reference'),
+      version: z.literal(1),
+      executionId: UuidSchema,
+      throughSequence: z.number().int().nonnegative(),
+      ownerKind: z.literal('conversation'),
+    }),
+    z.object({
+      type: z.literal('journal-transcript-reference'),
+      version: z.literal(1),
+      executionId: UuidSchema,
+      throughSequence: z.number().int().nonnegative(),
+      ownerKind: z.literal('inline-child'),
+    }),
+    z.object({
+      type: z.literal('journal-transcript-reference'),
+      version: z.literal(1),
+      executionId: UuidSchema,
+      throughSequence: z.number().int().nonnegative(),
+      ownerKind: z.literal('task'),
+      taskInputMessageId: UuidSchema,
+    }),
   ]),
   parts: z.array(z.object({ sequence: z.number().int().nonnegative(), partIndex: z.number().int().nonnegative(), payload: z.record(z.string(), z.unknown()) })),
-  nextCursor: z.object({ afterSequence: z.number().int().nonnegative(), afterPartIndex: z.number().int().nonnegative() }).nullable(), done: z.boolean(),
+  nextCursor: z.object({ afterSequence: z.number().int().nonnegative(), afterPartIndex: z.number().int().nonnegative() }).nullable(),
+  done: z.boolean(),
 });
 // Detail is durable content, never a silently truncated UI projection.
 export const ConversationMessageDetailSchema = ConversationMessageSchema.extend({

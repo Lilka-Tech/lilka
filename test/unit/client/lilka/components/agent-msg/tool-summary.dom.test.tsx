@@ -3,12 +3,17 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 
 mock.module('@/client/lilka/components/molecules/StreamingIndicator', () => ({ StreamingIndicator: () => null }));
+const trpcClientStub: any = new Proxy(() => Promise.resolve({ items: [], nextCursor: null }), {
+  get: () => trpcClientStub,
+  apply: () => Promise.resolve({ items: [], nextCursor: null }),
+});
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     systemBehaviorRouter: {
       querySystemBehaviors: { useQuery: () => ({ data: [] }) },
     },
   },
+  trpcClient: trpcClientStub,
 }));
 
 it('shows real call duration and reported files, protects failures and keeps the final response visible', async () => {
@@ -18,6 +23,8 @@ it('shows real call duration and reported files, protects failures and keeps the
     document: window.document,
     navigator: window.navigator,
     localStorage: window.localStorage,
+    HTMLElement: window.HTMLElement,
+    Node: window.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   const { createRoot } = await import('react-dom/client');

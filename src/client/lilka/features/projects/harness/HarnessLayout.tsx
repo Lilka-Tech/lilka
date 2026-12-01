@@ -21,7 +21,6 @@ import { getSectionsForCategory, HARNESS_SECTIONS, type HarnessCategory, type Ha
 import { HarnessAgenciesContent } from './sections/HarnessAgenciesContent';
 import { HarnessAgentsContent } from './sections/HarnessAgentsContent';
 import { HarnessBehaviorsContent } from './sections/HarnessBehaviorsContent';
-import { HarnessChroniclesContent } from './sections/HarnessChroniclesContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
@@ -31,6 +30,7 @@ import { HarnessSecretsContent } from './sections/HarnessSecretsContent';
 import { HarnessSkillsContent } from './sections/HarnessSkillsContent';
 import { HarnessSubscriptionContent } from './sections/HarnessSubscriptionContent';
 import { HarnessTasksContent } from './sections/HarnessTasksContent';
+import { HarnessToolsContent } from './sections/HarnessToolsContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
 
 const rootStyle: CSSProperties = {
@@ -219,6 +219,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
           section={section}
           projectId={projectId}
           onSectionChange={handleSectionChange}
+          onSelectResource={handleResourceSelect}
           toast={toast}
         />
       </div>
@@ -232,6 +233,7 @@ interface EditorAreaProps {
   section: string | null;
   projectId: string;
   onSectionChange: (section: string) => void;
+  onSelectResource: (id: string, requestedSection?: string) => void;
   toast: {
     showSuccess: (msg: string) => void;
     showInfo: (msg: string) => void;
@@ -239,7 +241,7 @@ interface EditorAreaProps {
   };
 }
 
-function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSectionChange, toast }: EditorAreaProps) {
+function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSectionChange, onSelectResource, toast }: EditorAreaProps) {
   const navigate = useNavigate();
 
   const handleResourceCreated = (id: string, requestedSection?: string) => {
@@ -262,10 +264,22 @@ function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSe
         <CommandEditorShell commandId={resourceId} section={section ?? 'overview'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />
       );
     case 'tools':
-      return resourceId.startsWith('pack:') ? (
-        <ToolPackEditorShell packRef={resourceId.slice(5)} projectId={projectId} toast={toast} />
+      return resourceId.startsWith('pack:') || resourceId.startsWith('dotpack:') ? (
+        <ToolPackEditorShell
+          packRef={resourceId.startsWith('pack:') ? resourceId.slice(5) : resourceId}
+          projectId={projectId}
+          onSelectResource={(id) => onSelectResource(id)}
+          toast={toast}
+        />
       ) : (
-        <ToolEditorShell toolRef={resourceId} section={section ?? 'overview'} projectId={projectId} toast={toast} onSectionChange={onSectionChange} />
+        <ToolEditorShell
+          toolRef={resourceId}
+          section={section ?? 'overview'}
+          projectId={projectId}
+          toast={toast}
+          onSectionChange={onSectionChange}
+          onSelectResource={(id) => onSelectResource(id)}
+        />
       );
     default:
       return <WorkshopEmptyEditor resourceType={resourceType} projectId={projectId} onResourceCreated={handleResourceCreated} toast={toast} />;
@@ -352,8 +366,9 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   tasks: uiText('projects.completed.and.archived.tasks.from.this.project.s.harness.a1b2d4'),
   conversations: uiText('projects.broker.and.cowork.conversation.history.using.this.project.s.860673'),
   commands: uiText('projects.commands.available.to.agents.and.automations.in.this.project.434c79'),
-  memories: uiText('projects.persistent.project.memories.and.context.11f0f5'),
-  chronicles: uiText('projects.harness.chronicles.listing.a1b2de'),
+  memories: 'Regras (agents.md), domínios (domains/) e demandas (work/) em .agents/.',
+  skills: 'Skills do projeto e subprojetos (.agents/skills/), com SKILL.md, scripts e tool.yaml.',
+  tools: 'Tools declarativas instaladas em ~/.agents/tools/ (Global) e .agents/tools/ (Projeto), agrupadas por pack.',
   knowledge: uiText('projects.knowledge.labs.owned.by.this.project.312315'),
   secrets: uiText('secrets.harness.section.description.4e2a18'),
   recordings: uiText('projects.videos.captured.and.saved.in.this.project.start.recordings.1a262f'),
@@ -456,8 +471,8 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessMemoriesContent />;
     case 'skills':
       return <HarnessSkillsContent />;
-    case 'chronicles':
-      return <HarnessChroniclesContent />;
+    case 'tools':
+      return <HarnessToolsContent toast={toast} />;
     case 'knowledge':
       return <HarnessKnowledgeContent />;
     case 'secrets':

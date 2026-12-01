@@ -27,7 +27,6 @@ function buildOrchestrator() {
     validationTools: { registerAll: mock(() => {}) },
     hookTools: { registerAll: mock(() => {}) },
     harnessTools: { registerAll: mock(() => {}) },
-    agencyVersionTools: { registerAll: mock(() => {}) },
     userHookTools: { registerAll: mock(() => {}) },
   };
 
@@ -56,7 +55,6 @@ function buildOrchestrator() {
     toolGroups.validationTools as any,
     toolGroups.hookTools as any,
     toolGroups.harnessTools as any,
-    toolGroups.agencyVersionTools as any,
     toolGroups.userHookTools as any,
   );
 

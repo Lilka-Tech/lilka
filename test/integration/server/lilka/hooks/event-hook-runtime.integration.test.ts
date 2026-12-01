@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import type { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
 import { StableAgentLifecycle } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
+import type { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { HookLifecycleTraceWriter } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-trace.writer';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { TriggerRepository } from '@/server/lilka/triggers/domain/repositories/trigger.repository';

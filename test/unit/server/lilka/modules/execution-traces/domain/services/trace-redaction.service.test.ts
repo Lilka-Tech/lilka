@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 
 describe('TraceRedactionService', () => {
   const service = new TraceRedactionService();

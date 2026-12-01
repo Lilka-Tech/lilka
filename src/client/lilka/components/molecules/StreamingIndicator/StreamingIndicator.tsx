@@ -1,8 +1,8 @@
 import { useContext, useMemo } from 'react';
-import { t as uiText } from '@/client/lilka/i18n';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { useDebouncedValue } from '@/client/lilka/hooks/useDebounce';
+import { t as uiText } from '@/client/lilka/i18n';
 import { redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import type { StreamingPhase } from './streaming-phase';
 import { resolveStreamingStatusPhrases } from './streaming-status-phrases';

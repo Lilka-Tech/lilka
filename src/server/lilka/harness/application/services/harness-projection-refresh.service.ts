@@ -7,7 +7,6 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, EntitySubscriberInterface, InsertEvent, QueryRunner, RemoveEvent, UpdateEvent } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
-import { LocalBootstrapState } from '@/server/lilka/database/local-bootstrap-state.service';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
@@ -23,6 +22,7 @@ import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/proj
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
+import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -70,7 +70,6 @@ const PROJECTED_TABLES = new Set([
   'native_plugin_component',
   'native_plugin_requirement',
   'native_plugin_agent_binding',
-  'agency_version_entity',
   'tool_call_permission',
   'project_workspace_bundle_entity',
   'project_workspace_lineage_entity',

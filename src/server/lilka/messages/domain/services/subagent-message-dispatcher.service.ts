@@ -5,12 +5,12 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { ConversationMessageProvenance, SubagentDeliveryReceipt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationContract } from '../contracts/conversation.contract';
+import type { SubagentExecutionContext } from '../contracts/subagent-executor.contract';
 import { SubagentMessageDispatcherContract } from '../contracts/subagent-message-dispatcher.contract';
 import { GenerateConversationStreamUseCase } from '../use-cases/generate-conversation-stream.use-case';
-import { SubagentDialogueCoordinator } from './subagent-dialogue-coordinator.service';
-import { SubagentDeliveryService } from './subagent-delivery.service';
 import { AcpTeamCoordinatorService } from './acp-team-coordinator.service';
-import type { SubagentExecutionContext } from '../contracts/subagent-executor.contract';
+import { SubagentDeliveryService } from './subagent-delivery.service';
+import { SubagentDialogueCoordinator } from './subagent-dialogue-coordinator.service';
 
 /**
  * Runs a `message_subagent` tool call against a PERSISTED subagent (a child conversation of the
@@ -98,20 +98,27 @@ export class SubagentMessageDispatcherService extends SubagentMessageDispatcherC
     this.logger.info(`Dispatching message_subagent to child ${input.subagentId} (parent ${input.callerConversationId})`);
 
     let coordinator: AcpTeamCoordinatorService | undefined;
-    try { coordinator = this.moduleRef.get(AcpTeamCoordinatorService, { strict: false }); } catch { /* Optional partial runtime. */ }
-    const team = Boolean(coordinator && await coordinator.isTeamConversation(input.subagentId));
+    try {
+      coordinator = this.moduleRef.get(AcpTeamCoordinatorService, { strict: false });
+    } catch {
+      /* Optional partial runtime. */
+    }
+    const team = Boolean(coordinator && (await coordinator.isTeamConversation(input.subagentId)));
     if (input.abortSignal?.aborted) throw input.abortSignal.reason;
     if (input.operationId && !this.deliveryService) throw new Error('SUBAGENT_IDEMPOTENCY_UNAVAILABLE');
-    const claim = input.operationId ? await this.deliveryService!.claimOperation({ ...input, operationId: input.operationId, message, scopedCoordinator: team }) : undefined;
+    const claim = input.operationId
+      ? await this.deliveryService!.claimOperation({ ...input, operationId: input.operationId, message, scopedCoordinator: team })
+      : undefined;
     if (claim && (claim.mode === 'replay' || claim.mode === 'in_flight' || claim.mode === 'reconciliation')) {
       if (!claim.receipt) throw new Error(`SUBAGENT_DELIVERY_RECONCILIATION_REQUIRED: ${claim.receiptId}`);
       const existing = await this.deliveryService!.inspect({ ...input, receiptId: claim.receiptId });
       await input.onAccepted?.(existing);
       if (existing.executionStatus !== 'processing' && input.retryFailed && existing.executionStatus !== 'completed') return this.dispatch(input);
-      if (claim.mode === 'reconciliation' && existing.executionStatus === 'processing') return { ...existing, text: 'Message remains persisted, but its previous execution is not confirmed active. Reconcile this receipt before any retry.' };
+      if (claim.mode === 'reconciliation' && existing.executionStatus === 'processing')
+        return { ...existing, text: 'Message remains persisted, but its previous execution is not confirmed active. Reconcile this receipt before any retry.' };
       return existing;
     }
-    const generationRunId = claim?.generationRunId ?? randomUUID() as UUID;
+    const generationRunId = claim?.generationRunId ?? (randomUUID() as UUID);
     let receipt: SubagentDeliveryReceipt | undefined = claim?.receipt;
     if (receipt) conversationMessage = receipt.conversationMessage;
     // Mark the caller (parent) conversation as draining for the duration of the child turn. The
@@ -123,7 +130,10 @@ export class SubagentMessageDispatcherService extends SubagentMessageDispatcherC
     drain.count += 1;
     this.activeDrains.set(input.callerConversationId, drain);
     if (!drain.inherited) this.dialogueCoordinator?.beginDrain(input.callerConversationId);
-    const onAccepted = async (accepted: SubagentDeliveryReceipt) => { receipt = accepted; await input.onAccepted?.(accepted); };
+    const onAccepted = async (accepted: SubagentDeliveryReceipt) => {
+      receipt = accepted;
+      await input.onAccepted?.(accepted);
+    };
     const work = (async () => {
       try {
         if (coordinator && team) {
@@ -131,31 +141,42 @@ export class SubagentMessageDispatcherService extends SubagentMessageDispatcherC
           return { ...result, conversationMessage: result.conversationMessage ?? conversationMessage };
         }
         const stream = this.generation().execute({
-        conversationId: input.subagentId,
-        agentId: agentId as UUID,
-        userPrompt: message,
-        conversationMessage,
-        resumeUserMessageId: receipt?.messageId as UUID | undefined,
-        deliveryRecovery: claim?.mode === 'retry',
-        projectId: child.projectId ?? undefined,
-        generationRunId,
-        lifecycleTrigger: 'manual',
-        accountUserId: input.accountUserId,
-        abortSignal: input.abortSignal,
-        subagentExecutionContext: input.executionContext,
-        onUserMessagePersisted: this.deliveryService ? async ({ messageId, generationRunId }) => {
-          await onAccepted(receipt ?? await this.deliveryService!.accept({ ...input, messageId, generationRunId, conversationMessage }));
-        } : undefined,
-      });
+          conversationId: input.subagentId,
+          agentId: agentId as UUID,
+          userPrompt: message,
+          conversationMessage,
+          resumeUserMessageId: receipt?.messageId as UUID | undefined,
+          deliveryRecovery: claim?.mode === 'retry',
+          projectId: child.projectId ?? undefined,
+          generationRunId,
+          lifecycleTrigger: 'manual',
+          accountUserId: input.accountUserId,
+          abortSignal: input.abortSignal,
+          subagentExecutionContext: input.executionContext,
+          onUserMessagePersisted: this.deliveryService
+            ? async ({ messageId, generationRunId }) => {
+                await onAccepted(receipt ?? (await this.deliveryService!.accept({ ...input, messageId, generationRunId, conversationMessage })));
+              }
+            : undefined,
+        });
 
-      // The use case yields stream chunks and RETURNS the final assistant text.
+        // The use case yields stream chunks and RETURNS the final assistant text.
         let next = await stream.next();
         while (!next.done) next = await stream.next();
         const text = next.value ?? '';
-        return receipt && this.deliveryService ? await this.deliveryService.finish(receipt, { text, ...(input.abortSignal?.aborted ? { error: 'Child generation cancelled', cancelled: true } : {}) }) : { text, conversationMessage };
+        return receipt && this.deliveryService
+          ? await this.deliveryService.finish(receipt, {
+              text,
+              ...(input.abortSignal?.aborted ? { error: 'Child generation cancelled', cancelled: true } : {}),
+            })
+          : { text, conversationMessage };
       } catch (error) {
         if (!receipt || !this.deliveryService) throw error;
-        return await this.deliveryService.finish(receipt, { text: '', error: error instanceof Error ? error.message : String(error), cancelled: input.abortSignal?.aborted });
+        return await this.deliveryService.finish(receipt, {
+          text: '',
+          error: error instanceof Error ? error.message : String(error),
+          cancelled: input.abortSignal?.aborted,
+        });
       } finally {
         drain.count -= 1;
         if (!drain.count) {
@@ -168,13 +189,21 @@ export class SubagentMessageDispatcherService extends SubagentMessageDispatcherC
     void work.catch(() => undefined);
     const waitMs = Math.max(0, Math.min(input.maxWaitMs ?? 35_000, 35_000));
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), waitMs); });
+    const timeout = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), waitMs);
+    });
     try {
       const result = await Promise.race([work, timeout]);
       if (result) return result;
-      if (receipt) return { ...receipt, text: 'Message received and persisted by the child chat. The response is still processing; inspect this receipt before deciding any next action.' };
+      if (receipt)
+        return {
+          ...receipt,
+          text: 'Message received and persisted by the child chat. The response is still processing; inspect this receipt before deciding any next action.',
+        };
       throw new Error(`SUBAGENT_DELIVERY_NOT_CONFIRMED: ${generationRunId}. Do not resend without checking the target chat.`);
-    } finally { if (timer) clearTimeout(timer); }
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   override inspectDelivery(input: { callerConversationId: UUID; subagentId: UUID; receiptId: string; accountUserId?: UUID }): Promise<SubagentDeliveryReceipt> {

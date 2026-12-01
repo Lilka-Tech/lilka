@@ -6,7 +6,6 @@ import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.e
 import { TriggerRepository } from '@/server/lilka/triggers/domain/repositories/trigger.repository';
 import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
 import { UpdateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/update-trigger.use-case';
-import { TriggerScheduledAtMigrationSeed } from '@/server/lilka/triggers/outbound/seed/trigger-scheduled-at-migration.seed';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 const log = { info() {}, debug() {}, warn() {}, error() {} } as any;
@@ -37,10 +36,12 @@ describe('durable one-shot contract', () => {
     const original = Date.now;
     try {
       Date.now = () => Date.parse('2026-10-17T23:59:58.000Z');
-      const result = buildOneShotCronFromDelay(.1, 'UTC');
+      const result = buildOneShotCronFromDelay(0.1, 'UTC');
       expect(result.scheduledAt).toBe('2026-10-18T00:00:04.000Z');
       expect(result.cronExpression).toBe('04 00 00 18 10 *');
-    } finally { Date.now = original; }
+    } finally {
+      Date.now = original;
+    }
   });
   it('uses the absolute instant across New York spring-forward and fall-back boundaries', () => {
     const original = Date.now;
@@ -50,12 +51,14 @@ describe('durable one-shot contract', () => {
         ['2026-11-01T05:59:58.000Z', '2026-11-01T06:00:04.000Z', '01'],
       ]) {
         Date.now = () => Date.parse(now!);
-        const result = buildOneShotCronFromDelay(.1, 'America/New_York');
+        const result = buildOneShotCronFromDelay(0.1, 'America/New_York');
         expect(result.scheduledAt).toBe(expected);
         expect(result.cronExpression.split(' ')[2]).toBe(hour);
         expect(result.timezone).toBe('America/New_York');
       }
-    } finally { Date.now = original; }
+    } finally {
+      Date.now = original;
+    }
   });
   it('runs a real timer only after the persisted absolute instant', async () => {
     const scheduler = new NodeCronScheduleAdapter(log);
@@ -175,20 +178,5 @@ describe('durable one-shot contract', () => {
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     const saved = (await repository.findByProjectAndId('project-A', row.id))!;
     expect(Boolean(saved.agentId || saved.agencyId)).toBe(true);
-  });
-  it('upgrades a legacy database idempotently without changing its rows', async () => {
-    const legacy = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
-    try {
-      await legacy.query('CREATE TABLE trigger_entity (id varchar, cronExpression varchar)');
-      await legacy.query("INSERT INTO trigger_entity VALUES ('old', '0 9 * * *')");
-      const migration = new TriggerScheduledAtMigrationSeed(legacy);
-      await migration.onModuleInit();
-      await migration.onModuleInit();
-      expect(await legacy.query('SELECT * FROM trigger_entity')).toEqual([
-        { id: 'old', cronExpression: '0 9 * * *', scheduledAt: null, oneShotClaimedAt: null },
-      ]);
-    } finally {
-      await legacy.destroy();
-    }
   });
 });

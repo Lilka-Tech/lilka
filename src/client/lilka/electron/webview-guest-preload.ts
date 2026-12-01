@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron';
+
 // No page API or payload channel: trusted user edits can only raise a latch.
 let dirty = false;
 function onEdit(event: Event): void {
@@ -10,16 +11,20 @@ function onEdit(event: Event): void {
 }
 window.addEventListener('input', onEdit, true);
 window.addEventListener('change', onEdit, true);
-window.addEventListener('DOMContentLoaded', () => {
-  // Cross-origin frame state is opaque: do not assume its forms are clean.
-  const protectEmbedded = () => {
-    if (dirty || !document.querySelector('iframe')) return;
-    dirty = true;
-    ipcRenderer.send('work-browser-guest-dirty');
-  };
-  protectEmbedded();
-  const observer = new MutationObserver(protectEmbedded);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
-  ipcRenderer.send('work-browser-guest-ready');
-}, { once: true });
+window.addEventListener(
+  'DOMContentLoaded',
+  () => {
+    // Cross-origin frame state is opaque: do not assume its forms are clean.
+    const protectEmbedded = () => {
+      if (dirty || !document.querySelector('iframe')) return;
+      dirty = true;
+      ipcRenderer.send('work-browser-guest-dirty');
+    };
+    protectEmbedded();
+    const observer = new MutationObserver(protectEmbedded);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+    ipcRenderer.send('work-browser-guest-ready');
+  },
+  { once: true },
+);

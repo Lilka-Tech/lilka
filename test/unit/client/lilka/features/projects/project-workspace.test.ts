@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { projectWorkspaceHeading } from '@/client/lilka/features/projects/projectWorkspacePresentation';
+import { filterLinkedEntities } from '@/client/lilka/features/projects/types';
 import {
   projectWorkspacePath,
   readLastActiveProjectId,
@@ -7,8 +8,7 @@ import {
   resolveProjectsNavTarget,
   writeLastActiveProjectId,
   writeProjectLastTab,
-} from '@/client/lilka/features/projects/projectWorkspaceStorage';
-import { filterLinkedEntities } from '@/client/lilka/features/projects/types';
+} from '@/client/lilka/lib/projectWorkspaceStorage';
 
 describe('project workspace storage', () => {
   it('builds stable project workspace paths', () => {

@@ -12,7 +12,6 @@ import { HistoryDeletionService } from '@/server/lilka/memories/domain/services/
 import { HistoryProviderDeletionService } from '@/server/lilka/memories/domain/services/history-provider-deletion.service';
 import { HistoryDeletionResponseSchema } from '@/server/lilka/memories/inbound/dtos/history-deletion.dto';
 import { HistoryDeletionRouter } from '@/server/lilka/memories/inbound/routers/history-deletion.router';
-import { HistoryDeletionSchemaMigrationSeed } from '@/server/lilka/memories/outbound/seed/history-deletion-schema-migration.seed';
 
 it('persists deletion intent and revokes evidence atomically without claiming provider erasure', async () => {
   const db = await new DataSource({
@@ -22,9 +21,6 @@ it('persists deletion intent and revokes evidence atomically without claiming pr
     entities: [HistoryDeletionEntity, HistorySourceEntity, ChronicleEntity, CurationBatchEntity, MemoryCurationWriteEntity],
   }).initialize();
   try {
-    const migration = new HistoryDeletionSchemaMigrationSeed(db);
-    await migration.runPostListenBootstrap();
-    await migration.runPostListenBootstrap();
     const owner = randomUUID();
     let principal = owner;
     let diskFailure = true;

@@ -7,22 +7,10 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { LocalSecretVaultService } from '@/server/lilka/secrets/domain/services/local-secret-vault.service';
 import { RemotePlatformSessionService } from '@/server/lilka/secrets/domain/services/remote-platform-session.service';
 import { RemotePlatformTransport } from '@/server/lilka/secrets/domain/services/remote-platform-transport.service';
+import { redactRemoteAdministration } from './remote-administration.helpers';
 import { parseRemoteAction } from './remote-administration.schema';
 
-export function redactRemoteAdministration(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redactRemoteAdministration);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(
-        ([key]) =>
-          !/^(secret|secretHash|previousSecretHash|value|plaintext|accessToken|refreshToken|authorization|apiKey|vaultRef|payload|canonicalInput|outcome|output|logs|snapshot|raw)$/i.test(
-            key,
-          ),
-      )
-      .map(([key, item]) => [key, redactRemoteAdministration(item)]),
-  );
-}
+export { redactRemoteAdministration } from './remote-administration.helpers';
 
 @Injectable()
 export class RemoteAdministrationService {
@@ -127,8 +115,12 @@ export class RemoteAdministrationService {
       const base = '/v1/cloud';
       if (action === 'getSecretMaintenanceStatus') {
         const status = await request('GET', `${base}/secrets/maintenance-status`);
-        const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
-        result = { counts: { reserved: count(status?.counts?.reserved), promoted: count(status?.counts?.promoted), retired: count(status?.counts?.retired) }, cleanupFailures: count(status?.cleanupFailures), lastCheckedAt: typeof status?.lastCheckedAt === 'string' ? status.lastCheckedAt : null };
+        const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
+        result = {
+          counts: { reserved: count(status?.counts?.reserved), promoted: count(status?.counts?.promoted), retired: count(status?.counts?.retired) },
+          cleanupFailures: count(status?.cleanupFailures),
+          lastCheckedAt: typeof status?.lastCheckedAt === 'string' ? status.lastCheckedAt : null,
+        };
       } else if (action === 'listSecrets') result = await request('GET', `${base}/secrets`);
       else if (['createSecret', 'rotateSecret'].includes(action)) {
         await assertCurrent();

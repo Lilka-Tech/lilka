@@ -295,9 +295,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
         description={uiText('console.browse.agents.agencies.commands.and.custom.tools.each.resource.4f4153')}
         icon="Agents"
       >
-        {(isLoading || isFetchingNextPage) && !hasError && catalogItems.length > 0 ? (
-          <div role="status">{uiText('components.loading.9e0a40')}</div>
-        ) : null}
+        {(isLoading || isFetchingNextPage) && !hasError && catalogItems.length > 0 ? <div role="status">{uiText('components.loading.9e0a40')}</div> : null}
         <ConsoleCatalogGrid
           sections={projectSections}
           isLoading={projectsQuery.isLoading || (isLoading && catalogItems.length === 0)}

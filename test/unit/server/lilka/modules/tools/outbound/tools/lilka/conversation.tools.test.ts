@@ -15,7 +15,7 @@ function createConversationTools(
     getMany: mock(async () => options.candidates ?? []),
   };
   const conversationRepo = {
-    findOne: mock(async (query: any) => query.where.id === 'source-1' ? options.source : conversation),
+    findOne: mock(async (query: any) => (query.where.id === 'source-1' ? options.source : conversation)),
     update: mock(async () => ({ affected: 1 })),
     createQueryBuilder: mock(() => builder),
   };
@@ -52,11 +52,23 @@ describe('ConversationTools', () => {
       conversationId: conversation.id,
       agentId: conversation.targetId,
       userPrompt: 'Please continue',
-      conversationMessage: { sourceConversationId: 'source-1', sourceConversationTitle: 'Sender', targetConversationId: conversation.id, targetConversationTitle: 'Target', message: 'Please continue' },
+      conversationMessage: {
+        sourceConversationId: 'source-1',
+        sourceConversationTitle: 'Sender',
+        targetConversationId: conversation.id,
+        targetConversationTitle: 'Target',
+        message: 'Please continue',
+      },
       projectId: conversation.projectId,
       lifecycleTrigger: 'manual',
     });
-    expect(result).toMatchObject({ success: true, entity: 'conversation', action: 'message_sent', id: conversation.id, conversationMessage: { sourceConversationTitle: 'Sender', targetConversationTitle: 'Target', message: 'Please continue' } });
+    expect(result).toMatchObject({
+      success: true,
+      entity: 'conversation',
+      action: 'message_sent',
+      id: conversation.id,
+      conversationMessage: { sourceConversationTitle: 'Sender', targetConversationTitle: 'Target', message: 'Please continue' },
+    });
   });
 
   it('rejects a missing source or a source outside the active project without starting a run', async () => {
@@ -64,8 +76,12 @@ describe('ConversationTools', () => {
     const start = mock(async () => ({ runId: 'run-1', status: 'pending' }));
     const { registeredTools, conversationRepo } = createConversationTools(conversation, { moduleRef: { get: () => ({ start }) } });
     const execute = registeredTools.get('send_message_to_conversation').execute;
-    await expect(execute({ conversationId: conversation.id, message: 'hi', __activeProjectId: 'project-1' })).rejects.toThrow('There is no active conversation to send from');
-    await expect(execute({ conversationId: conversation.id, message: 'hi', __activeProjectId: 'project-1', __activeConversationId: 'source-1' })).rejects.toThrow('Source conversation was not found in the active project');
+    await expect(execute({ conversationId: conversation.id, message: 'hi', __activeProjectId: 'project-1' })).rejects.toThrow(
+      'There is no active conversation to send from',
+    );
+    await expect(
+      execute({ conversationId: conversation.id, message: 'hi', __activeProjectId: 'project-1', __activeConversationId: 'source-1' }),
+    ).rejects.toThrow('Source conversation was not found in the active project');
     expect(conversationRepo.findOne).toHaveBeenCalledWith({ where: { id: 'source-1', projectId: 'project-1' } });
     expect(start).not.toHaveBeenCalled();
   });
@@ -160,14 +176,19 @@ describe('ConversationTools', () => {
     };
     const { registeredTools, conversationRepo } = createConversationTools(candidate, { candidates: [candidate] });
 
-    const result = await registeredTools.get('search_conversations').execute({ query: 'nome1|nome2', projectId: 'ignored', __activeProjectId: 'project-1' });
+    const result = await registeredTools.get('search_conversations').execute({
+      query: 'nome1|nome2',
+      projectId: 'ignored',
+      __activeProjectId: 'project-1',
+      includeArchived: true,
+    });
 
     expect(result.total).toBe(1);
     expect(result.query).toMatchObject({ terms: ['nome1', 'nome2'], mode: 'or' });
     const builder = conversationRepo.createQueryBuilder.mock.results[0].value;
     expect(builder.andWhere).not.toHaveBeenCalled();
     expect(result.conversations[0].id).toBe(candidate.id);
-    expect(registeredTools.get('search_conversations').parametersSchema.properties).not.toHaveProperty('includeArchived');
+    expect(registeredTools.get('search_conversations').parametersSchema.properties).toHaveProperty('includeArchived');
   });
 
   it('reads recent messages with a cursor and reports truncation', async () => {

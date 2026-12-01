@@ -108,8 +108,11 @@ describe('Architecture: no forbidden patterns', () => {
     const srcFiles = findFilesRecursive('src/server', /\.ts$/);
     // tRPC remains the application interface; these adapters serve public HTTP, webhooks and health probes.
     const protocolControllers = new Set([
+      'src/server/api/auth/inbound/controllers/desktop-sign-in.controller.ts',
       'src/server/api/billing/inbound/controllers/stripe-webhook.controller.ts',
       'src/server/api/cloud/inbound/cloud-control-plane.controller.ts',
+      'src/server/api/cloud/inbound/cloud-secrets.controller.ts',
+      'src/server/api/cloud/inbound/desktop-session.controller.ts',
       'src/server/api/cloud/inbound/cloud-task.controller.ts',
       'src/server/api/cloud/inbound/cloud-operations.controller.ts',
       'src/server/api/cloud/inbound/public-runs.controller.ts',
@@ -123,6 +126,8 @@ describe('Architecture: no forbidden patterns', () => {
       'src/server/lilka/desktop-health.controller.ts',
       // Desktop history capture uses an authenticated native HTTP bridge.
       'src/server/lilka/memories/inbound/history-capture.controller.ts',
+      // Browser download endpoint for bounded conversation exports.
+      'src/server/lilka/messages/inbound/routers/conversation-export.controller.ts',
       'src/server/runner/inbound/runner-health.controller.ts',
     ]);
     for (const file of srcFiles) {
@@ -135,7 +140,8 @@ describe('Architecture: no forbidden patterns', () => {
 
 describe('Architecture: test file naming', () => {
   it('should not have .spec.ts files', () => {
-    const testFiles = findFilesRecursive('test', /\.spec\.ts$/);
+    // Playwright keeps its `.spec.ts` convention under test/e2e.
+    const testFiles = findFilesRecursive('test/unit', /\.spec\.ts$/);
     expect(testFiles.length).toBe(0);
   });
 

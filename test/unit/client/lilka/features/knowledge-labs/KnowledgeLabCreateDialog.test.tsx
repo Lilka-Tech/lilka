@@ -20,6 +20,8 @@ describe('KnowledgeLabCreateDialog', () => {
       Event: browser.Event,
       MouseEvent: browser.MouseEvent,
       navigator: browser.navigator,
+      requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+      cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
       IS_REACT_ACT_ENVIRONMENT: true,
     });
     container = document.createElement('div');

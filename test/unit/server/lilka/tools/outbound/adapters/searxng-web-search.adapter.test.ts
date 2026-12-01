@@ -1,9 +1,9 @@
+import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'bun:test';
 import type { HttpFetchContract } from '@/server/lilka/tools/domain/contracts/http-fetch.contract';
-import { WebSearchConfigService } from '@/server/lilka/tools/domain/services/web-search-config.service';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
+import { WebSearchConfigService } from '@/server/lilka/tools/domain/services/web-search-config.service';
 import type { HttpFetchOptions, HttpFetchResponse } from '@/server/lilka/tools/domain/types/tool.types';
 import { SearxngWebSearchAdapter } from '@/server/lilka/tools/outbound/adapters/searxng-web-search.adapter';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';

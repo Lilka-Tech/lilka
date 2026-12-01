@@ -95,8 +95,17 @@ function createUseCase() {
     { find: async () => [] },
     { find: async () => [] },
     { find: async () => [] },
+    { execute: async () => undefined },
+    { findByIds: async () => [] },
+    { findById: async () => null },
+    { portableRequirements: async () => [] },
     { find: async () => [] },
-    undefined,
+    { find: async () => [] },
+    { snapshot: async () => undefined },
+    { find: async () => [] },
+    { find: async () => [] },
+    { findOneBy: async () => null },
+    { getPortableLabRefs: async () => [] },
   ) as any;
 }
 

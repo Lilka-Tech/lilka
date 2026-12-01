@@ -1,9 +1,9 @@
-import { configuredOwnedLoopbackPort } from '../../../shared/helpers/owned-loopback-endpoints';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
 import { resolveLilkaDataDirectory } from '../../../server/shared/helpers/lilka-data-directory';
+import { configuredOwnedLoopbackPort } from '../../../shared/helpers/owned-loopback-endpoints';
 import { resolveDesktopEnvPath } from './resolve-desktop-path';
 
 export const DESKTOP_HOST = '127.0.0.1';

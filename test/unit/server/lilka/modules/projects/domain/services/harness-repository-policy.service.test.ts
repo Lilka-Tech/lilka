@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HarnessRepositoryPolicyService } from '@/server/lilka/projects/domain/services/harness-repository-policy.service';
@@ -27,13 +27,29 @@ describe('HarnessRepositoryPolicyService', () => {
     expect(await service.validateAndNormalize('p1', '   ')).toBeNull();
   });
 
-  it('normalizes an existing path via realpath', async () => {
+  it('normalizes an existing external path via realpath', async () => {
     const repoPath = join(dir, 'harness-repo');
     await mkdir(repoPath, { recursive: true });
     const service = new HarnessRepositoryPolicyService(makeRepo({}));
     const normalized = await service.validateAndNormalize('p1', repoPath);
-    expect(normalized).toBeTruthy();
-    expect(normalized?.endsWith('harness-repo')).toBe(true);
+    expect(normalized).toBe(await realpath(repoPath));
+  });
+
+  it('allows selecting a subfolder inside the project workspace as the agent control folder (Option A)', async () => {
+    const workspace = join(dir, 'ws');
+    const inside = join(workspace, 'agents-control');
+    await mkdir(inside, { recursive: true });
+    const service = new HarnessRepositoryPolicyService(makeRepo({ findById: async () => ({ id: 'p1', localFolderPath: workspace }) }));
+    expect(await service.validateAndNormalize('p1', inside)).toBe(await realpath(inside));
+    expect(await service.validateAndNormalize('p1', 'agents-control')).toBe(await realpath(inside));
+  });
+
+  it('normalizes pointing directly to <project>/.agents back to null (default layout)', async () => {
+    const workspace = join(dir, 'ws-default');
+    const dotAgents = join(workspace, '.agents');
+    await mkdir(dotAgents, { recursive: true });
+    const service = new HarnessRepositoryPolicyService(makeRepo({ findById: async () => ({ id: 'p1', localFolderPath: workspace }) }));
+    expect(await service.validateAndNormalize('p1', dotAgents)).toBeNull();
   });
 
   it('rejects a path that does not exist', async () => {
@@ -41,14 +57,14 @@ describe('HarnessRepositoryPolicyService', () => {
     await expect(service.validateAndNormalize('p1', join(dir, 'missing'))).rejects.toThrow('não existe');
   });
 
-  it('rejects a repository already linked to another project', async () => {
+  it('rejects a control folder already linked to another project', async () => {
     const repoPath = join(dir, 'shared-repo');
     await mkdir(repoPath, { recursive: true });
     const service = new HarnessRepositoryPolicyService(makeRepo({ findByHarnessRepositoryPath: async () => ({ id: 'other-project' }) }));
-    await expect(service.validateAndNormalize('p1', repoPath)).rejects.toThrow('já está vinculado a outro projeto');
+    await expect(service.validateAndNormalize('p1', repoPath)).rejects.toThrow('já está vinculad');
   });
 
-  it('allows re-linking the same repository to its owning project', async () => {
+  it('allows re-linking the same control folder to its owning project', async () => {
     const repoPath = join(dir, 'own-repo');
     await mkdir(repoPath, { recursive: true });
     const service = new HarnessRepositoryPolicyService(makeRepo({ findByHarnessRepositoryPath: async () => ({ id: 'p1' }) }));
@@ -56,35 +72,15 @@ describe('HarnessRepositoryPolicyService', () => {
     expect(normalized?.endsWith('own-repo')).toBe(true);
   });
 
-  it('rejects a dedicated repository when the project already has an embedded .agents harness', async () => {
-    const workspace = join(dir, 'workspace');
-    const embedded = join(workspace, '.agents');
-    await mkdir(embedded, { recursive: true });
-    await writeFile(join(embedded, 'lilka.json'), '{}\n', 'utf8');
-    const repoPath = join(dir, 'dedicated-repo');
-    await mkdir(repoPath, { recursive: true });
-
-    const service = new HarnessRepositoryPolicyService(makeRepo({ findById: async () => ({ id: 'p1', localFolderPath: workspace }) }));
-    await expect(service.validateAndNormalize('p1', repoPath)).rejects.toThrow('já possui um harness embutido');
-  });
-
-  it('rejects the home directory as a dedicated harness root', async () => {
+  it('rejects the home directory as an agent control folder', async () => {
     const service = new HarnessRepositoryPolicyService(makeRepo({}));
     await expect(service.validateAndNormalize('p1', homedir())).rejects.toThrow('pasta pessoal');
   });
 
-  it('rejects a dedicated repository located inside the project workspace', async () => {
-    const workspace = join(dir, 'ws');
-    const inside = join(workspace, 'nested-harness');
-    await mkdir(inside, { recursive: true });
-    const service = new HarnessRepositoryPolicyService(makeRepo({ findById: async () => ({ id: 'p1', localFolderPath: workspace }) }));
-    await expect(service.validateAndNormalize('p1', inside)).rejects.toThrow('fora da pasta do projeto');
-  });
-
-  it('rejects a dedicated repository equal to the project workspace', async () => {
+  it('rejects a control folder equal to the project workspace root itself', async () => {
     const workspace = join(dir, 'ws2');
     await mkdir(workspace, { recursive: true });
     const service = new HarnessRepositoryPolicyService(makeRepo({ findById: async () => ({ id: 'p1', localFolderPath: workspace }) }));
-    await expect(service.validateAndNormalize('p1', workspace)).rejects.toThrow('fora da pasta do projeto');
+    await expect(service.validateAndNormalize('p1', workspace)).rejects.toThrow('própria raiz do projeto');
   });
 });

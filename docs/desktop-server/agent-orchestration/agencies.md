@@ -17,7 +17,7 @@ Semântica de execução (roteamento, quality gates, paralelo): [workflow-model.
 - `parentAgencyId` — hierarquia (sub-agencies)
 - Participantes, variáveis, regras de roteamento (JSON/schema no domínio)
 - Relação com `StepEntity` (steps do grafo)
-- Versões via `AgencyVersionEntity` (módulo agency-versions)
+- Versões via git do `.agents` (sem tabela de versões)
 
 ## 3. Procedures tRPC
 
@@ -49,7 +49,7 @@ No client: `trpc.agencyRouter.*`
 | Steps | nós do grafo de execução |
 | Tasks | execução de workflows |
 | Agents | participantes por step |
-| Agency Versions | snapshot/versionamento |
+| Versionamento | git do `.agents` |
 | Marketplace Catalog | instalações importadas |
 | Hooks | observa limites de execução sem possuir o grafo |
 | Projects | escopo e links |

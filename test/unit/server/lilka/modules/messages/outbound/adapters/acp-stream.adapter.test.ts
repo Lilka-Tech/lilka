@@ -3049,7 +3049,6 @@ describe('ACP native terminal filesystem sandbox', () => {
     const workspace = makeTempDir('lilka-acp-workspace-');
     expect(() => createSandboxedTerminalCommand('node', ['-e', 'process.exit(0)'], workspace)).toThrow('terminal execution was blocked');
   });
-
 });
 
 it('aborts a silent borrowed ACP prompt without waiting for another protocol message', async () => {

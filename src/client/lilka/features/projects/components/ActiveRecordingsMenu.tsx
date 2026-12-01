@@ -5,8 +5,8 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { t as uiText } from '@/client/lilka/i18n';
 import { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
+import { projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
-import { projectWorkspacePath } from '../projectWorkspaceStorage';
 import { globalRecordingSessionManager } from '../state/globalRecordingSessionManager';
 
 function useRecordingManagerVersion() {

@@ -104,7 +104,7 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
           Math.min(1_000, Math.max(250, this.pollMs)),
         );
         try {
-          const result = await this.executeWithAbort(claimed.job, executionController);
+          const result = await this.executeWithAbort(claimed.job, claimed.attemptId, executionController);
           const artifacts = await this.artifacts.publish(claimed.job, result.artifacts ?? []);
           if (artifacts.length) result.outcome.artifacts = artifacts;
           await this.jobs.complete(
@@ -166,7 +166,7 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
     });
   }
 
-  private async executeWithAbort(job: Parameters<RunnerExecutionPort['execute']>[0], controller: AbortController) {
+  private async executeWithAbort(job: Parameters<RunnerExecutionPort['execute']>[0], attemptId: string, controller: AbortController) {
     if (controller.signal.aborted) throw new Error(String(controller.signal.reason ?? 'Execution aborted'));
     let onAbort: (() => void) | undefined;
     const aborted = new Promise<never>((_, reject) => {
@@ -174,7 +174,10 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
       controller.signal.addEventListener('abort', onAbort, { once: true });
     });
     try {
-      return await Promise.race([this.execution.execute(job, controller.signal), aborted]);
+      return await Promise.race([
+        this.execution.execute(job, controller.signal, (call, usage) => this.jobs.recordModelUsage(job.runId, attemptId, this.runnerId, call, usage)),
+        aborted,
+      ]);
     } finally {
       if (onAbort) controller.signal.removeEventListener('abort', onAbort);
     }

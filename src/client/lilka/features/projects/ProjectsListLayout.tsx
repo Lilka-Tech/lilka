@@ -16,9 +16,9 @@ import { InboxBadge } from '@/client/lilka/features/inbox/InboxBadge';
 import { InboxPanel } from '@/client/lilka/features/inbox/InboxPanel';
 import { SettingsContent } from '@/client/lilka/features/settings/SettingsPage';
 import {
+  legacyVoiceSettingsPath,
   type PersonalSettingsSection,
   type ProjectsHubView,
-  legacyVoiceSettingsPath,
   parsePersonalSettingsSection,
   parseProjectsHubView,
   projectsHubPath,
@@ -26,10 +26,10 @@ import {
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 import { glassSurfaceStyle } from '@/client/lilka/lib/glassSurface';
+import { projectWorkspacePath, writeLastActiveProjectId } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { NewProjectDialog } from './components/NewProjectDialog';
-import { projectWorkspacePath, writeLastActiveProjectId } from './projectWorkspaceStorage';
 import { projectSyncOrchestrator } from './sync/ProjectSyncOrchestrator';
 
 type ProjectsView = ProjectsHubView;
@@ -381,32 +381,52 @@ export function ProjectsListLayout() {
 
   const handleNewProject = useCallback(
     (values: ProjectFormValues) => {
-      return new Promise<void>((resolve, reject) => create.mutate(values, {
-        onSuccess: (created) => {
-          const discovery = created.harnessDiscovery;
-          showSuccess(
-            discovery?.status === 'pending_review'
-              ? uiText('projects.project.created.harness.detected.at.review.the.import.5991a1', { value0: discovery.harnessPath })
-              : discovery?.status === 'invalid'
-                ? uiText('projects.project.created.the.discovered.lilka.is.invalid.and.was.2089d9')
-                : uiText('projects.project.created.16ba6c'),
-          );
-          resolve();
-          setCreateOpen(false);
-          if (discovery?.status === 'pending_review' || discovery?.status === 'invalid') {
-            writeLastActiveProjectId(created.id);
-            navigate(`${projectWorkspacePath(created.id, 'harness')}/settings/general`);
-          } else openProject(created.id);
-        },
-        onError: (err) => { showError(err.message ?? uiText('projects.failed.to.create.project.4674e3')); reject(err); },
-      }));
+      return new Promise<void>((resolve, reject) =>
+        create.mutate(values, {
+          onSuccess: (created) => {
+            const discovery = created.harnessDiscovery;
+            showSuccess(
+              discovery?.status === 'pending_review'
+                ? uiText('projects.project.created.harness.detected.at.review.the.import.5991a1', { value0: discovery.harnessPath })
+                : discovery?.status === 'invalid'
+                  ? uiText('projects.project.created.the.discovered.lilka.is.invalid.and.was.2089d9')
+                  : uiText('projects.project.created.16ba6c'),
+            );
+            resolve();
+            setCreateOpen(false);
+            if (discovery?.status === 'pending_review' || discovery?.status === 'invalid') {
+              writeLastActiveProjectId(created.id);
+              navigate(`${projectWorkspacePath(created.id, 'harness')}/settings/general`);
+            } else openProject(created.id);
+          },
+          onError: (err) => {
+            showError(err.message ?? uiText('projects.failed.to.create.project.4674e3'));
+            reject(err);
+          },
+        }),
+      );
     },
     [create, openProject, showError, showSuccess, navigate],
   );
 
   return (
     <WorkspaceShell>
-      <ContentShell breadcrumbs={[uiText('components.projects.2ae76d')]} hideHeader title={view === 'settings' ? uiText('settings.personal.settings.50603a') : view === 'notifications' ? uiText('inbox.notifications.e9c967') : view === 'console' ? 'Console' : view === 'marketplace' ? 'Marketplace' : uiText('components.projects.2ae76d')} constrainWidth={false}>
+      <ContentShell
+        breadcrumbs={[uiText('components.projects.2ae76d')]}
+        hideHeader
+        title={
+          view === 'settings'
+            ? uiText('settings.personal.settings.50603a')
+            : view === 'notifications'
+              ? uiText('inbox.notifications.e9c967')
+              : view === 'console'
+                ? 'Console'
+                : view === 'marketplace'
+                  ? 'Marketplace'
+                  : uiText('components.projects.2ae76d')
+        }
+        constrainWidth={false}
+      >
         <div style={layoutStyle}>
           <ProjectsSidebar view={view} onSelectView={selectView} />
 

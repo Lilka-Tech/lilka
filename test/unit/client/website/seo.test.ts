@@ -24,6 +24,7 @@ function withDom(url: string, run: () => void) {
 describe('website SEO', () => {
   it('normalizes trailing slashes and unknown paths', () => {
     expect(normalizeWebsitePath('/privacy/')).toBe('/privacy');
+    expect(normalizeWebsitePath('/lilka/')).toBe('/lilka');
     expect(normalizeWebsitePath('/unknown')).toBe('/');
   });
 
@@ -50,14 +51,28 @@ describe('website SEO', () => {
     });
   });
 
-  it('publishes structured data on the homepage', () => {
+  it('publishes organization structured data on the company home', () => {
     withDom('https://lilka.tech/', () => {
       applyPageSeo('/');
 
       const structuredData = document.getElementById('lilka-structured-data')?.textContent;
-      expect(structuredData).toContain('"@type":"SoftwareApplication"');
       expect(structuredData).toContain('"@type":"Organization"');
+      expect(structuredData).toContain('"@type":"WebSite"');
+      expect(structuredData).not.toContain('"@type":"SoftwareApplication"');
+      expect(document.title).toContain('Lilka Tech');
+      expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Lilka Tech');
       expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('index, follow');
+    });
+  });
+
+  it('publishes software application structured data on product pages', () => {
+    withDom('https://lilka.tech/lilka', () => {
+      applyPageSeo('/lilka');
+
+      expect(document.title).toBe('Lilka — Turn intent into systems that run');
+      expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://lilka.tech/lilka');
+      expect(document.getElementById('lilka-structured-data')?.textContent).toContain('"@type":"SoftwareApplication"');
+      expect(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Lilka');
     });
   });
 });

@@ -1,26 +1,21 @@
-import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
-import { JournalRetainedParts } from '../../domain/services/journal-transcript-retention';
-import { findLocalResourceError } from '../../domain/services/local-resource-error';
-import { admissionJournalFor } from '../../domain/services/admission-journal';
-import { DataSource } from 'typeorm';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { admittedLanguageModel } from '../../domain/services/execution-admission';
 import { createHash, randomUUID } from 'node:crypto';
 import type { SharedV3ProviderOptions } from '@ai-sdk/provider';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { InjectDataSource } from '@nestjs/typeorm';
 import type { CallSettings, ModelMessage, TextStreamPart, ToolSet } from 'ai';
 import Ajv from 'ajv';
 import type { JSONSchema7 } from 'json-schema';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
-import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
+import { traceSourceReference } from '@/server/lilka/messages/journal/domain/services/trace-source-reference';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -30,6 +25,8 @@ import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/ent
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
+import { findLocalResourceError } from '@/server/shared/helpers/local-resource-error';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { a2uiGenerativeInstructionBlock } from '@/server/shared/prompts/a2ui-generative.prompt';
@@ -55,11 +52,13 @@ import { SubagentMessageDispatcherContract } from '../../domain/contracts/subage
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import type { MessageEntity } from '../../domain/entities/message.entity';
 import { A2uiResponseStreamService } from '../../domain/services/a2ui-response-stream.service';
+import { admissionJournalFor } from '../../domain/services/admission-journal';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks, explicitSkillDelivery } from '../../domain/services/capability-context';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
+import { admittedLanguageModel } from '../../domain/services/execution-admission';
 import { GenerationMetrics } from '../../domain/services/generation-metrics';
 import {
   type InstructionBlock,
@@ -71,6 +70,7 @@ import {
   snapshotInstructionBlocks,
   taskMissionInstructionBlock,
 } from '../../domain/services/instruction-context';
+import { JournalRetainedParts } from '../../domain/services/journal-transcript-retention';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
@@ -1249,7 +1249,8 @@ export class AiAdapter implements AiContract {
   }
 
   private toModelMessages(currentPrompt: ParsedUserPrompt[], history: MessageEntity[]): ModelMessage[] {
-    for(const message of history) if(journalTranscriptReferenceFromParts(message.streamParts))throw new Error('JOURNAL_TRANSCRIPT_UNRESOLVED_PROVIDER_HISTORY');
+    for (const message of history)
+      if (journalTranscriptReferenceFromParts(message.streamParts)) throw new Error('JOURNAL_TRANSCRIPT_UNRESOLVED_PROVIDER_HISTORY');
     const historyMessages = history.flatMap((msg) => {
       if (msg.input && msg.output) {
         return [{ role: 'user', content: msg.input } as ModelMessage, ...this.toAssistantHistoryMessages(msg)];
@@ -1501,7 +1502,10 @@ export class AiAdapter implements AiContract {
 
   private hasMeaningfulStreamOutput(state: AiStreamState): boolean {
     if (state.accumulatedText.trim().length > 0) return true;
-    return (state.streamParts instanceof JournalRetainedParts && state.streamParts.hasSemanticOutput) || state.streamParts.some((part) => ['text-delta', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error', 'a2ui-message'].includes(part.type));
+    return (
+      (state.streamParts instanceof JournalRetainedParts && state.streamParts.hasSemanticOutput) ||
+      state.streamParts.some((part) => ['text-delta', 'reasoning-delta', 'tool-call', 'tool-result', 'tool-error', 'a2ui-message'].includes(part.type))
+    );
   }
 
   private isRateLimitError(error: unknown): boolean {

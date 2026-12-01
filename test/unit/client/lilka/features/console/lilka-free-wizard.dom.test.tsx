@@ -77,8 +77,11 @@ mock.module('@/client/lilka/service', () => ({
         useQuery: () => ({
           data: {
             apiKeys,
-            acps: [{ registryId: 'kilo', name: 'Kilo' }],
-            oauth: [{ provider: 'github-copilot', displayName: 'Copilot' }],
+            acps: [
+              { registryId: 'kilo', name: 'Kilo', installed: true, healthy: false, distributionType: 'npx' },
+              { registryId: 'goose', name: 'Goose', installed: false, healthy: false, distributionType: 'binary' },
+            ],
+            oauth: [],
           },
           isLoading: false,
           isError: false,
@@ -172,6 +175,18 @@ it('attempts native ACP connections before opening the first API key site and op
   await click('Skip');
   expect(input()).toBeNull();
   expect(document.body.textContent).toContain('Setup steps finished.');
+});
+
+it('offers install consent for agents that are not installed yet', async () => {
+  expect(document.body.textContent).toContain('ACP agents');
+  expect(document.body.textContent).toContain('Goose');
+  expect(document.body.textContent).toContain('Not installed');
+  const installButtons = [...document.querySelectorAll('button')].filter((item) => item.textContent?.trim() === 'Install ACP agent');
+  expect(installButtons.length).toBeGreaterThan(0);
+  await act(async () => (installButtons[0] as HTMLButtonElement).click());
+  expect(document.body.textContent).toContain('downloads and runs the agent locally');
+  await click('Continue');
+  expect(install).toHaveBeenCalledWith({ registryId: 'goose' });
 });
 it('keeps the key and current provider after a failed save; disables navigation while saving', async () => {
   await click('Connect agents and sign in');

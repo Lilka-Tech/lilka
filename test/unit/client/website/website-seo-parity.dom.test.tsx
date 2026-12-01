@@ -5,7 +5,7 @@ import { act } from 'react';
 // Derived from spec RBUI-13/16 + T22 Done-when:
 // - SEO per route is unchanged by the redesign: applyPageSeo must set the title,
 //   description, canonical URL and og:title exactly as declared in seo.ts for
-//   each preserved route (/, /privacy, /retention, /terms, /contribute, /contributors).
+//   each preserved route (/, /lilka, /privacy, /retention, /terms, /contribute, /contributors).
 // - The landing keeps its accessible structure: a single H1, alt text on tour
 //   posters, and named landmarks.
 
@@ -42,7 +42,7 @@ afterEach(() => {
   }
 });
 
-const ROUTES = ['/', '/privacy', '/retention', '/terms', '/contribute', '/contributors'] as const;
+const ROUTES = ['/', '/lilka', '/privacy', '/retention', '/terms', '/contribute', '/contributors'] as const;
 
 it('applies unchanged SEO metadata for every preserved route', async () => {
   installDom();

@@ -4,8 +4,13 @@ import { act } from 'react';
 import { createStreamUiState, reduceStreamEventState } from '@/client/lilka/utils/stream-event-state';
 import type { CognitiveOperationChunk } from '@/server/shared/types/cognitive-operation-event';
 
+const trpcClientStub: any = new Proxy(() => Promise.resolve({ items: [], nextCursor: null }), {
+  get: () => trpcClientStub,
+  apply: () => Promise.resolve({ items: [], nextCursor: null }),
+});
 mock.module('@/client/lilka/service', () => ({
   trpc: { systemBehaviorRouter: { querySystemBehaviors: { useQuery: () => ({ data: [] }) } } },
+  trpcClient: trpcClientStub,
 }));
 
 const selected: CognitiveOperationChunk = {

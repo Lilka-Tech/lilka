@@ -1,4 +1,4 @@
-import type { WorkspaceExecutionSnapshot, WorkspaceRequest, WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceExecutionSnapshot, WorkspaceRequest, WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import type { TaskStatus as TaskStatusValue } from '@/server/shared/enums/workflows/task-status.enum';
 import type { TaskType as TaskTypeValue } from '@/server/shared/enums/workflows/task-type.enum';
@@ -54,12 +54,6 @@ export type AgentVersionSnapshot = {
   agentName: string | null;
   agentVersionId?: string | null;
   agentVersionLabel?: string | null;
-};
-
-export type AgencyVersionRecord = {
-  id: string;
-  versionLabel: string;
-  isCurrent: boolean;
 };
 
 export type TaskExecutionVenue = 'local' | 'cloud';
@@ -163,8 +157,6 @@ export type TaskUpdatePayload = {
   dependsOnTaskId?: string;
   completedStepIds?: string[];
   stepExecutions?: StepExecutionRecord[];
-  agencyVersionId?: string | null;
-  agencyVersionLabel?: string | null;
   agentVersions?: AgentVersionSnapshot[];
   status?: TaskStatus;
   worktreeBranch?: string | null;

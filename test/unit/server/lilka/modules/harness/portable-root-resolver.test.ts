@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
@@ -14,7 +14,7 @@ async function temporaryRoot(): Promise<string> {
 }
 
 describe('PortableRootResolver', () => {
-  it('resolves workspace .agents and ignores project .lilka in v0', async () => {
+  it('resolves workspace .agents and ignores legacy .lilka in v0', async () => {
     const workspace = await temporaryRoot();
     await mkdir(join(workspace, '.lilka'));
     const result = await new PortableRootResolver().resolveForProject({ localFolderPath: workspace });
@@ -26,22 +26,39 @@ describe('PortableRootResolver', () => {
     expect(result.migrationState).toBe('not-required');
   });
 
-  it('uses a dedicated repository root and never nests it in the workspace', async () => {
+  it('uses an external dedicated control folder root', async () => {
     const workspace = await temporaryRoot();
     const dedicated = await temporaryRoot();
-    await writeFile(join(dedicated, 'lilka.json'), '{}');
     const result = await new PortableRootResolver().resolveForProject({ localFolderPath: workspace, harnessRepositoryPath: dedicated });
     expect(result.mode).toBe('dedicated');
     expect(result.root).toBe(await realpath(dedicated));
     expect(result.repositoryRoot).toBe(await realpath(dedicated));
-    expect(result.migrationState).toBe('migrated');
+    expect(result.migrationState).toBe('not-required');
   });
 
-  it('rejects dedicated repositories nested inside the workspace', async () => {
+  it('supports a control folder nested inside the project workspace (Option A, absolute or relative)', async () => {
     const workspace = await temporaryRoot();
-    const dedicated = join(workspace, 'harness');
-    await mkdir(dedicated);
-    await expect(new PortableRootResolver().resolveForProject({ localFolderPath: workspace, harnessRepositoryPath: dedicated })).rejects.toThrow('outside');
+    const control = join(workspace, 'agents-control');
+    await mkdir(control);
+    const canonicalControl = await realpath(control);
+    const canonicalWorkspace = await realpath(workspace);
+
+    const byAbs = await new PortableRootResolver().resolveForProject({ localFolderPath: workspace, harnessRepositoryPath: control });
+    expect(byAbs.mode).toBe('dedicated');
+    expect(byAbs.root).toBe(canonicalControl);
+    expect(byAbs.projectRoot).toBe(canonicalWorkspace);
+
+    const byRel = await new PortableRootResolver().resolveForProject({ localFolderPath: workspace, harnessRepositoryPath: 'agents-control' });
+    expect(byRel.mode).toBe('dedicated');
+    expect(byRel.root).toBe(canonicalControl);
+    expect(byRel.projectRoot).toBe(canonicalWorkspace);
+  });
+
+  it('rejects a control folder equal to the project workspace root itself', async () => {
+    const workspace = await temporaryRoot();
+    await expect(new PortableRootResolver().resolveForProject({ localFolderPath: workspace, harnessRepositoryPath: workspace })).rejects.toThrow(
+      'project workspace root',
+    );
   });
 
   it('rejects a symlinked portable root', async () => {
@@ -49,13 +66,5 @@ describe('PortableRootResolver', () => {
     const target = await temporaryRoot();
     await symlink(target, join(workspace, '.agents'));
     await expect(new PortableRootResolver().resolveForProject({ localFolderPath: workspace })).rejects.toThrow('symbolic link');
-  });
-
-  it('surfaces an interrupted manifest as resumable migration state', async () => {
-    const workspace = await temporaryRoot();
-    await mkdir(join(workspace, '.agents'));
-    await writeFile(join(workspace, '.agents', 'lilka.json'), JSON.stringify({ migration: { incomplete: true } }));
-    const result = await new PortableRootResolver().resolveForProject({ localFolderPath: workspace });
-    expect(result.migrationState).toBe('incomplete');
   });
 });

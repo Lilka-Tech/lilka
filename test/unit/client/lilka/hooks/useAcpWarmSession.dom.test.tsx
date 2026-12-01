@@ -318,7 +318,9 @@ it('keeps real provider/session, authorization, and transport failures visible a
     Object.assign(new Error('No procedure found on path otherRouter.missing'), { data: { code: 'NOT_FOUND' } }),
   ];
   for (const failure of failures) {
-    ensure.mockImplementation(async () => { throw failure; });
+    ensure.mockImplementation(async () => {
+      throw failure;
+    });
     const probe = mount();
     await probe.render();
     expect(probe.read().status).toBe('error');

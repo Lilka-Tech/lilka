@@ -42,7 +42,14 @@ describe('ExecuteMcpToolUseCase', () => {
   });
 });
 
-it.each(['missing', 'disconnected'] as const)('returns an explicit execution envelope for %s MCP tools', async reason => {
-  const useCase = new ExecuteMcpToolUseCase(createLogger() as any, { findByName: async () => reason === 'missing' ? null : ({ mcpId, sourceName: 'lookup' }) } as any, { isConnected: () => false } as any);
-  expect(await useCase.execute('fixture_lookup', {})).toMatchObject({ success: false, code: reason === 'missing' ? 'MCP_TOOL_NOT_FOUND' : 'MCP_SERVER_DISCONNECTED' });
+it.each(['missing', 'disconnected'] as const)('returns an explicit execution envelope for %s MCP tools', async (reason) => {
+  const useCase = new ExecuteMcpToolUseCase(
+    createLogger() as any,
+    { findByName: async () => (reason === 'missing' ? null : { mcpId, sourceName: 'lookup' }) } as any,
+    { isConnected: () => false } as any,
+  );
+  expect(await useCase.execute('fixture_lookup', {})).toMatchObject({
+    success: false,
+    code: reason === 'missing' ? 'MCP_TOOL_NOT_FOUND' : 'MCP_SERVER_DISCONNECTED',
+  });
 });

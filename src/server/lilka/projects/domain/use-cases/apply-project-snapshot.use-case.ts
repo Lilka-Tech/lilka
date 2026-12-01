@@ -6,14 +6,11 @@ import { In, Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
-import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
-import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { normalizeAgentCapabilityModes } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/domain/entities/hook-migration-diagnostic.entity';
@@ -22,11 +19,11 @@ import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/d
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
-import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillMutationService } from '@/server/lilka/skills/domain/services/skill-mutation.service';
@@ -39,6 +36,7 @@ import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntit
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { ToolGroupEntity } from '@/server/lilka/tools/domain/entities/tool-group.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
+import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import type { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
@@ -98,9 +96,7 @@ export class ApplyProjectSnapshotUseCase {
     @InjectRepository(TaskCommentEntity) private readonly comments: Repository<TaskCommentEntity>,
     @InjectRepository(ExecutionTraceEntity) private readonly traces: Repository<ExecutionTraceEntity>,
     private readonly agencyFinalStepService: AgencyFinalStepService,
-    @Optional() private readonly createAgencyVersion?: CreateVersionUseCase,
     @Optional() private readonly unitOfWork?: ProjectSnapshotUnitOfWorkContract,
-    @Optional() @Inject(AgencyVersionRepository) private readonly agencyVersions?: AgencyVersionRepository,
     @Optional() private readonly models?: ModelsRepository,
     @Optional() private readonly providers?: ProvidersRepository,
     @Optional() private readonly plugins?: NativePluginService,
@@ -787,62 +783,6 @@ export class ApplyProjectSnapshotUseCase {
         ...(agency.conversationProcessing !== undefined ? { conversationProcessing: await processingPolicy(agency.conversationProcessing) } : {}),
         entryStepId: agency.entryStepRef ? (this.requiredMapping(stepIds, agency.entryStepRef, 'agency entry step') as UUID) : null,
       });
-      if (agency.versions.length && this.agencyVersions) {
-        const existingVersions = await this.agencyVersions.findVersionsByAgency(agencyId as UUID);
-        for (const version of agency.versions) {
-          const {
-            id: _id,
-            projectId: _project,
-            entryStepId,
-            parentAgencyId,
-            entryStepRef,
-            parentAgencyRef,
-            steps: _steps,
-            parentAgency: _parent,
-            ...configuration
-          } = version.snapshotJson;
-          const portableEntry = entryStepRef ?? (typeof entryStepId === 'string' ? `step:${entryStepId}` : null);
-          const portableParent = parentAgencyRef ?? (typeof parentAgencyId === 'string' ? `agency:${parentAgencyId}` : null);
-          const snapshotJson = {
-            ...configuration,
-            ...(configuration.conversationProcessing !== undefined
-              ? { conversationProcessing: await processingPolicy(configuration.conversationProcessing) }
-              : {}),
-            projectId,
-            ...(entryStepRef !== undefined || entryStepId !== undefined
-              ? {
-                  entryStepId: portableEntry ? this.requiredMapping(stepIds, String(portableEntry), 'agency version entry step') : null,
-                }
-              : {}),
-            ...(parentAgencyRef !== undefined || parentAgencyId !== undefined
-              ? {
-                  parentAgencyId: portableParent ? this.requiredMapping(ids, String(portableParent), 'agency version parent') : null,
-                }
-              : {}),
-          };
-          const existingVersion = existingVersions.find((candidate) => candidate.version === version.version);
-          if (existingVersion) {
-            await this.agencyVersions.updateVersion(existingVersion.id, {
-              snapshotJson: snapshotJson as never,
-              isCurrent: version.isCurrent,
-            });
-          } else {
-            await this.agencyVersions.saveVersion({
-              agencyId,
-              ...version,
-              snapshotJson: snapshotJson as never,
-            });
-          }
-        }
-      } else if (newAgencyIds.has(agencyId)) {
-        const importedAgency = await this.agencies.findById(agencyId as UUID);
-        await this.createAgencyVersion?.execute({
-          agencyId,
-          snapshotJson: Object.fromEntries(Object.entries(importedAgency)),
-          isCurrent: true,
-          version: 0,
-        });
-      }
     }
     for (const conversation of snapshot.conversations.items) await this.importConversation(projectId, conversation, ids);
     for (const item of snapshot.tasks.items) {
@@ -1204,6 +1144,7 @@ export class ApplyProjectSnapshotUseCase {
     const referenceKey =
       {
         agent: 'agent',
+        agency: 'agency',
         tool: 'tool',
         mcp: 'server',
         script: 'script',
@@ -1234,6 +1175,7 @@ export class ApplyProjectSnapshotUseCase {
         kind: action.kind,
         enabled: action.enabled,
         order: action.order,
+        parallel: action.parallel === true,
         condition: action.condition as never,
         config: config as never,
         failurePolicy,
@@ -1286,7 +1228,9 @@ export class ApplyProjectSnapshotUseCase {
           }),
         );
       changes.push({
-        projectId, name, skillId: existing?.id,
+        projectId,
+        name,
+        skillId: existing?.id,
         previousName: existing ? skillStorageKey(existing) : undefined,
         nextName: skillStorageKey({ name, originProjectId: projectId }),
         files: item.files,
@@ -1614,7 +1558,8 @@ export class ApplyProjectSnapshotUseCase {
         if (!models.has(ref)) throw new NotFoundException(`Snapshot execution model ref is missing: ${ref}`);
         const target = snapshot.harness.models.find((model) => model.ref === ref);
         const targetProvider = snapshot.harness.providers.find((provider) => provider.ref === target?.providerRef);
-        if (router && targetProvider?.name === 'github-copilot-account') throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router.');
+        if (router && targetProvider?.name === 'github-copilot-account')
+          throw new BadRequestException('GitHub Copilot não oferece suporte a chamadas paralelas de router.');
         if (
           'providerRef' in owner &&
           (!target ||
@@ -1644,15 +1589,6 @@ export class ApplyProjectSnapshotUseCase {
     for (const agency of snapshot.harness.agencies) {
       const steps = new Set(agency.steps.map((step) => step.ref));
       const parallelParents = new Set(agency.steps.flatMap((step) => (step.parentRef ? [step.parentRef] : [])));
-      for (const version of agency.versions) {
-        const config = version.snapshotJson;
-        const entry = config.entryStepRef ?? (typeof config.entryStepId === 'string' ? `step:${config.entryStepId}` : null);
-        const parent = config.parentAgencyRef ?? (typeof config.parentAgencyId === 'string' ? `agency:${config.parentAgencyId}` : null);
-        if (entry != null && (typeof entry !== 'string' || !steps.has(entry)))
-          throw new NotFoundException('Snapshot agency version entry ref is missing or outside its agency');
-        if (parent != null && (typeof parent !== 'string' || !agencies.has(parent)))
-          throw new NotFoundException('Snapshot agency version parent ref is missing');
-      }
       if (agency.entryStepRef && !steps.has(agency.entryStepRef)) throw new NotFoundException(`Snapshot agency entry ref is missing: ${agency.entryStepRef}`);
       for (const step of agency.steps) {
         if (step.agentRef && !agents.has(step.agentRef)) throw new NotFoundException(`Snapshot step agent ref is missing: ${step.agentRef}`);

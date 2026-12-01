@@ -1,13 +1,15 @@
 /** Dedicated localhost MCP Streamable HTTP fixture with real SSE responses. */
-import { createServer } from 'node:https';
+
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+
 const directory = mkdtempSync(join(tmpdir(), 'lilka-mcp-ca-'));
 const certPath = join(directory, 'cert.pem');
 execFileSync(

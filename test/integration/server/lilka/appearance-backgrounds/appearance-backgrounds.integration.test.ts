@@ -14,6 +14,7 @@ import {
 import {
   AppearanceBackgroundSeed,
   BUILTIN_BACKGROUND_PRESET_COUNT,
+  BUILTIN_BACKGROUND_PRESETS,
   DEFAULT_ACTIVE_BACKGROUND_NAME,
 } from '@/server/lilka/appearance-backgrounds/outbound/seed/appearance-background.seed';
 import { createTestApp } from '../setup';
@@ -49,6 +50,40 @@ describe('appearance backgrounds integration', () => {
     await activate.execute(grid!.id);
     expect((await repository.findActive()).id).toBe(grid!.id);
     expect((await repository.list()).filter((item) => item.isActive)).toHaveLength(1);
+  });
+
+  it('preserves user and marketplace backgrounds across bootstrap', async () => {
+    const repository = app.get(AppearanceBackgroundRepository);
+    const seed = app.get(AppearanceBackgroundSeed);
+    const queryAll = app.get(QueryAppearanceBackgroundsUseCase);
+    const definition = BUILTIN_BACKGROUND_PRESETS[1]!.definition;
+    const custom = await repository.create({
+      name: 'Fundo do usuário',
+      description: null,
+      definition,
+      preview: null,
+      marketplaceId: null,
+      isBuiltin: false,
+      isActive: false,
+    });
+    const installed = await repository.create({
+      name: 'Fundo do marketplace',
+      description: null,
+      definition,
+      preview: null,
+      marketplaceId: 'marketplace-background-1',
+      isBuiltin: false,
+      isActive: false,
+    });
+
+    await seed.onModuleInit();
+    await seed.onModuleInit();
+
+    expect(await repository.findById(custom.id)).toBeDefined();
+    expect(await repository.findById(installed.id)).toBeDefined();
+    const names = (await queryAll.execute()).map((item) => item.name);
+    expect(names).toContain('Fundo do usuário');
+    expect(names).toContain('Fundo do marketplace');
   });
 
   it('bootstraps idempotently on a representative existing SQLite database', async () => {

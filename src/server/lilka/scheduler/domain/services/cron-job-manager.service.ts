@@ -18,7 +18,9 @@ export class CronJobManagerService extends CronJobRegistryContract implements On
     super();
   }
 
-  state(subscriberId: string) { return { registered: this.configs.has(subscriberId), nextFireAt: this.schedule.nextFireAt(subscriberId) }; }
+  state(subscriberId: string) {
+    return { registered: this.configs.has(subscriberId), nextFireAt: this.schedule.nextFireAt(subscriberId) };
+  }
 
   register(config: CronJobConfig): void {
     if (this.configs.has(config.subscriberId)) {
@@ -47,8 +49,10 @@ export class CronJobManagerService extends CronJobRegistryContract implements On
   }
 
   private startJob(config: CronJobConfig): void {
-    const started = this.schedule.schedule(config.subscriberId, { cronExpression: config.cronExpression, timezone: config.timezone, scheduledAt: config.scheduledAt }, () =>
-      this.onTick(config),
+    const started = this.schedule.schedule(
+      config.subscriberId,
+      { cronExpression: config.cronExpression, timezone: config.timezone, scheduledAt: config.scheduledAt },
+      () => this.onTick(config),
     );
 
     if (started) {

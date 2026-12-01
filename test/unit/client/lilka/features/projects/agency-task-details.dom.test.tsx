@@ -16,7 +16,9 @@ let query: { data: typeof task | null | undefined; isLoading: boolean; error: Er
 let previousTimeline: typeof task | null;
 const retry = mock(async () => {});
 const cancelTask = mock(() => {});
-mock.module('@/client/lilka/hooks/useAgencyKanban', () => ({ useAgencyKanban: () => ({ tasks: [task], isLoading: false, agencyName: 'Agency One', cancelTask, isActionPending: false }) }));
+mock.module('@/client/lilka/hooks/useAgencyKanban', () => ({
+  useAgencyKanban: () => ({ tasks: [task], isLoading: false, agencyName: 'Agency One', cancelTask, isActionPending: false }),
+}));
 mock.module('@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress', () => ({
   useLiveTaskProgress: () => ({ lines: [], timelineTask: previousTimeline }),
 }));
@@ -25,7 +27,11 @@ mock.module('@/client/lilka/features/task-workflow/components/TaskExecutionHisto
 }));
 mock.module('@/client/lilka/service', () => ({
   trpc: {
-    taskRouter: { queryTaskById: { useQuery: () => query }, queryTaskExecutionTimeline: { useQuery: () => ({ data: { messages: [] } }) } },
+    taskRouter: {
+      queryTaskById: { useQuery: () => query },
+      queryTaskByIdMetadata: { useQuery: () => query },
+      queryTaskExecutionTimeline: { useQuery: () => ({ data: { messages: [] } }) },
+    },
     agentRouter: { queryAgents: { useQuery: () => ({ data: [] }) } },
   },
 }));
@@ -69,7 +75,7 @@ describe('task detail loading', () => {
   it('exposes cancellation in Work even when its main header is hidden', async () => {
     query.data = { ...task, status: 'running' };
     await render();
-    const button = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Cancel'));
+    const button = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Cancel'));
     expect(button).not.toBeUndefined();
     await act(async () => button?.click());
     expect(cancelTask).toHaveBeenCalledWith('task-current');
@@ -106,5 +112,4 @@ describe('task detail loading', () => {
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="task-detail"]')).toBeNull();
   });
-
 });

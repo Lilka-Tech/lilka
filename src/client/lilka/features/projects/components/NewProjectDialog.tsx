@@ -1,9 +1,9 @@
-import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { type CSSProperties, useId } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
 import { ProjectForm } from '@/client/lilka/components/molecules/ProjectForm';
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface NewProjectDialogProps {
@@ -92,14 +92,7 @@ export function NewProjectDialog({ onClose, onSubmit }: NewProjectDialogProps) {
         onClick={onClose}
         style={backdropButtonStyle}
       />
-      <div
-        ref={dialogRef}
-        style={modalStyle}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-      >
+      <div ref={dialogRef} style={modalStyle} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div style={modalHeaderStyle}>
           <Icon name="FolderOpen" size="sm" aria-hidden="true" />
           <div id={titleId} style={modalTitleStyle}>

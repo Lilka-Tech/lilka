@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryStorePathService } from '@/server/lilka/memories/domain/services/memory-store-path.service';
+import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
 
 const USER_ID = '00000000-0000-4000-8000-000000000001';
 const PROJECT_ID = '00000000-0000-4000-8000-000000000002';
@@ -22,7 +23,7 @@ describe('MemoryStorePathService', () => {
       expect(new MemoryStorePathService('/tmp/lilka-injected-memory').resolveDataDir(input)).toBe(`/tmp/lilka-injected-memory/${USER_ID}/ai-memory`);
       delete process.env.LILKA_MEMORY_USER_ROOT;
       delete process.env.LILKA_DATA_DIR;
-      expect(new MemoryStorePathService().resolveDataDir(input)).toBe(join(homedir(), '.lilka', 'memory', 'users', USER_ID, 'ai-memory'));
+      expect(new MemoryStorePathService().resolveDataDir(input)).toBe(join(resolveLilkaDataDirectory(), 'memory', 'users', USER_ID, 'ai-memory'));
       process.env.LILKA_DATA_DIR = 'relative-profile';
       expect(() => new MemoryStorePathService()).toThrow('absolute path');
     } finally {

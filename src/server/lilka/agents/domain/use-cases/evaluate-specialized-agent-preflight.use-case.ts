@@ -2,8 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { evaluateSpecializedAgentPreflight, type SpecializedAgentPreflightResult } from '@/server/shared/specialized-agents/preflight';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -33,9 +33,7 @@ export class EvaluateSpecializedAgentPreflightUseCase {
     if (input.engineSource === 'agent') {
       for (const engine of sequence) {
         const exists =
-          engine.type === 'model'
-            ? await this.models.exist({ where: { id: engine.id as UUID } })
-            : await this.acps.exist({ where: { id: engine.id as UUID } });
+          engine.type === 'model' ? await this.models.exist({ where: { id: engine.id as UUID } }) : await this.acps.exist({ where: { id: engine.id as UUID } });
         if (!exists) unavailableEngineCount += 1;
       }
     }
@@ -58,6 +56,8 @@ export class EvaluateSpecializedAgentPreflightUseCase {
 
   private async grantedToolRefs(agentId: UUID): Promise<string[]> {
     const permissions = await this.permissions.find({ where: { agentId, kind: ToolCallPermissionKind.TOOL }, relations: { tool: true } });
-    return permissions.flatMap((permission) => [permission.tool?.ref, permission.tool?.runtimeName, permission.tool?.name]).filter((ref): ref is string => Boolean(ref));
+    return permissions
+      .flatMap((permission) => [permission.tool?.ref, permission.tool?.runtimeName, permission.tool?.name])
+      .filter((ref): ref is string => Boolean(ref));
   }
 }

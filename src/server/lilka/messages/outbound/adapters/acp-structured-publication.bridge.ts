@@ -1,4 +1,3 @@
-import {listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
 import { randomUUID } from 'node:crypto';
 import { constants, copyFileSync, lstatSync, realpathSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -6,6 +5,7 @@ import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import Ajv from 'ajv/dist/2020';
+import { listenOwnedLoopback } from '@/shared/helpers/owned-loopback-endpoints';
 import type { StructuredPublicationDefinition } from '../../domain/services/structured-publication-session';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 

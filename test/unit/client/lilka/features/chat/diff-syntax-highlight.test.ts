@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { highlightDiffLines } from '@/client/lilka/features/chat/components/ChangesPanel/diffSyntaxHighlight';
-import type { DiffLine } from '@/server/lilka/worktrees/domain/file-change.types';
+import type { DiffLine } from '@/server/lilka/projects/worktrees/domain/file-change.types';
 
 const added = (content: string): DiffLine => ({ type: '+', content });
 

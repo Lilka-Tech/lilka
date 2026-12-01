@@ -1,13 +1,13 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import { HarnessCloudBundleService } from '@/server/lilka/harness/application/services/harness-cloud-bundle.service';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
 import { HarnessReconciliationService } from '@/server/lilka/harness/application/services/harness-reconciliation.service';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { HistoryCaptureCredentialService } from '../memories/domain/services/history-capture-credential.service';
@@ -31,7 +31,6 @@ import { PortableJournalService } from './history/portable-journal.service';
 import { PortableSnapshotHistoryProjector } from './history/portable-snapshot-history-projector.service';
 import { HarnessHistoryFileController } from './inbound/controllers/harness-history-file.controller';
 import { HarnessRouter } from './inbound/routers/harness.router';
-import { HarnessSchemaMigrationSeed } from './outbound/seed/harness-schema-migration.seed';
 import { PortableFilesystem } from './portable/portable-filesystem.service';
 import { PortableManifestStore } from './portable/portable-manifest.store';
 import { PortableMigrationService } from './portable/portable-migration.service';
@@ -75,7 +74,6 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     HarnessProjectionRefreshService,
     ProjectHarnessService,
     HarnessCloudBundleService,
-    HarnessSchemaMigrationSeed,
     PortableHistorySanitizer,
     PortableDatabaseHistoryProjector,
     PortableDatabaseHistoryImporter,

@@ -4,7 +4,13 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 const query = mock(async (_input: { id: string }) => ({ messages: [{ role: 'assistant', lifecycleStatus: 'completed' }] }));
-mock.module('@/client/lilka/service', () => ({ trpcClient: { conversationRouter: { queryConversationById: { query } } } }));
+const messagesPage = mock(async () => ({ messages: [{ role: 'assistant', lifecycleStatus: 'completed' }], nextCursor: null }));
+mock.module('@/client/lilka/service', () => ({
+  trpcClient: {
+    conversationRouter: { queryConversationById: { query } },
+    messageRouter: { queryConversationMessagesPage: { query: messagesPage } },
+  },
+}));
 const { useUnreadCompletions } = await import('@/client/lilka/features/chat/hooks/useUnreadCompletions');
 
 it('marks confirmed background replies unread, persists them, and clears only when visible', async () => {
@@ -33,11 +39,11 @@ it('marks confirmed background replies unread, persists them, and clears only wh
     await render(['b'], 'b');
     await render([], 'b');
     expect(unread.size).toBe(0);
-    query.mockImplementationOnce(async () => ({ messages: [{ role: 'assistant', lifecycleStatus: 'failed' }] }));
+    messagesPage.mockImplementationOnce(async () => ({ messages: [{ role: 'assistant', lifecycleStatus: 'failed' }], nextCursor: null }));
     await render(['c']);
     await render([]);
     expect(unread.size).toBe(0);
-    query.mockImplementationOnce(async () => ({ messages: [{ role: 'assistant', lifecycleStatus: 'cancelled' }] }));
+    messagesPage.mockImplementationOnce(async () => ({ messages: [{ role: 'assistant', lifecycleStatus: 'cancelled' }], nextCursor: null }));
     await render(['c']);
     await render([]);
     expect(unread.size).toBe(0);

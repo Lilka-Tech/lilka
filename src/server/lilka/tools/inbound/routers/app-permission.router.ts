@@ -1,5 +1,3 @@
-import { SystemPermissionSnapshotSchema } from '@/server/shared/schemas/system-permission-status';
-import { readObservedSystemPermissions } from '@/server/lilka/tools/outbound/tools/system/computer-use/permissions/system-permission-observer';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import {
@@ -11,6 +9,8 @@ import {
   RevokeAppSchema,
 } from '@/server/lilka/tools/inbound/dtos/app-permission.dto';
 import { AppPermissionPolicy } from '@/server/lilka/tools/outbound/tools/system/computer-use/permissions/app-permission.policy';
+import { readObservedSystemPermissions } from '@/server/lilka/tools/outbound/tools/system/computer-use/permissions/system-permission-observer';
+import { SystemPermissionSnapshotSchema } from '@/server/shared/schemas/system-permission-status';
 
 /**
  * tRPC router exposing the Computer Use per-app always-allow list to the desktop
@@ -26,7 +26,9 @@ export class AppPermissionRouter {
   ) {}
 
   @Query({ output: SystemPermissionSnapshotSchema })
-  async systemPermissions() { return readObservedSystemPermissions(); }
+  async systemPermissions() {
+    return readObservedSystemPermissions();
+  }
 
   @Query({ output: AppPermissionListResponseSchema })
   async listAppPermissions() {

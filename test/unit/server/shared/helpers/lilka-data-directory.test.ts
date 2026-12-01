@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createApiDataSourceOptions } from '@/server/api/database/data-source';
 import { createApiDatabaseOptions } from '@/server/api/shared/api-database.config';
@@ -20,13 +20,40 @@ afterEach(() => {
   for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
-describe('Lilka runtime data isolation', () => {
-  it('retains the installed default and rejects relative overrides', () => {
-    expect(resolveLilkaDataDirectory('')).toBe(path.join(homedir(), '.lilka'));
-    expect(resolveLilkaDataDirectory('/tmp/lilka-dev/../lilka-isolated')).toBe('/tmp/lilka-isolated');
-    expect(() => resolveLilkaDataDirectory('relative/data')).toThrow('absolute path');
+function makeHome(): string {
+  const home = mkdtempSync(path.join(tmpdir(), 'lilka-home-'));
+  temporaryDirectories.push(home);
+  return home;
+}
+
+describe('Lilka home resolution', () => {
+  it('uses ~/.config/lilkatech/lilka for a new installation', () => {
+    const home = makeHome();
+    expect(resolveLilkaDataDirectory('', home)).toBe(path.join(home, '.config', 'lilkatech', 'lilka'));
   });
 
+  it('keeps an existing installation in ~/.lilka', () => {
+    const home = makeHome();
+    mkdirSync(path.join(home, '.lilka'));
+    expect(resolveLilkaDataDirectory('', home)).toBe(path.join(home, '.lilka'));
+  });
+
+  it('prefers the new directory when both exist', () => {
+    const home = makeHome();
+    mkdirSync(path.join(home, '.lilka'));
+    mkdirSync(path.join(home, '.config', 'lilkatech', 'lilka'), { recursive: true });
+    expect(resolveLilkaDataDirectory('', home)).toBe(path.join(home, '.config', 'lilkatech', 'lilka'));
+  });
+
+  it('lets an absolute override win and rejects relative overrides', () => {
+    const home = makeHome();
+    mkdirSync(path.join(home, '.lilka'));
+    expect(resolveLilkaDataDirectory('/tmp/lilka-dev/../lilka-isolated', home)).toBe('/tmp/lilka-isolated');
+    expect(() => resolveLilkaDataDirectory('relative/data', home)).toThrow('absolute path');
+  });
+});
+
+describe('Lilka runtime data isolation', () => {
   it('keeps SQLite API records and bridge discovery separate for each data root', () => {
     delete process.env.DATABASE_URL;
     delete process.env.DATABASE_PATH;

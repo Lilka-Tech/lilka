@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { DataSource } from 'typeorm';
-import { ResponsePartBatchEntity } from '@/server/lilka/execution-traces/domain/entities/response-part-batch.entity';
-import { migrateCanonicalTranscriptBatchSchema, CANONICAL_TRANSCRIPT_BATCH_MIGRATION_ID } from '@/server/lilka/database/initialize-lilka-data-source';
+import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
+import { migrateCanonicalTranscriptBatchSchema, CANONICAL_TRANSCRIPT_BATCH_MIGRATION_ID } from '@/server/lilka/bootstrap/initialize-lilka-data-source';
 
 async function location() {
   if (!process.env.LILKA_HARNESS_RUN_ID || !process.env.LILKA_DATA_DIR) throw Error('PRIVATE_HARNESS_REQUIRED');

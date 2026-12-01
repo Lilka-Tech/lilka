@@ -1,6 +1,4 @@
-import { QueryConversationClosedExecutionDetailsSchema, ConversationClosedExecutionDetailsSchema, QueryConversationMessageJournalPageSchema, QueryTaskMessageJournalPageSchema, MessageJournalReferencePageSchema } from '../dtos/message.dto';
 import { BadRequestException, NotFoundException, Optional } from '@nestjs/common';
-import { MessageJournalReferenceService } from '../../domain/services/message-journal-reference.service';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import { z } from 'zod';
@@ -9,30 +7,19 @@ import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-proj
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContextCheckpointSchema } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
-import { MessagesRepository } from '../../domain/repositories/messages.repository';
 import { AgentContract } from '../../domain/contracts/agent.contract';
+import { MessagesRepository } from '../../domain/repositories/messages.repository';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { resolveAgentExecutionEntries } from '../../domain/services/agent-execution-sequence';
 import { ConversationGenerationRunService } from '../../domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from '../../domain/services/conversation-generation-subscribe-guard.service';
 import { diagnoseExecutor } from '../../domain/services/executor-readiness';
+import { MessageJournalReferenceService } from '../../domain/services/message-journal-reference.service';
 import { MessageStreamService } from '../../domain/services/message-stream.service';
 import { PrepareConversationContextUseCase } from '../../domain/use-cases/prepare-conversation-context.use-case';
 import { UpdateMessageUseCase } from '../../domain/use-cases/update-message.use-case';
 import { toTaskMessageStreamEvent } from '../../inbound/mappers/task-message-stream.mapper';
 import {
-  GenerationResourceDiagnosticsSchema,
-  QueryConversationGenerationReplayPageInputSchema,
-  ConversationGenerationReplayPageSchema,
-  QueryTaskMessagesPageInputSchema,
-  QueryTaskMessageDetailInputSchema,
-  QueryTaskMessageContentRangeInputSchema,
-  QueryConversationMessageContentRangeInputSchema,
-  ConversationMessageContentRangeSchema,
-  QueryConversationMessagesPageInputSchema,
-  QueryConversationMessageDetailInputSchema,
-  ConversationMessagesPageSchema,
-  ConversationMessageDetailSchema,
   type ActiveConversationGenerationsInput,
   ActiveConversationGenerationsInputSchema,
   ActiveConversationGenerationsResponseSchema,
@@ -40,21 +27,38 @@ import {
   CancelConversationGenerationInputSchema,
   type CompactConversationContextInput,
   CompactConversationContextInputSchema,
+  ConversationClosedExecutionDetailsSchema,
   ConversationGenerationConversationIdSchema,
   type ConversationGenerationConversationInput,
+  ConversationGenerationReplayPageSchema,
   ConversationGenerationRunHistorySchema,
   ConversationGenerationRunIdSchema,
   type ConversationGenerationRunInput,
   ConversationGenerationRunSchema,
   type ConversationGenerationSubscriptionInput,
+  ConversationMessageContentRangeSchema,
+  ConversationMessageDetailSchema,
+  ConversationMessagesPageSchema,
   type ConversationStreamAttachmentInput,
   type ConversationStreamInput,
+  GenerationResourceDiagnosticsSchema,
+  MessageJournalReferencePageSchema,
+  QueryConversationClosedExecutionDetailsSchema,
+  QueryConversationGenerationReplayPageInputSchema,
   type QueryConversationGenerationRunsByAgentInput,
   QueryConversationGenerationRunsByAgentInputSchema,
+  QueryConversationMessageContentRangeInputSchema,
+  QueryConversationMessageDetailInputSchema,
+  QueryConversationMessageJournalPageSchema,
+  QueryConversationMessagesPageInputSchema,
   type QueryHasGithubPrCapabilityInput,
   QueryHasGithubPrCapabilityInputSchema,
   type QueryHasGithubPrCapabilityOutput,
   QueryHasGithubPrCapabilityOutputSchema,
+  QueryTaskMessageContentRangeInputSchema,
+  QueryTaskMessageDetailInputSchema,
+  QueryTaskMessageJournalPageSchema,
+  QueryTaskMessagesPageInputSchema,
   type RespondAcpUserPromptInput,
   RespondAcpUserPromptInputSchema,
   RespondAcpUserPromptResponseSchema,

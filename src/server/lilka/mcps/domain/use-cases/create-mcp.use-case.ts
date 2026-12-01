@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
-import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { McpEntity } from '../entities/mcp.entity';
 import { McpRepository } from '../repositories/mcp.repository';
 import { McpSecurityPolicyService } from '../services/mcp-security-policy.service';

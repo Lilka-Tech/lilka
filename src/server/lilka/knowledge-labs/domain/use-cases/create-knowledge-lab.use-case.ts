@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeLabRepository } from '../repositories/knowledge-lab.repository';
 

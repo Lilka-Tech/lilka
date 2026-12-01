@@ -1,12 +1,14 @@
-import { TransportResourceMiddleware } from './transport/transport-resource.middleware';
-import { wrapTransportTransformer } from './transport/http-frame-ledger';
 import { existsSync, mkdirSync } from 'node:fs';
 import * as path from 'node:path';
 import { ConsoleLogger, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
+import { initializeLilkaDataSource } from '@/server/lilka/bootstrap/initialize-lilka-data-source';
+import { SqliteQueryIsolationMiddleware } from '@/server/lilka/bootstrap/middlewares/sqlite-query-isolation.middleware';
 import { compactLogMethod } from '@/server/shared/helpers/compact-log-method.helper';
+import { wrapTransportTransformer } from '@/server/shared/helpers/http/http-frame-ledger';
+import { TransportResourceMiddleware } from '@/server/shared/helpers/http/transport-resource.middleware';
 import { localHttpLogRedaction } from '@/server/shared/helpers/local-http-log-redaction';
 import { publicRpcErrorData } from '@/server/shared/helpers/public-rpc-error-data';
 import { localizeServerError } from '@/server/shared/i18n/server-messages';
@@ -16,9 +18,8 @@ import { resolveLilkaDataDirectory } from '../shared/helpers/lilka-data-director
 import { GlobalModule } from '../shared/modules/global.module';
 import { AcpsModule } from './acps/acps.module';
 import { AgencyModule } from './agencies/agencies.module';
-import { AgencyVersionsModule } from './agency-versions/agency-versions.module';
 import { AgentsModule } from './agents/agents.module';
-import { initializeLilkaDataSource } from './database/initialize-lilka-data-source';
+import { AgentCapabilitiesModule } from './agents/capabilities/agent-capabilities.module';
 import { AppearanceBackgroundsModule } from './appearance-backgrounds/appearance-backgrounds.module';
 import { AppearanceIconsModule } from './appearance-icons/appearance-icons.module';
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
@@ -27,17 +28,10 @@ import { LilkaDeferredBootstrapLauncher } from './bootstrap/lilka-deferred-boots
 import { PostListenBootstrapRunner } from './bootstrap/post-listen-bootstrap.runner';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
-import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
-import { DapModule } from './dap/dap.module';
-import { DatabaseModule } from './database/database.module';
-import { SqliteQueryIsolationMiddleware } from './database/middlewares/sqlite-query-isolation.middleware';
 import { DesktopHealthController } from './desktop-health.controller';
-import { ExecutionTracesModule } from './execution-traces/execution-traces.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
-import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { FreeSetupModule } from './free-setup/free-setup.module';
-import { GitStatusModule } from './git-status/git-status.module';
 import { HarnessModule } from './harness/harness.module';
 import { HooksModule } from './hooks/hooks.module';
 import { ImprovementsModule } from './improvements/improvements.module';
@@ -61,13 +55,11 @@ import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { TasksModule } from './tasks/tasks.module';
 import { TerminalModule } from './terminal/terminal.module';
-import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-permissions.module';
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
 import { DesktopTrpcContext } from './user-settings/inbound/middlewares/desktop-trpc.context';
 import { UserSettingsModule } from './user-settings/user-settings.module';
-import { WorktreesModule } from './worktrees/worktrees.module';
 
 const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(resolveLilkaDataDirectory(), 'lilka.db');
 mkdirSync(path.dirname(databasePath), { recursive: true });
@@ -112,17 +104,13 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
 const DomainModules = [
   AcpsModule,
   AgencyModule,
-  AgencyVersionsModule,
   AgentsModule,
   AppearanceBackgroundsModule,
   AppearanceIconsModule,
   AppearanceThemesModule,
   CommandsModule,
   ConversationsModule,
-  ConversationTemplatesModule,
   FilesystemModule,
-  FilesystemWatcherModule,
-  GitStatusModule,
   HarnessModule,
   HooksModule,
   MarketplaceCatalogModule,
@@ -145,16 +133,13 @@ const DomainModules = [
   StepsModule,
   TasksModule,
   TerminalModule,
-  ToolCallPermissionsModule,
+  AgentCapabilitiesModule,
   ToolsModule,
   WorkspaceToolsModule,
   TriggersModule,
   UserSettingsModule,
-  DapModule,
-  ExecutionTracesModule,
   ConnectorsModule,
   FreeSetupModule,
-  WorktreesModule,
 ];
 
 function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionErrorCause | null {
@@ -193,10 +178,16 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     EnvModule,
     LogModule,
     OrmModule,
-    DatabaseModule,
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [LilkaBootstrapOrchestrator, LilkaDeferredBootstrapLauncher, PostListenBootstrapRunner, DatabaseReadinessService, TransportResourceMiddleware, SqliteQueryIsolationMiddleware],
+  providers: [
+    LilkaBootstrapOrchestrator,
+    LilkaDeferredBootstrapLauncher,
+    PostListenBootstrapRunner,
+    DatabaseReadinessService,
+    TransportResourceMiddleware,
+    SqliteQueryIsolationMiddleware,
+  ],
 })
 export class AppModule {}

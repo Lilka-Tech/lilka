@@ -29,6 +29,7 @@ export interface ResolvedHarnessLocation {
 export class HarnessLocationResolver {
   constructor(
     private readonly projects: ProjectRepository,
+    // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
     private readonly portableRoots: PortableRootResolver = new PortableRootResolver(),
   ) {}
 

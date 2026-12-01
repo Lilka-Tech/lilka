@@ -1,22 +1,16 @@
 import type { MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import { AgentIoProfileSchema } from './agent-io-profile.schema';
-import {
-  materializeSpecializedAssistantOutput,
-  materializeSpecializedRunOutput,
-} from './materialize-agent-output';
+import { materializeSpecializedAssistantOutput, materializeSpecializedRunOutput } from './materialize-agent-output';
 import type { ToolResultCandidate } from './response-mapping';
 import { digestToolInput } from './response-mapping';
 
-export function collectToolResultCandidatesFromStreamParts(
-  parts: readonly (MessageStreamChunk | StoredStreamPart)[],
-  runId: string,
-): ToolResultCandidate[] {
+export function collectToolResultCandidatesFromStreamParts(parts: readonly (MessageStreamChunk | StoredStreamPart)[], runId: string): ToolResultCandidate[] {
   const candidates: ToolResultCandidate[] = [];
   for (const part of parts) {
     if (part.type !== 'tool-result') continue;
     const toolCallId = part.toolCallId;
     const toolName = part.toolName;
-    if (!toolCallId || !toolName) continue;
+    if (typeof toolCallId !== 'string' || !toolCallId || typeof toolName !== 'string' || !toolName) continue;
     candidates.push({
       toolRef: toolName,
       callId: toolCallId,

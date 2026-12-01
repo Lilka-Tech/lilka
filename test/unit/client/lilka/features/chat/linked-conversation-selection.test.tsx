@@ -22,7 +22,13 @@ it('waits through route synchronization and lookup, and permits fallback after m
 });
 it('keeps the selected child while lookup is pending, renders it when loaded, and leaves the sidebar unchanged', async () => {
   const browser = new Window();
-  Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator, HTMLElement: browser.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    navigator: browser.navigator,
+    HTMLElement: browser.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
   const { createRoot } = await import('react-dom/client');
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -30,7 +36,16 @@ it('keeps the selected child while lookup is pending, renders it when loaded, an
   function Selection({ loading, data }: { loading: boolean; data?: typeof child }) {
     const selected = resolveLinkedConversation('child', 'project', data);
     const waiting = shouldWaitForLinkedConversation({ activeId: 'child', routeId: 'child', enabled: true, pending: loading, fetching: loading });
-    return <><nav>{roots.map((item) => <span key={item.id}>{item.title}</span>)}</nav><main>{selected?.title ?? (waiting ? 'Loading child' : 'Fallback')}</main></>;
+    return (
+      <>
+        <nav>
+          {roots.map((item) => (
+            <span key={item.id}>{item.title}</span>
+          ))}
+        </nav>
+        <main>{selected?.title ?? (waiting ? 'Loading child' : 'Fallback')}</main>
+      </>
+    );
   }
   try {
     await act(async () => root.render(<Selection loading />));

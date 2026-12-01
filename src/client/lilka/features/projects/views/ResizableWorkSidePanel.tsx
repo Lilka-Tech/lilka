@@ -1,39 +1,27 @@
 import { type KeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { CHANGES_PANEL_MAX_VIEWPORT_RATIO, CHANGES_PANEL_MIN_WIDTH, clampChangesPanelWidth } from './workPanelSizing';
 import { WorkPanelTabsHostProvider } from './workPanelTabsHostContext';
-import { useWorkRightPanelExpand, WorkRightPanelExpandProvider } from './workRightPanelExpandContext';
 
 export function ResizableWorkSidePanel({ children, resizeAriaLabel, storageKey }: { children: ReactNode; resizeAriaLabel: string; storageKey: string }) {
   return (
-    <WorkRightPanelExpandProvider>
-      <WorkPanelTabsHostProvider>
-        <ResizableWorkSidePanelBody resizeAriaLabel={resizeAriaLabel} storageKey={storageKey}>
-          {children}
-        </ResizableWorkSidePanelBody>
-      </WorkPanelTabsHostProvider>
-    </WorkRightPanelExpandProvider>
+    <WorkPanelTabsHostProvider>
+      <ResizableWorkSidePanelBody resizeAriaLabel={resizeAriaLabel} storageKey={storageKey}>
+        {children}
+      </ResizableWorkSidePanelBody>
+    </WorkPanelTabsHostProvider>
   );
 }
 
 function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: { children: ReactNode; resizeAriaLabel: string; storageKey: string }) {
-  const expand = useWorkRightPanelExpand();
-  const expanded = expand?.expanded ?? false;
   const [preferredWidth, setWidth] = useState(() => readPanelWidth(storageKey));
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const clampedWidth = clampChangesPanelWidth(preferredWidth, viewportWidth);
-  const width = expanded ? '100%' : clampedWidth;
   const [resizing, setResizing] = useState(false);
   const dragStart = useRef<{ x: number; width: number } | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const publish = () => {
-      if (expanded) {
-        // Full-width mode hides titlebar actions; keep a narrow var so any leftover
-        // titlebar rules do not push chrome off-screen.
-        document.body.style.setProperty('--lk-right-sidebar-w', '44px');
-        return;
-      }
       document.body.style.setProperty('--lk-right-sidebar-w', `${clampedWidth}px`);
     };
     publish();
@@ -42,10 +30,10 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
       window.removeEventListener('resize', publish);
       document.body.style.removeProperty('--lk-right-sidebar-w');
     };
-  }, [clampedWidth, expanded]);
+  }, [clampedWidth]);
 
   useEffect(() => {
-    if (!resizing || expanded) return;
+    if (!resizing) return;
     let frame = 0;
     let pendingWidth = dragStart.current?.width ?? CHANGES_PANEL_MIN_WIDTH;
     const publishWidth = () => {
@@ -78,7 +66,7 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     };
-  }, [resizing, expanded]);
+  }, [resizing]);
 
   useEffect(() => {
     const handleWindowResize = () => setViewportWidth(window.innerWidth);
@@ -87,19 +75,15 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
   }, []);
 
   useEffect(() => {
-    if (resizing || expanded) return;
+    if (resizing) return;
     try {
       localStorage.setItem(storageKey, String(preferredWidth));
     } catch {
       /* localStorage may be unavailable */
     }
-  }, [resizing, expanded, storageKey, preferredWidth]);
+  }, [resizing, storageKey, preferredWidth]);
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (expanded) {
-      expand?.setExpanded(false);
-      return;
-    }
     event.preventDefault();
     dragStart.current = { x: event.clientX, width: clampedWidth };
     setResizing(true);
@@ -108,7 +92,6 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
   };
 
   const resizeWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (expanded) return;
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
       setWidth((current) => clampChangesPanelWidth(current + 16, window.innerWidth));
@@ -124,10 +107,9 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
     <div
       ref={panelRef}
       className="lk-work-side-panel lk-glass-surface"
-      data-expanded={expanded ? 'true' : undefined}
       style={{
-        width,
-        minWidth: expanded ? 0 : CHANGES_PANEL_MIN_WIDTH,
+        width: clampedWidth,
+        minWidth: CHANGES_PANEL_MIN_WIDTH,
         maxWidth: '100%',
         flexShrink: 0,
         display: 'flex',
@@ -138,30 +120,28 @@ function ResizableWorkSidePanelBody({ children, resizeAriaLabel, storageKey }: {
       }}
     >
       {children}
-      {!expanded ? (
-        // biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role.
-        <div
-          role="separator"
-          tabIndex={0}
-          aria-label={resizeAriaLabel}
-          aria-orientation="vertical"
-          aria-valuemin={CHANGES_PANEL_MIN_WIDTH}
-          aria-valuemax={resizeMax}
-          aria-valuenow={clampedWidth}
-          onPointerDown={startResize}
-          onKeyDown={resizeWithKeyboard}
-          style={{
-            position: 'absolute',
-            top: 0,
-            bottom: 0,
-            left: -5,
-            width: 10,
-            zIndex: 5,
-            cursor: 'col-resize',
-            background: resizing ? 'linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)' : 'transparent',
-          }}
-        />
-      ) : null}
+      {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
+      <div
+        role="separator"
+        tabIndex={0}
+        aria-label={resizeAriaLabel}
+        aria-orientation="vertical"
+        aria-valuemin={CHANGES_PANEL_MIN_WIDTH}
+        aria-valuemax={resizeMax}
+        aria-valuenow={clampedWidth}
+        onPointerDown={startResize}
+        onKeyDown={resizeWithKeyboard}
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: -5,
+          width: 10,
+          zIndex: 5,
+          cursor: 'col-resize',
+          background: resizing ? 'linear-gradient(to right, transparent 4px, var(--lk-accent) 4px, var(--lk-accent) 6px, transparent 6px)' : 'transparent',
+        }}
+      />
     </div>
   );
 }

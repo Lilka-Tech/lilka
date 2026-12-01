@@ -111,9 +111,7 @@ it('exports specialized agent ioProfile and modelPolicy outputContract while red
       decode: 'json' as const,
       data: { op: 'path' as const, path: '/summary' },
     },
-    integrationRequirements: [
-      { kind: 'tool' as const, ref: 'http_request', description: 'Authorization: Bearer canary-bearer-secret-token-9999' },
-    ],
+    integrationRequirements: [{ kind: 'tool' as const, ref: 'http_request', description: 'Authorization: Bearer canary-bearer-secret-token-9999' }],
   };
   const result = buildAgentPublication(
     {

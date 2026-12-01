@@ -9,12 +9,12 @@ import { QueryAppearanceThemesUseCase } from './domain/use-cases/query-appearanc
 import { SaveAppearanceThemeUseCase } from './domain/use-cases/save-appearance-theme.use-case';
 import { AppearanceThemeRouter } from './inbound/routers/appearance-theme.router';
 import { AppearanceThemeSeed } from './outbound/seed/appearance-theme.seed';
+import { ClaudeCodeDarkAppearanceThemeData } from './outbound/seed/claude-code-dark-appearance-theme.data';
+import { ClaudeCodeLightAppearanceThemeData } from './outbound/seed/claude-code-light-appearance-theme.data';
 import { DefaultAppearanceThemeData } from './outbound/seed/default-appearance-theme.data';
 import { SolarizedAppearanceThemeData } from './outbound/seed/lilka-dark-appearance-theme.data';
 import { LilkaLightAppearanceThemeData } from './outbound/seed/lilka-light-appearance-theme.data';
 import { LilkaMediumLightAppearanceThemeData } from './outbound/seed/lilka-medium-light-appearance-theme.data';
-import { ClaudeCodeDarkAppearanceThemeData } from './outbound/seed/claude-code-dark-appearance-theme.data';
-import { ClaudeCodeLightAppearanceThemeData } from './outbound/seed/claude-code-light-appearance-theme.data';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AppearanceThemeEntity])],

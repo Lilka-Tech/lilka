@@ -38,7 +38,7 @@ export function SubagentTopBar({
   creatingSibling?: boolean;
 }) {
   const label = shared ? uiText('subagents.historyAccess.on') : uiText('subagents.historyAccess.off');
-  const NEW_SIDE_CHAT = '__new_side_chat__';
+  const NewSideChat = '__new_side_chat__';
   const otherSiblings = (siblings ?? []).filter((sibling) => sibling.id !== activeId);
   const menuItems: ActionMenuItem<string>[] = [
     ...otherSiblings.map((sibling) => ({
@@ -53,7 +53,7 @@ export function SubagentTopBar({
     ...(onCreateSibling
       ? [
           {
-            action: NEW_SIDE_CHAT,
+            action: NewSideChat,
             label: uiText('work.newSideChat'),
             icon: <Icon name="Plus" size="sm" style={{ width: 13, height: 13 }} />,
             separatorBefore: otherSiblings.length > 0,
@@ -101,7 +101,11 @@ export function SubagentTopBar({
         </button>
       ) : null}
 
-      <span data-testid="subagent-title" title={title} style={{ minWidth: 0, maxWidth: '48%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 12 }}>
+      <span
+        data-testid="subagent-title"
+        title={title}
+        style={{ minWidth: 0, maxWidth: '48%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 12 }}
+      >
         {title}
       </span>
       {editableContext ? (
@@ -117,19 +121,10 @@ export function SubagentTopBar({
             fontSize: 11.5,
           }}
         >
-          <Icon
-            name="Layers"
-            size="sm"
-            style={{ width: 13, height: 13, flexShrink: 0, color: shared && !locked ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
-          />
+          <Icon name="Layers" size="sm" style={{ width: 13, height: 13, flexShrink: 0, color: shared && !locked ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
           <span>{uiText('sideChats.sendMainContext')}</span>
           <span style={{ display: 'inline-flex', alignItems: 'center', margin: '-10px -8px', flexShrink: 0 }}>
-            <Toggle
-              on={shared}
-              disabled={locked || pending}
-              ariaLabel={uiText('sideChats.sendMainContext')}
-              onChange={(next) => onToggleContext(next)}
-            />
+            <Toggle on={shared} disabled={locked || pending} ariaLabel={uiText('sideChats.sendMainContext')} onChange={(next) => onToggleContext(next)} />
           </span>
         </div>
       ) : (
@@ -152,7 +147,7 @@ export function SubagentTopBar({
           minWidth={220}
           items={menuItems}
           onAction={(action) => {
-            if (action === NEW_SIDE_CHAT) onCreateSibling?.();
+            if (action === NewSideChat) onCreateSibling?.();
             else onSelectSibling?.(action);
           }}
           trigger={(open, toggle) => (
@@ -193,4 +188,3 @@ const generatingDotStyle: CSSProperties = {
   background: 'var(--lk-accent)',
   flexShrink: 0,
 };
-

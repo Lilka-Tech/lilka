@@ -131,12 +131,14 @@ export function toLiveProgressLine(raw: unknown): LiveProgressLine | null {
   ) as ProgressKind;
   // Timeline rebuilds use synthetic IDs while live events use transport UUIDs.
   // Step identity is task + step + attempt (+ visit when supplied), not transport.
-  const structuralId = ['step-start', 'step-done'].includes(kind) && typeof event.taskId === 'string' && typeof event.stepId === 'string'
-    ? `step:${event.taskId}:${event.stepId}:${event.attempt ?? 1}:${event.stepVisitId ?? ''}:${kind}`
-    : null;
+  const structuralId =
+    ['step-start', 'step-done'].includes(kind) && typeof event.taskId === 'string' && typeof event.stepId === 'string'
+      ? `step:${event.taskId}:${event.stepId}:${event.attempt ?? 1}:${event.stepVisitId ?? ''}:${kind}`
+      : null;
   return {
-    id: structuralId ?? (
-      typeof event.id === 'string'
+    id:
+      structuralId ??
+      (typeof event.id === 'string'
         ? event.id
         : `${typeof event.taskId === 'string' ? event.taskId : 'task'}:${typeof event.sequence === 'number' ? event.sequence : `${normalizedKind}:${event.createdAt ?? ''}`}`),
     kind: normalizedKind,
@@ -171,13 +173,19 @@ export function boundLiveProgressLines(lines: LiveProgressLine[]): LiveProgressL
   while (start > 0 && lines.length - start < 256) {
     const line = lines[start - 1];
     let size = lineByteCache.get(line);
-    if (size === undefined) { size = serializedBytes(line); lineByteCache.set(line, size); }
+    if (size === undefined) {
+      size = serializedBytes(line);
+      lineByteCache.set(line, size);
+    }
     if (bytes + size > 240 * 1024) break;
     bytes += size;
     start--;
   }
   if (!start) return lines;
-  return [{ id: 'durable-progress-window', kind: 'stream-event', text: uiText('chat.history.preview.deferred'), metadata: { presentationDeferred: true } }, ...lines.slice(start)];
+  return [
+    { id: 'durable-progress-window', kind: 'stream-event', text: uiText('chat.history.preview.deferred'), metadata: { presentationDeferred: true } },
+    ...lines.slice(start),
+  ];
 }
 
 export function appendLiveProgressLine(current: LiveProgressLine[], next: LiveProgressLine): LiveProgressLine[] {

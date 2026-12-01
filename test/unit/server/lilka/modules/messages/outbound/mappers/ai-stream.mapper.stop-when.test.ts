@@ -33,8 +33,8 @@ describe('AiStreamMapper buildStreamResult', () => {
       maxSteps?: number;
     };
     expect(call.stopWhen).toBeArray();
-    expect(call.stopWhen?.[1]).toEqual({ kind: 'step-count-is', count: MAX_AGENT_STREAM_STEPS });
-    expect(call.stopWhen).toHaveLength(2);
+    expect(call.stopWhen).toContainEqual({ kind: 'step-count-is', count: MAX_AGENT_STREAM_STEPS });
+    expect(call.stopWhen).toHaveLength(4);
     expect(call.experimental_continueSteps).toBeUndefined();
     expect(call.maxSteps).toBeUndefined();
     expect(MAX_AGENT_STREAM_STEPS).toBe(1_000);
@@ -56,8 +56,8 @@ describe('AiStreamMapper buildStreamResult', () => {
     const call = streamTextMock.mock.calls.at(-1)?.[0] as { toolChoice?: string; activeTools?: string[]; stopWhen: Array<unknown> };
     expect(call.toolChoice).toBe('required');
     expect(call.activeTools).toEqual(['send_task']);
-    expect(call.stopWhen).toHaveLength(3);
-    const stop = call.stopWhen[2] as (input: unknown) => boolean;
+    expect(call.stopWhen).toHaveLength(5);
+    const stop = call.stopWhen.at(-1) as (input: unknown) => boolean;
     expect(
       stop({
         steps: [
@@ -73,11 +73,18 @@ describe('AiStreamMapper buildStreamResult', () => {
 
 it('stops a scoped team only after a correlated accepted submit result', async () => {
   const { AiStreamMapper } = await import('@/server/lilka/messages/outbound/mappers/ai-stream.mapper');
-  await new AiStreamMapper().buildStreamResult({ settings: {}, model: { modelId: 'team-model' } as never, messages: [], tools: { submit_result: {} as never }, stopAfterAcceptedSubmit: true });
+  await new AiStreamMapper().buildStreamResult({
+    settings: {},
+    model: { modelId: 'team-model' } as never,
+    messages: [],
+    tools: { submit_result: {} as never },
+    stopAfterAcceptedSubmit: true,
+  });
   const call = streamTextMock.mock.calls.at(-1)?.[0] as { stopWhen: Array<unknown> };
   const stop = call.stopWhen.at(-1) as (input: unknown) => boolean;
   const toolCalls = [{ toolName: 'submit_result', toolCallId: 'submit' }];
-  const check = (output: unknown, name = 'submit_result', id = 'submit') => stop({ steps: [{ toolCalls, toolResults: [{ toolName: name, toolCallId: id, output }] }] });
+  const check = (output: unknown, name = 'submit_result', id = 'submit') =>
+    stop({ steps: [{ toolCalls, toolResults: [{ toolName: name, toolCallId: id, output }] }] });
   expect(stop({ steps: [{ toolCalls }] })).toBe(false);
   expect(check({ accepted: false })).toBe(false);
   expect(check({ accepted: true }, 'other_tool')).toBe(false);

@@ -44,7 +44,7 @@ export function createStreamUpdateScheduler<T>(commit: (value: T) => void, optio
     latestReader = undefined;
     latestValue = undefined;
     hasValue = false;
-    const value = read ? read() : pendingValue as T;
+    const value = read ? read() : (pendingValue as T);
     commit(value);
   };
 

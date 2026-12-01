@@ -5,7 +5,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Update
 export class MarketplaceInstallationEntity {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column() catalog!: 'public' | 'paid';
-  @Column() artifactType!: 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
+  @Column() artifactType!: 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook';
   @Column() catalogId!: string;
   @Column() version!: string;
   @Column() digest!: string;

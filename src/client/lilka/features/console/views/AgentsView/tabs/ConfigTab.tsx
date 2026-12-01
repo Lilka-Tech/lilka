@@ -216,11 +216,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </div>
       </CollapsibleCard>
 
-      <AgentIoProfileSection
-        agent={agent}
-        readOnly={nativeIdentity}
-        onChange={(ioProfile) => updateField('ioProfile', ioProfile as never)}
-      />
+      <AgentIoProfileSection agent={agent} readOnly={nativeIdentity} onChange={(ioProfile) => updateField('ioProfile', ioProfile as never)} />
 
       <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle={uiText('console.knowledge.labs.tool.access.help.a1c040')}>
         <KnowledgeLabBindings

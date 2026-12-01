@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -43,10 +43,14 @@ export function shouldApplyActiveGenerationGrace(lastActiveGenerations, lastHeal
   return now - lastHealthyAt <= DEFAULT_ACTIVE_GENERATION_GRACE_MS;
 }
 
-export function resolveRuntimeHeartbeatPath() {
-  if (process.env.LILKA_RUNTIME_HEARTBEAT_FILE?.trim()) return process.env.LILKA_RUNTIME_HEARTBEAT_FILE.trim();
-  if (process.env.LILKA_DATABASE_PATH) return join(dirname(process.env.LILKA_DATABASE_PATH), 'runtime-heartbeat.json');
-  return join(homedir(), '.lilka', 'runtime-heartbeat.json');
+export function resolveRuntimeHeartbeatPath(env = process.env, home = homedir()) {
+  if (env.LILKA_RUNTIME_HEARTBEAT_FILE?.trim()) return env.LILKA_RUNTIME_HEARTBEAT_FILE.trim();
+  if (env.LILKA_DATABASE_PATH) return join(dirname(env.LILKA_DATABASE_PATH), 'runtime-heartbeat.json');
+  const unifiedRoot = join(home, '.config', 'lilkatech', 'lilka');
+  const legacyRoot = join(home, '.lilka');
+  if (existsSync(unifiedRoot)) return join(unifiedRoot, 'runtime-heartbeat.json');
+  if (existsSync(legacyRoot)) return join(legacyRoot, 'runtime-heartbeat.json');
+  return join(unifiedRoot, 'runtime-heartbeat.json');
 }
 
 export function readGenerationHeartbeatFromDisk(now = Date.now()) {

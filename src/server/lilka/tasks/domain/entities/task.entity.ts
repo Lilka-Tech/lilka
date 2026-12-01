@@ -1,9 +1,9 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
+import type { WorkspaceExecutionSnapshot, WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import type { TriggerExecutionEnvelope } from '@/server/lilka/triggers/domain/types/trigger-execution.types';
-import type { WorkspaceExecutionSnapshot, WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { TaskStatus as TaskStatusEnum } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType as TaskTypeEnum } from '@/server/shared/enums/workflows/task-type.enum';
 import { WorkspaceStrategy } from '../enums/workspace-strategy.enum';
@@ -97,12 +97,6 @@ export class TaskEntity {
 
   @Column('simple-json', { nullable: true })
   stepExecutions?: StepExecutionRecord[] | null;
-
-  @Column({ nullable: true })
-  agencyVersionId?: string | null;
-
-  @Column({ nullable: true })
-  agencyVersionLabel?: string | null;
 
   @Column('simple-json', { nullable: true })
   agentVersions?: AgentVersionSnapshot[] | null;

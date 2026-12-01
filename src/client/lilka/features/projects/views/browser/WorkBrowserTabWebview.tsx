@@ -104,10 +104,13 @@ export function WorkBrowserTabWebview({
       domReadyRef.current = true;
       try {
         const id = webview.getWebContentsId?.();
-        if (id) void window.electronAPI?.getWorkBrowserGuestProtection?.(id).then(state => {
-          if (state) callbacksRef.current.onProtectionSnapshot?.(state);
-        });
-      } catch { /* Unknown remains protected. */ }
+        if (id)
+          void window.electronAPI?.getWorkBrowserGuestProtection?.(id).then((state) => {
+            if (state) callbacksRef.current.onProtectionSnapshot?.(state);
+          });
+      } catch {
+        /* Unknown remains protected. */
+      }
       onTitleUpdated(new Event('dom-ready'));
       callbacksRef.current.onGuestDomReady?.(tabId, webview);
     };

@@ -28,11 +28,7 @@ export class AcpSetupBudget {
       circuits: this.circuits.size,
     };
   }
-  private async invoke<T>(
-    operation: (signal: AbortSignal) => Promise<T>,
-    signal: AbortSignal,
-    cleanupLate?: (value: T) => Promise<void>,
-  ): Promise<T> {
+  private async invoke<T>(operation: (signal: AbortSignal) => Promise<T>, signal: AbortSignal, cleanupLate?: (value: T) => Promise<void>): Promise<T> {
     if (this.outstanding >= 32) throw new AcpSetupBudgetError('ACP_SETUP_CAPACITY');
     this.outstanding++;
     const ticket = Symbol();

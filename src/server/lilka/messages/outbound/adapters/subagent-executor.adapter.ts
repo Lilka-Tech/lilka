@@ -1,11 +1,3 @@
-import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
-import { JournalTranscriptRetention } from '../../domain/services/journal-transcript-retention';
-import { StreamRunRetention } from '../../domain/services/stream-resource-budget';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { InlineChildJournalAttempt } from '../../domain/services/inline-child-journal';
-import { acceptedDiscoverySubmission } from '../../domain/services/task-control-tool-result';
-import { BoundedEventChannel as AsyncEventChannel } from '@/server/lilka/messages/domain/services/bounded-event-channel';
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -14,18 +6,30 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
+import { BoundedEventChannel as AsyncEventChannel } from '@/server/lilka/messages/domain/services/bounded-event-channel';
+import {
+  childDeniedEngines,
+  childRuntimeModel,
+  childRuntimeTextStream,
+  prepareChildContext,
+  snapshotChildAgent,
+} from '@/server/lilka/messages/domain/services/cognitive-child-stream';
+import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { StreamRunRetention } from '@/server/shared/helpers/http/stream-resource-budget';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import type {
   AttachedSkillMetadata,
   DomainLanguageModelUsage,
   DomainProviderMetadata,
+  StoredStreamPart,
   SubagentDiscoveryContext,
   SubagentGenerationResult,
   SubagentStreamEvent,
@@ -34,19 +38,24 @@ import { isSubagentMessageToolName, SUBAGENT_TOOL_NAMES } from '@/server/shared/
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
-import { SubagentMessageDispatcherContract } from '../../domain/contracts/subagent-message-dispatcher.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
+import { SubagentMessageDispatcherContract } from '../../domain/contracts/subagent-message-dispatcher.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { AgentCapabilityResolverService, type ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
+import { InlineChildJournalAttempt } from '../../domain/services/inline-child-journal';
+import { JournalTranscriptRetention } from '../../domain/services/journal-transcript-retention';
 import { PersistedSubagentService } from '../../domain/services/persisted-subagent.service';
 import { SubagentDialogueCoordinator } from '../../domain/services/subagent-dialogue-coordinator.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
-import { childDeniedEngines, childRuntimeModel, childRuntimeTextStream, prepareChildContext, snapshotChildAgent } from './cognitive-child-stream';
+import { acceptedDiscoverySubmission } from '../../domain/services/task-control-tool-result';
 
 const CHILD_RETENTION = Symbol('inline-child-retention');
 const CHILD_TRANSCRIPT = Symbol('inline-child-transcript');
-type ChargedChildContext = SubagentExecutionContext & { [CHILD_RETENTION]?: StreamRunRetention; [CHILD_TRANSCRIPT]?: {owner:JournalTranscriptRetention;parts:StoredStreamPart[]} };
+type ChargedChildContext = SubagentExecutionContext & {
+  [CHILD_RETENTION]?: StreamRunRetention;
+  [CHILD_TRANSCRIPT]?: { owner: JournalTranscriptRetention; parts: StoredStreamPart[] };
+};
 type InlineSubagentExecutionContext = SubagentExecutionContext & { parentDialogueRunId?: string | null; answeringParentQuestion?: boolean };
 
 type SubagentToolCallArgs = {
@@ -174,8 +183,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       } as InlineSubagentExecutionContext;
     }
     const childRetention = new StreamRunRetention();
-    const childTranscript={owner:new JournalTranscriptRetention(),parts:[] as StoredStreamPart[]};
-    params.executionContext = {...params.executionContext,[CHILD_RETENTION]:childRetention,[CHILD_TRANSCRIPT]:childTranscript} as ChargedChildContext;
+    const childTranscript = { owner: new JournalTranscriptRetention(), parts: [] as StoredStreamPart[] };
+    params.executionContext = { ...params.executionContext, [CHILD_RETENTION]: childRetention, [CHILD_TRANSCRIPT]: childTranscript } as ChargedChildContext;
     let finalized = false;
     this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
     try {
@@ -225,7 +234,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             : undefined;
       if (handle && persistence) {
         finalized = true;
-        generation = await persistence.finishInline(handle, generation, failure, value=>childRetention.retain(value));
+        generation = await persistence.finishInline(handle, generation, failure, (value) => childRetention.retain(value));
       }
       if (failure) {
         yield { type: 'subagent-error', subagentId, depth, error: failure.message };
@@ -237,19 +246,27 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       if (handle && persistence && !finalized) {
         finalized = true;
         const failure = error instanceof Error ? error.message : String(error);
-        const result = await persistence.finishInline(handle, { text: '', error: failure, ...(params.abortSignal?.aborted ? { cancelled: true } : {}) }, error, value=>childRetention.retain(value));
+        const result = await persistence.finishInline(
+          handle,
+          { text: '', error: failure, ...(params.abortSignal?.aborted ? { cancelled: true } : {}) },
+          error,
+          (value) => childRetention.retain(value),
+        );
         yield { type: 'subagent-error', subagentId, depth, error: failure };
         return { ...result, error: failure };
       }
       throw error;
     } finally {
       try {
-      if (handle && persistence && !finalized) {
-        finalized = true;
-        const error = new Error('SUBAGENT_CANCELLED');
-        await persistence.finishInline(handle, { text: '', error: error.message, cancelled: true }, error, value=>childRetention.retain(value));
+        if (handle && persistence && !finalized) {
+          finalized = true;
+          const error = new Error('SUBAGENT_CANCELLED');
+          await persistence.finishInline(handle, { text: '', error: error.message, cancelled: true }, error, (value) => childRetention.retain(value));
+        }
+      } finally {
+        childRetention.clear();
+        childTranscript.owner.clear();
       }
-      } finally {childRetention.clear();childTranscript.owner.clear();}
     }
   }
 
@@ -501,58 +518,69 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         createdAt: new Date(),
         contextExcluded: false,
       }));
-      const childJournal = executionContext?.conversationId && executionContext.generationRunId && executionContext.childId === executionContext.conversationId
-        ? await InlineChildJournalAttempt.prepare(moduleRef.get(ExecutionJournalService, { strict: false }), moduleRef.get(ExecutionTraceService, { strict: false }), {
-          projectId: executionContext.projectId??null, principalId: executionContext.userProfileId??undefined, conversationId: executionContext.conversationId, generationRunId: executionContext.generationRunId, modelId: model.id, signal: abortSignal,
-        }) : undefined;
+      const childJournal =
+        executionContext?.conversationId && executionContext.generationRunId && executionContext.childId === executionContext.conversationId
+          ? await InlineChildJournalAttempt.prepare(
+              moduleRef.get(ExecutionJournalService, { strict: false }),
+              moduleRef.get(ExecutionTraceService, { strict: false }),
+              {
+                projectId: executionContext.projectId ?? null,
+                principalId: executionContext.userProfileId ?? undefined,
+                conversationId: executionContext.conversationId,
+                generationRunId: executionContext.generationRunId,
+                modelId: model.id,
+                signal: abortSignal,
+              },
+            )
+          : undefined;
       const rawStream = runtime.generateStream({
-            transcriptRetention:childJournal?(executionContext as ChargedChildContext|undefined)?.[CHILD_TRANSCRIPT]?.owner:undefined,
-            agent: child,
-            model: childRuntimeModel(child, model),
-            userSettings,
-            context: executionContext?.workspaceRoot ? { currentPath: executionContext.workspaceRoot } : undefined,
-            parsedPrompt: [{ type: 'text', text: latest.content }],
-            history: history as never[],
-            memoryContext: context.memoryContext,
-            knowledgeContext: context.knowledge.context,
-            userProfileId: executionContext?.userProfileId,
-            sessionContext,
-            projectId: executionContext?.projectId ?? undefined,
-            conversationId: executionContext?.conversationId ?? undefined,
-            generationRunId: executionContext?.generationRunId ?? undefined,
-            traceId: childJournal?.executionId ?? executionContext?.traceId,
-            modelCallId: childJournal?.modelCallId,
-            onProviderRequest: childJournal?.beforeDispatch,
-            agentId: child.id,
-            abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
-            subagentExecutionContext: executionContext,
-            childExecution: {
+        transcriptRetention: childJournal ? (executionContext as ChargedChildContext | undefined)?.[CHILD_TRANSCRIPT]?.owner : undefined,
+        agent: child,
+        model: childRuntimeModel(child, model),
+        userSettings,
+        context: executionContext?.workspaceRoot ? { currentPath: executionContext.workspaceRoot } : undefined,
+        parsedPrompt: [{ type: 'text', text: latest.content }],
+        history: history as never[],
+        memoryContext: context.memoryContext,
+        knowledgeContext: context.knowledge.context,
+        userProfileId: executionContext?.userProfileId,
+        sessionContext,
+        projectId: executionContext?.projectId ?? undefined,
+        conversationId: executionContext?.conversationId ?? undefined,
+        generationRunId: executionContext?.generationRunId ?? undefined,
+        traceId: childJournal?.executionId ?? executionContext?.traceId,
+        modelCallId: childJournal?.modelCallId,
+        onProviderRequest: childJournal?.beforeDispatch,
+        agentId: child.id,
+        abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+        subagentExecutionContext: executionContext,
+        childExecution: {
+          depth,
+          maxDepth: executionContext?.maxDepth ?? SubagentExecutorAdapter.MAX_DEPTH,
+          maxToolSteps: SubagentExecutorAdapter.MAX_TOOL_STEPS,
+          role,
+          parentAgentId: executionContext?.parentAgentId ?? parentAgent.id,
+          childId: executionContext?.childId ?? randomUUID(),
+          policySource: 'inherit_snapshot',
+          delegation: 'caller',
+          ancestorDeniedEngines: executionContext?.ancestorDeniedEngines ?? [],
+          attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
+          buildTools: async () =>
+            this.buildToolsForDepth(
+              child,
+              model,
+              userSettings,
               depth,
-              maxDepth: executionContext?.maxDepth ?? SubagentExecutorAdapter.MAX_DEPTH,
-              maxToolSteps: SubagentExecutorAdapter.MAX_TOOL_STEPS,
               role,
-              parentAgentId: executionContext?.parentAgentId ?? parentAgent.id,
-              childId: executionContext?.childId ?? randomUUID(),
-              policySource: 'inherit_snapshot',
-              delegation: 'caller',
-              ancestorDeniedEngines: executionContext?.ancestorDeniedEngines ?? [],
-              attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-              buildTools: async () =>
-                this.buildToolsForDepth(
-                  child,
-                  model,
-                  userSettings,
-                  depth,
-                  role,
-                  await this.agentCapabilityResolver.resolve(child.id, executionContext?.projectId as UUID | undefined),
-                  memoryContext,
-                  sessionContext,
-                  abortSignal,
-                  executionContext,
-                ),
-            },
-          });
-      return { fullStream: childRuntimeTextStream(childJournal ? childJournal.track(rawStream) : rawStream), completeAttempt:childJournal?.markNormalStop };
+              await this.agentCapabilityResolver.resolve(child.id, executionContext?.projectId as UUID | undefined),
+              memoryContext,
+              sessionContext,
+              abortSignal,
+              executionContext,
+            ),
+        },
+      });
+      return { fullStream: childRuntimeTextStream(childJournal ? childJournal.track(rawStream) : rawStream), completeAttempt: childJournal?.markNormalStop };
     }
   }
 
@@ -697,7 +725,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
    * parent-answer loop is NOT awaited behind the workers — that would deadlock,
    * since workers block on `ask_parent` waiting for the leader to answer.
    */
-  private async *runLeaderCoordination(params: {
+  private async *runLeaderCoordination(input: {
     model: ModelEntity;
     systemPrompt: string;
     prompt: string;
@@ -712,6 +740,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
+    let params = input;
     const coordinationAbort = new AbortController();
     params = { ...params, abortSignal: params.abortSignal ? AbortSignal.any([params.abortSignal, coordinationAbort.signal]) : coordinationAbort.signal };
     const { model, systemPrompt, prompt, parentAgent, userSettings, depth, subagentId, runId } = params;
@@ -1181,7 +1210,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
   }
 
   private async *processStream(
-    result: { fullStream: AsyncIterable<TextStreamPart<ToolSet>>;completeAttempt?:()=>void },
+    result: { fullStream: AsyncIterable<TextStreamPart<ToolSet>>; completeAttempt?: () => void },
     subagentId: string,
     depth: number,
     parentAgent: AgentEntity,
@@ -1200,8 +1229,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
 
     const discoveryCalls = new Map<string, { toolName: string; input: unknown }>();
     for await (const chunk of result.fullStream) {
-      const transcript=(executionContext as ChargedChildContext|undefined)?.[CHILD_TRANSCRIPT];
-      if(transcript)transcript.owner.append(transcript.parts,chunk as StoredStreamPart);
+      const transcript = (executionContext as ChargedChildContext | undefined)?.[CHILD_TRANSCRIPT];
+      if (transcript) transcript.owner.append(transcript.parts, chunk as StoredStreamPart);
       const submission = this.discoverySubmission(chunk, discoveryCalls);
       if (submission !== undefined) {
         result.completeAttempt?.();

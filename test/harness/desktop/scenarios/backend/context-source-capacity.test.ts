@@ -1,9 +1,9 @@
-import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
-import { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
-import { ContextCheckpointPointerEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint-pointer.entity';
+import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
+import { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
+import { ContextCheckpointPointerEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint-pointer.entity';
 import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { ConversationExportController } from '@/server/lilka/messages/inbound/routers/conversation-export.controller';
-import { migrateMessageHistoryLookupSchema } from '@/server/lilka/database/initialize-lilka-data-source';
+import { migrateMessageHistoryLookupSchema } from '@/server/lilka/bootstrap/initialize-lilka-data-source';
 import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';

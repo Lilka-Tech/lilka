@@ -7,6 +7,7 @@ import { SkillFilesystemContract } from './domain/contracts/skill-filesystem.con
 import { SkillEntity } from './domain/entities/skill.entity';
 import { SkillFileEntity } from './domain/entities/skill-file.entity';
 import { SkillGroupEntity } from './domain/entities/skill-group.entity';
+import { SkillPackageRevisionEntity } from './domain/entities/skill-package-revision.entity';
 import { SkillRepository } from './domain/repositories/skill.repository';
 import { SkillFileRepository } from './domain/repositories/skill-file.repository';
 import { SkillGroupRepository } from './domain/repositories/skill-group.repository';
@@ -60,7 +61,10 @@ import { SkillInstallationOriginMigration } from './outbound/seed/skill-installa
 import { SkillScopeUniquenessMigration } from './outbound/seed/skill-scope-uniqueness.migration';
 
 @Module({
-  imports: [SecretsModule, TypeOrmModule.forFeature([MarketplaceInstallationEntity, SkillEntity, SkillFileEntity, SkillGroupEntity])],
+  imports: [
+    SecretsModule,
+    TypeOrmModule.forFeature([MarketplaceInstallationEntity, SkillEntity, SkillFileEntity, SkillGroupEntity, SkillPackageRevisionEntity]),
+  ],
   providers: [
     SkillMutationService,
     SkillGroupService,

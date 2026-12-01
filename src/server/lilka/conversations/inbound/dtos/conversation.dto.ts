@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
+import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/projects/worktrees/inbound/dtos/worktree.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -247,7 +247,36 @@ export type ConversationListItemResponse = Omit<z.infer<typeof ConversationListI
 export type ConversationListResponse = ConversationListItemResponse[];
 export type DeleteConversationResponse = z.infer<typeof DeleteConversationResponseSchema>;
 
-export const QueryConversationCheckpointPageSchema = z.object({ id: z.string(), beforeVersion: z.number().int().positive().optional(), limit: z.number().int().min(1).max(32).optional() });
+export const QueryConversationCheckpointPageSchema = z.object({
+  id: z.string(),
+  beforeVersion: z.number().int().positive().optional(),
+  limit: z.number().int().min(1).max(32).optional(),
+});
 export const ConversationCheckpointPageSchema = z.object({ checkpoints: z.array(ConversationContextCheckpointSchema), nextVersion: z.number().nullable() });
-export const QueryConversationCheckpointRangeSchema = z.object({ id: z.string(), checkpointId: z.string(), field: z.enum(['summary','sourceReferences']), offset: z.number().int().nonnegative().optional(), limitBytes: z.number().int().min(4).max(16384).optional() });
-export const ConversationCheckpointRangeSchema = z.object({ field: z.enum(['summary','sourceReferences']), offset: z.number().int().nonnegative(), nextOffset: z.number().int().nonnegative().nullable(), totalCharacters: z.number().int().nonnegative(), text: z.string(), offsetUnit: z.literal('unicode-code-points') });
+export const QueryConversationCheckpointRangeSchema = z.object({
+  id: z.string(),
+  checkpointId: z.string(),
+  field: z.enum(['summary', 'sourceReferences']),
+  offset: z.number().int().nonnegative().optional(),
+  limitBytes: z.number().int().min(4).max(16384).optional(),
+});
+export const ConversationCheckpointRangeSchema = z.object({
+  field: z.enum(['summary', 'sourceReferences']),
+  offset: z.number().int().nonnegative(),
+  nextOffset: z.number().int().nonnegative().nullable(),
+  totalCharacters: z.number().int().nonnegative(),
+  text: z.string(),
+  offsetUnit: z.literal('unicode-code-points'),
+});
+
+// Reconstructed contract: import markdown into a conversation.
+export const ImportConversationMarkdownSchema = z.object({
+  markdown: z.string(),
+  filename: z.string().nullable().optional(),
+  title: z.string().nullable().optional(),
+  targetId: z.string().nullable().optional(),
+  targetName: z.string().nullable().optional(),
+  kind: z.string().nullable().optional(),
+  surface: z.string().nullable().optional(),
+  projectId: z.string().nullable().optional(),
+});

@@ -51,6 +51,8 @@ export const SkillResponseSchema = z.object({
     })
     .nullable(),
   metadataProjected: z.boolean().optional(),
+  scopeTier: z.string().nullable().optional(),
+  subprojectPath: z.string().nullable().optional(),
   fileCount: z.number().int().nonnegative(),
 });
 
@@ -184,3 +186,18 @@ export function toSkillGroupResponse(entity: SkillGroupEntity | SkillGroupWithSk
 export function toSkillGroupListResponse(entities: Array<SkillGroupEntity | SkillGroupWithSkills>): SkillGroupResponse[] {
   return entities.map((entity) => toSkillGroupResponse(entity));
 }
+
+export const SkillToolInputSchema = z.object({ skillId: z.string().min(1) });
+export const SkillToolResponseSchema = z.object({
+  exists: z.boolean(),
+  slug: z.string(),
+  rawYaml: z.string().nullable(),
+});
+export const SaveSkillToolInputSchema = z.object({ skillId: z.string().min(1), rawYaml: z.string().min(1) });
+export const SkillEnvDriftResponseSchema = z.object({
+  hasEnvExample: z.boolean(),
+  envFileExists: z.boolean(),
+  requiredKeys: z.array(z.string()),
+  missingKeys: z.array(z.string()),
+});
+export type SaveSkillToolInput = z.infer<typeof SaveSkillToolInputSchema>;

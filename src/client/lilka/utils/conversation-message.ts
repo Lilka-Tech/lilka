@@ -74,11 +74,23 @@ export function conversationMessageIdentity(message: ConversationMessage & { del
 function effectiveMessageTool(tool: MessageTool): string | null {
   const directName = tool.name.split('/').pop() ?? tool.name;
   if (MESSAGE_TOOLS.has(directName)) return directName;
-  if (!['@lilka-workspace/execute_tool', 'lilka-workspace/execute_tool', 'lilka-workspace: execute_tool'].includes(tool.name)) return null;
+  if (
+    ![
+      'call_tool',
+      'execute_tool',
+      '@lilka-workspace/call_tool',
+      '@lilka-workspace/execute_tool',
+      'lilka-workspace/call_tool',
+      'lilka-workspace/execute_tool',
+      'lilka-workspace: call_tool',
+      'lilka-workspace: execute_tool',
+    ].includes(tool.name)
+  )
+    return null;
   try {
     let input = JSON.parse(tool.input ?? '') as Record<string, unknown>;
     if (!input || typeof input !== 'object') return null;
-    if (input.providerIdentifier === 'lilka-workspace' && input.toolName === 'execute_tool') {
+    if (input.providerIdentifier === 'lilka-workspace' && (input.toolName === 'call_tool' || input.toolName === 'execute_tool')) {
       if (!input.args || typeof input.args !== 'object') return null;
       input = input.args as Record<string, unknown>;
     }
@@ -97,8 +109,9 @@ function readConversationMessageResults(value: unknown, spawn: boolean, blockedT
       if (typeof candidate === 'string') return read(JSON.parse(candidate), depth + 1, member);
       if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return [];
       const result = candidate as Record<string, unknown>;
-      const members = spawn ? ['results', 'subagents'].flatMap((key) => Array.isArray(result[key]) ? (result[key] as unknown[]).slice(0, 32) : []) : [];
-      const direct = parseConversationMessage(result.conversationMessage) ??
+      const members = spawn ? ['results', 'subagents'].flatMap((key) => (Array.isArray(result[key]) ? (result[key] as unknown[]).slice(0, 32) : [])) : [];
+      const direct =
+        parseConversationMessage(result.conversationMessage) ??
         parseConversationMessage((result.extra as Record<string, unknown> | undefined)?.conversationMessage);
       const receipt = readDurableReceipt(result);
       const failed = result.isError === true || result.success === false || result.status === 'error' || Boolean(result.error);
@@ -106,9 +119,10 @@ function readConversationMessageResults(value: unknown, spawn: boolean, blockedT
       // points to the standalone source message and must not duplicate its card.
       const duplicate = typeof result.sourceMessageId === 'string' && result.durableReceipt !== true;
       const malformedReceipt = result.durableReceipt === true && !receipt;
-      const messages: SentConversationMessage[] = direct && !duplicate && !malformedReceipt &&
-        (receipt || (!failed && (!blockedTool || (member && allowPartialMember))))
-        ? [{ ...direct, ...(receipt ? { deliveryReceipt: receipt } : {}) }] : [];
+      const messages: SentConversationMessage[] =
+        direct && !duplicate && !malformedReceipt && (receipt || (!failed && (!blockedTool || (member && allowPartialMember))))
+          ? [{ ...direct, ...(receipt ? { deliveryReceipt: receipt } : {}) }]
+          : [];
       if (failed && !receipt) return members.flatMap((item) => read(item, depth + 1, true));
       messages.push(...members.flatMap((item) => read(item, depth + 1, true)));
       if (result.Json !== undefined) messages.push(...read(result.Json, depth + 1, member));

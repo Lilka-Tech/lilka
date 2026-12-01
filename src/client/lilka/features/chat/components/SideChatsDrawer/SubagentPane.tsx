@@ -1,4 +1,3 @@
-import { SubagentTopBar } from './SubagentTopBar';
 import { useCallback, useEffect, useState } from 'react';
 import { ackPendingSideChatComment, drainPendingSideChatComments } from '@/client/lilka/features/chat/sideChatTargets';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
@@ -9,6 +8,7 @@ import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos
 import { uploadAttachments } from '../../uploadAttachments';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '../ChatComposer';
 import { MessagesList } from '../MessagesList';
+import { SubagentTopBar } from './SubagentTopBar';
 
 export interface SubagentPaneProps {
   conversation: ConversationResponse;

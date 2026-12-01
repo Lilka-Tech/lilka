@@ -1,14 +1,12 @@
-import { GenerationRunHookDiagnosticsService } from '../../domain/services/generation-run-hook-diagnostics.service';
 import { randomUUID } from 'node:crypto';
-import { ModuleRef } from '@nestjs/core';
-import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
-import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
-import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { BackgroundProcessRegistry } from '@/server/lilka/tools/domain/services/background-process-registry.service';
 import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
@@ -16,10 +14,12 @@ import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/
 import { getAgencyRuntimeCapability, isAgencyRuntimeCapabilityExposed } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { toolExecutionFailureCode } from '@/server/shared/helpers/tool-execution-outcome';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
+import { GenerationRunHookDiagnosticsService } from '../../domain/services/generation-run-hook-diagnostics.service';
 import { validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
 import { validateAgentHarnessCapabilities } from './agent-harness-capabilities';
@@ -388,9 +388,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     if (curationAllowed) {
       // Discovery wrappers receive only the already-intersected builtin names;
       // MCP, skills, custom tools and background process wrappers stay absent.
-      for (const name of Object.keys(tools))
-        if (!curationAllowed.has(name) && !['search_tools', 'execute_tool'].includes(name))
-          delete tools[name];
+      for (const name of Object.keys(tools)) if (!curationAllowed.has(name) && !['search_tools', 'execute_tool'].includes(name)) delete tools[name];
       for (const [name, definition] of Object.entries(tools)) {
         const execute = definition.execute;
         if (!execute) continue;
@@ -409,7 +407,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }
     const exposed = toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
     return this.withNativeLifecycle(exposed, options);
-
   }
 
   private withNativeLifecycle(tools: DomainToolSet, options?: ToolSetBuildOptions): DomainToolSet {
@@ -422,10 +419,16 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       if (!execute) continue; // Declaration-only stream interceptors own their control flow.
       definition.execute = async (...args: any[]) => {
         const event = {
-          boundary: 'tool' as const, phase: 'before' as const,
-          operationId: args[1]?.toolCallId ?? randomUUID(), runId: options.generationRunId,
-          planRevision: 0, projectId: options.projectId, agentId: options.agentId, signal: options.abortSignal,
-          conversationId: options.conversationId, taskId: options.taskContext?.taskId,
+          boundary: 'tool' as const,
+          phase: 'before' as const,
+          operationId: args[1]?.toolCallId ?? randomUUID(),
+          runId: options.generationRunId,
+          planRevision: 0,
+          projectId: options.projectId,
+          agentId: options.agentId,
+          signal: options.abortSignal,
+          conversationId: options.conversationId,
+          taskId: options.taskContext?.taskId,
           toolName: name === 'execute_tool' && typeof args[0]?.name === 'string' ? args[0].name : name,
         };
         let errorPhaseEmitted = false;
@@ -435,13 +438,19 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           const failed = toolExecutionFailureCode(result) !== null;
           errorPhaseEmitted = failed;
           if (failed) diagnostics?.recordToolError(options.generationRunId!);
-          const after = await sink.execute({ ...event, phase: failed ? 'error' : 'after', toolStatus: failed ? 'error' : 'success' }, { toolOutput: { output: result } });
+          const after = await sink.execute(
+            { ...event, phase: failed ? 'error' : 'after', toolStatus: failed ? 'error' : 'success' },
+            { toolOutput: { output: result } },
+          );
           return (after.toolOutput as { output?: unknown } | undefined)?.output ?? result;
         } catch (error) {
           if (!errorPhaseEmitted) {
             if (!options.abortSignal?.aborted) diagnostics?.recordToolError(options.generationRunId!);
-            try { await sink.execute({ ...event, phase: options.abortSignal?.aborted ? 'cancel' : 'error', toolStatus: 'error' }, {}); }
-            catch { this.logger.warn('Unable to complete tool failure hook'); }
+            try {
+              await sink.execute({ ...event, phase: options.abortSignal?.aborted ? 'cancel' : 'error', toolStatus: 'error' }, {});
+            } catch {
+              this.logger.warn('Unable to complete tool failure hook');
+            }
           }
           throw error;
         }

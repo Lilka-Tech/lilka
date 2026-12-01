@@ -36,7 +36,7 @@ test('TypeScript mutation rejects missing, failed, unknown and regressed outcome
 });
 
 test('mutation selects changed persistence or retrieval modules and expands shared changes', () => {
-  expect(mutationTargets(['src/server/lilka/database/sqlite-integrity.service.ts'])).toHaveLength(2);
+  expect(mutationTargets(['src/server/shared/database/sqlite-integrity.service.ts'])).toHaveLength(2);
   expect(mutationTargets(['test/unit/server/lilka/modules/knowledge-labs/entity.test.ts'])).toHaveLength(3);
   expect(mutationTargets(['bun.lock'])).toHaveLength(5);
   expect(mutationTargets(null)).toHaveLength(5);

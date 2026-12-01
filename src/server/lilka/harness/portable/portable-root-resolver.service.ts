@@ -43,7 +43,11 @@ export class PortableRootResolver {
 
     const dedicatedInput = project.harnessRepositoryPath?.trim();
     const mode = dedicatedInput ? 'dedicated' : 'workspace';
-    const requestedRoot = dedicatedInput ? resolve(dedicatedInput) : join(projectRoot, PORTABLE_WORKSPACE_DIRECTORY);
+    const requestedRoot = dedicatedInput
+      ? isAbsolute(dedicatedInput)
+        ? resolve(dedicatedInput)
+        : resolve(projectRoot, dedicatedInput)
+      : join(projectRoot, PORTABLE_WORKSPACE_DIRECTORY);
     const root = await existingCanonicalPath(requestedRoot);
     if (isFilesystemRoot(root)) throw new Error('The filesystem root cannot be a portable root');
     const existing = await lstat(requestedRoot).catch((error: NodeJS.ErrnoException) => {
@@ -51,8 +55,7 @@ export class PortableRootResolver {
       throw error;
     });
     if (existing?.isSymbolicLink()) throw new Error('The portable root cannot be a symbolic link');
-    if (mode === 'dedicated' && (root === projectRoot || isInside(projectRoot, root)))
-      throw new Error('A dedicated Harness repository must be outside the project workspace');
+    if (mode === 'dedicated' && root === projectRoot) throw new Error('The project workspace root cannot be the portable control folder');
 
     const manifestExists = await lstat(join(root, 'lilka.json'))
       .then(() => true)
@@ -69,7 +72,7 @@ export class PortableRootResolver {
       mode,
       root,
       projectRoot,
-      repositoryRoot: mode === 'dedicated' ? root : projectRoot,
+      repositoryRoot: mode === 'dedicated' && !isInside(projectRoot, root) ? root : projectRoot,
       ownershipBoundary: root,
       legacyRoot: null,
       formatVersion: PORTABLE_ROOT_FORMAT_VERSION,

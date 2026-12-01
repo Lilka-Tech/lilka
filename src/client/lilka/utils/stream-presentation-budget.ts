@@ -28,4 +28,6 @@ export function admitStreamPresentationEvent(state: StreamUiState, event: unknow
   return false;
 }
 
-export function resetStreamPresentationBudget(state: StreamUiState): void { credits.delete(state); }
+export function resetStreamPresentationBudget(state: StreamUiState): void {
+  credits.delete(state);
+}

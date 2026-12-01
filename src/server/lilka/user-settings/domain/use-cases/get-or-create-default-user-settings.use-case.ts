@@ -83,7 +83,11 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         return Object.assign(saved, { modelPreferences: [] as ModelPreferenceEntity[] });
       })();
       this.firstCreation = pending;
-      void pending.finally(() => { if (this.firstCreation === pending) this.firstCreation = undefined; }).catch(() => undefined);
+      void pending
+        .finally(() => {
+          if (this.firstCreation === pending) this.firstCreation = undefined;
+        })
+        .catch(() => undefined);
     }
     return this.firstCreation;
   }

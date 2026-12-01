@@ -16,12 +16,10 @@ import { LocalSecretRouter } from './inbound/routers/local-secret.router';
 import { RemoteSessionRouter } from './inbound/routers/remote-session.router';
 import { DesktopSafeStorageAdapter } from './outbound/adapters/desktop-safe-storage.adapter';
 import { HttpCloudSecretsAdapter } from './outbound/adapters/http-cloud-secrets.adapter';
-import { LocalSecretCacheMigrationSeed } from './outbound/seed/local-secret-cache-migration.seed';
 
 @Module({
   imports: [UserSettingsModule, TypeOrmModule.forFeature([LocalSecretCacheEntity, LocalSecretVaultEntity, ProjectEntity])],
   providers: [
-    LocalSecretCacheMigrationSeed,
     LocalSecretCacheService,
     LocalSecretVaultService,
     LinkVerificationService,
@@ -38,7 +36,6 @@ import { LocalSecretCacheMigrationSeed } from './outbound/seed/local-secret-cach
   exports: [
     RemotePlatformSessionService,
     RemotePlatformTransport,
-    LocalSecretCacheMigrationSeed,
     LocalSecretCacheService,
     LocalSecretVaultService,
     LinkVerificationService,

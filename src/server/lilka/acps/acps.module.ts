@@ -3,11 +3,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
-import { AcpDelegationReceiptsService } from './domain/services/acp-delegation-receipts.service';
 import { AcpDelegationInvocationEntity } from './domain/entities/acp-delegation-invocation.entity';
-import { AcpDelegationSchemaMigrationSeed } from './outbound/seed/acp-delegation-schema-migration.seed';
 import { AcpProviderEntity } from './domain/entities/acp-provider.entity';
+import { AcpSubagentTeamPlanEntity } from './domain/entities/acp-subagent-team-plan.entity';
 import { AcpProviderRepository } from './domain/repositories/acp-provider.repository';
+import { AcpDelegationReceiptsService } from './domain/services/acp-delegation-receipts.service';
 import { AcpInstallService } from './domain/services/acp-install.service';
 import { AcpRegistryService } from './domain/services/acp-registry.service';
 import { CreateAcpProviderUseCase } from './domain/use-cases/create-acp-provider.use-case';
@@ -21,11 +21,13 @@ import { TestAcpProviderUseCase } from './domain/use-cases/test-acp-provider.use
 import { UpdateAcpProviderUseCase } from './domain/use-cases/update-acp-provider.use-case';
 import { AcpRouter } from './inbound/routers/acp.router';
 import { AcpProviderRepositoryAdapter } from './outbound/adapters/acp-provider.repository.adapter';
-import { AcpContextWindowMigrationSeed } from './outbound/seed/acp-context-window-migration.seed';
-import { RemoveProfileAcpBindingsSeed } from './outbound/seed/remove-profile-acp-bindings.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AcpProviderEntity, AcpDelegationInvocationEntity]), ToolsModule, forwardRef(() => MessagesModule)],
+  imports: [
+    TypeOrmModule.forFeature([AcpProviderEntity, AcpDelegationInvocationEntity, AcpSubagentTeamPlanEntity]),
+    ToolsModule,
+    forwardRef(() => MessagesModule),
+  ],
   providers: [
     WorkspaceCommandSafetyService,
     AcpRouter,
@@ -41,9 +43,6 @@ import { RemoveProfileAcpBindingsSeed } from './outbound/seed/remove-profile-acp
     InstallFromRegistryUseCase,
     LoginAcpProviderUseCase,
     TestAcpProviderUseCase,
-    AcpContextWindowMigrationSeed,
-    RemoveProfileAcpBindingsSeed,
-    AcpDelegationSchemaMigrationSeed,
     AcpDelegationReceiptsService,
   ],
   exports: [

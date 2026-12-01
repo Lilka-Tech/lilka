@@ -139,7 +139,7 @@ export class CloudHarnessTraversalService {
     const allowedSet = new Set(allowed);
     const filtered = new Map<string, CloudToolAdapter>();
     for (const [name, adapter] of tools) {
-      if (allowedSet.has(name) || name === 'send_task' || name === 'execute_mcp' || name === 'find_mcp' || name.startsWith('mcp:')) {
+      if (allowedSet.has(name) || name === 'send_task' || name === 'call_tool' || name === 'search_tools' || name.startsWith('mcp:')) {
         filtered.set(name, adapter);
       }
     }

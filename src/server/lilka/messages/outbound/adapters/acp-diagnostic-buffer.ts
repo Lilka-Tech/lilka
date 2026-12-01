@@ -36,7 +36,8 @@ export class AcpDiagnosticBuffer {
     return Buffer.concat([this.storage.subarray(this.cursor), this.storage.subarray(0, this.cursor)]);
   }
   private completeRange(tail: Buffer, start = 0): { start: number; end: number } {
-    while (start < tail.length && (tail[start] & 0xc0) === 0x80) start++;
+    let cursor = start;
+    while (cursor < tail.length && (tail[cursor] & 0xc0) === 0x80) cursor++;
     let end = tail.length;
     if (end > start) {
       let lead = end - 1;

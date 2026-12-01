@@ -1,20 +1,17 @@
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
-import { NormalizedTeamStore } from './normalized-team-store';
-import type { SubagentExecutionContext } from '../contracts/subagent-executor.contract';
-import type { EngineRef } from '@/server/shared/types/execution-sequence';
-import { childDeniedEngines, snapshotChildAgent } from '../../outbound/adapters/cognitive-child-stream';
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { DataSource, In } from 'typeorm';
-import { AcpDelegationSchemaMigrationSeed } from '@/server/lilka/acps/outbound/seed/acp-delegation-schema-migration.seed';
-import { readNativeDelegationTarget } from '@/server/lilka/agents/domain/services/native-delegation-target';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { readNativeDelegationTarget } from '@/server/lilka/agents/domain/services/native-delegation-target';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { childDeniedEngines, snapshotChildAgent } from '@/server/lilka/messages/domain/services/cognitive-child-stream';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import type { EngineRef } from '@/server/shared/types/execution-sequence';
 import type {
   ConversationMessageProvenance,
   MessageStreamChunk,
@@ -22,11 +19,13 @@ import type {
   SubagentDeliveryReceipt,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AiContract } from '../contracts/ai.contract';
 import { AgentContract } from '../contracts/agent.contract';
+import { AiContract } from '../contracts/ai.contract';
+import type { SubagentExecutionContext } from '../contracts/subagent-executor.contract';
 import { SubagentMessageDispatcherContract } from '../contracts/subagent-message-dispatcher.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
+import { NormalizedTeamStore } from './normalized-team-store';
 import { PersistedSubagentService } from './persisted-subagent.service';
 import { SubagentDeliveryService } from './subagent-delivery.service';
 
@@ -90,12 +89,11 @@ export class AcpTeamCoordinatorService {
   ) {}
 
   private prepared?: Promise<void>;
-  private prepare() {
-    return (this.prepared ??= new AcpDelegationSchemaMigrationSeed(this.db).run());
-  }
+  private prepare() {}
   private teamStore?: NormalizedTeamStore<AcpTeamPlan>;
   private get store() {
-    return (this.teamStore ??= new NormalizedTeamStore<AcpTeamPlan>(this.db));
+    if (!this.teamStore) this.teamStore = new NormalizedTeamStore<AcpTeamPlan>(this.db);
+    return this.teamStore;
   }
   private async load(id: UUID): Promise<AcpTeamPlan | null> {
     await this.prepare();
@@ -606,41 +604,40 @@ export class AcpTeamCoordinatorService {
         };
       };
       const settings = await this.settings.getOrCreateDefault();
-      const stream = leaderStream = this.moduleRef
-        .get(AiContract, { strict: false })
-        .generateStream({
-          agent: {
-            ...leader,
-            systemPrompt: `${leader.systemPrompt || ''}\nYou coordinate this durable team. For tasks not yet created, delegate with spawn_subagent taskIndex. For existing workers use message_subagent with their persisted IDs; do not spawn them again. If a worker is still processing, inspect_subagent_delivery with its receiptId before sending new work. Use only your direct worker chats. Inspect the actual results and provide a final synthesis; do not replace delegation with prose.\nObjective: ${plan.objective}\nDeclared workers: ${JSON.stringify((await this.load(plan.leaderConversationId))?.workers.map((worker, taskIndex) => ({ taskIndex, name: worker.name, subagentId: worker.subagentId, state: worker.state, receiptId: worker.result?.receiptId, executionStatus: worker.result?.executionStatus })))}`,
-          },
-          model: leader.model!,
-          userSettings: settings,
-          history,
-          parsedPrompt: [{ type: 'text', text: prompt }],
-          projectId: plan.projectId,
-          conversationId: plan.leaderConversationId,
-          generationRunId: runId,
-          userProfileId: plan.accountUserId,
-          agentId: leader.id,
-          context: plan.workspaceRoot ? { currentPath: plan.workspaceRoot } : undefined,
-          abortSignal: signal,
-          subagentExecutionContext: { admissionTeamId: plan.leaderConversationId },
-          childExecution: {
-            depth: plan.leaderDepth ?? 1,
-            maxDepth: plan.maxDepth ?? 3,
-            maxToolSteps: 8,
-            stopAfterAcceptedSubmit: true,
-            maxOutputTokens: 6000,
-            role: 'team-leader',
-            parentAgentId: plan.callerAgentId,
-            childId: plan.leaderConversationId,
-            policySource: 'own',
-            delegation: 'caller',
-            buildTools,
-            ancestorDeniedEngines: plan.ancestorDeniedEngines ?? [],
-            agentPath: [...new Set([...(plan.agentPath ?? []), plan.callerAgentId, leader.id])],
-          },
-        });
+      const stream = this.moduleRef.get(AiContract, { strict: false }).generateStream({
+        agent: {
+          ...leader,
+          systemPrompt: `${leader.systemPrompt || ''}\nYou coordinate this durable team. For tasks not yet created, delegate with spawn_subagent taskIndex. For existing workers use message_subagent with their persisted IDs; do not spawn them again. If a worker is still processing, inspect_subagent_delivery with its receiptId before sending new work. Use only your direct worker chats. Inspect the actual results and provide a final synthesis; do not replace delegation with prose.\nObjective: ${plan.objective}\nDeclared workers: ${JSON.stringify((await this.load(plan.leaderConversationId))?.workers.map((worker, taskIndex) => ({ taskIndex, name: worker.name, subagentId: worker.subagentId, state: worker.state, receiptId: worker.result?.receiptId, executionStatus: worker.result?.executionStatus })))}`,
+        },
+        model: leader.model!,
+        userSettings: settings,
+        history,
+        parsedPrompt: [{ type: 'text', text: prompt }],
+        projectId: plan.projectId,
+        conversationId: plan.leaderConversationId,
+        generationRunId: runId,
+        userProfileId: plan.accountUserId,
+        agentId: leader.id,
+        context: plan.workspaceRoot ? { currentPath: plan.workspaceRoot } : undefined,
+        abortSignal: signal,
+        subagentExecutionContext: { admissionTeamId: plan.leaderConversationId },
+        childExecution: {
+          depth: plan.leaderDepth ?? 1,
+          maxDepth: plan.maxDepth ?? 3,
+          maxToolSteps: 8,
+          stopAfterAcceptedSubmit: true,
+          maxOutputTokens: 6000,
+          role: 'team-leader',
+          parentAgentId: plan.callerAgentId,
+          childId: plan.leaderConversationId,
+          policySource: 'own',
+          delegation: 'caller',
+          buildTools,
+          ancestorDeniedEngines: plan.ancestorDeniedEngines ?? [],
+          agentPath: [...new Set([...(plan.agentPath ?? []), plan.callerAgentId, leader.id])],
+        },
+      });
+      leaderStream = stream;
       emit?.({ type: 'subagent-start', subagentId: conversation.id, depth: plan.leaderDepth ?? 1, role: conversation.title });
       let next = await stream.next();
       while (!next.done) {
@@ -751,6 +748,7 @@ export class AcpTeamCoordinatorService {
       try {
         if (leaderStream?.return) await leaderStream.return(undefined as never);
       } catch (cleanupError) {
+        // biome-ignore lint/correctness/noUnsafeFinally: cleanup must surface when no primary failure exists.
         if (!failure) throw cleanupError;
         // Preserve the original receiver/provider error, but await the actual
         // provider cleanup before any retained context credit is released.

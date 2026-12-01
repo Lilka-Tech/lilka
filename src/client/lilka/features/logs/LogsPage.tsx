@@ -347,7 +347,13 @@ export function LogsPage() {
                   <Button variant="default" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Refresh" size="sm" />} onClick={refetchAll}>
                     {uiText('components.try.again.04fc24')}
                   </Button>
-                  <Button variant="ghost" size="sm" style={actionButtonStyle} leftIcon={<Icon name="Settings" size="sm" />} onClick={() => navigate('/console/intelligence/catalog')}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    style={actionButtonStyle}
+                    leftIcon={<Icon name="Settings" size="sm" />}
+                    onClick={() => navigate('/console/intelligence/catalog')}
+                  >
                     {uiText('components.open.settings.a6fc79')}
                   </Button>
                 </div>

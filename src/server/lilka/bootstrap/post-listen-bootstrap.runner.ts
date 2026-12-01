@@ -1,34 +1,16 @@
-import { SubagentDeliveryService } from '../messages/domain/services/subagent-delivery.service';
 import { Injectable, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { AgentTopologyRemovalMigrationSeed } from '../agents/outbound/seed/agent-topology-removal-migration.seed';
-import { ExecutionSequenceMigrationSeed } from '../agents/outbound/seed/execution-sequence-migration.seed';
-import { LilkagentProjectsMigrationSeed } from '../agents/outbound/seed/lilkagent-projects-migration.seed';
+import { ExecutionJournalRecoveryService } from '@/server/lilka/messages/journal/application/services/execution-journal-recovery.service';
 import { AppearanceIconSeed } from '../appearance-icons/outbound/seed/appearance-icon.seed';
 import { AppearanceThemeSeed } from '../appearance-themes/outbound/seed/appearance-theme.seed';
-import { ExecutionJournalMigrationSeed } from '../execution-traces/outbound/seed/execution-journal-migration.seed';
-import { ImprovementProposalSourceMigrationSeed } from '../improvements/outbound/seed/improvement-proposal-source-migration.seed';
 import { HistoryCaptureCredentialService } from '../memories/domain/services/history-capture-credential.service';
 import { HistoryDeletionWorkerService } from '../memories/domain/services/history-deletion-worker.service';
 import { HistoryRetentionService } from '../memories/domain/services/history-retention.service';
 import { MemoryStoreLifecycleService } from '../memories/domain/services/memory-store-lifecycle.service';
-import { CurationStageSchemaMigrationSeed } from '../memories/outbound/seed/curation-stage-schema-migration.seed';
-import { HistoryDeletionSchemaMigrationSeed } from '../memories/outbound/seed/history-deletion-schema-migration.seed';
-import { HistorySchemaMigrationSeed } from '../memories/outbound/seed/history-schema-migration.seed';
-import { HistorySourceSchemaMigrationSeed } from '../memories/outbound/seed/history-source-schema-migration.seed';
-import { HistoryTriggerSchemaMigrationSeed } from '../memories/outbound/seed/history-trigger-schema-migration.seed';
-import { HistoryWriteSchemaMigrationSeed } from '../memories/outbound/seed/history-write-schema-migration.seed';
-import { MemoryCurationSchemaMigrationSeed } from '../memories/outbound/seed/memory-curation-schema-migration.seed';
 import { ConversationGenerationBootstrapService } from '../messages/domain/services/conversation-generation-bootstrap.service';
-import { ProjectGitOriginsMigrationSeed } from '../projects/outbound/seed/project-git-origins-migration.seed';
-import { ProjectMemoryInjectionSeed } from '../projects/outbound/seed/project-memory-injection.seed';
-import { ProjectWorkspaceSnapshotMigrationSeed } from '../projects/outbound/seed/project-workspace-snapshot-migration.seed';
-import { AgencyGraphMigrationSeed } from '../steps/outbound/seed/agency-graph-migration.seed';
-import { TaskCommentExecutionScopeMigrationSeed } from '../task-comments/outbound/seed/task-comment-execution-scope-migration.seed';
-import { TaskCommentTypeRemovalMigrationSeed } from '../task-comments/outbound/seed/task-comment-type-removal-migration.seed';
+import { SubagentDeliveryService } from '../messages/domain/services/subagent-delivery.service';
 import { TaskBootstrapService } from '../tasks/domain/services/task-bootstrap.service';
 import { TaskExecutionRecoveryService } from '../tasks/domain/services/task-execution-recovery.service';
-import { TaskArchivedAtMigrationSeed } from '../tasks/outbound/seed/task-archived-at-migration.seed';
 import { ModelPreferenceSeed } from '../user-settings/outbound/seed/model-preference.seed';
 
 export interface PostListenBootstrappable {
@@ -36,28 +18,9 @@ export interface PostListenBootstrappable {
 }
 
 const POST_LISTEN_STEPS: Array<{ name: string; token: Type<unknown> }> = [
-  { name: 'historySchemaMigration', token: HistorySchemaMigrationSeed },
-  { name: 'historyWriteSchemaMigration', token: HistoryWriteSchemaMigrationSeed },
-  { name: 'historySourceSchemaMigration', token: HistorySourceSchemaMigrationSeed },
-  { name: 'historyDeletionSchemaMigration', token: HistoryDeletionSchemaMigrationSeed },
-  { name: 'historyTriggerSchemaMigration', token: HistoryTriggerSchemaMigrationSeed },
-  { name: 'curationStageSchemaMigration', token: CurationStageSchemaMigrationSeed },
-  { name: 'memoryCurationSchemaMigration', token: MemoryCurationSchemaMigrationSeed },
-  { name: 'executionJournalMigration', token: ExecutionJournalMigrationSeed },
-  { name: 'agencyGraphMigration', token: AgencyGraphMigrationSeed },
-  { name: 'projectWorkspaceSnapshotMigration', token: ProjectWorkspaceSnapshotMigrationSeed },
-  { name: 'projectGitOriginsMigration', token: ProjectGitOriginsMigrationSeed },
-  { name: 'projectMemoryInjection', token: ProjectMemoryInjectionSeed },
-  { name: 'executionSequenceMigration', token: ExecutionSequenceMigrationSeed },
-  { name: 'agentTopologyRemovalMigration', token: AgentTopologyRemovalMigrationSeed },
-  { name: 'taskArchivedAtMigration', token: TaskArchivedAtMigrationSeed },
-  { name: 'taskCommentTypeRemovalMigration', token: TaskCommentTypeRemovalMigrationSeed },
-  { name: 'taskCommentExecutionScopeMigration', token: TaskCommentExecutionScopeMigrationSeed },
-  { name: 'improvementProposalSourceMigration', token: ImprovementProposalSourceMigrationSeed },
   { name: 'modelPreference', token: ModelPreferenceSeed },
   { name: 'appearanceTheme', token: AppearanceThemeSeed },
   { name: 'appearanceIcon', token: AppearanceIconSeed },
-  { name: 'lilkagentProjectsMigration', token: LilkagentProjectsMigrationSeed },
   { name: 'memoryStoreLifecycle', token: MemoryStoreLifecycleService },
   { name: 'historyCaptureCredential', token: HistoryCaptureCredentialService },
   { name: 'historyRetention', token: HistoryRetentionService },
@@ -66,6 +29,7 @@ const POST_LISTEN_STEPS: Array<{ name: string; token: Type<unknown> }> = [
   { name: 'subagentReceiptRecovery', token: SubagentDeliveryService },
   { name: 'taskBootstrap', token: TaskBootstrapService },
   { name: 'taskExecutionRecovery', token: TaskExecutionRecoveryService },
+  { name: 'executionJournalRecovery', token: ExecutionJournalRecoveryService },
 ];
 
 @Injectable()

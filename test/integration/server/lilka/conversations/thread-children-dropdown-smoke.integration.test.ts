@@ -1,8 +1,16 @@
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { afterEach } from 'bun:test';
-const historyOwners: ContextSourceOwner[]=[];
-function historyOwner() { const owner=new ContextSourceOwner();historyOwners.push(owner);return owner; }
-afterEach(()=>{for(const owner of historyOwners.splice(0))owner.close();});
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
+
+const historyOwners: ContextSourceOwner[] = [];
+function historyOwner() {
+  const owner = new ContextSourceOwner();
+  historyOwners.push(owner);
+  return owner;
+}
+afterEach(() => {
+  for (const owner of historyOwners.splice(0)) owner.close();
+});
+
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';

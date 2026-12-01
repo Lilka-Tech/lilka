@@ -1,11 +1,11 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { SkillsModule } from '../skills/skills.module';
-import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { PluginEntity } from './domain/entities/plugin.entity';
 import { PluginAgentBindingEntity } from './domain/entities/plugin-agent-binding.entity';
 import { PluginComponentEntity } from './domain/entities/plugin-component.entity';
@@ -19,7 +19,6 @@ import { NativePluginInspectorService } from './domain/services/native-plugin-in
 import { PluginFormatDetectorService } from './domain/services/plugin-format-detector.service';
 import { PluginRouter } from './inbound/plugin.router';
 import { NativePluginStorageService } from './outbound/native-plugin-storage.service';
-import { PluginSchemaMigrationSeed } from './outbound/plugin-schema-migration.seed';
 
 @Module({
   imports: [
@@ -46,7 +45,6 @@ import { PluginSchemaMigrationSeed } from './outbound/plugin-schema-migration.se
     ExternalPluginSourceService,
     PluginFormatDetectorService,
     GitPluginImportService,
-    PluginSchemaMigrationSeed,
   ],
   exports: [NativePluginService, GitPluginImportService, ExternalPluginSourceService],
 })

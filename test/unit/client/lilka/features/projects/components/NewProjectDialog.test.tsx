@@ -20,10 +20,9 @@ describe('NewProjectDialog', () => {
     expect(code).toContain('zIndex: 1200');
   });
 
-  it('closes on Escape', () => {
+  it('delegates Escape, focus trap and focus restoration to useModalFocus', () => {
     const code = source();
-    expect(code).toContain("event.key === 'Escape'");
-    expect(code).toContain('onClose()');
+    expect(code).toContain('useModalFocus(true, onClose)');
   });
 
   it('closes when the backdrop button is clicked', () => {
@@ -31,25 +30,8 @@ describe('NewProjectDialog', () => {
     expect(code).toContain("uiText('projects.close.new.project.dialog.0c7e32')");
   });
 
-  it('traps focus with Tab inside the dialog', () => {
-    const code = source();
-    expect(code).toContain('trapDialogFocus');
-    expect(code).toContain("event.key !== 'Tab'");
-  });
-
   it('renders ProjectForm wired to onSubmit and onClose (cancel)', () => {
     const code = source();
     expect(code).toContain('<ProjectForm onSubmit={onSubmit} onCancel={onClose} />');
-  });
-
-  it("does not steal focus from ProjectForm's autoFocus name field on mount", () => {
-    const code = source();
-    expect(code).toContain('container.contains(document.activeElement)');
-  });
-
-  it('restores focus to the previously focused element on unmount', () => {
-    const code = source();
-    expect(code).toContain('previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null');
-    expect(code).toContain('previousFocusRef.current?.focus()');
   });
 });

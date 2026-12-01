@@ -25,7 +25,8 @@ it('requires vision when Chronicles is enabled after capture and never persists 
   const history = { setting: async () => ({ policy: { enabled: true }, chroniclesEnabled: false, rules: [] }), configure };
   const router = new HistoryRouter(history as any, { validateAgency } as any, {} as any, {} as any);
   await expect(router.configure({ chroniclesEnabled: true, processingDisclosureAccepted: true })).rejects.toThrow('Vision required');
-  expect(validateAgency).toHaveBeenCalledWith('chronicle', true);
+  expect(validateAgency.mock.calls.at(-1)?.[0]).toBe('chronicle');
+  expect(validateAgency.mock.calls.at(-1)?.[1]).toBe(true);
   expect(configure).not.toHaveBeenCalled();
 });
 
@@ -40,7 +41,8 @@ it('considers linked capture for project Chronicle activation', async () => {
   };
   const router = new HistoryRouter(history as any, { validateAgency } as any, {} as any, {} as any);
   await expect(router.configure({ projectId, chroniclesEnabled: true, processingDisclosureAccepted: true })).rejects.toThrow('Vision required');
-  expect(validateAgency).toHaveBeenCalledWith('chronicle', true);
+  expect(validateAgency.mock.calls.at(-1)?.[0]).toBe('chronicle');
+  expect(validateAgency.mock.calls.at(-1)?.[1]).toBe(true);
 });
 
 it('rejects a new capture link to enabled project Chronicles without vision before saving', async () => {
@@ -53,7 +55,8 @@ it('rejects a new capture link to enabled project Chronicles without vision befo
   await expect(router.configure({ rules: [{ id: 'rule', kind: 'app', pattern: 'editor', projectId: 'project', authorized: true }] } as any)).rejects.toThrow(
     'Vision required',
   );
-  expect(validateAgency).toHaveBeenCalledWith('chronicle', true);
+  expect(validateAgency.mock.calls.at(-1)?.[0]).toBe('chronicle');
+  expect(validateAgency.mock.calls.at(-1)?.[1]).toBe(true);
   expect(configure).not.toHaveBeenCalled();
 });
 
@@ -68,6 +71,7 @@ it('checks existing project links when capture is enabled later', async () => {
   };
   const router = new HistoryRouter(history as any, { validateAgency } as any, {} as any, {} as any);
   await expect(router.configure({ policy: { enabled: true }, processingDisclosureAccepted: true } as any)).rejects.toThrow('Vision required');
-  expect(validateAgency).toHaveBeenCalledWith('chronicle', true);
+  expect(validateAgency.mock.calls.at(-1)?.[0]).toBe('chronicle');
+  expect(validateAgency.mock.calls.at(-1)?.[1]).toBe(true);
   expect(configure).not.toHaveBeenCalled();
 });

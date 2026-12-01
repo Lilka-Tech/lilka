@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { ListExecutionEventsInputSchema, ListExecutionRunsInputSchema } from '@/server/lilka/execution-traces/inbound/dtos/execution-trace.dto';
+import { ListExecutionEventsInputSchema, ListExecutionRunsInputSchema } from '@/server/lilka/messages/journal/inbound/dtos/execution-trace.dto';
 
 describe('execution debugger locator contracts', () => {
   it('requires exactly one event locator', () => {

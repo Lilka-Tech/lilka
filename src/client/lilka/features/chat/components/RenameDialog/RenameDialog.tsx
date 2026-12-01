@@ -173,16 +173,7 @@ export function RenameDialog({
               {description}
             </div>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label={cancelLabel}
-            onClick={onCancel}
-            disabled={isPending}
-            type="button"
-            style={dialogButtonStyle}
-          >
+          <Button variant="ghost" size="sm" iconOnly aria-label={cancelLabel} onClick={onCancel} disabled={isPending} type="button" style={dialogButtonStyle}>
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>

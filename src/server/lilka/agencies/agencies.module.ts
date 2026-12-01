@@ -1,6 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
 import { HarnessModule } from '../harness/harness.module';
 import { MarketplaceInstallationEntity } from '../marketplace-catalog/domain/marketplace-installation.entity';
@@ -13,7 +12,7 @@ import { ToolEntity } from '../tools/domain/entities/tool.entity';
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
 import { TriggersModule } from '../triggers/triggers.module';
 import { AgencyCoreModule } from './agencies-core.module';
-import { AgencyVersionContract } from './domain/contracts/agency-version.contract';
+import { ConversationProcessingRunEntity } from './domain/entities/conversation-processing-run.entity';
 import { CloudAgencyArtifactSourceBuilder } from './domain/services/cloud-agency-artifact-source.builder';
 import { CopyAgencyToProjectUseCase } from './domain/use-cases/copy-agency-to-project.use-case';
 import { CreateAgencyUseCase } from './domain/use-cases/create-agency.use-case';
@@ -25,20 +24,16 @@ import { QueryAgenciesByIdsUseCase } from './domain/use-cases/query-agencies-by-
 import { QueryAgencyByIdUseCase } from './domain/use-cases/query-agency-by-id.use-case';
 import { UpdateAgencyUseCase } from './domain/use-cases/update-agency.use-case';
 import { AgencyRouter } from './inbound/routers/agency.router';
-import { AgencyVersionAdapter } from './outbound/adapters/agency-version.adapter';
-import { AgencyCloudEnabledMigrationSeed } from './outbound/seed/agency-cloud-enabled-migration.seed';
 import { SystemAgenciesSeed } from './outbound/seed/system-agencies.seed';
-import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.seed';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([StepEntity, TaskEntity, TriggerEntity, ToolEntity, MarketplaceInstallationEntity]),
+    TypeOrmModule.forFeature([StepEntity, TaskEntity, TriggerEntity, ToolEntity, MarketplaceInstallationEntity, ConversationProcessingRunEntity]),
     forwardRef(() => AgencyCoreModule),
-    AgencyVersionsModule,
     forwardRef(() => AgentsModule),
     ModelsModule,
     forwardRef(() => StepsModule),
-    TriggersModule,
+    forwardRef(() => TriggersModule),
     forwardRef(() => ProjectsModule),
     HarnessModule,
   ],
@@ -55,12 +50,6 @@ import { VideoEditingAgencySeed } from './outbound/seed/video-editing-agency.see
     CopyAgencyToProjectUseCase,
     PublishAgencyCloudArtifactUseCase,
     SystemAgenciesSeed,
-    VideoEditingAgencySeed,
-    AgencyCloudEnabledMigrationSeed,
-    {
-      provide: AgencyVersionContract,
-      useClass: AgencyVersionAdapter,
-    },
   ],
   exports: [
     AgencyCoreModule,

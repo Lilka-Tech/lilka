@@ -1,5 +1,5 @@
-import type { AcpBoundedReader } from './acp-bounded-reader';
 import type { Interface as ReadlineInterface } from 'node:readline';
+import type { AcpBoundedReader } from '@/server/lilka/messages/domain/services/acp-bounded-reader';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { AcpDiagnosticSnapshot } from './acp-diagnostic-buffer';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SqliteIntegrityService } from '@/server/lilka/database/sqlite-integrity.service';
+import { SqliteIntegrityService } from '@/server/shared/database/sqlite-integrity.service';
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
 describe('SqliteIntegrityService', () => {

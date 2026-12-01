@@ -159,20 +159,18 @@ export class PortableConfigurationProjectionService {
     }
 
     for (const agency of snapshot.harness.agencies) {
-      const currentVersion = agency.versions.find((version) => version.isCurrent)?.version ?? Math.max(1, ...agency.versions.map((version) => version.version));
       await this.store.writeAgency(root, {
         metadata: {
           id: stableId(agency.ref),
           name: agency.name,
           description: agency.description,
           'lilka-schema': 1,
-          version: Math.max(1, currentVersion),
+          version: 1,
         },
         config: {
           entryStepId: agency.entryStepRef,
           conversationProcessing: agency.conversationProcessing ?? null,
           output: { path: null, format: agency.outputFormat ?? 'md' },
-          versions: agency.versions,
           steps: agency.steps.map((step) => ({
             id: step.ref,
             name: step.name,

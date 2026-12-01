@@ -59,38 +59,38 @@ monaco.typescript.javascriptDefaults.setCompilerOptions(compilerOptions);
 monaco.typescript.typescriptDefaults.setDiagnosticsOptions(diagnosticsOptions);
 monaco.typescript.javascriptDefaults.setDiagnosticsOptions(diagnosticsOptions);
 
-
 export function defineLilkaMonacoTheme(mode: WorkbenchThemeMode): void {
   const colors = readWorkbenchThemeSnapshot(mode);
-  const fb = mode === 'light'
-    ? {
-        bg: '#fbfaff',
-        bg2: '#f7f4fb',
-        bg3: '#f0edf5',
-        panel: '#ffffff',
-        border: '#e7e1ed',
-        borderStrong: '#d8d0df',
-        fg: '#2e2935',
-        fg2: '#5a5363',
-        fg3: '#7c7485',
-        fg4: '#a79faf',
-        accent: '#8f46c7',
-        err: '#c43838',
-      }
-    : {
-        bg: '#282a36',
-        bg2: '#2c2e3b',
-        bg3: '#303241',
-        panel: '#303241',
-        border: '#44475a',
-        borderStrong: '#646775',
-        fg: '#f8f8f2',
-        fg2: '#cacbc9',
-        fg3: '#a1a1a3',
-        fg4: '#7f8185',
-        accent: '#bd93f9',
-        err: '#ff5555',
-      };
+  const fb =
+    mode === 'light'
+      ? {
+          bg: '#fbfaff',
+          bg2: '#f7f4fb',
+          bg3: '#f0edf5',
+          panel: '#ffffff',
+          border: '#e7e1ed',
+          borderStrong: '#d8d0df',
+          fg: '#2e2935',
+          fg2: '#5a5363',
+          fg3: '#7c7485',
+          fg4: '#a79faf',
+          accent: '#8f46c7',
+          err: '#c43838',
+        }
+      : {
+          bg: '#282a36',
+          bg2: '#2c2e3b',
+          bg3: '#303241',
+          panel: '#303241',
+          border: '#44475a',
+          borderStrong: '#646775',
+          fg: '#f8f8f2',
+          fg2: '#cacbc9',
+          fg3: '#a1a1a3',
+          fg4: '#7f8185',
+          accent: '#bd93f9',
+          err: '#ff5555',
+        };
   const bg = monacoEditorColor(colors.bg, fb.bg);
   const bg2 = monacoEditorColor(colors.bg2, fb.bg2);
   const bg3 = monacoEditorColor(colors.bg3, fb.bg3);

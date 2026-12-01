@@ -20,7 +20,6 @@ import { AgentSeed } from '@/server/lilka/agents/outbound/seed/agents.seed';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
-import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
@@ -76,7 +75,6 @@ export async function createChatE2EServer(options: { realProvider?: boolean; dat
       TypeOrmModule.forRoot({ ...lilkaSqliteTypeOrmRoot(), ...(options.databasePath ? { database: options.databasePath } : {}) }),
       TRPCModule.forRoot({ context: DesktopTrpcContext }),
       GlobalModule,
-      DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
       ProvidersModule,
       ModelsModule,

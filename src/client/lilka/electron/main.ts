@@ -8,8 +8,6 @@ import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features
 import type { AutoUpdateState, BrowserCookie, BrowserCookieImportRequest } from '../types/electron';
 import { type AutoUpdateController, startAutoUpdates } from './auto-update';
 import { AutoUpdatePreferencesStore } from './auto-update-preferences';
-import { startSystemPermissionBridge } from './system-permission-bridge';
-import { observeSystemPermissions } from './system-permission-status';
 import { CursorOverlay } from './cursor-overlay';
 import { startCursorOverlayBridge } from './cursor-overlay-bridge';
 import { resolveDesktopDataDirectory } from './desktop-data-directory';
@@ -17,9 +15,11 @@ import { type DesktopRuntimeController, resolveDesktopPlatformApiOrigin, startDe
 import { HistoryObserver } from './history-observer';
 import { ensureWorkBrowserProfileMigrated } from './migrate-work-browser-profile';
 import { resolveElectronCompanionScript } from './resolve-electron-companion-path';
+import { startSystemPermissionBridge } from './system-permission-bridge';
+import { observeSystemPermissions } from './system-permission-status';
 import { createWorkBrowserHost, setWorkBrowserCommandLogger, startWorkBrowserBridge } from './work-browser-bridge';
-import { rememberWorkBrowserSession, workBrowserContentsPartition } from './work-browser-session';
 import { attachGuestLifecycle, markGuestProtection, readGuestProtection } from './work-browser-guest-lifecycle';
+import { rememberWorkBrowserSession, workBrowserContentsPartition } from './work-browser-session';
 import { registerWorkBrowserTab, unregisterWorkBrowserTab, updateWorkBrowserTabMeta } from './work-browser-tab-registry';
 import { applyWorkBrowserWebMcpToGuest, registerWorkBrowserWebMcpCommandLine } from './work-browser-webmcp';
 
@@ -562,7 +562,11 @@ app.whenReady().then(async () => {
   );
 
   const permissionBridge = await startSystemPermissionBridge(() => observeSystemPermissions(process.platform, systemPreferences));
-  writeFileSync(path.join(desktopDataDirectory, 'system-permission-bridge.json'), JSON.stringify({ host: permissionBridge.host, port: permissionBridge.port, token: permissionBridge.token }), { mode: 0o600 });
+  writeFileSync(
+    path.join(desktopDataDirectory, 'system-permission-bridge.json'),
+    JSON.stringify({ host: permissionBridge.host, port: permissionBridge.port, token: permissionBridge.token }),
+    { mode: 0o600 },
+  );
   app.on('before-quit', () => permissionBridge.close());
   void setupWorkBrowserBridge();
   void setupComputerUseOverlay();

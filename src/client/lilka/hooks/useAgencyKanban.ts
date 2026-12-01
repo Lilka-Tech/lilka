@@ -1,6 +1,3 @@
-import { useResidentPayloadLease } from './useResidentPayloadLease';
-import { retainPresentationQuery } from './presentation-query-residency';
-import { boundTaskCacheRow, boundTaskCacheRows } from '@/client/lilka/features/task-workflow/hooks/task-cache-presentation';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import {
@@ -17,11 +14,14 @@ import {
   mapCloudTaskPayloadToTaskLike,
   retryCloudTask,
 } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
+import { boundTaskCacheRow, boundTaskCacheRows } from '@/client/lilka/features/task-workflow/hooks/task-cache-presentation';
 import { useAgencyCloudTaskLiveSync, useAgencyTaskLiveSync } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
 import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
+import { retainPresentationQuery } from './presentation-query-residency';
+import { useResidentPayloadLease } from './useResidentPayloadLease';
 
 const AGENCY_KANBAN_STALE_TIME_MS = 30_000;
 
@@ -63,12 +63,13 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   );
   useEffect(() => {
     if (!cacheAdmitted) return;
-    return retainPresentationQuery(`agency-metadata:${agencyId}`, () => { void utils.taskRouter.queryTasksByAgencyMetadata.reset({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }); });
+    return retainPresentationQuery(`agency-metadata:${agencyId}`, () => {
+      void utils.taskRouter.queryTasksByAgencyMetadata.reset({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT });
+    });
   }, [agencyId, cacheAdmitted, utils]);
   const stepsQuery = trpc.stepRouter.queryStepsByAgency.useQuery(agencyId, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
   const agencyQuery = trpc.agencyRouter.queryAgencyById.useQuery({ id: agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
-  const versionsQuery = trpc.agencyVersionRouter.queryVersionsByAgency.useQuery({ agencyId }, { staleTime: AGENCY_KANBAN_STALE_TIME_MS });
 
   // --- Mutations ---
   const retryMutation = trpc.taskRouter.retryTask.useMutation({
@@ -121,9 +122,7 @@ export function useAgencyKanban(agencyId: string, options: UseAgencyKanbanOption
   const cloudEnabled = agency?.cloudEnabled ?? true;
   const entryStepId = agency?.entryStepId ?? null;
 
-  const versions = (versionsQuery.data ?? []) as Array<{ isCurrent?: boolean; versionLabel?: string }>;
-  const currentVersion = versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
-  const currentVersionLabel = currentVersion?.versionLabel ?? 'draft';
+  const currentVersionLabel = 'git';
 
   const columns = useMemo(() => buildColumns(tasks, steps, agentMap, agencyName, agencyId), [agencyId, agencyName, agentMap, steps, tasks]);
 

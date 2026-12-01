@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntitySchema } from 'typeorm';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { EffectiveHookPlanResolver } from '@/server/lilka/hooks/application/planning';
 import { HookRuntimeCoordinator, type RuntimePlan } from '@/server/lilka/hooks/application/runtime';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
 import { cascadeDeleteProjectOwnedResources, deleteProjectLocalMetadata } from '@/server/lilka/projects/domain/services/project-deletion-policy';
 
 const AgentScopeSchema = new EntitySchema<{ id: string; scopeProjectId: string | null }>({

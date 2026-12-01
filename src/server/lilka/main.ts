@@ -1,10 +1,10 @@
-import { installHttpOwnership } from './transport/install-http-ownership';
 import { writeFileSync } from 'node:fs';
 import { AppRouterHost } from 'nestjs-trpc';
 import { CreateNestAppHelper } from '@/server/shared/helpers/create-nest-app.helper';
+import { installHttpOwnership } from '@/server/shared/helpers/http/install-http-ownership';
+import { attachLocalSubscriptions } from '@/server/shared/helpers/http/local-subscriptions';
 import { NestShutdownHelper } from '@/server/shared/helpers/nest-shutdown.helper';
 import { AppModule } from './app.module';
-import { attachLocalSubscriptions } from './transport/local-subscriptions';
 import { DesktopTrpcContext } from './user-settings/inbound/middlewares/desktop-trpc.context';
 
 let fatalExitStarted = false;

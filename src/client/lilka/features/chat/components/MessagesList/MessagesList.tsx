@@ -1,4 +1,3 @@
-import {JournalTranscriptDetails} from './JournalTranscriptDetails';
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { type AcpUserPromptAnswer, AcpUserPromptCard, type AcpUserPromptOutcome } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
@@ -11,8 +10,8 @@ import {
   MessageCommentContext,
   type ResponseCommentWrapper,
 } from '@/client/lilka/components/molecules/AgentMsg';
-import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
 import { ConversationMessageLabel } from '@/client/lilka/components/molecules/ConversationMessageLabel';
+import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
@@ -31,6 +30,7 @@ import type { ConversationResponse } from '@/server/lilka/conversations/inbound/
 import type { ConversationTransition } from '@/server/shared/types/conversation-transition.type';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import { ConversationCheckpointHistory } from './ConversationCheckpointHistory';
+import { JournalTranscriptDetails } from './JournalTranscriptDetails';
 import { MessageDurableDetails } from './MessageDurableDetails';
 import { MessageSelectableSegment, MessageSelectionLayer } from './MessageSelectionLayer';
 
@@ -151,8 +151,10 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
     if (previous !== undefined) node.scrollTop = previous;
     const save = () => saveHistoryScroll(key, node.scrollTop);
     node.addEventListener('scroll', save, { passive: true });
-    return () => { node.removeEventListener('scroll', save); };
-  }, [historyNavigation?.pageKey, historyNavigation?.isLoading, conversation.messages.length, containerRef]);
+    return () => {
+      node.removeEventListener('scroll', save);
+    };
+  }, [historyNavigation?.pageKey, historyNavigation?.isLoading, containerRef]);
 
   const assistantEntry = useMemo(
     () =>
@@ -295,11 +297,22 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
       <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label={uiText('chat.conversation.messages.0c3607')}>
         <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
           <ConversationCheckpointHistory id={conversation.id} />
-          {historyNavigation && <nav aria-label={uiText('chat.history.navigation')} style={{ display: 'flex', gap: 12 }}>
-            <input aria-label={uiText('chat.history.search')} maxLength={200} value={historyNavigation.search} onChange={event => historyNavigation.setSearch(event.target.value)} />
-            <button type="button" disabled={!historyNavigation.older || historyNavigation.isLoading} onClick={() => historyNavigation.older?.()}>{uiText('chat.history.older')}</button>
-            <button type="button" disabled={!historyNavigation.newer || historyNavigation.isLoading} onClick={() => historyNavigation.newer?.()}>{uiText('chat.history.newer')}</button>
-          </nav>}
+          {historyNavigation && (
+            <nav aria-label={uiText('chat.history.navigation')} style={{ display: 'flex', gap: 12 }}>
+              <input
+                aria-label={uiText('chat.history.search')}
+                maxLength={200}
+                value={historyNavigation.search}
+                onChange={(event) => historyNavigation.setSearch(event.target.value)}
+              />
+              <button type="button" disabled={!historyNavigation.older || historyNavigation.isLoading} onClick={() => historyNavigation.older?.()}>
+                {uiText('chat.history.older')}
+              </button>
+              <button type="button" disabled={!historyNavigation.newer || historyNavigation.isLoading} onClick={() => historyNavigation.newer?.()}>
+                {uiText('chat.history.newer')}
+              </button>
+            </nav>
+          )}
           {showAgencyFlow && (
             <AgencyFlowInline
               agencyName={conversation.targetName ?? uiText('components.agency.0a20ba')}
@@ -324,7 +337,12 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                 <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {correspondence && (
                     <div style={{ alignSelf: 'flex-end', fontSize: 12, color: 'var(--lk-fg-2)' }}>
-                      <ConversationMessageLabel direction="incoming" conversationId={correspondence.sourceConversationId} title={correspondence.sourceConversationTitle} projectId={conversation.projectId} />
+                      <ConversationMessageLabel
+                        direction="incoming"
+                        conversationId={correspondence.sourceConversationId}
+                        title={correspondence.sourceConversationTitle}
+                        projectId={conversation.projectId}
+                      />
                     </div>
                   )}
                   {hasVisibleBody && (
@@ -410,7 +428,13 @@ export function MessagesList({ conversation, historyNavigation, streaming, agenc
                 ))}
                 {messageNode}
                 <JournalTranscriptDetails ownerId={conversation.id} messageId={msg.id} parts={msg.streamParts} />
-                {'presentation' in msg && Boolean(msg.presentation) && <MessageDurableDetails conversationId={conversation.id} messageId={msg.id} originalBytes={(msg.presentation as { originalBytes: number }).originalBytes} />}
+                {'presentation' in msg && Boolean(msg.presentation) && (
+                  <MessageDurableDetails
+                    conversationId={conversation.id}
+                    messageId={msg.id}
+                    originalBytes={(msg.presentation as { originalBytes: number }).originalBytes}
+                  />
+                )}
                 {checkpointEvents.map((checkpoint) => (
                   <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} />
                 ))}

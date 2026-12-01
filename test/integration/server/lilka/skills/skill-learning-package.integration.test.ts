@@ -413,7 +413,7 @@ it('recovers an interrupted learned creation after database reopen without dupli
 it('recovers creation with its atomic agent grant and refuses to remove subsequent grants', async () => {
   const { LILKA_SQLITE_ENTITIES } = await import('../../../../shared/lilka-sqlite-test-db');
   const { AgentEntity } = await import('@/server/lilka/agents/domain/entities/agent.entity');
-  const { ToolCallPermissionEntity } = await import('@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity');
+  const { ToolCallPermissionEntity } = await import('@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity');
   const { ToolCallPermissionKind } = await import('@/server/shared/enums/tools/tool-call-permission-kind.enum');
   await db.destroy();
   db = await new DataSource({ type: 'sqlite', database: join(root, 'state.sqlite'), entities: [LILKA_SQLITE_ENTITIES], synchronize: true }).initialize();

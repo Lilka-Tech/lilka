@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { ContextSnapshotEntity } from '@/server/lilka/execution-traces/domain/entities/context-snapshot.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { MessagesRepository } from '@/server/lilka/messages/domain/repositories/messages.repository';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ContextSnapshotEntity } from '@/server/lilka/messages/journal/domain/entities/context-snapshot.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { CustomToolExecutionTraceEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';

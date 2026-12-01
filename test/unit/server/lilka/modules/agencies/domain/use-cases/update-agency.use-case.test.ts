@@ -6,10 +6,9 @@ import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 const agencyId = '00000000-0000-0000-0000-000000000103' as UUID;
 
 describe('UpdateAgencyUseCase', () => {
-  it('updates agency and creates version', async () => {
+  it('updates agency', async () => {
     let updatedId: UUID | undefined;
     let updatedData: any;
-    let versionedAgency: any;
 
     const repo = {
       findById: async () => ({ id: agencyId, name: 'Old', projectId: null }),
@@ -21,19 +20,12 @@ describe('UpdateAgencyUseCase', () => {
       },
     } as any;
 
-    const agencyVersionContract = {
-      updateVersion: async (agency: any) => {
-        versionedAgency = agency;
-      },
-    } as any;
-
-    const useCase = new UpdateAgencyUseCase(createPinoLoggerMock() as any, repo, agencyVersionContract);
+    const useCase = new UpdateAgencyUseCase(createPinoLoggerMock() as any, repo);
 
     const result = await useCase.execute(agencyId, { name: 'Updated' });
 
     expect(updatedId).toBe(agencyId);
     expect(updatedData).toEqual({ name: 'Updated' });
-    expect(versionedAgency.id).toBe(agencyId);
     expect(result.id).toBe(agencyId);
   });
 

@@ -66,7 +66,12 @@ export class SkillScriptService {
     const runtimeEnv = await this.buildRuntimeEnv(skill.originProjectId ?? undefined);
     // Structured drafts need no executable bit or handwritten shebang. Keep
     // the same extension/runtime mapping used by registered Hook scripts.
-    const interpreter = ({ '.sh': '/bin/sh', '.bash': '/bin/bash', '.py': 'python3', '.js': process.execPath, '.mjs': process.execPath, '.ts': process.execPath } as Record<string, string>)[path.extname(scriptPath).toLowerCase()];
+    const interpreter = (
+      { '.sh': '/bin/sh', '.bash': '/bin/bash', '.py': 'python3', '.js': process.execPath, '.mjs': process.execPath, '.ts': process.execPath } as Record<
+        string,
+        string
+      >
+    )[path.extname(scriptPath).toLowerCase()];
     if (!interpreter) await fs.promises.chmod(scriptPath, 0o755);
     const { stdout, stderr } = await this.executor.execAsync(interpreter ?? scriptPath, interpreter ? [scriptPath, ...argValues] : argValues, {
       timeout: 30000,

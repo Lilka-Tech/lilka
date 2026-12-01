@@ -1,11 +1,11 @@
-import { reviewSkillMaterializationSources } from '../../domain/services/skill-memory-source-guard';
-import {withSkillStartupPhase,recordSkillPackageOutcome} from '@/server/shared/helpers/skill-startup-observability';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import { ensureSkillPackageRevisions, skillPackageRevision } from '../../domain/services/skill-package-revision';
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
+import { recordSkillPackageOutcome, withSkillStartupPhase } from '@/server/shared/helpers/skill-startup-observability';
 import { SkillFileSyncService } from '../../domain/services/skill-file-sync.service';
+import { reviewSkillMaterializationSources } from '../../domain/services/skill-memory-source-guard';
+import { ensureSkillPackageRevisions, skillPackageRevision } from '../../domain/services/skill-package-revision';
 import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
 import { QuerySkillsUseCase } from '../../domain/use-cases/query-skills.use-case';
 
@@ -21,21 +21,41 @@ export class SkillsRegistry {
   ) {}
 
   async runBootstrap() {
-    if(this.db && this.fileSync){
-      await withSkillStartupPhase(this.db,'skill-revisions',()=>ensureSkillPackageRevisions(this.db!));
-      let cursor='';
-      while(true){
-        const rows=await withSkillStartupPhase(this.db,'skill-catalog',()=>this.db!.query('SELECT s.id,s.name,s.originProjectId,s.originCapabilityId,s.installationOrigin,r.token revision,(SELECT COUNT(*) FROM skill_file_entity f WHERE f.skillId=s.id) fileCount FROM skill_entity s JOIN skill_package_revision r ON r.skillId=s.id WHERE s.id>? ORDER BY s.id LIMIT 200',[cursor]));
-        if(!rows.length)return;
-        const review=await withSkillStartupPhase(this.db,'skill-source-review',()=>reviewSkillMaterializationSources(this.db!,rows.map((row:{id:string})=>row.id)));
-        for(const metadata of rows){
-          if(!metadata.fileCount){
-            const [legacy]=await withSkillStartupPhase(this.db,'legacy-skills',()=>this.db!.query('SELECT promptTemplate FROM skill_entity WHERE id=?',[metadata.id]));
-            await this.migrateExistingSkills([{...metadata,promptTemplate:legacy?.promptTemplate,files:[]}] as any);
-            metadata.revision=await skillPackageRevision(this.db,metadata.id);
+    if (this.db && this.fileSync) {
+      await withSkillStartupPhase(this.db, 'skill-revisions', () => ensureSkillPackageRevisions(this.db!));
+      let cursor = '';
+      while (true) {
+        const rows = await withSkillStartupPhase(this.db, 'skill-catalog', () =>
+          this.db!.query(
+            'SELECT s.id,s.name,s.originProjectId,s.originCapabilityId,s.installationOrigin,r.token revision,(SELECT COUNT(*) FROM skill_file_entity f WHERE f.skillId=s.id) fileCount FROM skill_entity s JOIN skill_package_revision r ON r.skillId=s.id WHERE s.id>? ORDER BY s.id LIMIT 200',
+            [cursor],
+          ),
+        );
+        if (!rows.length) return;
+        const review = await withSkillStartupPhase(this.db, 'skill-source-review', () =>
+          reviewSkillMaterializationSources(
+            this.db!,
+            rows.map((row: { id: string }) => row.id),
+          ),
+        );
+        for (const metadata of rows) {
+          if (!metadata.fileCount) {
+            const [legacy] = await withSkillStartupPhase(this.db, 'legacy-skills', () =>
+              this.db!.query('SELECT promptTemplate FROM skill_entity WHERE id=?', [metadata.id]),
+            );
+            await this.migrateExistingSkills([{ ...metadata, promptTemplate: legacy?.promptTemplate, files: [] }] as any);
+            metadata.revision = await skillPackageRevision(this.db, metadata.id);
           }
-          await withSkillStartupPhase(this.db,'skill-materialization',async()=>{try { const rebuilt=await this.fileSync!.syncIncrementalToFilesystem(metadata,review);recordSkillPackageOutcome(rebuilt?'rebuilt':'skipped'); } catch { recordSkillPackageOutcome('failed');this.logger.warn({skillId:metadata.id},'Skill package could not be materialized; review required'); }});
-          cursor=metadata.id;
+          await withSkillStartupPhase(this.db, 'skill-materialization', async () => {
+            try {
+              const rebuilt = await this.fileSync!.syncIncrementalToFilesystem(metadata, review);
+              recordSkillPackageOutcome(rebuilt ? 'rebuilt' : 'skipped');
+            } catch {
+              recordSkillPackageOutcome('failed');
+              this.logger.warn({ skillId: metadata.id }, 'Skill package could not be materialized; review required');
+            }
+          });
+          cursor = metadata.id;
         }
       }
     }
@@ -51,18 +71,20 @@ export class SkillsRegistry {
     if (!fileSync) return;
     // Bound database work while the filesystem adapter retains its mutation queue.
     let nextIndex = 0;
-    await Promise.all(Array.from({ length: Math.min(8, allSkills.length) }, async () => {
-      while (nextIndex < allSkills.length) {
-        const skill = allSkills[nextIndex++];
-        try {
-          const options = { reuseIdentical: true };
-          if (skill.files?.length) await fileSync.syncSnapshotToFilesystem(skill, options);
-          else await fileSync.syncToFilesystem(skill.id, options);
-        } catch {
-          this.logger.warn({ skillId: skill.id }, 'Skill package could not be materialized; review required');
+    await Promise.all(
+      Array.from({ length: Math.min(8, allSkills.length) }, async () => {
+        while (nextIndex < allSkills.length) {
+          const skill = allSkills[nextIndex++];
+          try {
+            const options = { reuseIdentical: true };
+            if (skill.files?.length) await fileSync.syncSnapshotToFilesystem(skill, options);
+            else await fileSync.syncToFilesystem(skill.id, options);
+          } catch {
+            this.logger.warn({ skillId: skill.id }, 'Skill package could not be materialized; review required');
+          }
         }
-      }
-    }));
+      }),
+    );
   }
 
   /**

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { assertUniqueResourceName, isResourceNameTaken } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { assertUniqueResourceName, isResourceNameTaken } from '@/server/shared/domain/resource-name-uniqueness';
 import { TriggerRuntimeNotifierContract } from '../contracts/trigger-runtime-notifier.contract';
 import { TriggerEntity } from '../entities/trigger.entity';
 import { type TriggerCreateData, TriggerRepository } from '../repositories/trigger.repository';

@@ -1,4 +1,4 @@
-import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import type { AppendConversationTransitionInput } from '@/server/shared/types/conversation-transition.type';
 import type { UUID } from '@/server/shared/types/uuid';
 

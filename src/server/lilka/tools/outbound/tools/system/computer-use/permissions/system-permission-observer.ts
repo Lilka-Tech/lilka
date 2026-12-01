@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { resolveLilkaDataDirectory } from '@/server/shared/helpers/lilka-data-directory';
-import { SystemPermissionSnapshotSchema, type SystemPermissionSnapshot } from '@/server/shared/schemas/system-permission-status';
+import { type SystemPermissionSnapshot, SystemPermissionSnapshotSchema } from '@/server/shared/schemas/system-permission-status';
 
 export async function readObservedSystemPermissions(): Promise<SystemPermissionSnapshot> {
   try {

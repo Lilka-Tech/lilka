@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { NodeCronScheduleAdapter } from '@/server/lilka/scheduler/outbound/adapters/node-cron-schedule.adapter';
+
 test('reports the real engine next occurrence and removes it after pause', () => {
   const adapter = new NodeCronScheduleAdapter({ info() {}, debug() {}, error() {} } as never);
   expect(adapter.nextFireAt('qa')).toBeNull();
@@ -11,7 +12,9 @@ test('reports the real engine next occurrence and removes it after pause', () =>
     expect(Date.parse(next!) - Date.now()).toBeLessThanOrEqual(60_000);
     adapter.unschedule('qa');
     expect(adapter.nextFireAt('qa')).toBeNull();
-  } finally { adapter.unscheduleAll(); }
+  } finally {
+    adapter.unscheduleAll();
+  }
 });
 
 test('keeps wall-clock scheduling across spring gap and autumn offset changes', async () => {
@@ -31,9 +34,17 @@ test('real recurring timer can pause itself without another dispatch', async () 
   try {
     await new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error('Cron did not fire')), 2500);
-      adapter.schedule('tick', { cronExpression: '* * * * * *', timezone: 'UTC' }, () => { count++; adapter.unschedule('tick'); clearTimeout(timeout); resolve(); });
+      adapter.schedule('tick', { cronExpression: '* * * * * *', timezone: 'UTC' }, () => {
+        count++;
+        adapter.unschedule('tick');
+        clearTimeout(timeout);
+        resolve();
+      });
     });
     await new Promise((resolve) => setTimeout(resolve, 1100));
-    expect(count).toBe(1); expect(adapter.nextFireAt('tick')).toBeNull();
-  } finally { adapter.unscheduleAll(); }
+    expect(count).toBe(1);
+    expect(adapter.nextFireAt('tick')).toBeNull();
+  } finally {
+    adapter.unscheduleAll();
+  }
 });

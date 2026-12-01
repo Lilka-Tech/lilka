@@ -62,6 +62,7 @@ mock.module('@/client/lilka/service', () => ({
       storageUsage: query('storage', () => ({ state: 'measured', bytes: 42, files: 1 })),
       readSource: query('source', (input) => ({ state: 'available', text: input.id, screenshot: null })),
       executionJournal: query('journal', () => ({ events: [], nextCursor: null })),
+      attributionProjects: query('attribution', () => [{ id: '12345678-1234-1234-1234-123456789abc', name: 'Fixture' }]),
       retryBatch: mutation('retry'),
       reauthorizeBatch: mutation('reauthorize'),
     },
@@ -231,9 +232,11 @@ it('saves authorized rules with the current policy and reloads server settings; 
         element.dispatchEvent(new ui.browser.Event('input', { bubbles: true }));
       });
     };
-    const fields = [...ui.host.querySelectorAll('input')];
-    const project = fields.find((field) => field.getAttribute('aria-label') === 'Project identifier (UUID) 1')!;
-    await edit(project, '12345678-1234-1234-1234-123456789abc');
+    const project = [...ui.host.querySelectorAll('select')].find((field) => field.getAttribute('aria-label') === 'Project identifier (UUID) 1')!;
+    await act(async () => {
+      project.value = '12345678-1234-1234-1234-123456789abc';
+      project.dispatchEvent(new ui.browser.Event('change', { bubbles: true }));
+    });
     const value = [...ui.host.querySelectorAll('label')].find((label) => label.textContent === 'Application, domain or folder')!.querySelector('input')!;
     await edit(value, 'com.example.Editor');
     await ui.click(ui.button('Save settings'));

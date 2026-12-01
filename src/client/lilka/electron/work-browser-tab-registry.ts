@@ -1,6 +1,6 @@
 import type { WebContents } from 'electron';
-import { workBrowserContentsPartition } from './work-browser-session';
 import { extractWorkBrowserProjectId, isWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
+import { workBrowserContentsPartition } from './work-browser-session';
 
 export type RegisteredWorkBrowserTab = {
   projectId: string;

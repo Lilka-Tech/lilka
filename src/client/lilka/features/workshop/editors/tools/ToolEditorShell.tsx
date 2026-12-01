@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { SecretReferenceInput } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceInput';
 import { SecretReferenceTextarea } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceTextarea';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { TOOL_SECTIONS } from '../../workshop.types';
+import { DotAgentsToolEditor } from './DotAgentsToolEditor';
+import { parseDotAgentsToolId } from './dotagentsToolId';
 
 export function ToolEditorShell({
   toolRef,
@@ -15,10 +17,121 @@ export function ToolEditorShell({
   projectId,
   toast,
   onSectionChange,
+  onSelectResource,
 }: {
   toolRef: string;
   section: string;
   projectId: string;
+  onSectionChange: (section: string) => void;
+  onSelectResource?: (id: string) => void;
+  toast: {
+    showSuccess: (message: string) => void;
+    showError: (message: string) => void;
+  };
+}) {
+  const parsedDotId = parseDotAgentsToolId(toolRef);
+  if (parsedDotId) {
+    return (
+      <DotAgentsToolShell
+        scope={parsedDotId.scope}
+        packSlug={parsedDotId.packSlug}
+        slug={parsedDotId.slug}
+        projectId={projectId}
+        section={section}
+        onSectionChange={onSectionChange}
+        onSelectResource={onSelectResource}
+        toast={toast}
+      />
+    );
+  }
+  return (
+    <CustomToolEditorShell
+      toolRef={toolRef}
+      section={section}
+      projectId={projectId}
+      scopeProjectId={projectId}
+      onSectionChange={onSectionChange}
+      toast={toast}
+    />
+  );
+}
+
+function DotAgentsToolShell({
+  scope,
+  packSlug,
+  slug,
+  projectId,
+  section,
+  onSectionChange,
+  onSelectResource,
+  toast,
+}: {
+  scope: 'user' | 'project';
+  packSlug: string | null;
+  slug: string;
+  projectId: string;
+  section: string;
+  onSectionChange: (section: string) => void;
+  onSelectResource?: (id: string) => void;
+  toast: {
+    showSuccess: (message: string) => void;
+    showError: (message: string) => void;
+  };
+}) {
+  const scopedQuery = trpc.toolRouter.listScopedTools.useQuery({ projectId });
+  const match = scopedQuery.data?.tools.find((entry) => entry.scope === scope && entry.slug === slug && (entry.packSlug ?? null) === packSlug);
+  if (scopedQuery.isLoading) {
+    return (
+      <section style={panelStyle}>
+        <InlineStatus icon="Refresh">{uiText('workshop.loading.tool.00d257')}</InlineStatus>
+      </section>
+    );
+  }
+  if (scopedQuery.isError) {
+    return (
+      <div style={panelStyle}>
+        <InlineStatus tone="error">{scopedQuery.error.message}</InlineStatus>
+        <Button onClick={() => void scopedQuery.refetch()}>{uiText('components.try.again.04fc24')}</Button>
+      </div>
+    );
+  }
+  if (!match) {
+    return (
+      <div style={panelStyle}>
+        <InlineStatus>{uiText('workshop.tool.notFoundInDotAgents')}</InlineStatus>
+      </div>
+    );
+  }
+  const def = match.definition as Record<string, unknown>;
+  const kind = String(def.kind ?? 'builtin');
+  const customRef = typeof def.ref === 'string' && def.ref.trim().length > 0 ? def.ref.trim() : null;
+  if (kind !== 'builtin' && kind !== 'smart' && customRef) {
+    return (
+      <CustomToolEditorShell
+        toolRef={customRef}
+        section={section}
+        projectId={projectId}
+        scopeProjectId={scope === 'project' ? projectId : null}
+        onSectionChange={onSectionChange}
+        toast={toast}
+      />
+    );
+  }
+  return <DotAgentsToolEditor tool={match} projectId={projectId} toast={toast} onSelectTool={onSelectResource} onDeleted={() => onSelectResource?.('')} />;
+}
+
+function CustomToolEditorShell({
+  toolRef,
+  section,
+  projectId,
+  scopeProjectId,
+  toast,
+  onSectionChange,
+}: {
+  toolRef: string;
+  section: string;
+  projectId: string;
+  scopeProjectId: string | null;
   onSectionChange: (section: string) => void;
   toast: {
     showSuccess: (message: string) => void;
@@ -26,7 +139,7 @@ export function ToolEditorShell({
   };
 }) {
   const utils = trpc.useUtils();
-  const catalog = trpc.customToolRouter.list.useQuery({ projectId });
+  const catalog = trpc.customToolRouter.list.useQuery({ projectId: scopeProjectId });
   const tool = catalog.data?.tools.find((item) => item.ref === toolRef);
   const extraSecretNames = useMemo(() => {
     const manifest = tool?.permissionManifest as { secrets?: unknown } | null | undefined;
@@ -67,40 +180,42 @@ export function ToolEditorShell({
 
   const save = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: () => {
-      void utils.customToolRouter.list.invalidate({ projectId });
+      void utils.customToolRouter.list.invalidate();
+      void utils.toolRouter.listScopedTools.invalidate();
       toast.showSuccess(uiText('workshop.revision.saved.review.capabilities.before.approving.the.new.digest.dd67c1'));
     },
     onError: (error) => toast.showError(error.message),
   });
   const test = trpc.customToolRouter.test.useMutation({
-    onSettled: () => utils.customToolRouter.traces.invalidate({ projectId, toolRef }),
+    onSettled: () => utils.customToolRouter.traces.invalidate({ projectId: scopeProjectId, toolRef }),
     onSuccess: (result) => setTestResult(JSON.stringify(result, null, 2)),
     onError: (error) => setTestResult(JSON.stringify({ error: error.message }, null, 2)),
   });
   const setSecret = trpc.customToolRouter.setSecret.useMutation({
     onSuccess: () => {
       setSecretValue('');
-      void utils.customToolRouter.list.invalidate({ projectId });
+      void utils.customToolRouter.list.invalidate();
       toast.showSuccess(uiText('workshop.secret.saved.only.on.this.machine.b9ef4e'));
     },
     onError: (error) => toast.showError(error.message),
   });
   const secrets = trpc.customToolRouter.secretStatus.useQuery({
-    projectId,
+    projectId: scopeProjectId,
     toolRef,
   });
   const revisions = trpc.customToolRouter.revisions.useQuery({
-    projectId,
+    projectId: scopeProjectId,
     toolRef,
   });
   const traces = trpc.customToolRouter.traces.useQuery({
-    projectId,
+    projectId: scopeProjectId,
     toolRef,
     limit: 50,
   });
   const approve = trpc.customToolRouter.approve.useMutation({
     onSuccess: () => {
-      void utils.customToolRouter.list.invalidate({ projectId });
+      void utils.customToolRouter.list.invalidate();
+      void utils.toolRouter.listScopedTools.invalidate();
       toast.showSuccess(uiText('workshop.capabilities.approved.for.this.version.and.digest.63735f'));
     },
     onError: (error) => toast.showError(error.message),
@@ -171,7 +286,7 @@ export function ToolEditorShell({
             onClick={() => {
               try {
                 save.mutate({
-                  projectId,
+                  projectId: scopeProjectId,
                   artifact: JSON.parse(definition),
                   approve: false,
                 });
@@ -187,7 +302,7 @@ export function ToolEditorShell({
           <Button
             variant="default"
             title={uiText('workshop.authorize.the.capabilities.of.the.saved.revision.and.current.8ede5b')}
-            onClick={() => approve.mutate({ projectId, toolRef })}
+            onClick={() => approve.mutate({ projectId: scopeProjectId, toolRef })}
             disabled={actionPending || hasDraftChanges || tool.status === 'ready'}
           >
             {approve.isPending ? uiText('components.approving.19f73f') : uiText('components.approve.capabilities.518226')}
@@ -222,7 +337,7 @@ export function ToolEditorShell({
                 onClick={() => {
                   try {
                     test.mutate({
-                      projectId,
+                      projectId: scopeProjectId,
                       toolRef,
                       input: JSON.parse(testInput),
                     });
@@ -242,7 +357,18 @@ export function ToolEditorShell({
         ) : section === 'traces' ? (
           <section style={sectionStyle}>
             <p style={mutedStyle}>{uiText('workshop.each.execution.records.revision.digest.executor.and.enforcement.without.1bd74b')}</p>
-            {traces.isLoading ? <p role="status">{uiText('harness.implementation.ui.11')}</p> : traces.isError ? <p role="alert">{uiText('harness.implementation.ui.10')} <button type="button" onClick={() => void traces.refetch()}>{uiText('harness.implementation.ui.01')}</button></p> : !traces.data?.length ? <p role="status">{uiText('harness.implementation.ui.12')}</p> : null}
+            {traces.isLoading ? (
+              <p role="status">{uiText('harness.implementation.ui.11')}</p>
+            ) : traces.isError ? (
+              <p role="alert">
+                {uiText('harness.implementation.ui.10')}{' '}
+                <button type="button" onClick={() => void traces.refetch()}>
+                  {uiText('harness.implementation.ui.01')}
+                </button>
+              </p>
+            ) : !traces.data?.length ? (
+              <p role="status">{uiText('harness.implementation.ui.12')}</p>
+            ) : null}
             {(traces.data ?? []).map((trace) => (
               <article key={trace.id} style={cardStyle}>
                 <strong>{trace.status}</strong> · {trace.source === 'workshop' ? 'teste do Workshop' : trace.source} · {trace.executor} · {trace.enforcement} ·{' '}
@@ -256,7 +382,18 @@ export function ToolEditorShell({
           </section>
         ) : section === 'revisions' ? (
           <section style={sectionStyle}>
-            {revisions.isLoading ? <p role="status">{uiText('harness.implementation.ui.14')}</p> : revisions.isError ? <p role="alert">{uiText('harness.implementation.ui.13')} <button type="button" onClick={() => void revisions.refetch()}>{uiText('harness.implementation.ui.01')}</button></p> : !revisions.data?.length ? <p role="status">{uiText('harness.implementation.ui.15')}</p> : null}
+            {revisions.isLoading ? (
+              <p role="status">{uiText('harness.implementation.ui.14')}</p>
+            ) : revisions.isError ? (
+              <p role="alert">
+                {uiText('harness.implementation.ui.13')}{' '}
+                <button type="button" onClick={() => void revisions.refetch()}>
+                  {uiText('harness.implementation.ui.01')}
+                </button>
+              </p>
+            ) : !revisions.data?.length ? (
+              <p role="status">{uiText('harness.implementation.ui.15')}</p>
+            ) : null}
             {(revisions.data ?? []).map((revision) => (
               <article key={revision.id} style={cardStyle}>
                 <strong>{revision.version}</strong> · {revision.digest}
@@ -294,7 +431,7 @@ export function ToolEditorShell({
               <Button
                 onClick={() =>
                   setSecret.mutate({
-                    projectId,
+                    projectId: scopeProjectId,
                     toolRef,
                     name: secretName,
                     value: secretValue,
@@ -323,13 +460,7 @@ export function ToolEditorShell({
                 onChange={setDefinition}
               />
             ) : (
-              <GuidedToolEditor
-                artifact={parsed}
-                patch={patch}
-                patchExecutor={patchExecutor}
-                projectId={projectId}
-                extraSecretNames={extraSecretNames}
-              />
+              <GuidedToolEditor artifact={parsed} patch={patch} patchExecutor={patchExecutor} projectId={projectId} extraSecretNames={extraSecretNames} />
             )}
           </section>
         )}
@@ -410,9 +541,27 @@ function GuidedToolEditor({
   return (
     <div style={sectionStyle}>
       <div style={gridStyle}>
-        <Field label={uiText('account.name.13030d')} value={String(artifact.name ?? '')} onChange={(name) => patch({ name })} projectId={projectId} extraSecretNames={extraSecretNames} />
-        <Field label="runtimeName" value={String(artifact.runtimeName ?? '')} onChange={(runtimeName) => patch({ runtimeName })} projectId={projectId} extraSecretNames={extraSecretNames} />
-        <Field label={uiText('console.version.eb428e')} value={String(artifact.version ?? '')} onChange={(version) => patch({ version })} projectId={projectId} extraSecretNames={extraSecretNames} />
+        <Field
+          label={uiText('account.name.13030d')}
+          value={String(artifact.name ?? '')}
+          onChange={(name) => patch({ name })}
+          projectId={projectId}
+          extraSecretNames={extraSecretNames}
+        />
+        <Field
+          label="runtimeName"
+          value={String(artifact.runtimeName ?? '')}
+          onChange={(runtimeName) => patch({ runtimeName })}
+          projectId={projectId}
+          extraSecretNames={extraSecretNames}
+        />
+        <Field
+          label={uiText('console.version.eb428e')}
+          value={String(artifact.version ?? '')}
+          onChange={(version) => patch({ version })}
+          projectId={projectId}
+          extraSecretNames={extraSecretNames}
+        />
         <label style={labelStyle}>
           Executor
           <select className="lk-select lk-control-compact" value={type} onChange={(event) => setType(event.target.value)}>
@@ -424,20 +573,33 @@ function GuidedToolEditor({
           </select>
         </label>
       </div>
-      <label style={labelStyle}>
+      <div style={labelStyle}>
         {uiText('components.description.469768')}
         <SecretReferenceTextarea
+          aria-label={uiText('components.description.469768')}
           projectId={projectId}
           extraSecretNames={extraSecretNames}
           style={{ ...editorStyle, minHeight: 90 }}
           value={String(artifact.description ?? '')}
           onChange={(description) => patch({ description })}
         />
-      </label>
+      </div>
       {type === 'http' ? (
         <div style={gridStyle}>
-          <Field label="URL" value={String(executor.url ?? '')} onChange={(url) => patchExecutor({ url })} projectId={projectId} extraSecretNames={extraSecretNames} />
-          <Field label={uiText('workshop.method.49ddd8')} value={String(executor.method ?? 'GET')} onChange={(method) => patchExecutor({ method })} projectId={projectId} extraSecretNames={extraSecretNames} />
+          <Field
+            label="URL"
+            value={String(executor.url ?? '')}
+            onChange={(url) => patchExecutor({ url })}
+            projectId={projectId}
+            extraSecretNames={extraSecretNames}
+          />
+          <Field
+            label={uiText('workshop.method.49ddd8')}
+            value={String(executor.method ?? 'GET')}
+            onChange={(method) => patchExecutor({ method })}
+            projectId={projectId}
+            extraSecretNames={extraSecretNames}
+          />
         </div>
       ) : null}
       {type === 'mcp' ? (
@@ -475,12 +637,25 @@ function GuidedToolEditor({
       {type === 'script' ? (
         <>
           <div style={gridStyle}>
-            <Field label="Runtime" value={String(executor.runtime ?? '')} onChange={(runtime) => patchExecutor({ runtime })} projectId={projectId} extraSecretNames={extraSecretNames} />
-            <Field label="Entrypoint" value={String(executor.entrypoint ?? '')} onChange={(entrypoint) => patchExecutor({ entrypoint })} projectId={projectId} extraSecretNames={extraSecretNames} />
+            <Field
+              label="Runtime"
+              value={String(executor.runtime ?? '')}
+              onChange={(runtime) => patchExecutor({ runtime })}
+              projectId={projectId}
+              extraSecretNames={extraSecretNames}
+            />
+            <Field
+              label="Entrypoint"
+              value={String(executor.entrypoint ?? '')}
+              onChange={(entrypoint) => patchExecutor({ entrypoint })}
+              projectId={projectId}
+              extraSecretNames={extraSecretNames}
+            />
           </div>
-          <label style={labelStyle}>
+          <div style={labelStyle}>
             {uiText('workshop.json.files.2a2b09')}
             <SecretReferenceTextarea
+              aria-label={uiText('workshop.json.files.2a2b09')}
               projectId={projectId}
               extraSecretNames={extraSecretNames}
               style={{ ...editorStyle, minHeight: 260 }}
@@ -493,7 +668,7 @@ function GuidedToolEditor({
                 }
               }}
             />
-          </label>
+          </div>
         </>
       ) : null}
       {type === 'composition' ? (
@@ -505,9 +680,10 @@ function GuidedToolEditor({
         />
       ) : null}
       <div style={gridStyle}>
-        <label style={labelStyle}>
+        <div style={labelStyle}>
           Input JSON Schema
           <SecretReferenceTextarea
+            aria-label="Input JSON Schema"
             projectId={projectId}
             extraSecretNames={extraSecretNames}
             style={editorStyle}
@@ -520,10 +696,11 @@ function GuidedToolEditor({
               }
             }}
           />
-        </label>
-        <label style={labelStyle}>
+        </div>
+        <div style={labelStyle}>
           Output JSON Schema
           <SecretReferenceTextarea
+            aria-label="Output JSON Schema"
             projectId={projectId}
             extraSecretNames={extraSecretNames}
             style={editorStyle}
@@ -536,7 +713,7 @@ function GuidedToolEditor({
               }
             }}
           />
-        </label>
+        </div>
       </div>
     </div>
   );
@@ -604,8 +781,20 @@ function CompositionEditor({
       <div style={gridStyle}>
         {drafts.map((node, index) => (
           <article key={node.id} style={cardStyle}>
-            <Field label={uiText('workshop.node.id.afb599')} value={node.id} onChange={(id) => update(index, { id })} projectId={projectId} extraSecretNames={extraSecretNames} />
-            <Field label="Tool ref" value={node.toolRef} onChange={(toolRef) => update(index, { toolRef })} projectId={projectId} extraSecretNames={extraSecretNames} />
+            <Field
+              label={uiText('workshop.node.id.afb599')}
+              value={node.id}
+              onChange={(id) => update(index, { id })}
+              projectId={projectId}
+              extraSecretNames={extraSecretNames}
+            />
+            <Field
+              label="Tool ref"
+              value={node.toolRef}
+              onChange={(toolRef) => update(index, { toolRef })}
+              projectId={projectId}
+              extraSecretNames={extraSecretNames}
+            />
             <Field
               label={uiText('workshop.depends.on.comma.separated.2ea019')}
               value={(node.dependsOn ?? []).join(', ')}
@@ -631,9 +820,10 @@ function CompositionEditor({
                 onChange={(event) => update(index, { retries: Number(event.target.value) })}
               />
             </label>
-            <label style={labelStyle}>
+            <div style={labelStyle}>
               {uiText('components.input.mapping.39e96e')}
               <SecretReferenceTextarea
+                aria-label={uiText('components.input.mapping.39e96e')}
                 projectId={projectId}
                 extraSecretNames={extraSecretNames}
                 style={{ ...editorStyle, minHeight: 90 }}
@@ -646,7 +836,7 @@ function CompositionEditor({
                   }
                 }}
               />
-            </label>
+            </div>
             <Button variant="ghost" onClick={() => onChange(drafts.filter((_, current) => current !== index))}>
               {uiText('workshop.remove.node.89a78e')}
             </Button>
@@ -693,16 +883,10 @@ function Field({
   extraSecretNames: string[];
 }) {
   return (
-    <label style={labelStyle}>
+    <div style={labelStyle}>
       {label}
-      <SecretReferenceInput
-        projectId={projectId}
-        extraSecretNames={extraSecretNames}
-        style={inputStyle}
-        value={value}
-        onChange={onChange}
-      />
-    </label>
+      <SecretReferenceInput aria-label={label} projectId={projectId} extraSecretNames={extraSecretNames} style={inputStyle} value={value} onChange={onChange} />
+    </div>
   );
 }
 

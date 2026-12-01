@@ -3,13 +3,13 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
+import { writeLastActiveProjectId, writeProjectLastTab } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { trpc } from '@/client/lilka/service';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { ActiveProjectWorkProvider } from './contexts/ActiveProjectWorkContext';
 import { WorkspaceSurfaceActivityProvider } from './contexts/WorkspaceSurfaceActivityContext';
-import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from './types';
 import { useWorkspaceNavigationPerformance } from './workspaceNavigationPerformance';
 

@@ -118,14 +118,8 @@ export class OfficeToolsProvider {
           const validatedPath = await fileValidator.validateWritablePath(String(path));
           const buffer = await readFile(validatedPath);
           const edits = asCellEdits(cells);
-          const bookType =
-            extname(validatedPath).toLowerCase() === ".csv" ? "csv" : "xlsx";
-          const updated = await office.setSpreadsheetCells(
-            buffer,
-            typeof sheet === "string" ? sheet : undefined,
-            edits,
-            bookType,
-          );
+          const bookType = extname(validatedPath).toLowerCase() === '.csv' ? 'csv' : 'xlsx';
+          const updated = await office.setSpreadsheetCells(buffer, typeof sheet === 'string' ? sheet : undefined, edits, bookType);
           await writeFile(validatedPath, updated);
           return `Updated ${edits.length} cell(s) in ${path}. Formulas are preserved, not evaluated; cached results may be stale until recalculated in Excel. Complex workbook features may not round-trip through SheetJS.`;
         },
@@ -193,22 +187,13 @@ function toSpreadsheetData(sheets: unknown): SpreadsheetData {
   };
 }
 
-function asCellEdits(
-  cells: unknown,
-): Array<{ row: number; col: number; value: SpreadsheetCell }> {
-  if (!Array.isArray(cells)) throw new Error("cells must be an array.");
+function asCellEdits(cells: unknown): Array<{ row: number; col: number; value: SpreadsheetCell }> {
+  if (!Array.isArray(cells)) throw new Error('cells must be an array.');
   return cells.map((cell) => {
-    if (!cell || typeof cell !== "object")
-      throw new Error("Each cell must include row, col, and value.");
+    if (!cell || typeof cell !== 'object') throw new Error('Each cell must include row, col, and value.');
     const record = cell as { row?: unknown; col?: unknown; value?: unknown };
-    if (
-      typeof record.row !== "number" ||
-      typeof record.col !== "number" ||
-      !Object.hasOwn(record, "value")
-    ) {
-      throw new Error(
-        "Each cell must include numeric row and col and an explicit value.",
-      );
+    if (typeof record.row !== 'number' || typeof record.col !== 'number' || !Object.hasOwn(record, 'value')) {
+      throw new Error('Each cell must include numeric row and col and an explicit value.');
     }
     return {
       row: record.row,

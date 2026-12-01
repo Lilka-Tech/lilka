@@ -177,4 +177,12 @@ export const SkillGroupUpdatePayloadSchema = z.object({
 });
 export type SkillGroupUpdatePayload = z.infer<typeof SkillGroupUpdatePayloadSchema>;
 
-export const SkillCatalogPageInputSchema = z.object({cursor:z.string().uuid().nullish(),limit:z.number().int().min(1).max(200).default(100),search:z.string().max(200).optional(),projectId:z.string().uuid().optional(),includeGlobal:z.boolean().optional(),includeReadOnly:z.boolean().optional(),includeInvalid:z.boolean().optional()});
+export const SkillCatalogPageInputSchema = z.object({
+  cursor: z.string().uuid().nullish(),
+  limit: z.number().int().min(1).max(200).default(100),
+  search: z.string().max(200).optional(),
+  projectId: z.string().uuid().optional(),
+  includeGlobal: z.boolean().optional(),
+  includeReadOnly: z.boolean().optional(),
+  includeInvalid: z.boolean().optional(),
+});

@@ -4,9 +4,12 @@ import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract
 import { CognitiveContextSelectionContract } from '@/server/lilka/messages/domain/contracts/cognitive-context-selection.contract';
 import { KnowledgeContextContract } from '@/server/lilka/messages/domain/contracts/knowledge-context.contract';
 import { MemoryContextContract } from '@/server/lilka/messages/domain/contracts/memory-context.contract';
+import { childRuntimeTextStream, prepareChildContext } from '@/server/lilka/messages/domain/services/cognitive-child-stream';
+import { PersistedSubagentService } from '@/server/lilka/messages/domain/services/persisted-subagent.service';
 import { SubagentDialogueCoordinator } from '@/server/lilka/messages/domain/services/subagent-dialogue-coordinator.service';
+import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import { AdvisorExecutorAdapter } from '@/server/lilka/messages/outbound/adapters/advisor-executor.adapter';
-import { childRuntimeTextStream, prepareChildContext } from '@/server/lilka/messages/outbound/adapters/cognitive-child-stream';
 import { SubagentExecutorAdapter } from '@/server/lilka/messages/outbound/adapters/subagent-executor.adapter';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
@@ -81,6 +84,24 @@ function fixture(run: AiContract['generateStream'] = () => textResult('child ans
             memoryContext: input.memoryContext,
             knowledge: input.knowledge,
           }),
+        };
+      if (token === PersistedSubagentService)
+        return {
+          beginInline: async ({ parentAgent }: any) => ({
+            agent: parentAgent,
+            conversationId: 'conversation',
+            generationRunId: 'run',
+          }),
+          finishInline: async (_handle: unknown, result: unknown) => result,
+        };
+      if (token === ExecutionTraceService) return { ensureConversationTrace: async () => ({ id: 'trace' }) };
+      if (token === ExecutionJournalService)
+        return {
+          startModelCall: async () => ({ id: 'call' }),
+          markModelCallSent: async () => undefined,
+          closeModelCall: async () => undefined,
+          appendPartBatch: async () => ({}),
+          appendCriticalEvent: async () => undefined,
         };
       throw new Error('Unexpected child runtime dependency');
     },

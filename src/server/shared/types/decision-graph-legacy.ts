@@ -1,9 +1,4 @@
-import type {
-  DecisionGraphNode,
-  DecisionGraphQuestion,
-  DecisionGraphV1,
-  TopLevelDecisionGraphNode,
-} from '@/server/shared/types/decision-graph';
+import type { DecisionGraphNode, DecisionGraphQuestion, DecisionGraphV1, TopLevelDecisionGraphNode } from '@/server/shared/types/decision-graph';
 import { DecisionGraphV1Schema, decisionQuestionPorts, groupNodeToDecisionNode } from '@/server/shared/types/decision-graph';
 
 /** Minimal valid graph used when legacy snapshot conversion cannot produce a schema-valid graph. */

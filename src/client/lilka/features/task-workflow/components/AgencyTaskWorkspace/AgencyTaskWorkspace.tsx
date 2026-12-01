@@ -296,7 +296,6 @@ function AgencyTaskTicketCard({
             <div style={{ marginTop: 5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
               <span style={{ fontFamily: 'var(--lk-ff-mono)' }}>{toShortId(task.id)}</span>
               <span>{toStartedLabel(task.createdAt)}</span>
-              {task.agencyVersionLabel && <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{task.agencyVersionLabel}</span>}
             </div>
           </div>
           <span style={{ flexShrink: 0 }}>

@@ -1,5 +1,3 @@
-import { CloudSecretVaultJournal1730000002600 } from './migrations/1730000002600-CloudSecretVaultJournal';
-import { DesktopSignIn1730000002500 } from './migrations/1730000002500-DesktopSignIn';
 import { InitialApiSchema1730000000000 } from './migrations/1730000000000-InitialApiSchema';
 import { CloudAutomationSchema1730000001000 } from './migrations/1730000001000-CloudAutomationSchema';
 import { CloudExecutionSchema1730000001100 } from './migrations/1730000001100-CloudExecutionSchema';
@@ -16,8 +14,16 @@ import { UserPreferencesRevision1730000002100 } from './migrations/1730000002100
 import { CloudTaskMirror1730000002200 } from './migrations/1730000002200-CloudTaskMirror';
 import { CloudHarnessExecutionState1730000002300 } from './migrations/1730000002300-CloudHarnessExecutionState';
 import { CloudProjectSharing1730000002400 } from './migrations/1730000002400-CloudProjectSharing';
+import { DesktopSignIn1730000002500 } from './migrations/1730000002500-DesktopSignIn';
+import { CloudSecretVaultJournal1730000002600 } from './migrations/1730000002600-CloudSecretVaultJournal';
 
 import { ManagedProjectSecrets1730000002700 } from './migrations/1730000002700-ManagedProjectSecrets';
+
+import { CloudAppRevisions1730000002800 } from './migrations/1730000002800-CloudAppRevisions';
+
+import { CloudAppActivation1730000002900 } from './migrations/1730000002900-CloudAppActivation';
+
+import { CloudAppModuleSharing1730000003000 } from './migrations/1730000003000-CloudAppModuleSharing';
 
 export const API_MIGRATIONS = [
   InitialApiSchema1730000000000,
@@ -39,4 +45,7 @@ export const API_MIGRATIONS = [
   DesktopSignIn1730000002500,
   CloudSecretVaultJournal1730000002600,
   ManagedProjectSecrets1730000002700,
+  CloudAppRevisions1730000002800,
+  CloudAppActivation1730000002900,
+  CloudAppModuleSharing1730000003000,
 ];

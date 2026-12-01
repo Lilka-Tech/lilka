@@ -326,8 +326,20 @@ it('local capacity failure in one Router candidate stops before decision while o
   for (const local of [true, false]) {
     let decisions = 0;
     const failure = new Error(local ? 'SUBAGENT_DIALOGUE_STORAGE_QUOTA_EXCEEDED' : 'ordinary provider unavailable');
-    const subject = router({ candidates: [{ id: 'a', model: model(() => { throw failure; }) }, { id: 'b', model: model(() => response('winner')) }],
-      choose: async () => { decisions++; return { action: 'select', candidateIds: ['candidate-2'] }; },
+    const subject = router({
+      candidates: [
+        {
+          id: 'a',
+          model: model(() => {
+            throw failure;
+          }),
+        },
+        { id: 'b', model: model(() => response('winner')) },
+      ],
+      choose: async () => {
+        decisions++;
+        return { action: 'select', candidateIds: ['candidate-2'] };
+      },
     });
     if (local) await expect(subject.doGenerate(prompt)).rejects.toBe(failure);
     else expect((await subject.doGenerate(prompt)).content).toEqual([{ type: 'text', text: 'winner' }]);

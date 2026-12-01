@@ -9,7 +9,6 @@ import { HistorySourceEntity } from '@/server/lilka/memories/domain/entities/his
 import { HistoryPolicySchema } from '@/server/lilka/memories/domain/history.types';
 import { HistoryService } from '@/server/lilka/memories/domain/services/history.service';
 import { HistoryPrivateStorageService, HistoryStorageCapacityError } from '@/server/lilka/memories/domain/services/history-private-storage.service';
-import { HistorySourceSchemaMigrationSeed } from '@/server/lilka/memories/outbound/seed/history-source-schema-migration.seed';
 
 it.skipIf(!process.env.LILKA_CHECKPOINT_NATIVE_BINARY)('admits serialized writes against physical usage and recovers after rejection', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lilka-storage-admission-'));
@@ -88,7 +87,6 @@ for (const segmented of [false, true])
         entities: [HistorySettingEntity, HistorySourceEntity],
       }).initialize();
       try {
-        await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
         await mkdir(join(directory, 'runtime/native'), { recursive: true });
         await copyFile(process.env.LILKA_CHECKPOINT_NATIVE_BINARY!, join(directory, 'runtime/native/harness-fs.node'));
         host.resourcesPath = directory;

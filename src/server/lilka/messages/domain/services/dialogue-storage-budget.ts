@@ -10,8 +10,7 @@ export class DialogueStorageQuotaError extends Error {
 }
 export function isDialogueStorageQuotaError(error: unknown): boolean {
   return (
-    error instanceof DialogueStorageQuotaError ||
-    String(error instanceof Error ? error.message : error).includes('SUBAGENT_DIALOGUE_STORAGE_QUOTA_EXCEEDED')
+    error instanceof DialogueStorageQuotaError || String(error instanceof Error ? error.message : error).includes('SUBAGENT_DIALOGUE_STORAGE_QUOTA_EXCEEDED')
   );
 }
 type Limits = { bytes?: number; rows?: number };
@@ -40,26 +39,24 @@ const triggerName = (name: string, operation: string) => `lilka_dialogue_${name}
 export async function ensureDialogueStorageBudget(manager: EntityManager, options: Limits = {}): Promise<void> {
   if (!manager.queryRunner?.isTransactionActive) throw new Error('SUBAGENT_DIALOGUE_STORAGE_TRANSACTION_REQUIRED');
   const configured = {
-    bytes:
-      options.bytes ??
-      (process.env.LILKA_DIALOGUE_STORAGE_MAX_BYTES === undefined ? undefined : Number(process.env.LILKA_DIALOGUE_STORAGE_MAX_BYTES)),
-    rows:
-      options.rows ?? (process.env.LILKA_DIALOGUE_STORAGE_MAX_ROWS === undefined ? undefined : Number(process.env.LILKA_DIALOGUE_STORAGE_MAX_ROWS)),
+    bytes: options.bytes ?? (process.env.LILKA_DIALOGUE_STORAGE_MAX_BYTES === undefined ? undefined : Number(process.env.LILKA_DIALOGUE_STORAGE_MAX_BYTES)),
+    rows: options.rows ?? (process.env.LILKA_DIALOGUE_STORAGE_MAX_ROWS === undefined ? undefined : Number(process.env.LILKA_DIALOGUE_STORAGE_MAX_ROWS)),
   };
   for (const [key, ceiling] of [
     ['bytes', DIALOGUE_STORAGE_MAX_BYTES],
     ['rows', DIALOGUE_STORAGE_MAX_ROWS],
   ] as const) {
     const value = configured[key];
-    if (value !== undefined && (!Number.isSafeInteger(value) || value < 1 || value > ceiling))
-      throw new Error('SUBAGENT_DIALOGUE_STORAGE_INVALID_LIMIT');
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 1 || value > ceiling)) throw new Error('SUBAGENT_DIALOGUE_STORAGE_INVALID_LIMIT');
   }
   await manager.query(
     'CREATE TABLE IF NOT EXISTS subagent_dialogue_record(questionId TEXT PRIMARY KEY,runId TEXT NOT NULL,subagentId TEXT NOT NULL,state TEXT NOT NULL,payload TEXT NOT NULL,outcome TEXT)',
   );
   await manager.query('CREATE TABLE IF NOT EXISTS subagent_dialogue_context_budget(runId TEXT PRIMARY KEY,bytes INTEGER NOT NULL)');
   await manager.query('CREATE INDEX IF NOT EXISTS IDX_subagent_dialogue_run ON subagent_dialogue_record(runId)');
-  await manager.query("CREATE INDEX IF NOT EXISTS IDX_subagent_dialogue_pending ON subagent_dialogue_record(questionId) WHERE state='pending' AND outcome IS NULL");
+  await manager.query(
+    "CREATE INDEX IF NOT EXISTS IDX_subagent_dialogue_pending ON subagent_dialogue_record(questionId) WHERE state='pending' AND outcome IS NULL",
+  );
   for (const [name, columns] of Object.entries(definitions)) {
     const actual = await manager.query(`PRAGMA table_info("${name}")`);
     const expected: readonly string[] = columns;
@@ -77,8 +74,7 @@ export async function ensureDialogueStorageBudget(manager: EntityManager, option
       const [row] = await manager.query(
         `SELECT COALESCE(SUM(${cost(name, 'r')}),0) AS bytes,COUNT(*) AS count,COALESCE(SUM(CASE WHEN ${valid(name, 'r')} THEN 0 ELSE 1 END),0) AS invalid FROM "${name}" r`,
       );
-      if (row.invalid || !Number.isSafeInteger(row.bytes) || !Number.isSafeInteger(row.count))
-        throw new Error('SUBAGENT_DIALOGUE_STORAGE_COUNTER_INVALID');
+      if (row.invalid || !Number.isSafeInteger(row.bytes) || !Number.isSafeInteger(row.count)) throw new Error('SUBAGENT_DIALOGUE_STORAGE_COUNTER_INVALID');
       usedBytes += row.bytes;
       usedRows += row.count;
     }
@@ -96,8 +92,7 @@ export async function ensureDialogueStorageBudget(manager: EntityManager, option
       await manager.query(`INSERT INTO subagent_dialogue_storage_row SELECT '${name}',r.${key},${cost(name, 'r')} FROM "${name}" r`);
       const next = cost(name, 'NEW'),
         old = cost(name, 'OLD');
-      const held = (alias: string) =>
-        `COALESCE((SELECT bytes FROM subagent_dialogue_storage_row WHERE tableName='${name}' AND rowKey=${alias}.${key}),0)`;
+      const held = (alias: string) => `COALESCE((SELECT bytes FROM subagent_dialogue_storage_row WHERE tableName='${name}' AND rowKey=${alias}.${key}),0)`;
       const present = (alias: string) => `EXISTS(SELECT 1 FROM subagent_dialogue_storage_row WHERE tableName='${name}' AND rowKey=${alias}.${key})`;
       await manager.query(`CREATE TRIGGER "${triggerName(name, 'insert_guard')}" BEFORE INSERT ON "${name}" BEGIN ${guard}
         SELECT CASE WHEN NOT ${valid(name, 'NEW')} THEN RAISE(ABORT,'SUBAGENT_DIALOGUE_STORAGE_ROW_INVALID') END;
@@ -134,9 +129,7 @@ export async function ensureDialogueStorageBudget(manager: EntityManager, option
     await manager.query(`UPDATE ${table} SET maxBytes=?,maxRows=? WHERE id=1`, [configured.bytes ?? row.maxBytes, configured.rows ?? row.maxRows]);
 }
 
-export async function dialogueStorageUsage(
-  manager: EntityManager,
-): Promise<{ usedBytes: number; usedRows: number; maxBytes: number; maxRows: number } | null> {
+export async function dialogueStorageUsage(manager: EntityManager): Promise<{ usedBytes: number; usedRows: number; maxBytes: number; maxRows: number } | null> {
   const [exists] = await manager.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", [table]);
   if (!exists) return null;
   const [row] = await manager.query(`SELECT usedBytes,usedRows,maxBytes,maxRows,(${invariant}) AS valid FROM ${table} WHERE id=1`);

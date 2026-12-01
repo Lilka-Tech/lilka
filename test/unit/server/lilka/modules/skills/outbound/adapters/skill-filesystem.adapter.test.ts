@@ -19,7 +19,10 @@ describe('SkillFilesystemAdapter', () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-identical-'));
     const adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
     Object.defineProperty(adapter, 'skillsDir', { value: tmpDir });
-    const files = [{ path: 'SKILL.md', content: '# Skill' }, { path: 'nested/rule.md', content: 'rule' }];
+    const files = [
+      { path: 'SKILL.md', content: '# Skill' },
+      { path: 'nested/rule.md', content: 'rule' },
+    ];
     await adapter.syncSkillToFilesystem('Same', files);
     const target = path.join(tmpDir, 'Same/SKILL.md');
     const original = await fs.stat(target);

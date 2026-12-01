@@ -30,8 +30,6 @@ describe('workBrowserStreamJournal', () => {
   });
 
   it('does not emit when no journal context is active', () => {
-    expect(() =>
-      workBrowserStreamJournal.emitBridgeCommand({ projectId: 'p', command: 'navigate', ok: false, code: 'no_tab' }),
-    ).not.toThrow();
+    expect(() => workBrowserStreamJournal.emitBridgeCommand({ projectId: 'p', command: 'navigate', ok: false, code: 'no_tab' })).not.toThrow();
   });
 });

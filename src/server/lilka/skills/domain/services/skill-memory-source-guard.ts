@@ -1,4 +1,4 @@
-import { In, type DataSource } from 'typeorm';
+import { type DataSource, In } from 'typeorm';
 import { HistorySourceEntity } from '@/server/lilka/memories/domain/entities/history-source.entity';
 /** A promoted procedure whose supporting evidence was deleted requires an
  * explicit reviewed correction before it can instruct another execution. */
@@ -24,8 +24,7 @@ export async function reviewSkillMaterializationSources(db: DataSource, ids: str
   );
   const placeholders = ids.map(() => '?').join(',');
   if (names.has('memory_skill_source_review'))
-    for (const row of await db.query(`SELECT skill_id FROM memory_skill_source_review WHERE skill_id IN (${placeholders})`, ids))
-      blocked.add(row.skill_id);
+    for (const row of await db.query(`SELECT skill_id FROM memory_skill_source_review WHERE skill_id IN (${placeholders})`, ids)) blocked.add(row.skill_id);
   if (names.has('skill_learning_sources')) {
     const [size] = await db.query(
       `SELECT COALESCE(SUM(length(CAST(payload AS BLOB))),0) bytes FROM skill_learning_sources WHERE skill_id IN (${placeholders})`,

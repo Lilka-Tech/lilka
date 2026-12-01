@@ -10,10 +10,9 @@ import { useWorkBrowserAgentActivity } from './useWorkBrowserAgentActivity';
 import { type ElectronWebviewElement, WorkBrowserTabWebview } from './WorkBrowserTabWebview';
 import { WorkBrowserToolbar } from './WorkBrowserToolbar';
 import { resolveWorkBrowserTabFavicon } from './workBrowserFavicon';
+import { type GuestProtection, guestProtectionReason, residentGuestIds } from './workBrowserGuestBudget';
 import { createDefaultWorkBrowserTabs, createWorkBrowserTab, readWorkBrowserTabs, type WorkBrowserTab, writeWorkBrowserTabs } from './workBrowserTabsStorage';
 import { workSidePanelToolbarStyle } from './workSidePanelToolbarStyle';
-
-import { guestProtectionReason, residentGuestIds, type GuestProtection } from './workBrowserGuestBudget';
 
 const DEFAULT_START_URL = 'https://www.google.com';
 
@@ -94,8 +93,8 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
   const [guestProtection, setGuestProtection] = useState<Map<string, GuestProtection>>(new Map());
   const [residentIds, setResidentIds] = useState<string[]>([]);
   useEffect(() => {
-    setResidentIds(previous => {
-      const next = residentGuestIds(previous, activeTabId, new Set(tabsSnapshot.map(tab => tab.id)), guestProtection);
+    setResidentIds((previous) => {
+      const next = residentGuestIds(previous, activeTabId, new Set(tabsSnapshot.map((tab) => tab.id)), guestProtection);
       return next.length === previous.length && next.every((id, i) => id === previous[i]) ? previous : next;
     });
   }, [activeTabId, tabsSnapshot, guestProtection]);
@@ -104,8 +103,10 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
       for (const [tabId, guest] of webviewsRef.current) {
         try {
           if (guest?.getWebContentsId?.() !== state.webContentsId) continue;
-          setGuestProtection(previous => (previous.get(tabId)?.revision ?? -1) > state.revision ? previous : new Map(previous).set(tabId, state));
-        } catch { /* Guest detached; no authority to discard. */ }
+          setGuestProtection((previous) => ((previous.get(tabId)?.revision ?? -1) > state.revision ? previous : new Map(previous).set(tabId, state)));
+        } catch {
+          /* Guest detached; no authority to discard. */
+        }
       }
     };
     return window.electronAPI?.onWorkBrowserGuestProtection?.(accept);
@@ -180,6 +181,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     applySnapshot(seeded.tabs, seeded.activeTabId);
   }, [applySnapshot, scopedProjectId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset the boot guard when the project scope changes; the effect only mutates a ref
   useEffect(() => {
     bootedProjectRef.current = null;
   }, [scopedProjectId]);
@@ -307,7 +309,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
 
   const handleWebviewReady = useCallback(
     (tabId: string, webview: ElectronWebviewElement | null) => {
-      setGuestProtection(previous => {
+      setGuestProtection((previous) => {
         if (!previous.has(tabId)) return previous;
         const next = new Map(previous);
         next.delete(tabId);
@@ -364,6 +366,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
     [updateTab],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the tab's id and url only so an object identity change cannot clobber in-progress URL edits
   useEffect(() => {
     if (!activeTab) return;
     setUrlValue(activeTab.url);
@@ -440,7 +443,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
             title={label}
             onClick={() => handleSelectTab(tab.id)}
             onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
-            className={agentActive ? 'lk-work-browser-tab-agent-active' : undefined}
+            className={`lk-browser-tab${agentActive ? ' lk-work-browser-tab-agent-active' : ''}`}
             style={editorTabStyle(selected, false, tabsDocked)}
           >
             <WorkBrowserTabFavicon pageUrl={tab.url} faviconUrl={tab.faviconUrl} />
@@ -448,19 +451,20 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
             {tabsSnapshot.length > 1 ? (
               <button
                 type="button"
+                className="lk-browser-tab__close"
                 aria-label={uiText('projects.close.030ba4', { value0: label })}
                 onClick={(event) => handleCloseTab(event, tab.id)}
                 style={{
                   marginLeft: 2,
                   display: 'grid',
                   placeItems: 'center',
-                  width: 14,
-                  height: 14,
+                  width: 16,
+                  height: 16,
                   border: 0,
                   background: 'transparent',
                   color: 'var(--lk-fg-4)',
                   cursor: 'pointer',
-                  borderRadius: 3,
+                  borderRadius: 4,
                   flexShrink: 0,
                 }}
               >
@@ -472,6 +476,7 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
       })}
       <button
         type="button"
+        className="lk-browser-tab__add"
         aria-label={uiText('projects.work.browser.new.tab.a8c312')}
         title={uiText('projects.work.browser.new.tab.a8c312')}
         onClick={handleNewTab}
@@ -484,22 +489,26 @@ export function WorkBrowserPanel({ projectId, visible, layout = 'stacked' }: { p
 
   const webviewHost = (
     <div style={webviewHostStyle}>
-      {tabsSnapshot.filter(tab => residentIds.includes(tab.id)).map((tab) => (
-        <WorkBrowserTabWebview
-          key={tab.id}
-          projectId={scopedProjectId}
-          protectionReason={guestProtectionReason(guestProtection.get(tab.id))}
-          tabId={tab.id}
-          active={activeTab?.id === tab.id}
-          url={tab.url}
-          onUrlChange={handleUrlChange}
-          onTitleChange={handleTitleChange}
-          onFaviconChange={handleFaviconChange}
-          onWebviewReady={handleWebviewReady}
-          onProtectionSnapshot={state => setGuestProtection(previous => (previous.get(tab.id)?.revision ?? -1) > state.revision ? previous : new Map(previous).set(tab.id, state))}
-          onGuestDomReady={handleGuestDomReady}
-        />
-      ))}
+      {tabsSnapshot
+        .filter((tab) => residentIds.includes(tab.id))
+        .map((tab) => (
+          <WorkBrowserTabWebview
+            key={tab.id}
+            projectId={scopedProjectId}
+            protectionReason={guestProtectionReason(guestProtection.get(tab.id))}
+            tabId={tab.id}
+            active={activeTab?.id === tab.id}
+            url={tab.url}
+            onUrlChange={handleUrlChange}
+            onTitleChange={handleTitleChange}
+            onFaviconChange={handleFaviconChange}
+            onWebviewReady={handleWebviewReady}
+            onProtectionSnapshot={(state) =>
+              setGuestProtection((previous) => ((previous.get(tab.id)?.revision ?? -1) > state.revision ? previous : new Map(previous).set(tab.id, state)))
+            }
+            onGuestDomReady={handleGuestDomReady}
+          />
+        ))}
     </div>
   );
 

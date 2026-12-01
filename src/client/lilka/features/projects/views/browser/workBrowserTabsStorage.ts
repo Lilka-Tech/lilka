@@ -44,10 +44,9 @@ export function parseWorkBrowserTabs(raw: string | null): WorkBrowserTabsSnapsho
   try {
     if (!raw) return emptySnapshot();
     const parsed = JSON.parse(raw) as Partial<WorkBrowserTabsSnapshot>;
-    const tabs = Array.isArray(parsed.tabs)
-      ? parsed.tabs.map((tab) => sanitizeTab(tab)).filter((tab): tab is WorkBrowserTab => tab !== null)
-      : [];
-    const activeTabId = typeof parsed.activeTabId === 'string' && tabs.some((tab) => tab.id === parsed.activeTabId) ? parsed.activeTabId : (tabs[0]?.id ?? null);
+    const tabs = Array.isArray(parsed.tabs) ? parsed.tabs.map((tab) => sanitizeTab(tab)).filter((tab): tab is WorkBrowserTab => tab !== null) : [];
+    const activeTabId =
+      typeof parsed.activeTabId === 'string' && tabs.some((tab) => tab.id === parsed.activeTabId) ? parsed.activeTabId : (tabs[0]?.id ?? null);
     return { tabs, activeTabId };
   } catch {
     return emptySnapshot();

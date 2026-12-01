@@ -16,10 +16,7 @@ export class QueryProvidersUseCase {
     this.logger.debug({}, 'Querying providers');
     const providers = await this.providersRepository.findAll();
     return providers
-      .filter(
-        (provider) =>
-          !['custom-models', 'lilka-free'].includes(provider.name) && !isRemovedCustomProvider(provider.name),
-      )
+      .filter((provider) => !['custom-models', 'lilka-free'].includes(provider.name) && !isRemovedCustomProvider(provider.name))
       .sort((left, right) => left.name.localeCompare(right.name, 'en', { sensitivity: 'base' }));
   }
 }

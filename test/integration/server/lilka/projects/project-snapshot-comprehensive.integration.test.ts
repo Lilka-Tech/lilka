@@ -1,5 +1,3 @@
-import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
-import { CloneLocalProjectUseCase } from '@/server/lilka/projects/domain/use-cases/clone-local-project.use-case';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -12,14 +10,11 @@ import { LoggerModule } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
-import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
-import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
-import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { HarnessProjectionRefreshService } from '@/server/lilka/harness/application/services/harness-projection-refresh.service';
 import { HarnessEventJournal } from '@/server/lilka/harness/domain/services/harness-event-journal.service';
 import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
@@ -32,6 +27,7 @@ import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/domain/entit
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { PluginEntity } from '@/server/lilka/plugins/domain/entities/plugin.entity';
 import { PluginAgentBindingEntity } from '@/server/lilka/plugins/domain/entities/plugin-agent-binding.entity';
@@ -50,6 +46,8 @@ import {
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
+import { CloneLocalProjectUseCase } from '@/server/lilka/projects/domain/use-cases/clone-local-project.use-case';
+import { LinkAgencyToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agency-to-project.use-case';
 import { ProjectRepositoryAdapter } from '@/server/lilka/projects/outbound/adapters/project.repository.adapter';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
@@ -61,7 +59,6 @@ import { skillStorageKey } from '@/server/lilka/skills/domain/services/skill-sto
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolPackEntity, CustomToolRevisionEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
@@ -72,6 +69,7 @@ import { ConversationSurface } from '@/server/shared/enums/conversations/convers
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
+import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { ToolArtifactV1Schema, ToolPackArtifactV1Schema } from '@/server/shared/schemas/custom-tool.schema';
 import { EMPTY_PROJECT_SNAPSHOT, type ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
@@ -165,7 +163,6 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
               maxRetries: 0,
             },
           ],
-          versions: [{ version: 0, snapshotJson: { fixture: true }, isCurrent: true }],
         },
         {
           ref: 'agency:source',
@@ -173,7 +170,6 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           description: 'Trigger source agency',
           entryStepRef: null,
           steps: [],
-          versions: [],
         },
       ],
       commands: [
@@ -391,10 +387,15 @@ describe.serial('project snapshot comprehensive integration', () => {
     const repo = dataSource.getRepository(ProjectEntity);
     const first = await repo.save({ name: `Adopt A ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
     const second = await repo.save({ name: `Adopt B ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
-    const agency = await dataSource.getRepository(AgencyEntity).save({ name: `Adopt agency ${randomUUID()}`, description: 'Synthetic scoped adoption', projectId: null });
+    const agency = await dataSource
+      .getRepository(AgencyEntity)
+      .save({ name: `Adopt agency ${randomUUID()}`, description: 'Synthetic scoped adoption', projectId: null });
     try {
       const linker = moduleRef.get(LinkAgencyToProjectUseCase);
-      const results = await Promise.allSettled([linker.execute({ projectId: first.id, agencyId: agency.id }), linker.execute({ projectId: second.id, agencyId: agency.id })]);
+      const results = await Promise.allSettled([
+        linker.execute({ projectId: first.id, agencyId: agency.id }),
+        linker.execute({ projectId: second.id, agencyId: agency.id }),
+      ]);
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const adopted = await dataSource.getRepository(AgencyEntity).findOneByOrFail({ id: agency.id });
       const links = await repo.findByIds([first.id, second.id]);
@@ -407,19 +408,28 @@ describe.serial('project snapshot comprehensive integration', () => {
   });
 
   it('clones local legacy project hooks to new owned IDs and rolls creation back on apply failure', async () => {
-    const source = await dataSource.getRepository(ProjectEntity).save({ name: `Clone legacy ${randomUUID()}`, ownerId: null, visibility: ProjectVisibility.PRIVATE });
-    const originalHook = await dataSource.getRepository(HookDefinitionEntity).save({ ownerType: 'project', ownerId: source.id, event: 'user_message_before', resolution: 'compose', enabled: true, order: 0, revision: 1 });
+    const source = await dataSource
+      .getRepository(ProjectEntity)
+      .save({ name: `Clone legacy ${randomUUID()}`, ownerId: null, visibility: ProjectVisibility.PRIVATE });
+    const originalHook = await dataSource
+      .getRepository(HookDefinitionEntity)
+      .save({ ownerType: 'project', ownerId: source.id, event: 'user_message_before', resolution: 'compose', enabled: true, order: 0, revision: 1 });
     const clone = moduleRef.get(CloneLocalProjectUseCase);
     const fresh = await clone.execute(source.id, 'qa-owner');
     expect(fresh.ownerId).toBe('qa-owner');
     expect(fresh.localFolderPath).toBeNull();
-    const copied = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ ownerType: 'project', ownerId: fresh.id, event: 'user_message_before' });
+    const copied = await dataSource
+      .getRepository(HookDefinitionEntity)
+      .findOneByOrFail({ ownerType: 'project', ownerId: fresh.id, event: 'user_message_before' });
     expect(copied.id).not.toBe(originalHook.id);
     expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: source.id })).ownerId).toBeNull();
     const count = await dataSource.getRepository(ProjectEntity).count();
     projects.failAtFinalUpdate = true;
-    try { await expect(clone.execute(source.id, 'qa-owner')).rejects.toThrow(); }
-    finally { projects.failAtFinalUpdate = false; }
+    try {
+      await expect(clone.execute(source.id, 'qa-owner')).rejects.toThrow();
+    } finally {
+      projects.failAtFinalUpdate = false;
+    }
     expect(await dataSource.getRepository(ProjectEntity).count()).toBe(count);
   });
 
@@ -432,7 +442,6 @@ describe.serial('project snapshot comprehensive integration', () => {
     AgentEntity,
     AgencyEntity,
     StepEntity,
-    AgencyVersionEntity,
     CommandEntity,
     McpEntity,
     SkillEntity,
@@ -956,123 +965,6 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(JSON.stringify(exported)).not.toContain('local-command');
     const bindings = await applySnapshot.describeAcpBindings(target.id, [{ ref, name: 'Portable' }]);
     expect(bindings[0]?.localId).toBe(local.id);
-  });
-
-  it('exports persisted agency version history through ProjectsModule and imports every revision', async () => {
-    const source = await dataSource.getRepository(ProjectEntity).save({ name: 'Version source', visibility: ProjectVisibility.PRIVATE });
-    await applySnapshot.execute(source.id, comprehensiveSnapshot('Version source'));
-    const sourceMapping = await dataSource.getRepository(ProjectSyncMappingEntity).findOneByOrFail({
-      projectId: source.id,
-      entityType: 'agency',
-      harnessRef: 'agency:main',
-    });
-    const versions = dataSource.getRepository(AgencyVersionEntity);
-    await versions.update({ agencyId: sourceMapping.localId }, { isCurrent: false });
-    await versions.save({
-      agencyId: sourceMapping.localId,
-      version: 1,
-      snapshotJson: { name: 'Version one', steps: [] } as never,
-      isCurrent: true,
-    });
-    const exported = await buildSnapshot.execute(source.id);
-    const history = exported.harness.agencies.find((agency) => agency.ref === 'agency:main')!.versions;
-    expect(history.map((version) => version.version).sort()).toEqual([0, 1]);
-    expect(history.find((version) => version.isCurrent)?.version).toBe(1);
-
-    const target = await dataSource.getRepository(ProjectEntity).save({ name: 'Version target', visibility: ProjectVisibility.PRIVATE });
-    await applySnapshot.execute(target.id, exported);
-    const targetMapping = await dataSource.getRepository(ProjectSyncMappingEntity).findOneByOrFail({
-      projectId: target.id,
-      entityType: 'agency',
-      harnessRef: 'agency:main',
-    });
-    expect(targetMapping.localId).not.toBe(sourceMapping.localId);
-    const imported = await versions.find({
-      where: { agencyId: targetMapping.localId },
-      order: { version: 'ASC' },
-    });
-    expect(imported.map((version) => version.version)).toEqual([0, 1]);
-    expect(imported.find((version) => version.isCurrent)?.version).toBe(1);
-    await applySnapshot.execute(target.id, exported);
-    expect(
-      (
-        await versions.find({
-          where: { agencyId: targetMapping.localId },
-          order: { version: 'ASC' },
-        })
-      ).map((version) => version.id),
-    ).toEqual(imported.map((version) => version.id));
-  });
-
-  it('rebinds agency version configuration before selecting it in another project', async () => {
-    const source = await dataSource.getRepository(ProjectEntity).save({
-      name: 'Selectable version source',
-      visibility: ProjectVisibility.PRIVATE,
-    });
-    const input = comprehensiveSnapshot('Selectable version source');
-    input.harness.agencies.forEach((agency) => {
-      agency.versions = [];
-    });
-    await applySnapshot.execute(source.id, input);
-    const mappings = dataSource.getRepository(ProjectSyncMappingEntity);
-    const origin = await mappings.findOneByOrFail({
-      projectId: source.id,
-      entityType: 'agency',
-      harnessRef: 'agency:main',
-    });
-    const exported = await buildSnapshot.execute(source.id);
-    const portableVersion = exported.harness.agencies.find((agency) => agency.ref === 'agency:main')!.versions[0]!;
-    expect(portableVersion.snapshotJson.entryStepRef).toBe(input.harness.agencies[0]!.entryStepRef);
-    expect(portableVersion.snapshotJson).not.toHaveProperty('entryStepId');
-    expect(portableVersion.snapshotJson).not.toHaveProperty('projectId');
-    const target = await dataSource.getRepository(ProjectEntity).save({
-      name: 'Selectable version target',
-      visibility: ProjectVisibility.PRIVATE,
-    });
-    await applySnapshot.execute(target.id, exported);
-    const imported = await mappings.findOneByOrFail({
-      projectId: target.id,
-      entityType: 'agency',
-      harnessRef: 'agency:main',
-    });
-    const expectedStep = await mappings.findOneByOrFail({
-      projectId: target.id,
-      entityType: 'step',
-      harnessRef: input.harness.agencies[0]!.entryStepRef!,
-    });
-    const version = await dataSource.getRepository(AgencyVersionEntity).findOneByOrFail({ agencyId: imported.localId, version: 0 });
-    await moduleRef.get(AgencyVersionRepository).markVersionAsCurrent(imported.localId as never, version.id);
-    const selected = await dataSource.getRepository(AgencyEntity).findOneByOrFail({ id: imported.localId });
-    expect(selected.entryStepId).toBe(expectedStep.localId);
-    expect(selected.projectId).toBe(target.id);
-    expect(selected.id).not.toBe(origin.localId);
-  });
-
-  it('rejects historical foreign step references before writing any imported data', async () => {
-    const target = await dataSource.getRepository(ProjectEntity).save({
-      name: 'History untouched',
-      visibility: ProjectVisibility.PRIVATE,
-    });
-    const input = comprehensiveSnapshot('History should not apply');
-    input.harness.agencies[0]!.versions = [
-      {
-        version: 1,
-        isCurrent: true,
-        snapshotJson: {
-          name: 'Foreign version',
-          entryStepRef: 'step:not-in-this-agency',
-        },
-      },
-    ];
-    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow('Snapshot agency version entry ref');
-    expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: target.id })).name).toBe('History untouched');
-    expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: target.id })).toBe(0);
-    input.harness.agencies[0]!.versions[0]!.snapshotJson = {
-      name: 'Legacy foreign version',
-      entryStepId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    };
-    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow('Snapshot agency version entry ref');
-    expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: target.id })).toBe(0);
   });
 
   it('keeps imported portable references consistent when exporting every collection again', async () => {
@@ -1608,14 +1500,23 @@ describe.serial('project snapshot comprehensive integration', () => {
 
   it('disables imported legacy decision gates with a persisted diagnostic after the one-time migration', async () => {
     const { target, snapshot } = await portableRoundTrip();
-    const condition = { op: 'all', conditions: [{ op: 'gte', path: 'conversation.userMessageCount', value: 2 }, { op: 'gte', path: 'decision.run.probability', value: 0.7 }] };
+    const condition = {
+      op: 'all',
+      conditions: [
+        { op: 'gte', path: 'conversation.userMessageCount', value: 2 },
+        { op: 'gte', path: 'decision.run.probability', value: 0.7 },
+      ],
+    };
     snapshot.harness.hooks![0].condition = condition;
     await applySnapshot.execute(target.id, snapshot);
     const definition = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ ownerType: 'project', ownerId: target.id });
     expect(definition).toMatchObject({ enabled: false, condition });
-    expect(await dataSource.getRepository(HookMigrationDiagnosticEntity).find({ where: { ownerId: target.id } })).toContainEqual(expect.objectContaining({
-      sourceKind: 'portable-project-hook', code: 'SYSTEM_ONE_REMOVED_REVIEW_REQUIRED',
-    }));
+    expect(await dataSource.getRepository(HookMigrationDiagnosticEntity).find({ where: { ownerId: target.id } })).toContainEqual(
+      expect.objectContaining({
+        sourceKind: 'portable-project-hook',
+        code: 'SYSTEM_ONE_REMOVED_REVIEW_REQUIRED',
+      }),
+    );
     await applySnapshot.execute(target.id, snapshot);
     expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: target.id })).toBe(1);
   });
@@ -1642,29 +1543,68 @@ describe.serial('project snapshot comprehensive integration', () => {
     const acpRepo = dataSource.getRepository(AcpProviderEntity);
     const source = await projectRepo.save({ name: `Routing source ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
     const destination = await projectRepo.save({ name: `Routing destination ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
-    const provider = await providerRepo.save(providerRepo.create({ name: 'openai', baseUrl: 'https://synthetic.invalid/v1', apiKey: 'source-primary-private', credentials: [
-      { id: randomUUID(), name: 'Usage Y', apiKey: 'source-y-private' },
-      { id: randomUUID(), name: 'Usage Z', apiKey: 'source-z-private' },
-    ] }));
-    const unrelated = await providerRepo.save(providerRepo.create({ name: 'openai', baseUrl: provider.baseUrl, apiKey: 'unrelated-local-private', credentials: [
-      { id: randomUUID(), name: 'Usage Y', apiKey: 'unrelated-y-private' },
-    ] }));
+    const provider = await providerRepo.save(
+      providerRepo.create({
+        name: 'openai',
+        baseUrl: 'https://synthetic.invalid/v1',
+        apiKey: 'source-primary-private',
+        credentials: [
+          { id: randomUUID(), name: 'Usage Y', apiKey: 'source-y-private' },
+          { id: randomUUID(), name: 'Usage Z', apiKey: 'source-z-private' },
+        ],
+      }),
+    );
+    const unrelated = await providerRepo.save(
+      providerRepo.create({
+        name: 'openai',
+        baseUrl: provider.baseUrl,
+        apiKey: 'unrelated-local-private',
+        credentials: [{ id: randomUUID(), name: 'Usage Y', apiKey: 'unrelated-y-private' }],
+      }),
+    );
     const concrete = await modelRepo.save(modelRepo.create({ provider, name: 'synthetic-routing-model' }));
     const customProvider = await providerRepo.save(providerRepo.create({ name: 'custom-models', baseUrl: '' }));
-    const sourceAcp = await acpRepo.save(acpRepo.create({ name: 'Source routing ACP', registryId: 'cursor', command: 'source-private-command', envData: { PRIVATE: 'source-acp-private' } }));
-    const destinationAcp = await acpRepo.save(acpRepo.create({ name: 'Destination routing ACP', registryId: 'cursor', command: 'local-command', envData: { PRIVATE: 'destination-acp-private' } }));
-    const route = await modelRepo.save(modelRepo.create({ provider: customProvider, name: `Custom route ${randomUUID()}`, executionSequence: [
-      { type: 'model', id: concrete.id, credentialId: provider.credentials![0].id as any },
-      { type: 'model', id: concrete.id, credentialId: provider.credentials![1].id as any },
-      { type: 'acp', id: sourceAcp.id },
-    ] }));
-    const routeAgent = await agentRepo.save(agentRepo.create({ name: 'Route agent', scopeProjectId: source.id, model: route, executionSequence: [{ type: 'model', id: route.id }] }));
-    const directAgent = await agentRepo.save(agentRepo.create({ name: 'Direct route agent', scopeProjectId: source.id, model: concrete, executionSequence: [{ type: 'model', id: concrete.id, credentialId: provider.credentials![1].id as any }] }));
+    const sourceAcp = await acpRepo.save(
+      acpRepo.create({ name: 'Source routing ACP', registryId: 'cursor', command: 'source-private-command', envData: { PRIVATE: 'source-acp-private' } }),
+    );
+    const destinationAcp = await acpRepo.save(
+      acpRepo.create({ name: 'Destination routing ACP', registryId: 'cursor', command: 'local-command', envData: { PRIVATE: 'destination-acp-private' } }),
+    );
+    const route = await modelRepo.save(
+      modelRepo.create({
+        provider: customProvider,
+        name: `Custom route ${randomUUID()}`,
+        executionSequence: [
+          { type: 'model', id: concrete.id, credentialId: provider.credentials![0].id as any },
+          { type: 'model', id: concrete.id, credentialId: provider.credentials![1].id as any },
+          { type: 'acp', id: sourceAcp.id },
+        ],
+      }),
+    );
+    const routeAgent = await agentRepo.save(
+      agentRepo.create({ name: 'Route agent', scopeProjectId: source.id, model: route, executionSequence: [{ type: 'model', id: route.id }] }),
+    );
+    const directAgent = await agentRepo.save(
+      agentRepo.create({
+        name: 'Direct route agent',
+        scopeProjectId: source.id,
+        model: concrete,
+        executionSequence: [{ type: 'model', id: concrete.id, credentialId: provider.credentials![1].id as any }],
+      }),
+    );
     await projectRepo.update(source.id, { linkedAgentIds: [routeAgent.id, directAgent.id] });
     const exported = await buildSnapshot.execute(source.id);
     expect(exported.harness.models.some((model) => model.name === concrete.name)).toBe(true);
     const wire = JSON.stringify(exported);
-    for (const secret of ['source-primary-private', 'source-y-private', 'source-z-private', 'source-acp-private', 'source-private-command', 'unrelated-local-private']) expect(wire).not.toContain(secret);
+    for (const secret of [
+      'source-primary-private',
+      'source-y-private',
+      'source-z-private',
+      'source-acp-private',
+      'source-private-command',
+      'unrelated-local-private',
+    ])
+      expect(wire).not.toContain(secret);
     const acpRef = exported.harness.acpProviders!.find((acp) => acp.name === sourceAcp.name)!.ref;
     const applyOptions = { acpBindings: { [acpRef]: destinationAcp.id } };
     await applySnapshot.execute(destination.id, exported, applyOptions);
@@ -1683,15 +1623,27 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(hydrated.resolvedExecutionSequence![2].id).toBe(destinationAcp.id);
     const blankStage = hydrated.resolvedExecutionSequence![0].entity;
     expect(blankStage.provider.configurationRequired).toBe(true);
-    const transport = new AiPort({ info() {} } as any, { create: () => { throw new Error('network transport must not be created'); } } as any);
+    const transport = new AiPort(
+      { info() {} } as any,
+      {
+        create: () => {
+          throw new Error('network transport must not be created');
+        },
+      } as any,
+    );
     await expect(transport.getModelInstanceAsync(blankStage)).rejects.toThrow('without credentials');
-    expect(importedProvider.credentials?.map((credential) => [credential.name, credential.apiKey])).toEqual([['Usage Y', ''], ['Usage Z', '']]);
+    expect(importedProvider.credentials?.map((credential) => [credential.name, credential.apiKey])).toEqual([
+      ['Usage Y', ''],
+      ['Usage Z', ''],
+    ]);
     expect(importedRoute.executionSequence![0].credentialId).not.toBe(provider.credentials![0].id);
     expect(importedRoute.executionSequence![1].credentialId).toBe(importedDirect.executionSequence[0].credentialId);
     expect(importedRoute.executionSequence![0].credentialId).toBe(importedProvider.credentials![0].id);
     const stableIds = importedProvider.credentials!.map((credential) => credential.id);
     const expectedCounts = await counts();
-    await providerRepo.update(importedProvider.id, { credentials: importedProvider.credentials!.map((credential, index) => ({ ...credential, apiKey: index === 0 ? 'destination-configured-private' : '' })) });
+    await providerRepo.update(importedProvider.id, {
+      credentials: importedProvider.credentials!.map((credential, index) => ({ ...credential, apiKey: index === 0 ? 'destination-configured-private' : '' })),
+    });
     await applySnapshot.execute(destination.id, exported);
     expect(await counts()).toEqual(expectedCounts);
     const reappliedProvider = await providerRepo.findOneByOrFail({ id: importedProvider.id });
@@ -1699,8 +1651,9 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(reappliedProvider.credentials!.map((credential) => credential.apiKey)).toEqual(['destination-configured-private', '']);
     const reexported = await buildSnapshot.execute(destination.id);
     expect(JSON.stringify(reexported)).not.toContain('destination-configured-private');
-    expect(reexported.harness.providers.find((item) => item.name === 'openai')!.credentials).toEqual(exported.harness.providers.find((item) => item.name === 'openai')!.credentials);
+    expect(reexported.harness.providers.find((item) => item.name === 'openai')!.credentials).toEqual(
+      exported.harness.providers.find((item) => item.name === 'openai')!.credentials,
+    );
     expect((await providerRepo.findOneByOrFail({ id: unrelated.id })).apiKey).toBe('unrelated-local-private');
   }, 30000);
-
 });

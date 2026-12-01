@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CreateManagedWorktreeInputSchema, WorkspaceRequestSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
+import { CreateManagedWorktreeInputSchema, WorkspaceRequestSchema } from '@/server/lilka/projects/worktrees/inbound/dtos/worktree.dto';
 
 describe('WorkspaceRequestSchema.branchNames', () => {
   it('accepts an isolated request without branchNames', () => {

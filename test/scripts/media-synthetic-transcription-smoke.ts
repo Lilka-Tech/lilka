@@ -1,12 +1,13 @@
 /** Local speech synthesis -> product HTTP upload -> ffmpeg/Whisper, no microphone. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile, access } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify from 'fastify';
-import { FileValidationService } from '../../src/server/shared/modules/filesystem/file-validation.service';
 import { TranscriptionService } from '../../src/server/lilka/tools/application/services/transcription.service';
+import { FileValidationService } from '../../src/server/shared/modules/filesystem/file-validation.service';
+
 const temporary = await mkdtemp(join(tmpdir(), 'lilka-synthetic-speech-'));
 process.env.LILKA_DATA_DIR = join(temporary, 'data');
 const server = Fastify();

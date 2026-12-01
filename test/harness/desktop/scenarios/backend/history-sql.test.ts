@@ -4,7 +4,7 @@ const sourceOwners: ContextSourceOwner[] = [];
 function sourceOwner() { const owner = new ContextSourceOwner(); sourceOwners.push(owner); return owner; }
 afterEach(() => { for (const owner of sourceOwners.splice(0)) owner.close(); });
 import { ConversationExportController } from '@/server/lilka/messages/inbound/routers/conversation-export.controller';
-import { migrateMessageHistoryLookupSchema } from '@/server/lilka/database/initialize-lilka-data-source';
+import { migrateMessageHistoryLookupSchema } from '@/server/lilka/bootstrap/initialize-lilka-data-source';
 import { expect, test } from 'bun:test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';

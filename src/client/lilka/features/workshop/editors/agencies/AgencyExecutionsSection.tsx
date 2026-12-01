@@ -24,12 +24,7 @@ interface AgencyExecutionsSectionProps {
 export function AgencyExecutionsSection({ agency: _agency }: AgencyExecutionsSectionProps) {
   return (
     <div style={rootStyle}>
-      <EmptyState
-        icon="Play"
-        title={uiText('workshop.agency.executions.06e774')}
-        description={uiText('harness.implementation.ui.26')}
-        density="panel"
-      />
+      <EmptyState icon="Play" title={uiText('workshop.agency.executions.06e774')} description={uiText('harness.implementation.ui.26')} density="panel" />
     </div>
   );
 }

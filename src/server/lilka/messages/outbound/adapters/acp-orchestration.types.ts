@@ -1,5 +1,5 @@
-import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
 import type { SendTaskRouteCatalogEntry } from '@/server/lilka/messages/domain/services/send-task-route-validation';
+import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
 
 export type AcpOrchestrationIntent =
   | { toolName: 'send_task'; input: { instruction: string; targetStepId?: string | null; label?: string | null } }

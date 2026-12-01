@@ -100,6 +100,7 @@ describe('cloud runner contracts', () => {
     let claimed = false;
     let terminal: string | undefined;
     class Jobs extends RunnerJobRepository {
+      async recordModelUsage() {}
       async claimNext() {
         if (claimed) return null;
         claimed = true;
@@ -147,6 +148,7 @@ describe('cloud runner contracts', () => {
     let claimed = false;
     let terminal: string | undefined;
     class Jobs extends RunnerJobRepository {
+      async recordModelUsage() {}
       async claimNext() {
         if (claimed) return null;
         claimed = true;

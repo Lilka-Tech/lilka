@@ -1,17 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { readNativeDelegationTarget } from '@/server/lilka/agents/domain/services/native-delegation-target';
-import { acpNativeDelegationSchemas, hasPersistedNativeDelegationEngine } from '@/server/shared/types/acp-native-delegation';
 import { resolveAcpToolStrategy } from '@/server/lilka/messages/outbound/adapters/resolve-acp-tool-strategy';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { agencyRuntimeCatalogCopy, listAgencyRuntimeCapabilities } from '@/server/lilka/tools/domain/descriptors/agency-runtime-capabilities';
 import { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
-import { advisorToolName, advisorToolNameWithId, advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
+import { advisorToolName, advisorToolNamesFor, advisorToolNameWithId } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import { isToolPermissionSelectable } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import type { CapabilityCatalogItem, CapabilityCatalogOrigin } from '@/server/lilka/tools/domain/types/capability-catalog.types';
 import type { ToolDefinition, ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
@@ -19,6 +18,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serverMessage } from '@/server/shared/i18n/server-messages';
+import { acpNativeDelegationSchemas, hasPersistedNativeDelegationEngine } from '@/server/shared/types/acp-native-delegation';
 import { isStreamInterceptedToolName, isSubagentToolAvailable, type SubagentRole } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -234,37 +234,82 @@ export class CapabilityCatalogService {
 
     await this.appendAdvisorItems(result, agent, activeProjectId);
 
-    const acpOwnedProject = !isAcp || !this.agents.manager?.connection ? true : Boolean(activeProjectId && (await this.agents.manager.connection.getRepository(ProjectEntity).findOneBy({ id: activeProjectId as never }))?.ownerId);
-    if (isAcp) result.push(this.item({ name: 'inspect_delegation', group: 'ai', description: 'Read only the current caller/run delegation receipt metadata. Unknown outcomes require explicit human closure; inspection never retries or changes execution.', parametersSchema: { type: 'object', properties: { invocationId: { type: 'string', format: 'uuid' } }, required: ['invocationId'], additionalProperties: false } }, { key: 'acp:inspect_delegation', origin: 'acp', selectable: false, selected: true, automatic: true, availability: acpOwnedProject ? 'available' : 'unavailable', effective: acpOwnedProject, reasonCode: 'ACP_DELEGATION_INSPECTION', reason: 'Read-only inspection within the account-owned project and captured caller/run scope.', protocolEffect: 'mcp' }));
-    if (isAcp) for (const item of result) {
-      if (!acpOwnedProject && (item.origin === 'advisor' || ['spawn_subagent', 'spawn_subagent_team'].includes(item.runtimeName ?? item.name))) {
-        item.selectable = false; item.effective = false; item.automatic = false; item.availability = 'unavailable';
-        item.reasonCode = 'ACP_NATIVE_DELEGATION_OWNERSHIP_REQUIRED';
-        item.reason = 'Persisted native delegation requires an account-owned project. Clone a legacy local project into your account before granting execution.';
-        continue;
+    const acpOwnedProject =
+      !isAcp || !this.agents.manager?.connection
+        ? true
+        : Boolean(activeProjectId && (await this.agents.manager.connection.getRepository(ProjectEntity).findOneBy({ id: activeProjectId as never }))?.ownerId);
+    if (isAcp)
+      result.push(
+        this.item(
+          {
+            name: 'inspect_delegation',
+            group: 'ai',
+            description:
+              'Read only the current caller/run delegation receipt metadata. Unknown outcomes require explicit human closure; inspection never retries or changes execution.',
+            parametersSchema: {
+              type: 'object',
+              properties: { invocationId: { type: 'string', format: 'uuid' } },
+              required: ['invocationId'],
+              additionalProperties: false,
+            },
+          },
+          {
+            key: 'acp:inspect_delegation',
+            origin: 'acp',
+            selectable: false,
+            selected: true,
+            automatic: true,
+            availability: acpOwnedProject ? 'available' : 'unavailable',
+            effective: acpOwnedProject,
+            reasonCode: 'ACP_DELEGATION_INSPECTION',
+            reason: 'Read-only inspection within the account-owned project and captured caller/run scope.',
+            protocolEffect: 'mcp',
+          },
+        ),
+      );
+    if (isAcp)
+      for (const item of result) {
+        if (!acpOwnedProject && (item.origin === 'advisor' || ['spawn_subagent', 'spawn_subagent_team'].includes(item.runtimeName ?? item.name))) {
+          item.selectable = false;
+          item.effective = false;
+          item.automatic = false;
+          item.availability = 'unavailable';
+          item.reasonCode = 'ACP_NATIVE_DELEGATION_OWNERSHIP_REQUIRED';
+          item.reason =
+            'Persisted native delegation requires an account-owned project. Clone a legacy local project into your account before granting execution.';
+          continue;
+        }
+        if (item.origin === 'advisor') continue;
+        if (!isStreamInterceptedToolName(item.runtimeName ?? item.name)) continue;
+        const targets = result
+          .filter((candidate) => candidate.origin === 'advisor' && candidate.selected && candidate.selectable)
+          .map((candidate) => candidate.permission!.id);
+        if (['spawn_subagent', 'spawn_subagent_team'].includes(item.runtimeName ?? item.name) && targets.length) {
+          item.selectable = false;
+          item.automatic = true;
+          item.effective = true;
+          item.availability = 'available';
+          item.reasonCode = 'ACP_PERSISTED_NATIVE_DELEGATION';
+          item.reason = 'Runs explicitly granted native agents with their own engines; requires a stable invocationId and persisted targetAgentId.';
+          item.description =
+            item.name === 'spawn_subagent_team'
+              ? 'Run up to three authorized persisted native agents in parallel. Each member uses its own configuration; cancellation joins every member.'
+              : 'Run one authorized persisted native agent using its own configuration. ACP never supplies a replacement parent model.';
+          const schemas = acpNativeDelegationSchemas(targets);
+          item.parametersSchema = (item.name === 'spawn_subagent_team' ? schemas.team : schemas.spawn) as ToolParametersSchema;
+          item.protocolEffect = 'mcp';
+          continue;
+        }
+        // Preserve configured grants visibly; never promise a native interceptor in an ACP-owned loop.
+        item.selectable = false;
+        item.automatic = false;
+        item.effective = false;
+        item.availability = 'unavailable';
+        item.reasonCode = 'ACP_NATIVE_DELEGATION_UNSUPPORTED';
+        item.reason =
+          'This ACP executor cannot run native Lilka delegation tools. Select a native model executor to enable them. Existing grants are preserved and may be explicitly removed. ACP-owned tools follow the provider policy.';
+        item.effectiveWhen = 'A native model executor with delegation context is active.';
       }
-      if (item.origin === 'advisor') continue;
-      if (!isStreamInterceptedToolName(item.runtimeName ?? item.name)) continue;
-      const targets = result.filter(candidate => candidate.origin === 'advisor' && candidate.selected && candidate.selectable).map(candidate => candidate.permission!.id);
-      if (['spawn_subagent', 'spawn_subagent_team'].includes(item.runtimeName ?? item.name) && targets.length) {
-        item.selectable = false; item.automatic = true; item.effective = true; item.availability = 'available';
-        item.reasonCode = 'ACP_PERSISTED_NATIVE_DELEGATION';
-        item.reason = 'Runs explicitly granted native agents with their own engines; requires a stable invocationId and persisted targetAgentId.';
-        item.description = item.name === 'spawn_subagent_team' ? 'Run up to three authorized persisted native agents in parallel. Each member uses its own configuration; cancellation joins every member.' : 'Run one authorized persisted native agent using its own configuration. ACP never supplies a replacement parent model.';
-        const schemas = acpNativeDelegationSchemas(targets);
-        item.parametersSchema = (item.name === 'spawn_subagent_team' ? schemas.team : schemas.spawn) as ToolParametersSchema;
-        item.protocolEffect = 'mcp';
-        continue;
-      }
-      // Preserve configured grants visibly; never promise a native interceptor in an ACP-owned loop.
-      item.selectable = false;
-      item.automatic = false;
-      item.effective = false;
-      item.availability = 'unavailable';
-      item.reasonCode = 'ACP_NATIVE_DELEGATION_UNSUPPORTED';
-      item.reason = 'This ACP executor cannot run native Lilka delegation tools. Select a native model executor to enable them. Existing grants are preserved and may be explicitly removed. ACP-owned tools follow the provider policy.';
-      item.effectiveWhen = 'A native model executor with delegation context is active.';
-    }
     return result.sort((a, b) => a.group.name.localeCompare(b.group.name) || a.name.localeCompare(b.name));
   }
 
@@ -299,10 +344,12 @@ export class CapabilityCatalogService {
 
     for (const advisor of candidates) {
       const callerIsAcp = agent.executionSequence?.length ? agent.executionSequence[0].type === 'acp' : agent.type === AgentType.ACP;
-      const toolName = callerIsAcp ? advisorToolNameWithId(advisor) : toolNames.get(advisor.id) ?? advisorToolName({ id: advisor.id, name: advisor.name });
+      const toolName = callerIsAcp ? advisorToolNameWithId(advisor) : (toolNames.get(advisor.id) ?? advisorToolName({ id: advisor.id, name: advisor.name }));
       const selected = grantedAdvisorIds.has(advisor.id as UUID);
       const isAcpAdvisor = advisor.type === AgentType.ACP;
-      const nativeTarget = this.agents.manager?.connection ? Boolean(await readNativeDelegationTarget(this.agents.manager.connection, advisor.id)) : hasPersistedNativeDelegationEngine(advisor);
+      const nativeTarget = this.agents.manager?.connection
+        ? Boolean(await readNativeDelegationTarget(this.agents.manager.connection, advisor.id))
+        : hasPersistedNativeDelegationEngine(advisor);
       // Any project agent can be consulted agent-to-agent. ACP advisors run through the ACP runtime
       // (using their configured command/engine), so they are just as selectable as LLM advisors.
       const effective = selected && (!callerIsAcp || nativeTarget);
@@ -326,7 +373,15 @@ export class CapabilityCatalogService {
         reason: effective ? 'Included in the effective set: the agent can consult this advisor.' : 'Available in the catalog, but not selected for this agent.',
         permission: { kind: 'advisor', id: advisor.id },
         protocolEffect: callerIsAcp ? 'mcp' : 'native-tool',
-        ...(callerIsAcp ? { parametersSchema: acpNativeDelegationSchemas([advisor.id]).advisor as ToolParametersSchema, reasonCode: nativeTarget ? (selected ? 'ACP_PERSISTED_NATIVE_DELEGATION' : 'NOT_SELECTED') : 'ACP_NATIVE_TARGET_REQUIRED', reason: nativeTarget ? 'Persisted native target with its own engine; delegation uses this explicit grant and a stable invocationId.' : 'This ACP bridge supports native targets only. Select an agent whose active executor is a configured native model.' } : {}),
+        ...(callerIsAcp
+          ? {
+              parametersSchema: acpNativeDelegationSchemas([advisor.id]).advisor as ToolParametersSchema,
+              reasonCode: nativeTarget ? (selected ? 'ACP_PERSISTED_NATIVE_DELEGATION' : 'NOT_SELECTED') : 'ACP_NATIVE_TARGET_REQUIRED',
+              reason: nativeTarget
+                ? 'Persisted native target with its own engine; delegation uses this explicit grant and a stable invocationId.'
+                : 'This ACP bridge supports native targets only. Select an agent whose active executor is a configured native model.',
+            }
+          : {}),
       });
     }
   }

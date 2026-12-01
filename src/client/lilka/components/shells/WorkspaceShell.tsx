@@ -93,11 +93,7 @@ export function WorkspaceShellFrame({ children }: { children: ReactNode }) {
   return <div style={embeddedFrameStyle}>{children}</div>;
 }
 
-export function WorkspaceShellOrFrame({
-  embedded,
-  responsiveCss,
-  children,
-}: WorkspaceShellProps & { embedded?: boolean }) {
+export function WorkspaceShellOrFrame({ embedded, responsiveCss, children }: WorkspaceShellProps & { embedded?: boolean }) {
   if (embedded) return <WorkspaceShellFrame>{children}</WorkspaceShellFrame>;
   return <WorkspaceShell responsiveCss={responsiveCss}>{children}</WorkspaceShell>;
 }

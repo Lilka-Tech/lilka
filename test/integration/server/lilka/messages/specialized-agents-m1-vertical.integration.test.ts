@@ -5,15 +5,15 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
-import { HookLifecycleActionExecutor } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor';
 import { PrepareConversationContextUseCase } from '@/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case';
+import { HookLifecycleActionExecutor } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CONTEXT_COMPRESSOR_AGENT_ID } from '@/server/shared/constants/context-compressor.constants';
 import { LILKAGENT_NAME } from '@/server/shared/constants/lilkagent.constants';
 import { decodeCompressionHookPayload } from '@/server/shared/specialized-agents/context-compression.contract';
-import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
+import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
 const compressionHistory = () =>
   ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map((id) => ({
@@ -129,7 +129,11 @@ describe('specialized agents M1 vertical (compression)', () => {
       } as never,
       { findActiveBounded: async () => previousCheckpoint, findActiveIdentity: async () => previousCheckpoint } as never,
       { compact } as never,
-      { getModelInstanceAsync: async () => { throw new Error('must not call model twice'); } } as never,
+      {
+        getModelInstanceAsync: async () => {
+          throw new Error('must not call model twice');
+        },
+      } as never,
       createPinoLoggerMock() as never,
       sink,
       content,
@@ -176,7 +180,11 @@ describe('specialized agents M1 vertical (compression)', () => {
     await installCompressionAgentHook(compressor.id);
     const content = new HookContentStore();
     const { executor, execute } = buildExecutor(content, 'Delegated handoff summary', compressor.id);
-    const sink = new ScopedLifecycleSink(db, async () => userId, (action, boundary, owners, state) => executor.execute(action, boundary, owners, state));
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => userId,
+      (action, boundary, owners, state) => executor.execute(action, boundary, owners, state),
+    );
     const compact = mock(async (input: { compressionSummary?: string }) => ({ id: 'checkpoint-new', summary: input.compressionSummary }));
     const service = buildPrepareUseCase(content, sink, compact);
     const conversationId = randomUUID();
@@ -200,7 +208,11 @@ describe('specialized agents M1 vertical (compression)', () => {
     await installCompressionAgentHook(compressor.id);
     const content = new HookContentStore();
     const { executor } = buildExecutor(content, 'x'.repeat(200), compressor.id);
-    const sink = new ScopedLifecycleSink(db, async () => userId, (action, boundary, owners, state) => executor.execute(action, boundary, owners, state));
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => userId,
+      (action, boundary, owners, state) => executor.execute(action, boundary, owners, state),
+    );
     const compact = mock(async () => ({ id: 'checkpoint-new', summary: 'must not apply' }));
     const service = buildPrepareUseCase(content, sink, compact);
     const result = await service.compactNow({

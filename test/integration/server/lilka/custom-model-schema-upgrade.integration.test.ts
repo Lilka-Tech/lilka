@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { CUSTOM_MODELS_SCHEMA_MIGRATION_ID, initializeLilkaDataSource, migrateCustomModelSchema } from '@/server/lilka/database/initialize-lilka-data-source';
+import { CUSTOM_MODELS_SCHEMA_MIGRATION_ID, initializeLilkaDataSource, migrateCustomModelSchema } from '@/server/lilka/bootstrap/initialize-lilka-data-source';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 

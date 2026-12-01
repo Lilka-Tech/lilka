@@ -1,7 +1,32 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Input, Query, Router } from 'nestjs-trpc';
+import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
+import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
 import { CapabilityCatalogResponseSchema, QueryCapabilityCatalogInput } from '@/server/lilka/tools/inbound/dtos/capability-catalog.dto';
+import {
+  type DeleteScopedToolInput,
+  DeleteScopedToolInputSchema,
+  type DeleteToolPackInput,
+  DeleteToolPackInputSchema,
+  type InstallOfficialPackInput,
+  InstallOfficialPackInputSchema,
+  ListOfficialPacksInputSchema,
+  type ListScopedToolsInput,
+  ListScopedToolsInputSchema,
+  OfficialPacksSchema,
+  RestoreDefaultToolsInputSchema,
+  RestoreDefaultToolsResponseSchema,
+  type SaveDeclarativeToolInput,
+  SaveDeclarativeToolInputSchema,
+  type SaveToolPackInput,
+  SaveToolPackInputSchema,
+  ScopedDotAgentsToolPackSchema,
+  ScopedDotAgentsToolSchema,
+  ScopedDotAgentsToolsSchema,
+  type UninstallToolPackInput,
+  UninstallToolPackInputSchema,
+} from '@/server/lilka/tools/inbound/dtos/dotagents-tool.dto';
 import { QueryToolByIdInput, ToolListResponseSchema, ToolResponseSchema } from '@/server/lilka/tools/inbound/dtos/tool.dto';
 import { toToolListResponse, toToolResponse } from '@/server/lilka/tools/inbound/formatters/tool-response.formatter';
 import { QueryToolByIdUseCase } from '../../domain/use-cases/query-tool-by-id.use-case';
@@ -15,6 +40,7 @@ export class ToolRouter {
     private readonly queryToolsUseCase: QueryToolsUseCase,
     private readonly queryToolByIdUseCase: QueryToolByIdUseCase,
     private readonly capabilityCatalog: CapabilityCatalogService,
+    private readonly dotAgentsTools: DotAgentsToolFilesService,
   ) {}
 
   @Query({
@@ -40,6 +66,71 @@ export class ToolRouter {
 
     this.logger.debug(`completed found=${Boolean(tool)}`);
     return tool ? toToolResponse(tool) : null;
+  }
+
+  @Query({ input: ListScopedToolsInputSchema, output: ScopedDotAgentsToolsSchema })
+  async listScopedTools(@Input() input: ListScopedToolsInput) {
+    return this.dotAgentsTools.list(input.projectId ?? null);
+  }
+
+  @Query({ input: ListOfficialPacksInputSchema, output: OfficialPacksSchema })
+  async listOfficialPacks(@Input() input: { projectId?: string | null }) {
+    return this.dotAgentsTools.listOfficialPacks(input.projectId ?? null);
+  }
+
+  @Mutation({ input: SaveDeclarativeToolInputSchema, output: ScopedDotAgentsToolSchema })
+  async saveDeclarativeTool(@Input() input: SaveDeclarativeToolInput) {
+    return this.dotAgentsTools.saveTool({
+      scope: input.scope,
+      projectId: input.projectId ?? null,
+      slug: input.slug,
+      packSlug: input.packSlug,
+      definition: input.definition,
+      sourceFiles: input.sourceFiles,
+    });
+  }
+
+  @Mutation({ input: DeleteScopedToolInputSchema, output: z.boolean() })
+  async deleteScopedTool(@Input() input: DeleteScopedToolInput) {
+    await this.dotAgentsTools.deleteTool({
+      scope: input.scope,
+      projectId: input.projectId ?? null,
+      slug: input.slug,
+      packSlug: input.packSlug,
+    });
+    return true;
+  }
+
+  @Mutation({ input: SaveToolPackInputSchema, output: ScopedDotAgentsToolPackSchema })
+  async saveToolPack(@Input() input: SaveToolPackInput) {
+    return this.dotAgentsTools.savePack({
+      scope: input.scope,
+      projectId: input.projectId ?? null,
+      slug: input.slug,
+      definition: input.definition,
+    });
+  }
+
+  @Mutation({ input: DeleteToolPackInputSchema, output: z.boolean() })
+  async deleteToolPack(@Input() input: DeleteToolPackInput) {
+    await this.dotAgentsTools.deletePack({ scope: input.scope, projectId: input.projectId ?? null, slug: input.slug });
+    return true;
+  }
+
+  @Mutation({ input: InstallOfficialPackInputSchema, output: z.object({ installed: z.boolean() }) })
+  async installOfficialPack(@Input() input: InstallOfficialPackInput) {
+    return this.dotAgentsTools.installOfficialPack({ packSlug: input.packSlug, scope: input.scope, projectId: input.projectId ?? null });
+  }
+
+  @Mutation({ input: UninstallToolPackInputSchema, output: z.boolean() })
+  async uninstallToolPack(@Input() input: UninstallToolPackInput) {
+    await this.dotAgentsTools.deletePack({ scope: input.scope, projectId: input.projectId ?? null, slug: input.packSlug });
+    return true;
+  }
+
+  @Mutation({ input: RestoreDefaultToolsInputSchema, output: RestoreDefaultToolsResponseSchema })
+  async restoreDefaultTools() {
+    return this.dotAgentsTools.restoreDefaults();
   }
 
   @Query({ input: QueryCapabilityCatalogInput, output: CapabilityCatalogResponseSchema })

@@ -8,6 +8,8 @@ export interface RuntimeAction {
   revision?: number;
   applicable: boolean;
   enabled?: boolean;
+  /** Joins the previous action in the same parallel group. */
+  parallel?: boolean;
   expression: string;
   config: Record<string, unknown>;
   failurePolicy: ActionFailurePolicy | Record<string, unknown>;
@@ -109,13 +111,33 @@ export class HookRuntimeCoordinator {
       }
     };
 
-    for (const action of actions) {
-      if (consumedFallbacks.has(action.id)) continue;
+    const run = async (action: RuntimeAction) => {
+      if (consumedFallbacks.has(action.id)) return;
       if (!action.applicable) {
         await emit(this.event(input.plan, hookExecutionId, action, null, 'skipped', 0, [], null, null, {}));
-        continue;
+        return;
       }
       await this.executeWithPolicy(action, byId, state, input, hookExecutionId, planRevision, emit, new Set(), consumedFallbacks);
+    };
+
+    // Steps run in order. Consecutive steps flagged `parallel` form one group
+    // and complete together before the next sequential step starts. Groups never
+    // cross definition boundaries: each hook keeps its own execution semantics.
+    for (const definition of input.plan.definitions) {
+      const definitionActions = definition.actions;
+      for (let index = 0; index < definitionActions.length; ) {
+        const group = [definitionActions[index]];
+        index += 1;
+        while (index < definitionActions.length && definitionActions[index].parallel) {
+          group.push(definitionActions[index]);
+          index += 1;
+        }
+        if (group.length === 1) {
+          await run(group[0]);
+          continue;
+        }
+        await Promise.all(group.map((action) => run(action)));
+      }
     }
     return { state, events };
   }
@@ -192,7 +214,8 @@ export class HookRuntimeCoordinator {
     consumedFallbacks: Set<string>;
   }): Promise<'retry' | 'return'> {
     const { action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit } = context;
-    if (context.error instanceof HookRuntimeError && ['HOOK_EXECUTION_CANCELLED', 'HOOK_EVENT_PERSISTENCE_FAILED'].includes(context.error.code)) throw context.error;
+    if (context.error instanceof HookRuntimeError && ['HOOK_EXECUTION_CANCELLED', 'HOOK_EVENT_PERSISTENCE_FAILED'].includes(context.error.code))
+      throw context.error;
     await this.assertNotCancelled(action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
     const outcome = await this.handleFailure(context.error, action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
     if (outcome === 'return') return 'return';

@@ -115,6 +115,7 @@ it('kills the ACP child and closes its reader even when publication cleanup reje
       },
       orchestrationBridge: null,
       mcpObservabilityBridges: [],
+      requestContext: { toolInputTracker: { reset: () => {} } },
       rl: {
         close: () => {
           readerClosed = true;

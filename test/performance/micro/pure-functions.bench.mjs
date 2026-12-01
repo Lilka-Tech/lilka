@@ -12,7 +12,7 @@
 // If a target's signature drifts, the import fails loudly — that is intentional,
 // it keeps the harness honest against the real codebase.
 
-import { prefixGitStatusEntries } from '@/server/lilka/git-status/domain/helpers/git-workspace-status.helper';
+import { prefixGitStatusEntries } from '@/server/lilka/projects/git-status/domain/helpers/git-workspace-status.helper';
 import { QualityGateEvaluator } from '@/server/lilka/tasks/domain/services/quality-gate-evaluator.service';
 import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
 import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';

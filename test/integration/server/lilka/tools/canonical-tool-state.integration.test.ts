@@ -5,6 +5,7 @@ import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provi
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
 import { AgencyRepositoryAdapter } from '@/server/lilka/agencies/outbound/adapters/agency.repository.adapter';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
@@ -24,7 +25,6 @@ import { QueryStepByIdUseCase } from '@/server/lilka/steps/domain/use-cases/quer
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { StepReferenceValidator } from '@/server/lilka/steps/domain/validators/step-reference.validator';
 import { StepRepositoryAdapter } from '@/server/lilka/steps/outbound/adapters/step.repository.adapter';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { AgentTools } from '@/server/lilka/tools/outbound/tools/lilka/agent.tools';

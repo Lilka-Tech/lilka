@@ -1,8 +1,8 @@
 import type { CSSProperties, FormEvent } from 'react';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { consumeLoginReturnPath } from '@/client/lilka/features/account/login-return-path';
 import { LoginPageSignInForm, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';

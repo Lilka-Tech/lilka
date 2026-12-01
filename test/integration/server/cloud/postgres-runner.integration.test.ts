@@ -134,7 +134,7 @@ suite('PostgreSQL runner coordination', () => {
     const [usage] = await dataSource.query(`SELECT metric,quantity FROM billing_usage_event WHERE "runId"=$1`, [ids.run]);
     expect(usage).toMatchObject({ metric: 'compute_ms' });
     expect(Number(usage.quantity)).toBeGreaterThan(0);
-    const [reservation] = await dataSource.query(`SELECT status, \"releasedAt\" FROM billing_quota_reservation WHERE \"idempotencyKey\"=$1`, [
+    const [reservation] = await dataSource.query(`SELECT status, "releasedAt" FROM billing_quota_reservation WHERE "idempotencyKey"=$1`, [
       `runner-test:${ids.run}`,
     ]);
     expect(reservation.status).toBe('released');

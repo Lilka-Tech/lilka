@@ -124,7 +124,10 @@ export function ThemeManager() {
   const [editing, setEditing] = useState(false);
   const editorRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (editing) { editorRef.current?.scrollIntoView({ block: 'nearest' }); editorRef.current?.querySelector<HTMLElement>('input, textarea, button')?.focus(); }
+    if (editing) {
+      editorRef.current?.scrollIntoView({ block: 'nearest' });
+      editorRef.current?.querySelector<HTMLElement>('input, textarea, button')?.focus();
+    }
   }, [editing]);
   const [publishing, setPublishing] = useState<{ id: string; name: string; description: string; semver: string } | null>(null);
   const hasThemes = availableThemes.length > 0;
@@ -210,12 +213,12 @@ export function ThemeManager() {
 
       {editing && (
         <section ref={editorRef} aria-label={uiText('harness.implementation.ui.27')}>
-        <Card title={draft.id ? uiText('console.edit.theme.98b4f5') : uiText('console.create.theme.c4f516')} pad>
-          <ThemeSurfaceEditorBody draft={draft} busy={busy} onChange={setDraft} onSave={() => void handleSaveTheme()} saving={busy} />
-          <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
-            {uiText('console.close.editor.7ffecd')}
-          </Button>
-        </Card>
+          <Card title={draft.id ? uiText('console.edit.theme.98b4f5') : uiText('console.create.theme.c4f516')} pad>
+            <ThemeSurfaceEditorBody draft={draft} busy={busy} onChange={setDraft} onSave={() => void handleSaveTheme()} saving={busy} />
+            <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
+              {uiText('console.close.editor.7ffecd')}
+            </Button>
+          </Card>
         </section>
       )}
       {publishing && <MarketplacePublishDialog initialTheme={publishing} onClose={() => setPublishing(null)} />}

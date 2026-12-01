@@ -51,19 +51,20 @@ describe('ToolDiscoveryService (integration with real registry)', () => {
 
   const registry = new ToolRegistryAdapter(
     new MockHttpToolsProvider() as unknown as HttpToolsProvider,
+    { build: () => ({}) } as any, // webSearchToolsProvider
+    { build: () => ({}) } as any, // webFetchToolsProvider
     new MockFileOpsToolsProvider() as unknown as FileOpsToolsProvider,
     fileReadProvider,
     new MockFileWriteToolsProvider() as unknown as FileWriteToolsProvider,
     new MockDirToolsProvider() as unknown as DirToolsProvider,
     new MockGitToolsProvider() as unknown as GitToolsProvider,
     { build: () => ({}) } as any, // shellToolsProvider
+    { build: () => ({}) } as any, // shellCommandsToolsProvider
     { build: () => ({}) } as any, // computerUseToolsProvider
     { build: () => ({}) } as any, // codeToolsProvider
     { build: () => ({}) } as any, // astGrepToolsProvider
     { build: () => ({}) } as any, // lspToolsProvider
-    { build: () => ({}) } as any, // dapToolsProvider
     { build: () => ({}) } as any, // transcriptionToolsProvider
-    { build: () => ({}) } as any, // videoEditingToolsProvider
     { build: () => ({}) } as any, // officeToolsProvider
     { build: () => ({}) } as any, // codeModeToolsProvider
   );

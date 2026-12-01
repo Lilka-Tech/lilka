@@ -1,14 +1,14 @@
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
 import type { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import type { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import type { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -23,13 +23,27 @@ import {
 /** Legacy in-memory callers are already hydrated. Bound further serialization
  * without constructing an unreserved full JSON copy. Production uses withMessages. */
 function measureExistingPortableMessages(value: unknown): number {
-  let bytes = 0, nodes = 0;
+  let bytes = 0,
+    nodes = 0;
   const visit = (entry: unknown): void => {
     if (++nodes > 100000 || bytes > 8 * 1024 * 1024) throw new Error('CONTEXT_SOURCE_CAPACITY');
-    if (typeof entry === 'string') { bytes += Buffer.byteLength(entry) * 6 + 2; return; }
-    if (entry === null || typeof entry !== 'object' || entry instanceof Date) { bytes += 64; return; }
-    if (Array.isArray(entry)) { for (const item of entry) visit(item); return; }
-    for (const key in entry) if (Object.prototype.hasOwnProperty.call(entry, key)) { visit(key); visit((entry as Record<string, unknown>)[key]); }
+    if (typeof entry === 'string') {
+      bytes += Buffer.byteLength(entry) * 6 + 2;
+      return;
+    }
+    if (entry === null || typeof entry !== 'object' || entry instanceof Date) {
+      bytes += 64;
+      return;
+    }
+    if (Array.isArray(entry)) {
+      for (const item of entry) visit(item);
+      return;
+    }
+    for (const key in entry)
+      if (Object.hasOwn(entry, key)) {
+        visit(key);
+        visit((entry as Record<string, unknown>)[key]);
+      }
   };
   visit(value);
   return bytes;
@@ -317,60 +331,67 @@ export class HarnessCheckpointService {
     targetName?: string | null;
     pinned?: boolean;
     messages?: Pick<MessageEntity, 'id' | 'role' | 'content' | 'input' | 'output' | 'streamParts' | 'createdAt'>[];
-    withMessages?: (consume: (messages: Pick<MessageEntity, 'id' | 'role' | 'content' | 'input' | 'output' | 'streamParts' | 'createdAt'>[]) => Promise<void>) => Promise<void>;
+    withMessages?: (
+      consume: (messages: Pick<MessageEntity, 'id' | 'role' | 'content' | 'input' | 'output' | 'streamParts' | 'createdAt'>[]) => Promise<void>,
+    ) => Promise<void>;
     occurredAt?: Date;
   }): Promise<void> {
     try {
       if (!(await this.sharingEnabled(input.projectId))) return;
       const consume = async (sourceMessages: NonNullable<typeof input.messages>): Promise<void> => {
-      const occurredAt = input.occurredAt ?? new Date();
-      const conversationRef = await this.refs.getOrCreateHarnessRef(input.projectId, 'conversation', input.conversationId);
-      // A conversation is now a single mutable file holding its complete state:
-      // the full ordered message history plus each message's streamed tool
-      // activity. Writing the complete snapshot (not a per-turn patch) is what
-      // keeps one file == one conversation. Every free-text field, message
-      // content and streamed activity is sanitized (secret values redacted,
-      // credential keys neutralized) so the harness safety visitor never
-      // rejects the event — a rejection here would silently drop the whole
-      // conversation from the shared package.
-      const messages = await Promise.all(
-        sourceMessages.map(async (message) => ({
-          ref: await this.refs.getOrCreateHarnessRef(input.projectId, 'message', message.id),
-          role: message.role,
-          content: portableMessageContent(message.content),
-          input: sanitizeHarnessText(message.input ?? null),
-          output: sanitizeHarnessText(message.output ?? null),
-          streamParts: portableStreamParts(message.streamParts),
-          createdAt: message.createdAt.toISOString(),
-        })),
-      );
-      await this.harness.append(input.projectId, {
-        schemaVersion: 1,
-        id: this.uuid(`conversation:${input.conversationId}`),
-        type: 'conversation',
-        entityRef: conversationRef,
-        checkpoint: 'completed',
-        occurredAt: occurredAt.toISOString(),
-        payload: {
-          ref: conversationRef,
-          title: sanitizeHarnessText(input.title),
-          kind: input.kind,
-          surface: input.surface,
-          targetRef: input.targetRef ?? null,
-          targetName: sanitizeHarnessText(input.targetName ?? null),
-          pinned: input.pinned ?? false,
-          updatedAt: occurredAt.toISOString(),
-          messages,
-        },
-      });
+        const occurredAt = input.occurredAt ?? new Date();
+        const conversationRef = await this.refs.getOrCreateHarnessRef(input.projectId, 'conversation', input.conversationId);
+        // A conversation is now a single mutable file holding its complete state:
+        // the full ordered message history plus each message's streamed tool
+        // activity. Writing the complete snapshot (not a per-turn patch) is what
+        // keeps one file == one conversation. Every free-text field, message
+        // content and streamed activity is sanitized (secret values redacted,
+        // credential keys neutralized) so the harness safety visitor never
+        // rejects the event — a rejection here would silently drop the whole
+        // conversation from the shared package.
+        const messages = await Promise.all(
+          sourceMessages.map(async (message) => ({
+            ref: await this.refs.getOrCreateHarnessRef(input.projectId, 'message', message.id),
+            role: message.role,
+            content: portableMessageContent(message.content),
+            input: sanitizeHarnessText(message.input ?? null),
+            output: sanitizeHarnessText(message.output ?? null),
+            streamParts: portableStreamParts(message.streamParts),
+            createdAt: message.createdAt.toISOString(),
+          })),
+        );
+        await this.harness.append(input.projectId, {
+          schemaVersion: 1,
+          id: this.uuid(`conversation:${input.conversationId}`),
+          type: 'conversation',
+          entityRef: conversationRef,
+          checkpoint: 'completed',
+          occurredAt: occurredAt.toISOString(),
+          payload: {
+            ref: conversationRef,
+            title: sanitizeHarnessText(input.title),
+            kind: input.kind,
+            surface: input.surface,
+            targetRef: input.targetRef ?? null,
+            targetName: sanitizeHarnessText(input.targetName ?? null),
+            pinned: input.pinned ?? false,
+            updatedAt: occurredAt.toISOString(),
+            messages,
+          },
+        });
       };
       if (input.withMessages) await input.withMessages(consume);
       else {
         const owner = new ContextSourceOwner();
         try {
           const messages = input.messages ?? [];
-          await owner.hydrate(async () => ({ rows: messages.length, bytes: measureExistingPortableMessages(messages) }), async () => consume(messages));
-        } finally { owner.close(); }
+          await owner.hydrate(
+            async () => ({ rows: messages.length, bytes: measureExistingPortableMessages(messages) }),
+            async () => consume(messages),
+          );
+        } finally {
+          owner.close();
+        }
       }
     } catch (error) {
       this.logger.warn(`conversationId="${input.conversationId}" harness checkpoint failed: ${error instanceof Error ? error.message : String(error)}`);

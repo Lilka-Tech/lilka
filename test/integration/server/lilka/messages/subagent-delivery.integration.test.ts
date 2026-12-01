@@ -291,7 +291,7 @@ it('never claims receipt when the total wait expires before any target user mess
 
 async function operationFixture() {
   const f = await fixture();
-  const { ToolCallPermissionEntity } = await import('@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity');
+  const { ToolCallPermissionEntity } = await import('@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity');
   await f.db.getRepository(ToolCallPermissionEntity).save({ agentId: f.parent.targetId!, kind: 'advisor' as never, advisorAgentId: f.child.targetId! });
   await f.db.getRepository(MessageEntity).delete(f.user.id);
   return { ...f, operation: { ...f.scope, operationId: 'turn-one:follow-contract', message: f.provenance.message } };
@@ -374,7 +374,7 @@ it('blocks retry after any possible tool effect and revalidates revoked grants o
   await f.messages.updateMessage(failed.id, { lifecycleStatus: 'failed' });
   await f.service.finish(claim.receipt!, { text: '', error: 'Interrupted after call' });
   await expect(f.service.claimOperation({ ...f.operation, retryFailed: true })).rejects.toThrow('SUBAGENT_RETRY_EFFECTS_REQUIRE_RECONCILIATION');
-  const { ToolCallPermissionEntity } = await import('@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity');
+  const { ToolCallPermissionEntity } = await import('@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity');
   await f.db.getRepository(ToolCallPermissionEntity).delete({ agentId: f.parent.targetId! });
   await expect(f.service.claimOperation(f.operation)).rejects.toThrow('SUBAGENT_DELIVERY_NOT_GRANTED');
 });

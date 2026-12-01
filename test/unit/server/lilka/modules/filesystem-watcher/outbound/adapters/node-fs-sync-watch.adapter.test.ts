@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
-import { NodeFsSyncWatchAdapter } from '@/server/lilka/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter';
+import { NodeFsSyncWatchAdapter } from '@/server/lilka/triggers/outbound/filesystem-watcher/outbound/adapters/node-fs-sync-watch.adapter';
 
 class FakeWatcher extends EventEmitter {
   readonly close = mock(() => undefined);

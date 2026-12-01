@@ -7,7 +7,6 @@ import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/hi
 import { HistorySourceEntity } from '@/server/lilka/memories/domain/entities/history-source.entity';
 import { HistoryPolicySchema } from '@/server/lilka/memories/domain/history.types';
 import { pendingCurationSources } from '@/server/lilka/memories/domain/services/curation-pending-sources';
-import { HistorySchemaMigrationSeed } from '@/server/lilka/memories/outbound/seed/history-schema-migration.seed';
 
 it('selects bounded unhandled sources in SQL without cross-scope suppression', async () => {
   const db = await new DataSource({
@@ -17,18 +16,6 @@ it('selects bounded unhandled sources in SQL without cross-scope suppression', a
     synchronize: true,
   }).initialize();
   try {
-    const migration = new HistorySchemaMigrationSeed(db);
-    await migration.runPostListenBootstrap();
-    await migration.runPostListenBootstrap();
-    const plan = await db.query(
-      `EXPLAIN QUERY PLAN SELECT id FROM curation_batch_entity
-      WHERE json_extract(authority, '$.principalId') = ? AND json_extract(authority, '$.target.type') = ?
-      AND json_extract(authority, '$.target.id') = ? AND purpose = ? AND state = ?
-      ORDER BY createdAt, id LIMIT 1`,
-      ['owner', 'user', 'owner', 'memory', 'pending'],
-    );
-    expect(plan.some((row: { detail: string }) => /USING (?:COVERING )?INDEX IDX_curation_batch_scope_queue/.test(row.detail))).toBe(true);
-    expect(plan.some((row: { detail: string }) => row.detail.includes('TEMP B-TREE'))).toBe(false);
     const principalId = randomUUID(),
       deviceId = randomUUID();
     const setting = {

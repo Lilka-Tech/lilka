@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { TypeSafeQuestionCodec } from '@/server/lilka/messages/outbound/adapters/typesafe-question.codec';
+import { TypeSafeQuestionCodec } from '@/server/lilka/messages/domain/services/typesafe-question.codec';
 import { LocalSecretVaultService } from '@/server/lilka/secrets/domain/services/local-secret-vault.service';
 import {
   DEFAULT_PROJECT_SYSTEM_ONE_SETTINGS,
@@ -40,11 +40,7 @@ export class ProjectSystemOneConnectionService {
                 input: 'connection-test',
                 questions: [{ type: 'predicate', name: 'ready', instructions: 'Ready for hook decisions?' }],
               }
-            : testCodec.encode(
-                'connection-test',
-                { kind: 'noul', id: 'ready', prompt: 'Ready for hook decisions?' },
-                settings.model,
-              ),
+            : testCodec.encode('connection-test', { kind: 'noul', id: 'ready', prompt: 'Ready for hook decisions?' }, settings.model),
         ),
         signal: controller.signal,
       });

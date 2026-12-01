@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { historyPrivateTaskInventory } from './history-private-task-inventory';
 
 /** Bounded event payload cleanup; sequence/identity remain for traceability. */

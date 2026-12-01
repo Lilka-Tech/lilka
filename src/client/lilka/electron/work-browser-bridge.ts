@@ -1,12 +1,12 @@
-import { listenOwnedLoopback } from '../../../shared/helpers/owned-loopback-endpoints';
-import { markGuestProtection } from './work-browser-guest-lifecycle';
-import { effectiveWebMcpEnabled as isWorkBrowserWebMcpEnabled } from './work-browser-webmcp-preferences';
-import { actOnWorkBrowserRef } from './work-browser-ref-action';
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { BrowserWindow, WebContents } from 'electron';
-import { listWorkBrowserTabs, resolveWorkBrowserWebContents, type RegisteredWorkBrowserTab } from './work-browser-tab-registry';
+import { listenOwnedLoopback } from '../../../shared/helpers/owned-loopback-endpoints';
+import { markGuestProtection } from './work-browser-guest-lifecycle';
+import { actOnWorkBrowserRef } from './work-browser-ref-action';
 import { buildWorkBrowserSnapshot, computeSnapshotDiff, hideRefAnnotationOverlay, showRefAnnotationOverlay } from './work-browser-snapshot';
+import { listWorkBrowserTabs, type RegisteredWorkBrowserTab, resolveWorkBrowserWebContents } from './work-browser-tab-registry';
+import { effectiveWebMcpEnabled as isWorkBrowserWebMcpEnabled } from './work-browser-webmcp-preferences';
 
 export type WorkBrowserBridgeCommand =
   | { command: 'list_tabs'; projectId: string }

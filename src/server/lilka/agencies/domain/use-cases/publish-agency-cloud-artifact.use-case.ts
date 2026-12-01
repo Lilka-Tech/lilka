@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { QueryVersionsByAgencyUseCase } from '@/server/lilka/agency-versions/domain/use-cases/query-versions-by-agency.use-case';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { HarnessCloudBundleService } from '@/server/lilka/harness/application/services/harness-cloud-bundle.service';
 import { QueryStepsByAgencyUseCase } from '@/server/lilka/steps/domain/use-cases/query-steps-by-agency.use-case';
@@ -24,7 +23,6 @@ export class PublishAgencyCloudArtifactUseCase {
     private readonly queryAgencyById: QueryAgencyByIdUseCase,
     private readonly queryStepsByAgency: QueryStepsByAgencyUseCase,
     private readonly queryAgentById: QueryAgentByIdUseCase,
-    private readonly queryVersionsByAgency: QueryVersionsByAgencyUseCase,
     private readonly bundles: HarnessCloudBundleService,
     private readonly builder: CloudAgencyArtifactSourceBuilder,
   ) {}
@@ -43,9 +41,9 @@ export class PublishAgencyCloudArtifactUseCase {
     const steps = await this.queryStepsByAgency.execute(input.agencyId);
     const agentIds = [...new Set(steps.flatMap((step) => (step.agentId ? [step.agentId as UUID] : [])))];
     const agents = await Promise.all(agentIds.map((id) => this.queryAgentById.execute(id)));
-    const versions = await this.queryVersionsByAgency.execute(input.agencyId);
-    const currentVersion = versions.find((version) => version.isCurrent) ?? versions[0];
-    const sourceVersion = input.sourceVersion?.trim() || (currentVersion ? `v${currentVersion.version}` : 'draft');
+    // Agency versions live in the project's dotagents git history; the caller supplies
+    // the revision it is publishing, otherwise the artifact is published as a draft.
+    const sourceVersion = input.sourceVersion?.trim() || 'draft';
 
     const payload = await this.builder.build({
       agency,

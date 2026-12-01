@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
-import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
 import { MemoriesModule } from '../memories/memories.module';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { SecretsModule } from '../secrets/secrets.module';
@@ -19,6 +19,7 @@ import {
   TypeOrmReactionExecutor,
   WorkerReactionPublisher,
 } from './application/reactions';
+import { HookDotAgentsService } from './application/services/hook-dotagents.service';
 import { HookActionEntity } from './domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from './domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from './domain/entities/hook-migration-diagnostic.entity';
@@ -28,9 +29,7 @@ import { ProjectHookDefaultsService } from './domain/services/project-hook-defau
 import { HookConfigurationService } from './inbound/hook-configuration.service';
 import { HookConfigurationRouter } from './inbound/routers/hook-configuration.router';
 import { RegisteredSkillScriptCatalog } from './outbound/actions/registered-skill-script.catalog';
-import { DeterministicHooksMigrationSeed } from './outbound/migration/deterministic-hooks-migration.seed';
-import { HookDefinitionDecisionPreludeSeed } from './outbound/migration/hook-definition-decision-prelude.seed';
-import { HookReactionSnapshotMigrationSeed } from './outbound/migration/hook-reaction-snapshot-migration.seed';
+import { DotAgentsHooksSeed } from './outbound/migration/dotagents-hooks.seed';
 import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-reaction.repository';
 
 @Module({
@@ -50,9 +49,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     ]),
   ],
   providers: [
-    HookReactionSnapshotMigrationSeed,
-    DeterministicHooksMigrationSeed,
-    HookDefinitionDecisionPreludeSeed,
+    DotAgentsHooksSeed,
     TypeOrmReactionRepository,
     ReactionActionHandlerRegistry,
     TypeOrmReactionExecutor,
@@ -61,6 +58,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     { provide: ReactionExecutor, useExisting: TypeOrmReactionExecutor },
     HookReactionWorker,
     HookConfigurationService,
+    HookDotAgentsService,
     HookConfigurationRouter,
     {
       provide: RegisteredSkillScriptCatalog,
@@ -78,6 +76,8 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
   ],
   exports: [
     HookConfigurationService,
+    HookDotAgentsService,
+    DotAgentsHooksSeed,
     TypeOrmReactionRepository,
     HookReactionDispatcher,
     HookReactionWorker,

@@ -7,7 +7,7 @@ it('records budget cancellation as a system action and aborts the active executo
   const finalize = mock(async (input: any) => ({ task: { ...task, status: input.status } }));
   const abort = mock(() => {});
   const service = new CancelTaskUseCase(
-    { findById: async () => task, findByDependsOnTaskId: async () => [] } as any,
+    { findById: async () => task, findByDependsOnTaskId: async () => [], findBySpawnedByTaskId: async () => [] } as any,
     {} as any,
     { abort } as any,
     { notifyUpdated() {} } as any,

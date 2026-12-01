@@ -1,8 +1,8 @@
-import responsiveStyles from './ResourceEditorShell.module.css';
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { t as uiText } from '@/client/lilka/i18n';
+import responsiveStyles from './ResourceEditorShell.module.css';
 import type { ResourceSectionDef, SaveStatus, WorkshopResourceType } from './workshop.types';
 import { WORKSHOP_RESOURCE_TYPES } from './workshop.types';
 

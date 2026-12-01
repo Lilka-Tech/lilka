@@ -4,7 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeLabEntity } from '../../domain/entities/knowledge-lab.entity';

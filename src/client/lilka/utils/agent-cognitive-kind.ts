@@ -28,7 +28,10 @@ export function currentAcpId(agent: AgentResponse): string {
 export function currentAcpFallbackModelSequence(agent: AgentResponse): string[] {
   const sequence = agent.executionSequence ?? [];
   if (sequence[0]?.type !== 'acp') return [];
-  return sequence.slice(1).filter((entry) => entry.type === 'model').map((entry) => String(entry.id));
+  return sequence
+    .slice(1)
+    .filter((entry) => entry.type === 'model')
+    .map((entry) => String(entry.id));
 }
 
 export function isChoiceModel(model?: AgentModelSummary | null): boolean {

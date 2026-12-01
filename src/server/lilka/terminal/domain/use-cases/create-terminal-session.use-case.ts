@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
-import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
+import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
+import type { WorkspaceSelection } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import type { TerminalSession } from '../entities/terminal-session.entity';
 import { TERMINAL_SESSION_POLICY, type TerminalSessionPolicy } from '../policies/terminal-session.policy';
 import { TerminalSessionService } from '../services/terminal-session.service';

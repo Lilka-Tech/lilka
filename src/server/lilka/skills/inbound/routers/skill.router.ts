@@ -5,7 +5,6 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { DataSource } from 'typeorm';
 import { z } from 'zod';
 import {
-  SkillCatalogPageInputSchema,
   CloneSkillToProjectInput,
   type CreateSkillFileInput,
   CreateSkillFileSchema,
@@ -21,14 +20,16 @@ import {
   QuerySkillFilesInput,
   QuerySkillsInput,
   QuerySkillUsagesInput,
+  SkillCatalogPageInputSchema,
   type UpdateSkillFileInput,
   UpdateSkillFileSchema,
   type UpdateSkillInput,
 } from '@/server/lilka/skills/domain/types/skill.types';
+import { parseSkillToolYaml } from '@/server/shared/dotagents/dotagents-tool.schema';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
-import {skillStartupDiagnostics} from '@/server/shared/helpers/skill-startup-observability';
-import {SkillStartupDiagnosticsSchema} from '@/server/shared/types/skill-startup-diagnostics';
+import { skillStartupDiagnostics } from '@/server/shared/helpers/skill-startup-observability';
 import { throwDomainError } from '@/server/shared/trpc/domain-error';
+import { SkillStartupDiagnosticsSchema } from '@/server/shared/types/skill-startup-diagnostics';
 import type { UUID } from '@/server/shared/types/uuid';
 import { SkillEntity } from '../../domain/entities/skill.entity';
 import { SkillFileEntity } from '../../domain/entities/skill-file.entity';
@@ -71,10 +72,15 @@ import {
   InstallSkillResponseSchema,
   OnlineSkillListResponseSchema,
   ReadSkillCatalogOutput,
+  type SaveSkillToolInput,
+  SaveSkillToolInputSchema,
   SearchSkillCatalogOutput,
+  SkillEnvDriftResponseSchema,
   SkillFileResponseSchema,
   SkillListResponseSchema,
   SkillResponseSchema,
+  SkillToolInputSchema,
+  SkillToolResponseSchema,
   SkillUsageResponseSchema,
   toSkillFileListResponse,
   toSkillFileResponse,
@@ -110,8 +116,10 @@ export class SkillRouter {
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  @Query({output:SkillStartupDiagnosticsSchema})
-  querySkillStartupDiagnostics(){return skillStartupDiagnostics(this.dataSource);}
+  @Query({ output: SkillStartupDiagnosticsSchema })
+  querySkillStartupDiagnostics() {
+    return skillStartupDiagnostics(this.dataSource);
+  }
 
   @Query({
     input: SkillCatalogPageInputSchema,
@@ -130,9 +138,19 @@ export class SkillRouter {
     input?: { includeInvalid?: boolean; projectId?: string; includeGlobal?: boolean; includeReadOnly?: boolean; metadataOnly?: boolean },
   ) {
     this.logger.debug(`input=${JSON.stringify(input ?? {})}`);
-    if(input?.metadataOnly){
-      let cursor:string|null=null;const items:Awaited<ReturnType<typeof querySkillCatalogPage>>['items']=[];let bytes=0;
-      do{const page=await querySkillCatalogPage(this.dataSource,{...input,cursor,limit:200});for(const item of page.items){bytes+=Buffer.byteLength(JSON.stringify(item));if(bytes>8*1024*1024||items.length>=5000)throw new BadRequestException('SKILL_CATALOG_REQUIRES_PAGING');items.push(item);}cursor=page.nextCursor;}while(cursor);
+    if (input?.metadataOnly) {
+      let cursor: string | null = null;
+      const items: Awaited<ReturnType<typeof querySkillCatalogPage>>['items'] = [];
+      let bytes = 0;
+      do {
+        const page = await querySkillCatalogPage(this.dataSource, { ...input, cursor, limit: 200 });
+        for (const item of page.items) {
+          bytes += Buffer.byteLength(JSON.stringify(item));
+          if (bytes > 8 * 1024 * 1024 || items.length >= 5000) throw new BadRequestException('SKILL_CATALOG_REQUIRES_PAGING');
+          items.push(item);
+        }
+        cursor = page.nextCursor;
+      } while (cursor);
       return items;
     }
     const [result, error] = await ResultHelper.execute(async () => {
@@ -430,6 +448,50 @@ export class SkillRouter {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
     }
+  }
+
+  @Query({ input: SkillToolInputSchema, output: SkillToolResponseSchema })
+  async getSkillTool(@Input() input: { skillId: string }) {
+    const [skillResult, files] = await Promise.all([this.querySkillByIdUseCase.execute(input.skillId), this.querySkillFilesUseCase.execute(input.skillId)]);
+    const [skill, error] = skillResult;
+    if (error) throw error;
+    const file = files.find((item) => item.path.toLowerCase() === 'tool.yaml') ?? null;
+    return { exists: Boolean(file), slug: skill?.name ?? input.skillId, rawYaml: file?.content ?? null };
+  }
+
+  @Mutation({ input: SaveSkillToolInputSchema, output: SkillToolResponseSchema })
+  async saveSkillTool(@Input() input: SaveSkillToolInput) {
+    await this.assertEditableSkill(input.skillId);
+    parseSkillToolYaml(input.rawYaml);
+    const files = await this.querySkillFilesUseCase.execute(input.skillId);
+    const existing = files.find((item) => item.path.toLowerCase() === 'tool.yaml');
+    if (existing) await this.updateSkillFileUseCase.execute({ id: existing.id, content: input.rawYaml });
+    else await this.createSkillFileUseCase.execute({ skillId: input.skillId, path: 'tool.yaml', content: input.rawYaml });
+    return this.getSkillTool({ skillId: input.skillId });
+  }
+
+  @Mutation({ input: SkillToolInputSchema, output: z.boolean() })
+  async deleteSkillTool(@Input() input: { skillId: string }) {
+    const files = await this.querySkillFilesUseCase.execute(input.skillId);
+    const existing = files.find((item) => item.path.toLowerCase() === 'tool.yaml');
+    if (!existing) return false;
+    await this.deleteSkillFileUseCase.execute(existing.id);
+    return true;
+  }
+
+  @Query({ input: SkillToolInputSchema, output: SkillEnvDriftResponseSchema })
+  async getSkillEnvDrift(@Input() input: { skillId: string }) {
+    const files = await this.querySkillFilesUseCase.execute(input.skillId);
+    const example = files.find((item) => item.path === '.env.example')?.content ?? null;
+    const env = files.find((item) => item.path === '.env')?.content ?? null;
+    const requiredKeys = example ? [...example.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/gm)].map((match) => match[1]!) : [];
+    const present = new Set(env ? [...env.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/gm)].map((match) => match[1]!) : []);
+    return {
+      hasEnvExample: example !== null,
+      envFileExists: env !== null,
+      requiredKeys,
+      missingKeys: requiredKeys.filter((key) => !present.has(key)),
+    };
   }
 
   private async assertEditableSkill(skillId: string): Promise<void> {

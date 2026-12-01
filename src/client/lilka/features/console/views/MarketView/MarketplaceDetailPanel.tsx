@@ -8,7 +8,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
 import styles from './MarketplaceEditorial.module.css';
 import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
-import type { ListingSummary, MarketItem } from './types';
+import type { MarketItem } from './types';
 
 export interface MarketplaceDetailPanelProps {
   item: MarketItem;
@@ -16,15 +16,6 @@ export interface MarketplaceDetailPanelProps {
   installError: string | null;
   onPreview: (item: MarketItem) => void;
 }
-
-const labelStyle: CSSProperties = {
-  fontSize: 10.5,
-  color: 'var(--lk-fg-4)',
-  textTransform: 'uppercase',
-  letterSpacing: 0.6,
-  fontWeight: 600,
-  overflowWrap: 'anywhere',
-};
 
 export function MarketplaceDetailPanel({ item, isInstalling, installError, onPreview }: MarketplaceDetailPanelProps) {
   const seller = item.sellerName?.trim() || 'Marketplace';
@@ -86,6 +77,62 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
           {item.installed && <Link to="/console/intelligence/catalog">{uiText('market.skill.manageInstalled')}</Link>}
         </section>
       )}
+
+      {(item.type === 'tool' || item.type === 'toolPack') && (
+        <section className={styles.section}>
+          <div className={styles.sectionLabel}>{uiText('marketplace.detail.destination.title')}</div>
+          <p style={{ marginTop: 6, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+            {uiText('marketplace.detail.destination.global')}{' '}
+            <code>
+              {uiText('paths.userAgentsTools')}
+              {item.officialPackSlug ?? item.artifactRef ?? 'pack'}/
+            </code>{' '}
+            {uiText('marketplace.detail.destination.project')}{' '}
+            <code>
+              {uiText('paths.dotAgentsTools')}
+              {item.officialPackSlug ?? item.artifactRef ?? 'pack'}/
+            </code>
+            {uiText('marketplace.detail.destination.workshop')}
+          </p>
+        </section>
+      )}
+
+      {item.officialTools && item.officialTools.length > 0 && (
+        <section className={styles.section}>
+          <div className={styles.sectionLabel}>{uiText('marketplace.detail.includedTools', { count: item.officialTools.length })}</div>
+          <div
+            style={{
+              display: 'grid',
+              gap: 6,
+              marginTop: 8,
+              maxHeight: 280,
+              overflowY: 'auto',
+            }}
+          >
+            {item.officialTools.map((tool) => (
+              <div
+                key={tool.slug}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 6,
+                  border: '1px solid var(--lk-border)',
+                  background: 'var(--lk-bg)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <code style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg)' }}>{tool.name}</code>
+                  {tool.readOnly && <Chip style={{ fontSize: 9.5, minHeight: 16 }}>{uiText('marketplace.detail.readOnly')}</Chip>}
+                </div>
+                <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{tool.description}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {item.installable === false && item.installUnavailableReason && <InlineStatus role="status">{item.installUnavailableReason}</InlineStatus>}
       <section className={styles.section}>
         <div className={styles.sectionLabel}>{uiText('console.package.details.0d150b')}</div>

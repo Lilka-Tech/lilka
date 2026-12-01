@@ -5,20 +5,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { HookRuntimeCoordinator, type RuntimePlan } from '@/server/lilka/hooks/application/runtime';
 import { HookMutationInputSchema, HookPreviewResponseSchema } from '@/server/lilka/hooks/inbound/dtos/hook-configuration.dto';
 import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-configuration.service';
 import { HookConfigurationRouter } from '@/server/lilka/hooks/inbound/routers/hook-configuration.router';
 import { OperationalActionAdapters } from '@/server/lilka/hooks/outbound/actions';
 import { RegisteredSkillScriptCatalog } from '@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import type { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { CreateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/create-project.use-case';
 import { MutationCreateProjectInput } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { ProjectRouter } from '@/server/lilka/projects/inbound/routers/project.router';
-import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import type { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import type { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
@@ -26,6 +25,7 @@ import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities
 import type { UserSettingsRepository } from '@/server/lilka/user-settings/domain/repositories/user-settings.repository';
 import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
+import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
 describe('Hook configuration API', () => {
   let db: DataSource;
@@ -87,10 +87,13 @@ describe('Hook configuration API', () => {
   });
   it('assigns a newly created desktop Project to the trusted actor before authorizing Hooks', async () => {
     const projects = db.getRepository(ProjectEntity);
-    const create = new CreateProjectUseCase(createPinoLoggerMock() as never, {
-      findAll: () => projects.find(),
-      create: (data: Partial<ProjectEntity>) => projects.save(projects.create(data)),
-    } as ProjectRepository);
+    const create = new CreateProjectUseCase(
+      createPinoLoggerMock() as never,
+      {
+        findAll: () => projects.find(),
+        create: (data: Partial<ProjectEntity>) => projects.save(projects.create(data)),
+      } as ProjectRepository,
+    );
     const projectRouter = Object.assign(Object.create(ProjectRouter.prototype), {
       logger: createPinoLoggerMock(),
       createProjectUseCase: create,
@@ -154,9 +157,13 @@ describe('Hook configuration API', () => {
   it('uses active account identity when present and the installation identity only when offline', async () => {
     const settingsId = randomUUID();
     let activeAccountId: string | null = userId;
-    const context = new DesktopTrpcContext({
-      findFirstWithPreferences: async () => ({ id: settingsId, activeAccountId }),
-    } as never, {} as never);
+    const context = new DesktopTrpcContext(
+      {
+        findFirstIdentity: async () => ({ id: settingsId, activeAccountId }),
+        findFirstWithPreferences: async () => ({ id: settingsId, activeAccountId }),
+      } as never,
+      {} as never,
+    );
     expect(await context.create({} as never)).toEqual({ userId });
     activeAccountId = null;
     expect(await context.create({} as never)).toEqual({ userId: settingsId });
@@ -188,8 +195,28 @@ describe('Hook configuration API', () => {
     await expect(router.createHook(actor, { draft: candidate })).rejects.toThrow('HOOK_OWNER_FORBIDDEN');
   });
   it('rejects direct agent self-reference before saving and preserves the recursion diagnostic', async () => {
-    const candidate = { ...draft({ type: 'agent', id: agentId }), actions: [{ config: { id: randomUUID(), kind: 'agent' as const, enabled: true, order: 0, condition: null, agent: { type: 'agent' as const, id: agentId }, inputTemplate: 'x', timeoutMs: 1000 }, failurePolicy: { kind: 'continue' as const } }] };
-    expect(await router.validateHookDraft(actor, { draft: candidate })).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({ code: 'HOOK_AGENT_RECURSION' })] });
+    const candidate = {
+      ...draft({ type: 'agent', id: agentId }),
+      actions: [
+        {
+          config: {
+            id: randomUUID(),
+            kind: 'agent' as const,
+            enabled: true,
+            order: 0,
+            condition: null,
+            agent: { type: 'agent' as const, id: agentId },
+            inputTemplate: 'x',
+            timeoutMs: 1000,
+          },
+          failurePolicy: { kind: 'continue' as const },
+        },
+      ],
+    };
+    expect(await router.validateHookDraft(actor, { draft: candidate })).toMatchObject({
+      valid: false,
+      diagnostics: [expect.objectContaining({ code: 'HOOK_AGENT_RECURSION' })],
+    });
     await expect(router.createHook(actor, { draft: candidate })).rejects.toThrow('HOOK_AGENT_RECURSION');
   });
   it('rejects an unavailable Agent reference', async () => {
@@ -538,11 +565,18 @@ describe('Hook configuration API', () => {
   it('scopes Work inspection to its trusted conversation/task and enforces project owner', async () => {
     const conversationId = randomUUID();
     const taskId = randomUUID();
-    const ownTrace = await db.getRepository(ExecutionTraceEntity).save({ projectId, conversationId, taskId, principalId: userId, kind: 'task', status: 'completed' });
-    const otherTrace = await db.getRepository(ExecutionTraceEntity).save({ projectId, conversationId: randomUUID(), principalId: userId, kind: 'conversation', status: 'completed' });
-    for (const trace of [ownTrace, otherTrace]) await db.getRepository(TraceEventEntity).save({ traceId: trace.id, sequence: 1, type: 'hook.action', payload: { safe: trace.id }, occurredAt: new Date() });
+    const ownTrace = await db
+      .getRepository(ExecutionTraceEntity)
+      .save({ projectId, conversationId, taskId, principalId: userId, kind: 'task', status: 'completed' });
+    const otherTrace = await db
+      .getRepository(ExecutionTraceEntity)
+      .save({ projectId, conversationId: randomUUID(), principalId: userId, kind: 'conversation', status: 'completed' });
+    for (const trace of [ownTrace, otherTrace])
+      await db
+        .getRepository(TraceEventEntity)
+        .save({ traceId: trace.id, sequence: 1, type: 'hook.action', payload: { safe: trace.id }, occurredAt: new Date() });
     const rows = await router.inspectHookExecutions(actor, { projectId, conversationId, taskId, limit: 50 });
-    expect(rows.items.map(row => row.traceId)).toEqual([ownTrace.id]);
+    expect(rows.items.map((row) => row.traceId)).toEqual([ownTrace.id]);
     await expect(router.inspectHookExecutions(otherActor, { projectId, conversationId, limit: 50 })).rejects.toThrow();
   });
   it('reports migration provenance without secret state', async () => {

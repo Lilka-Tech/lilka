@@ -222,7 +222,9 @@ export class AppearanceBackgroundSeed implements OnModuleInit {
     const defaultRow = rows.find((row) => row.name === DEFAULT_ACTIVE_BACKGROUND_NAME);
 
     for (const row of rows) {
-      const retired = !row.isBuiltin || !allowed.has(row.name);
+      // Only stale built-in presets are retired. User-created and marketplace
+      // backgrounds must survive restarts.
+      const retired = row.isBuiltin && !allowed.has(row.name);
       if (!retired) continue;
       if (row.isActive && defaultRow) {
         await this.repository.activate(defaultRow.id);

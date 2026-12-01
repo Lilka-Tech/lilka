@@ -1,15 +1,10 @@
 import type { CSSProperties } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { MemoryExplainerCard } from '@/client/lilka/features/memories/components/MemoryExplainerCard';
-import { MemoryInjectionPreview } from '@/client/lilka/features/memories/components/MemoryInjectionPreview';
-import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
+import { NativeMemoryWorkspace } from '@/client/lilka/features/memories/components/NativeMemoryWorkspace';
 import { t as uiText } from '@/client/lilka/i18n';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessSyncBarStyle } from '../../harnessUiShared';
-import { projectHarnessPath, projectWorkspacePath } from '../../projectWorkspaceStorage';
 import { projectSyncOrchestrator } from '../../sync/ProjectSyncOrchestrator';
 import { useProjectSync } from '../../sync/useProjectSync';
 
@@ -79,10 +74,10 @@ function getSyncVisual(phase: string, isDirty: boolean, isSyncing: boolean): Syn
 
 /**
  * Inner content for the Memories harness section.
- * Renders sync status, memory content, and memory management directly.
+ * Renders sync status and the native memory workspace for `agents.md`, `domains/`, and `work/`.
+ * `skills/` lives in Harness > Resources > Skills and `facts/` + `chronicles/` live in Harness > Resources > Facts.
  */
 export function HarnessMemoriesContent() {
-  const navigate = useNavigate();
   const { projectId } = useActiveProject();
   const { phase, isDirty, isSyncing } = useProjectSync(projectId, { pullOnMount: false });
 
@@ -113,9 +108,7 @@ export function HarnessMemoriesContent() {
         </div>
       )}
 
-      <MemoryExplainerCard compact focus="project" />
-      <MemoryInjectionPreview projectId={projectId} title={uiText('projects.what.agents.receive.in.this.project.60f59e')} />
-      <MemoryScopeDetail scopeType={MemoryScopeType.PROJECT} scopeId={projectId} ready={Boolean(projectId)} showInjectionPreview={false} />
+      <NativeMemoryWorkspace mode="project" projectId={projectId} />
     </>
   );
 }

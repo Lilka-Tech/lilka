@@ -1,4 +1,4 @@
-import type { DiffLine } from '@/server/lilka/worktrees/domain/file-change.types';
+import type { DiffLine } from '@/server/lilka/projects/worktrees/domain/file-change.types';
 import type { DiffSyntaxToken } from './diffSyntaxHighlight';
 
 type Request = { lines: DiffLine[]; filePath: string; resolve: (tokens: DiffSyntaxToken[][]) => void };

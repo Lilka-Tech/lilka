@@ -1,8 +1,8 @@
-import { test, expect } from 'bun:test';
-import Fastify from 'fastify';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Fastify from 'fastify';
 
 test('model HTTP routes require explicit consent, reject arbitrary model, and expose public metadata only', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'voice-http-'));

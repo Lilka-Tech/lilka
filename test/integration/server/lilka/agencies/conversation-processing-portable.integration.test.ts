@@ -38,7 +38,6 @@ it('COMP-08/15 preserves customized process policy through snapshot, portable fi
           entryStepRef: null,
           conversationProcessing: portable,
           steps: [],
-          versions: [],
         },
       ],
     },

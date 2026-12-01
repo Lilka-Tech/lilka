@@ -1,4 +1,4 @@
-import type { WorkspaceSelection, WorkspaceSelectionMember } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceSelection, WorkspaceSelectionMember } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 
 export function selectProjectWorkspace(
   current: WorkspaceSelection | null,

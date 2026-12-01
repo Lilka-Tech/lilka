@@ -349,18 +349,40 @@ for (const accepted of [true, false]) {
     const { jsonSchema } = await import('ai');
     let requests = 0;
     const usage = { inputTokens: { total: 2, noCache: 2, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
-    const model = new MockLanguageModelV3({ doStream: async () => {
-      requests++;
-      if (accepted && requests > 1) throw new Error('UNEXPECTED_POST_SUBMIT_INFERENCE');
-      return { stream: new ReadableStream({ start(controller) {
-        controller.enqueue({ type: 'stream-start', warnings: [] });
-        if (requests === 1) controller.enqueue({ type: 'tool-call', toolCallId: 'submit', toolName: 'submit_result', input: '{}' });
-        else { controller.enqueue({ type: 'text-start', id: 'retry' }); controller.enqueue({ type: 'text-delta', id: 'retry', delta: 'Try again' }); controller.enqueue({ type: 'text-end', id: 'retry' }); }
-        controller.enqueue({ type: 'finish', finishReason: { unified: requests === 1 ? 'tool-calls' : 'stop', raw: requests === 1 ? 'tool-calls' : 'stop' }, usage });
-        controller.close();
-      } }) };
-    } });
-    const result = await new AiStreamMapper().buildStreamResult({ settings: {}, model, messages: [{ role: 'user', content: 'Synthesize' }], tools: { submit_result: { inputSchema: jsonSchema({ type: 'object', properties: {}, additionalProperties: false }), execute: async () => ({ accepted }) } }, stopAfterAcceptedSubmit: true });
+    const model = new MockLanguageModelV3({
+      doStream: async () => {
+        requests++;
+        if (accepted && requests > 1) throw new Error('UNEXPECTED_POST_SUBMIT_INFERENCE');
+        return {
+          stream: new ReadableStream({
+            start(controller) {
+              controller.enqueue({ type: 'stream-start', warnings: [] });
+              if (requests === 1) controller.enqueue({ type: 'tool-call', toolCallId: 'submit', toolName: 'submit_result', input: '{}' });
+              else {
+                controller.enqueue({ type: 'text-start', id: 'retry' });
+                controller.enqueue({ type: 'text-delta', id: 'retry', delta: 'Try again' });
+                controller.enqueue({ type: 'text-end', id: 'retry' });
+              }
+              controller.enqueue({
+                type: 'finish',
+                finishReason: { unified: requests === 1 ? 'tool-calls' : 'stop', raw: requests === 1 ? 'tool-calls' : 'stop' },
+                usage,
+              });
+              controller.close();
+            },
+          }),
+        };
+      },
+    });
+    const result = await new AiStreamMapper().buildStreamResult({
+      settings: {},
+      model,
+      messages: [{ role: 'user', content: 'Synthesize' }],
+      tools: {
+        submit_result: { inputSchema: jsonSchema({ type: 'object', properties: {}, additionalProperties: false }), execute: async () => ({ accepted }) },
+      },
+      stopAfterAcceptedSubmit: true,
+    });
     const chunks: unknown[] = [];
     for await (const chunk of result.fullStream) chunks.push(chunk);
     expect(requests).toBe(accepted ? 1 : 2);

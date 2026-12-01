@@ -133,8 +133,8 @@ it('validates ioProfile JSON client-side before enqueueing updates', async () =>
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 900));
     });
-    expect(updateCalls.some((call) => call.ioProfile && (call.ioProfile as { outputContract?: { id: string } }).outputContract?.id === 'context-compression')).toBe(
-      true,
-    );
+    expect(
+      updateCalls.some((call) => call.ioProfile && (call.ioProfile as { outputContract?: { id: string } }).outputContract?.id === 'context-compression'),
+    ).toBe(true);
   });
 });

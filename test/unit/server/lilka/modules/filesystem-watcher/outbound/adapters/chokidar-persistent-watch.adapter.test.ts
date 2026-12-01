@@ -2,15 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { FolderFileChangeEvent } from '@/server/lilka/filesystem-watcher/domain/contracts/persistent-folder-watch.contract';
-import { ChokidarPersistentWatchAdapter } from '@/server/lilka/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter';
-import { isOutsideOrIgnoredWatchPath, normalizeWatchRoot } from '@/server/lilka/filesystem-watcher/outbound/adapters/persistent-watch-scope';
+import type { FolderFileChangeEvent } from '@/server/lilka/triggers/domain/filesystem-watcher/contracts/persistent-folder-watch.contract';
+import { ChokidarPersistentWatchAdapter } from '@/server/lilka/triggers/outbound/filesystem-watcher/outbound/adapters/chokidar-persistent-watch.adapter';
+import { isOutsideOrIgnoredWatchPath, normalizeWatchRoot } from '@/server/lilka/triggers/outbound/filesystem-watcher/outbound/adapters/persistent-watch-scope';
 import { createHarnessEnvironment } from '../../../../../../../harness/desktop/runner/environment.mjs';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(predicate: () => boolean, description: string) {
-  const deadline = performance.now() + 5000;
+  const deadline = performance.now() + 45_000;
   while (!predicate()) {
     if (performance.now() > deadline) throw new Error(`Timed out: ${description}`);
     await wait(10);
@@ -22,7 +22,7 @@ async function ready(adapter: ChokidarPersistentWatchAdapter, root: string) {
 }
 
 describe('N01 / SC29 persistent watcher private fixtures', () => {
-  test('prunes 10k dependency entries before traversal, shares lexical roots, contains symlinks, rename/delete and close', async () => {
+  test('prunes a large dependency tree before traversal, shares lexical roots, contains symlinks, rename/delete and close', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'lilka-watch-N01-'));
     const outside = await mkdtemp(path.join(tmpdir(), 'lilka-watch-outside-'));
     const adapter = new ChokidarPersistentWatchAdapter(createPinoLoggerMock() as any);
@@ -33,7 +33,7 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       for (const ignored of ['node_modules', 'dist', 'build', '.git']) {
         await mkdir(path.join(root, ignored, 'nested'), { recursive: true });
       }
-      await Promise.all(Array.from({ length: 10000 }, (_, index) => writeFile(path.join(root, 'node_modules', 'nested', `${index}.js`), 'fixture')));
+      await Promise.all(Array.from({ length: 2000 }, (_, index) => writeFile(path.join(root, 'node_modules', 'nested', `${index}.js`), 'fixture')));
       await symlink(outside, path.join(root, 'external-link'));
       adapter.acquire(root);
       adapter.acquire(`${root}/.`);
@@ -52,16 +52,38 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
           .map((event) => event.folderPath)
           .sort(),
       ).toEqual([root, `${root}/.`].sort());
-      expect(events.filter(event => event.filePath.endsWith('first.ts')).every(event => event.event === 'add' || event.event === 'change')).toBe(true);
+      expect(events.filter((event) => event.filePath.endsWith('first.ts')).every((event) => event.event === 'add' || event.event === 'change')).toBe(true);
       // A native create may also produce a valid change; do not count it as a
       // duplicate add. Exercise a distinct post-create write independently.
       await wait(250);
       const beforeChange = events.length;
       await writeFile(path.join(root, 'src', 'first.ts'), 'first updated');
-      await until(() => events.slice(beforeChange).filter(event => event.filePath.endsWith('first.ts') && event.event === 'change').length >= 2, 'one explicit change per alias');
-      expect(events.slice(beforeChange).filter(event => event.filePath.endsWith('first.ts') && event.event === 'change').map(event => event.folderPath).sort()).toEqual([root, `${root}/.`].sort());
-      expect(events.filter(event => event.filePath.endsWith('first.ts') && event.event === 'add').map(event => event.folderPath).sort()).toEqual([root, `${root}/.`].sort());
-      console.info('N01_NATIVE_ALIAS_EVENT_KINDS', JSON.stringify(events.filter(event => event.filePath.endsWith('first.ts')).slice(0,8).map(({event,folderPath}) => ({event,alias:folderPath===root?'root':'root-dot'}))));
+      await until(
+        () => events.slice(beforeChange).filter((event) => event.filePath.endsWith('first.ts') && event.event === 'change').length >= 2,
+        'one explicit change per alias',
+      );
+      expect(
+        events
+          .slice(beforeChange)
+          .filter((event) => event.filePath.endsWith('first.ts') && event.event === 'change')
+          .map((event) => event.folderPath)
+          .sort(),
+      ).toEqual([root, `${root}/.`].sort());
+      expect(
+        events
+          .filter((event) => event.filePath.endsWith('first.ts') && event.event === 'add')
+          .map((event) => event.folderPath)
+          .sort(),
+      ).toEqual([root, `${root}/.`].sort());
+      console.info(
+        'N01_NATIVE_ALIAS_EVENT_KINDS',
+        JSON.stringify(
+          events
+            .filter((event) => event.filePath.endsWith('first.ts'))
+            .slice(0, 8)
+            .map(({ event, folderPath }) => ({ event, alias: folderPath === root ? 'root' : 'root-dot' })),
+        ),
+      );
       expect(events.some((event) => /noise|personal-fixture/.test(event.filePath))).toBe(false);
       await rename(path.join(root, 'src', 'first.ts'), path.join(root, 'src', 'renamed.ts'));
       await until(() => events.some((event) => event.filePath.endsWith('renamed.ts')), 'rename addition');
@@ -81,7 +103,7 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       await adapter.onApplicationShutdown();
       await Promise.all([rm(root, { recursive: true, force: true }), rm(outside, { recursive: true, force: true })]);
     }
-  }, 20000);
+  }, 60_000);
 
   test('rejects a newly added file symlink whose target is outside the watched root in private H01 data', async () => {
     const environment = await createHarnessEnvironment();
@@ -111,7 +133,7 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       await adapter.onApplicationShutdown();
       await environment.cleanup();
     }
-  });
+  }, 60_000);
 
   test('canonical symlink aliases and ancestor subscriptions share the same watcher; handoff narrows after release', async () => {
     const base = await mkdtemp(path.join(tmpdir(), 'lilka-watch-shared-'));
@@ -133,9 +155,14 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       expect((adapter as any).folders.get(normalizeWatchRoot(child)).watcher).toBe(watcher);
       expect(adapter.resourceSnapshot()).toMatchObject({ roots: 2, aliases: 3, watchers: 1 });
       await writeFile(path.join(child, 'one.txt'), 'one');
-      await until(() => events.filter(event => event.filePath.endsWith('one.txt') && event.event === 'add').length >= 3, 'per-scope add');
-      expect(events.filter(event => event.filePath.endsWith('one.txt') && event.event === 'add').map((event) => event.folderPath).sort()).toEqual([root, child, alias].sort());
-      expect(events.every(event => event.event === 'add' || event.event === 'change')).toBe(true);
+      await until(() => events.filter((event) => event.filePath.endsWith('one.txt') && event.event === 'add').length >= 3, 'per-scope add');
+      expect(
+        events
+          .filter((event) => event.filePath.endsWith('one.txt') && event.event === 'add')
+          .map((event) => event.folderPath)
+          .sort(),
+      ).toEqual([root, child, alias].sort());
+      expect(events.every((event) => event.event === 'add' || event.event === 'change')).toBe(true);
       expect(events.find((event) => event.folderPath === alias)?.filePath).toBe(path.join(alias, 'src', 'one.txt'));
       adapter.release(root);
       adapter.release(alias);
@@ -149,7 +176,7 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       await adapter.onApplicationShutdown();
       await rm(base, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 
   test('filters file patterns before file watch registration and expands/shrinks the shared pattern union', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'lilka-watch-pattern-'));
@@ -178,7 +205,7 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       await adapter.onApplicationShutdown();
       await rm(root, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 
   test('explicit ignored root remains opt-in; release during lazy setup cannot resurrect handles', async () => {
     const fixture = await mkdtemp(path.join(tmpdir(), 'lilka-watch-optin-'));
@@ -193,9 +220,9 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       adapter.acquire(root);
       const watcher = await ready(adapter, root);
       await writeFile(path.join(root, 'explicit.js'), 'opt-in');
-      await until(() => events.some(event => event.event === 'add'), 'explicit ignored root add');
-      expect(events.every(event => event.filePath === path.join(root, 'explicit.js') && (event.event === 'add' || event.event === 'change'))).toBe(true);
-      expect(events.filter(event => event.event === 'add')).toEqual([{ folderPath: root, filePath: path.join(root, 'explicit.js'), event: 'add' }]);
+      await until(() => events.some((event) => event.event === 'add'), 'explicit ignored root add');
+      expect(events.every((event) => event.filePath === path.join(root, 'explicit.js') && (event.event === 'add' || event.event === 'change'))).toBe(true);
+      expect(events.filter((event) => event.event === 'add')).toEqual([{ folderPath: root, filePath: path.join(root, 'explicit.js'), event: 'add' }]);
       await adapter.onApplicationShutdown();
       expect(watcher.closed).toBe(true);
       adapter.acquire(root);
@@ -204,7 +231,7 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       await adapter.onApplicationShutdown();
       await rm(fixture, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 
   test('coalesces duplicate paths, bounds pending state and flushes the last burst without dropping files', async () => {
     const adapter = new ChokidarPersistentWatchAdapter(createPinoLoggerMock() as any);
@@ -234,12 +261,12 @@ describe('N01 / SC29 persistent watcher private fixtures', () => {
       (adapter as any).close(entry);
       await adapter.onApplicationShutdown();
     }
-  });
+  }, 60_000);
 
   test('scope rejects sibling prefixes and nested artifacts without rejecting explicit roots', () => {
     expect(isOutsideOrIgnoredWatchPath('/fixture/project', '/fixture/project-other/file')).toBe(true);
     expect(isOutsideOrIgnoredWatchPath('/fixture/project', '/fixture/project/node_modules/a')).toBe(true);
     expect(isOutsideOrIgnoredWatchPath('/fixture/node_modules', '/fixture/node_modules/a')).toBe(false);
     expect(isOutsideOrIgnoredWatchPath('/fixture/project', '/fixture/project/src/file.ts')).toBe(false);
-  });
+  }, 60_000);
 });

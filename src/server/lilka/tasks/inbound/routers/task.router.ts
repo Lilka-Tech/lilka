@@ -19,6 +19,7 @@ import {
   QueryTaskByIdInput,
   QueryTaskCommentsInput,
   QueryTaskExecutionTimelineInput,
+  QueryTaskFieldRangeInputSchema,
   QueryTasksByAgencyInput,
   QueryTasksByStatusInput,
   QueryTasksInput,
@@ -27,9 +28,10 @@ import {
   TaskCommentPageResponseSchema,
   TaskCommentResponseSchema,
   TaskExecutionTimelineResponseSchema,
+  TaskFieldRangeSchema,
   TaskListResponseSchema,
   TaskMetadataListResponseSchema,
-  TaskMetadataResponseSchema, QueryTaskFieldRangeInputSchema, TaskFieldRangeSchema,
+  TaskMetadataResponseSchema,
   TaskResponseSchema,
   type UpdateTaskInput,
 } from '@/server/lilka/tasks/inbound/dtos/task.dto';
@@ -92,7 +94,16 @@ export class TaskRouter {
   @Query({ input: QueryTaskByIdInput, output: TaskMetadataResponseSchema.nullable() })
   async queryTaskByIdMetadata(@Input() data: { id: string }) {
     const task = await this.queryTaskByIdUseCase.metadata(data.id);
-    return task ? { ...toTaskResponse(task), presentation: { detailAvailable: true as const, originalBytes: (task as { presentationOriginalBytes?: number }).presentationOriginalBytes ?? 0, taskId: task.id } } : null;
+    return task
+      ? {
+          ...toTaskResponse(task),
+          presentation: {
+            detailAvailable: true as const,
+            originalBytes: (task as { presentationOriginalBytes?: number }).presentationOriginalBytes ?? 0,
+            taskId: task.id,
+          },
+        }
+      : null;
   }
   @Query({ input: QueryTaskFieldRangeInputSchema, output: TaskFieldRangeSchema })
   async queryTaskFieldRange(@Input() data: { id: string; field: string; offset?: number; limitBytes?: number }) {
@@ -150,7 +161,10 @@ export class TaskRouter {
   @Query({ input: QueryTasksByAgencyInput, output: TaskMetadataListResponseSchema })
   async queryTasksByAgencyMetadata(@Input() data: { agencyId: string; limit?: number }) {
     const rows = await this.queryTasksByAgencyUseCase.metadata(data.agencyId, data.limit);
-    return rows.map(({ task, originalBytes }) => ({ ...toTaskListResponse([task])[0], presentation: { detailAvailable: true as const, originalBytes, taskId: task.id } }));
+    return rows.map(({ task, originalBytes }) => ({
+      ...toTaskListResponse([task])[0],
+      presentation: { detailAvailable: true as const, originalBytes, taskId: task.id },
+    }));
   }
 
   @Query({

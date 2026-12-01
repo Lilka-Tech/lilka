@@ -47,7 +47,10 @@ function makeAuditRepo() {
 
 function makeService(vault: any, metadata: any, audit: any) {
   const connection: any = { options: { type: 'sqlite' } };
-  const manager = { connection, getRepository: (entity: any) => entity.name === 'ProjectSecretMetadataEntity' ? metadata : audit };
+  const runner = { query: async () => undefined, isTransactionActive: false, transactionDepth: 0, release: async () => undefined };
+  connection.driver = { databaseConnection: {} };
+  connection.createQueryRunner = () => runner;
+  const manager = { connection, getRepository: (entity: any) => (entity.name === 'ProjectSecretMetadataEntity' ? metadata : audit) };
   connection.transaction = (work: any) => work(manager);
   metadata.manager = { connection, transaction: connection.transaction };
   metadata.findOne = (options: any) => metadata.findOneBy(options.where);

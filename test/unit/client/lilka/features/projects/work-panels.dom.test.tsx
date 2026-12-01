@@ -5,7 +5,11 @@ import { act, type ReactNode } from 'react';
 let scope: any;
 let hidden = false;
 let focusCleared = false;
-mock.module('react-router-dom', () => ({ useLocation: () => ({ pathname: '/projects/a/work' }), useSearchParams: () => [new URLSearchParams(), () => {}] }));
+mock.module('react-router-dom', () => ({
+  useLocation: () => ({ pathname: '/projects/a/work' }),
+  useSearchParams: () => [new URLSearchParams(), () => {}],
+  useNavigate: () => () => {},
+}));
 mock.module('@/client/lilka/contexts/WorkspaceChromeContext', () => ({
   useWorkspaceChrome: () => ({
     codeSidebarHidden: hidden,

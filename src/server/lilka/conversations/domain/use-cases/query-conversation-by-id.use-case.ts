@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
+import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationLinkedTaskService } from '../services/conversation-linked-task.service';
@@ -17,8 +17,12 @@ export class QueryConversationByIdUseCase {
     private readonly transitions: ConversationTransitionService,
   ) {}
 
-  checkpointPage(id: string, beforeVersion?: number, limit?: number) { return this.contextCheckpoints.presentationPage(id, beforeVersion, limit); }
-  checkpointRange(id: string, checkpointId: string, field: 'summary' | 'sourceReferences', offset?: number, limitBytes?: number) { return this.contextCheckpoints.presentationRange(id, checkpointId, field, offset, limitBytes); }
+  checkpointPage(id: string, beforeVersion?: number, limit?: number) {
+    return this.contextCheckpoints.presentationPage(id, beforeVersion, limit);
+  }
+  checkpointRange(id: string, checkpointId: string, field: 'summary' | 'sourceReferences', offset?: number, limitBytes?: number) {
+    return this.contextCheckpoints.presentationRange(id, checkpointId, field, offset, limitBytes);
+  }
   async execute(id: UUID) {
     this.logger.info(`Querying conversation with id ${id}`);
 

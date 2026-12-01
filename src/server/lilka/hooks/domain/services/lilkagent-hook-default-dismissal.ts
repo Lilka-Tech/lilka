@@ -37,9 +37,10 @@ export async function recordLilkagentDefaultDismissal(
 
 export async function isLilkagentDefaultDismissed(runner: QueryRunner, sourceKind: string, sourceId: string): Promise<boolean> {
   await ensureLilkagentDismissalSchema(runner);
-  const rows = (await runner.query(
-    `SELECT 1 AS ok FROM "hook_migration_diagnostic_entity" WHERE "sourceKind" = ? AND "sourceId" = ? AND "code" = ? LIMIT 1`,
-    [sourceKind, sourceId, LILKAGENT_DEFAULT_DISMISSED_CODE],
-  )) as Array<{ ok: number }>;
+  const rows = (await runner.query(`SELECT 1 AS ok FROM "hook_migration_diagnostic_entity" WHERE "sourceKind" = ? AND "sourceId" = ? AND "code" = ? LIMIT 1`, [
+    sourceKind,
+    sourceId,
+    LILKAGENT_DEFAULT_DISMISSED_CODE,
+  ])) as Array<{ ok: number }>;
   return rows.length > 0;
 }

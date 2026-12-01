@@ -2,13 +2,14 @@
 /** Native AX acts only on a dedicated Electron process/window. No global fallback. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const temporary = await mkdtemp(join(tmpdir(), 'lilka-ax-own-window-'));
 const marker = randomUUID();

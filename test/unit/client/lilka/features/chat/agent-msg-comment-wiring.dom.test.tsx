@@ -2,14 +2,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { AgentMsg, MessageCommentContext } from '@/client/lilka/components/molecules/AgentMsg';
-import { MessageSelectableSegment, MessageSelectionLayer } from '@/client/lilka/features/chat/components/MessagesList/MessageSelectionLayer';
 
+let AgentMsg: any;
+let MessageCommentContext: any;
+let MessageSelectableSegment: any;
+let MessageSelectionLayer: any;
 let root: Root;
 let container: HTMLDivElement;
 
 describe('AgentMsg comment wrapper wiring', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     const browser = new Window();
     Object.assign(globalThis, {
       window: browser,
@@ -28,6 +30,8 @@ describe('AgentMsg comment wrapper wiring', () => {
       cancelAnimationFrame: (id: number) => clearTimeout(id),
       IS_REACT_ACT_ENVIRONMENT: true,
     });
+    ({ AgentMsg, MessageCommentContext } = await import('@/client/lilka/components/molecules/AgentMsg'));
+    ({ MessageSelectableSegment, MessageSelectionLayer } = await import('@/client/lilka/features/chat/components/MessagesList/MessageSelectionLayer'));
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);

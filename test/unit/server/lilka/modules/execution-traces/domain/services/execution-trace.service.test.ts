@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { mapResponsePartBatchSummary } from '@/server/lilka/execution-traces/domain/services/response-part-batch-summary.helper';
-import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { mapResponsePartBatchSummary } from '@/server/lilka/messages/journal/domain/services/response-part-batch-summary.helper';
+import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function matches(record: Record<string, unknown>, where: Record<string, unknown> | undefined): boolean {

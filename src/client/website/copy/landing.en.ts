@@ -1,5 +1,6 @@
 export const landingCopy = {
   nav: {
+    company: 'Company',
     product: 'Product',
     howItWorks: 'How it works',
     inspect: 'Inspect',
@@ -150,7 +151,7 @@ export const landingCopy = {
     button: 'Get Lilka',
   },
   footer: {
-    copyright: '© 2026 Lilka',
+    copyright: '© 2026 Lilka Tech',
     documentation: 'Documentation',
     privacy: 'Privacy',
     retention: 'Data retention',

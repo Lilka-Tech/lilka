@@ -7,7 +7,7 @@ import {
   isResourceNameTaken,
   normalizeResourceName,
   resolveUniqueResourceName,
-} from '@/server/lilka/shared/domain/resource-name-uniqueness';
+} from '@/server/shared/domain/resource-name-uniqueness';
 
 describe('resource-name-uniqueness', () => {
   it('normalizes names case-insensitively', () => {

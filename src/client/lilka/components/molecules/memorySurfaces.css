@@ -1,0 +1,240 @@
+.memory-stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.memory-surface {
+  min-width: 0;
+  padding: clamp(16px, 2.5vw, 24px);
+  border: 1px solid color-mix(in srgb, var(--lk-border) 72%, transparent);
+  border-radius: 18px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--lk-bg-2) 92%, #18283a 8%), var(--lk-bg-1));
+  box-shadow: 0 18px 50px rgb(0 0 0 / 8%);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.memory-section {
+  padding: 0;
+}
+.memory-section-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--lk-fg);
+  cursor: pointer;
+  text-align: left;
+}
+.memory-section-toggle strong,
+.memory-surface > header strong {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.memory-section-toggle svg {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+.memory-section-toggle:focus-visible,
+.memory-tree-row:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: -3px;
+}
+.memory-section-subtitle {
+  display: block;
+  margin-top: 6px;
+  color: var(--lk-fg-3);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.memory-section-body {
+  display: grid;
+  gap: 16px;
+  padding: 0 24px 24px;
+  min-width: 0;
+}
+.memory-section-body > section,
+.memory-feature {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--lk-border) 72%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--lk-bg-2) 88%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 3%);
+}
+.memory-surface p {
+  margin: 0;
+  color: var(--lk-fg-3);
+}
+.memory-surface details {
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--lk-border) 65%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--lk-bg-1) 65%, transparent);
+}
+.memory-surface summary {
+  cursor: pointer;
+  color: var(--lk-fg-2);
+  font-size: 12px;
+}
+.memory-surface details[open] > summary {
+  margin-bottom: 12px;
+}
+.memory-surface pre {
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--lk-bg-1);
+  color: var(--lk-fg-2);
+  line-height: 1.6;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-width: 100%;
+}
+.memory-surface .lk-input,
+.memory-surface .lk-select {
+  min-width: 0;
+  max-width: 100%;
+}
+.memory-surface input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--lk-accent);
+  flex-shrink: 0;
+}
+.memory-native-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--lk-border) 65%, transparent);
+}
+.memory-native-header label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.memory-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr);
+  gap: 20px;
+  min-width: 0;
+}
+.memory-editor-layout > div {
+  min-width: 0;
+}
+.memory-editor-layout textarea {
+  padding: 16px;
+  line-height: 1.65;
+  min-height: 260px;
+}
+.memory-tree {
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--lk-border) 72%, transparent);
+  background: color-mix(in srgb, var(--lk-bg-2) 88%, transparent);
+}
+.memory-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--lk-fg-2);
+  text-align: left;
+  cursor: pointer;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.memory-tree-row[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--lk-accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--lk-accent) 22%, transparent);
+  color: var(--lk-accent);
+  font-weight: 600;
+}
+.memory-tree-row:hover {
+  background: color-mix(in srgb, var(--lk-accent) 7%, transparent);
+}
+.memory-tree details {
+  border: 0;
+  padding: 4px;
+  background: transparent;
+}
+.memory-tree svg {
+  flex-shrink: 0;
+}
+.memory-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.memory-actions input {
+  flex: 1 1 180px;
+}
+@media (max-width: 760px) {
+  .memory-editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .memory-section-toggle {
+    padding: 18px 16px;
+  }
+  .memory-section-body {
+    padding: 0 16px 16px;
+  }
+  .memory-section-body > section {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memory-section-toggle svg {
+    transition: none;
+  }
+}
+
+.memory-native-header input[type="checkbox"],
+.memory-section-body > label input[type="checkbox"] {
+  appearance: none;
+  width: 44px;
+  height: 26px;
+  border: 1px solid var(--lk-border);
+  border-radius: 999px;
+  cursor: pointer;
+  background: radial-gradient(circle at 12px 50%, white 0 8px, transparent 8.5px), color-mix(in srgb, var(--lk-fg-3) 28%, var(--lk-bg-3));
+}
+.memory-native-header input[type="checkbox"]:checked,
+.memory-section-body > label input[type="checkbox"]:checked {
+  background: radial-gradient(circle at 31px 50%, white 0 8px, transparent 8.5px), var(--lk-accent);
+  border-color: var(--lk-accent);
+}
+.memory-surface input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.memory-surface input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 3px;
+}
+.memory-section-body > section > button {
+  justify-self: start;
+}
+
+.memory-tree-row:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}

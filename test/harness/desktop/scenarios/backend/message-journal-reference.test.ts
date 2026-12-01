@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { createJournalReferenceFixture } from '../../fixtures/datasets/journal-reference';
 import { preflightMessageJournalReference, withMessageJournalReferencePage, MessageJournalReferenceService } from '@/server/lilka/messages/domain/services/message-journal-reference.service';
 import { replayStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { ResponsePartBatchEntity } from '@/server/lilka/execution-traces/domain/entities/response-part-batch.entity';
-import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
+import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
+import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import { nativePressureOutput } from '../acp-native-pressure-payload.mjs';
 const input=(fixture:any)=>({messageId:fixture.messageId,...(fixture.taskId?{taskId:fixture.taskId}:{conversationId:fixture.conversationId}),principalId:fixture.principalId,projectId:fixture.projectId});
 

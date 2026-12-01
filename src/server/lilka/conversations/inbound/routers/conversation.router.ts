@@ -1,8 +1,14 @@
-import { QueryConversationCheckpointPageSchema, ConversationCheckpointPageSchema, QueryConversationCheckpointRangeSchema, ConversationCheckpointRangeSchema } from '../dtos/conversation.dto';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { DataSource } from 'typeorm';
+import { z } from 'zod';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { parseChatMarkdown } from '@/server/shared/dotagents';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { CreateConversationUseCase } from '../../domain/use-cases/create-conversation.use-case';
 import { CreateSideChatUseCase } from '../../domain/use-cases/create-side-chat.use-case';
 import { DeleteConversationUseCase } from '../../domain/use-cases/delete-conversation.use-case';
@@ -10,6 +16,8 @@ import { QueryConversationByIdUseCase } from '../../domain/use-cases/query-conve
 import { QueryConversationsUseCase } from '../../domain/use-cases/query-conversations.use-case';
 import { UpdateConversationUseCase } from '../../domain/use-cases/update-conversation.use-case';
 import {
+  ConversationCheckpointPageSchema,
+  ConversationCheckpointRangeSchema,
   ConversationListResponseSchema,
   ConversationResponseSchema,
   type CreateConversationInput,
@@ -19,8 +27,11 @@ import {
   type DeleteConversationInput,
   DeleteConversationResponseSchema,
   DeleteConversationSchema,
+  ImportConversationMarkdownSchema,
   type QueryConversationByIdInput,
   QueryConversationByIdSchema,
+  QueryConversationCheckpointPageSchema,
+  QueryConversationCheckpointRangeSchema,
   type QueryConversationsInput,
   QueryConversationsSchema,
   type QuerySideChildrenInput,
@@ -42,14 +53,21 @@ export class ConversationRouter {
     private readonly createSideChatUseCase: CreateSideChatUseCase,
     private readonly updateConversationUseCase: UpdateConversationUseCase,
     private readonly deleteConversationUseCase: DeleteConversationUseCase,
+    @InjectDataSource() private readonly dataSource: DataSource,
   ) {
     this.logger.setContext(ConversationRouter.name);
   }
 
   @Query({ input: QueryConversationCheckpointPageSchema, output: ConversationCheckpointPageSchema })
-  queryConversationCheckpointPage(@Input() input: { id: string; beforeVersion?: number; limit?: number }) { return this.queryConversationByIdUseCase.checkpointPage(input.id, input.beforeVersion, input.limit); }
+  queryConversationCheckpointPage(@Input() input: { id: string; beforeVersion?: number; limit?: number }) {
+    return this.queryConversationByIdUseCase.checkpointPage(input.id, input.beforeVersion, input.limit);
+  }
   @Query({ input: QueryConversationCheckpointRangeSchema, output: ConversationCheckpointRangeSchema })
-  queryConversationCheckpointRange(@Input() input: { id: string; checkpointId: string; field: 'summary' | 'sourceReferences'; offset?: number; limitBytes?: number }) { return this.queryConversationByIdUseCase.checkpointRange(input.id, input.checkpointId, input.field, input.offset, input.limitBytes); }
+  queryConversationCheckpointRange(
+    @Input() input: { id: string; checkpointId: string; field: 'summary' | 'sourceReferences'; offset?: number; limitBytes?: number },
+  ) {
+    return this.queryConversationByIdUseCase.checkpointRange(input.id, input.checkpointId, input.field, input.offset, input.limitBytes);
+  }
 
   @Query({
     input: QueryConversationsSchema,
@@ -93,6 +111,54 @@ export class ConversationRouter {
     this.logger.info(`Querying side chats for parent ${input.parentConversationId}`);
 
     return this.queryConversationsUseCase.querySideChildren(input.parentConversationId);
+  }
+
+  @Mutation({
+    input: ImportConversationMarkdownSchema,
+    output: ConversationResponseSchema,
+  })
+  async importConversationMarkdown(@Input() input: z.infer<typeof ImportConversationMarkdownSchema>) {
+    if (!input.markdown.trim()) throw new BadRequestException('Markdown content is required.');
+    const document = parseChatMarkdown(input.markdown, {
+      fallbackTitle: input.title ?? input.filename ?? 'Imported chat',
+      fallbackTimestamp: new Date().toISOString(),
+    });
+    const frontmatter = document.frontmatter;
+    const kind = Object.values(ConversationKind).includes(input.kind as ConversationKind) ? (input.kind as ConversationKind) : frontmatter.kind;
+    const surface = Object.values(ConversationSurface).includes(input.surface as ConversationSurface)
+      ? (input.surface as ConversationSurface)
+      : frontmatter.surface;
+    const conversation = await this.createConversationUseCase.execute({
+      title: (input.title?.trim() || frontmatter.title || input.filename?.replace(/\.[^.]+$/, '') || 'Imported chat').slice(0, 200),
+      kind,
+      surface,
+      targetId: (input.targetId ?? null) as never,
+      targetName: input.targetName ?? null,
+      projectId: (input.projectId ?? null) as never,
+    });
+    const messages = (document.messages ?? []).filter((event): event is Extract<typeof event, { op: 'message' }> => event.op === 'message');
+    if (messages.length > 0) {
+      await this.dataSource.transaction(async (manager) => {
+        await manager.getRepository(MessageEntity).save(
+          messages.map((message) =>
+            manager.getRepository(MessageEntity).create({
+              conversationId: conversation.id,
+              role: message.role,
+              content: message.content as never,
+              authorName: message.author ?? null,
+              lifecycleStatus: message.lifecycle === 'legacy' ? 'completed' : message.lifecycle,
+              createdAt: new Date(message.created_at),
+              ...(message.completed_at ? { completedAt: new Date(message.completed_at) } : {}),
+              ...(message.failed_at ? { failedAt: new Date(message.failed_at) } : {}),
+              ...(message.cancelled_at ? { cancelledAt: new Date(message.cancelled_at) } : {}),
+              ...(message.output ? { output: message.output } : {}),
+              ...(message.input ? { input: message.input } : {}),
+            }),
+          ),
+        );
+      });
+    }
+    return this.queryConversationByIdUseCase.execute(conversation.id);
   }
 
   @Mutation({

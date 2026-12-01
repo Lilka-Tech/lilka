@@ -114,13 +114,18 @@ const child = (id: string, parentConversationId: string) => ({ id, parentConvers
 
 describe('side chat opening and parent isolation', () => {
   it('never creates a child when opening an empty or loading panel or navigating between parents', async () => {
-    const render = async (parentId: string, visible = true) => act(async () => root.render(
-      <StrictMode><SubagentsPanel parentConversationId={parentId} parentAgentId="agent-a" visible={visible} /></StrictMode>,
-    ));
+    const render = async (parentId: string, visible = true) =>
+      act(async () =>
+        root.render(
+          <StrictMode>
+            <SubagentsPanel parentConversationId={parentId} parentAgentId="agent-a" visible={visible} />
+          </StrictMode>,
+        ),
+      );
     await render('parent-a');
     expect(creations).toHaveLength(0);
     expect(container.querySelector('textarea')).toBeNull();
-    expect([...container.querySelectorAll('button')].some(button => button.textContent === 'New subagent')).toBe(true);
+    expect([...container.querySelectorAll('button')].some((button) => button.textContent === 'New subagent')).toBe(true);
     loadingParents.add('parent-b');
     await render('parent-b');
     expect(creations).toHaveLength(0);
@@ -133,9 +138,15 @@ describe('side chat opening and parent isolation', () => {
   });
 
   it('creates exactly one child only after an explicit empty-panel action and exposes creation progress', async () => {
-    await act(async () => root.render(<StrictMode><SubagentsPanel parentConversationId="parent-a" parentAgentId="agent-a" visible /></StrictMode>));
+    await act(async () =>
+      root.render(
+        <StrictMode>
+          <SubagentsPanel parentConversationId="parent-a" parentAgentId="agent-a" visible />
+        </StrictMode>,
+      ),
+    );
     expect(creations).toHaveLength(0);
-    const create = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'New subagent');
+    const create = [...container.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === 'New subagent');
     expect(create).toBeDefined();
     await act(async () => create!.click());
     expect(creations).toHaveLength(1);

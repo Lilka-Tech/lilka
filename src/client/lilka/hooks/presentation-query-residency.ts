@@ -8,6 +8,11 @@ export function retainPresentationQuery(key: string, clear: () => void): () => v
     released = true;
     const remaining = (owners.get(key) ?? 1) - 1;
     if (remaining) owners.set(key, remaining);
-    else { owners.delete(key); queueMicrotask(() => { if (!owners.has(key)) clear(); }); }
+    else {
+      owners.delete(key);
+      queueMicrotask(() => {
+        if (!owners.has(key)) clear();
+      });
+    }
   };
 }

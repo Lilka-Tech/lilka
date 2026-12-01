@@ -19,11 +19,11 @@ import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contex
 import { isPersonalSettingsSection, personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
+import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
 import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 import { routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
-import { AppStartupRedirect } from '@/client/lilka/layouts/AppShell/AppStartupRedirect';
 
 // Lazy factories are shared with the prefetch utility so an eager prefetch
 // (on hover/focus/idle) and the routed `lazy()` resolve the exact same module

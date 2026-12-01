@@ -1,19 +1,7 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { BACKGROUND_RENDERERS } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 import { normalizeActiveBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { resolveBackgroundActivity } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundActivity';
-import {
-  ACTIVE_BACKGROUND_STORAGE_KEY,
-  BACKGROUNDS_MIGRATION_KEY,
-  BACKGROUNDS_STORAGE_KEY,
-  migrateLegacyBackgrounds,
-} from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
-
-const originalLocalStorage = globalThis.localStorage;
-
-afterEach(() => {
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: originalLocalStorage });
-});
 
 describe('appearance backgrounds client contract', () => {
   it('separates protocol activity into distinct reactive states', () => {
@@ -108,80 +96,4 @@ describe('appearance backgrounds client contract', () => {
     expect(result.id).toBe('valid');
     expect(result.definition.effect).toBe('orb');
   });
-
-  it('migrates legacy local presets to the default builtin background', async () => {
-    const dotsDefinition = {
-      manifestVersion: '1.0' as const,
-      effect: 'dots' as const,
-      kind: 'static' as const,
-      renderer: 'css' as const,
-      colors: ['var(--lk-accent)'],
-      opacity: 0.16,
-      scale: 18,
-      intensity: 0.5,
-      speed: 0,
-      reactive: false,
-    };
-    const storage = installFakeStorage();
-    storage.setItem(
-      BACKGROUNDS_STORAGE_KEY,
-      JSON.stringify([{ id: 'legacy-custom', name: 'Legacy', pattern: 'dots', color: '#123456', opacity: 0.2, size: 20 }]),
-    );
-    storage.setItem(ACTIVE_BACKGROUND_STORAGE_KEY, 'legacy-custom');
-    let activated = '';
-
-    expect(
-      await migrateLegacyBackgrounds([{ id: 'meu-passado', name: 'O meu passado', description: null, definition: dotsDefinition, isBuiltin: true, isActive: true }], async (id) => {
-        activated = id;
-      }),
-    ).toBe(true);
-    expect(activated).toBe('meu-passado');
-    expect(storage.getItem(BACKGROUNDS_MIGRATION_KEY)).toBe('true');
-    expect(storage.getItem(BACKGROUNDS_STORAGE_KEY)).toBeNull();
-  });
-
-  it('retains legacy data when activation fails so the migration can retry', async () => {
-    const storage = installFakeStorage();
-    storage.setItem(BACKGROUNDS_STORAGE_KEY, JSON.stringify([{ id: 'legacy-custom', name: 'Legacy', pattern: 'grid' }]));
-    const dotsDefinition = {
-      manifestVersion: '1.0' as const,
-      effect: 'dots' as const,
-      kind: 'static' as const,
-      renderer: 'css' as const,
-      colors: ['var(--lk-accent)'],
-      opacity: 0.16,
-      scale: 18,
-      intensity: 0.5,
-      speed: 0,
-      reactive: false,
-    };
-
-    expect(
-      migrateLegacyBackgrounds([{ id: 'meu-passado', name: 'O meu passado', description: null, definition: dotsDefinition, isBuiltin: true, isActive: true }], async () => {
-        throw new Error('offline');
-      }),
-    ).rejects.toThrow('Could not migrate local backgrounds');
-    expect(storage.getItem(BACKGROUNDS_STORAGE_KEY)).not.toBeNull();
-    expect(storage.getItem(BACKGROUNDS_MIGRATION_KEY)).toBeNull();
-  });
 });
-
-function installFakeStorage(): Storage {
-  const values = new Map<string, string>();
-  const storage: Storage = {
-    get length() {
-      return values.size;
-    },
-    clear: () => values.clear(),
-    getItem: (key) => values.get(key) ?? null,
-    key: (index) => [...values.keys()][index] ?? null,
-    removeItem: (key) => {
-      values.delete(key);
-    },
-    setItem: (key, value) => {
-      values.set(key, String(value));
-    },
-  };
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
-  return storage;
-}

@@ -19,6 +19,7 @@ const changesFixture = [
   },
 ];
 
+mock.module('@/client/lilka/features/code/hooks/useMonacoEditor', () => ({ useMonacoEditor: () => ({}) }));
 mock.module('@/client/lilka/features/chat/sideChatTargets', () => ({ registerSideChatPanelActivator: () => {} }));
 mock.module('react-router-dom', () => ({
   useSearchParams: () => [new URLSearchParams(), () => {}],
@@ -27,12 +28,14 @@ mock.module('react-router-dom', () => ({
 }));
 // Surface the editor area's auxiliaryContent only when auxiliaryActive, mirroring
 // the real CodeEditorArea's changes slot — this is what makes the diff visible.
-mock.module('@/client/lilka/features/code/components/organisms/CodeEditorArea', () => ({
+const codeEditorAreaMock = () => ({
   CodeEditorArea: ({ auxiliaryActive, auxiliaryContent }: { auxiliaryActive?: boolean; auxiliaryContent?: ReactNode }) => (
     <div data-editor-area>{auxiliaryActive ? <div data-auxiliary-slot>{auxiliaryContent}</div> : <div>editor</div>}</div>
   ),
   EXPLORER_TAB_KEY: 'explorer',
-}));
+});
+mock.module('@/client/lilka/features/code/components/organisms/CodeEditorArea', codeEditorAreaMock);
+mock.module('@/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.js', codeEditorAreaMock);
 // Render a lightweight ChangesPanel stand-in that reflects the changes it receives.
 mock.module('@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel', () => ({
   ChangesPanel: ({ changes }: { changes: Array<{ path: string }> }) => (
@@ -46,11 +49,18 @@ mock.module('@/client/lilka/features/code/contexts/ProjectContext', () => ({
 mock.module('@/client/lilka/features/code/contexts/EditorContext', () => ({
   EditorProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
   useEditor: () => ({ openFile: () => {}, openTerminal: () => {}, setActiveTab: () => {}, openScratchDocument: () => {} }),
+  isFileTab: (tab: { path?: string } | null) => Boolean(tab?.path),
+  isTerminalTab: (tab: { terminalId?: string } | null) => Boolean(tab?.terminalId),
+  tabKey: (tab: { path?: string; terminalId?: string }) => tab.path ?? tab.terminalId ?? '',
 }));
 mock.module('@/client/lilka/features/code/components/TerminalSessionLifetimeOwner', () => ({ EditorTerminalSessionLifetimeOwner: () => null }));
 mock.module('@/client/lilka/features/code/components/organisms/CodeExplorer', () => ({ CodeExplorer: () => <div>explorer</div> }));
 mock.module('@/client/lilka/features/code/components/molecules/CodeExplorerToolbar', () => ({ CodeExplorerToolbarControls: () => <div>tools</div> }));
-mock.module('@/client/lilka/features/code/utils/resolveTerminalWorktreePath', () => ({ resolveCodeExplorerRoot: () => '/repo' }));
+mock.module('@/client/lilka/features/code/utils/resolveTerminalWorktreePath', () => ({
+  resolveCodeExplorerRoot: () => '/repo',
+  resolveTerminalWorktreePath: () => '/repo',
+  resolveProjectFolderPath: () => '/repo',
+}));
 mock.module('@/client/lilka/features/projects/hooks/useWorkCtrlTShortcut', () => ({
   resolveWorkSurfaceFromFocus: () => 'files',
   useWorkCtrlTShortcut: () => {},

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdir, mkdtemp, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DiffParserService } from '@/server/lilka/worktrees/domain/services/diff-parser.service';
-import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
+import { DiffParserService } from '@/server/lilka/projects/worktrees/domain/services/diff-parser.service';
+import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 
 const roots: string[] = [];
 const projectId = '11111111-1111-4111-8111-111111111111';
@@ -687,7 +687,7 @@ describe('WorktreeService', () => {
             {
               repositoryPath: canonicalRoot,
               repositoryRelativePath: '.',
-              worktreePath: join(homedir(), '.lilka', 'worktrees', 'stale-managed'),
+              worktreePath: join(root, '.lilka', 'worktrees', 'stale-managed'),
               branch: 'feature/old',
               detached: false,
               managed: true,

@@ -13,11 +13,19 @@ describe('cancel task tree', () => {
     const aborted: string[] = [];
     const repo = {
       findById: async (id: string) => tasks.get(id),
-      updateExecutionState: async (id: string, status: string) => { tasks.get(id).status = status; },
-      findByDependsOnTaskId: async (id: string) => [...tasks.values()].filter(task => task.dependsOnTaskId === id),
-      findBySpawnedByTaskId: async (id: string) => [...tasks.values()].filter(task => task.spawnedByTaskId === id),
+      updateExecutionState: async (id: string, status: string) => {
+        tasks.get(id).status = status;
+      },
+      findByDependsOnTaskId: async (id: string) => [...tasks.values()].filter((task) => task.dependsOnTaskId === id),
+      findBySpawnedByTaskId: async (id: string) => [...tasks.values()].filter((task) => task.spawnedByTaskId === id),
     };
-    const cancel = new CancelTaskUseCase(repo as any, { publishTask() {}, publish() {} } as any, { abort: (id: string) => aborted.push(id) } as any, { notifyUpdated() {} } as any, { debug() {}, warn() {}, error() {} } as any);
+    const cancel = new CancelTaskUseCase(
+      repo as any,
+      { publishTask() {}, publish() {} } as any,
+      { abort: (id: string) => aborted.push(id) } as any,
+      { notifyUpdated() {} } as any,
+      { debug() {}, warn() {}, error() {} } as any,
+    );
     await cancel.execute('parent');
     expect(aborted.sort()).toEqual(['dependent', 'parent', 'spawned']);
     expect(tasks.get('completed').status).toBe(TaskStatus.COMPLETED);

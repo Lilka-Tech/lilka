@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MarketplaceCatalogEntryV2Schema } from './marketplace-catalog.schema';
 
-export const FreePublicationTypeSchema = z.enum(['agent', 'agency', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack']);
+export const FreePublicationTypeSchema = z.enum(['agent', 'agency', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack', 'hook']);
 export const GithubRepositoryNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/);
 export const PublishFreePackageInputSchema = z.object({
   repository: GithubRepositoryNameSchema,

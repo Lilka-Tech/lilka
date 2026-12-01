@@ -1,10 +1,12 @@
-import { Link, useInRouterContext } from 'react-router-dom';
 import { useMemo, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { ZodError } from 'zod';
+import { EditorialBadge } from '@/client/lilka/components/ui/EditorialSurface';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ActionFailurePolicySchema, HookActionConfigSchema, HookConditionSchema, type HookEventName } from '@/server/shared/hooks';
 import type { HookDecisionPrelude } from '@/server/shared/hooks/hook-decision-prelude.schema';
+import { DotAgentsHookPanel } from './DotAgentsHookPanel';
 import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookAgentOption, type HookDraft } from './HookActionEditor';
 import { parseHookCondition } from './hook-condition-helpers';
 import { eventsByFamily, findEvent, HOOK_EVENTS } from './hook-moments';
@@ -28,6 +30,7 @@ interface SavedDefinition {
     id: string;
     enabled: boolean;
     order: number;
+    parallel?: boolean;
     config: Record<string, unknown>;
     failurePolicy: Record<string, unknown>;
   }>;
@@ -239,7 +242,9 @@ function ScopedHookConfiguration({
       const copy = await cloneProject.mutateAsync({ projectId: owner.id });
       setClonedId(copy.id);
       await utils.projectRouter.invalidate();
-    } catch (error) { setExportError(error instanceof Error ? error.message : String(error)); }
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : String(error));
+    }
   };
   const [exportError, setExportError] = useState<string | null>(null);
   const exportLegacyBackup = async () => {
@@ -268,75 +273,144 @@ function ScopedHookConfiguration({
   const { projectId, agentOptions, agencyOptions, scriptOptions, toolOptions, mcpOptions } = useHookActionOptions(owner);
   const definitions = query.data as SavedDefinition[] | undefined;
   const countForEvent = (event: HookEventName) => (definitions ?? []).filter((definition) => definitionEvent(definition) === event).length;
+  const families = useMemo(() => eventsByFamily(), []);
+
   if (!onPersist && definitions === undefined) {
     return (
       <section className="lk-scoped-hooks" aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type}>
         <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={0} />
         {query.error ? (
-          <p role="alert">{query.error.message.includes('HOOK_OWNER_LEGACY_UNVERIFIED') ? uiText('hooks.owner.legacyUnverified') : query.error.message}</p>
+          <div className="lk-scoped-hooks__callout lk-scoped-hooks__callout--error">
+            <p role="alert">{query.error.message.includes('HOOK_OWNER_LEGACY_UNVERIFIED') ? uiText('hooks.owner.legacyUnverified') : query.error.message}</p>
+          </div>
         ) : (
-          <p role="status">{uiText('hooks.scope.loading')}</p>
+          <div className="lk-scoped-hooks__callout">
+            <p role="status">{uiText('hooks.scope.loading')}</p>
+          </div>
         )}
         {query.error?.message.includes('HOOK_OWNER_LEGACY_UNVERIFIED') && owner.type === 'project' && (
-          <div>
+          <div className="lk-scoped-hooks__legacy-actions">
             <p>{uiText('hooks.owner.exportExplanation')}</p>
-            <button type="button" disabled={exporting} onClick={() => void exportLegacyBackup()}>
+            <button type="button" className="lk-scoped-hooks__secondary-btn" disabled={exporting} onClick={() => void exportLegacyBackup()}>
               {uiText('hooks.owner.exportBackup')}
             </button>
             <p>{uiText('hooks.owner.cloneExplanation')}</p>
-            <button data-project-clone type="button" disabled={cloneProject.isPending || Boolean(clonedId)} onClick={() => void createOwnedCopy()}>{uiText('hooks.owner.clone')}</button>
-            {clonedId && (inRouter ? <Link to={`/projects/${clonedId}/harness/settings/hooks`}>{uiText('hooks.owner.openCopy')}</Link> : <a href={`#/projects/${clonedId}/harness/settings/hooks`}>{uiText('hooks.owner.openCopy')}</a>)}
+            <button
+              data-project-clone
+              type="button"
+              className="lk-scoped-hooks__secondary-btn"
+              disabled={cloneProject.isPending || Boolean(clonedId)}
+              onClick={() => void createOwnedCopy()}
+            >
+              {uiText('hooks.owner.clone')}
+            </button>
+            {clonedId &&
+              (inRouter ? (
+                <Link className="lk-scoped-hooks__legacy-link" to={`/projects/${clonedId}/harness/settings/hooks`}>
+                  {uiText('hooks.owner.openCopy')}
+                </Link>
+              ) : (
+                <a className="lk-scoped-hooks__legacy-link" href={`#/projects/${clonedId}/harness/settings/hooks`}>
+                  {uiText('hooks.owner.openCopy')}
+                </a>
+              ))}
             {exportError && <p role="alert">{exportError}</p>}
           </div>
         )}
       </section>
     );
   }
+
   const descriptor = findEvent(selectedEvent) ?? HOOK_EVENTS[0];
+  const eventDefinitions = definitions?.filter((definition) => definitionEvent(definition) === descriptor.event) ?? [];
+
   return (
     <section aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type} className="lk-scoped-hooks">
       <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={definitions?.length ?? 0} />
-      <label className="lk-scoped-hooks__event-picker">
-        <span>{uiText('hooks.event.nav')}</span>
-        <select
-          aria-label={uiText('hooks.event.nav')}
-          data-hook-event-select
-          value={selectedEvent}
-          onChange={(event) => setSelectedEvent(event.target.value as HookEventName)}
-        >
-          {eventsByFamily().map(({ family, events }) => (
-            <optgroup key={family} label={uiText(`hooks.family.${family}`)}>
-              {events.map((candidate) => (
-                <option key={candidate.event} value={candidate.event} data-hook-event={candidate.event}>
-                  {uiText(candidate.labelKey)} · {uiText('hooks.event.count', { count: countForEvent(candidate.event) })}
-                </option>
+      {owner.type === 'project' ? <DotAgentsHookPanel projectId={owner.id} onChanged={() => void query.refetch()} /> : null}
+
+      <div className="lk-scoped-hooks__layout">
+        <aside className="lk-scoped-hooks__sidebar" aria-label={uiText('hooks.event.nav')}>
+          <label className="lk-scoped-hooks__event-picker">
+            <span>{uiText('hooks.event.nav')}</span>
+            <select
+              aria-label={uiText('hooks.event.nav')}
+              data-hook-event-select
+              value={selectedEvent}
+              onChange={(event) => setSelectedEvent(event.target.value as HookEventName)}
+            >
+              {families.map(({ family, events }) => (
+                <optgroup key={family} label={uiText(`hooks.family.${family}`)}>
+                  {events.map((candidate) => (
+                    <option key={candidate.event} value={candidate.event} data-hook-event={candidate.event}>
+                      {uiText(candidate.labelKey)} · {uiText('hooks.event.count', { count: countForEvent(candidate.event) })}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <section className="lk-scoped-hooks__selected-event" data-hook-event-panel={descriptor.event}>
-        <header>
-          <h4>{uiText(descriptor.labelKey)}</h4>
-          <p>{uiText(descriptor.helpKey)}</p>
-        </header>
-        <HookEventLane
-          key={descriptor.event}
-          owner={owner}
-          event={descriptor.event}
-          label={uiText(descriptor.labelKey)}
-          help={uiText(descriptor.helpKey)}
-          definitions={definitions?.filter((definition) => definitionEvent(definition) === descriptor.event) ?? []}
-          agents={agentOptions}
-          agencies={agencyOptions}
-          scripts={scriptOptions}
-          tools={toolOptions}
-          mcps={mcpOptions}
-          projectId={projectId}
-          onPersist={onPersist}
-          reload={async () => (await query.refetch()).data as SavedDefinition[] | undefined}
-        />
-      </section>
+            </select>
+          </label>
+
+          <nav className="lk-scoped-hooks__event-rail">
+            {families.map(({ family, events }) => (
+              <div key={family} className="lk-scoped-hooks__family">
+                <div className="lk-scoped-hooks__family-label">{uiText(`hooks.family.${family}`)}</div>
+                <div className="lk-scoped-hooks__family-list">
+                  {events.map((candidate) => {
+                    const count = countForEvent(candidate.event);
+                    const active = candidate.event === descriptor.event;
+                    return (
+                      <button
+                        key={candidate.event}
+                        type="button"
+                        aria-current={active ? 'true' : undefined}
+                        className={`lk-scoped-hooks__event-item ${active ? 'is-active' : ''}`}
+                        onClick={() => setSelectedEvent(candidate.event)}
+                      >
+                        <span className="lk-scoped-hooks__event-name">{uiText(candidate.labelKey)}</span>
+                        <span className={`lk-scoped-hooks__event-badge ${count > 0 ? 'has-rules' : ''}`}>{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+        </aside>
+
+        <section className="lk-scoped-hooks__selected-event" data-hook-event-panel={descriptor.event}>
+          <header className="lk-scoped-hooks__event-header">
+            <div className="lk-scoped-hooks__event-header-top">
+              <span className="lk-scoped-hooks__eyebrow">{uiText(`hooks.family.${descriptor.family}`)}</span>
+              <EditorialBadge mono tone={eventDefinitions.length > 0 ? 'accent' : 'neutral'}>
+                {descriptor.event}
+              </EditorialBadge>
+              {eventDefinitions.length > 0 ? (
+                <EditorialBadge tone="ok">{uiText('hooks.event.count', { count: eventDefinitions.length })}</EditorialBadge>
+              ) : null}
+            </div>
+            <h4>{uiText(descriptor.labelKey)}</h4>
+            <p>{uiText(descriptor.helpKey)}</p>
+          </header>
+
+          <HookEventLane
+            key={descriptor.event}
+            owner={owner}
+            event={descriptor.event}
+            label={uiText(descriptor.labelKey)}
+            help={uiText(descriptor.helpKey)}
+            definitions={eventDefinitions}
+            agents={agentOptions}
+            agencies={agencyOptions}
+            scripts={scriptOptions}
+            tools={toolOptions}
+            mcps={mcpOptions}
+            projectId={projectId}
+            onPersist={onPersist}
+            reload={async () => (await query.refetch()).data as SavedDefinition[] | undefined}
+          />
+        </section>
+      </div>
     </section>
   );
 }
@@ -365,11 +439,24 @@ function HookEventLane(props: HookEventLaneProps) {
   const showNewEditor = adding || props.definitions.length === 0;
   return (
     <div className="lk-scoped-hooks__phase-content" data-hook-event={props.event}>
-      {props.definitions.map((definition) => (
-        <HookRuleEditor key={`${definition.id}:${definition.revision}`} {...props} saved={definition} onSaved={() => setSavedOwner(props.owner)} />
+      {props.definitions.map((definition, index) => (
+        <HookRuleEditor
+          key={`${definition.id}:${definition.revision}`}
+          {...props}
+          saved={definition}
+          ruleIndex={index + 1}
+          onSaved={() => setSavedOwner(props.owner)}
+        />
       ))}
       {showNewEditor ? (
-        <HookRuleEditor key="new" {...props} saved={null} onCreated={() => setAdding(false)} onSaved={() => setSavedOwner(props.owner)} />
+        <HookRuleEditor
+          key="new"
+          {...props}
+          saved={null}
+          ruleIndex={props.definitions.length + 1}
+          onCreated={() => setAdding(false)}
+          onSaved={() => setSavedOwner(props.owner)}
+        />
       ) : null}
       {!showNewEditor && props.definitions.length ? (
         <button type="button" className="lk-scoped-hooks__add-rule" onClick={() => setAdding(true)}>
@@ -377,7 +464,7 @@ function HookEventLane(props: HookEventLaneProps) {
         </button>
       ) : null}
       {savedOwner ? (
-        <output aria-label={uiText('hooks.scope.savedOwner')}>
+        <output className="lk-scoped-hooks__saved-pill" aria-label={uiText('hooks.scope.savedOwner')}>
           {savedOwner.type}:{savedOwner.id}
         </output>
       ) : null}
@@ -396,10 +483,12 @@ function HookRuleEditor({
   onPersist,
   reload,
   saved,
+  ruleIndex,
   onCreated,
   onSaved,
 }: HookEventLaneProps & {
   saved: SavedDefinition | null;
+  ruleIndex: number;
   onCreated?: () => void;
   onSaved: () => void;
 }) {
@@ -452,6 +541,7 @@ function HookRuleEditor({
     <HookRuleFields
       owner={owner}
       saved={saved}
+      ruleIndex={ruleIndex}
       draft={draft}
       setDraft={setDraft}
       diagnostics={diagnostics}
@@ -470,6 +560,7 @@ function HookRuleEditor({
 function HookRuleFields({
   owner,
   saved,
+  ruleIndex,
   draft,
   setDraft,
   diagnostics,
@@ -484,6 +575,7 @@ function HookRuleFields({
 }: {
   owner: HookOwner;
   saved: SavedDefinition | null;
+  ruleIndex: number;
   draft: HookDraft;
   setDraft: (draft: HookDraft) => void;
   diagnostics: Record<string, string>;
@@ -498,6 +590,20 @@ function HookRuleFields({
 }) {
   return (
     <div className="lk-scoped-hooks__rule" data-hook-definition-id={definitionId(saved)}>
+      <div className="lk-scoped-hooks__rule-meta">
+        <span className="lk-scoped-hooks__rule-title">{saved ? `Regra #${ruleIndex}` : 'Nova regra'}</span>
+        <div className="lk-scoped-hooks__rule-badges">
+          {saved ? (
+            <>
+              <EditorialBadge tone={saved.enabled ? 'ok' : 'warn'}>{saved.enabled ? 'Ativa' : 'Desativada'}</EditorialBadge>
+              <EditorialBadge mono>{uiText('hooks.scoped.revision', { revision: saved.revision })}</EditorialBadge>
+            </>
+          ) : (
+            <EditorialBadge tone="neutral">{uiText('hooks.scoped.draft')}</EditorialBadge>
+          )}
+        </div>
+      </div>
+
       <HookActionEditor
         key={saved ? `${saved.id}:${saved.revision}` : 'new'}
         initial={draft}
@@ -510,9 +616,11 @@ function HookRuleFields({
         mcps={mcps}
         lockedEvent
       />
-      <button className="lk-scoped-hooks__save" type="button" disabled={saving} onClick={() => void save()}>
-        {uiText('hooks.scope.save', { scope: owner.type })}
-      </button>
+      <div className="lk-scoped-hooks__rule-footer">
+        <button className="lk-scoped-hooks__save" type="button" disabled={saving} onClick={() => void save()}>
+          {uiText('hooks.scope.save', { scope: owner.type })}
+        </button>
+      </div>
       <ScopeFeedback error={error} savedOwner={null} />
     </div>
   );
@@ -520,33 +628,42 @@ function HookRuleFields({
 
 function ScopeHeader({ owner, inheritedScopes, ownedCount }: { owner: HookOwner; inheritedScopes: HookScope[]; ownedCount: number }) {
   return (
-    <>
-      <header>
-        <h3>
-          {uiText('hooks.scope.title', {
-            scope: owner.type[0].toUpperCase() + owner.type.slice(1),
-          })}
-        </h3>
+    <div className="lk-scoped-hooks__scope-header">
+      <header className="lk-scoped-hooks__scope-heading">
+        <div className="lk-scoped-hooks__scope-title-row">
+          <h3>
+            {uiText('hooks.scope.title', {
+              scope: owner.type[0].toUpperCase() + owner.type.slice(1),
+            })}
+          </h3>
+          <div className="lk-scoped-hooks__scope-badges">
+            <EditorialBadge tone="accent">{owner.type}</EditorialBadge>
+            {ownedCount ? <EditorialBadge tone="ok">{uiText('hooks.scope.ownedCount', { count: ownedCount })}</EditorialBadge> : null}
+          </div>
+        </div>
         <p>{scopeContext(owner.type)}</p>
       </header>
       {inheritedScopes.length ? (
-        <p data-inherited-hook-scopes>
+        <p className="lk-scoped-hooks__inherited" data-inherited-hook-scopes>
           {uiText('hooks.scope.inherited', {
             scopes: inheritedScopes.join(' → '),
           })}
         </p>
       ) : null}
-      {ownedCount ? <p>{uiText('hooks.scope.ownedCount', { count: ownedCount })}</p> : null}
-    </>
+    </div>
   );
 }
 
 function ScopeFeedback({ error, savedOwner }: { error: string | null; savedOwner: HookOwner | null }) {
   return (
     <>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? (
+        <p className="lk-scoped-hooks__error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {savedOwner ? (
-        <output aria-label={uiText('hooks.scope.savedOwner')}>
+        <output className="lk-scoped-hooks__saved-pill" aria-label={uiText('hooks.scope.savedOwner')}>
           {savedOwner.type}:{savedOwner.id}
         </output>
       ) : null}
@@ -682,6 +799,7 @@ function validatedAction(action: HookActionEditorItem, index: number) {
     return {
       config: HookActionConfigSchema.parse(actionConfig(action)),
       failurePolicy: ActionFailurePolicySchema.parse(failurePolicy(action)),
+      ...(action.parallel === true ? { parallel: true } : {}),
     };
   } catch (caught) {
     if (caught instanceof ZodError) {
@@ -741,6 +859,7 @@ function fromSavedAction(action: SavedDefinition['actions'][number]): HookAction
     kind,
     enabled: action.enabled,
     order: action.order,
+    parallel: action.parallel === true,
     reference: reference?.id ?? '',
     input: savedActionInput(kind, config),
     promptTemplate: savedPromptTemplate(kind, config),

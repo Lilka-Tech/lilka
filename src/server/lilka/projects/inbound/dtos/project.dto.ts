@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { ProjectSystemOneSettingsSchema } from '@/server/shared/hooks/project-system-one-settings.schema';
 import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-status.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
+import { ProjectSystemOneSettingsSchema } from '@/server/shared/hooks/project-system-one-settings.schema';
 import { HarnessEventV1Schema, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
 import { ProjectGitOriginSchema, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
@@ -24,6 +24,7 @@ export const UpdateProjectSchema = z.object({
   harnessRepositoryPath: z.string().nullable().optional(),
   recordingsTtlDays: z.number().int().min(1).nullable().optional(),
   systemOneSettings: ProjectSystemOneSettingsSchema.optional(),
+  subprojects: z.array(z.object({ name: z.string(), relativePath: z.string() })).optional(),
 });
 
 export const TestProjectSystemOneConnectionSchema = z.object({
@@ -102,6 +103,7 @@ export const ProjectListItemResponseSchema = z.object({
 
 export const ProjectDetailResponseSchema = ProjectListItemResponseSchema.extend({
   conversationIds: z.string().array(),
+  subprojects: z.array(z.object({ name: z.string(), relativePath: z.string() })).optional(),
 });
 
 export const ProjectListResponseSchema = ProjectListItemResponseSchema.array();
@@ -312,3 +314,15 @@ export type ProjectListItemResponse = z.infer<typeof ProjectListItemResponseSche
 export type ProjectDetailResponse = z.infer<typeof ProjectDetailResponseSchema>;
 export type ProjectSyncStateResponse = z.infer<typeof ProjectSyncStateResponseSchema>;
 export type ImportRemoteProjectInput = z.infer<typeof ImportRemoteProjectSchema>;
+
+export const ProjectFolderCandidateSchema = z.object({
+  name: z.string(),
+  relativePath: z.string(),
+  absolutePath: z.string(),
+  hasDotAgents: z.boolean(),
+  isRegisteredSubproject: z.boolean(),
+  isControlFolder: z.boolean(),
+});
+
+export const ProjectFolderCandidatesResponseSchema = z.array(ProjectFolderCandidateSchema);
+export type ProjectFolderCandidate = z.infer<typeof ProjectFolderCandidateSchema>;

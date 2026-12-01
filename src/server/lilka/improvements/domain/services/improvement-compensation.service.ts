@@ -4,6 +4,7 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { IMPROVEMENT_PROPOSAL_CREATOR, type ImprovementProposalCreator } from '@/server/lilka/improvements/domain/contracts/improvement-proposal-creator.port';
 import { MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
@@ -13,7 +14,6 @@ import { skillPackageVersion } from '@/server/lilka/skills/domain/services/skill
 import { SkillMutationService } from '@/server/lilka/skills/domain/services/skill-mutation.service';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { AgencyGraphTopologyService } from '@/server/lilka/steps/domain/services/agency-graph-topology.service';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
@@ -270,6 +270,7 @@ export class ImprovementCompensationService {
           }
         } else if (proposal.targetType === ImprovementTargetType.AGENCY) {
           const before = effect.before;
+          // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
           new AgencyGraphTopologyService().validate(before);
           for (const step of before.steps) {
             if (step.agentId && !(await manager.getRepository(AgentEntity).findOneBy({ id: step.agentId, scopeProjectId: proposal.projectId as never })))

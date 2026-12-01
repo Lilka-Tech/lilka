@@ -142,18 +142,10 @@ export class PortableDatabaseHistoryImporter {
         const request = this.section(parsed.body, 'Request');
         const result = this.section(parsed.body, 'Result');
         const localAgencyId = localReference('agency', agencyId);
-        const versions =
-          typeof metadata.agencyVersionNumber === 'number'
-            ? ((await this.dataSource.query('SELECT id FROM agency_version_entity WHERE agencyId = ? AND version = ?', [
-                localAgencyId,
-                metadata.agencyVersionNumber,
-              ])) as Array<{ id: string }>)
-            : [];
-        const localVersionId = versions[0]?.id ?? this.optionalField(metadata, 'agencyVersionRef');
         await runSerializedTransaction(this.dataSource, async (manager) => {
           await this.assertOwnedEntity(manager, 'task_entity', taskId, 'projectId', projectId);
           await manager.query(
-            'INSERT INTO task_entity (id, type, status, input, output, agencyId, projectId, agencyVersionId, spawnedByTaskId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status, output = excluded.output, updatedAt = excluded.updatedAt WHERE task_entity.projectId = excluded.projectId',
+            'INSERT INTO task_entity (id, type, status, input, output, agencyId, projectId, spawnedByTaskId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status, output = excluded.output, updatedAt = excluded.updatedAt WHERE task_entity.projectId = excluded.projectId',
             [
               taskId,
               'agency',
@@ -162,7 +154,6 @@ export class PortableDatabaseHistoryImporter {
               result,
               localAgencyId,
               projectId,
-              localVersionId,
               this.optionalField(metadata, 'parentTaskRef'),
               this.databaseDate(this.field(metadata, 'startedAt')),
               this.databaseDate(this.field(metadata, 'finishedAt')),

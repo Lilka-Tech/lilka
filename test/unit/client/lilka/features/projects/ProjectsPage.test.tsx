@@ -31,7 +31,7 @@ describe('ProjectsListLayout', () => {
   it('keeps the new-project dialog and searchable empty state', () => {
     const code = source();
     expect(code).toContain("uiText('chat.new.project.77aee6')");
-    expect(code).toContain("onClick={() => setCreateOpen(true)}");
+    expect(code).toContain('onClick={() => setCreateOpen(true)}');
     expect(code).toContain('{createOpen && <NewProjectDialog onSubmit={handleNewProject} onClose={() => setCreateOpen(false)} />}');
     expect(code).toContain("uiText('projects.search.projects.63db2a')");
     expect(code).toContain("uiText('projects.could.not.load.projects.99fa0f')");

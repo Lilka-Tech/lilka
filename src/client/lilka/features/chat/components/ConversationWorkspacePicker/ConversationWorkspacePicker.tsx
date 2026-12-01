@@ -38,7 +38,10 @@ export function ConversationWorkspacePicker({
   // and only fall back to the manual picker if that is impossible.
   const mainMembers = repositories.flatMap((repository) => {
     const selectedPath = worktrees.data?.selection?.members.find((member) => member.repositoryPath === repository.repositoryPath)?.worktreePath;
-    const main = repository.worktrees.find((worktree) => worktree.worktreePath === selectedPath) ?? repository.worktrees.find((worktree) => worktree.isMain) ?? repository.worktrees[0];
+    const main =
+      repository.worktrees.find((worktree) => worktree.worktreePath === selectedPath) ??
+      repository.worktrees.find((worktree) => worktree.isMain) ??
+      repository.worktrees[0];
     return main
       ? [toWorkspaceSelectionInput({ ...main, repositoryPath: repository.repositoryPath, repositoryRelativePath: repository.repositoryRelativePath })]
       : [];

@@ -2,19 +2,19 @@ import 'reflect-metadata';
 import { expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
-import { ContextCheckpointPointerEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint-pointer.entity';
-import { ContextSnapshotEntity } from '@/server/lilka/execution-traces/domain/entities/context-snapshot.entity';
-import { ContextSnapshotBodyEntity } from '@/server/lilka/execution-traces/domain/entities/context-snapshot-body.entity';
-import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { ResponsePartBatchEntity } from '@/server/lilka/execution-traces/domain/entities/response-part-batch.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { HistoryDeletionEntity } from '@/server/lilka/memories/domain/entities/history-deletion.entity';
 import { HistoryDeletionService } from '@/server/lilka/memories/domain/services/history-deletion.service';
 import { purgeHistoryTaskCheckpoints } from '@/server/lilka/memories/domain/services/history-task-checkpoint-purge';
 import { purgeHistoryTaskEvents } from '@/server/lilka/memories/domain/services/history-task-event-purge';
 import { purgeHistoryTaskResponses } from '@/server/lilka/memories/domain/services/history-task-response-purge';
 import { purgeHistoryTaskSnapshots } from '@/server/lilka/memories/domain/services/history-task-snapshot-purge';
+import { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
+import { ContextCheckpointPointerEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint-pointer.entity';
+import { ContextSnapshotEntity } from '@/server/lilka/messages/journal/domain/entities/context-snapshot.entity';
+import { ContextSnapshotBodyEntity } from '@/server/lilka/messages/journal/domain/entities/context-snapshot-body.entity';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
+import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 it('invalidates only revoked terminal task checkpoints and removes their active pointers atomically', async () => {

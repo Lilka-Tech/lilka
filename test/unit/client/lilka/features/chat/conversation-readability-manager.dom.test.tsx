@@ -2,7 +2,6 @@ import { expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 
-
 it('edits a draft without previews, requires apply, and restores or discards only the draft', async () => {
   const window = new Window();
   Object.assign(globalThis, {

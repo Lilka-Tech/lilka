@@ -1,26 +1,23 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
-import { AgencyVersionsModule } from '@/server/lilka/agency-versions/agency-versions.module';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
-import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { NotificationsModule } from '@/server/lilka/notifications/notifications.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
-import { WorktreesModule } from '@/server/lilka/worktrees/worktrees.module';
 import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
 import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 
 import { AgencyContract } from './domain/contracts/agency.contract';
-import { AgencyVersionQueryContract } from './domain/contracts/agency-version-query.contract';
 import { CloudPlatformContract } from './domain/contracts/cloud-platform.contract';
 import { MessageContract } from './domain/contracts/message.contract';
 import { MessageQueryContract } from './domain/contracts/message-query.contract';
@@ -61,30 +58,25 @@ import { StartCloudAgencyTaskUseCase } from './domain/use-cases/start-cloud-agen
 import { UpdateTaskUseCase } from './domain/use-cases/update-task.use-case';
 import { TaskRouter } from './inbound/routers/task.router';
 import { AgencyAdapter } from './outbound/adapters/agency.adapter';
-import { AgencyVersionQueryAdapter } from './outbound/adapters/agency-version-query.adapter';
 import { HttpCloudPlatformAdapter } from './outbound/adapters/http-cloud-platform.adapter';
 import { MessageAdapter } from './outbound/adapters/message.adapter';
 import { MessageQueryAdapter } from './outbound/adapters/message-query.adapter';
 import { TaskRepositoryAdapter } from './outbound/adapters/task.repository.adapter';
 import { TaskLifecycleNotifierAdapter } from './outbound/adapters/task-lifecycle-notifier.adapter';
 import { UserProfileQueryAdapter } from './outbound/adapters/user-profile-query.adapter';
-import { TaskArchivedAtMigrationSeed } from './outbound/seed/task-archived-at-migration.seed';
-import { TaskTriggerExecutionMigrationSeed } from './outbound/seed/task-trigger-execution-migration.seed';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([TaskEntity, UserSettingsEntity, AgentEntity, ProjectEntity, CommandEntity]),
     AgencyCoreModule,
-    AgencyVersionsModule,
     MessagesModule,
     NotificationsModule,
     OAuthConnectionsModule,
     ToolsModule,
     UserSettingsModule,
     StepsModule,
-    ExecutionTracesModule,
     TaskCommentsModule,
-    WorktreesModule,
+    ProjectsModule,
   ],
 
   providers: [
@@ -118,10 +110,7 @@ import { TaskTriggerExecutionMigrationSeed } from './outbound/seed/task-trigger-
     TaskBootstrapService,
     TaskExecutionRecoveryService,
     TaskExecutionSubscribeGuardService,
-    TaskArchivedAtMigrationSeed,
-    TaskTriggerExecutionMigrationSeed,
 
-    AgencyVersionQueryAdapter,
     QualityGateEvaluator,
     StepPreparationService,
     TaskStepTraversalService,
@@ -147,10 +136,6 @@ import { TaskTriggerExecutionMigrationSeed } from './outbound/seed/task-trigger-
     {
       provide: MessageQueryContract,
       useClass: MessageQueryAdapter,
-    },
-    {
-      provide: AgencyVersionQueryContract,
-      useClass: AgencyVersionQueryAdapter,
     },
     {
       provide: UserProfileQueryContract,

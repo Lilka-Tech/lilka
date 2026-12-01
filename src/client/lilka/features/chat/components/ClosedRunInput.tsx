@@ -1,8 +1,8 @@
-import { ClosedExecutionDetails } from './ClosedExecutionDetails';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { ClosedExecutionDetails } from './ClosedExecutionDetails';
 
 type InputDefinition = { type?: string; title?: string; enum?: unknown[] };
 
@@ -108,7 +108,10 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
       void utils.conversationRouter.invalidate();
     }
   }, [run?.executorKind, run?.status, run?.runId, utils]);
-  const details=run?.executorKind==='closed'&&['waiting_input','completed','error','cancelled'].includes(run.status)?<ClosedExecutionDetails key={run.runId} conversationId={conversationId} runId={run.runId}/>:null;
+  const details =
+    run?.executorKind === 'closed' && ['waiting_input', 'completed', 'error', 'cancelled'].includes(run.status) ? (
+      <ClosedExecutionDetails key={run.runId} conversationId={conversationId} runId={run.runId} />
+    ) : null;
   if (run?.status !== 'waiting_input' || !run.waitingInput) return details;
   const waiting = run.waitingInput;
   const properties = waiting.schema.properties as Record<string, InputDefinition>;
@@ -125,50 +128,53 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
     }
   };
   return (
-    <>{details}<form
-      aria-label={uiText('operational.operationalInput')}
-      style={{
-        minWidth: 0,
-        margin: '10px 16px 16px',
-        borderRadius: 'var(--lk-r-lg)',
-        border: '1px solid var(--lk-border-strong)',
-        background: 'var(--lk-panel)',
-        boxShadow: 'var(--lk-sh-2)',
-        overflow: 'hidden',
-      }}
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--lk-divider)', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-        <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: 'var(--lk-fg-3)' }}>
-          {uiText('operational.operationalInput')}
-        </span>
-        <strong style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', lineHeight: 1.4 }}>{uiText('operational.inputToContinue')}</strong>
-      </div>
-      <div style={{ padding: 16, display: 'grid', gap: 14, minWidth: 0 }}>
-        {waiting.fields.map((field) => (
-          <ClosedInputField
-            key={`${waiting.requestId}:${field}`}
-            field={field}
-            requestId={waiting.requestId}
-            definition={properties[field] ?? {}}
-            value={values[field]}
-            onChange={updateValue}
-          />
-        ))}
-        {error ? (
-          <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: 'var(--lk-err)' }}>
-            {error}
-          </p>
-        ) : null}
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button type="submit" variant="primary" size="sm" disabled={resume.isPending}>
-            {uiText('operational.resumeOperation')}
-          </Button>
+    <>
+      {details}
+      <form
+        aria-label={uiText('operational.operationalInput')}
+        style={{
+          minWidth: 0,
+          margin: '10px 16px 16px',
+          borderRadius: 'var(--lk-r-lg)',
+          border: '1px solid var(--lk-border-strong)',
+          background: 'var(--lk-panel)',
+          boxShadow: 'var(--lk-sh-2)',
+          overflow: 'hidden',
+        }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--lk-divider)', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+          <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: 'var(--lk-fg-3)' }}>
+            {uiText('operational.operationalInput')}
+          </span>
+          <strong style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', lineHeight: 1.4 }}>{uiText('operational.inputToContinue')}</strong>
         </div>
-      </div>
-    </form></>
+        <div style={{ padding: 16, display: 'grid', gap: 14, minWidth: 0 }}>
+          {waiting.fields.map((field) => (
+            <ClosedInputField
+              key={`${waiting.requestId}:${field}`}
+              field={field}
+              requestId={waiting.requestId}
+              definition={properties[field] ?? {}}
+              value={values[field]}
+              onChange={updateValue}
+            />
+          ))}
+          {error ? (
+            <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: 'var(--lk-err)' }}>
+              {error}
+            </p>
+          ) : null}
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button type="submit" variant="primary" size="sm" disabled={resume.isPending}>
+              {uiText('operational.resumeOperation')}
+            </Button>
+          </div>
+        </div>
+      </form>
+    </>
   );
 }

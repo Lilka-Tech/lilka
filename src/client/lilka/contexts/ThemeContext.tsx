@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { applyThemeSurfaceTokens } from '@/client/lilka/lib/glassSurface';
 import type { ResolvedColorTheme } from '@/server/shared/schemas/appearance-schemas';
 import { BUILTIN_COLOR_THEME_ID, ResolvedColorThemeSchema } from '@/server/shared/schemas/appearance-schemas';
-import { applyThemeSurfaceTokens } from '@/client/lilka/lib/glassSurface';
 import { trpc } from '../service';
 
 export type Theme = 'light' | 'dark';

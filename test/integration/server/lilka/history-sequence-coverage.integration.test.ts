@@ -2,8 +2,9 @@ import 'reflect-metadata';
 import { expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { HistoryCaptureCoverageEntity } from '@/server/lilka/memories/domain/entities/history-capture-coverage.entity';
+import { HistorySourceEntity } from '@/server/lilka/memories/domain/entities/history-source.entity';
 import { listHistoryDeliveryGaps, receiveHistorySequence, recordHistorySequence } from '@/server/lilka/memories/domain/services/history-sequence-coverage';
-import { HistorySourceSchemaMigrationSeed } from '@/server/lilka/memories/outbound/seed/history-source-schema-migration.seed';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 it('tracks compact delivery gaps and closes them for late arrivals without crossing users or sessions', async () => {
@@ -17,9 +18,13 @@ it('tracks compact delivery gaps and closes them for late arrivals without cross
   expect(receiveHistorySequence(coverage, 2)).toEqual(coverage);
   for (const sequence of [3, 0, 1]) coverage = receiveHistorySequence(coverage, sequence);
   expect(coverage).toEqual({ lastSequence: 4, missing: [] });
-  const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
+  const db = await new DataSource({
+    type: 'sqlite',
+    database: ':memory:',
+    entities: [HistoryCaptureCoverageEntity, HistorySourceEntity],
+    synchronize: true,
+  }).initialize();
   try {
-    await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
     const principal = randomUUID(),
       device = randomUUID(),
       session = randomUUID();
@@ -32,7 +37,6 @@ it('tracks compact delivery gaps and closes them for late arrivals without cross
     expect((await db.query('SELECT missing FROM history_capture_coverage WHERE principalId=?', [other]))[0].missing).toBe('[]');
     expect((await listHistoryDeliveryGaps(db.manager, principal))[0]?.missingCount).toBe(2);
     expect(await listHistoryDeliveryGaps(db.manager, other)).toEqual([]);
-    await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
     await record(principal, 2);
     await record(principal, 1);
     expect((await db.query('SELECT missing FROM history_capture_coverage WHERE principalId=?', [principal]))[0].missing).toBe('[]');

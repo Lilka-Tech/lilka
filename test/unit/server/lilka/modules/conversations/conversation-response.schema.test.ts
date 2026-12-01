@@ -17,13 +17,6 @@ function baseConversation(messages: unknown[]) {
 }
 
 describe('ConversationResponseSchema (persisted content shapes)', () => {
-  it('accepts the persisted archived state and its update command', () => {
-    const archived = ConversationResponseSchema.safeParse({ ...baseConversation([]), archived: true });
-    const update = UpdateConversationSchema.safeParse({ id: crypto.randomUUID(), archived: true });
-    expect(archived.success).toBe(true);
-    expect(update.success).toBe(true);
-  });
-
   it('accepts a plain text user message and a string assistant message', () => {
     const result = ConversationResponseSchema.safeParse(
       baseConversation([

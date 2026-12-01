@@ -6,7 +6,10 @@ import { bundleChecksum, CLOUD_LILKA_BUNDLE_ENCODING, CLOUD_LILKA_BUNDLE_FORMAT 
 import { CloudPublishedBundlePort } from '../domain/cloud-ports';
 
 export class CloudPublishedBundleStore extends CloudPublishedBundlePort {
-  constructor(private readonly root: string) {
+  constructor(
+    private readonly root: string,
+    private readonly partitionByTenant = false,
+  ) {
     super();
     if (!path.isAbsolute(root)) throw new Error('Published bundle root must be absolute');
   }
@@ -40,7 +43,11 @@ export class CloudPublishedBundleStore extends CloudPublishedBundlePort {
   }
 
   private pathFor(objectKey: string) {
-    return path.join(this.root, createHash('sha256').update(objectKey).digest('hex'));
+    const digest = createHash('sha256').update(objectKey).digest('hex');
+    if (!this.partitionByTenant) return path.join(this.root, digest);
+    const tenantId = objectKey.split('/', 1)[0];
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(tenantId)) throw new Error('Invalid artifact tenant');
+    return path.join(this.root, tenantId, digest);
   }
 
   private assertIdentity(value: string) {

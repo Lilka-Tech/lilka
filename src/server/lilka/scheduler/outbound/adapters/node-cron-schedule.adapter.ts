@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { CronExpressionParser } from 'cron-parser';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import * as cron from 'node-cron';
-import { CronExpressionParser } from 'cron-parser';
 import { type CronScheduleConfig, CronScheduleContract } from '../../domain/contracts/cron-schedule.contract';
 
 type ScheduledJob = { timer: ReturnType<typeof setTimeout>; nextFireAt: string };
@@ -13,10 +13,16 @@ export function nextCronOccurrence(expression: string, timezone: string | undefi
   for (let tries = 0; tries < 10000; tries++) {
     const next = iterator.next();
     // Preserve node-cron's AND semantics when both calendar day fields are restricted.
-    if (fields.dayOfMonth.isWildcard || fields.dayOfWeek.isWildcard ||
-      (fields.dayOfMonth.values.some((value) => value === next.getDate()) && fields.dayOfWeek.values.some((value) => value === next.getDay()))) return next.toDate();
+    if (
+      fields.dayOfMonth.isWildcard ||
+      fields.dayOfWeek.isWildcard ||
+      (fields.dayOfMonth.values.some((value) => value === next.getDate()) && fields.dayOfWeek.values.some((value) => value === next.getDay()))
+    )
+      return next.toDate();
     // No time on this local day can match; avoid scanning every second.
-    next.setHours(23); next.setMinutes(59); next.setSeconds(59);
+    next.setHours(23);
+    next.setMinutes(59);
+    next.setSeconds(59);
     iterator.reset(next.toDate());
   }
   throw new Error('No matching cron occurrence');
@@ -34,7 +40,9 @@ export class NodeCronScheduleAdapter extends CronScheduleContract {
     super();
   }
 
-  nextFireAt(subscriberId: string): string | null { return this.jobs.get(subscriberId)?.nextFireAt ?? null; }
+  nextFireAt(subscriberId: string): string | null {
+    return this.jobs.get(subscriberId)?.nextFireAt ?? null;
+  }
 
   schedule(subscriberId: string, config: CronScheduleConfig, onTick: () => void): boolean {
     if (this.jobs.has(subscriberId) || this.oneShots.has(subscriberId)) {
@@ -72,7 +80,10 @@ export class NodeCronScheduleAdapter extends CronScheduleContract {
         const wait = () => {
           if (this.jobs.get(subscriberId) !== job) return;
           const remaining = next.getTime() - Date.now();
-          if (remaining > 0) { job.timer = setTimeout(wait, Math.min(remaining, 2_147_483_647)); return; }
+          if (remaining > 0) {
+            job.timer = setTimeout(wait, Math.min(remaining, 2_147_483_647));
+            return;
+          }
           // Re-arm before dispatch so a callback can pause itself safely.
           arm();
           onTick();

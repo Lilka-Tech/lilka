@@ -22,7 +22,17 @@ export function redactHookInspection(value: string): string {
   return /(secret|token|password|raw memory|bearer)/i.test(value) ? '[REDACTED]' : value;
 }
 
-export function HookExecutionInspection({ projectId, conversationId, taskId, items }: { projectId?: string; conversationId?: string; taskId?: string; items?: HookInspectionItem[] }) {
+export function HookExecutionInspection({
+  projectId,
+  conversationId,
+  taskId,
+  items,
+}: {
+  projectId?: string;
+  conversationId?: string;
+  taskId?: string;
+  items?: HookInspectionItem[];
+}) {
   const useInspectionQuery = trpc.hookConfigurationRouter?.inspectHookExecutions?.useQuery ?? (() => ({ data: undefined }));
   const query = useInspectionQuery({ projectId: projectId as string, conversationId, taskId, limit: 50 }, { enabled: Boolean(projectId && !items) });
   const rows = items ?? (query.data?.items ?? []).map(normalizeTraceItem);
@@ -79,7 +89,10 @@ function normalizeTraceItem(row: Record<string, unknown>): HookInspectionItem {
     status: traceString(row.status ?? payload.status, 'unknown'),
     timingMs: typeof payload.timingMs === 'number' ? payload.timingMs : null,
     attempt: traceNumber(payload.attempt, 1),
-    effectSummary: traceString(payload.errorCode ?? payload.effectSummary, Array.isArray(payload.effectTypes) ? payload.effectTypes.join(', ') || 'none' : 'none'),
+    effectSummary: traceString(
+      payload.errorCode ?? payload.effectSummary,
+      Array.isArray(payload.effectTypes) ? payload.effectTypes.join(', ') || 'none' : 'none',
+    ),
     correlationId: traceString(payload.correlationId ?? row.traceId, 'unknown'),
   };
 }

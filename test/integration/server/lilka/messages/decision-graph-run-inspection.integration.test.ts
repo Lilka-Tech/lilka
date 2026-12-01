@@ -71,8 +71,8 @@ it('reloads the actual saved graph path by generation run ID and redacts protect
       undefined,
       undefined,
       undefined,
-      undefined,
       messages,
+      undefined,
     );
     try {
       const first = await service.queryRunById(runId as never);

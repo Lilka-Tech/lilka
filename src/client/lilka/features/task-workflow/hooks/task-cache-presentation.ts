@@ -12,4 +12,6 @@ export function boundTaskCacheRow<T extends object>(task: T): T {
   result.presentation = { detailAvailable: true, taskId: source.id, originalBytes: logicalPayloadUpperBytes(task) };
   return result as T;
 }
-export function boundTaskCacheRows<T extends object>(tasks: T[]): T[] { return tasks.slice(0, 50).map(boundTaskCacheRow); }
+export function boundTaskCacheRows<T extends object>(tasks: T[]): T[] {
+  return tasks.slice(0, 50).map(boundTaskCacheRow);
+}

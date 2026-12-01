@@ -1,0 +1,176 @@
+.root {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  color: var(--lk-fg-3);
+  font-family: var(--lk-ff);
+}
+
+/* Standalone editorial empty card */
+.densityPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 36px 24px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-lg);
+  background: color-mix(in oklab, var(--lk-panel) 84%, var(--lk-bg));
+  box-shadow: var(--lk-sh-1);
+}
+
+/* Centered inside an already-bordered split-pane or panel */
+.densityFill {
+  flex: 1;
+  height: 100%;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 32px 24px;
+}
+
+/* Compact inline state for narrow sidebars & compact lists */
+.densityInline {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: color-mix(in oklab, var(--lk-bg-2) 60%, var(--lk-panel));
+}
+
+.inlineBody {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+.textGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.densityPanel .textGroup,
+.densityFill .textGroup {
+  align-items: center;
+}
+
+.iconBox {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--lk-r-md);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-3);
+}
+
+.densityInline .iconBox {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--lk-r-sm);
+}
+
+.toneNeutral .iconBox {
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  border-color: var(--lk-border);
+}
+
+.toneInfo .iconBox {
+  background: var(--lk-info-soft);
+  color: var(--lk-info);
+  border-color: color-mix(in oklab, var(--lk-info) 28%, var(--lk-border));
+}
+
+.toneWarning .iconBox {
+  background: var(--lk-warn-soft);
+  color: var(--lk-warn);
+  border-color: color-mix(in oklab, var(--lk-warn) 32%, var(--lk-border));
+}
+
+.toneError .iconBox {
+  background: var(--lk-err-soft);
+  color: var(--lk-err);
+  border-color: color-mix(in oklab, var(--lk-err) 32%, var(--lk-border));
+}
+
+.toneError.densityPanel,
+.toneError.densityInline {
+  border-color: color-mix(in oklab, var(--lk-err) 30%, var(--lk-border));
+}
+
+.title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  color: var(--lk-fg);
+}
+
+.densityInline .title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.description {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--lk-fg-3);
+  max-width: 46ch;
+}
+
+.densityInline .description {
+  font-size: 11.5px;
+  line-height: 1.45;
+  max-width: 56ch;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.densityPanel .actions,
+.densityFill .actions {
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.densityInline .actions {
+  align-self: center;
+  flex-shrink: 0;
+}
+
+.extra {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.densityInline .extra {
+  align-items: flex-start;
+}

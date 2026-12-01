@@ -5,17 +5,22 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
+import { HistoryCaptureCoverageEntity } from '@/server/lilka/memories/domain/entities/history-capture-coverage.entity';
+import { HistoryCaptureSegmentEntity } from '@/server/lilka/memories/domain/entities/history-capture-segment.entity';
 import { HistorySettingEntity } from '@/server/lilka/memories/domain/entities/history-setting.entity';
 import { HistorySourceEntity } from '@/server/lilka/memories/domain/entities/history-source.entity';
 import { HistoryPolicySchema } from '@/server/lilka/memories/domain/history.types';
 import { HistoryService } from '@/server/lilka/memories/domain/services/history.service';
-import { HistorySourceSchemaMigrationSeed } from '@/server/lilka/memories/outbound/seed/history-source-schema-migration.seed';
 
 it('authorizes folder rules and revokes attribution when the project folder moves during publication', async () => {
   const temporary = await mkdtemp(join(tmpdir(), 'history-folder-ingest-'));
-  const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [HistorySourceEntity, HistorySettingEntity] }).initialize();
+  const db = await new DataSource({
+    type: 'sqlite',
+    database: ':memory:',
+    entities: [HistorySourceEntity, HistorySettingEntity, HistoryCaptureSegmentEntity, HistoryCaptureCoverageEntity],
+    synchronize: true,
+  }).initialize();
   try {
-    await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
     const base = await realpath(temporary),
       folder = join(base, 'project'),
       other = join(base, 'other');
@@ -79,9 +84,13 @@ it('authorizes folder rules and revokes attribution when the project folder move
 });
 
 it('publishes whole segments atomically and cleans uncommitted artifacts after file or database failure', async () => {
-  const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [HistorySourceEntity, HistorySettingEntity] }).initialize();
+  const db = await new DataSource({
+    type: 'sqlite',
+    database: ':memory:',
+    entities: [HistorySourceEntity, HistorySettingEntity, HistoryCaptureSegmentEntity, HistoryCaptureCoverageEntity],
+    synchronize: true,
+  }).initialize();
   try {
-    await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
     const principalId = randomUUID();
     const files = new Map<string, unknown>();
     let writes = 0;

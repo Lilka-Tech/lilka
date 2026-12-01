@@ -7,11 +7,11 @@ import { AuthSessionRepository } from '../repositories/auth-session.repository';
 import { ApiAccessTokenService } from '../services/api-access-token.service';
 import {
   GoogleIdTokenVerifierService,
-  type VerifiedGoogleIdentity,
   generateRefreshToken,
   getAccessTokenTtlSeconds,
   getRefreshTokenTtlMs,
   hashAuthToken,
+  type VerifiedGoogleIdentity,
 } from '../services/google-id-token-verifier.service';
 
 @Injectable()

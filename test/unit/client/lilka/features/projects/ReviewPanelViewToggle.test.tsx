@@ -3,7 +3,12 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { ReviewPanelViewToggle } from '@/client/lilka/features/projects/views/ReviewPanelViewToggle';
-import { auxiliaryViewSupportsDockedTabs, type ReviewAuxiliaryView } from '@/client/lilka/features/projects/views/workPanelTabsHostContext';
+import { WorkPanelTabBarPortal, WorkPanelTopTabBar } from '@/client/lilka/features/projects/views/WorkPanelTabBarPortal';
+import {
+  auxiliaryViewSupportsDockedTabs,
+  type ReviewAuxiliaryView,
+  WorkPanelTabsHostProvider,
+} from '@/client/lilka/features/projects/views/workPanelTabsHostContext';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -30,9 +35,12 @@ afterEach(async () => {
 });
 
 describe('work right-panel navigation', () => {
-  it('lists agency tasks in the aux nav and selects the task list', async () => {
+  it('lists agency tasks in the vertical icon rail without a maximize button and selects the task list', async () => {
     const selected: ReviewAuxiliaryView[] = [];
     await act(async () => root.render(<ReviewPanelViewToggle view="files" onViewChange={(view) => selected.push(view)} />));
+    const toolbar = container.querySelector('.lk-work-aux-nav');
+    expect(toolbar?.getAttribute('aria-orientation')).toBe('vertical');
+    expect(container.querySelector('.lk-work-aux-nav__expand')).toBeNull();
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('button')];
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Files', 'Changes', 'Terminal', 'Agency tasks', 'Browser']);
     const tasks = buttons.find((button) => button.getAttribute('aria-label') === 'Agency tasks');
@@ -73,14 +81,7 @@ describe('work right-panel navigation', () => {
     await act(async () => root.render(<ReviewPanelViewToggle view="conversations" showConversationsOption onViewChange={(view) => selected.push(view)} />));
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('button')];
     // Conversations is the FIRST segment, before Files.
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Threads',
-      'Files',
-      'Changes',
-      'Terminal',
-      'Agency tasks',
-      'Browser',
-    ]);
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Threads', 'Files', 'Changes', 'Terminal', 'Agency tasks', 'Browser']);
     const conversations = container.querySelector<HTMLButtonElement>('[aria-label="Threads"]');
     expect(conversations?.getAttribute('aria-pressed')).toBe('true');
     // Already active: clicking is a no-op (no redundant view change).
@@ -91,5 +92,34 @@ describe('work right-panel navigation', () => {
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Threads"]')?.click());
     expect(selected).toEqual(['conversations']);
     expect(auxiliaryViewSupportsDockedTabs('conversations')).toBe(false);
+  });
+  it('hosts browser-style tabs in the dedicated top bar and shows the section title for non-tabbed views', async () => {
+    await act(async () =>
+      root.render(
+        <WorkPanelTabsHostProvider>
+          <WorkPanelTopTabBar view="browser" title="Browser" ariaLabel="Side panel view" />
+          <WorkPanelTabBarPortal dockView="browser" dockActive ariaLabel="Browser tabs">
+            <div role="tab" aria-selected="true" tabIndex={0}>
+              localhost
+            </div>
+          </WorkPanelTabBarPortal>
+        </WorkPanelTabsHostProvider>,
+      ),
+    );
+    const band = container.querySelector('.lk-worktree-bar-band');
+    expect(band?.getAttribute('data-has-tabs')).toBe('true');
+    expect(band?.querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe('Browser tabs');
+    expect(band?.querySelector('[role="tab"]')?.textContent).toBe('localhost');
+    expect(band?.querySelector('.lk-worktree-bar-band__title')).toBeNull();
+
+    await act(async () =>
+      root.render(
+        <WorkPanelTabsHostProvider>
+          <WorkPanelTopTabBar view="conversations" title="Conversations" ariaLabel="Side panel view" />
+        </WorkPanelTabsHostProvider>,
+      ),
+    );
+    expect(band?.getAttribute('data-has-tabs')).toBe('false');
+    expect(band?.querySelector('.lk-worktree-bar-band__title')?.textContent).toBe('Conversations');
   });
 });

@@ -39,7 +39,12 @@ mock.module('@/client/lilka/service', () => ({
             if (failed) throw new Error('remote unavailable');
             switch (input.input.action) {
               case 'getSecretMaintenanceStatus':
-                return { counts: { reserved: 2, promoted: 3, retired: 4 }, cleanupFailures: 1, lastCheckedAt: '2026-10-17T12:00:00Z', vaultRef: 'NEVER_RENDER_REF' };
+                return {
+                  counts: { reserved: 2, promoted: 3, retired: 4 },
+                  cleanupFailures: 1,
+                  lastCheckedAt: '2026-10-17T12:00:00Z',
+                  vaultRef: 'NEVER_RENDER_REF',
+                };
               case 'listSecrets':
                 return [{ id: 'cloud-secret-a', name: 'WORKER_KEY', status: 'active' }];
               case 'listDeployments':

@@ -42,12 +42,23 @@ export function attachGuestLifecycle(guest: WebContents, host: WebContents): voi
     state.dirty = true;
     publish(guest.id);
   });
-  guest.on('media-started-playing', () => { state.audible = true; publish(guest.id); });
-  guest.on('media-paused', () => { state.audible = guest.isCurrentlyAudible(); publish(guest.id); });
+  guest.on('media-started-playing', () => {
+    state.audible = true;
+    publish(guest.id);
+  });
+  guest.on('media-paused', () => {
+    state.audible = guest.isCurrentlyAudible();
+    publish(guest.id);
+  });
   // Chromium may report audible briefly after pause; the later state event
   // releases protection when that decay completes on the actual guest.
-  guest.on('audio-state-changed', (event) => { state.audible = event.audible; publish(guest.id); });
-  guest.once('destroyed', () => { guests.delete(guest.id); });
+  guest.on('audio-state-changed', (event) => {
+    state.audible = event.audible;
+    publish(guest.id);
+  });
+  guest.once('destroyed', () => {
+    guests.delete(guest.id);
+  });
   if (!sessions.has(guest.session)) {
     sessions.add(guest.session);
     guest.session.on('will-download', (_event, item, owner) => {

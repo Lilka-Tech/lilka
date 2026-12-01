@@ -1106,19 +1106,64 @@ it('self-heals when terminal persistence fails so a new send is not permanently 
 });
 
 it('rolls back restored live ownership and closed-state credit when a checkpoint claim loses its race', async () => {
-  const { desktopStreamBudget } = await import('@/server/lilka/messages/domain/services/stream-resource-budget');
+  const { desktopStreamBudget } = await import('@/server/shared/helpers/http/stream-resource-budget');
   const repo = createRunRepoMock();
   const runId = '019b96d2-8488-7c5f-9a91-7e39bb11d953';
-  const checkpoint = { runId, ownerId: AGENT_ID, requestId: 'claim-race', version: 2, schema: {}, observations: [], completedEffectFingerprints: [], trace: [], steps: 0, effects: 0, startInput: { conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'resume fixture' } };
-  await repo.upsert({ id: runId, conversationId: CONVERSATION_ID, agentId: AGENT_ID, status: 'waiting_input', startedAt: new Date().toISOString(), executorKind: 'closed', effectivePolicyHash: 'policy', checkpointVersion: 1, closedCheckpoint: checkpoint });
-  const checkpoints = { resumeForRun: async () => checkpoint, claim: async () => { throw new ConflictException('STALE_CLAIM_FIXTURE'); } };
-  const session = { execution: { effectivePolicyHash: 'policy' }, startInput: checkpoint.startInput, resume: () => { throw new Error('must not dispatch'); } };
-  const service = new ConversationGenerationRunService({} as any, repo as any, createLivenessMock() as any, createAcpCoordinatorMock() as any, createPinoLoggerMock() as any, undefined, checkpoints as any, {} as any, { create: async () => session } as any);
+  const checkpoint = {
+    runId,
+    ownerId: AGENT_ID,
+    requestId: 'claim-race',
+    version: 2,
+    schema: {},
+    observations: [],
+    completedEffectFingerprints: [],
+    trace: [],
+    steps: 0,
+    effects: 0,
+    startInput: { conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'resume fixture' },
+  };
+  await repo.upsert({
+    id: runId,
+    conversationId: CONVERSATION_ID,
+    agentId: AGENT_ID,
+    status: 'waiting_input',
+    startedAt: new Date().toISOString(),
+    executorKind: 'closed',
+    effectivePolicyHash: 'policy',
+    checkpointVersion: 1,
+    closedCheckpoint: checkpoint,
+  });
+  const checkpoints = {
+    resumeForRun: async () => checkpoint,
+    claim: async () => {
+      throw new ConflictException('STALE_CLAIM_FIXTURE');
+    },
+  };
+  const session = {
+    execution: { effectivePolicyHash: 'policy' },
+    startInput: checkpoint.startInput,
+    resume: () => {
+      throw new Error('must not dispatch');
+    },
+  };
+  const service = new ConversationGenerationRunService(
+    {} as any,
+    repo as any,
+    createLivenessMock() as any,
+    createAcpCoordinatorMock() as any,
+    createPinoLoggerMock() as any,
+    undefined,
+    checkpoints as any,
+    {} as any,
+    { create: async () => session } as any,
+  );
   try {
     const before = desktopStreamBudget.snapshot().usedBytes;
     await expect(service.resumeClosedExecution({ runId: runId as any, expectedVersion: 1, values: {} })).rejects.toThrow('STALE_CLAIM_FIXTURE');
     expect(service.getLiveRun(runId as any)).toBeNull();
     expect(desktopStreamBudget.snapshot().usedBytes).toBe(before);
     expect(repo.rows.get(runId)?.status).toBe('waiting_input');
-  } finally { service.onModuleDestroy(); }
+  } finally {
+    service.onModuleDestroy();
+  }
 });

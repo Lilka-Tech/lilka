@@ -4,8 +4,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { PushRepositoryInputSchema } from '@/server/lilka/git-status/inbound/dtos/git-status.dto';
-import { GitServiceAdapter } from '@/server/lilka/git-status/outbound/adapters/git-service.adapter';
+import { PushRepositoryInputSchema } from '@/server/lilka/projects/git-status/inbound/dtos/git-status.dto';
+import { GitServiceAdapter } from '@/server/lilka/projects/git-status/outbound/adapters/git-service.adapter';
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 

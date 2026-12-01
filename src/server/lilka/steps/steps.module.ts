@@ -19,7 +19,6 @@ import { StepReferenceValidator } from './domain/validators/step-reference.valid
 import { StepRouter } from './inbound/routers/step.router';
 
 import { StepRepositoryAdapter } from './outbound/adapters/step.repository.adapter';
-import { AgencyGraphMigrationSeed } from './outbound/seed/agency-graph-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([StepEntity]), forwardRef(() => AgencyCoreModule), forwardRef(() => AgentsModule)],
@@ -37,7 +36,6 @@ import { AgencyGraphMigrationSeed } from './outbound/seed/agency-graph-migration
     UpdateStepUseCase,
     DeleteStepUseCase,
     ApplyModelConfigToAgencyAgentsUseCase,
-    AgencyGraphMigrationSeed,
   ],
   exports: [
     QueryStepByIdUseCase,

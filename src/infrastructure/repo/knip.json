@@ -11,7 +11,6 @@
     "src/server/lilka/messages/outbound/adapters/acp-*.ts",
     "test/**/*.test.{ts,tsx}",
     "test/e2e/**/playwright*.config.ts",
-    "test/e2e/lilka/cognitive-runtime/smoke.ts",
     "test/shared/memory-noquota-acp-agent.mjs",
     "test/e2e/lilka/{agency,chat,code,hooks}/server.ts",
     "test/e2e/lilka/acp-ui/server.ts",
@@ -26,12 +25,20 @@
     "test/integration/server/lilka/fixtures/history-quota-writer.ts",
     "src/client/lilka/features/projects/views/sections/ProjectTriggersSection.tsx",
     "test/e2e/**/*.browser.mjs",
-    "src/client/web-harness/main.tsx",
-    "src/client/web-harness/vite.config.ts",
     "src/infrastructure/repo/playwright*.config.ts",
     "test/e2e/sharing/*.ts",
     "test/integration/server/lilka/harness/fixtures/portable-skill-publication.worker.ts",
-    "test/scripts/validate-memory-ui-playwright-cli.cjs"
+    "test/scripts/validate-memory-ui-playwright-cli.cjs",
+    "src/server/lilka/bootstrap/run-local-bootstrap.ts",
+    "src/client/lilka/electron/webview-guest-preload.ts",
+    "test/e2e/lilka/conversation-messages/harness-entry.tsx",
+    "test/e2e/lilka/conversation-messages/server.ts",
+    "test/e2e/lilka/conversation-messages/service-stub.ts",
+    "test/e2e/lilka/hooks/systemone-stub-server.mjs",
+    "test/fixtures/**/*.{ts,tsx}",
+    "test/harness/desktop/**/*.{ts,mjs}",
+    "test/scripts/fixtures/**/*.{ts,tsx}",
+    "test/setup/dom-constructor-globals.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}", "test/**/*.mjs"],
   "ignoreFiles": [
@@ -55,7 +62,8 @@
     "pino-pretty",
     "typescript-language-server",
     "@stryker-mutator/core",
-    "@stryker-mutator/command-runner"
+    "@stryker-mutator/command-runner",
+    "concurrently"
   ],
   "ignoreBinaries": ["gh"],
   "ignoreExportsUsedInFile": true,

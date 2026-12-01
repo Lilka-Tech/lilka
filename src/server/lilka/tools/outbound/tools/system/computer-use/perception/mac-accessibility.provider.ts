@@ -35,7 +35,15 @@ export class MacAccessibilityProvider implements AccessibilityProvider {
     try {
       const { stdout } = await this.execAsync(`exec osascript -e '${script.replace(/'/g, "'\"'\"'")}'`, { timeout: 15000 });
       if (stdout.trim() === BUDGET_EXCEEDED)
-        return { ok: false, source: 'ax', app, error: 'Accessibility collection budget exceeded', errorCode: 'AX_COLLECTION_LIMIT', durationMs: Date.now() - startedAt, coverageIncomplete: true };
+        return {
+          ok: false,
+          source: 'ax',
+          app,
+          error: 'Accessibility collection budget exceeded',
+          errorCode: 'AX_COLLECTION_LIMIT',
+          durationMs: Date.now() - startedAt,
+          coverageIncomplete: true,
+        };
       const tree = parseAxLines(stdout);
       if (!tree) {
         return {
@@ -43,7 +51,8 @@ export class MacAccessibilityProvider implements AccessibilityProvider {
           source: 'ax',
           app,
           error: 'No accessible window returned. Check the target app and observed permissions.',
-          errorCode: 'AX_NO_WINDOW', durationMs: Date.now() - startedAt,
+          errorCode: 'AX_NO_WINDOW',
+          durationMs: Date.now() - startedAt,
           ...(stdout.startsWith(ENCODED_HEADER) ? { coverageIncomplete: true } : {}),
         };
       }
@@ -54,7 +63,9 @@ export class MacAccessibilityProvider implements AccessibilityProvider {
         ok: false,
         source: 'ax',
         app,
-        error: failure?.killed ? 'Accessibility collection timed out. Retry with a smaller depth or inspect desktop permission status.' : 'Accessibility process failed. Check the target app and observed desktop permissions.',
+        error: failure?.killed
+          ? 'Accessibility collection timed out. Retry with a smaller depth or inspect desktop permission status.'
+          : 'Accessibility process failed. Check the target app and observed desktop permissions.',
         errorCode: failure?.killed ? 'AX_TIMEOUT' : 'AX_PROCESS_FAILED',
         durationMs: Date.now() - startedAt,
         ...(failure?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' || failure?.killed ? { coverageIncomplete: true } : {}),

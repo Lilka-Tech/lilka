@@ -41,7 +41,7 @@ it('uses icon-only sibling actions and preserves worktree picker, validation, Es
       ),
     );
   const trigger = () => container.querySelector<HTMLButtonElement>('[aria-label="New chat in worktree"]')!;
-  const current = () => container.querySelector<HTMLButtonElement>('[aria-label="New chat in current workspace"]')!;
+  const current = () => container.querySelector<HTMLButtonElement>('button[aria-label="New thread"]')!;
   const settleFocus = () =>
     act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 25));

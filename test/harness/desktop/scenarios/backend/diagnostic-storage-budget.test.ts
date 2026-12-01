@@ -6,7 +6,7 @@ import {
 	migrateDiagnosticStorageBudget,
 	reconcileCanonicalTranscriptBudget,
 	diagnosticStorageUsage,
-} from "@/server/lilka/execution-traces/application/services/diagnostic-storage-budget";
+} from "@/server/lilka/messages/journal/application/services/diagnostic-storage-budget";
 import { runSerializedTransaction } from "@/server/shared/helpers/sqlite-write-coordinator.helper";
 async function fixture() {
 	if (!process.env.LILKA_HARNESS_RUN_ID || !process.env.LILKA_DATA_DIR)
@@ -222,25 +222,25 @@ test("A04 two real SQLite connections cannot overspend the same remaining logica
 });
 test("A04 actual journal/trace services retire quota-full lifecycles with explicit omitted diagnostics and preserve committed parts", async () => {
 	const { ExecutionTraceEntity } = await import(
-		"@/server/lilka/execution-traces/domain/entities/execution-trace.entity"
+		"@/server/lilka/messages/journal/domain/entities/execution-trace.entity"
 	);
 	const { TraceEventEntity } = await import(
-		"@/server/lilka/execution-traces/domain/entities/trace-event.entity"
+		"@/server/lilka/messages/journal/domain/entities/trace-event.entity"
 	);
 	const { ExecutionModelCallEntity } = await import(
-		"@/server/lilka/execution-traces/domain/entities/execution-model-call.entity"
+		"@/server/lilka/messages/journal/domain/entities/execution-model-call.entity"
 	);
 	const { ResponsePartBatchEntity } = await import(
-		"@/server/lilka/execution-traces/domain/entities/response-part-batch.entity"
+		"@/server/lilka/messages/journal/domain/entities/response-part-batch.entity"
 	);
 	const { ExecutionJournalService } = await import(
-		"@/server/lilka/execution-traces/application/services/execution-journal.service"
+		"@/server/lilka/messages/journal/application/services/execution-journal.service"
 	);
 	const { ExecutionTraceService } = await import(
-		"@/server/lilka/execution-traces/application/services/execution-trace.service"
+		"@/server/lilka/messages/journal/application/services/execution-trace.service"
 	);
 	const { TraceRedactionService } = await import(
-		"@/server/lilka/execution-traces/domain/services/trace-redaction.service"
+		"@/server/lilka/messages/journal/domain/services/trace-redaction.service"
 	);
 	const root = path.join(
 		process.env.LILKA_DATA_DIR!,

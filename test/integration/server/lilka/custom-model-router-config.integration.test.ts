@@ -2,13 +2,13 @@ import { diagnoseExecutor } from '@/server/lilka/messages/domain/services/execut
 import 'reflect-metadata';
 import { expect, test } from 'bun:test';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepositoryAdapter } from '@/server/lilka/agents/outbound/adapters/agent.repository.adapter';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { CustomModelService } from '@/server/lilka/models/domain/services/custom-model.service';
 import { referencedModelIds } from '@/server/lilka/models/outbound/adapters/model-reference-guard';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import type { CustomModelRouterConfig } from '@/server/shared/types/custom-model-router';
 import { createLilkaSqliteDataSource } from '../../../shared/lilka-sqlite-test-db';
 

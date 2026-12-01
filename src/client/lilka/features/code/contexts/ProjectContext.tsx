@@ -138,7 +138,9 @@ export function ProjectProvider({
       // Keep scoped requests bounded while canonical root validation is pending or failed.
       workspaceBoundaryRoot: isProjectScoped
         ? workspaceBoundaryRoot?.trim() || configuredProjectRoot.trim() || undefined
-        : projectRoot ? (workspaceBoundaryRoot ?? projectRoot) : undefined,
+        : projectRoot
+          ? (workspaceBoundaryRoot ?? projectRoot)
+          : undefined,
       projectRootStatus: currentRootStatus,
       projectRootError: currentRootError,
       isProjectScoped,

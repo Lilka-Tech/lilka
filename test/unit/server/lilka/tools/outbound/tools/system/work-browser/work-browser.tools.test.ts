@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
-import {
-  workBrowserBridgeUnavailable,
-  wrapWorkBrowserError,
-} from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser-tool-result';
 import { WORK_BROWSER_ACTUATION_TOOLS, WORK_BROWSER_READ_TOOLS } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser.constants';
 import { WorkBrowserToolsProvider } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser.tools';
+import { workBrowserBridgeUnavailable, wrapWorkBrowserError } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser-tool-result';
 
 class UnavailableWorkBrowserPort extends WorkBrowserPort {
   isAvailable() {

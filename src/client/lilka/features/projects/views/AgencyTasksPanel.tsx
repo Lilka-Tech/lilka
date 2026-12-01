@@ -11,8 +11,8 @@ import { AgencyKanbanProvider } from '@/client/lilka/hooks/AgencyKanbanContext';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t } from '@/client/lilka/i18n';
 import { WORK_NEW_AGENCY_TASK_EVENT } from '@/client/lilka/lib/events';
+import { projectAgenciesPath, projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
-import { projectAgenciesPath, projectWorkspacePath } from '../projectWorkspaceStorage';
 
 const TaskHistory = lazy(() =>
   import('../components/AgencyTaskHistoryModal/AgencyTaskHistoryModal.js').then((module) => ({ default: module.AgencyTaskHistoryModal })),
@@ -171,9 +171,7 @@ function AgencyTasksList({
     void utils.taskRouter.queryTasks.invalidate({ projectId, agencyId });
   }, [kanban.tasks, utils, projectId, agencyId]);
   // Agency queries are shared across projects; only expose this project's tasks.
-  const tasks = ((tasksQuery.data ?? []) as unknown as TaskLike[]).filter(
-    (task) => task.projectId === projectId && task.agencyId === agencyId,
-  );
+  const tasks = ((tasksQuery.data ?? []) as unknown as TaskLike[]).filter((task) => task.projectId === projectId && task.agencyId === agencyId);
   const selectedTask = tasks.find((task) => task.id === selectedId);
   const agencyMatches = normalizeSearch(agencyName).includes(query);
   const visibleTasks = tasks.filter((task) => agencyMatches || normalizeSearch(task.input ?? '').includes(query));

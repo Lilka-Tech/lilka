@@ -3,11 +3,10 @@ import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import { AgentIoProfileSchema, type AgentIoProfile } from '@/server/shared/specialized-agents/agent-io-profile.schema';
+import { type AgentIoProfile, AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
 import '@/client/lilka/features/hooks/scoped-hooks.css';
 
-export const AGENT_IO_PROFILE_DOCS_HREF =
-  'https://github.com/Lilka-Tech/lilka/blob/main/docs/sdd/adr-specialized-agents-v2-m1.md';
+export const AGENT_IO_PROFILE_DOCS_HREF = 'https://github.com/Lilka-Tech/lilka/blob/main/docs/sdd/adr-specialized-agents-v2-m1.md';
 
 const textareaStyle: CSSProperties = {
   ...inputStyle,
@@ -64,6 +63,7 @@ export function AgentIoProfileSection({ agent, readOnly = false, onChange }: Age
   const [text, setText] = useState(() => formatIoProfile(agent.ioProfile));
   const [parseError, setParseError] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when switching agents; keying on ioProfile would discard in-progress edits on every refetch
   useEffect(() => {
     setText(formatIoProfile(agent.ioProfile));
     setParseError(null);
@@ -87,11 +87,7 @@ export function AgentIoProfileSection({ agent, readOnly = false, onChange }: Age
   };
 
   return (
-    <CollapsibleCard
-      defaultExpanded={Boolean(agent.ioProfile)}
-      title={uiText('agents.ioProfile.sectionTitle')}
-      subtitle={uiText('agents.ioProfile.subtitle')}
-    >
+    <CollapsibleCard defaultExpanded={Boolean(agent.ioProfile)} title={uiText('agents.ioProfile.sectionTitle')} subtitle={uiText('agents.ioProfile.subtitle')}>
       <p style={{ fontSize: 12, color: 'var(--lk-fg-2)', lineHeight: 1.45, margin: 0 }}>
         {uiText('agents.ioProfile.intro')}{' '}
         <a href={AGENT_IO_PROFILE_DOCS_HREF} target="_blank" rel="noopener noreferrer">
@@ -101,9 +97,7 @@ export function AgentIoProfileSection({ agent, readOnly = false, onChange }: Age
 
       {previewContract ? <AgentOutputContractHint contract={previewContract} /> : null}
 
-      {!agent.ioProfile && !text.trim() ? (
-        <p className="lk-hook-editor__help">{uiText('agents.ioProfile.empty')}</p>
-      ) : null}
+      {!agent.ioProfile && !text.trim() ? <p className="lk-hook-editor__help">{uiText('agents.ioProfile.empty')}</p> : null}
 
       <label style={{ display: 'grid', gap: 6 }}>
         <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6 }}>

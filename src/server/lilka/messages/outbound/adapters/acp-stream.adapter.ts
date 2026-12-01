@@ -1,13 +1,3 @@
-import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
-import type { JournalTranscriptRetention } from '../../domain/services/journal-transcript-retention';
-import { AcpPromptCursor } from './acp-prompt-cursor';
-import { AcpCooperativeCancel } from './acp-cooperative-cancel';
-import { admissionJournalFor } from '../../domain/services/admission-journal';
-import { InferencePhaseAdmission } from '../../domain/services/execution-admission';
-import { acpSetupBudget } from './acp-setup-budget';
-import { SubagentMessageDispatcherContract } from '../../domain/contracts/subagent-message-dispatcher.contract';
-import { PersistedSubagentService } from '../../domain/services/persisted-subagent.service';
-import { AcpTeamCoordinatorService } from '../../domain/services/acp-team-coordinator.service';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
@@ -15,20 +5,20 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
-import { createBoundedAcpReader } from './acp-bounded-reader';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import type { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { resolveAgentCapabilityMode } from '@/server/lilka/agents/domain/services/agent-capability-mode.policy';
-import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { EMPTY_TOOL_AFTER_PLAN } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { createBoundedAcpReader } from '@/server/lilka/messages/domain/services/acp-bounded-reader';
 import {
   mapCursorAskQuestionParams,
   mapElicitationCreateParams,
@@ -37,9 +27,10 @@ import {
 } from '@/server/lilka/messages/domain/services/acp-user-prompt-conversion';
 import { GenerationRunHookDiagnosticsService } from '@/server/lilka/messages/domain/services/generation-run-hook-diagnostics.service';
 import { lilkaFreeAcpOptions } from '@/server/lilka/messages/domain/services/lilka-free-acp-options';
+import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
-import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
@@ -48,6 +39,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ISOLATED_KIRO_AGENT_NAME, isolatedAcpExecutableFingerprint } from '@/server/shared/helpers/acp-executable-identity.helper';
+import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
@@ -57,13 +49,19 @@ import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspac
 import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
 import type { AssistantGenerationResult, DomainToolSet, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
+import { SubagentMessageDispatcherContract } from '../../domain/contracts/subagent-message-dispatcher.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
+import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
 import type { MessageEntity } from '../../domain/entities/message.entity';
+import { AcpTeamCoordinatorService } from '../../domain/services/acp-team-coordinator.service';
 import { AcpUserPromptCoordinator } from '../../domain/services/acp-user-prompt-coordinator.service';
+import { admissionJournalFor } from '../../domain/services/admission-journal';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context';
 import { decodeCompressionHookResult, decodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
+import { InferencePhaseAdmission } from '../../domain/services/execution-admission';
 import { HookContentStore } from '../../domain/services/hook-content-store';
 import {
   type InstructionBlock,
@@ -74,21 +72,23 @@ import {
   snapshotInstructionBlocks,
   taskMissionInstructionBlock,
 } from '../../domain/services/instruction-context';
+import type { JournalTranscriptRetention } from '../../domain/services/journal-transcript-retention';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
+import { PersistedSubagentService } from '../../domain/services/persisted-subagent.service';
 import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
 import type { StructuredPublicationDefinition } from '../../domain/services/structured-publication-session';
+import { AcpCooperativeCancel } from './acp-cooperative-cancel';
 import { AcpDiagnosticBuffer } from './acp-diagnostic-buffer';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
+import { AcpNativeDelegation } from './acp-native-delegation';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
 import { AcpProcessManager } from './acp-process-manager.adapter';
-import { AcpSessionUpdateMapper,AcpMapperRetention } from './acp-session-update.mapper';
+import { AcpPromptCursor } from './acp-prompt-cursor';
+import { AcpMapperRetention, AcpSessionUpdateMapper } from './acp-session-update.mapper';
+import { acpSetupBudget } from './acp-setup-budget';
 import { AcpStructuredPublicationBridge } from './acp-structured-publication.bridge';
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { AcpNativeDelegation } from './acp-native-delegation';
-import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
-import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
 
 type JsonRpcRequest = {
@@ -681,21 +681,29 @@ export class AcpStreamAdapter {
         await admission.enter();
         await activeCancellation?.settle();
         const promptCursor = new AcpPromptCursor(connection.iterator);
-        activeCancellation = new AcpCooperativeCancel({ process: connection.acpProcess, readline: connection.rl, cursor: promptCursor, sessionId: connection.sessionId, requestId: connection.requestId.current, signal: abortSignal, active: false });
+        activeCancellation = new AcpCooperativeCancel({
+          process: connection.acpProcess,
+          readline: connection.rl,
+          cursor: promptCursor,
+          sessionId: connection.sessionId,
+          requestId: connection.requestId.current,
+          signal: abortSignal,
+          active: false,
+        });
         let promptRequest: JsonRpcRequest;
         try {
           abortSignal?.throwIfAborted();
           onPromptSent?.();
           promptRequest = connection.writeRequest('session/prompt', {
-          sessionId: connection.sessionId,
-          prompt: [
-            { type: 'text', text: promptText },
-            ...(params.images ?? []).map((image) => ({
-              type: 'image',
-              ...image,
-            })),
-          ],
-        });
+            sessionId: connection.sessionId,
+            prompt: [
+              { type: 'text', text: promptText },
+              ...(params.images ?? []).map((image) => ({
+                type: 'image',
+                ...image,
+              })),
+            ],
+          });
         } catch (error) {
           await activeCancellation.settle();
           throw error;
@@ -744,8 +752,8 @@ export class AcpStreamAdapter {
         if (!cancelForCompaction) break;
         if (++compactionIteration > 3) throw new Error('ACP_CONTEXT_COMPACTION_DID_NOT_REDUCE_USAGE');
 
-        const compactionParts=params.transcriptRetention?.externalized ? await params.resolveJournalTranscript?.() : streamParts;
-        if(!compactionParts)throw new Error('JOURNAL_TRANSCRIPT_CONTEXT_UNAVAILABLE');
+        const compactionParts = params.transcriptRetention?.externalized ? await params.resolveJournalTranscript?.() : streamParts;
+        if (!compactionParts) throw new Error('JOURNAL_TRANSCRIPT_CONTEXT_UNAVAILABLE');
         const effectiveWindow = latestUsage?.effectiveContextWindow ?? latestUsage?.contextWindow;
         const limitState = effectiveWindow
           ? await this.emitContextLimit(params, latestUsage!.usedTokens, contextCompactionThreshold(effectiveWindow)!, effectiveWindow, {
@@ -753,7 +761,7 @@ export class AcpStreamAdapter {
               userPrompt,
               previousSummary: currentConversationContext,
               accumulatedText,
-              streamParts:compactionParts,
+              streamParts: compactionParts,
             })
           : undefined;
         const activityId = `acp-mid-generation:${compactionIteration}:${Date.now()}`;
@@ -769,7 +777,7 @@ export class AcpStreamAdapter {
             userPrompt,
             previousSummary: currentConversationContext,
             accumulatedText,
-            streamParts:compactionParts,
+            streamParts: compactionParts,
             limitState,
           });
           const sourceSessionId = await replaceConnection();
@@ -779,7 +787,7 @@ export class AcpStreamAdapter {
             sourceSessionId,
             continuationSessionId: connection.sessionId,
             history,
-            streamParts:compactionParts,
+            streamParts: compactionParts,
             usage: latestUsage,
           });
           yield {
@@ -821,8 +829,10 @@ export class AcpStreamAdapter {
           toolName: intent.toolName,
           output: intent.result,
         };
-        if (params.transcriptRetention) { params.transcriptRetention.append(streamParts, callChunk); params.transcriptRetention.append(streamParts, resultChunk); }
-        else streamParts.push(callChunk, resultChunk);
+        if (params.transcriptRetention) {
+          params.transcriptRetention.append(streamParts, callChunk);
+          params.transcriptRetention.append(streamParts, resultChunk);
+        } else streamParts.push(callChunk, resultChunk);
         yield callChunk;
         yield resultChunk;
       }
@@ -861,6 +871,7 @@ export class AcpStreamAdapter {
         };
         child.once('close', retryOnExit);
         if (child.exitCode != null || child.signalCode != null) queueMicrotask(retryOnExit);
+        // biome-ignore lint/correctness/noUnsafeFinally: surface the original failure after arming exit cleanup.
         throw error;
       }
     }
@@ -1662,53 +1673,57 @@ export class AcpStreamAdapter {
       pendingToolInputChunks?: MessageStreamChunk[];
     },
   ): AsyncGenerator<MessageStreamChunk> {
-    const mapperRetention=new AcpMapperRetention(4*1024*1024);
-    const sessionUpdateMapper = new AcpSessionUpdateMapper((value) => this.extractText(value),mapperRetention);
+    const mapperRetention = new AcpMapperRetention(4 * 1024 * 1024);
+    const sessionUpdateMapper = new AcpSessionUpdateMapper((value) => this.extractText(value), mapperRetention);
     try {
-    while (true) {
-      await yieldToEventLoop();
-      const next = promptContext?.cursor ? await promptContext.cursor.next(promptContext.abortSignal) : await nextAcpMessage(iterator, promptContext?.abortSignal);
-      if (next.done) throw new Error('ACP process exited before session/prompt completed');
-      const message = this.parseMessage(next.value);
-      if (!message) continue;
+      while (true) {
+        await yieldToEventLoop();
+        const next = promptContext?.cursor
+          ? await promptContext.cursor.next(promptContext.abortSignal)
+          : await nextAcpMessage(iterator, promptContext?.abortSignal);
+        if (next.done) throw new Error('ACP process exited before session/prompt completed');
+        const message = this.parseMessage(next.value);
+        if (!message) continue;
 
-      if ((typeof message.id === 'number' || typeof message.id === 'string') && message.method) {
-        if (promptContext && this.isUserPromptMethod(message.method)) {
-          yield* this.handleIncomingUserPrompt(message, promptContext);
-        } else {
-          await handleClientRequest(message);
-          yield* this.flushPendingToolInputChunks(promptContext);
+        if ((typeof message.id === 'number' || typeof message.id === 'string') && message.method) {
+          if (promptContext && this.isUserPromptMethod(message.method)) {
+            yield* this.handleIncomingUserPrompt(message, promptContext);
+          } else {
+            await handleClientRequest(message);
+            yield* this.flushPendingToolInputChunks(promptContext);
+          }
+          continue;
         }
-        continue;
-      }
 
-      if (message.method === 'session/update') {
-        for (const mappedChunk of sessionUpdateMapper.map(message.params?.update)) {
-          const chunk = promptContext?.toolInputTracker?.reconcileAuthoritativeResult(mappedChunk) ?? mappedChunk;
-          if (chunk.type === 'tool-call' && chunk.toolCallId && promptContext?.toolInputTracker) {
-            promptContext.toolInputTracker.registerToolCall(chunk.toolCallId, chunk.toolName, chunk.acpKind ?? undefined, chunk.input);
+        if (message.method === 'session/update') {
+          for (const mappedChunk of sessionUpdateMapper.map(message.params?.update)) {
+            const chunk = promptContext?.toolInputTracker?.reconcileAuthoritativeResult(mappedChunk) ?? mappedChunk;
+            if (chunk.type === 'tool-call' && chunk.toolCallId && promptContext?.toolInputTracker) {
+              promptContext.toolInputTracker.registerToolCall(chunk.toolCallId, chunk.toolName, chunk.acpKind ?? undefined, chunk.input);
+            }
+            if (chunk.type === 'tool-call' && chunk.toolCallId && promptContext?.generationRunId) {
+              this.streamIdlePauseTracker.markToolStarted(promptContext.generationRunId, chunk.toolCallId);
+            }
+            if ((chunk.type === 'tool-result' || chunk.type === 'tool-error') && chunk.toolCallId && promptContext?.generationRunId) {
+              this.streamIdlePauseTracker.markToolFinished(promptContext.generationRunId, chunk.toolCallId);
+            }
+            yield chunk;
+            yield* this.flushPendingToolInputChunks(promptContext);
           }
-          if (chunk.type === 'tool-call' && chunk.toolCallId && promptContext?.generationRunId) {
-            this.streamIdlePauseTracker.markToolStarted(promptContext.generationRunId, chunk.toolCallId);
-          }
-          if ((chunk.type === 'tool-result' || chunk.type === 'tool-error') && chunk.toolCallId && promptContext?.generationRunId) {
-            this.streamIdlePauseTracker.markToolFinished(promptContext.generationRunId, chunk.toolCallId);
-          }
-          yield chunk;
-          yield* this.flushPendingToolInputChunks(promptContext);
+          continue;
         }
-        continue;
-      }
 
-      if (message.id === request.id) {
-        promptContext?.cancellation?.markPromptResponseComplete();
-        yield* this.flushPendingToolInputChunks(promptContext);
-        if (message.error) throw new Error(`ACP session/prompt failed: ${JSON.stringify(message.error)}`);
-        if (promptContext?.generationRunId) this.streamIdlePauseTracker.clearInFlightTools(promptContext.generationRunId);
-        return;
+        if (message.id === request.id) {
+          promptContext?.cancellation?.markPromptResponseComplete();
+          yield* this.flushPendingToolInputChunks(promptContext);
+          if (message.error) throw new Error(`ACP session/prompt failed: ${JSON.stringify(message.error)}`);
+          if (promptContext?.generationRunId) this.streamIdlePauseTracker.clearInFlightTools(promptContext.generationRunId);
+          return;
+        }
       }
+    } finally {
+      sessionUpdateMapper.close();
     }
-    } finally {sessionUpdateMapper.close();}
   }
 
   private isUserPromptMethod(method: string): boolean {
@@ -1801,7 +1816,9 @@ export class AcpStreamAdapter {
             const write = context.cancellation.writeHumanResult(id, result);
             // Enqueue human cancellation first, then arm escalation before
             // awaiting a possibly backpressured write callback.
-            void context.cancellation.cancel().catch(() => { /* Awaited by the active prompt cleanup. */ });
+            void context.cancellation.cancel().catch(() => {
+              /* Awaited by the active prompt cleanup. */
+            });
             await write;
           } else context.writeResult(id, result);
         }
@@ -2889,7 +2906,8 @@ export class AcpStreamAdapter {
   }
 
   private buildTransportPrompt(history: MessageEntity[], userPrompt: string, instructionBlocks: InstructionBlock[] = []): string {
-    for(const message of history) if(journalTranscriptReferenceFromParts(message.streamParts))throw new Error('JOURNAL_TRANSCRIPT_UNRESOLVED_PROVIDER_HISTORY');
+    for (const message of history)
+      if (journalTranscriptReferenceFromParts(message.streamParts)) throw new Error('JOURNAL_TRANSCRIPT_UNRESOLVED_PROVIDER_HISTORY');
     const systemPrompt = instructionBlocks.find((block) => block.source === 'agent')?.content.trim() ?? '';
     const instructionContexts = instructionBlocks.filter((block) => block.source !== 'agent');
     const contextMessages = this.toContextMessages(history, userPrompt);

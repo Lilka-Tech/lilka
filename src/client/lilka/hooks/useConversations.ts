@@ -18,9 +18,9 @@ function inferConversationSurface(conversation: ConversationListItemResponse): C
 
 /**
  * useConversations — bridge hook around `conversationRouter` (created by BE-A,
- * Round 1/D3). Exposes the sidebar list and the create / update / delete
- * mutations with auto-invalidation, so consumers don't have to wire
- * `utils.conversationRouter.queryConversations.invalidate()` themselves.
+ * Round 1/D3). Exposes the sidebar list and the create / update / delete /
+ * importMarkdown mutations with auto-invalidation, so consumers don't have to
+ * wire `utils.conversationRouter.queryConversations.invalidate()` themselves.
  */
 export function useConversations(options: { surface?: ConversationSurfaceFilter; enabled?: boolean } = {}) {
   const utils = trpc.useUtils();
@@ -39,6 +39,12 @@ export function useConversations(options: { surface?: ConversationSurfaceFilter;
   };
 
   const create = trpc.conversationRouter.createConversation.useMutation({
+    onSuccess: (conversation) => {
+      invalidate();
+      markConversationProjectDirty(conversation);
+    },
+  });
+  const importMarkdown = trpc.conversationRouter.importConversationMarkdown.useMutation({
     onSuccess: (conversation) => {
       invalidate();
       markConversationProjectDirty(conversation);
@@ -69,6 +75,7 @@ export function useConversations(options: { surface?: ConversationSurfaceFilter;
     error: list.error,
     refetch: list.refetch,
     create,
+    importMarkdown,
     update,
     remove,
   };

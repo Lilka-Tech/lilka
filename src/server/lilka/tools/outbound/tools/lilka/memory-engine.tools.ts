@@ -47,7 +47,8 @@ export class MemoryEngineTools {
       {
         name: 'configure_chronicle_runtime',
         readOnly: false,
-        description: 'Configure the Chronicle Curation model for the captured account and active project/user scope. Does not enable capture or Chronicles and never edits the native agency. Requires a tool-capable model; null removes a disabled binding.',
+        description:
+          'Configure the Chronicle Curation model for the captured account and active project/user scope. Does not enable capture or Chronicles and never edits the native agency. Requires a tool-capable model; null removes a disabled binding.',
         properties: { modelId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } },
         required: ['modelId'],
       },
@@ -112,7 +113,11 @@ export class MemoryEngineTools {
           let result: unknown;
           switch (definition.name) {
             case 'configure_chronicle_runtime':
-              result = await this.historyCuration.configureChronicleRuntime({ projectId: target.scope.type === MemoryStoreScopeType.PROJECT ? target.scope.id : undefined, modelId: input.modelId ?? null, expectedPrincipal: input.__activeMemoryPrincipal });
+              result = await this.historyCuration.configureChronicleRuntime({
+                projectId: target.scope.type === MemoryStoreScopeType.PROJECT ? target.scope.id : undefined,
+                modelId: input.modelId ?? null,
+                expectedPrincipal: input.__activeMemoryPrincipal,
+              });
               break;
             case 'memory_engine_read':
               result = input.draftId ? await this.engines.readDraft(target, input.draftId) : await this.engines.read(target);

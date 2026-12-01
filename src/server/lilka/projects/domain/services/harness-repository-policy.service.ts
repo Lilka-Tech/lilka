@@ -1,6 +1,6 @@
 import { access, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, parse as parsePath, relative } from 'node:path';
+import { isAbsolute, join, parse as parsePath, relative, resolve } from 'node:path';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import type { ProjectEntity } from '../entities/project.entity';
@@ -24,9 +24,13 @@ export class HarnessRepositoryPolicyService {
     const raw = harnessRepositoryPath?.trim();
     if (!raw) return null;
 
+    const project = await this.projects.findById(projectId);
+    const localFolderPath = project?.localFolderPath?.trim();
+    const candidate = isAbsolute(raw) || !localFolderPath ? raw : resolve(localFolderPath, raw);
+
     let canonicalPath: string;
     try {
-      canonicalPath = await realpath(raw);
+      canonicalPath = await realpath(candidate);
     } catch {
       throw new BadRequestException('A pasta do repositório de harness não existe ou não pode ser acessada.');
     }
@@ -38,17 +42,20 @@ export class HarnessRepositoryPolicyService {
       throw new ConflictException('Este repositório de harness já está vinculado a outro projeto. Cada harness pertence a um único projeto.');
     }
 
-    const project = await this.projects.findById(projectId);
-    const localFolderPath = project?.localFolderPath?.trim();
     if (localFolderPath) {
       const canonicalWorkspace = await realpath(localFolderPath).catch(() => null);
       if (canonicalWorkspace) {
-        // The dedicated harness must live outside the code workspace: writing
-        // manifest.yaml/resources/ into the project's own repository (or inside
-        // its embedded `.agents`) would corrupt the workspace.
-        if (canonicalPath === canonicalWorkspace || this.isInside(canonicalPath, canonicalWorkspace)) {
-          throw new BadRequestException('O repositório de harness dedicado deve ficar fora da pasta do projeto.');
+        if (canonicalPath === canonicalWorkspace) {
+          throw new BadRequestException('A pasta de controle não pode ser a própria raiz do projeto.');
         }
+        // Pointing at the default `<project>/.agents` means the embedded layout,
+        // which is represented as no dedicated harness path.
+        if (canonicalPath === join(canonicalWorkspace, HARNESS_DIRECTORY_NAME)) return null;
+        // A subfolder inside the project is a valid agent control folder
+        // (Option A); agents read and write it directly.
+        if (this.isInside(canonicalPath, canonicalWorkspace)) return canonicalPath;
+        // Outside the workspace, it is a dedicated harness repository. It must
+        // not duplicate an already configured embedded harness.
         const embeddedConfigured = await this.hasEmbeddedHarness({ localFolderPath: canonicalWorkspace });
         if (embeddedConfigured) {
           throw new ConflictException(

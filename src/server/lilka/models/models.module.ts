@@ -20,7 +20,6 @@ import { UpdateModelUseCase } from './domain/use-cases/update-model.use-case';
 import { ModelRouter } from './inbound/routers/model.router';
 import { ModelsRepositoryAdapter } from './outbound/adapters/models.repository.adapter';
 import { ModelCapabilitySeed } from './outbound/seed/model-capability.seed';
-import { ModelInteractionKindMigrationSeed } from './outbound/seed/model-interaction-kind-migration.seed';
 import { ModelsSeed } from './outbound/seed/models.seed';
 
 @Module({
@@ -43,7 +42,6 @@ import { ModelsSeed } from './outbound/seed/models.seed';
     EstimateCostUseCase,
     ModelsSeed,
     ModelCapabilitySeed,
-    ModelInteractionKindMigrationSeed,
   ],
   exports: [
     CreateModelUseCase,

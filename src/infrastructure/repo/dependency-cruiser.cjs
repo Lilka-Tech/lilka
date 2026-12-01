@@ -60,6 +60,13 @@ module.exports = {
           '^src/server/lilka/skills/domain/',
           // Knowledge portable export/import shares harness filesystem + snapshot sanitization.
           '^src/server/lilka/knowledge-labs/domain/',
+          // A2UI actions resolve the owning agent/conversation capabilities as an orchestration layer.
+          '^src/server/lilka/a2ui/domain/',
+          // Secret vault services read the default user settings to scope stored credentials.
+          '^src/server/lilka/secrets/domain/',
+          // API app modules compose cloud, billing and project services in one deployable process.
+          '^src/server/api/projects/domain/',
+          '^src/server/api/cloud/domain/',
         ],
       },
       to: {
@@ -80,7 +87,8 @@ module.exports = {
       name: 'atoms-no-feature',
       severity: 'error',
       comment: 'Shared atoms/molecules/ui cannot import feature code.',
-      from: { path: '^src/client/[^/]+/components/(atoms|molecules|ui)/' },
+      // AgentMsg is the chat renderer composition root; it owns the A2UI surface mount point.
+      from: { path: '^src/client/[^/]+/components/(atoms|molecules|ui)/', pathNot: 'AgentMsg.tsx$' },
       to: { path: '^src/client/[^/]+/features/' },
     },
     {

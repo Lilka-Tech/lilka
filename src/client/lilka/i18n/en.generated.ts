@@ -7,7 +7,8 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'chat.history.raw.hide': 'Hide original document',
   'chat.history.checkpoints': 'Context checkpoints',
   'chat.history.search': 'Search complete history',
-  'chat.history.preview.deferred': 'The preview reached its display limit. Execution continues; complete content will be available in message history and details.',
+  'chat.history.preview.deferred':
+    'The preview reached its display limit. Execution continues; complete content will be available in message history and details.',
   'chat.history.budget.waiting': 'Waiting for display capacity. Execution continues and history remains available.',
   'chat.history.detail.field': 'Detail field',
   'chat.history.detail.open': 'View original document',
@@ -36,7 +37,8 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'components.search.agents.or.agencies.cbcc86': 'Search agents or agencies…',
   'components.no.results.0a46d4': 'No results.',
   'components.exposes.all.permitted.capabilities.to.the.llm.with.their.a8e70f': 'Exposes all permitted capabilities to the LLM with their full schemas.',
-  'components.uses.meta.tools.search.tools.execute.tool.etc.to.d88035': 'Uses meta-tools (search_tools, execute_tool, etc.) to discover and execute on demand.',
+  'components.uses.meta.tools.search.tools.execute.tool.etc.to.d88035':
+    'Uses unified discovery proxies (search_tools, call_tool) to discover and execute on demand.',
   'components.agent.168fed': 'agent',
   'components.user.input.requested.1d4d9c': 'User input requested',
   'components.in.progress.83fcae': 'in progress',
@@ -1129,8 +1131,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'console.unavailable.3599af': 'Unavailable',
   'console.icons.3cd9b3': 'Icons',
   'console.manage.icon.packs.for.code.and.cowork.336c63': 'Manage icon packs for Code and Cowork.',
-  'console.choose.or.create.patterns.animated.backgrounds.and.reactive.effects.959977':
-    'Choose static backgrounds and patterns using the theme colors.',
+  'console.choose.or.create.patterns.animated.backgrounds.and.reactive.effects.959977': 'Choose static backgrounds and patterns using the theme colors.',
   'console.available.themes.e6e09c': 'Available themes',
   'console.create.theme.c4f516': 'Create theme',
   'console.could.not.update.appearance.435069': 'Could not update appearance.',
@@ -1181,8 +1182,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'console.sample.content.no.tool.was.executed.18f9ae': 'Sample content; no tool was executed.',
   'console.example.error.888fd9': 'Example error:',
   'console.could.not.open.the.file.check.the.path.and.8a4012': 'could not open the file. Check the path and try again.',
-  'console.personal.reading.preferences.the.preview.applies.to.the.conversation.4aa6f0':
-    'Personal reading preferences. Apply below to save.',
+  'console.personal.reading.preferences.the.preview.applies.to.the.conversation.4aa6f0': 'Personal reading preferences. Apply below to save.',
   'console.default.13.5.px.c3bfb5': 'Default (13.5 px)',
   'console.message.and.activity.density.e752d9': 'Message and activity density',
   'console.disable.decorative.effects.564011': 'Disable decorative effects',
@@ -2140,8 +2140,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e':
     'The dedicated repository does not yet contain a Harness. Click Activate Harness in Git to initialize it here.',
   'projects.changed.file.s.without.automatic.commit.or.push.56eaed': 'changed file(s), without automatic commit or push.',
-  'projects.select.local.acp.connection.for.project':
-    'Select a local ACP connection for this project when importing or reconciling the harness.',
+  'projects.select.local.acp.connection.for.project': 'Select a local ACP connection for this project when importing or reconciling the harness.',
   'projects.open.profile.51eeda': 'Open Profile',
   'projects.the.default.home.project.is.protected.you.can.rename.c5a468':
     'The Default/Home project is protected. You can rename and configure it, but not delete it.',

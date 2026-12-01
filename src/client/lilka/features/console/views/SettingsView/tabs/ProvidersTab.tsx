@@ -755,8 +755,8 @@ function ProviderForm({
           padding: 12,
         }}
       >
-        <legend>Chaves adicionais</legend>
-        <p style={{ fontSize: 12 }}>Dê um nome para cada chave. Escolha a chave ao configurar um agente ou uma etapa de modelo personalizado.</p>
+        <legend>{uiText('settings.providers.additionalKeys.title')}</legend>
+        <p style={{ fontSize: 12 }}>{uiText('settings.providers.additionalKeys.help')}</p>
         {draft.credentials.map((credential) => (
           <div
             key={credential.id}
@@ -769,8 +769,8 @@ function ProviderForm({
           >
             <input
               className={INPUT_CLASS}
-              aria-label="Nome da chave"
-              placeholder="Ex.: Trabalho"
+              aria-label={uiText('settings.providers.additionalKeys.nameLabel')}
+              placeholder={uiText('settings.providers.additionalKeys.namePlaceholder')}
               value={credential.name}
               onChange={(event) =>
                 setField(
@@ -783,7 +783,7 @@ function ProviderForm({
               className={INPUT_CLASS}
               type="password"
               autoComplete="new-password"
-              aria-label="Chave de API adicional"
+              aria-label={uiText('settings.providers.additionalKeys.apiKeyLabel')}
               placeholder={credential.configured ? 'Configurada; deixe vazio para manter' : 'Chave de API'}
               value={credential.apiKey}
               onChange={(event) =>
@@ -803,12 +803,12 @@ function ProviderForm({
                 )
               }
             >
-              Remover chave
+              {uiText('settings.providers.additionalKeys.remove')}
             </Button>
           </div>
         ))}
         <Button variant="ghost" size="sm" onClick={() => setField('credentials', [...draft.credentials, { id: crypto.randomUUID(), name: '', apiKey: '' }])}>
-          Adicionar chave
+          {uiText('settings.providers.additionalKeys.add')}
         </Button>
       </fieldset>
 

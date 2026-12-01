@@ -42,7 +42,7 @@ describe('ProviderName', () => {
 
   it('enum has exactly 35 unique members, including decision and routing providers', () => {
     const values = Object.values(ProviderName);
-    expect(values.length).toBe(36);
-    expect(new Set(values).size).toBe(36);
+    expect(values.length).toBe(35);
+    expect(new Set(values).size).toBe(35);
   });
 });

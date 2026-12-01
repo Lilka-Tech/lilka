@@ -1,5 +1,5 @@
-import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import { readSkillLearningConditions } from '@/server/lilka/skills/domain/services/skill-learning-package';
+import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 
 export type SkillInstructionSource = {
   id?: string;

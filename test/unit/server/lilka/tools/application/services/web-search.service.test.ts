@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { WebSearchService } from '@/server/lilka/tools/application/services/web-search.service';
 import { WebSearchProviderContract } from '@/server/lilka/tools/domain/contracts/web-search-provider.contract';
-import { WebSearchConfigService } from '@/server/lilka/tools/domain/services/web-search-config.service';
-import { WebOutboundRateLimiterService } from '@/server/lilka/tools/domain/services/web-outbound-rate-limiter.service';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
+import { WebOutboundRateLimiterService } from '@/server/lilka/tools/domain/services/web-outbound-rate-limiter.service';
+import { WebSearchConfigService } from '@/server/lilka/tools/domain/services/web-search-config.service';
 import type { WebSearchInput, WebSearchResponse } from '@/server/lilka/tools/domain/types/web-search.types';
 import { createPinoLoggerMock } from '../../../../../../utils/logger.mock';
 

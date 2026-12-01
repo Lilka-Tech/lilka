@@ -1,10 +1,10 @@
-import { A2uiSurface } from '@a2ui/react/v0_9';
 import { injectStyles } from '@a2ui/react/styles';
+import type { ReactCatalogComponent } from '@a2ui/react/v0_9';
+import { A2uiSurface } from '@a2ui/react/v0_9';
 import type { ActionPayload } from '@a2ui/web_core/state';
 import { MessageProcessor } from '@a2ui/web_core/v0_9';
 import { basicCatalog } from '@a2ui/web_core/v0_9/basic_catalog';
 import { useCallback, useEffect, useMemo } from 'react';
-import type { ReactCatalogComponent } from '@a2ui/react/v0_9';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -43,6 +43,7 @@ export function A2uiPartHost({ messages, conversationId, agentId, onUserMessage 
   );
 
   const messagesKey = useMemo(() => JSON.stringify(messages), [messages]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-process only when the serialized messages change; raw `messages` identity churns on every render
   const surfaces = useMemo(() => {
     if (messages.length === 0) return [];
     const processor = new MessageProcessor<ReactCatalogComponent>([basicCatalog], actionHandler);

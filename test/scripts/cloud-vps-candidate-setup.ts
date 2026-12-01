@@ -4,6 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { chmod, chown, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+
 const stage = resolve(process.env.CLOUD_SETUP_STAGE ?? '/stage');
 if (stage === '/' || !stage.startsWith('/')) throw new Error('Dedicated absolute stage required');
 async function inspect(filename: string) {

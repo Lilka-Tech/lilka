@@ -73,8 +73,6 @@ export const TaskExecutionTimelineSchema = z.object({
     dependsOnTaskId: z.string().nullable().optional(),
     completedStepIds: z.string().array().nullish(),
     stepExecutions: z.array(z.object({ stepId: z.string() }).passthrough()).nullish(),
-    agencyVersionId: z.string().nullable().optional(),
-    agencyVersionLabel: z.string().nullable().optional(),
     agentVersions: z.array(z.object({ stepId: z.string() }).passthrough()).nullish(),
     tokensIn: z.number().nullable().optional(),
     tokensOut: z.number().nullable().optional(),

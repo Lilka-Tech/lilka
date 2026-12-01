@@ -1,7 +1,7 @@
-import { listenOwnedLoopback } from '../../../shared/helpers/owned-loopback-endpoints';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { SystemPermissionSnapshot } from '../../../server/shared/schemas/system-permission-status';
+import { listenOwnedLoopback } from '../../../shared/helpers/owned-loopback-endpoints';
 
 export async function startSystemPermissionBridge(observe: () => SystemPermissionSnapshot) {
   const token = randomBytes(32).toString('hex');

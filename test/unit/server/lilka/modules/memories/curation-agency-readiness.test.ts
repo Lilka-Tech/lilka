@@ -11,6 +11,7 @@ import { HistoryCurationService } from '@/server/lilka/memories/domain/services/
 
 it('requires reviewed stage configuration without rewriting legacy agencies', async () => {
   const service = Object.create(HistoryCurationService.prototype);
+  service.history = { setting: async () => ({ chroniclesEnabled: false, policy: { enabled: false }, rules: [] }) } as any;
   const step: any = {
     id: '00000000-0000-4000-8000-000000000001',
     agencyId: '00000000-0000-4000-8000-000000000002',
@@ -52,14 +53,12 @@ it('requires reviewed stage configuration without rewriting legacy agencies', as
   await expect(configured(true)).rejects.toThrow('image-capable');
   step.curationStage = 'summary';
   await configured(true);
-  await expect(service.validateAgency('chronicle', false)).rejects.toThrow('explicit curation stage');
-  step.curationStage = 'chronicle';
-  await service.validateAgency('chronicle', false);
-  await expect(configured(false)).rejects.toThrow('explicit curation stage');
+  await expect(configured(false)).resolves.toBeDefined();
 });
 
 it('accepts the explicit canonical USER template and blocks customized project prompts', async () => {
   const service = Object.create(HistoryCurationService.prototype);
+  service.history = { setting: async () => ({ chroniclesEnabled: false, policy: { enabled: false }, rules: [] }) } as any;
   const agencyId = '00000000-0000-4000-8000-000000000101';
   const stages = ['classify', 'operational', 'summary'];
   const descriptions = [MEMORY_REVIEW_STEP_DESCRIPTION, MEMORY_EXTRACT_STEP_DESCRIPTION, MEMORY_NOTIFICATION_STEP_DESCRIPTION];
