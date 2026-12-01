@@ -1,4 +1,5 @@
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { IMPROVEMENT_PROPOSAL_CREATOR } from '@/server/lilka/improvements/domain/contracts/improvement-proposal-creator.port';
 import { ImprovementCompensationService } from '@/server/lilka/improvements/domain/services/improvement-compensation.service';
@@ -19,7 +20,6 @@ import { skillPackageVersion } from '@/server/lilka/skills/domain/services/skill
 import { SkillMutationService } from '@/server/lilka/skills/domain/services/skill-mutation.service';
 import { SkillFilesystemAdapter } from '@/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';

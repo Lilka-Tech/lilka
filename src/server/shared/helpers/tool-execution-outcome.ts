@@ -5,10 +5,11 @@
 export function toolExecutionFailureCode(output: unknown): string | null {
   if (!output || typeof output !== 'object' || Array.isArray(output)) return null;
   const value = output as Record<string, unknown>;
-  const nestedError = value.error && typeof value.error === 'object' ? value.error as Record<string, unknown> : null;
+  const nestedError = value.error && typeof value.error === 'object' ? (value.error as Record<string, unknown>) : null;
   const hasError = typeof value.error === 'string' && value.error.trim().length > 0;
-  const explicitFailure = value.isError === true ||
-    (value.ok === false && (typeof value.errorCode === 'string' || hasError && typeof value.code === 'string')) ||
+  const explicitFailure =
+    value.isError === true ||
+    (value.ok === false && (typeof value.errorCode === 'string' || (hasError && typeof value.code === 'string'))) ||
     (value.success === false && (hasError || typeof value.code === 'string' || typeof nestedError?.code === 'string')) ||
     (typeof value.exitCode === 'number' && value.exitCode !== 0);
   if (!explicitFailure) return null;

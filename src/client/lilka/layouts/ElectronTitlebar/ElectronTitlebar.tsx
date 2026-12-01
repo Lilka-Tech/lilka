@@ -9,10 +9,10 @@ import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/compon
 import { ProjectWorktreeSwitcher } from '@/client/lilka/features/projects/components/ProjectWorktreeSwitcher';
 import { HarnessCategorySwitcher } from '@/client/lilka/features/projects/harness/HarnessCategorySwitcher';
 import { projectHasGitWorkspace } from '@/client/lilka/features/projects/projectGitWorkspace';
-import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { harnessHasLeftSidebar, projectWorkspaceContextFromPath } from '@/client/lilka/features/projects/workspacePathContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { resolveProjectsNavTarget } from '@/client/lilka/lib/projectWorkspaceStorage';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 

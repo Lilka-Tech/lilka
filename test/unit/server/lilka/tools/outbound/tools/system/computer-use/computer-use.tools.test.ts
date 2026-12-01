@@ -158,7 +158,7 @@ describe('ComputerUseToolsProvider — shell-backed tools', () => {
 
   it('computer_get_accessibility_tree returns a tree for the frontmost app without throwing', async () => {
     const execAsync = mock(async (command: string) => {
-      expect(command).toStartWith('osascript');
+      expect(command).toStartWith('exec osascript');
       expect(command).toContain('frontmost is true');
       return { stdout: SAMPLE_AX_STDOUT, stderr: '' };
     });

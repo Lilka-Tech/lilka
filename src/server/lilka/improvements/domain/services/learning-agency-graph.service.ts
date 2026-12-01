@@ -110,6 +110,7 @@ export class LearningAgencyGraphService {
       if (!ids.has(graph.entryStepId)) throw new BadRequestException('Graph entry does not exist');
       walk(graph.entryStepId);
       if (visited.size !== graph.steps.length) throw new BadRequestException('Graph contains unreachable steps');
+      // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
       new AgencyGraphTopologyService().validate({ ...agency, entryStepId: graph.entryStepId, steps: graph.steps });
       await this.access.resolve({ scopeType: MemoryStoreScopeType.PROJECT, projectId: input.projectId, expectedPrincipal: authorization.principalId }, true);
       for (const step of graph.steps) {

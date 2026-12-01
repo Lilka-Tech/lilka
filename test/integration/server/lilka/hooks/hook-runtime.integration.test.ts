@@ -295,22 +295,61 @@ describe('cancellation and fallback recovery boundaries', () => {
 
 it('does not repeat a successful side effect when completed lifecycle persistence fails', async () => {
   let executions = 0;
-  await expect(runtime.execute({
-    plan: plan([action({ failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 0 } })]),
-    state: {},
-    executeAction: async () => { executions++; return {}; },
-    onEvent: event => { if (event.status === 'completed') throw new Error('SQLITE_BUSY'); },
-  })).rejects.toMatchObject({ code: 'HOOK_EVENT_PERSISTENCE_FAILED' });
+  await expect(
+    runtime.execute({
+      plan: plan([action({ failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 0 } })]),
+      state: {},
+      executeAction: async () => {
+        executions++;
+        return {};
+      },
+      onEvent: (event) => {
+        if (event.status === 'completed') throw new Error('SQLITE_BUSY');
+      },
+    }),
+  ).rejects.toMatchObject({ code: 'HOOK_EVENT_PERSISTENCE_FAILED' });
   expect(executions).toBe(1);
 });
 
 it('does not start an action when its start event cannot be persisted, even with continue policy', async () => {
   let executions = 0;
-  await expect(runtime.execute({
-    plan: plan([action({ failurePolicy: { kind: 'continue' } }), action({ id: id(2) })]),
-    state: {},
-    executeAction: async () => { executions++; return {}; },
-    onEvent: () => { throw new Error('SYNTHETIC_WRITER_UNAVAILABLE'); },
-  })).rejects.toMatchObject({ code: 'HOOK_EVENT_PERSISTENCE_FAILED' });
+  await expect(
+    runtime.execute({
+      plan: plan([action({ failurePolicy: { kind: 'continue' } }), action({ id: id(2) })]),
+      state: {},
+      executeAction: async () => {
+        executions++;
+        return {};
+      },
+      onEvent: () => {
+        throw new Error('SYNTHETIC_WRITER_UNAVAILABLE');
+      },
+    }),
+  ).rejects.toMatchObject({ code: 'HOOK_EVENT_PERSISTENCE_FAILED' });
   expect(executions).toBe(0);
+});
+
+it('runs a sequential first step plus its parallel peer, then waits before the next sequential step', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const started: string[] = [];
+  const completed: string[] = [];
+  const execution = runtime.execute({
+    plan: plan([action({ id: id(1) }), action({ id: id(2), parallel: true }), action({ id: id(3) })]),
+    state: {},
+    executeAction: async (item) => {
+      started.push(item.id);
+      if (item.id === id(1) || item.id === id(2)) await gate;
+      completed.push(item.id);
+      return {};
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(started).toEqual([id(1), id(2)]);
+  release();
+  await execution;
+  expect(completed.slice(0, 2).sort()).toEqual([id(1), id(2)].sort());
+  expect(completed).toContain(id(3));
 });

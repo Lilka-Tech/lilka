@@ -1,14 +1,10 @@
-import { DesktopSignInEntity } from '../auth/domain/entities/desktop-sign-in.entity';
-import { SecretVaultJournalEntity } from '../cloud/domain/entities/secret-vault-journal.entity';
-import { ProjectSecretMetadataEntity } from '../projects/domain/entities/project-secret-metadata.entity';
-import { ProjectSecretAuditEventEntity } from '../projects/domain/entities/project-secret-audit-event.entity';
-import { SecretShareEntity } from '../projects/domain/entities/secret-share.entity';
 import { CloudHarnessCheckpointEntity } from '../../runner/harness/domain/entities/cloud-harness-checkpoint.entity';
 import { CloudHarnessSessionEntity } from '../../runner/harness/domain/entities/cloud-harness-session.entity';
 import { AgencyCatalogEntryEntity } from '../agency-catalog/domain/entities/agency-catalog-entry.entity';
 import { MarketplaceAppearanceIconEntity } from '../appearance/domain/entities/marketplace-appearance-icon.entity';
 import { MarketplaceAppearanceThemeEntity } from '../appearance/domain/entities/marketplace-appearance-theme.entity';
 import { AuthSessionEntity } from '../auth/domain/entities/auth-session.entity';
+import { DesktopSignInEntity } from '../auth/domain/entities/desktop-sign-in.entity';
 import { BillingCustomerEntity } from '../billing/domain/entities/billing-customer.entity';
 import { BillingEventEntity } from '../billing/domain/entities/billing-event.entity';
 import { BillingPlanEntity } from '../billing/domain/entities/billing-plan.entity';
@@ -32,6 +28,7 @@ import { CloudProjectFileEntity } from '../cloud/domain/entities/cloud-project-f
 import { CloudAuditEventEntity, CloudCallbackDeliveryEntity, CloudDeadLetterEntity, CloudKillSwitchEntity } from '../cloud/domain/entities/operations.entity';
 import { ProjectSharingStateEntity } from '../cloud/domain/entities/project-sharing-state.entity';
 import { SecretBindingEntity, SecretMetadataEntity } from '../cloud/domain/entities/secret-metadata.entity';
+import { SecretVaultJournalEntity } from '../cloud/domain/entities/secret-vault-journal.entity';
 import { WebhookDeliveryEntity } from '../cloud/domain/entities/webhook-delivery.entity';
 import { WebhookEndpointEntity } from '../cloud/domain/entities/webhook-endpoint.entity';
 import { CloudTaskCommentEntity, CloudTaskEntity } from '../cloud-tasks/domain/entities/cloud-task.entity';
@@ -39,6 +36,9 @@ import { TenantApiKeyEntity } from '../marketplace/domain/entities/api-key.entit
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { ProjectInviteEntity } from '../projects/domain/entities/project-invite.entity';
 import { ProjectMemberEntity } from '../projects/domain/entities/project-member.entity';
+import { ProjectSecretAuditEventEntity } from '../projects/domain/entities/project-secret-audit-event.entity';
+import { ProjectSecretMetadataEntity } from '../projects/domain/entities/project-secret-metadata.entity';
+import { SecretShareEntity } from '../projects/domain/entities/secret-share.entity';
 import { SkillCatalogEntryEntity } from '../skill-catalog/domain/entities/skill-catalog-entry.entity';
 import { TenantEntity } from '../tenancy/domain/entities/tenant.entity';
 import { TenantAuditEventEntity } from '../tenancy/domain/entities/tenant-audit-event.entity';

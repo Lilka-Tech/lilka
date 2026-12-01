@@ -1,9 +1,9 @@
-import { CloneLocalProjectUseCase } from '../../domain/use-cases/clone-local-project.use-case';
+import { access, readdir } from 'node:fs/promises';
+import { join, relative } from 'node:path';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
-import type { DesktopContextData } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { z } from 'zod';
 import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import {
@@ -29,28 +29,33 @@ import {
   MutationUnlinkAgentInput,
   MutationUpdateProjectInput,
   ProjectDetailResponseSchema,
-  ProjectSystemOneConnectionResultSchema,
-  TestProjectSystemOneConnectionSchema,
+  type ProjectFolderCandidate,
+  ProjectFolderCandidatesResponseSchema,
   ProjectGitOriginsResponseSchema,
   ProjectListResponseSchema,
   ProjectSyncStateResponseSchema,
+  ProjectSystemOneConnectionResultSchema,
   QueryProjectByIdInput,
   type RemoveConversationInput,
   SaveRemoteProjectsInputSchema,
   SyncProjectGitOriginsInputSchema,
+  TestProjectSystemOneConnectionSchema,
   type UnlinkAgencyInput,
   type UnlinkAgentInput,
   UpdateProjectGitOriginsInputSchema,
   type UpdateProjectInput,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { toProjectDetailResponse, toProjectListResponse } from '@/server/lilka/projects/inbound/mappers/project-response.mapper';
+import type { DesktopContextData } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { GitWorkspaceKind, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
+import { ProjectSystemOneConnectionService } from '../../domain/services/project-system-one-connection.service';
 import { ProjectWorkspacePolicyService } from '../../domain/services/project-workspace-policy.service';
 import { AddConversationToProjectUseCase } from '../../domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from '../../domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '../../domain/use-cases/build-project-snapshot.use-case';
+import { CloneLocalProjectUseCase } from '../../domain/use-cases/clone-local-project.use-case';
 import { CloneProjectGitOriginsUseCase } from '../../domain/use-cases/clone-project-git-origins.use-case';
 import { CreateProjectUseCase } from '../../domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from '../../domain/use-cases/delete-project.use-case';
@@ -66,7 +71,6 @@ import { RemoveConversationFromProjectUseCase } from '../../domain/use-cases/rem
 import { SyncProjectGitOriginsUseCase } from '../../domain/use-cases/sync-project-git-origins.use-case';
 import { UnlinkAgencyFromProjectUseCase } from '../../domain/use-cases/unlink-agency-from-project.use-case';
 import { UnlinkAgentFromProjectUseCase } from '../../domain/use-cases/unlink-agent-from-project.use-case';
-import { ProjectSystemOneConnectionService } from '../../domain/services/project-system-one-connection.service';
 import { UpdateProjectUseCase } from '../../domain/use-cases/update-project.use-case';
 import { UpdateProjectGitOriginsUseCase } from '../../domain/use-cases/update-project-git-origins.use-case';
 
@@ -103,7 +107,8 @@ export class ProjectRouter {
     this.logger.setContext(ProjectRouter.name);
   }
 
-  private async toProjectDetail(project: ProjectEntity, conversationIds?: string[]) {
+  private async toProjectDetail(project: ProjectEntity, requestedConversationIds?: string[]) {
+    let conversationIds = requestedConversationIds;
     if (conversationIds === undefined) {
       const [queryResult, queryErr] = await this.queryProjectByIdUseCase.execute(project.id);
       if (queryErr) throw queryErr;
@@ -145,6 +150,42 @@ export class ProjectRouter {
     if (queryErr) throw queryErr;
     if (!queryResult) return null;
     return this.toProjectDetail(queryResult.project, queryResult.conversationIds);
+  }
+
+  @Query({ input: z.object({ id: z.string() }), output: ProjectFolderCandidatesResponseSchema })
+  async listProjectFolderCandidates(@Input() data: { id: string }): Promise<ProjectFolderCandidate[]> {
+    const project = await this.projectRepository.findById(data.id);
+    if (!project) throw new NotFoundException(`Project not found: ${data.id}`);
+    const root = project.localFolderPath?.trim();
+    if (!root) return [];
+    const excluded = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'coverage', '.next', '.turbo', 'target', 'vendor', '.cache']);
+    const controlPath = project.harnessRepositoryPath?.trim() || null;
+    const candidates: ProjectFolderCandidate[] = [];
+    const visit = async (directory: string, depth: number): Promise<void> => {
+      if (depth > 2 || candidates.length >= 200) return;
+      const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+      for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
+        if (!entry.isDirectory() || excluded.has(entry.name)) continue;
+        const absolutePath = join(directory, entry.name);
+        if (entry.name.startsWith('.') && entry.name !== '.agents') continue;
+        const hasDotAgents = await access(join(absolutePath, '.agents'))
+          .then(() => true)
+          .catch(() => false);
+        if (entry.name !== '.agents') {
+          candidates.push({
+            name: entry.name,
+            relativePath: relative(root, absolutePath),
+            absolutePath,
+            hasDotAgents,
+            isRegisteredSubproject: false,
+            isControlFolder: controlPath === absolutePath,
+          });
+        }
+        await visit(absolutePath, depth + 1);
+      }
+    };
+    await visit(root, 0);
+    return candidates;
   }
 
   @Mutation({ input: MutationCreateProjectInput, output: ProjectDetailResponseSchema })

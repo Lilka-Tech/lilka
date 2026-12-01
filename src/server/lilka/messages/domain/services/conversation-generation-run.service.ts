@@ -1,21 +1,15 @@
-import { acpRawReaderBudget } from '../../outbound/adapters/acp-bounded-reader';
-import { fullPersistenceRecovery } from './full-persistence-recovery';
-import { backendProcessMemory } from './backend-process-memory';
-import { transportOwner, currentTransportObserver } from '@/server/lilka/transport/transport-owner';
-import { DataSource } from 'typeorm';
-import { readClosedExecutionDetails, closedStreamPresentation, type ClosedExecutionDetailInput } from './closed-execution-details';
-import { retainClosedRunState, releaseClosedRunState, closedDiagnosticMessage, closedStateBytes, compactClosedRunState } from './closed-execution-budget';
-import { ConversationOrphanPrefixRecoveryService } from './conversation-orphan-prefix-recovery.service';
-import { ConversationLiveWindow } from './conversation-live-window';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { replayStreamBudget, reserveStreamBytes, streamResourceSnapshot } from './stream-resource-budget';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
+import { acpRawReaderBudget } from '@/server/lilka/messages/domain/services/acp-bounded-reader';
 import { ClosedAgentExecutorService, type ClosedExecutionResult } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
+import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { replayStreamBudget, reserveStreamBytes, streamResourceSnapshot } from '@/server/shared/helpers/http/stream-resource-budget';
+import { currentTransportObserver, transportOwner } from '@/server/shared/helpers/http/transport-owner';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
-import type { GenerationInterruptionCode, MessageStreamChunk, ConversationGenerationTransportChunk } from '@/server/shared/types/message-generation.type';
+import type { ConversationGenerationTransportChunk, GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
@@ -28,10 +22,16 @@ import type {
 import { GenerateConversationStreamUseCase } from '../use-cases/generate-conversation-stream.use-case';
 import { AcpUserPromptCoordinator } from './acp-user-prompt-coordinator.service';
 import { dispatchAgentExecution } from './agent-execution-dispatch';
+import { backendProcessMemory } from './backend-process-memory';
 import { ClosedConversationSessionService } from './closed-conversation-session.service';
+import { closedDiagnosticMessage, closedStateBytes, compactClosedRunState, releaseClosedRunState, retainClosedRunState } from './closed-execution-budget';
 import { ClosedExecutionCheckpointService } from './closed-execution-checkpoint.service';
+import { type ClosedExecutionDetailInput, closedStreamPresentation, readClosedExecutionDetails } from './closed-execution-details';
+import { ConversationLiveWindow } from './conversation-live-window';
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
+import { ConversationOrphanPrefixRecoveryService } from './conversation-orphan-prefix-recovery.service';
 import { type GraphExecution, graphExecutionFromMetadata } from './decision-graph-execution-inspection';
+import { fullPersistenceRecovery } from './full-persistence-recovery';
 import { isHookConfigurationError } from './hook-configuration-error';
 import { isInternalPersistenceError } from './internal-persistence-error';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
@@ -240,7 +240,9 @@ export class ConversationGenerationRunService {
       streams: { ...streamResourceSnapshot(observerRequest?.ownerId), acpRawReader: acpRawReaderBudget.snapshot() },
       observerRequest,
       backendProcessMemory: backendProcessMemory(),
-      dialogueStorage: this.subagentDialogueCoordinator ? await this.subagentDialogueCoordinator.storageDiagnostics() : { status: 'unavailable' as const, reason: 'dialogue-unavailable' },
+      dialogueStorage: this.subagentDialogueCoordinator
+        ? await this.subagentDialogueCoordinator.storageDiagnostics()
+        : { status: 'unavailable' as const, reason: 'dialogue-unavailable' },
       storage: this.journal ? await this.journal.storageDiagnostics() : { status: 'unavailable' as const, reason: 'journal-unavailable' },
     };
   }
@@ -649,7 +651,10 @@ export class ConversationGenerationRunService {
         snapshotEventIndex: boundary?.nextEventIndex ?? 0,
         pendingPrompts: run ? (this.acpUserPromptCoordinator.getPending(input.runId) ? [this.acpUserPromptCoordinator.getPending(input.runId)] : []) : [],
       };
-      if (owner) { owner.accept(dto, release); transferred = true; }
+      if (owner) {
+        owner.accept(dto, release);
+        transferred = true;
+      }
       return dto;
     } finally {
       if (!transferred) release();

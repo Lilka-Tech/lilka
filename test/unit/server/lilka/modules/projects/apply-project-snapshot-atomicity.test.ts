@@ -128,7 +128,6 @@ describe('ApplyProjectSnapshot transaction boundary', () => {
       unused,
       unused,
       unused,
-      undefined,
       unitOfWork,
     );
     const snapshot = {

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { EDITOR_TAB_WIDTH } from './editorTabMetrics';
 
-export const EDITOR_TAB_HEIGHT = 36;
+export const EDITOR_TAB_HEIGHT = 33;
 
 export const editorTabsBarStyle: CSSProperties = {
   display: 'flex',
@@ -11,25 +11,26 @@ export const editorTabsBarStyle: CSSProperties = {
   minHeight: 40,
   maxHeight: 40,
   flexShrink: 0,
-  padding: '4px 4px 0',
+  padding: '6px 6px 0',
   boxSizing: 'border-box',
   background: 'var(--lk-bg-2)',
   borderBottom: '1px solid var(--lk-border)',
+  overflow: 'visible',
 };
 
-/** Tabs hoisted into the work side-panel title band (inside the active menu segment). */
+/** Browser-style tab strip docked in the 40px top band of the work side panel. */
 export const editorTabsBarDockedStyle: CSSProperties = {
   display: 'flex',
-  alignItems: 'center',
+  alignItems: 'flex-end',
   minWidth: 0,
-  height: 28,
-  minHeight: 28,
-  maxHeight: 28,
+  width: '100%',
+  height: '100%',
   flex: 1,
-  padding: 0,
+  padding: '6px 6px 0',
   boxSizing: 'border-box',
   background: 'transparent',
   borderBottom: 0,
+  overflow: 'visible',
 };
 
 export const editorTabsScrollStyle: CSSProperties = {
@@ -41,22 +42,23 @@ export const editorTabsScrollStyle: CSSProperties = {
   overflowX: 'auto',
   overflowY: 'hidden',
   scrollbarWidth: 'none',
+  height: EDITOR_TAB_HEIGHT + 1,
+  marginBottom: -1,
 };
 
 export const editorTabsScrollDockedStyle: CSSProperties = {
   ...editorTabsScrollStyle,
-  alignItems: 'center',
-  alignSelf: 'stretch',
-  height: '100%',
 };
 
 export const editorTabAddButtonStyle: CSSProperties = {
   display: 'grid',
   placeItems: 'center',
   alignSelf: 'flex-end',
-  width: 32,
-  minWidth: 32,
-  height: EDITOR_TAB_HEIGHT,
+  width: 26,
+  minWidth: 26,
+  height: 26,
+  marginLeft: 3,
+  marginBottom: 4,
   padding: 0,
   flexShrink: 0,
   boxSizing: 'border-box',
@@ -69,10 +71,6 @@ export const editorTabAddButtonStyle: CSSProperties = {
 
 export const editorTabAddButtonDockedStyle: CSSProperties = {
   ...editorTabAddButtonStyle,
-  alignSelf: 'center',
-  width: 28,
-  minWidth: 28,
-  height: 24,
 };
 
 export function editorTabsScrollStyleFor(docked: boolean): CSSProperties {
@@ -83,29 +81,34 @@ export function editorTabAddButtonStyleFor(docked: boolean): CSSProperties {
   return docked ? editorTabAddButtonDockedStyle : editorTabAddButtonStyle;
 }
 
-export function editorTabStyle(selected: boolean, monospace = false, docked = false): CSSProperties {
-  const height = docked ? 24 : EDITOR_TAB_HEIGHT;
+export function editorTabStyle(selected: boolean, monospace = false, _docked = false): CSSProperties {
   return {
     display: 'flex',
     alignItems: 'center',
     gap: 6,
-    padding: docked ? '0 8px' : '0 10px',
-    width: EDITOR_TAB_WIDTH,
-    minWidth: EDITOR_TAB_WIDTH,
-    maxWidth: EDITOR_TAB_WIDTH,
-    height,
+    padding: '0 10px',
+    flex: `1 1 ${EDITOR_TAB_WIDTH}px`,
+    minWidth: 88,
+    maxWidth: 196,
+    height: selected ? EDITOR_TAB_HEIGHT + 1 : EDITOR_TAB_HEIGHT,
+    marginBottom: selected ? 0 : 1,
     boxSizing: 'border-box',
-    flexShrink: 0,
-    background: selected ? (docked ? 'var(--lk-bg-3)' : 'var(--lk-bg)') : 'transparent',
-    border: 0,
-    borderRadius: docked ? 6 : '8px 8px 0 0',
+    background: selected ? 'var(--lk-bg)' : 'transparent',
+    borderTop: selected ? '1px solid color-mix(in oklab, var(--lk-border) 82%, transparent)' : '1px solid transparent',
+    borderLeft: selected ? '1px solid color-mix(in oklab, var(--lk-border) 82%, transparent)' : '1px solid transparent',
+    borderRight: selected ? '1px solid color-mix(in oklab, var(--lk-border) 82%, transparent)' : '1px solid transparent',
+    borderBottom: 0,
+    borderRadius: '8px 8px 0 0',
+    position: 'relative',
+    zIndex: selected ? 2 : 0,
     color: selected ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-    fontSize: docked ? 11 : 11.5,
-    fontWeight: selected ? 600 : 400,
+    fontSize: 11.5,
+    fontWeight: selected ? 500 : 400,
     fontFamily: monospace ? 'var(--lk-ff-mono)' : undefined,
     cursor: 'pointer',
     userSelect: 'none',
     outline: 'none',
     overflow: 'hidden',
+    flexShrink: 1,
   };
 }

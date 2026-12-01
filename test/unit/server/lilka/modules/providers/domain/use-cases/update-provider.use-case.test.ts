@@ -256,15 +256,37 @@ it('marks a provider configured when adding only named keys without selecting an
   expect(syncs).toBe(0);
 });
 
-
 describe('imported blank credential slots', () => {
   it('configures one slot while preserving other empty slots and existing secrets', async () => {
-    const existing = { id: 'provider', name: 'custom', configurationRequired: true, credentials: [
-      { id: 'one', name: 'One', apiKey: '' }, { id: 'two', name: 'Two', apiKey: '' }, { id: 'three', name: 'Three', apiKey: 'local-secret' },
-    ] };
+    const existing = {
+      id: 'provider',
+      name: 'custom',
+      configurationRequired: true,
+      credentials: [
+        { id: 'one', name: 'One', apiKey: '' },
+        { id: 'two', name: 'Two', apiKey: '' },
+        { id: 'three', name: 'Three', apiKey: 'local-secret' },
+      ],
+    };
     let written: any;
-    const useCase = new UpdateProviderUseCase({ info() {}, debug() {} } as any, { update: async (_id: string, data: any) => { written = data; } } as any, {} as any, { execute: async () => existing } as any);
-    await useCase.execute({ id: 'provider', credentials: [{ id: 'one', name: 'One', apiKey: 'configured' }, { id: 'two', name: 'Two' }, { id: 'three', name: 'Three' }] });
+    const useCase = new UpdateProviderUseCase(
+      { info() {}, debug() {} } as any,
+      {
+        update: async (_id: string, data: any) => {
+          written = data;
+        },
+      } as any,
+      {} as any,
+      { execute: async () => existing } as any,
+    );
+    await useCase.execute({
+      id: 'provider',
+      credentials: [
+        { id: 'one', name: 'One', apiKey: 'configured' },
+        { id: 'two', name: 'Two' },
+        { id: 'three', name: 'Three' },
+      ],
+    });
     expect(written.credentials.map((item: any) => item.apiKey)).toEqual(['configured', '', 'local-secret']);
   });
 });

@@ -1,4 +1,3 @@
-import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
 import { type CSSProperties, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
@@ -17,12 +16,13 @@ import {
   toStartedLabel,
 } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { LiveProgress } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
-import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
 import { isCloudExecutionTask } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
 import { t as uiText } from '@/client/lilka/i18n';
+import { projectAgenciesPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 
 export interface AgencyConversationExecutionPanelProps {
@@ -284,7 +284,12 @@ export function AgencyConversationExecutionPanel({
       )}
 
       <div style={panelBodyStyle}>
-        {projectId && <details><summary>{uiText('hooks.inspection.title')}</summary><HookExecutionInspection projectId={projectId} taskId={hydratedTask.id} /></details>}
+        {projectId && (
+          <details>
+            <summary>{uiText('hooks.inspection.title')}</summary>
+            <HookExecutionInspection projectId={projectId} taskId={hydratedTask.id} />
+          </details>
+        )}
         {hideHeader && (
           <div
             style={{

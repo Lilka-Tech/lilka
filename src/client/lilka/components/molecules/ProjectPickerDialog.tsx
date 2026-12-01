@@ -5,10 +5,16 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
 import { t as uiText } from '@/client/lilka/i18n';
 
+const GLOBAL_SCOPE_SENTINEL = '__global_dotagents__';
+
 export interface ProjectPickerDialogProps {
   title?: string;
   description?: string;
   onSelect: (projectId: string) => void;
+  onSelectGlobal?: () => void;
+  allowGlobal?: boolean;
+  globalLabel?: string;
+  globalDescription?: string;
   onClose: () => void;
   /** When true the dialog is in a pending state (e.g. copying). */
   isPending?: boolean;
@@ -68,7 +74,7 @@ const listStyle: CSSProperties = {
   padding: 8,
   display: 'flex',
   flexDirection: 'column',
-  gap: 2,
+  gap: 4,
 };
 
 const itemStyle = (selected: boolean): CSSProperties => ({
@@ -99,19 +105,23 @@ export function ProjectPickerDialog({
   title = uiText('components.select.project.3d8174'),
   description,
   onSelect,
+  onSelectGlobal,
+  allowGlobal = false,
+  globalLabel = 'Global (~/.agents)',
+  globalDescription = 'Disponível para todos os projetos em ~/.agents',
   onClose,
   isPending = false,
 }: ProjectPickerDialogProps) {
   const { projects, isLoading } = useProjects();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(allowGlobal ? GLOBAL_SCOPE_SENTINEL : null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  // Auto-select when there is only one project
+  // Auto-select when there is only one project (and global is not offered)
   useEffect(() => {
-    if (projects.length === 1 && !selectedId) {
+    if (!allowGlobal && projects.length === 1 && !selectedId) {
       setSelectedId(projects[0].id);
     }
-  }, [projects, selectedId]);
+  }, [allowGlobal, projects, selectedId]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -122,7 +132,12 @@ export function ProjectPickerDialog({
   }, [isPending, onClose]);
 
   const handleConfirm = () => {
-    if (selectedId) onSelect(selectedId);
+    if (!selectedId) return;
+    if (selectedId === GLOBAL_SCOPE_SENTINEL && allowGlobal) {
+      onSelectGlobal?.();
+      return;
+    }
+    onSelect(selectedId);
   };
 
   return (
@@ -143,10 +158,28 @@ export function ProjectPickerDialog({
         </div>
 
         <div style={listStyle}>
+          {allowGlobal && (
+            <button
+              type="button"
+              onClick={() => setSelectedId(GLOBAL_SCOPE_SENTINEL)}
+              style={itemStyle(selectedId === GLOBAL_SCOPE_SENTINEL)}
+              aria-pressed={selectedId === GLOBAL_SCOPE_SENTINEL}
+            >
+              <span style={{ fontSize: 16 }}>
+                <Icon name="Web" size="sm" />
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{globalLabel}</div>
+                <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {globalDescription}
+                </div>
+              </div>
+            </button>
+          )}
           {isLoading && (
             <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>{uiText('components.loading.projects.38fcd6')}</div>
           )}
-          {!isLoading && projects.length === 0 && (
+          {!isLoading && !allowGlobal && projects.length === 0 && (
             <div style={{ padding: 16, color: 'var(--lk-fg-3)', fontSize: 12, textAlign: 'center' }}>{uiText('components.no.projects.found.4156e4')}</div>
           )}
           {projects.map((project) => (

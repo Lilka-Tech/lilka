@@ -1,4 +1,3 @@
-import type { JournalTranscriptRetention } from '../services/journal-transcript-retention';
 import type { ToolSet } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -15,6 +14,7 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
+import type { JournalTranscriptRetention } from '../services/journal-transcript-retention';
 import type { SubagentExecutionContext } from './subagent-executor.contract';
 
 /** Runtime-owned child execution controls; never populated from model output. */

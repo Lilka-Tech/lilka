@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import type { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { WorkBrowserToolsProvider } from '@/server/lilka/tools/outbound/tools/system/work-browser/work-browser.tools';
-import type { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ToolDiscoveryService', () => {
@@ -128,17 +128,28 @@ describe('ToolDiscoveryService', () => {
       },
     } as WorkBrowserPort;
     const tools = new WorkBrowserToolsProvider(browser).build();
-    const service = new ToolDiscoveryService(createPinoLoggerMock() as never, {
-      get: (name: string) => tools[name],
-      values: () => Object.values(tools),
-    } as never, mockDispatcher, mockMcpToolClient);
+    const service = new ToolDiscoveryService(
+      createPinoLoggerMock() as never,
+      {
+        get: (name: string) => tools[name],
+        values: () => Object.values(tools),
+      } as never,
+      mockDispatcher,
+      mockMcpToolClient,
+    );
     const permitted = ['work_browser_list_tabs'];
     const scope = { executionScope: { projectId: 'project-a' } };
     expect(await service.execute('work_browser_list_tabs', {}, permitted, undefined, [], scope)).toMatchObject({ tabs: [{ title: 'project-a' }] });
-    expect(await service.execute('work_browser_list_tabs', { __activeProjectId: 'project-b' }, permitted, undefined, [], scope)).toMatchObject({ tabs: [{ title: 'project-a' }] });
+    expect(await service.execute('work_browser_list_tabs', { __activeProjectId: 'project-b' }, permitted, undefined, [], scope)).toMatchObject({
+      tabs: [{ title: 'project-a' }],
+    });
     expect(projects).toEqual(['project-a', 'project-a']);
-    expect(await service.execute('work_browser_list_tabs', { __activeProjectId: 'project-b' }, permitted)).toMatchObject({ error: expect.stringContaining('active project') });
-    expect(await service.execute('work_browser_list_tabs', {}, [], undefined, [], scope)).toMatchObject({ error: expect.stringContaining('Permission denied') });
+    expect(await service.execute('work_browser_list_tabs', { __activeProjectId: 'project-b' }, permitted)).toMatchObject({
+      error: expect.stringContaining('active project'),
+    });
+    expect(await service.execute('work_browser_list_tabs', {}, [], undefined, [], scope)).toMatchObject({
+      error: expect.stringContaining('Permission denied'),
+    });
     expect(projects).toHaveLength(2);
   });
   it('lets the custom runtime validate rejected input so it can record the revision attempt', async () => {

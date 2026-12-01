@@ -1,5 +1,3 @@
-import { RemoteTranscriptionService } from './remote-transcription.service';
-import { WhisperModelStore } from './whisper-model-store';
 import { execFile } from 'node:child_process';
 import { access, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -11,8 +9,11 @@ import {
   formatTranscriptionPrerequisiteHint,
   type TranscriptionDependency,
 } from '@/server/lilka/tools/domain/services/transcription-prerequisites';
+import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { RemoteTranscriptionService } from './remote-transcription.service';
+import { WhisperModelStore } from './whisper-model-store';
 
 const execFileAsync = promisify(execFile);
 
@@ -200,7 +201,7 @@ export class TranscriptionService {
 
   private async resolveRemote(model?: WhisperModel, language?: string) {
     if (model) return null;
-    let settings;
+    let settings: UserSettingsEntity | null | undefined;
     try {
       settings = await this.userSettings?.execute();
     } catch {
@@ -246,7 +247,7 @@ export class TranscriptionService {
   }
 
   private async resolveDefaults(model?: WhisperModel, language?: string): Promise<{ model: WhisperModel; language?: string }> {
-    let settings;
+    let settings: UserSettingsEntity | null | undefined;
     try {
       settings = !model || !language?.trim() ? await this.userSettings?.execute() : null;
     } catch {

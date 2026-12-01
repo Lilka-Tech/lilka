@@ -105,9 +105,7 @@
             "decode": "json",
             "data": { "op": "path", "path": "/" }
           },
-          "integrationRequirements": [
-            { "kind": "tool", "ref": "http_request", "description": "Extract API bound locally; credentials resolved server-side." }
-          ]
+          "integrationRequirements": [{ "kind": "tool", "ref": "http_request", "description": "Extract API bound locally; credentials resolved server-side." }]
         },
         "modelPolicy": {
           "requirements": {

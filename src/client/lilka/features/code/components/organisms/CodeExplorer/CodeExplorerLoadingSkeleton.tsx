@@ -10,7 +10,7 @@ const blockStyle: CSSProperties = {
 
 export function CodeExplorerTreeSkeleton({ rows = 12 }: { rows?: number }) {
   return (
-    <div aria-busy="true" aria-label={uiText('code.loading.project.files.9b8d15')} style={{ padding: '2px 0' }}>
+    <div role="status" aria-busy="true" aria-label={uiText('code.loading.project.files.9b8d15')} style={{ padding: '2px 0' }}>
       {Array.from({ length: rows }, (_, index) => (
         <div
           key={index}
@@ -30,6 +30,7 @@ export function CodeExplorerTreeSkeleton({ rows = 12 }: { rows?: number }) {
 export function CodeExplorerGridSkeleton({ cells = 8 }: { cells?: number }) {
   return (
     <div
+      role="status"
       aria-busy="true"
       aria-label={uiText('code.loading.files.5b6171')}
       style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 8, padding: '4px 2px' }}

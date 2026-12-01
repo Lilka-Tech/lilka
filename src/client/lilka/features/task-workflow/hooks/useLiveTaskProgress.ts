@@ -27,9 +27,9 @@ import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/
 import type { LiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
 import { applyCloudTaskLiveEvent, type CloudTaskLiveEvent } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { isTerminalExecutionEvent, taskLiveSubscriptionManager } from '@/client/lilka/features/task-workflow/hooks/task-live-subscription.manager';
-import { sharedAgencyCacheSubscription, createAgencyCacheWriter } from './agency-cache-subscription';
-import { boundTaskCacheRow, boundTaskCacheRows } from './task-cache-presentation';
 import { apiTrpcClient, trpc } from '@/client/lilka/service';
+import { createAgencyCacheWriter, sharedAgencyCacheSubscription } from './agency-cache-subscription';
+import { boundTaskCacheRow, boundTaskCacheRows } from './task-cache-presentation';
 
 export const DISABLED_TASK_PROGRESS_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -348,24 +348,34 @@ export function useAgencyTaskLiveSync(agencyId: string, enabled = true): void {
     if (!enabled) return;
 
     const writer = createAgencyCacheWriter<Record<string, unknown>>(
-      () => (utilsRef.current.taskRouter.queryTasksByAgencyMetadata.getData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }) ?? []) as unknown as Record<string, unknown>[],
-      tasks => utilsRef.current.taskRouter.queryTasksByAgencyMetadata.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, tasks as never),
+      () =>
+        (utilsRef.current.taskRouter.queryTasksByAgencyMetadata.getData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }) ?? []) as unknown as Record<
+          string,
+          unknown
+        >[],
+      (tasks) => utilsRef.current.taskRouter.queryTasksByAgencyMetadata.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, tasks as never),
       (tasks, raw) => {
         const event = raw as Record<string, unknown>;
         const taskId = typeof event.taskId === 'string' ? event.taskId : null;
         return taskId ? mergeAgencyKanbanTasksWithExecutionEvent(tasks, taskId, event) : tasks;
       },
     );
-    const release = sharedAgencyCacheSubscription.subscribe(`local:${agencyId}`,
-      receive => taskLiveSubscriptionManager.subscribeAgencyExecution(agencyId, receive),
-      raw => {
+    const release = sharedAgencyCacheSubscription.subscribe(
+      `local:${agencyId}`,
+      (receive) => taskLiveSubscriptionManager.subscribeAgencyExecution(agencyId, receive),
+      (raw) => {
         const event = raw as Record<string, unknown>;
         writer.receive(event);
         const projectId = persistedWorkspaceProjectId(event);
         if (projectId) void utilsRef.current.worktreeRouter.listProjectWorktrees.invalidate({ projectId });
-        if ((event.type === 'task.comment.posted' || event.kind === 'task.comment.posted') && typeof event.taskId === 'string') void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId: event.taskId });
-      });
-    return () => { release(); writer.dispose(); };
+        if ((event.type === 'task.comment.posted' || event.kind === 'task.comment.posted') && typeof event.taskId === 'string')
+          void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId: event.taskId });
+      },
+    );
+    return () => {
+      release();
+      writer.dispose();
+    };
   }, [agencyId, enabled]);
 }
 
@@ -378,16 +388,24 @@ export function useAgencyCloudTaskLiveSync(agencyId: string, enabled = true): vo
     if (!enabled) return;
     const writer = createAgencyCacheWriter<TaskLike>(
       () => (utilsRef.current.taskRouter.queryTasksByAgencyMetadata.getData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }) ?? []) as unknown as TaskLike[],
-      tasks => utilsRef.current.taskRouter.queryTasksByAgencyMetadata.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, tasks as never),
+      (tasks) => utilsRef.current.taskRouter.queryTasksByAgencyMetadata.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, tasks as never),
       (tasks, raw) => boundTaskCacheRows(applyCloudTaskLiveEvent(tasks, raw as CloudTaskLiveEvent)),
     );
-    const release = sharedAgencyCacheSubscription.subscribe(`cloud:${agencyId}`,
-      receive => { const subscription = apiTrpcClient.cloudTasks.subscribeAgencyCloudTasks.subscribe({ agencyId }, { onData: receive }); return () => subscription.unsubscribe(); },
-      raw => {
+    const release = sharedAgencyCacheSubscription.subscribe(
+      `cloud:${agencyId}`,
+      (receive) => {
+        const subscription = apiTrpcClient.cloudTasks.subscribeAgencyCloudTasks.subscribe({ agencyId }, { onData: receive });
+        return () => subscription.unsubscribe();
+      },
+      (raw) => {
         const event = raw as CloudTaskLiveEvent;
         writer.receive(event);
         if (event.type === 'task.comment') void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId: event.task.id });
-      });
-    return () => { release(); writer.dispose(); };
+      },
+    );
+    return () => {
+      release();
+      writer.dispose();
+    };
   }, [agencyId, enabled]);
 }

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { PersistentWatchRegistryContract } from '@/server/lilka/filesystem-watcher/domain/contracts/persistent-watch-registry.contract';
 import { CronJobRegistryContract } from '@/server/lilka/scheduler/domain/contracts/cron-job-registry.contract';
+import { PersistentWatchRegistryContract } from '@/server/lilka/triggers/domain/filesystem-watcher/contracts/persistent-watch-registry.contract';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { IdleTimerRegistryContract } from '../../domain/contracts/idle-timer-registry.contract';
 import { TriggerRuntimeNotifierContract } from '../../domain/contracts/trigger-runtime-notifier.contract';

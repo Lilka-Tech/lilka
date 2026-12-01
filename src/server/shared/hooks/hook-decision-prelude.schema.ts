@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { validateAgentPromptTemplate } from './agent-prompt-template';
 
-const QuestionIdSchema = z.string().trim().regex(/^[A-Za-z0-9_.:-]{1,128}$/);
+const QuestionIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_.:-]{1,128}$/);
 
 export const HookDecisionQuestionSchema = z.discriminatedUnion('kind', [
   z

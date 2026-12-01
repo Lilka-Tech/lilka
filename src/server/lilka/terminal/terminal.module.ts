@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { WorktreesModule } from '@/server/lilka/worktrees/worktrees.module';
+import { DiffParserService } from '@/server/lilka/projects/worktrees/domain/services/diff-parser.service';
+import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { TerminalPtyContract } from './domain/contracts/terminal-pty.contract';
@@ -21,7 +24,7 @@ import { BunPtyAdapter } from './outbound/adapters/bun-pty.adapter';
 import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle.adapter';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ProjectEntity]), WorktreesModule],
+  imports: [TypeOrmModule.forFeature([ProjectEntity, ConversationEntity, TaskEntity])],
   providers: [
     TerminalRouter,
     TerminalSessionService,
@@ -50,6 +53,8 @@ import { TerminalLifecycleAdapter } from './outbound/adapters/terminal-lifecycle
     SubscribeTerminalOutputUseCase,
     SubscribeTerminalSessionsUseCase,
     RunShellCommandUseCase,
+    WorktreeService,
+    DiffParserService,
   ],
   exports: [TerminalSessionService, RunShellCommandUseCase, WorkspaceCommandSafetyService],
 })

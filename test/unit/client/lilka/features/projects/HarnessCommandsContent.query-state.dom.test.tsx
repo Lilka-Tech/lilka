@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 let cached = false;
 let retries = 0;
 const command = { id: 'command-a', name: 'Existing command', description: 'Preserved cached command' };
+mock.module('react-router-dom', () => ({ useNavigate: () => () => {} }));
 mock.module('@/client/lilka/features/projects/contexts/ActiveProjectContext', () => ({ useActiveProject: () => ({ scope: { projectId: 'project-a' } }) }));
 const mutation = () => ({ mutate() {}, isPending: false, isError: false });
 mock.module('@/client/lilka/service', () => ({

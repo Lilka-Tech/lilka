@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { JournalTranscriptSourceService } from "@/server/lilka/messages/domain/services/journal-transcript-source.service";
 import { JournalTranscriptRetention } from "@/server/lilka/messages/domain/services/journal-transcript-retention";
-import { ExecutionJournalService } from "@/server/lilka/execution-traces/application/services/execution-journal.service";
-import { ExecutionModelCallEntity } from "@/server/lilka/execution-traces/domain/entities/execution-model-call.entity";
-import { ResponsePartBatchEntity } from "@/server/lilka/execution-traces/domain/entities/response-part-batch.entity";
-import { ExecutionTraceService } from "@/server/lilka/execution-traces/application/services/execution-trace.service";
-import { TraceRedactionService } from "@/server/lilka/execution-traces/domain/services/trace-redaction.service";
+import { ExecutionJournalService } from "@/server/lilka/messages/journal/application/services/execution-journal.service";
+import { ExecutionModelCallEntity } from "@/server/lilka/messages/journal/domain/entities/execution-model-call.entity";
+import { ResponsePartBatchEntity } from "@/server/lilka/messages/journal/domain/entities/response-part-batch.entity";
+import { ExecutionTraceService } from "@/server/lilka/messages/journal/application/services/execution-trace.service";
+import { TraceRedactionService } from "@/server/lilka/messages/journal/domain/services/trace-redaction.service";
 import { ContextSourceOwner } from "@/server/lilka/messages/domain/services/context-source-owner";
 import {
 	StreamRunRetention,

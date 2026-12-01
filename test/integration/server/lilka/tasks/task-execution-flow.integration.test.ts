@@ -4,18 +4,18 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessageStreamService } from '@/server/lilka/messages/domain/services/message-stream.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
-import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
+import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
@@ -193,9 +193,9 @@ describe('Task execution flow integration', () => {
       stepKind: 'quality_gate' as any,
       maxRetries: 2,
     });
-    const finalStep = await app.get<Repository<StepEntity>>(getRepositoryToken(StepEntity)).findOneOrFail({
-      where: { agencyId: agency.id, stepKind: 'final' as any },
-    });
+    const agencySteps = await app.get(StepRepository).findByAgency(agency.id);
+    const finalStep = agencySteps.find((step) => step.stepKind === 'final');
+    if (!finalStep) throw new Error(`Final step not found for agency ${agency.id}`);
     ai.exits.set('Sub Agent', validatorStep.id);
     await updateStep.execute({ id: refineStep.id, allowedNextStepIds: [parallelStep.id] });
     await updateStep.execute({ id: parallelStep.id, allowedNextStepIds: [nestedStep.id] });

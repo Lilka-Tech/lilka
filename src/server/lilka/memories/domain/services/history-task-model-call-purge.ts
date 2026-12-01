@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
 import { historyPrivateTaskInventory } from './history-private-task-inventory';
 
 /** Remove arbitrary usage JSON, preserving lifecycle identity and source links. */

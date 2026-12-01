@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { Test } from '@nestjs/testing';
-import { LocalBootstrapState } from '@/server/lilka/database/local-bootstrap-state.service';
 import { DesktopHealthController } from '@/server/lilka/desktop-health.controller';
+import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
 import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 

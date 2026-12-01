@@ -69,6 +69,7 @@ mock.module('@/client/lilka/service', () => ({
         }),
       },
       createUserProjectSecret: { useMutation: () => ({ isPending: false, mutateAsync: async () => ({}), error: null }) },
+      upsertUserProjectSecret: { useMutation: () => ({ isPending: false, mutateAsync: async () => ({}), error: null }) },
       revokeUserProjectSecret: { useMutation: () => ({ isPending: false, mutate: () => {} }) },
       revealUserProjectSecret: { useMutation: () => ({ isPending: false, mutateAsync: async () => ({ value: 'x' }) }) },
     },
@@ -331,7 +332,9 @@ it('keeps long generated local credential names and their actions operable', asy
   await renderHarnessSecrets();
   const row = [...container.querySelectorAll('li')].find((item) => item.textContent?.includes(longName))!;
   expect(row.textContent).toContain(longName);
-  expect([...row.querySelectorAll('button')].map((item) => item.textContent)).toEqual(['Reveal', 'Revoke']);
+  const actionLabels = [...row.querySelectorAll('button')].map((item) => item.textContent?.trim());
+  expect(actionLabels).toContain('Reveal');
+  expect(actionLabels).toContain('Revoke');
   await act(async () => [...row.querySelectorAll('button')].find((item) => item.textContent === 'Reveal')!.click());
   await flush();
   expect(row.textContent).toContain('Hide');

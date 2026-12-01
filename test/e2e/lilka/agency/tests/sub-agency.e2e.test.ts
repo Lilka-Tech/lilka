@@ -56,14 +56,13 @@ test.describe('Agency: Sub-agency as Step', () => {
     expect(formatStep?.status).toBe('completed');
     expect(formatStep?.input).toContain('Synthesis: unified model');
     const requests = await agencyApi.generationRequests();
-    const childRequest = requests.find(request => request.stepId === innerSeed.stepIds.Analyze && request.taskId === taskId);
+    const childRequest = requests.find((request) => request.stepId === innerSeed.stepIds.Analyze && request.taskId === taskId);
     expect(childRequest).toBeTruthy();
     const prompt = JSON.stringify(childRequest?.parsedPrompt);
     expect(prompt).toContain('already invoked this sub-agency');
     expect(prompt).toContain('original_objective_background');
     expect(prompt).toContain('received_input');
     expect(childRequest?.taskMissionContext).toBeUndefined();
-
   });
 
   test('sub-agency receives parent step output as input', async ({ agencyApi }) => {

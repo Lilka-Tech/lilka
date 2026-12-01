@@ -1,5 +1,7 @@
 import type { LanguageModelV3, LanguageModelV3CallOptions } from '@ai-sdk/provider';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
+import type { LanguageModel } from 'ai';
 import { DataSource } from 'typeorm';
 import { admissionJournalFor } from '@/server/lilka/messages/domain/services/admission-journal';
 import {
@@ -7,8 +9,6 @@ import {
   markRouterAdmissionBoundary,
   runAdmittedRouterOperation,
 } from '@/server/lilka/messages/domain/services/execution-admission';
-import { Inject, Injectable, Optional } from '@nestjs/common';
-import type { LanguageModel } from 'ai';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import type { RouterModelResolver } from '@/server/shared/modules/ai/ai.port';
 import { providerFetch } from '@/server/shared/modules/ai/provider-fetch';

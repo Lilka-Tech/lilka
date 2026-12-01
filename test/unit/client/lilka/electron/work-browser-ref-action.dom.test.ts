@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
-import { buildWorkBrowserSnapshot } from '@/client/lilka/electron/work-browser-snapshot';
 import { actOnWorkBrowserRef } from '@/client/lilka/electron/work-browser-ref-action';
+import { buildWorkBrowserSnapshot } from '@/client/lilka/electron/work-browser-snapshot';
 
 function fixture(html = '<input id="name"><textarea></textarea><div id="body">unchanged</div>') {
   const window = new Window({ url: 'https://fixture.test/' });

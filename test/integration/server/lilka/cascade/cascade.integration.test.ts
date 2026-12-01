@@ -5,6 +5,7 @@ import { DataSource, type Repository } from 'typeorm';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
 import { QueryAgencyByIdUseCase } from '@/server/lilka/agencies/domain/use-cases/query-agency-by-id.use-case';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
@@ -16,7 +17,6 @@ import { QueryProviderByIdUseCase } from '@/server/lilka/providers/domain/use-ca
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { ModelPreferenceEntity } from '@/server/lilka/user-settings/domain/entities/model-preference.entity';
 import { AddModelPreferenceUseCase } from '@/server/lilka/user-settings/domain/use-cases/add-model-preference.use-case';

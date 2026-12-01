@@ -13,7 +13,6 @@ describe('ApplyProjectSnapshotUseCase strict reference prevalidation', () => {
       name: 'Draft',
       description: '',
       entryStepRef: 'step:parent',
-      versions: [],
       steps: [
         { ref: 'step:parent', name: 'Parent', stepKind: 'normal', allowedNextStepRefs: [], maxRetries: 3 },
         { ref: 'step:child', name: 'Child', stepKind: 'normal', parentRef: 'step:parent', allowedNextStepRefs: [], maxRetries: 3 },
@@ -72,7 +71,6 @@ describe('ApplyProjectSnapshotUseCase strict reference prevalidation', () => {
           allowedNextStepRefs: [],
         },
       ],
-      versions: [],
     });
 
     expect(() =>

@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import type { HookCondition } from '@/server/shared/hooks';
 import { selectChatAgent } from '../chat/chat-agent-select';
+import { ensureMockSignedIn } from '../mock-auth-fixture';
+import { createScript, mutate, openScope, query, serverUrl } from './hook-ui-fixture';
 import {
   assertProjectSystemOneSettings,
   conversationAndNoulGateCondition,
@@ -14,11 +16,9 @@ import {
   layaSidecarHealthy,
   SYSTEM_ONE_QUESTION_ID,
 } from './system-one-fixture';
-import { ensureMockSignedIn } from '../mock-auth-fixture';
-import { createScript, mutate, openScope, query, serverUrl } from './hook-ui-fixture';
 
 test.describe('System One hook prelude (local Laya)', () => {
-  test.beforeEach(async ({}, testInfo) => {
+  test.beforeEach(async (_fixtures, testInfo) => {
     if (!(await layaSidecarHealthy())) {
       testInfo.skip(true, `Laya sidecar not healthy at ${LAYA_HEALTH_URL}`);
     }
@@ -76,9 +76,7 @@ test.describe('System One hook prelude (local Laya)', () => {
       expect(parsed).toEqual(
         expect.objectContaining({
           op: 'all',
-          conditions: expect.arrayContaining([
-            { op: 'gte', path: `decision.${SYSTEM_ONE_QUESTION_ID}.probability`, value: 0.7 },
-          ]),
+          conditions: expect.arrayContaining([{ op: 'gte', path: `decision.${SYSTEM_ONE_QUESTION_ID}.probability`, value: 0.7 }]),
         }),
       );
       const withConversation: HookCondition = {
@@ -121,9 +119,7 @@ async function runGatedScriptHookChat(page: Page) {
   });
   try {
     await ensureProjectSystemOne(project.id);
-    const model = (await query<Array<{ id: string; name: string }>>('modelRouter.queryModels')).find(
-      (row) => row.name === 'action-surface-s2-fixture',
-    );
+    const model = (await query<Array<{ id: string; name: string }>>('modelRouter.queryModels')).find((row) => row.name === 'action-surface-s2-fixture');
     expect(model).toBeTruthy();
     const agent = await mutate<{ id: string; name: string }>('agentRouter.createAgent', {
       name: `S1 runtime ${Date.now()}`,
@@ -169,7 +165,10 @@ async function runGatedScriptHookChat(page: Page) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         agentName: fixtureAgent,
-        fixture: [{ type: 'text-delta', text: 'System One hook path verified.' }, { type: 'finish', finishReason: 'stop' }],
+        fixture: [
+          { type: 'text-delta', text: 'System One hook path verified.' },
+          { type: 'finish', finishReason: 'stop' },
+        ],
       }),
     });
     await ensureMockSignedIn(page);

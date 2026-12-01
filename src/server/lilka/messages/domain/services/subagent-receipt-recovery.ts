@@ -1,5 +1,5 @@
-import { replayStreamBudget, reserveStreamBytes, StreamCapacityError } from './stream-resource-budget';
 import type { DataSource } from 'typeorm';
+import { replayStreamBudget, reserveStreamBytes, StreamCapacityError } from '@/server/shared/helpers/http/stream-resource-budget';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ConversationOrphanPrefixRecoveryService } from './conversation-orphan-prefix-recovery.service';
 
@@ -103,13 +103,23 @@ export function recoverOrphanSubagentReceipts(
             }
           }
           if (prefixReady) {
-            const [inlineTrace] = await manager.query(`SELECT t.id,c.projectId,u.actorUserId FROM execution_trace_entity t
+            const [inlineTrace] = await manager.query(
+              `SELECT t.id,c.projectId,u.actorUserId FROM execution_trace_entity t
               JOIN conversation_entity c ON c.id=t.conversationId JOIN message_entity u ON u.id=?
               WHERE t.conversationId=? AND t.generationRunId=? AND t.kind='conversation' AND t.projectId IS c.projectId LIMIT 1`,
-              [row.targetId,row.conversationId,row.runId]);
-            if(inlineTrace){
-              const [run]=runTable?await manager.query('SELECT id FROM conversation_generation_run_entity WHERE id=?',[row.runId]):[];
-              if(!run){interrupted=true;await prefix.recoverInline({runId:row.runId,conversationId:row.conversationId,principalId:inlineTrace.actorUserId,projectId:inlineTrace.projectId});}
+              [row.targetId, row.conversationId, row.runId],
+            );
+            if (inlineTrace) {
+              const [run] = runTable ? await manager.query('SELECT id FROM conversation_generation_run_entity WHERE id=?', [row.runId]) : [];
+              if (!run) {
+                interrupted = true;
+                await prefix.recoverInline({
+                  runId: row.runId,
+                  conversationId: row.conversationId,
+                  principalId: inlineTrace.actorUserId,
+                  projectId: inlineTrace.projectId,
+                });
+              }
             }
           }
           const assistants: Array<{ id: string; lifecycleStatus: string }> = await manager.query(

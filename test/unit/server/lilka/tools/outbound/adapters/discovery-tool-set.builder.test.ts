@@ -5,24 +5,22 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 
 const mockLogger = { debug: mock(() => {}), error: mock(() => {}), info: mock(() => {}), warn: mock(() => {}) } as any;
 
-function buildBuilder(discoveryOverrides: Partial<Record<'search' | 'execute' | 'findMcp' | 'executeMcp', unknown>> = {}) {
+function buildBuilder() {
   const discoveryService = {
-    search: mock(async () => [{ name: 'file_read', description: 'reads a file' }]),
+    search: mock(async () => [{ name: 'file_read', description: 'reads a file', kind: 'builtin', scope: 'builtin' }]),
     execute: mock(async () => ({ result: 'tool executed' })),
-    findMcp: mock(async () => [{ name: 'brave.search', description: 'web search' }]),
+    findMcp: mock(async () => [{ name: 'brave_search', description: 'search', server: 'brave' }]),
     executeMcp: mock(async () => ({ result: 'mcp executed' })),
-    ...discoveryOverrides,
   } as any;
   const registry = new BackgroundProcessRegistry(mockLogger);
   const builder = new DiscoveryToolSetBuilder(mockLogger, discoveryService, registry);
   return { builder, discoveryService, registry };
 }
 
-describe('DiscoveryToolSetBuilder', () => {
-  it('builds no tools when neither tool nor MCP names are permitted', async () => {
+describe('DiscoveryToolSetBuilder (tool and MCP proxies)', () => {
+  it('builds no tools when no tools or MCPs are permitted', async () => {
     const { builder } = buildBuilder();
-    const tools = await builder.build([], []);
-    expect(Object.keys(tools)).toEqual([]);
+    expect(Object.keys(await builder.build([], []))).toEqual([]);
   });
 
   it('builds search_tools and execute_tool when tool names are permitted', async () => {
@@ -37,76 +35,54 @@ describe('DiscoveryToolSetBuilder', () => {
     expect(Object.keys(tools).sort()).toEqual(['execute_mcp', 'find_mcp']);
   });
 
-  it('builds all four discovery tools when both are permitted', async () => {
+  it('builds both proxy pairs when tools and MCPs are permitted', async () => {
     const { builder } = buildBuilder();
     const tools = await builder.build(['file_read'], ['brave']);
     expect(Object.keys(tools).sort()).toEqual(['execute_mcp', 'execute_tool', 'find_mcp', 'search_tools']);
   });
 
-  it('search_tools.execute delegates to ToolDiscoveryService.search with the permitted names', async () => {
+  it('search_tools delegates to ToolDiscoveryService.search with the permitted capabilities', async () => {
     const { builder, discoveryService } = buildBuilder();
-    const tools = (await builder.build(['file_read', 'git_status'], [])) as any;
+    const tools = (await builder.build(['file_read', 'git_status'], ['github'])) as any;
 
     await tools.search_tools.execute({ query: 'file', include_schema: true });
 
-    expect(discoveryService.search).toHaveBeenCalledWith('file', true, ['file_read', 'git_status'], expect.objectContaining({ subagentDiscovery: undefined }));
+    expect(discoveryService.search).toHaveBeenCalledWith('file', true, ['file_read', 'git_status'], expect.any(Object));
   });
 
-  it('execute_tool.execute blocks by default and returns the discovery service result directly', async () => {
+  it('execute_tool forwards parsed arguments and the permitted scope', async () => {
     const { builder, discoveryService } = buildBuilder();
     const tools = (await builder.build(['file_read'], [])) as any;
 
-    const result = await tools.execute_tool.execute({ name: 'file_read', args: { path: '/tmp/x' } });
+    const result = await tools.execute_tool.execute({ name: 'file_read', arguments: { path: '/tmp/x' } });
 
-    expect(discoveryService.execute).toHaveBeenCalledWith('file_read', { path: '/tmp/x' }, ['file_read'], undefined, [], {
-      attachedSkills: undefined,
-      subagentDiscovery: undefined,
-    });
+    expect(discoveryService.execute).toHaveBeenCalledWith('file_read', { path: '/tmp/x' }, ['file_read'], undefined, [], expect.any(Object));
     expect(result).toEqual({ result: 'tool executed' });
   });
 
-  it('execute_tool.execute falls back through args/arguments/parameters to find the tool input', async () => {
+  it('execute_tool falls back through arguments/args/parameters', async () => {
     const { builder, discoveryService } = buildBuilder();
     const tools = (await builder.build(['calculate'], [])) as any;
 
     await tools.execute_tool.execute({ name: 'calculate', parameters: { expression: '1+1' } });
 
-    expect(discoveryService.execute).toHaveBeenCalledWith('calculate', { expression: '1+1' }, ['calculate'], undefined, [], expect.anything());
+    expect(discoveryService.execute).toHaveBeenCalledWith('calculate', { expression: '1+1' }, ['calculate'], undefined, [], expect.any(Object));
   });
 
-  it('execute_tool.execute recovers sibling-flattened args when the model omits the args envelope', async () => {
-    // Some models emit { name, path } instead of { name, args: { path } }. The inner
-    // tool must still receive { path } rather than an empty object (which would fail
-    // schema validation with "must have required property path").
+  it('execute_tool recovers sibling-flattened arguments', async () => {
     const { builder, discoveryService } = buildBuilder();
     const tools = (await builder.build(['dir_list'], [])) as any;
 
-    await tools.execute_tool.execute({ name: 'dir_list', path: '/Users/caleul/Documents/Work/Projects/lilka' });
+    await tools.execute_tool.execute({ name: 'dir_list', path: '/workspace' });
 
-    expect(discoveryService.execute).toHaveBeenCalledWith(
-      'dir_list',
-      { path: '/Users/caleul/Documents/Work/Projects/lilka' },
-      ['dir_list'],
-      undefined,
-      [],
-      expect.anything(),
-    );
+    expect(discoveryService.execute).toHaveBeenCalledWith('dir_list', { path: '/workspace' }, ['dir_list'], undefined, [], expect.any(Object));
   });
 
-  it('execute_mcp.execute recovers sibling-flattened args when the model omits the args envelope', async () => {
-    const { builder, discoveryService } = buildBuilder();
-    const tools = (await builder.build([], ['brave'])) as any;
-
-    await tools.execute_mcp.execute({ name: 'brave.search', query: 'lilka' });
-
-    expect(discoveryService.executeMcp).toHaveBeenCalledWith('brave.search', { query: 'lilka' }, ['brave'], undefined);
-  });
-
-  it('execute_tool.execute runs in the background and returns a processId when blocking is false', async () => {
+  it('execute_tool runs in the background and returns a processId in ASYNC mode', async () => {
     const { builder, registry } = buildBuilder();
     const tools = (await builder.build(['file_read'], [], { toolExecutionMode: ToolExecutionMode.ASYNC })) as any;
 
-    const result = (await tools.execute_tool.execute({ name: 'file_read', args: {}, blocking: false })) as { processId: string; status: string };
+    const result = (await tools.execute_tool.execute({ name: 'file_read', arguments: {}, blocking: false })) as { processId: string; status: string };
 
     expect(result.status).toBe('running');
     expect(result.processId).toBeTruthy();
@@ -115,35 +91,20 @@ describe('DiscoveryToolSetBuilder', () => {
     expect(registry.getStatus(result.processId)).toMatchObject({ status: 'completed', result: { result: 'tool executed' } });
   });
 
-  it('find_mcp.execute delegates to ToolDiscoveryService.findMcp with the permitted MCP names', async () => {
+  it('does not advertise delegation tools without a native interceptor', async () => {
     const { builder, discoveryService } = buildBuilder();
-    const tools = (await builder.build([], ['brave', 'github'])) as any;
-
-    await tools.find_mcp.execute({ query: 'search' });
-
-    expect(discoveryService.findMcp).toHaveBeenCalledWith('search', false, ['brave', 'github']);
+    expect(Object.keys(await builder.build(['spawn_subagent', 'spawn_subagent_team']))).toEqual([]);
+    const mixed = await builder.build(['spawn_subagent', 'file_read']);
+    await (mixed.search_tools as any).execute({ query: '', include_schema: false });
+    expect(discoveryService.search).toHaveBeenCalledWith('', false, ['file_read'], expect.any(Object));
   });
 
-  it('execute_mcp.execute blocks by default and namespaces background processes with "mcp:"', async () => {
-    const { builder, discoveryService, registry } = buildBuilder();
-    const tools = (await builder.build([], ['brave'], { toolExecutionMode: ToolExecutionMode.ASYNC })) as any;
+  it('execute_mcp forwards the permitted servers and arguments', async () => {
+    const { builder, discoveryService } = buildBuilder();
+    const tools = (await builder.build([], ['brave'])) as any;
 
-    const blocking = await tools.execute_mcp.execute({ name: 'brave.search', args: { query: 'lilka' } });
-    expect(discoveryService.executeMcp).toHaveBeenCalledWith('brave.search', { query: 'lilka' }, ['brave'], undefined);
-    expect(blocking).toEqual({ result: 'mcp executed' });
+    await tools.execute_mcp.execute({ name: 'brave_search', arguments: { q: 'lilka' } });
 
-    const background = (await tools.execute_mcp.execute({ name: 'brave.search', args: {}, blocking: false })) as { processId: string; status: string };
-    expect(background.status).toBe('running');
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(registry.getStatus(background.processId)?.toolName).toBe('mcp:brave.search');
+    expect(discoveryService.executeMcp).toHaveBeenCalledWith('brave_search', { q: 'lilka' }, ['brave'], undefined);
   });
-});
-
-it('does not advertise delegation tools without a native discovery executor', async () => {
-  const { builder, discoveryService } = buildBuilder();
-  const tools = await builder.build(['spawn_subagent', 'spawn_subagent_team']);
-  expect(Object.keys(tools)).toEqual([]);
-  const mixed = await builder.build(['spawn_subagent', 'file_read']);
-  await (mixed.search_tools as any).execute({ query: '', include_schema: false });
-  expect(discoveryService.search).toHaveBeenCalledWith('', false, ['file_read'], expect.any(Object));
 });

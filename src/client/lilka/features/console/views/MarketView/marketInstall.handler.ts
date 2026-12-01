@@ -34,13 +34,24 @@ export type MarketInstallDispatch = {
   installCatalogSkill: (input: { ref: string }) => Promise<{ success: boolean; skillId: string | null }>;
   downloadPackage: (input: { id: string; version: string }) => Promise<DownloadedPackage>;
   installGitPlugin?: (input: { id: string; version: string; scope: 'personal' | 'project'; projectId?: string | null }) => Promise<unknown>;
-  saveTool: (input: { projectId: string; artifact: Record<string, unknown>; approve: boolean }) => Promise<unknown>;
-  savePack: (input: { projectId: string; artifact: Record<string, unknown> }) => Promise<unknown>;
-  projectId?: string;
+  installOfficialPack?: (input: { packSlug: string; scope: 'user' | 'project'; projectId?: string | null }) => Promise<unknown>;
+  saveTool: (input: { projectId?: string | null; artifact: Record<string, unknown>; approve: boolean }) => Promise<unknown>;
+  savePack: (input: { projectId?: string | null; artifact: Record<string, unknown> }) => Promise<unknown>;
+  installDotAgentsHook?: (input: { projectId: string; name: string; yaml: string }) => Promise<unknown>;
+  projectId?: string | null;
 };
 
 export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketInstallDispatch): Promise<unknown> {
   if (item.skillCatalogRef && item.installed) return;
+
+  if (item.officialPackSlug) {
+    if (!dispatch.installOfficialPack) throw new Error('Official tool pack installation is unavailable.');
+    return dispatch.installOfficialPack({
+      packSlug: item.officialPackSlug,
+      scope: dispatch.projectId ? 'project' : 'user',
+      projectId: dispatch.projectId ?? null,
+    });
+  }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'theme') {
     if (item.active && !item.versionChangeAvailable) return;
@@ -115,6 +126,38 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
     return dispatch.importPackage(entry.packageJson);
   }
 
+  if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'hook') {
+    if (!dispatch.installDotAgentsHook) throw new Error('DotAgents hook installation is unavailable.');
+    if (!dispatch.projectId) throw new Error('Select a project before installing a hook package.');
+    const { packageJson } = await dispatch.downloadPackage({
+      id: item.marketplaceCatalogId,
+      version: item.marketplaceCatalogVersion,
+    });
+    const entries = Array.isArray(packageJson.hooks)
+      ? packageJson.hooks
+      : typeof packageJson.yaml === 'string'
+        ? [{ name: packageJson.name, yaml: packageJson.yaml }]
+        : [];
+    if (entries.length === 0) throw new Error('Hook package contains no YAML definition.');
+    const installed: unknown[] = [];
+    for (const [index, entry] of entries.entries()) {
+      const hook = entry as { name?: unknown; yaml?: unknown };
+      if (typeof hook.yaml !== 'string') throw new Error('Hook package contains an entry without YAML.');
+      const rawName = String(hook.name ?? packageJson.name ?? item.title ?? `hook-${index + 1}`)
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      installed.push(
+        await dispatch.installDotAgentsHook({
+          projectId: dispatch.projectId,
+          name: `${rawName || `hook-${index + 1}`}.yaml`,
+          yaml: hook.yaml,
+        }),
+      );
+    }
+    return installed.length === 1 ? installed[0] : installed;
+  }
+
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && item.type === 'plugin') {
     if (!dispatch.installGitPlugin) throw new Error('Plugin installation is unavailable.');
     return dispatch.installGitPlugin({
@@ -126,7 +169,6 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
   }
 
   if (item.marketplaceCatalogId && item.marketplaceCatalogVersion && (item.type === 'tool' || item.type === 'toolPack')) {
-    if (!dispatch.projectId) throw new Error(uiText('console.select.a.project.to.install.this.tool.d4e62f'));
     const { packageJson, entry } = await dispatch.downloadPackage({
       id: item.marketplaceCatalogId,
       version: item.marketplaceCatalogVersion,
@@ -170,11 +212,11 @@ export async function dispatchMarketInstall(item: MarketItem, dispatch: MarketIn
     };
     if (item.type === 'tool')
       return dispatch.saveTool({
-        projectId: dispatch.projectId,
+        projectId: dispatch.projectId ?? null,
         artifact,
         approve: false,
       });
-    return dispatch.savePack({ projectId: dispatch.projectId, artifact });
+    return dispatch.savePack({ projectId: dispatch.projectId ?? null, artifact });
   }
 
   throw new Error(uiText('console.this.marketplace.item.cannot.be.installed.a50287'));

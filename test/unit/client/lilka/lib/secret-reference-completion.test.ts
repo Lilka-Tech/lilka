@@ -1,9 +1,5 @@
 import { expect, it } from 'bun:test';
-import {
-  applySecretReferenceCompletion,
-  detectSecretReferenceCompletion,
-  filterSecretNameSuggestions,
-} from '@/client/lilka/lib/secret-reference-completion';
+import { applySecretReferenceCompletion, detectSecretReferenceCompletion, filterSecretNameSuggestions } from '@/client/lilka/lib/secret-reference-completion';
 
 it('detects env and tool secret triggers before the cursor', () => {
   expect(detectSecretReferenceCompletion('curl -H "Bearer ${OPEN')).toEqual({

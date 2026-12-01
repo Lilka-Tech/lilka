@@ -1,4 +1,3 @@
-import { findLocalResourceError } from '../../domain/services/local-resource-error';
 import { Injectable } from '@nestjs/common';
 import {
   type CallSettings,
@@ -11,6 +10,7 @@ import {
 } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
+import { findLocalResourceError } from '@/server/shared/helpers/local-resource-error';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import type {
   AssistantGenerationResult,
@@ -25,10 +25,10 @@ import type { GenerationMetrics } from '../../domain/services/generation-metrics
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
 import {
+  hasAcceptedDiscoverySubmission,
   hasSuccessfulAdvisorTransfer,
   hasSuccessfulCorrelatedToolResult,
   hasSuccessfulTaskHandoff,
-  hasAcceptedDiscoverySubmission,
 } from '../../domain/services/task-control-tool-result';
 
 export type AiStreamState = {
@@ -140,23 +140,47 @@ export class AiStreamMapper {
     for (const [name, tool] of Object.entries(preparedInput.tools)) {
       const execute = tool.execute;
       if (!execute) continue;
+      const checkResult = (result: unknown) => {
+        const fatal = result && typeof result === 'object' && 'error' in result ? findLocalResourceError(result.error) : undefined;
+        if (fatal) {
+          resourceFailure = fatal;
+          throw fatal;
+        }
+        return result;
+      };
+      const recordFailure = (error: unknown) => {
+        resourceFailure = findLocalResourceError(error) ?? resourceFailure;
+        return error;
+      };
       guardedTools[name] = {
         ...tool,
-        execute: async (input, options) => {
+        execute: ((input: unknown, options: unknown) => {
           if (resourceFailure) throw resourceFailure;
+          let result: unknown;
           try {
-            const result = await execute.call(tool, input, options);
-            const fatal = result && typeof result === 'object' && 'error' in result ? findLocalResourceError(result.error) : undefined;
-            if (fatal) {
-              resourceFailure = fatal;
-              throw fatal;
-            }
-            return result;
+            result = execute.call(tool, input as never, options as never);
           } catch (error) {
-            resourceFailure = findLocalResourceError(error) ?? resourceFailure;
-            throw error;
+            throw recordFailure(error);
           }
-        },
+          // Streaming tools expose an async iterator; each yielded part is the tool's output
+          // stream. Returning that iterator from a plain async wrapper would stringify it to `{}`.
+          if (result && typeof result === 'object' && Symbol.asyncIterator in result) {
+            const iterable = result as AsyncIterable<unknown>;
+            return (async function* () {
+              try {
+                for await (const part of iterable) {
+                  if (resourceFailure) throw resourceFailure;
+                  yield checkResult(part);
+                }
+              } catch (error) {
+                throw recordFailure(error);
+              }
+            })();
+          }
+          return Promise.resolve(result).then(checkResult, (error) => {
+            throw recordFailure(error);
+          });
+        }) as typeof execute,
       };
     }
     return streamText({

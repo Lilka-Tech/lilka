@@ -1,12 +1,13 @@
 /** QA of the current packaged desktop with a disposable profile. No personal credentials. */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { createServer } from 'node:net';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { createTRPCClient, httpLink } from '@trpc/client';
+
 const root = process.cwd();
 const out = path.join(root, `output/playwright/desktop-qa-pending/${process.env.LILKA_QA_CLOUD_SESSION ? 'cloud' : 'desktop'}`);
 await mkdir(out, { recursive: true });
@@ -63,19 +64,44 @@ try {
   const networkDiagnostics = await page.context().newCDPSession(page);
   await networkDiagnostics.send('Network.enable');
   await networkDiagnostics.send('Audits.enable');
-  networkDiagnostics.on('Audits.issueAdded', ({issue}) => remoteRequestDiagnostics.push({operation:'auditIssue',code:issue.code,corsError:issue.details?.corsIssueDetails?.corsErrorStatus}));
-  networkDiagnostics.on('Network.loadingFailed', event => remoteRequestDiagnostics.push({ operation: 'cdpLoadingFailed', error: event.errorText, blockedReason: event.blockedReason, corsErrorStatus: event.corsErrorStatus, type: event.type, canceled: event.canceled }));
-  page.on('console', message => { if (message.type() === 'error') remoteRequestDiagnostics.push({operation:'consoleError', text: message.text().replace(/Bearer\s+\S+/g, 'Bearer [redacted]')}); });
-  page.on('requestfailed', request => { const address = new URL(request.url()); remoteRequestDiagnostics.push({ operation: 'requestfailed', origin: address.origin, path: address.pathname, error: request.failure()?.errorText }); });
+  networkDiagnostics.on('Audits.issueAdded', ({ issue }) =>
+    remoteRequestDiagnostics.push({ operation: 'auditIssue', code: issue.code, corsError: issue.details?.corsIssueDetails?.corsErrorStatus }),
+  );
+  networkDiagnostics.on('Network.loadingFailed', (event) =>
+    remoteRequestDiagnostics.push({
+      operation: 'cdpLoadingFailed',
+      error: event.errorText,
+      blockedReason: event.blockedReason,
+      corsErrorStatus: event.corsErrorStatus,
+      type: event.type,
+      canceled: event.canceled,
+    }),
+  );
+  page.on('console', (message) => {
+    if (message.type() === 'error')
+      remoteRequestDiagnostics.push({ operation: 'consoleError', text: message.text().replace(/Bearer\s+\S+/g, 'Bearer [redacted]') });
+  });
+  page.on('requestfailed', (request) => {
+    const address = new URL(request.url());
+    remoteRequestDiagnostics.push({ operation: 'requestfailed', origin: address.origin, path: address.pathname, error: request.failure()?.errorText });
+  });
   page.on('response', async (response) => {
     const address = new URL(response.url());
     if (address.pathname.includes('remoteSessionRouter.syncSession')) {
       const payload = await response.json().catch(() => null);
       const entries = Array.isArray(payload) ? payload : [payload];
-      for (const entry of entries) remoteRequestDiagnostics.push({ operation: 'syncSession', status: response.status(), ready: entry?.result?.data?.ready, error: entry?.error?.message, code: entry?.error?.data?.code });
-      if (entries.some(entry => entry?.result?.data?.ready === true || entry?.result?.data?.json?.ready === true)) frontendSessionReady = true;
+      for (const entry of entries)
+        remoteRequestDiagnostics.push({
+          operation: 'syncSession',
+          status: response.status(),
+          ready: entry?.result?.data?.ready,
+          error: entry?.error?.message,
+          code: entry?.error?.data?.code,
+        });
+      if (entries.some((entry) => entry?.result?.data?.ready === true || entry?.result?.data?.json?.ready === true)) frontendSessionReady = true;
     }
-    if (address.pathname.includes('userRouter.getMyProfile')) remoteRequestDiagnostics.push({ origin: address.origin, path: address.pathname, status: response.status() });
+    if (address.pathname.includes('userRouter.getMyProfile'))
+      remoteRequestDiagnostics.push({ origin: address.origin, path: address.pathname, status: response.status() });
   });
   await page.waitForFunction(() => Boolean(window.electronAPI?.localServerUrl));
   const endpoint = await page.evaluate(() => window.electronAPI.localServerUrl);
@@ -83,37 +109,84 @@ try {
     links: [httpLink({ url: `${endpoint}/trpc` })],
   });
   sidecarClient = client;
-  const probeRendererSidecar = async stage => {
-    const probe = await page.evaluate(async endpoint => { try { const response = await fetch(`${endpoint}/trpc/userSettingsRouter.queryUserSettings`); return {ok:response.ok,status:response.status}; } catch (error) { return {ok:false,error:String(error)}; } }, endpoint);
-    remoteRequestDiagnostics.push({operation:'rendererSidecarProbe',stage,...probe});
+  const probeRendererSidecar = async (stage) => {
+    const probe = await page.evaluate(async (endpoint) => {
+      try {
+        const response = await fetch(`${endpoint}/trpc/userSettingsRouter.queryUserSettings`);
+        return { ok: response.ok, status: response.status };
+      } catch (error) {
+        return { ok: false, error: String(error) };
+      }
+    }, endpoint);
+    remoteRequestDiagnostics.push({ operation: 'rendererSidecarProbe', stage, ...probe });
   };
   await probeRendererSidecar('before-route');
   await page.evaluate(() => {
     window.qaFetchFailures = [];
     const nativeFetch = window.fetch;
-    window.fetch = async function(input, options) {
-      try { return await nativeFetch.call(this, input, options); }
-      catch(error) {const address = new URL(typeof input === 'string' ? input : input.url);window.qaFetchFailures.push({path:address.pathname,method:options?.method ?? 'GET',signalAborted:options?.signal?.aborted,errorName:error.name,errorMessage:error.message});throw error;}
+    window.fetch = async function (input, options) {
+      try {
+        return await nativeFetch.call(this, input, options);
+      } catch (error) {
+        const address = new URL(typeof input === 'string' ? input : input.url);
+        window.qaFetchFailures.push({
+          path: address.pathname,
+          method: options?.method ?? 'GET',
+          signalAborted: options?.signal?.aborted,
+          errorName: error.name,
+          errorMessage: error.message,
+        });
+        throw error;
+      }
     };
   });
   if (process.env.LILKA_QA_NETWORK_ONLY === '1') {
-    const probeCases = async () => page.evaluate(async endpoint => {
-      const output=[];
-      for (const [name,options] of [['simple-get',{}],['json-get',{headers:{'content-type':'application/json'}}],['json-post',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}]]) {
-        try {const response=await fetch(`${endpoint}/trpc/${name==='json-post'?'qa.nonexistent':'userSettingsRouter.queryUserSettings'}`,options);output.push({name,status:response.status});}catch(error){output.push({name,error:String(error)});}
-      }
-      return output;
-    },endpoint);
+    const probeCases = async () =>
+      page.evaluate(async (endpoint) => {
+        const output = [];
+        for (const [name, options] of [
+          ['simple-get', {}],
+          ['json-get', { headers: { 'content-type': 'application/json' } }],
+          ['json-post', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }],
+        ]) {
+          try {
+            const response = await fetch(`${endpoint}/trpc/${name === 'json-post' ? 'qa.nonexistent' : 'userSettingsRouter.queryUserSettings'}`, options);
+            output.push({ name, status: response.status });
+          } catch (error) {
+            output.push({ name, error: String(error) });
+          }
+        }
+        return output;
+      }, endpoint);
     const stages = [{ stage: 'before-route', cases: await probeCases() }];
-    const diagnosticRoute = async route => route.continue();
+    const diagnosticRoute = async (route) => route.continue();
     await page.route('https://api.lilka.tech/**', diagnosticRoute);
-    stages.push({stage:'after-narrow-route',cases:await probeCases()});
+    stages.push({ stage: 'after-narrow-route', cases: await probeCases() });
     await page.unroute('https://api.lilka.tech/**', diagnosticRoute);
-    stages.push({stage:'after-unroute',cases:await probeCases()});
-    await page.reload({waitUntil:'domcontentloaded'});
-    stages.push({stage:'after-reload-no-route',cases:await probeCases()});
-    const preflight = await fetch(`${endpoint}/trpc/qa.nonexistent`, {method:'OPTIONS',headers:{Origin:'null','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});
-    await writeFile(path.join(out,'network-diagnostic.json'),JSON.stringify({stages,preflight:{status:preflight.status,allowOrigin:preflight.headers.get('access-control-allow-origin'),allowHeaders:preflight.headers.get('access-control-allow-headers'),allowMethods:preflight.headers.get('access-control-allow-methods')},remoteRequestDiagnostics},null,2));
+    stages.push({ stage: 'after-unroute', cases: await probeCases() });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    stages.push({ stage: 'after-reload-no-route', cases: await probeCases() });
+    const preflight = await fetch(`${endpoint}/trpc/qa.nonexistent`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'null', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+    });
+    await writeFile(
+      path.join(out, 'network-diagnostic.json'),
+      JSON.stringify(
+        {
+          stages,
+          preflight: {
+            status: preflight.status,
+            allowOrigin: preflight.headers.get('access-control-allow-origin'),
+            allowHeaders: preflight.headers.get('access-control-allow-headers'),
+            allowMethods: preflight.headers.get('access-control-allow-methods'),
+          },
+          remoteRequestDiagnostics,
+        },
+        null,
+        2,
+      ),
+    );
     throw new Error('QA_NETWORK_ONLY_COMPLETE');
   }
   if (session) {
@@ -153,7 +226,11 @@ try {
   if (session && process.env.LILKA_QA_NO_RELOAD === '1') {
     // Exercise the application's existing cross-window account synchronization;
     // do not invoke desktop session sync or change auth guards from this fixture.
-    await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'lilka:api-auth-session', newValue: localStorage.getItem('lilka:api-auth-session'), storageArea: localStorage })));
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'lilka:api-auth-session', newValue: localStorage.getItem('lilka:api-auth-session'), storageArea: localStorage }),
+      ),
+    );
     await probeRendererSidecar('storage-event-without-reload');
   } else {
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -162,16 +239,21 @@ try {
   }
   if (session) {
     const deadline = Date.now() + 30000;
-    while (!frontendSessionReady && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve,100));
+    while (!frontendSessionReady && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
     assert(frontendSessionReady, `Frontend did not synchronize its remote session: ${JSON.stringify(remoteRequestDiagnostics)}`);
     assert.equal((await client.userSettingsRouter.queryUserSettings.query()).activeAccountId, session.userId);
   } else {
     const settings = await client.userSettingsRouter.queryUserSettings.query();
     assert.equal(settings.activeAccountId, null);
-    await page.evaluate(() => { location.hash = '#/login'; });
+    await page.evaluate(() => {
+      location.hash = '#/login';
+    });
     await page.getByRole('button', { name: 'Use without an account', exact: true }).click();
     await page.waitForFunction(() => !location.hash.startsWith('#/login'));
-    assert.deepEqual(await page.evaluate(() => ({mock: localStorage.getItem('lilka:mock-user'), session: localStorage.getItem('lilka:api-auth-session')})), {mock: null, session: null});
+    assert.deepEqual(await page.evaluate(() => ({ mock: localStorage.getItem('lilka:mock-user'), session: localStorage.getItem('lilka:api-auth-session') })), {
+      mock: null,
+      session: null,
+    });
     result.desktop.withoutLogin = true;
   }
   const project = await client.projectRouter.createProject.mutate({
@@ -326,28 +408,44 @@ try {
     result.desktop.performance.recovery = await sample();
   }
   if (!session && process.env.LILKA_QA_CHECK_VOICE === '1') {
-    await page.evaluate(() => { location.hash = '#/projects?view=settings&section=voice'; });
+    await page.evaluate(() => {
+      location.hash = '#/projects?view=settings&section=voice';
+    });
     const picker = page.getByRole('combobox', { name: 'Local Whisper model', exact: true });
     await picker.selectOption('tiny');
     const until = Date.now() + 10000;
-    while ((await client.userSettingsRouter.queryUserSettings.query()).transcriptionWhisperModel !== 'tiny' && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 100));
+    while ((await client.userSettingsRouter.queryUserSettings.query()).transcriptionWhisperModel !== 'tiny' && Date.now() < until)
+      await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal((await client.userSettingsRouter.queryUserSettings.query()).transcriptionWhisperModel, 'tiny');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await picker.waitFor();
     assert.equal(await picker.inputValue(), 'tiny');
     const catalog = await (await fetch(`${endpoint}/api/audio-prompts/models`)).json();
-    assert.equal(catalog.find(model => model.model === 'tiny')?.available, true);
+    assert.equal(catalog.find((model) => model.model === 'tiny')?.available, true);
     await page.getByText('Installed and checksum verified', { exact: true }).waitFor();
-    const aiff = path.join(temp, 'qa-speech.aiff'), mp3 = path.join(temp, 'qa-speech.mp3');
+    const aiff = path.join(temp, 'qa-speech.aiff'),
+      mp3 = path.join(temp, 'qa-speech.mp3');
     execFileSync('/usr/bin/say', ['-v', 'Samantha', '-o', aiff, 'The blue notebook is on the wooden table. This is a synthetic audio test.']);
     execFileSync('ffmpeg', ['-y', '-i', aiff, '-ar', '16000', '-ac', '1', mp3], { stdio: 'ignore' });
-    const response = await fetch(`${endpoint}/api/audio-prompts?transcribe=true`, { method: 'POST', headers: { 'content-type': 'audio/mpeg' }, body: await readFile(mp3), signal: AbortSignal.timeout(90000) });
+    const response = await fetch(`${endpoint}/api/audio-prompts?transcribe=true`, {
+      method: 'POST',
+      headers: { 'content-type': 'audio/mpeg' },
+      body: await readFile(mp3),
+      signal: AbortSignal.timeout(90000),
+    });
     assert.equal(response.status, 201);
     const speech = await response.json();
     assert.equal(speech.model, 'tiny');
     assert.match(speech.transcript.toLowerCase(), /blue notebook.*wooden table/);
     await page.screenshot({ path: path.join(out, 'voice-configured-packaged.png') });
-    result.desktop.voice = { configuredByUi: true, persistedAfterReload: true, checkpointVerified: true, model: speech.model, syntheticSpeechTranscribed: true, implicitDownload: false };
+    result.desktop.voice = {
+      configuredByUi: true,
+      persistedAfterReload: true,
+      checkpointVerified: true,
+      model: speech.model,
+      syntheticSpeechTranscribed: true,
+      implicitDownload: false,
+    };
   }
   if (session) {
     await client.projectRouter.linkProjectToRemote.mutate({
@@ -430,7 +528,7 @@ try {
       await page.reload({ waitUntil: 'domcontentloaded' });
     }
     const resyncDeadline = Date.now() + 30000;
-    while (!frontendSessionReady && Date.now() < resyncDeadline) await new Promise(resolve => setTimeout(resolve,100));
+    while (!frontendSessionReady && Date.now() < resyncDeadline) await new Promise((resolve) => setTimeout(resolve, 100));
     assert(frontendSessionReady, `Reload did not synchronize its remote session: ${JSON.stringify(remoteRequestDiagnostics)}`);
     await page.getByText('Cloud execution and webhooks', { exact: true }).click();
     await page.getByRole('status').filter({ hasText: 'Remote administration connected' }).waitFor({ timeout: 30000 });
@@ -443,15 +541,22 @@ try {
     await secretGroup.getByRole('button', { name: 'Load cloud secrets', exact: true }).click();
     await secretGroup.getByRole('combobox', { name: /^Local credential/ }).selectOption(local.id);
     const secretRow = secretGroup.locator('.lk-remote-admin-run').filter({ hasText: secret.id });
-    const actionResponse = (action) => page.waitForResponse(response => response.url().includes('remoteAdminRouter.execute') && response.request().method() === 'POST' && response.request().postData()?.includes(`"${action}"`) && response.status() === 200);
+    const actionResponse = (action) =>
+      page.waitForResponse(
+        (response) =>
+          response.url().includes('remoteAdminRouter.execute') &&
+          response.request().method() === 'POST' &&
+          response.request().postData()?.includes(`"${action}"`) &&
+          response.status() === 200,
+      );
     const rotated = actionResponse('rotateSecret');
     await secretRow.getByRole('button', { name: 'Rotate from selected local credential', exact: true }).click();
     await rotated;
-    assert.equal((await cloud({ action: 'listSecrets' })).find(row => row.id === secret.id)?.version, 2);
+    assert.equal((await cloud({ action: 'listSecrets' })).find((row) => row.id === secret.id)?.version, 2);
     await secretRow.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(out, 'cloud-secret-ui.png') });
     const revoked = actionResponse('revokeSecret');
-    page.once('dialog', dialog => dialog.accept());
+    page.once('dialog', (dialog) => dialog.accept());
     await secretRow.getByRole('button', { name: 'Revoke cloud secret', exact: true }).click();
     await revoked;
     const afterRevoke = await cloud({ action: 'listSecrets' });
@@ -498,8 +603,16 @@ try {
           error: String(error),
           remoteRequestDiagnostics,
           rendererFetchFailures: await page.evaluate(() => window.qaFetchFailures ?? []),
-          sidecarIdentity: await sidecarClient?.userSettingsRouter.queryUserSettings.query().then(settings => ({ activeAccountId: settings.activeAccountId, matchesFixture: settings.activeAccountId === session?.userId })).catch(() => ({ queryFailed: true })),
-          connectionMetadata: await page.evaluate(() => ({ hasTenant: Boolean(localStorage.getItem('lilka:active-tenant-id')), tenantId: localStorage.getItem('lilka:active-tenant-id'), revision: localStorage.getItem('lilka:remote-session-client-revision'), selectValue: document.querySelector('select[aria-label="Active organization"]')?.value })),
+          sidecarIdentity: await sidecarClient?.userSettingsRouter.queryUserSettings
+            .query()
+            .then((settings) => ({ activeAccountId: settings.activeAccountId, matchesFixture: settings.activeAccountId === session?.userId }))
+            .catch(() => ({ queryFailed: true })),
+          connectionMetadata: await page.evaluate(() => ({
+            hasTenant: Boolean(localStorage.getItem('lilka:active-tenant-id')),
+            tenantId: localStorage.getItem('lilka:active-tenant-id'),
+            revision: localStorage.getItem('lilka:remote-session-client-revision'),
+            selectValue: document.querySelector('select[aria-label="Active organization"]')?.value,
+          })),
           url: page.url(),
           body: await page
             .locator('body')

@@ -118,8 +118,7 @@ export function TranscriptionTab(_props: { includeUserLanguage?: boolean } = {})
     );
 
   const providerOptions = (providers.data ?? []).filter(
-    (provider) =>
-      provider.baseUrl && !['custom-models', 'lilka-free', 'openai-account', 'github-copilot-account'].includes(provider.name),
+    (provider) => provider.baseUrl && !['custom-models', 'lilka-free', 'openai-account', 'github-copilot-account'].includes(provider.name),
   );
   const selectedProvider = providerOptions.find((provider) => provider.id === providerId);
   const primaryNeedsSelection = Boolean(

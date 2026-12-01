@@ -273,7 +273,6 @@ export function ResourceListItem({ id, name, description, isActive, onSelect, ba
   return (
     <button
       type="button"
-      role="button"
       aria-pressed={isActive}
       onClick={() => onSelect(id)}
       onMouseEnter={() => setHovered(true)}

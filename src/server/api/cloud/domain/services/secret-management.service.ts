@@ -1,11 +1,11 @@
-import { SecretVaultJournalService } from './secret-vault-journal.service';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, type EntityManager } from 'typeorm';
+import { type EntityManager, Repository } from 'typeorm';
 import { CloudAuditEventEntity } from '../entities/operations.entity';
 import { SecretBindingEntity, SecretMetadataEntity } from '../entities/secret-metadata.entity';
 import { SecretVaultPort } from './secret-vault.service';
+import { SecretVaultJournalService } from './secret-vault-journal.service';
 
 export type SafeSecretMetadata = Pick<SecretMetadataEntity, 'id' | 'tenantId' | 'name' | 'version' | 'status' | 'createdAt' | 'updatedAt'>;
 
@@ -101,7 +101,9 @@ export class SecretManagementService {
         if (!binding) throw new BadRequestException(`Missing required secret binding: ${name}`);
         // Hold a shared read lock until decryption finishes; rotate/revoke cannot
         // retire the reference between metadata authorization and vault.get.
-        const secret = await manager.getRepository(SecretMetadataEntity).findOne({ where: { id: binding.secretMetadataId, tenantId }, lock: { mode: 'pessimistic_read' } });
+        const secret = await manager
+          .getRepository(SecretMetadataEntity)
+          .findOne({ where: { id: binding.secretMetadataId, tenantId }, lock: { mode: 'pessimistic_read' } });
         if (!secret) throw new NotFoundException('Secret not found');
         if (secret.status !== 'active') throw new BadRequestException(`Secret binding is unavailable: ${name}`);
         result[name] = await this.vault.get(secret.vaultRef);

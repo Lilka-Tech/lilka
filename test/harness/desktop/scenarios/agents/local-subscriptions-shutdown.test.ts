@@ -3,7 +3,7 @@ import {Injectable,Module,type OnApplicationShutdown}from'@nestjs/common';
 import {NestFactory}from'@nestjs/core';
 import {FastifyAdapter,type NestFastifyApplication}from'@nestjs/platform-fastify';
 import {initTRPC}from'@trpc/server';
-import {attachLocalSubscriptions}from'@/server/lilka/transport/local-subscriptions';
+import {attachLocalSubscriptions}from'@/server/shared/helpers/http/local-subscriptions';
 let shutdownCalls=0;
 @Injectable()
 class ShutdownSentinel implements OnApplicationShutdown{onApplicationShutdown(){shutdownCalls++;}}
@@ -20,10 +20,10 @@ test('real Nest/Fastify root and nested preClose hooks share one actual WS close
 });
 
 import WebSocket from 'ws';
-import {BoundedWsSession,WS_SESSION}from'@/server/lilka/transport/bounded-ws-session';
-import {TransportResourceMiddleware}from'@/server/lilka/transport/transport-resource.middleware';
+import {BoundedWsSession,WS_SESSION}from'@/server/shared/helpers/http/bounded-ws-session';
+import {TransportResourceMiddleware}from'@/server/shared/helpers/http/transport-resource.middleware';
 import {desktopStreamBudget,replayStreamBudget,reserveStreamBytes}from'@/server/lilka/messages/domain/services/stream-resource-budget';
-import {transportOwner}from'@/server/lilka/transport/transport-owner';
+import {transportOwner}from'@/server/shared/helpers/http/transport-owner';
 function gate(){let release!:()=>void;const promise=new Promise<void>(resolve=>{release=resolve;});return{promise,release};}
 test('Nest close waits already-disconnected subscription next and actual finalizer before shutdown hooks',async()=>{
  if(!process.env.LILKA_HARNESS_RUN_ID)throw Error('H01_REQUIRED');shutdownCalls=0;

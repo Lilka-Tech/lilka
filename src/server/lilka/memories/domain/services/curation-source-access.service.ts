@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { ChronicleEntry } from '../chronicle-content';
 import { ChronicleEntity } from '../entities/chronicle.entity';
 import { CurationBatchEntity } from '../entities/curation-batch.entity';
@@ -231,7 +231,7 @@ export class CurationSourceAccessService {
         leaseToken: batch.leaseToken!,
         principalId: authority.principalId,
         taskId: task.id,
-        agencyVersion: task.agencyVersionId ?? 'seed-v1',
+        agencyVersion: 'git',
         promptVersion: curationPromptVersion(task.input),
       });
     });

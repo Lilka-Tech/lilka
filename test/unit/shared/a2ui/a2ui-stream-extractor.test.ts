@@ -9,7 +9,12 @@ describe('A2uiStreamExtractor', () => {
       ...extractor.push('{"version":"v0.9","createSurface":{"surfaceId":"s1","catalogId":"basic"}}\n'),
       ...extractor.push('```\nTail'),
     ];
-    expect(events.filter((e) => e.kind === 'markdown').map((e) => (e.kind === 'markdown' ? e.text : '')).join('')).toContain('Hello');
+    expect(
+      events
+        .filter((e) => e.kind === 'markdown')
+        .map((e) => (e.kind === 'markdown' ? e.text : ''))
+        .join(''),
+    ).toContain('Hello');
     expect(events.some((e) => e.kind === 'message')).toBe(true);
     expect(events.filter((e) => e.kind === 'markdown').some((e) => e.kind === 'markdown' && e.text.includes('Tail'))).toBe(true);
   });

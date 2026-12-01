@@ -1,20 +1,30 @@
-import { buildScriptSkillFiles, type ScriptSkillDraft } from './script-skill-draft';
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
-import { SecretReferenceTextarea } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceTextarea';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { SecretReferenceTextarea } from '@/client/lilka/components/molecules/SecretReferenceField/SecretReferenceTextarea';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { consoleLabelStyle, consoleSectionBodyStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { SkillFileResponse, SkillGroupResponse, SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
+import { buildScriptSkillFiles, type ScriptSkillDraft } from './script-skill-draft';
 
 const labelStyle = consoleLabelStyle;
 const sectionBodyStyle = consoleSectionBodyStyle;
+
+const buildDefaultSkillToolYaml = (slug: string): string => `name: ${slug}
+description: Execute scripts for ${slug}
+scripts:
+  - name: run
+    script: scripts/run.sh
+    runtime: bash
+    description: Run skill script
+    requires_approval: false
+`;
 
 const fileListStyle: CSSProperties = {
   border: '1px solid var(--lk-border)',
@@ -64,8 +74,12 @@ export interface SkillEditorPanelProps {
 
 export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCreated, onDeleted, projectId, bindToAgentId }: SkillEditorPanelProps) {
   const utils = trpc.useUtils();
-  const fullSkillQuery=trpc.skillRouter.querySkillById.useQuery({id:summarySkill?.id??''},{enabled:Boolean(summarySkill?.metadataProjected)&&!isCreating});
-  const skill=summarySkill?.metadataProjected ? fullSkillQuery.data??null : summarySkill;
+  const contentFieldId = useId();
+  const fullSkillQuery = trpc.skillRouter.querySkillById.useQuery(
+    { id: summarySkill?.id ?? '' },
+    { enabled: Boolean(summarySkill?.metadataProjected) && !isCreating },
+  );
+  const skill = summarySkill?.metadataProjected ? (fullSkillQuery.data ?? null) : summarySkill;
   const [scriptDraft, setScriptDraft] = useState<ScriptSkillDraft>({
     enabled: false,
     name: 'run',
@@ -88,8 +102,13 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
   const [newFileContent, setNewFileContent] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
   const [pendingDeleteFile, setPendingDeleteFile] = useState<SkillFileResponse | null>(null);
+  const [toolYamlDraft, setToolYamlDraft] = useState('');
+  const [toolYamlStatus, setToolYamlStatus] = useState<string | null>(null);
+  const [toolYamlError, setToolYamlError] = useState<string | null>(null);
 
   const skillFilesQuery = trpc.skillRouter.querySkillFiles.useQuery({ skillId: skill?.id ?? '' }, { enabled: !!skill && !isCreating });
+  const skillToolQuery = trpc.skillRouter.getSkillTool.useQuery({ skillId: skill?.id ?? '' }, { enabled: !!skill && !isCreating });
+  const skillEnvDriftQuery = trpc.skillRouter.getSkillEnvDrift.useQuery({ skillId: skill?.id ?? '' }, { enabled: !!skill && !isCreating });
   const usagesQuery = trpc.skillRouter.querySkillUsages.useQuery({ skillId: pendingDelete?.id ?? '' }, { enabled: Boolean(pendingDelete) });
 
   const files = useMemo(() => [...(skillFilesQuery.data ?? [])].sort((left, right) => left.path.localeCompare(right.path)), [skillFilesQuery.data]);
@@ -171,6 +190,34 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
     onError: (err) => setFileError(err.message || uiText('console.failed.to.remove.the.file.2bce60')),
   });
 
+  const saveSkillTool = trpc.skillRouter.saveSkillTool.useMutation({
+    onSuccess: () => {
+      void utils.skillRouter.getSkillTool.invalidate();
+      void utils.skillRouter.getSkillEnvDrift.invalidate();
+      void utils.skillRouter.querySkillFiles.invalidate();
+      setToolYamlError(null);
+      setToolYamlStatus('tool.yaml saved without modifying SKILL.md.');
+    },
+    onError: (err) => {
+      setToolYamlStatus(null);
+      setToolYamlError(err.message || 'Failed to save tool.yaml');
+    },
+  });
+
+  const deleteSkillTool = trpc.skillRouter.deleteSkillTool.useMutation({
+    onSuccess: () => {
+      void utils.skillRouter.getSkillTool.invalidate();
+      void utils.skillRouter.querySkillFiles.invalidate();
+      setToolYamlDraft('');
+      setToolYamlError(null);
+      setToolYamlStatus('tool.yaml removed.');
+    },
+    onError: (err) => {
+      setToolYamlStatus(null);
+      setToolYamlError(err.message || 'Failed to delete tool.yaml');
+    },
+  });
+
   // Sync form state from skill
   useEffect(() => {
     if (isCreating) {
@@ -186,6 +233,20 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
     setGroupId(skill.groupId ?? '');
     setStatusMessage(null);
   }, [isCreating, skill]);
+
+  // Sync tool.yaml state from query
+  const activeSkillId = skill?.id;
+  useEffect(() => {
+    if (isCreating || !activeSkillId) {
+      setToolYamlDraft('');
+      setToolYamlStatus(null);
+      setToolYamlError(null);
+      return;
+    }
+    setToolYamlDraft(skillToolQuery.data?.rawYaml ?? '');
+    setToolYamlStatus(null);
+    setToolYamlError(null);
+  }, [isCreating, activeSkillId, skillToolQuery.data?.rawYaml]);
 
   // Auto-select first file
   useEffect(() => {
@@ -248,7 +309,24 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
     updateSkillFile.mutate({ id: activeFile.id, path, content: fileContent });
   };
 
-  if(summarySkill?.metadataProjected && !fullSkillQuery.data && !isCreating)return <InlineStatus tone={fullSkillQuery.isError?'error':'info'}>{fullSkillQuery.isError?fullSkillQuery.error.message:uiText('components.loading.9e0a40')}</InlineStatus>;
+  const handleSaveToolYaml = () => {
+    if (!skill) return;
+    const trimmed = toolYamlDraft.trim();
+    setToolYamlError(null);
+    setToolYamlStatus(null);
+    if (!trimmed) {
+      setToolYamlError('Enter valid YAML content for tool.yaml.');
+      return;
+    }
+    saveSkillTool.mutate({ skillId: skill.id, rawYaml: toolYamlDraft });
+  };
+
+  if (summarySkill?.metadataProjected && !fullSkillQuery.data && !isCreating)
+    return (
+      <InlineStatus tone={fullSkillQuery.isError ? 'error' : 'info'}>
+        {fullSkillQuery.isError ? fullSkillQuery.error.message : uiText('components.loading.9e0a40')}
+      </InlineStatus>
+    );
   return (
     <>
       {statusMessage && (
@@ -325,7 +403,8 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                     </select>
                   </label>
                   <p>
-                    {uiText('skill.script.entrypoint')}: {uiText('skill.script.pathPrefix')}{scriptDraft.name || 'run'}.{{ sh: 'sh', python: 'py', javascript: 'js' }[scriptDraft.runtime]}
+                    {uiText('skill.script.entrypoint')}: {uiText('skill.script.pathPrefix')}
+                    {scriptDraft.name || 'run'}.{{ sh: 'sh', python: 'py', javascript: 'js' }[scriptDraft.runtime]}
                   </p>
                   <label>
                     {uiText('skill.script.arguments')}
@@ -376,6 +455,106 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
           </div>
         </div>
       </CollapsibleCard>
+
+      {!isCreating && skill && (
+        <CollapsibleCard
+          defaultExpanded={false}
+          title={uiText('skills.toolAdapter.title')}
+          subtitle={
+            skillToolQuery.data?.slug
+              ? `.agents/skills/${skillToolQuery.data.slug}/tool.yaml — adapts scripts for search_tools / call_tool without altering SKILL.md`
+              : 'Adapts skill scripts for search_tools / call_tool without altering SKILL.md'
+          }
+          right={
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <Chip className="lk-mono">{skillToolQuery.data?.exists ? 'configured' : 'none'}</Chip>
+              {skillEnvDriftQuery.data?.hasEnvExample && (
+                <Chip className="lk-mono">
+                  {skillEnvDriftQuery.data.missingKeys.length > 0 ? `env drift (${skillEnvDriftQuery.data.missingKeys.length})` : 'env ok'}
+                </Chip>
+              )}
+            </div>
+          }
+        >
+          <div style={sectionBodyStyle}>
+            <InlineStatus compact tone="info">
+              {uiText('skills.toolAdapter.intro')} <code>{uiText('paths.toolYaml')}</code> {uiText('skills.toolAdapter.beside')}{' '}
+              <code>{uiText('paths.skillMd')}</code>
+              {uiText('skills.toolAdapter.note')} <code>{uiText('paths.skillMd')}</code>.
+            </InlineStatus>
+
+            {skillEnvDriftQuery.data?.hasEnvExample && (
+              <InlineStatus compact tone={skillEnvDriftQuery.data.missingKeys.length > 0 ? 'error' : 'success'}>
+                {skillEnvDriftQuery.data.missingKeys.length > 0
+                  ? `.env drift detected (${skillEnvDriftQuery.data.envFileExists ? '.env incomplete' : '.env missing'}): execution is blocked until missing keys are set: ${skillEnvDriftQuery.data.missingKeys.join(', ')}`
+                  : `.env validated against .env.example (${skillEnvDriftQuery.data.requiredKeys.length} required key(s) present).`}
+              </InlineStatus>
+            )}
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={labelStyle}>{uiText('paths.toolYaml')}</span>
+              <textarea
+                aria-label={uiText('skills.toolAdapter.manifestLabel')}
+                value={toolYamlDraft}
+                onChange={(event) => setToolYamlDraft(event.target.value)}
+                spellCheck={false}
+                placeholder={buildDefaultSkillToolYaml(skillToolQuery.data?.slug ?? skill.name)}
+                style={{
+                  ...inputStyle,
+                  minHeight: 220,
+                  height: 'auto',
+                  resize: 'vertical',
+                  padding: '12px',
+                  fontFamily: 'var(--lk-ff-mono)',
+                  fontSize: 12,
+                  lineHeight: 1.5,
+                }}
+              />
+            </label>
+
+            {toolYamlError && (
+              <InlineStatus tone="error" compact>
+                {toolYamlError}
+              </InlineStatus>
+            )}
+            {toolYamlStatus && (
+              <InlineStatus tone="success" compact>
+                {toolYamlStatus}
+              </InlineStatus>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {!toolYamlDraft.trim() && (
+                  <Button variant="ghost" size="sm" onClick={() => setToolYamlDraft(buildDefaultSkillToolYaml(skillToolQuery.data?.slug ?? skill.name))}>
+                    {uiText('skills.toolAdapter.insertTemplate')}
+                  </Button>
+                )}
+                {skillToolQuery.data?.exists && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={<Icon name="Trash" size="sm" />}
+                    disabled={deleteSkillTool.isPending}
+                    onClick={() => deleteSkillTool.mutate({ skillId: skill.id })}
+                  >
+                    {uiText('skills.toolAdapter.remove')}
+                  </Button>
+                )}
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Icon name="Check" size="sm" />}
+                disabled={saveSkillTool.isPending || !toolYamlDraft.trim()}
+                onClick={handleSaveToolYaml}
+              >
+                {uiText('skills.toolAdapter.save')}
+              </Button>
+            </div>
+          </div>
+        </CollapsibleCard>
+      )}
 
       {!isCreating && skill && (
         <CollapsibleCard
@@ -457,9 +636,10 @@ export function SkillEditorPanel({ skill: summarySkill, groups, isCreating, onCr
                     <span style={labelStyle}>{uiText('components.path.05bdb2')}</span>
                     <input value={filePath} onChange={(event) => setFilePath(event.target.value)} style={{ ...inputStyle, fontFamily: 'var(--lk-ff-mono)' }} />
                   </label>
-                  <label style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 6, minHeight: 0 }}>
+                  <label htmlFor={contentFieldId} style={{ display: 'flex', flex: 1, flexDirection: 'column', gap: 6, minHeight: 0 }}>
                     <span style={labelStyle}>{uiText('components.content.bdc1d8')}</span>
                     <SecretReferenceTextarea
+                      id={contentFieldId}
                       projectId={projectId ?? skill?.projectId}
                       value={fileContent}
                       onChange={setFileContent}

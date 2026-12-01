@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { assertUniqueProjectName } from '@/server/shared/domain/resource-name-uniqueness';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 
 import { ProjectSystemOneSettingsSchema } from '@/server/shared/hooks/project-system-one-settings.schema';

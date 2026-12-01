@@ -2,13 +2,15 @@ import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { StatusChip, type StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { projectAgenciesPath, projectAgencyTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiShared';
-import { projectAgenciesPath, projectAgencyTaskPath } from '../../projectWorkspaceStorage';
 import styles from '../HarnessEditorial.module.css';
 
 function formatDate(value: Date | string | undefined) {
@@ -57,57 +59,70 @@ export function HarnessTasksContent() {
   );
 
   return (
-    <>
-      {tasksQuery.isError ? <div role="alert">{uiText('harness.implementation.ui.06')} <button type="button" onClick={() => void tasksQuery.refetch()}>{uiText('harness.implementation.ui.01')}</button></div> : tasksQuery.isLoading ? <div role="status">{uiText('harness.implementation.ui.07')}</div> : null}
-      <div style={harnessEntityGridStyle}>
-        {tasks.map((task) => {
-          const agencyName = task.agencyId ? agencyNames.get(task.agencyId) : null;
-          return (
-            <button
-              key={task.id}
-              type="button"
-              onClick={() => openTask(task)}
-              className={styles.entityRow}
-              style={{ ...harnessEntityItemStyle, cursor: 'pointer', textAlign: 'left', width: '100%' }}
-            >
-              <Icon name="Check" size="sm" />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                  <div
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: 'var(--lk-fg)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {formatTaskTitle(task.input, task.type)}
-                  </div>
-                  <StatusChip status={mapTaskStatus(task.status)} />
-                </div>
-                <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
-                  {agencyName ?? uiText('console.agency.not.found.e924a6')} · {formatDate(task.updatedAt ?? task.createdAt)}
-                </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {!tasksQuery.isLoading && !tasksQuery.isError && tasks.length === 0 && !tasksQuery.isLoading ? (
+    <div className={editorialStyles.stack}>
+      {tasksQuery.isError ? (
+        <EmptyState
+          icon="Check"
+          title={uiText('harness.implementation.ui.06')}
+          description={tasksQuery.error?.message}
+          tone="error"
+          density="panel"
+          role="alert"
+          actions={[{ label: uiText('harness.implementation.ui.01'), variant: 'secondary', onClick: () => void tasksQuery.refetch() }]}
+        />
+      ) : tasksQuery.isLoading ? (
+        <InlineStatus compact role="status">
+          {uiText('harness.implementation.ui.07')}
+        </InlineStatus>
+      ) : tasks.length === 0 ? (
         <EmptyState
           icon="Check"
           title={uiText('projects.no.tasks.in.this.project.a1b2d5')}
           description={uiText('projects.run.linked.agencies.from.work.to.create.tasks.a1b2d6')}
-          density="inline"
+          density="panel"
           role="note"
           actions={[{ label: uiText('projects.open.work.9312b8'), variant: 'primary', onClick: () => navigate(projectAgenciesPath(projectId)) }]}
         />
-      ) : null}
-    </>
+      ) : (
+        <div style={harnessEntityGridStyle}>
+          {tasks.map((task) => {
+            const agencyName = task.agencyId ? agencyNames.get(task.agencyId) : null;
+            return (
+              <button
+                key={task.id}
+                type="button"
+                onClick={() => openTask(task)}
+                className={styles.entityRow}
+                style={{ ...harnessEntityItemStyle, cursor: 'pointer', textAlign: 'left', width: '100%' }}
+              >
+                <Icon name="Check" size="sm" />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    <div
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: 'var(--lk-fg)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {formatTaskTitle(task.input, task.type)}
+                    </div>
+                    <StatusChip status={mapTaskStatus(task.status)} />
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
+                    {agencyName ?? uiText('console.agency.not.found.e924a6')} · {formatDate(task.updatedAt ?? task.createdAt)}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

@@ -205,6 +205,28 @@ export class TypeOrmRunnerJobRepository extends RunnerJobRepository {
     await this.cloudTasks.syncFromRunStatus(runId, status, outcome);
   }
 
+  async recordModelUsage(runId: string, attemptId: string, runnerId: string, call: number, usage: Record<string, number>): Promise<void> {
+    if (!Number.isSafeInteger(call) || call < 1) throw new Error('Invalid model call sequence');
+    const input = usage.prompt_tokens ?? usage.input_tokens ?? usage.inputTokens ?? 0;
+    const output = usage.completion_tokens ?? usage.output_tokens ?? usage.outputTokens ?? 0;
+    const metrics = [
+      { metric: 'input_tokens', quantity: input },
+      { metric: 'output_tokens', quantity: output },
+    ].filter(({ quantity }) => Number.isSafeInteger(quantity) && quantity > 0);
+    if (!metrics.length) return;
+    await this.dataSource.query(
+      `INSERT INTO billing_usage_event ("idempotencyKey","tenantId","runId",metric,quantity,"occurredAt",metadata)
+       SELECT 'attempt:' || a.id::text || ':model:' || $4::int::text || ':' || m.metric,
+              r."tenantId", r.id, m.metric, m.quantity, now(),
+              json_build_object('attemptId', a.id, 'modelCall', $4::int)::text
+         FROM cloud_run_attempt a JOIN cloud_run r ON r.id=a."runId"
+        CROSS JOIN jsonb_to_recordset($5::jsonb) AS m(metric text, quantity bigint)
+        WHERE a.id=$2 AND r.id=$1 AND a."leaseOwner"=$3
+       ON CONFLICT ("idempotencyKey") DO NOTHING`,
+      [runId, attemptId, runnerId, call, JSON.stringify(metrics)],
+    );
+  }
+
   async recoverStale(now = new Date()): Promise<number> {
     const scope = runnerTrustScope();
     if (process.env.CLOUD_MULTI_TENANT_EXECUTION_ENABLED === 'true' || !scope.tenantIds.length || !scope.artifactDigests.length) return 0;

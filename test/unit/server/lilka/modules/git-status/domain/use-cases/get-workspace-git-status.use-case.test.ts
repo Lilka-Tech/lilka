@@ -4,9 +4,9 @@ import { mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { GetWorkspaceGitStatusUseCase } from '@/server/lilka/git-status/domain/use-cases/get-workspace-git-status.use-case';
-import { GitServiceAdapter } from '@/server/lilka/git-status/outbound/adapters/git-service.adapter';
-import { invalidateGitRepositoryDiscoveryCache } from '@/server/lilka/git-status/outbound/helpers/git-repo-discovery.helper';
+import { invalidateGitRepositoryDiscoveryCache } from '@/server/lilka/projects/git-status/domain/helpers/git-repo-discovery.helper';
+import { GetWorkspaceGitStatusUseCase } from '@/server/lilka/projects/git-status/domain/use-cases/get-workspace-git-status.use-case';
+import { GitServiceAdapter } from '@/server/lilka/projects/git-status/outbound/adapters/git-service.adapter';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 const execFileAsync = promisify(execFile);

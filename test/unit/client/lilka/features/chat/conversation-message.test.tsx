@@ -220,19 +220,47 @@ it('renders the actual Kiro execute_tool Json/MCP envelope and Cursor execute_to
   const root = createRoot(container);
   const result = { success: true, entity: 'conversation', action: 'message_sent', conversationMessage: correspondence };
   const fixtures = [
-    { name: '@lilka-workspace/execute_tool', input: JSON.stringify({ name: 'send_message_to_conversation', args: { conversationId: 'target-id', message: correspondence.message }, __tool_use_purpose: 'Ask review' }), out: JSON.stringify({ items: [{ Json: { content: [{ type: 'text', text: JSON.stringify(result) }] } }] }) },
-    { name: 'lilka-workspace: execute_tool', input: JSON.stringify({ providerIdentifier: 'lilka-workspace', toolName: 'execute_tool', args: { name: 'message_subagent', args: { conversationId: 'target-id', message: correspondence.message } } }), out: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(result) }] }) },
+    {
+      name: '@lilka-workspace/execute_tool',
+      input: JSON.stringify({
+        name: 'send_message_to_conversation',
+        args: { conversationId: 'target-id', message: correspondence.message },
+        __tool_use_purpose: 'Ask review',
+      }),
+      out: JSON.stringify({ items: [{ Json: { content: [{ type: 'text', text: JSON.stringify(result) }] } }] }),
+    },
+    {
+      name: 'lilka-workspace: execute_tool',
+      input: JSON.stringify({
+        providerIdentifier: 'lilka-workspace',
+        toolName: 'execute_tool',
+        args: { name: 'message_subagent', args: { conversationId: 'target-id', message: correspondence.message } },
+      }),
+      out: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(result) }] }),
+    },
   ];
   try {
     for (const tool of fixtures) {
-      await act(async () => root.render(<AgentMsg agentName="Agent" agentColor="red" agentAvatar="A" body="" tools={[{ ...tool, id: 'actual-provider-call', status: 'done' }]} />));
+      await act(async () =>
+        root.render(<AgentMsg agentName="Agent" agentColor="red" agentAvatar="A" body="" tools={[{ ...tool, id: 'actual-provider-call', status: 'done' }]} />),
+      );
       expect(container.textContent).toContain('Message sent to Implementation chat');
       expect(container.textContent).toContain(correspondence.message);
       expect(container.querySelector('a')?.getAttribute('href')).toBe('?conversation=target-id');
       expect(container.querySelector('[data-activity-dropdown-content]')).toBeNull();
     }
     const cursorWithoutMetadata = { ...fixtures[1], out: JSON.stringify({ success: true }) };
-    await act(async () => root.render(<AgentMsg agentName="Agent" agentColor="red" agentAvatar="A" body="" tools={[{ ...cursorWithoutMetadata, id: 'cursor-no-metadata', status: 'done' }]} />));
+    await act(async () =>
+      root.render(
+        <AgentMsg
+          agentName="Agent"
+          agentColor="red"
+          agentAvatar="A"
+          body=""
+          tools={[{ ...cursorWithoutMetadata, id: 'cursor-no-metadata', status: 'done' }]}
+        />,
+      ),
+    );
     expect(container.textContent).not.toContain('Message sent to');
   } finally {
     await act(async () => root.unmount());
@@ -245,7 +273,13 @@ it('does not infer a send from unrelated execute_tool inputs, missing metadata, 
   expect(sentConversationMessage({ name: '@lilka-workspace/execute_tool', input: JSON.stringify({ name: 'read_conversation_messages' }), out })).toBeNull();
   expect(sentConversationMessage({ name: '@other/execute_tool', input: JSON.stringify({ name: 'send_message_to_conversation' }), out })).toBeNull();
   expect(sentConversationMessage({ name: '@lilka-workspace/execute_tool', input: '{', out })).toBeNull();
-  expect(sentConversationMessage({ name: '@lilka-workspace/execute_tool', input: JSON.stringify({ name: 'send_message_to_conversation' }), out: JSON.stringify({ success: false, items: [{ Json: { conversationMessage: correspondence } }] }) })).toBeNull();
+  expect(
+    sentConversationMessage({
+      name: '@lilka-workspace/execute_tool',
+      input: JSON.stringify({ name: 'send_message_to_conversation' }),
+      out: JSON.stringify({ success: false, items: [{ Json: { conversationMessage: correspondence } }] }),
+    }),
+  ).toBeNull();
   let nested: unknown = { conversationMessage: correspondence };
   for (let index = 0; index < 12; index++) nested = { Json: nested };
   expect(sentConversationMessage({ name: 'message_subagent', out: JSON.stringify(nested) })).toBeNull();
@@ -257,18 +291,61 @@ it('shows native spawn single and ACP team deliveries with all child links and n
   const container = document.createElement('div');
   const root = createRoot(container);
   const second = { ...correspondence, targetConversationId: 'second-child', targetConversationTitle: 'Second child', message: 'A separate bounded task.' };
-  const member = (metadata: typeof correspondence) => ({ success: true, subagentId: metadata.targetConversationId, conversationId: metadata.targetConversationId, targetAgentId: 'persisted-agent', text: 'Finished', conversationMessage: metadata });
+  const member = (metadata: typeof correspondence) => ({
+    success: true,
+    subagentId: metadata.targetConversationId,
+    conversationId: metadata.targetConversationId,
+    targetAgentId: 'persisted-agent',
+    text: 'Finished',
+    conversationMessage: metadata,
+  });
   const fixtures = [
     { name: 'spawn_subagent', input: '{}', out: JSON.stringify(member(correspondence)), links: 1 },
-    { name: '@lilka-workspace/execute_tool', input: JSON.stringify({ name: 'spawn_subagent_team', args: { tasks: [] } }), out: JSON.stringify({ items: [{ Json: { content: [{ type: 'text', text: JSON.stringify({ success: true, conversationMessage: correspondence, results: [member(correspondence), member(second)] }) }] } }] }), links: 2 },
-    { name: 'lilka-workspace: execute_tool', input: JSON.stringify({ providerIdentifier: 'lilka-workspace', toolName: 'execute_tool', args: { name: 'spawn_subagent_team', args: {} } }), out: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ subagents: [member(correspondence), member(second)] }) }] }), links: 2 },
+    {
+      name: '@lilka-workspace/execute_tool',
+      input: JSON.stringify({ name: 'spawn_subagent_team', args: { tasks: [] } }),
+      out: JSON.stringify({
+        items: [
+          {
+            Json: {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({ success: true, conversationMessage: correspondence, results: [member(correspondence), member(second)] }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      links: 2,
+    },
+    {
+      name: 'lilka-workspace: execute_tool',
+      input: JSON.stringify({ providerIdentifier: 'lilka-workspace', toolName: 'execute_tool', args: { name: 'spawn_subagent_team', args: {} } }),
+      out: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ subagents: [member(correspondence), member(second)] }) }] }),
+      links: 2,
+    },
   ];
   try {
     for (const fixture of fixtures) {
-      await act(async () => root.render(<MemoryRouter><AgentMsg projectId="fixture-project" agentName="Agent" agentColor="red" agentAvatar="A" body="" parts={[
-        { type: 'tool-call', toolCall: { id: 'spawn-call', status: 'done', ...fixture } },
-        { type: 'tool-call', toolCall: { id: 'spawn-call', status: 'done', ...fixture } },
-      ]} /></MemoryRouter>));
+      await act(async () =>
+        root.render(
+          <MemoryRouter>
+            <AgentMsg
+              projectId="fixture-project"
+              agentName="Agent"
+              agentColor="red"
+              agentAvatar="A"
+              body=""
+              parts={[
+                { type: 'tool-call', toolCall: { id: 'spawn-call', status: 'done', ...fixture } },
+                { type: 'tool-call', toolCall: { id: 'spawn-call', status: 'done', ...fixture } },
+              ]}
+            />
+          </MemoryRouter>,
+        ),
+      );
       const links = [...container.querySelectorAll('a')];
       expect(links).toHaveLength(fixture.links);
       expect(links[0]?.getAttribute('href')).toBe('/projects/fixture-project/work?conversation=target-id');
@@ -284,17 +361,37 @@ it('shows native spawn single and ACP team deliveries with all child links and n
 
 it('shows only delivered team members after partial failure and never invents child IDs from spawn result fields', async () => {
   const delivered = { success: true, conversationMessage: correspondence };
-  const failed = { success: false, error: 'Not delivered', conversationMessage: { ...correspondence, targetConversationId: 'failed-child', targetConversationTitle: 'Failed child' } };
-  const tool = { name: 'spawn_subagent_team', status: 'error', out: JSON.stringify({ success: false, results: [delivered, failed, { subagentId: 'missing-provenance', conversationId: 'missing-provenance', text: 'No receipt' }] }) };
+  const failed = {
+    success: false,
+    error: 'Not delivered',
+    conversationMessage: { ...correspondence, targetConversationId: 'failed-child', targetConversationTitle: 'Failed child' },
+  };
+  const tool = {
+    name: 'spawn_subagent_team',
+    status: 'error',
+    out: JSON.stringify({
+      success: false,
+      results: [delivered, failed, { subagentId: 'missing-provenance', conversationId: 'missing-provenance', text: 'No receipt' }],
+    }),
+  };
   expect(sentConversationMessages(tool)).toEqual([correspondence]);
-  expect(sentConversationMessages({ name: 'spawn_subagent', out: JSON.stringify({ success: true, subagentId: 'unproven-child', conversationId: 'unproven-child' }) })).toEqual([]);
+  expect(
+    sentConversationMessages({
+      name: 'spawn_subagent',
+      out: JSON.stringify({ success: true, subagentId: 'unproven-child', conversationId: 'unproven-child' }),
+    }),
+  ).toEqual([]);
   expect(sentConversationMessages({ ...tool, status: 'running' })).toEqual([]);
   expect(sentConversationMessages({ ...tool, status: 'denied' })).toEqual([]);
   const { createRoot } = await import('react-dom/client');
   const container = document.createElement('div');
   const root = createRoot(container);
   try {
-    await act(async () => root.render(<AgentMsg agentName="Agent" agentColor="red" agentAvatar="A" body="" tools={[{ ...tool, status: 'error', id: 'partial-team', input: '{}' }]} />));
+    await act(async () =>
+      root.render(
+        <AgentMsg agentName="Agent" agentColor="red" agentAvatar="A" body="" tools={[{ ...tool, status: 'error', id: 'partial-team', input: '{}' }]} />,
+      ),
+    );
     expect(container.textContent).toContain('Message sent to Implementation chat');
     expect(container.textContent).not.toContain('Failed child');
     expect(container.querySelectorAll('a')).toHaveLength(1);
@@ -309,9 +406,30 @@ it('shows durable delivery independently of execution and suppresses the matchin
   const root = createRoot(container);
   try {
     for (const executionStatus of ['processing', 'completed', 'failed', 'cancelled'] as const) {
-      const result = { receiptId: 'receipt-1', sourceMessageId: 'source-message', messageId: 'target-message', deliveryStatus: 'received', executionStatus, conversationMessage: correspondence, text: executionStatus === 'completed' ? 'The contract is compatible.' : '', ...(executionStatus === 'failed' ? { error: 'Provider failed after delivery', success: false } : {}) };
-      const persisted = { name: 'message_subagent', id: 'durable', input: '{}', out: JSON.stringify({ ...result, durableReceipt: true }), status: 'done' as const };
-      const original = { name: '@lilka-workspace/execute_tool', id: 'ordinary', input: JSON.stringify({ name: 'message_subagent', args: {} }), out: JSON.stringify({ items: [{ Json: { content: [{ type: 'text', text: JSON.stringify(result) }] } }] }), status: 'done' as const };
+      const result = {
+        receiptId: 'receipt-1',
+        sourceMessageId: 'source-message',
+        messageId: 'target-message',
+        deliveryStatus: 'received',
+        executionStatus,
+        conversationMessage: correspondence,
+        text: executionStatus === 'completed' ? 'The contract is compatible.' : '',
+        ...(executionStatus === 'failed' ? { error: 'Provider failed after delivery', success: false } : {}),
+      };
+      const persisted = {
+        name: 'message_subagent',
+        id: 'durable',
+        input: '{}',
+        out: JSON.stringify({ ...result, durableReceipt: true }),
+        status: 'done' as const,
+      };
+      const original = {
+        name: '@lilka-workspace/execute_tool',
+        id: 'ordinary',
+        input: JSON.stringify({ name: 'message_subagent', args: {} }),
+        out: JSON.stringify({ items: [{ Json: { content: [{ type: 'text', text: JSON.stringify(result) }] } }] }),
+        status: 'done' as const,
+      };
       await act(async () => root.render(<AgentMsg agentName="Agent" agentColor="red" agentAvatar="A" body="" tools={[persisted, original]} />));
       expect(container.querySelectorAll('a')).toHaveLength(1);
       expect(container.textContent).toContain(correspondence.message);
@@ -328,10 +446,23 @@ it('shows durable delivery independently of execution and suppresses the matchin
 });
 
 it('requires a complete durable receipt and never invents delivered status for unproven errors', () => {
-  const result = { receiptId: 'receipt-1', sourceMessageId: 'source-message', messageId: 'target-message', deliveryStatus: 'received', executionStatus: 'failed', conversationMessage: correspondence, error: 'Failed', durableReceipt: true };
-  expect(sentConversationMessages({ name: 'message_subagent', status: 'error', out: JSON.stringify(result) })[0]?.deliveryReceipt?.executionStatus).toBe('failed');
+  const result = {
+    receiptId: 'receipt-1',
+    sourceMessageId: 'source-message',
+    messageId: 'target-message',
+    deliveryStatus: 'received',
+    executionStatus: 'failed',
+    conversationMessage: correspondence,
+    error: 'Failed',
+    durableReceipt: true,
+  };
+  expect(sentConversationMessages({ name: 'message_subagent', status: 'error', out: JSON.stringify(result) })[0]?.deliveryReceipt?.executionStatus).toBe(
+    'failed',
+  );
   expect(sentConversationMessages({ name: 'message_subagent', out: JSON.stringify({ ...result, durableReceipt: false }) })).toEqual([]);
   expect(sentConversationMessages({ name: 'message_subagent', out: JSON.stringify({ ...result, messageId: undefined }) })).toEqual([]);
   expect(sentConversationMessages({ name: 'message_subagent', out: JSON.stringify({ ...result, deliveryStatus: 'pending' }) })).toEqual([]);
-  expect(sentConversationMessages({ name: 'message_subagent', status: 'error', out: JSON.stringify({ error: 'Failed', conversationMessage: correspondence }) })).toEqual([]);
+  expect(
+    sentConversationMessages({ name: 'message_subagent', status: 'error', out: JSON.stringify({ error: 'Failed', conversationMessage: correspondence }) }),
+  ).toEqual([]);
 });

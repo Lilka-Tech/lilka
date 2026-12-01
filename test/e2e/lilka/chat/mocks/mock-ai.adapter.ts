@@ -74,7 +74,9 @@ export class MockAiAdapter extends AiContract {
     this.requestLog = [];
   }
 
-  getRequestLog() { return structuredClone(this.requestLog); }
+  getRequestLog() {
+    return structuredClone(this.requestLog);
+  }
 
   getGenerationLog(): Array<{ agentName: string; text: string }> {
     return [...this.generationLog];
@@ -109,7 +111,13 @@ export class MockAiAdapter extends AiContract {
     abortSignal?: AbortSignal;
     [key: string]: unknown;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    this.requestLog.push({ agentName: data.agent.name, taskId: data.taskContext?.taskId, stepId: data.taskContext?.stepId, parsedPrompt: data.parsedPrompt ?? data.userPrompt, taskMissionContext: data.taskMissionContext });
+    this.requestLog.push({
+      agentName: data.agent.name,
+      taskId: data.taskContext?.taskId,
+      stepId: data.taskContext?.stepId,
+      parsedPrompt: data.parsedPrompt ?? data.userPrompt,
+      taskMissionContext: data.taskMissionContext,
+    });
     const chunks = this.resolveFixture(data);
     this.generationLog.push({
       agentName: data.agent.name,

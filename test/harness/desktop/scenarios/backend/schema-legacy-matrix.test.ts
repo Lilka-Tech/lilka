@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { initializeLilkaDataSource } from '@/server/lilka/database/initialize-lilka-data-source';
+import { initializeLilkaDataSource } from '@/server/lilka/bootstrap/initialize-lilka-data-source';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { SkillsRegistry } from '@/server/lilka/skills/outbound/adapters/skill.registry';

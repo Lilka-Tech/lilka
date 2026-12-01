@@ -1,5 +1,5 @@
-import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'bun:test';
+import { NotFoundException } from '@nestjs/common';
 import { DeleteSkillResponseSchema, toSkillListResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import { SkillRouter } from '@/server/lilka/skills/inbound/routers/skill.router';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';

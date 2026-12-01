@@ -55,10 +55,7 @@ const EFFECTS_BY_EVENT: Partial<Record<HookEventName, ReadonlySet<string>>> = {
 };
 
 /** Events where an agent/agency/script can inject context (context.append/replace allowed). */
-const CONTEXT_EFFECT_EVENTS: ReadonlySet<HookEventName> = new Set([
-  'user_message_before',
-  'context_compression_before',
-]);
+const CONTEXT_EFFECT_EVENTS: ReadonlySet<HookEventName> = new Set(['user_message_before', 'context_compression_before']);
 
 export function eventAcceptsEffects(event: HookEventName): boolean {
   return (EFFECTS_BY_EVENT[event]?.size ?? 0) > 0;

@@ -20,7 +20,6 @@ import { ModelSyncAdapter } from './outbound/adapters/model-sync.adapter';
 import { ProvidersRepositoryAdapter } from './outbound/adapters/providers.repository.adapter';
 import { LilkaFreeSeed } from './outbound/seed/lilka-free.seed';
 import { ProvidersSeed } from './outbound/seed/provider.seed';
-import { ProviderBillingMigrationSeed } from './outbound/seed/provider-billing-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ProviderEntity]), ModelsModule, UserSettingsModule],
@@ -29,7 +28,6 @@ import { ProviderBillingMigrationSeed } from './outbound/seed/provider-billing-m
     ProviderRouter,
 
     ProvidersSeed,
-    ProviderBillingMigrationSeed,
     LilkaFreeSeed,
     ModelSyncAdapter,
     QueryProvidersUseCase,
@@ -48,6 +46,14 @@ import { ProviderBillingMigrationSeed } from './outbound/seed/provider-billing-m
       useExisting: ModelsSeed,
     },
   ],
-  exports: [ProviderConnectionTester, ProvidersRepository, QueryProvidersUseCase, QueryProviderByIdUseCase, CreateProviderUseCase, UpdateProviderUseCase, DeleteProviderUseCase],
+  exports: [
+    ProviderConnectionTester,
+    ProvidersRepository,
+    QueryProvidersUseCase,
+    QueryProviderByIdUseCase,
+    CreateProviderUseCase,
+    UpdateProviderUseCase,
+    DeleteProviderUseCase,
+  ],
 })
 export class ProvidersModule {}

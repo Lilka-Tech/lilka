@@ -131,10 +131,7 @@ export class SystemAgenciesSeed {
         (isDefaultProject ? agencies.find((agency) => agency.id === definition.id) : undefined) ?? agencies.find((agency) => agency.name === definition.name);
       if (existing) {
         if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) await this.removeLegacyInvestigativeSteps(existing.id, definition);
-        if (
-          isDefaultProject &&
-          (definition.name === 'Chronicle Curation' || definition.name === MEMORY_EXTRACTION_AGENCY_NAME)
-        ) {
+        if (isDefaultProject && (definition.name === 'Chronicle Curation' || definition.name === MEMORY_EXTRACTION_AGENCY_NAME)) {
           if (this.db) {
             const steps = (await this.stepRepository.findSequenceByAgency(existing.id)).filter((step) => !step.parentId && !isTerminalStepKind(step.stepKind));
             await recordCurationSeedReview(this.db, {

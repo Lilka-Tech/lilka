@@ -10,7 +10,7 @@ import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/a
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
 import type { AcpLiveConnection } from '@/server/lilka/messages/outbound/adapters/acp-live-connection.type';
 import type { AcpDiscoveryResult } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
-import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
+import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 
 const projectId = '11111111-1111-4111-8111-111111111111' as const;
 const conversationId = '22222222-2222-4222-8222-222222222222' as const;
@@ -69,7 +69,7 @@ describe('AcpWarmSessionService', () => {
     }
   });
 
-  it('warms only the selected ACP and leaves fallback cold until actual dispatch', async () => {
+  it('warms the selected ACP and its first fallback standby', async () => {
     const discovery = { ok: true, configOptions: [], modes: null, availableCommands: [] };
     const agent = {
       id: agentId,
@@ -93,11 +93,14 @@ describe('AcpWarmSessionService', () => {
       const warm = await service.ensure(scope);
       expect(await service.acquireProvider(warm.warmSessionId, 'model', scope)).toBeUndefined();
       const primary = await service.acquireProvider(warm.warmSessionId, 'a', scope);
-      expect(await service.acquireProvider(warm.warmSessionId, 'b', scope)).toBeUndefined();
-      expect(openConnection).toHaveBeenCalledTimes(1);
+      const standby = await service.acquireProvider(warm.warmSessionId, 'b', scope);
+      expect(standby).toBeDefined();
+      expect(await service.acquireProvider(warm.warmSessionId, 'c', scope)).toBeUndefined();
+      expect(openConnection).toHaveBeenCalledTimes(2);
       service.releaseAcquire(primary!.warmSessionId);
+      service.releaseAcquire(standby!.warmSessionId);
       await service.release(warm.warmSessionId);
-      expect(closeConnection).toHaveBeenCalledTimes(1);
+      expect(closeConnection).toHaveBeenCalledTimes(2);
       expect(service.heartbeat(warm.warmSessionId)).toBe(false);
     } finally {
       service.onModuleDestroy();

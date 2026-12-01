@@ -17,7 +17,9 @@ const service = new TranscriptionService(new FileValidationService(mockLogger));
 describe('TranscriptionService — transcribeAudio (real ffmpeg + whisper)', () => {
   it('does not silently substitute base when persisted preferences cannot be read', async () => {
     const unavailable = new TranscriptionService(new FileValidationService(mockLogger), {
-      execute: async () => { throw new Error('Synthetic database outage'); },
+      execute: async () => {
+        throw new Error('Synthetic database outage');
+      },
     } as any);
     await expect(unavailable.getConfiguration()).rejects.toThrow('preferences are temporarily unavailable');
     await expect(unavailable.transcribeAudio({ path: AUDIO_PATH })).rejects.toThrow('preferences are temporarily unavailable');

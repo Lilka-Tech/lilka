@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test';
-import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
+import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const sourceId = '00000000-0000-4000-8000-000000000081';

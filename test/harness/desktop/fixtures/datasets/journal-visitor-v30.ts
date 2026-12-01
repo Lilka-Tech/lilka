@@ -2,7 +2,7 @@
 import {createHash} from "node:crypto";
 import type {DataSource} from "typeorm";
 import {replayStreamBudget,reserveStreamBytes} from "@/server/lilka/messages/domain/services/stream-resource-budget";
-import {JournalReplayCursorError} from "@/server/lilka/execution-traces/application/services/execution-journal.service";
+import {JournalReplayCursorError} from "@/server/lilka/messages/journal/application/services/execution-journal.service";
 export class JournalVisitorV30 { constructor(private readonly dataSource:DataSource){}
   async visitCommittedConversationParts(
     executionId: string,

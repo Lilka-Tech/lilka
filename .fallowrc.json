@@ -1,0 +1,4 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "ignorePatterns": ["docs/sdd/evidence/**", "output/**", "dist/**", "dist-electron/**", "dist-electron-dev/**", "dist-electron-out/**", "dist-runner/**"]
+}

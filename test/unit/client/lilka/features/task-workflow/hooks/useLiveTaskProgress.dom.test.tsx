@@ -42,7 +42,10 @@ const subscription = (kind: string) => ({
 const timelines = new Map<string, any>();
 const refetch = async () => {};
 const noop = () => {};
-const utils = { worktreeRouter: { listProjectWorktrees: { invalidate: noop } }, taskRouter: { queryTaskExecutionTimeline: {reset: async () => undefined}, queryTaskComments: { invalidate: noop } } };
+const utils = {
+  worktreeRouter: { listProjectWorktrees: { invalidate: noop } },
+  taskRouter: { queryTaskExecutionTimeline: { reset: async () => undefined }, queryTaskComments: { invalidate: noop } },
+};
 mock.module('@/client/lilka/service', () => ({
   trpcClient: {
     taskRouter: { subscribeTaskExecutionEvents: subscription('execution') },

@@ -1,4 +1,3 @@
-import { IdleSkillReviewService } from '@/server/lilka/hooks/domain/services/idle-skill-review.service';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -6,28 +5,29 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
 import { ConversationRepositoryAdapter } from '@/server/lilka/conversations/outbound/adapters/conversation.repository.adapter';
-import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
-import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
-import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
-import type { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { ScopedLifecycleSink, type SinkLifecycleEvent } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
-import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
-import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
-import { StableAgentLifecycle } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
+import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
+import { IdleSkillReviewService } from '@/server/lilka/hooks/domain/services/idle-skill-review.service';
+import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
+import { StableAgentLifecycle } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
+import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
+import type { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
 import { HookLifecycleActionExecutor } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor';
 import { HookLifecycleTraceWriter } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-trace.writer';
 import { ScopedConversationContextPlanExecutor } from '@/server/lilka/messages/outbound/adapters/scoped-conversation-context-plan.executor';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 
 describe('scoped lifecycle sink', () => {
@@ -681,14 +681,14 @@ describe('scoped lifecycle sink', () => {
     const checks = Array.from({ length: 8 }, async () => {
       await runSerializedTransaction(db, async (manager) => {
         expect(manager.queryRunner?.isTransactionActive).toBe(true);
-        await new Promise(resolve => setTimeout(resolve, 2));
+        await new Promise((resolve) => setTimeout(resolve, 2));
         expect(manager.queryRunner?.isTransactionActive).toBe(true);
         await manager.query('SELECT 1');
       });
     });
     await Promise.all([...checks, ...Array.from({ length: 8 }, () => defaults.ensureForLilkagent(agent, scope.project))]);
     const hooks = await new HookConfigurationRepository(db).listForOwner('agent', agent);
-    expect(new Set(hooks.map(hook => hook.migrationSource?.kind)).size).toBe(hooks.length);
+    expect(new Set(hooks.map((hook) => hook.migrationSource?.kind)).size).toBe(hooks.length);
     expect(db.createQueryRunner().isTransactionActive).toBe(false);
   });
 
@@ -722,13 +722,27 @@ describe('scoped lifecycle sink', () => {
     let titleAttempts = 0;
     let mainExecutions = 0;
     const diagnostics: any[] = [];
-    const sink = new ScopedLifecycleSink(db, async () => scope.user, async () => {
-      titleAttempts++;
-      throw new Error('TITLE_PROVIDER_UNAVAILABLE');
-    }, (value) => { diagnostics.push(value); });
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => scope.user,
+      async () => {
+        titleAttempts++;
+        throw new Error('TITLE_PROVIDER_UNAVAILABLE');
+      },
+      (value) => {
+        diagnostics.push(value);
+      },
+    );
     const lifecycle = new StableAgentLifecycle(sink);
-    async function* answer() { mainExecutions++; yield { text: 'Completed answer' }; return 'answer-id'; }
-    const stream = lifecycle.executeStream({ boundary: 'run', operationId: randomUUID(), planRevision: 0, userId: scope.user, projectId: scope.project, agentId: agent, trigger: 'conversation' }, answer());
+    async function* answer() {
+      mainExecutions++;
+      yield { text: 'Completed answer' };
+      return 'answer-id';
+    }
+    const stream = lifecycle.executeStream(
+      { boundary: 'run', operationId: randomUUID(), planRevision: 0, userId: scope.user, projectId: scope.project, agentId: agent, trigger: 'conversation' },
+      answer(),
+    );
     expect(await stream.next()).toEqual({ done: false, value: { text: 'Completed answer' } });
     expect(await stream.next()).toEqual({ done: true, value: 'answer-id' });
     expect(mainExecutions).toBe(1);
@@ -739,14 +753,26 @@ describe('scoped lifecycle sink', () => {
   it('reads legacy action metadata consistently with the metadata used by execution', async () => {
     const repository = new HookConfigurationRepository(db);
     const id = randomUUID();
-    const definition = await repository.createDefinition({ ownerType: 'project', ownerId: scope.project, event: 'session_start', resolution: 'compose', enabled: true, order: 0, revision: 1 }, [{
-      id, kind: 'transform', enabled: false, order: 9, condition: { op: 'eq', path: 'tool.name', value: 'run_shell' }, revision: 1,
-      config: { id, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'test' }, config: {} },
-      failurePolicy: { kind: 'continue' },
-    }]);
+    const definition = await repository.createDefinition(
+      { ownerType: 'project', ownerId: scope.project, event: 'session_start', resolution: 'compose', enabled: true, order: 0, revision: 1 },
+      [
+        {
+          id,
+          kind: 'transform',
+          enabled: false,
+          order: 9,
+          condition: { op: 'eq', path: 'tool.name', value: 'run_shell' },
+          revision: 1,
+          config: { id, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'test' }, config: {} },
+          failurePolicy: { kind: 'continue' },
+        },
+      ],
+    );
     const saved = await repository.findDefinition(definition.id);
     expect(saved?.actions[0]?.config).toMatchObject({ enabled: false, order: 9, condition: { op: 'eq', path: 'tool.name', value: 'run_shell' } });
-    expect((await repository.listForOwner('project', scope.project)).find((row) => row.id === definition.id)?.actions[0]?.config).toEqual(saved?.actions[0]?.config);
+    expect((await repository.listForOwner('project', scope.project)).find((row) => row.id === definition.id)?.actions[0]?.config).toEqual(
+      saved?.actions[0]?.config,
+    );
   });
 
   it('creates a fresh chat before session capture and persists its title helper under that exact parent', async () => {
@@ -759,11 +785,19 @@ describe('scoped lifecycle sink', () => {
     await db.getRepository(AgentEntity).save({ id: CONVERSATION_TITLER_AGENT_ID, name: 'Titler' });
     await new ProjectHookDefaultsService(db).ensureForLilkagent(sourceAgent, project);
     const repository = new ConversationRepositoryAdapter(db.getRepository(ConversationEntity), log);
-    const create = new CreateConversationUseCase(log, repository, { listProjectWorktrees: async () => ({ repositories: [] }), currentSelection: async () => null } as any, { assertTarget: async () => {} } as any);
+    const create = new CreateConversationUseCase(
+      log,
+      repository,
+      { listProjectWorktrees: async () => ({ repositories: [] }), currentSelection: async () => null } as any,
+      { assertTarget: async () => {} } as any,
+    );
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
     useCase.agentService = { queryAgentById: (id: string) => db.getRepository(AgentEntity).findOneByOrFail({ id: id as any }) };
-    useCase.conversationService = { create: (data: any) => create.execute(data), queryById: (id: string) => db.getRepository(ConversationEntity).findOneByOrFail({ id: id as any }) };
-    useCase.messagesRepository = { findHistoryByConversationId: async () => [] };
+    useCase.conversationService = {
+      create: (data: any) => create.execute(data),
+      queryById: (id: string) => db.getRepository(ConversationEntity).findOneByOrFail({ id: id as any }),
+    };
+    useCase.messagesRepository = { findHistoryByConversationId: async () => [], countUserMessages: async () => 0 };
     const engine = Object.create(HookLifecycleActionExecutor.prototype) as any;
     engine.dataSource = db;
     engine.moduleRef = { get: () => useCase };
@@ -772,15 +806,31 @@ describe('scoped lifecycle sink', () => {
     let titlePrompt = '';
     useCase.executeForAgent = async function* (input: any, agent: any) {
       if (agent.id === sourceAgent) mainExecutions++;
-      else { titleExecutions++; titlePrompt = input.userPrompt; }
+      else {
+        titleExecutions++;
+        titlePrompt = input.userPrompt;
+      }
       yield { type: 'text-delta', text: agent.id === sourceAgent ? 'Main answer' : 'Title' };
       return randomUUID();
     };
     const events: any[] = [];
-    const sink = new ScopedLifecycleSink(db, async () => actor, (action, event, captured, state) => engine.execute(action, event, captured, state), undefined, (event) => { events.push(event); }, undefined, undefined, undefined, new IdleSkillReviewService());
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => actor,
+      (action, event, captured, state) => engine.execute(action, event, captured, state),
+      undefined,
+      (event) => {
+        events.push(event);
+      },
+      undefined,
+      undefined,
+      undefined,
+      new IdleSkillReviewService(),
+    );
     useCase.stableLifecycle = new StableAgentLifecycle(sink);
     const chunks: any[] = [];
-    for await (const chunk of useCase.execute({ agentId: sourceAgent, projectId: project, accountUserId: actor, userPrompt: 'Brand-new conversation' })) chunks.push(chunk);
+    for await (const chunk of useCase.execute({ agentId: sourceAgent, projectId: project, accountUserId: actor, userPrompt: 'Brand-new conversation' }))
+      chunks.push(chunk);
     const parentId = chunks.find((chunk) => chunk.type === 'conversation-created').conversationId;
     expect(mainExecutions).toBe(1);
     expect(titleExecutions).toBe(1);
@@ -791,5 +841,4 @@ describe('scoped lifecycle sink', () => {
     expect(all.find((conversation) => conversation.targetId === CONVERSATION_TITLER_AGENT_ID)?.parentConversationId).toBe(parentId);
     expect((await repository.findAllByProjectId(project as any)).map((conversation) => conversation.id)).toEqual([parentId]);
   });
-
 });

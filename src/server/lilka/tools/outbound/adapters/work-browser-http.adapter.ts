@@ -1,12 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  type WorkBrowserBridgeConfig,
-  workBrowserBridgeConfigPath,
-} from '@/server/lilka/tools/domain/contracts/work-browser-bridge-config';
 import { workBrowserStreamJournal } from '@/server/lilka/tools/application/services/work-browser-stream-journal.context';
 import { WorkBrowserPort } from '@/server/lilka/tools/domain/contracts/work-browser.port';
+import { type WorkBrowserBridgeConfig, workBrowserBridgeConfigPath } from '@/server/lilka/tools/domain/contracts/work-browser-bridge-config';
 
 type BridgeResponse = { ok: true; data: unknown } | { ok: false; error: string; code?: string };
 
@@ -47,10 +44,7 @@ export class WorkBrowserHttpAdapter extends WorkBrowserPort {
   private async post<T>(body: Record<string, unknown>, abortSignal?: AbortSignal): Promise<T> {
     const cfg = this.resolveConfig();
     if (!cfg) {
-      throw workBrowserBridgeError(
-        'Work Browser bridge is unavailable (requires Lilka desktop with an open project browser)',
-        BRIDGE_UNAVAILABLE_CODE,
-      );
+      throw workBrowserBridgeError('Work Browser bridge is unavailable (requires Lilka desktop with an open project browser)', BRIDGE_UNAVAILABLE_CODE);
     }
 
     let response: Response;
@@ -139,12 +133,7 @@ export class WorkBrowserHttpAdapter extends WorkBrowserPort {
     return this.post({ command: 'list_page_tools', projectId, tabId });
   }
 
-  callPageTool(
-    projectId: string,
-    name: string,
-    args: Record<string, unknown>,
-    options?: { tabId?: string; confirm?: boolean },
-  ) {
+  callPageTool(projectId: string, name: string, args: Record<string, unknown>, options?: { tabId?: string; confirm?: boolean }) {
     return this.post({
       command: 'call_page_tool',
       projectId,

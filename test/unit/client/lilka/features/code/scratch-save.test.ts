@@ -1,5 +1,6 @@
 import { expect, it } from 'bun:test';
 import { getScratchDocument, registerScratchDocument, scratchSavePath, updateScratchDocument } from '@/client/lilka/features/code/utils/scratchDocuments';
+
 it('keeps scratch edits in memory when tabs remount or Save As is cancelled', () => {
   const path = registerScratchDocument({ id: 'qa-save', title: 'Untitled', content: '', language: 'plaintext' });
   updateScratchDocument(path, 'ação\n日本語');

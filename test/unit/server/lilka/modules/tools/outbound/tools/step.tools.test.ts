@@ -1,8 +1,8 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { BadRequestException } from '@nestjs/common';
+import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { StepTools } from '@/server/lilka/tools/outbound/tools/lilka/step.tools';
 import { WorkspaceToolsMappers } from '@/server/lilka/tools/outbound/tools/workspace-mappers';
-import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function makeStepTools() {
@@ -46,9 +46,12 @@ describe('StepTools', () => {
     const id = '3747eeaa-79b5-41f9-a90e-c0699ba1d792';
     const projectId = '0878414c-0e27-4d96-b7b5-0c7bfbbf7fba';
     queryStepByIdUseCase.execute.mockResolvedValue({ id, agencyId: 'agency-qa', agency: { projectId } } as never);
-    const dispatcher = new WorkspaceToolDispatcher(createPinoLoggerMock() as never, {
-      values: () => [...registeredTools.values()],
-    } as never);
+    const dispatcher = new WorkspaceToolDispatcher(
+      createPinoLoggerMock() as never,
+      {
+        values: () => [...registeredTools.values()],
+      } as never,
+    );
     const scope = { projectId, memoryPrincipal: 'trusted-principal' };
     const input = { id, allowedNextStepIds: ['7bbc21ed-9341-4292-929d-d20a1cc9887c'] };
     const success = await dispatcher.execute('update_step', input, undefined, scope);

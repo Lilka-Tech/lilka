@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readWebMcpPreference, writeWebMcpPreference } from '@/client/lilka/electron/work-browser-webmcp-preferences';
+
 test('WebMCP defaults off, persists opt-in separately and treats malformed preferences as disabled', () => {
   const directory = mkdtempSync(join(tmpdir(), 'lilka-webmcp-pref-'));
   const file = join(directory, 'preferences.json');
@@ -15,5 +16,7 @@ test('WebMCP defaults off, persists opt-in separately and treats malformed prefe
     expect(readWebMcpPreference(file)).toBe(false);
     writeFileSync(file, '{broken');
     expect(readWebMcpPreference(file)).toBe(false);
-  } finally { rmSync(directory, { recursive: true, force: true }); }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

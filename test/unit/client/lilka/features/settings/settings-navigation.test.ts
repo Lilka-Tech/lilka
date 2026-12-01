@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { isPersonalSettingsSection, legacyVoiceSettingsPath, PERSONAL_SETTINGS_SECTIONS, personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
+import {
+  isPersonalSettingsSection,
+  legacyVoiceSettingsPath,
+  PERSONAL_SETTINGS_SECTIONS,
+  personalSettingsPath,
+} from '@/client/lilka/features/settings/settings-navigation';
 
 describe('personal settings navigation', () => {
   it('keeps personal settings outside Console routes', () => {

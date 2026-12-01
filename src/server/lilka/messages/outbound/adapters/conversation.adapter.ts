@@ -1,13 +1,13 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { CreateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/create-conversation.use-case';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { UpdateConversationUseCase } from '@/server/lilka/conversations/domain/use-cases/update-conversation.use-case';
 import type { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import type { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import type { UUID } from '@/server/shared/types/uuid';
-import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ConversationContract } from '../../domain/contracts/conversation.contract';
 
 @Injectable()

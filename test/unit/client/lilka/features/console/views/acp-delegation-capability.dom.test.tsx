@@ -1,9 +1,35 @@
 import { expect, it } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ToolSection, type ToolItem } from '@/client/lilka/features/console/views/AgentsView/tabs/SkillsTab';
-const blocked: ToolItem = { id: 'spawn', key: 'subagent:spawn', name: 'spawn_subagent', description: 'Delegate work', selectable: false, selected: false, automatic: false, effective: false, availability: 'unavailable', reason: 'Select a native model executor. Existing grants are preserved.', reasonCode: 'ACP_NATIVE_DELEGATION_UNSUPPORTED', origin: 'subagent-runtime', owner: { type: 'subagent' }, scopes: ['agent'] };
+import { type ToolItem, ToolSection } from '@/client/lilka/features/console/views/AgentsView/tabs/SkillsTab';
+
+const blocked: ToolItem = {
+  id: 'spawn',
+  key: 'subagent:spawn',
+  name: 'spawn_subagent',
+  description: 'Delegate work',
+  selectable: false,
+  selected: false,
+  automatic: false,
+  effective: false,
+  availability: 'unavailable',
+  reason: 'Select a native model executor. Existing grants are preserved.',
+  reasonCode: 'ACP_NATIVE_DELEGATION_UNSUPPORTED',
+  origin: 'subagent-runtime',
+  owner: { type: 'subagent' },
+  scopes: ['agent'],
+};
 function render(selected: boolean) {
-  return renderToStaticMarkup(<ToolSection section={{ id: 'subagents', title: 'Subagents', items: [{ ...blocked, selected }] }} selected={new Set(selected ? ['spawn'] : [])} disabled={false} collapsed={false} onGroupToggle={() => {}} onGroupPermissionToggle={() => {}} onToggle={() => {}} />);
+  return renderToStaticMarkup(
+    <ToolSection
+      section={{ id: 'subagents', title: 'Subagents', items: [{ ...blocked, selected }] }}
+      selected={new Set(selected ? ['spawn'] : [])}
+      disabled={false}
+      collapsed={false}
+      onGroupToggle={() => {}}
+      onGroupPermissionToggle={() => {}}
+      onToggle={() => {}}
+    />,
+  );
 }
 it('shows an unavailable capability with a native alternative without offering a new grant', () => {
   const html = render(false);

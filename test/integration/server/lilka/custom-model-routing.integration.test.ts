@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { expect, test } from 'bun:test';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepositoryAdapter } from '@/server/lilka/agents/outbound/adapters/agent.repository.adapter';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -8,7 +9,6 @@ import { CustomModelService } from '@/server/lilka/models/domain/services/custom
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { ProvidersRepositoryAdapter } from '@/server/lilka/providers/outbound/adapters/providers.repository.adapter';
 import { LilkaFreeSeed } from '@/server/lilka/providers/outbound/seed/lilka-free.seed';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { createLilkaSqliteDataSource } from '../../../shared/lilka-sqlite-test-db';
 
 test('custom routes persist, expand model key identities and ACP order, and preserve the Free facade on edit', async () => {

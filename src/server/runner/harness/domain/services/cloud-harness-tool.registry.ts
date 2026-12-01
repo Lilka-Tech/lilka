@@ -21,18 +21,19 @@ export class CloudHarnessMcpToolAdapterRegistry {
         call: async (_toolName, input) => session.callTool(tool.mcpRef, tool.name, this.asRecord(input), signal),
       });
     }
-    tools.set('execute_mcp', {
+    tools.set('call_tool', {
       call: async (_toolName, input) => {
         const payload = this.asRecord(input);
-        const mcpName = typeof payload.mcp === 'string' ? payload.mcp : typeof payload.name === 'string' ? payload.name : undefined;
-        const toolName = typeof payload.tool === 'string' ? payload.tool : undefined;
+        const rawName = typeof payload.name === 'string' ? payload.name : undefined;
+        const mcpName = typeof payload.mcp === 'string' ? payload.mcp : rawName?.includes('/') ? rawName.split('/')[0] : undefined;
+        const toolName = typeof payload.tool === 'string' ? payload.tool : rawName?.includes('/') ? rawName.split('/').slice(1).join('/') : rawName;
         const args = this.asRecord(payload.arguments ?? payload.args ?? {});
-        if (!mcpName || !toolName) throw new Error('execute_mcp requires mcp and tool');
+        if (!mcpName || !toolName) throw new Error('call_tool requires mcp and tool (or mcp/tool name)');
         const mcpRef = this.resolveMcpRef(registry, allowedMcpRefs, mcpName);
         return session.callTool(mcpRef, toolName, args, signal);
       },
     });
-    tools.set('find_mcp', {
+    tools.set('search_tools', {
       call: async (_toolName, input) => {
         const payload = this.asRecord(input);
         const query = typeof payload.query === 'string' ? payload.query.trim().toLowerCase() : '';

@@ -1,8 +1,8 @@
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { UserSettingsEntity } from '../entities/user-settings.entity';
 import { UserSettingsRepository, type UserSettingsUpdateData } from '../repositories/user-settings.repository';
 import { GetUserSettingsByIdUseCase } from './get-user-settings-by-id.use-case';

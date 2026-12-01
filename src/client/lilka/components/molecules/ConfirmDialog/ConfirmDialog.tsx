@@ -1,9 +1,9 @@
-import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import type React from 'react';
 import type { CSSProperties } from 'react';
 import { useId, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 
 interface ConfirmDialogProps {

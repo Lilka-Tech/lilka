@@ -83,11 +83,7 @@ describe('Lilka Free execution', () => {
   it('expands the virtual provider through the production Agent adapter while keeping stored configuration unchanged', async () => {
     const source = agent();
     const { service } = build([model('groq', 'llama', 'groq', 'key')]);
-    const adapter = new AgentAdapter(
-      { info() {}, debug() {}, error() {} } as any,
-      { execute: async () => source } as any,
-      service,
-    );
+    const adapter = new AgentAdapter({ info() {}, debug() {}, error() {} } as any, { execute: async () => source } as any, service);
     const result = await adapter.queryAgentById('agent');
     expect(result.resolvedExecutionSequence?.[0].id).toBe('groq');
     expect(result.lilkaFreeRouting).toBe(true);

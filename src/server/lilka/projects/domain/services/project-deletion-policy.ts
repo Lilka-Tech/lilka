@@ -144,9 +144,15 @@ async function deleteCascadeRows(manager: EntityManager, projectId: string): Pro
 /** Remove local project configuration; never traverse its workspace or Harness. */
 export async function deleteProjectLocalMetadata(manager: EntityManager, projectId: string): Promise<void> {
   const metadata = manager.connection?.entityMetadatas ?? [];
-  if(tableExists(manager,'execution_trace_entity')){
-    for(const [table,owner] of [['trace_event_entity','traceId'],['response_part_batch_entity','executionId'],['context_snapshot_entity','traceId'],['execution_model_call_entity','executionId']]){
-      if(tableExists(manager,table))await manager.query(`DELETE FROM ${table} WHERE ${owner} IN (SELECT id FROM execution_trace_entity WHERE projectId=?)`,[projectId]);
+  if (tableExists(manager, 'execution_trace_entity')) {
+    for (const [table, owner] of [
+      ['trace_event_entity', 'traceId'],
+      ['response_part_batch_entity', 'executionId'],
+      ['context_snapshot_entity', 'traceId'],
+      ['execution_model_call_entity', 'executionId'],
+    ]) {
+      if (tableExists(manager, table))
+        await manager.query(`DELETE FROM ${table} WHERE ${owner} IN (SELECT id FROM execution_trace_entity WHERE projectId=?)`, [projectId]);
     }
   }
   if ((await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='behavior_prompt_history'")).length)
@@ -168,7 +174,6 @@ export async function deleteProjectLocalMetadata(manager: EntityManager, project
     'system_behavior_setting_entity',
     'harness_projection_state',
     'harness_trust_decision',
-    'conversation_template_entity',
     'improvement_proposal_entity',
     'execution_trace_entity',
     'native_plugin_requirement',

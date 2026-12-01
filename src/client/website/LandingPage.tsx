@@ -1,16 +1,24 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { ModuleField } from './components/ModuleField';
+import { SiteFooter } from './components/SiteFooter';
+import { SiteHeader } from './components/SiteHeader';
 import { WaterBlocks } from './components/WaterBlocks';
 import { WebsiteBackground } from './components/WebsiteBackground';
 import { getWebsiteConfig } from './config';
 import { landingCopy } from './copy/landing.en';
-import './landing.css';
 import { type TourScene, tourAsset, tourFrame } from './landing-media';
 
-const docs = 'https://github.com/Lilka-Tech/lilka#readme';
-const github = 'https://github.com/Lilka-Tech/lilka';
 const copy = landingCopy;
+
+function preferredDownload(config: ReturnType<typeof getWebsiteConfig>) {
+  if (typeof navigator === 'undefined') return { url: config.lilkaDownloadUrl, label: 'macOS' };
+  const platform = navigator.platform ?? '';
+  const userAgent = navigator.userAgent ?? '';
+  if (/Win/i.test(platform) || /Windows/i.test(userAgent)) return { url: config.lilkaWindowsDownloadUrl, label: 'Windows' };
+  if (/Linux/i.test(platform) || /Linux/i.test(userAgent)) return { url: config.lilkaLinuxDownloadUrl, label: 'Linux' };
+  return { url: config.lilkaDownloadUrl, label: 'macOS' };
+}
 
 /**
  * Text with an entrance animation. The full string stays in a single element so screen readers
@@ -181,9 +189,9 @@ function HarnessDiagram() {
 export function LandingPage() {
   const downloads = getWebsiteConfig();
   const reduced = useReducedMotion();
-  const download = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? downloads.lilkaWindowsDownloadUrl : downloads.lilkaDownloadUrl;
+  const download = preferredDownload(downloads);
   const cta = (
-    <a className="landing-button landing-cta-interactive" href={download}>
+    <a className="landing-button landing-cta-interactive" href={download.url}>
       {copy.download.button}
     </a>
   );
@@ -191,21 +199,18 @@ export function LandingPage() {
   return (
     <div className={`site-shell landing${reduced ? ' is-reduced' : ''}`}>
       <WebsiteBackground reduced={reduced} />
-      <header className="landing-header">
-        <nav className="measure landing-nav" aria-label="Main navigation">
-          <a className="landing-brand" href="#top" aria-label="Lilka home">
-            <span className="landing-wordmark" />
-          </a>
-          <div className="landing-nav-links">
-            <a href={`#${copy.product.id}`}>{copy.nav.product}</a>
-            <a href={`#${copy.intent.id}`}>{copy.nav.howItWorks}</a>
-            <a href={`#${copy.inspect.id}`}>{copy.nav.inspect}</a>
-            <a href={`#${copy.compose.id}`}>{copy.nav.compose}</a>
-            <a href="/security">{copy.nav.security}</a>
-          </div>
-          {cta}
-        </nav>
-      </header>
+      <SiteHeader
+        brandHref="/"
+        links={[
+          { href: '/', label: copy.nav.company },
+          { href: `#${copy.product.id}`, label: copy.nav.product },
+          { href: `#${copy.intent.id}`, label: copy.nav.howItWorks },
+          { href: `#${copy.inspect.id}`, label: copy.nav.inspect },
+          { href: `#${copy.compose.id}`, label: copy.nav.compose },
+          { href: '/security', label: copy.nav.security },
+        ]}
+        cta={cta}
+      />
 
       <main>
         <section id="top" className="measure hero">
@@ -350,22 +355,21 @@ export function LandingPage() {
           </h2>
           <p className="closing-note">{copy.download.body}</p>
           {cta}
+          <div className="download-platforms">
+            <a className="landing-link" href={downloads.lilkaDownloadUrl}>
+              macOS (Apple Silicon)
+            </a>
+            <a className="landing-link" href={downloads.lilkaWindowsDownloadUrl}>
+              Windows (x64)
+            </a>
+            <a className="landing-link" href={downloads.lilkaLinuxDownloadUrl}>
+              Linux (AppImage)
+            </a>
+          </div>
         </section>
       </main>
 
-      <footer className="measure landing-footer">
-        <span>{copy.footer.copyright}</span>
-        <a href={docs}>{copy.footer.documentation}</a>
-        <a href={github}>GitHub</a>
-        <a href={downloads.lilkaDownloadUrl}>macOS</a>
-        <a href={downloads.lilkaWindowsDownloadUrl}>Windows</a>
-        <a href="/security">{copy.footer.security}</a>
-        <a href="/privacy">{copy.footer.privacy}</a>
-        <a href="/retention">{copy.footer.retention}</a>
-        <a href="/terms">{copy.footer.terms}</a>
-        <a href="/contribute">{copy.footer.contribute}</a>
-        <a href="/contributors">{copy.footer.contributors}</a>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

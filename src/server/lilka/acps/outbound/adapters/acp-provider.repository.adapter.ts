@@ -59,14 +59,18 @@ export class AcpProviderRepositoryAdapter implements AcpProviderRepository {
   }
 
   async updateIfUnchanged(id: UUID, expected: AcpProviderEntity, data: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity> {
-    return serializeDataSourceWrite(this.repository.manager.connection, () => this.repository.manager.transaction(async (manager) => {
-      const repository = manager.getRepository(AcpProviderEntity);
-      const current = await repository.findOneBy({ id });
-      const fingerprint = (entry: AcpProviderEntity) => JSON.stringify([entry.name, entry.command, entry.args, entry.envData, entry.registryId, entry.updatedAt]);
-      if (!current || fingerprint(current) !== fingerprint(expected)) throw new ConflictException('ACP configuration changed during validation. Reload before saving.');
-      await repository.update(id, data as QueryDeepPartialEntity<AcpProviderEntity>);
-      return repository.findOneByOrFail({ id });
-    }));
+    return serializeDataSourceWrite(this.repository.manager.connection, () =>
+      this.repository.manager.transaction(async (manager) => {
+        const repository = manager.getRepository(AcpProviderEntity);
+        const current = await repository.findOneBy({ id });
+        const fingerprint = (entry: AcpProviderEntity) =>
+          JSON.stringify([entry.name, entry.command, entry.args, entry.envData, entry.registryId, entry.updatedAt]);
+        if (!current || fingerprint(current) !== fingerprint(expected))
+          throw new ConflictException('ACP configuration changed during validation. Reload before saving.');
+        await repository.update(id, data as QueryDeepPartialEntity<AcpProviderEntity>);
+        return repository.findOneByOrFail({ id });
+      }),
+    );
   }
 
   async update(id: UUID, data: DeepPartial<AcpProviderEntity>): Promise<AcpProviderEntity> {

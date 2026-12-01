@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { observeSystemPermissions } from '@/client/lilka/electron/system-permission-status';
 import { startSystemPermissionBridge } from '@/client/lilka/electron/system-permission-bridge';
+import { observeSystemPermissions } from '@/client/lilka/electron/system-permission-status';
 
 describe('desktop permission observation', () => {
   it('observes without requesting consent and preserves each status', () => {

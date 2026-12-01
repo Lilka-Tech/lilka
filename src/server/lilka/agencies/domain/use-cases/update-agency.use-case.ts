@@ -2,11 +2,10 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
-import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgencyGraphTopologyService } from '@/server/lilka/steps/domain/services/agency-graph-topology.service';
+import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AgencyVersionContract } from '../contracts/agency-version.contract';
 import type { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
 
@@ -16,7 +15,6 @@ export class UpdateAgencyUseCase {
     @InjectPinoLogger(UpdateAgencyUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
-    private readonly agencyVersionContract: AgencyVersionContract,
     private readonly graphTopology: AgencyGraphTopologyService,
     @Optional() @InjectDataSource() private readonly database?: DataSource,
   ) {}
@@ -47,8 +45,6 @@ export class UpdateAgencyUseCase {
     }
 
     const agency = await this.agencyRepository.update(id, agencyData);
-
-    await this.agencyVersionContract.updateVersion(agency);
 
     this.logger.info(`Agency with id ${id} updated`);
 

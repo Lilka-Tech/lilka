@@ -39,8 +39,7 @@ describe('portable history between independent SQLite installations', () => {
           'CREATE TABLE project_sync_mapping_entity (entityType TEXT, localId TEXT, harnessRef TEXT, projectId TEXT)',
           'CREATE TABLE conversation_entity (id TEXT PRIMARY KEY, title TEXT, kind TEXT, surface TEXT, targetId TEXT, parentConversationId TEXT, archived INTEGER, projectId TEXT, createdAt TEXT, updatedAt TEXT, portableMetadataUpdatedAt TEXT, portableMetadataBaselineDigest TEXT, portableMetadataDirty INTEGER DEFAULT 0, portableMetadataConflictDigest TEXT)',
           'CREATE TABLE message_entity (id TEXT PRIMARY KEY, actorUserId TEXT, authorName TEXT, role TEXT, content TEXT, streamParts TEXT, input TEXT, output TEXT, conversationId TEXT, revisionOfMessageId TEXT, lifecycleStatus TEXT, createdAt TEXT)',
-          'CREATE TABLE task_entity (id TEXT PRIMARY KEY, type TEXT, agencyId TEXT, agencyVersionId TEXT, input TEXT, output TEXT, status TEXT, createdAt TEXT, updatedAt TEXT, spawnedByTaskId TEXT, projectId TEXT)',
-          'CREATE TABLE agency_version_entity (id TEXT PRIMARY KEY, agencyId TEXT, version INTEGER)',
+          'CREATE TABLE task_entity (id TEXT PRIMARY KEY, type TEXT, agencyId TEXT, input TEXT, output TEXT, status TEXT, createdAt TEXT, updatedAt TEXT, spawnedByTaskId TEXT, projectId TEXT)',
           'CREATE TABLE task_comment_entity (id TEXT PRIMARY KEY, taskId TEXT, stepId TEXT, attempt INTEGER, authorType TEXT, authorId TEXT, authorName TEXT, body TEXT, evidence TEXT, createdAt TEXT)',
           'CREATE TABLE execution_trace_entity (id TEXT PRIMARY KEY, projectId TEXT, conversationId TEXT, taskId TEXT)',
           'CREATE TABLE trace_event_entity (id TEXT PRIMARY KEY, traceId TEXT, stepId TEXT, type TEXT, status TEXT, toolCallId TEXT, spanId TEXT, parentSpanId TEXT, actorType TEXT, actorId TEXT, occurredAt TEXT, payload TEXT, sequence INTEGER)',
@@ -137,23 +136,27 @@ describe('portable history between independent SQLite installations', () => {
     const agency = randomUUID();
     const agencyA = randomUUID();
     const agencyB = randomUUID();
-    const versionA = randomUUID();
-    const versionB = randomUUID();
     const step = randomUUID();
     const stepA = randomUUID();
     const stepB = randomUUID();
-    for (const [db, projectId, localAgency, localVersion, localStep] of [
-      [a, projectA, agencyA, versionA, stepA],
-      [b, projectB, agencyB, versionB, stepB],
+    for (const [db, projectId, localAgency, localStep] of [
+      [a, projectA, agencyA, stepA],
+      [b, projectB, agencyB, stepB],
     ] as const) {
       await db.query('INSERT INTO project_sync_mapping_entity VALUES (?, ?, ?, ?)', ['agency', localAgency, `agency:${agency}`, projectId]);
       await db.query('INSERT INTO project_sync_mapping_entity VALUES (?, ?, ?, ?)', ['step', localStep, `step:${step}`, projectId]);
-      await db.query('INSERT INTO agency_version_entity VALUES (?, ?, ?)', [localVersion, localAgency, 2]);
     }
-    await a.query(
-      'INSERT INTO task_entity (id, type, agencyId, agencyVersionId, input, output, status, createdAt, updatedAt, projectId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [task, 'agency', agencyA, versionA, 'Release', 'Done', 'completed', '2026-09-19 12:00:00.000', '2026-09-19 12:01:00.000', projectA],
-    );
+    await a.query('INSERT INTO task_entity (id, type, agencyId, input, output, status, createdAt, updatedAt, projectId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+      task,
+      'agency',
+      agencyA,
+      'Release',
+      'Done',
+      'completed',
+      '2026-09-19 12:00:00.000',
+      '2026-09-19 12:01:00.000',
+      projectA,
+    ]);
     await a.query('INSERT INTO task_comment_entity VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
       randomUUID(),
       task,
@@ -168,9 +171,8 @@ describe('portable history between independent SQLite installations', () => {
     ]);
     await project(a, projectA);
     await load(b, projectB);
-    expect((await b.query('SELECT agencyId, agencyVersionId, status, output FROM task_entity'))[0]).toEqual({
+    expect((await b.query('SELECT agencyId, status, output FROM task_entity'))[0]).toEqual({
       agencyId: agencyB,
-      agencyVersionId: versionB,
       status: 'completed',
       output: 'Done',
     });

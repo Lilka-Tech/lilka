@@ -6,7 +6,14 @@ export async function waitForPendingStartCancellation(completion: Promise<boolea
   try {
     return await Promise.race([
       completion,
-      new Promise<boolean>(resolve => { timer = setTimeout(() => { onTimeout(); resolve(false); }, timeoutMs); }),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => {
+          onTimeout();
+          resolve(false);
+        }, timeoutMs);
+      }),
     ]);
-  } finally { clearTimeout(timer); }
+  } finally {
+    clearTimeout(timer);
+  }
 }

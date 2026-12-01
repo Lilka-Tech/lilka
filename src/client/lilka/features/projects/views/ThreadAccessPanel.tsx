@@ -32,7 +32,15 @@ export function ThreadAccessPanel(props: ThreadAccessProps) {
   return <ThreadBranch {...props} depth={0} ancestors={[]} />;
 }
 
-function ThreadBranch({ conversationId, onSelectParent, onSelectConversation, label, onSelectSelf, depth, ancestors }: ThreadAccessProps & {
+function ThreadBranch({
+  conversationId,
+  onSelectParent,
+  onSelectConversation,
+  label,
+  onSelectSelf,
+  depth,
+  ancestors,
+}: ThreadAccessProps & {
   label?: string;
   onSelectSelf?: () => void;
   depth: number;
@@ -42,9 +50,12 @@ function ThreadBranch({ conversationId, onSelectParent, onSelectConversation, la
   const utils = trpc.useUtils();
   const openWorkPanel = useOpenWorkPanel();
   const canExpand = depth < MAX_THREAD_DEPTH;
-  const children = trpc.conversationRouter.querySideChildren.useQuery({ parentConversationId: conversationId as UUID }, { enabled: expanded && canExpand, refetchInterval: expanded && canExpand ? 2_000 : false });
+  const children = trpc.conversationRouter.querySideChildren.useQuery(
+    { parentConversationId: conversationId as UUID },
+    { enabled: expanded && canExpand, refetchInterval: expanded && canExpand ? 2_000 : false },
+  );
   const path = [...ancestors, conversationId];
-  const childRows = [...new Map((children.data ?? []).map(child => [child.id, child])).values()].filter(child => !path.includes(child.id));
+  const childRows = [...new Map((children.data ?? []).map((child) => [child.id, child])).values()].filter((child) => !path.includes(child.id));
   const selectOwner = () => {
     if (onSelectConversation) onSelectConversation(conversationId);
     else onSelectParent?.();
@@ -57,7 +68,7 @@ function ThreadBranch({ conversationId, onSelectParent, onSelectConversation, la
       aria-label={label ? `${t('sideChats.title')}: ${label}` : t('sideChats.title')}
       aria-expanded={expanded}
       aria-controls={`thread-children-${conversationId}`}
-      onClick={() => setExpanded(value => !value)}
+      onClick={() => setExpanded((value) => !value)}
     >
       <Icon name={expanded ? 'Chev' : 'ChevR'} size="sm" />
     </button>
@@ -72,7 +83,9 @@ function ThreadBranch({ conversationId, onSelectParent, onSelectConversation, la
           </button>
           {toggle}
         </div>
-      ) : toggle}
+      ) : (
+        toggle
+      )}
       {expanded && canExpand ? (
         <div id={`thread-children-${conversationId}`} className="lk-thread-children" data-parent-conversation={conversationId}>
           {depth === 0 ? (
@@ -92,7 +105,7 @@ function ThreadBranch({ conversationId, onSelectParent, onSelectConversation, la
             </button>
           ) : null}
           {children.isLoading ? <p role="status">{t('ui.loading.efa64f')}</p> : null}
-          {childRows.map(child => (
+          {childRows.map((child) => (
             <div key={child.id} data-thread-conversation={child.id}>
               <ThreadBranch
                 conversationId={child.id}

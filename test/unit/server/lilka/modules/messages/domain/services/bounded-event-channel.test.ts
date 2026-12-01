@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
 import { BoundedEventChannel } from '@/server/lilka/messages/domain/services/bounded-event-channel';
-import { StreamResourceBudget, StreamRunRetention, waitForStreamOperation } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
+import { StreamResourceBudget, StreamRunRetention, waitForStreamOperation } from '@/server/shared/helpers/http/stream-resource-budget';
 
 const pause = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
 describe('A02/A04 bounded channel and journal', () => {
@@ -102,15 +102,17 @@ describe('A02/A04 bounded channel and journal', () => {
     expect(budget.snapshot().usedBytes).toBe(0);
   });
   test('falsy cancellation reasons remain cancellation and pre-aborted operation rejection is observed', async () => {
-    for(const reason of [null,0,'']) {
-      const channel=new BoundedEventChannel();channel.cancel(reason);
-      await expect(channel.push({text:'must not enqueue'})).rejects.toBeInstanceOf(Error);
-      const buffer=new JournalPartBuffer({appendPartBatch:async()=>null} as any,'e','c');buffer.cancel(reason);
-      await expect(buffer.append({type:'text-delta',text:'must not append'})).rejects.toBeInstanceOf(Error);
+    for (const reason of [null, 0, '']) {
+      const channel = new BoundedEventChannel();
+      channel.cancel(reason);
+      await expect(channel.push({ text: 'must not enqueue' })).rejects.toBeInstanceOf(Error);
+      const buffer = new JournalPartBuffer({ appendPartBatch: async () => null } as any, 'e', 'c');
+      buffer.cancel(reason);
+      await expect(buffer.append({ type: 'text-delta', text: 'must not append' })).rejects.toBeInstanceOf(Error);
       expect(buffer.snapshot().durability).toBe('cancelled');
     }
-    const abort=new AbortController();abort.abort(null);
-    await expect(waitForStreamOperation(Promise.reject(new Error('late storage rejection')),abort.signal)).rejects.toThrow('Stream cancelled');
+    const abort = new AbortController();
+    abort.abort(null);
+    await expect(waitForStreamOperation(Promise.reject(new Error('late storage rejection')), abort.signal)).rejects.toThrow('Stream cancelled');
   });
-
 });

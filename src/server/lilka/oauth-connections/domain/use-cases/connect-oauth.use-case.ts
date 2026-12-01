@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { OAuthConnectionEntity } from '../entities/oauth-connection.entity';
 import { getOAuthConfig } from '../config/oauth-providers.config';
+import { OAuthConnectionEntity } from '../entities/oauth-connection.entity';
 import { OAuthConnectionsRepository } from '../repositories/oauth-connections.repository';
 import { GitHubCopilotRuntimeService } from '../services/github-copilot-runtime.service';
 import { OAuthFlowService } from '../services/oauth-flow.service';

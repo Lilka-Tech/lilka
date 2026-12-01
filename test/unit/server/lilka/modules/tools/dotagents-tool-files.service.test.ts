@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DotAgentsToolFilesService } from '@/server/lilka/tools/application/services/dotagents-tool-files.service';
+
+const projectId = '00000000-0000-4000-8000-000000000001';
+
+describe('DotAgentsToolFilesService', () => {
+  let sandbox: string;
+  let previousHome: string | undefined;
+  let service: DotAgentsToolFilesService;
+
+  beforeEach(async () => {
+    sandbox = await mkdtemp(join(tmpdir(), 'lilka-dotagents-tools-'));
+    previousHome = process.env.LILKA_AGENTS_HOME;
+    process.env.LILKA_AGENTS_HOME = join(sandbox, 'agents');
+    const dataSource = {
+      getRepository: () => ({ findOneBy: async () => ({ id: projectId, localFolderPath: join(sandbox, 'project') }) }),
+    };
+    const registry = {
+      values: () => [
+        { name: 'file_read', description: 'Read a file', group: 'filesystem', parametersSchema: { type: 'object', properties: {} } },
+        { name: 'run_shell', description: 'Run a command', group: 'shell', parametersSchema: { type: 'object', properties: {} } },
+        { name: 'ephemeral', description: 'Never persisted', group: 'ai', persist: false },
+      ],
+    };
+    service = new DotAgentsToolFilesService(dataSource as never, registry as never);
+  });
+
+  afterEach(async () => {
+    if (previousHome === undefined) delete process.env.LILKA_AGENTS_HOME;
+    else process.env.LILKA_AGENTS_HOME = previousHome;
+    await rm(sandbox, { recursive: true, force: true });
+  });
+
+  it('restores default core packs into the user tools root', async () => {
+    const result = await service.restoreDefaults();
+    expect(result.totalTools).toBe(2);
+
+    const listed = await service.list(null);
+    expect(listed.packs.map((pack) => pack.slug).sort()).toEqual(['filesystem', 'shell']);
+    expect(listed.tools.map((tool) => tool.slug).sort()).toEqual(['file_read', 'run_shell']);
+    expect(listed.tools.find((tool) => tool.slug === 'file_read')?.packSlug).toBe('filesystem');
+  });
+
+  it('saves, overrides and deletes project-scoped tools', async () => {
+    const saved = await service.saveTool({
+      scope: 'project',
+      projectId,
+      packSlug: 'custom',
+      slug: 'my-tool',
+      definition: { kind: 'smart', name: 'my-tool', description: 'Custom tool' },
+    });
+    expect(saved.relativePath).toBe('.agents/tools/custom/my-tool.yaml');
+
+    const listed = await service.list(projectId);
+    expect(listed.tools.some((tool) => tool.scope === 'project' && tool.slug === 'my-tool')).toBe(true);
+
+    await service.deleteTool({ scope: 'project', projectId, packSlug: 'custom', slug: 'my-tool' });
+    const afterDelete = await service.list(projectId);
+    expect(afterDelete.tools.some((tool) => tool.slug === 'my-tool')).toBe(false);
+  });
+
+  it('stores packs and lists official entries with install state', async () => {
+    const pack = await service.savePack({ scope: 'user', projectId: null, slug: 'ops', definition: { name: 'Ops', description: 'Ops tools' } });
+    expect(pack.slug).toBe('ops');
+
+    const official = await service.listOfficialPacks(null);
+    expect(official.map((item) => item.slug)).toEqual(['filesystem', 'shell']);
+    expect(official.every((item) => item.installedInUser === false)).toBe(true);
+
+    await service.restoreDefaults();
+    const afterRestore = await service.listOfficialPacks(null);
+    expect(afterRestore.every((item) => item.installedInUser === true)).toBe(true);
+
+    await service.deletePack({ scope: 'user', projectId: null, slug: 'ops' });
+    expect((await service.list(null)).packs.some((item) => item.slug === 'ops')).toBe(false);
+  });
+});

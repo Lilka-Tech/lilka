@@ -3,9 +3,9 @@ import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
-import { AcpDelegationReceiptsService } from '../../domain/services/acp-delegation-receipts.service';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
+import { AcpDelegationReceiptsService } from '../../domain/services/acp-delegation-receipts.service';
 import { CreateAcpProviderUseCase } from '../../domain/use-cases/create-acp-provider.use-case';
 import { DeleteAcpProviderUseCase } from '../../domain/use-cases/delete-acp-provider.use-case';
 import { InstallFromRegistryUseCase } from '../../domain/use-cases/install-from-registry.use-case';
@@ -33,10 +33,9 @@ import type {
   UpdateAcpProviderInput,
 } from '../dtos/acp-provider.dto';
 import {
-  toAcpProviderResponse,
-  type AcpProviderResponse,
   AcpDiscoveryResultResponseSchema,
   AcpProviderListResponseSchema,
+  type AcpProviderResponse,
   AcpProviderResponseSchema,
   AcpRegistryCatalogResponseSchema,
   AcpWarmSessionIdSchema,
@@ -54,6 +53,7 @@ import {
   SetAcpWarmSessionConfigOptionSchema,
   TestAcpProviderResponseSchema,
   TestAcpProviderSchema,
+  toAcpProviderResponse,
   UpdateAcpProviderSchema,
 } from '../dtos/acp-provider.dto';
 
@@ -76,11 +76,35 @@ export class AcpRouter {
     private readonly receipts: AcpDelegationReceiptsService,
   ) {}
 
-  @Query({ input: z.object({ projectId: z.uuid(), callerId: z.uuid(), limit: z.number().int().min(1).max(50).optional(), cursor: z.string().regex(/^[a-f0-9]{64}$/).optional() }) })
-  queryDelegationReceipts(@Input() input: { projectId: string; callerId: string; limit?: number; cursor?: string }) { return this.receipts.list(input); }
+  @Query({
+    input: z.object({
+      projectId: z.uuid(),
+      callerId: z.uuid(),
+      limit: z.number().int().min(1).max(50).optional(),
+      cursor: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
+    }),
+  })
+  queryDelegationReceipts(@Input() input: { projectId: string; callerId: string; limit?: number; cursor?: string }) {
+    return this.receipts.list(input);
+  }
 
-  @Mutation({ input: z.object({ projectId: z.uuid(), callerId: z.uuid(), id: z.string().regex(/^[a-f0-9]{64}$/), expectedCreatedAt: z.string().min(1).max(100), confirmation: z.literal('close-unknown-without-reexecution') }) })
-  closeUnknownDelegationReceipt(@Input() input: { projectId: string; callerId: string; id: string; expectedCreatedAt: string; confirmation: 'close-unknown-without-reexecution' }) { return this.receipts.closeUnknown(input); }
+  @Mutation({
+    input: z.object({
+      projectId: z.uuid(),
+      callerId: z.uuid(),
+      id: z.string().regex(/^[a-f0-9]{64}$/),
+      expectedCreatedAt: z.string().min(1).max(100),
+      confirmation: z.literal('close-unknown-without-reexecution'),
+    }),
+  })
+  closeUnknownDelegationReceipt(
+    @Input() input: { projectId: string; callerId: string; id: string; expectedCreatedAt: string; confirmation: 'close-unknown-without-reexecution' },
+  ) {
+    return this.receipts.closeUnknown(input);
+  }
 
   @Query({
     output: AcpProviderListResponseSchema,
@@ -182,7 +206,7 @@ export class AcpRouter {
 
     const result = await this.testAcpProviderUseCase.execute(data.id);
     const provider = toAcpProviderResponse(result.provider);
-    return { ...result, error: result.ok ? null : provider.lastTestError ?? 'ACP connection check failed', provider } as unknown as TestAcpProviderResponse;
+    return { ...result, error: result.ok ? null : (provider.lastTestError ?? 'ACP connection check failed'), provider } as unknown as TestAcpProviderResponse;
   }
 
   @Mutation({

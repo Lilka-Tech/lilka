@@ -185,18 +185,35 @@ it('uses the deterministic status phrase after legacy Behavior generation is rem
   }
 });
 
- it('shows submission and model preparation immediately without fabricated reasoning', async () => {
- const window = installEnv();
- mock.module('@/client/lilka/service', serviceStub);
- const { createRoot } = await import('react-dom/client');
- const { StreamingIndicator } = await import('@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator');
- const { ConversationProgressContext } = await import('@/client/lilka/contexts/ConversationProgressContext');
- const container=document.createElement('div');document.body.append(container);const root=createRoot(container);
- try {
- for (const [phase,label] of [['submitting','Sending…'],['preparing','Preparing model…'],['waiting-provider','Waiting for model…']] as const) {
- await act(async()=>root.render(<ConversationProgressContext.Provider value={{phase}}><StreamingIndicator /></ConversationProgressContext.Provider>));
- expect(container.querySelector('[role="status"]')?.textContent).toBe(label);
- expect(container.textContent).not.toContain('Thinking');expect(container.textContent).not.toContain('Building');
- }
- } finally {await act(async()=>root.unmount());container.remove();window.happyDOM.abort();}
- });
+it('shows submission and model preparation immediately without fabricated reasoning', async () => {
+  const window = installEnv();
+  mock.module('@/client/lilka/service', serviceStub);
+  const { createRoot } = await import('react-dom/client');
+  const { StreamingIndicator } = await import('@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator');
+  const { ConversationProgressContext } = await import('@/client/lilka/contexts/ConversationProgressContext');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    for (const [phase, label] of [
+      ['submitting', 'Sending…'],
+      ['preparing', 'Preparing model…'],
+      ['waiting-provider', 'Waiting for model…'],
+    ] as const) {
+      await act(async () =>
+        root.render(
+          <ConversationProgressContext.Provider value={{ phase }}>
+            <StreamingIndicator />
+          </ConversationProgressContext.Provider>,
+        ),
+      );
+      expect(container.querySelector('[role="status"]')?.textContent).toBe(label);
+      expect(container.textContent).not.toContain('Thinking');
+      expect(container.textContent).not.toContain('Building');
+    }
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});

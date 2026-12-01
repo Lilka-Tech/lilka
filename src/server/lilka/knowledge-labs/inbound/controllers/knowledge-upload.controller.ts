@@ -1,11 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { KnowledgeUploadAttemptService } from '../../domain/services/knowledge-upload-attempt.service';
 import { createWriteStream } from 'node:fs';
 import { mkdir, open, realpath, rename, rm, stat } from 'node:fs/promises';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { HttpException, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
+import { HttpException, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { FastifyInstance } from 'fastify';
@@ -15,6 +14,7 @@ import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.sche
 import type { UUID } from '@/server/shared/types/uuid';
 import { KNOWLEDGE_MAX_SOURCE_BYTES } from '../../domain/knowledge-source-limits';
 import { KnowledgeAccessPolicyService } from '../../domain/services/knowledge-access-policy.service';
+import { KnowledgeUploadAttemptService } from '../../domain/services/knowledge-upload-attempt.service';
 import { AddKnowledgeSourceUseCase } from '../../domain/use-cases/add-knowledge-source.use-case';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

@@ -1,10 +1,10 @@
-import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import type { CSSProperties } from 'react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
@@ -84,7 +84,7 @@ export function CreateProposalDialog({ isOpen, projectId, onClose, onSuccess }: 
   const projectAgentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId: projectId ?? '' }, { enabled: isOpen && Boolean(projectId) });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: isOpen && !projectId });
   const projectAgenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery({ projectId: projectId ?? '' }, { enabled: isOpen && Boolean(projectId) });
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true,}, { enabled: isOpen });
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true }, { enabled: isOpen });
 
   const targetOptions = useMemo(() => {
     if (targetType === ImprovementTargetType.AGENT_PROMPT)

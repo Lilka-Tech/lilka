@@ -199,6 +199,7 @@ export function MarketplaceLayout() {
   );
   const downloadPackage = trpc.marketplaceCatalogRouter.downloadMarketplacePackage.useMutation();
   const installGitPlugin = trpc.marketplaceCatalogRouter.installGitPlugin.useMutation();
+  const installDotAgentsHook = trpc.hookConfigurationRouter.writeDotAgentsHook.useMutation();
   const installationsQuery = trpc.marketplaceCatalogRouter.listMarketplaceInstallations.useQuery(undefined, { staleTime: 30_000 });
   const recordInstallation = trpc.marketplaceCatalogRouter.recordMarketplaceInstallation.useMutation();
   const forgetInstallation = trpc.marketplaceCatalogRouter.forgetMarketplaceInstallation.useMutation();
@@ -217,7 +218,9 @@ export function MarketplaceLayout() {
   });
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
   const projectIds = useMemo(() => (projectsQuery.data ?? []).map((project) => project.id), [projectsQuery.data]);
+  const globalCustomToolsQuery = trpc.customToolRouter.list.useQuery({ projectId: null }, { staleTime: 30_000 });
   const customToolQueries = trpc.useQueries((t) => projectIds.map((projectId) => t.customToolRouter.list({ projectId }, { staleTime: 30_000 })));
+  const officialPacksQuery = trpc.toolRouter.listOfficialPacks.useQuery({ projectId: null }, { staleTime: 30_000 });
   const pluginsQuery = trpc.pluginRouter.listPlugins.useQuery(undefined, { staleTime: 30_000 });
 
   const invalidateLocalAppearance = () => {
@@ -284,6 +287,8 @@ export function MarketplaceLayout() {
   });
   const saveMarketplaceTool = trpc.customToolRouter.saveTool.useMutation();
   const saveMarketplacePack = trpc.customToolRouter.savePack.useMutation();
+  const installOfficialPack = trpc.toolRouter.installOfficialPack.useMutation();
+  const uninstallToolPack = trpc.toolRouter.uninstallToolPack.useMutation();
   const removeMarketplaceTool = trpc.customToolRouter.remove.useMutation();
   const removeMarketplacePack = trpc.customToolRouter.removePack.useMutation();
   const removeMarketplaceTheme = trpc.appearanceThemeRouter.deleteAppearanceTheme.useMutation();
@@ -347,8 +352,22 @@ export function MarketplaceLayout() {
         installedArtifacts.add(marketplaceArtifactKey(installation.catalog, installation.catalogId, installation.version, installation.digest));
       }
     }
-    for (const query of customToolQueries) {
-      const result = query.data as
+    const installedOfficialPackSlugs = new Set<string>();
+    const officialPackRemovalTargets = new Map<string, MarketItem['removalTarget']>();
+    for (const pack of officialPacksQuery.data ?? []) {
+      if (pack.installedInUser) {
+        installedOfficialPackSlugs.add(pack.slug);
+        officialPackRemovalTargets.set(pack.slug, {
+          kind: 'officialToolPack',
+          packSlug: pack.slug,
+          scope: 'user',
+          projectId: null,
+        });
+      }
+    }
+    const allCustomToolDatasets = [globalCustomToolsQuery.data, ...customToolQueries.map((query) => query.data)];
+    for (const rawResult of allCustomToolDatasets) {
+      const result = rawResult as
         | {
             tools?: Array<{ origin?: Record<string, unknown> | null; version?: string | null; ref?: string | null; projectId?: string | null }>;
             packs?: Array<{ origin?: Record<string, unknown> | null; version?: string | null; ref?: string | null; projectId?: string | null }>;
@@ -361,10 +380,10 @@ export function MarketplaceLayout() {
         if ((catalog === 'public' || catalog === 'paid') && typeof listingId === 'string' && typeof record.version === 'string') {
           installedToolArtifacts.add(marketplaceArtifactKey(catalog, listingId, record.version, typeof digest === 'string' ? digest : undefined));
           const key = marketplaceArtifactKey(catalog, listingId, record.version, typeof digest === 'string' ? digest : undefined);
-          if (record.projectId && record.ref) {
+          if (record.ref) {
             removalTargets.set(key, {
               kind: (result?.packs ?? []).includes(record as never) ? 'toolPack' : 'tool',
-              projectId: record.projectId,
+              projectId: record.projectId ?? null,
               ref: record.ref,
             });
           }
@@ -393,6 +412,8 @@ export function MarketplaceLayout() {
       activeIconMarketplaceId:
         typeof activeIconQuery.data?.marketplaceId === 'string' && activeIconQuery.data.marketplaceId.length > 0 ? activeIconQuery.data.marketplaceId : null,
       installedToolArtifacts,
+      installedOfficialPackSlugs,
+      officialPackRemovalTargets,
       installedPluginCatalogRefs,
       removalTargets,
       installedArtifacts,
@@ -401,6 +422,8 @@ export function MarketplaceLayout() {
     activeIconQuery.data?.marketplaceId,
     activeThemeQuery.data?.marketplaceId,
     customToolQueries,
+    globalCustomToolsQuery.data,
+    officialPacksQuery.data,
     localIconsQuery.data,
     localThemesQuery.data,
     pluginsQuery.data,
@@ -579,8 +602,13 @@ export function MarketplaceLayout() {
     if (installingItemId && installingItemId !== marketItem.id) return;
 
     if (
-      (marketItem.type === 'agent' || marketItem.type === 'agency' || marketItem.type === 'tool' || marketItem.type === 'toolPack') &&
-      (marketItem.marketplaceCatalogId || marketItem.paidListingVersionId)
+      (marketItem.type === 'agent' ||
+        marketItem.type === 'agency' ||
+        marketItem.type === 'tool' ||
+        marketItem.type === 'toolPack' ||
+        marketItem.type === 'plugin' ||
+        marketItem.type === 'hook') &&
+      (marketItem.marketplaceCatalogId || marketItem.paidListingVersionId || marketItem.officialPackSlug)
     ) {
       setPendingInstallItem(marketItem);
       return;
@@ -589,7 +617,7 @@ export function MarketplaceLayout() {
     executeInstall(marketItem);
   };
 
-  const executeInstall = (marketItem: MarketItem, projectId?: string) => {
+  const executeInstall = (marketItem: MarketItem, projectId?: string | null) => {
     setInstallationNotice(null);
     setInstallingItemId(marketItem.id);
     if (marketItem.paidListingVersionId) {
@@ -646,7 +674,7 @@ export function MarketplaceLayout() {
       importPackage: (input) =>
         importPackage.mutateAsync({
           packageJson: input,
-          projectId,
+          projectId: projectId ?? undefined,
           ...(marketItem.marketplaceCatalogId && marketItem.marketplaceCatalogVersion
             ? {
                 source: {
@@ -661,12 +689,15 @@ export function MarketplaceLayout() {
       installCatalogSkill: (input) => installCatalogSkill.mutateAsync(input),
       downloadPackage: (input) => (marketItem.apiCatalogRef ? downloadPublished(marketItem) : downloadPackage.mutateAsync(input)),
       installGitPlugin: (input) => installGitPlugin.mutateAsync(input),
+      installDotAgentsHook: (input) => installDotAgentsHook.mutateAsync(input),
+      installOfficialPack: (input) => installOfficialPack.mutateAsync(input),
       saveTool: (input) => saveMarketplaceTool.mutateAsync(input as never),
       savePack: (input) => saveMarketplacePack.mutateAsync(input as never),
-      projectId,
+      projectId: projectId ?? null,
     })
       .then(async (result) => {
         if (
+          !marketItem.officialPackSlug &&
           marketItem.marketplaceCatalogId &&
           marketItem.marketplaceCatalogVersion &&
           marketItem.type !== 'agent' &&
@@ -679,7 +710,7 @@ export function MarketplaceLayout() {
             catalogId: marketItem.marketplaceCatalogId,
             version: marketItem.marketplaceCatalogVersion,
             digest: marketItem.paidDigest ?? '',
-            projectId,
+            projectId: projectId ?? undefined,
             target: result && typeof result === 'object' ? (result as Record<string, unknown>) : null,
           });
         }
@@ -691,8 +722,15 @@ export function MarketplaceLayout() {
           void utils.agencyRouter.queryAgencies.invalidate();
           void utils.projectRouter.queryProjects.invalidate();
         }
-        if ((marketItem.type === 'tool' || marketItem.type === 'toolPack') && projectId) void utils.customToolRouter.list.invalidate({ projectId });
+        if (marketItem.type === 'tool' || marketItem.type === 'toolPack') {
+          void utils.customToolRouter.list.invalidate();
+          void utils.toolRouter.listOfficialPacks.invalidate();
+          void utils.toolRouter.listScopedTools.invalidate();
+          void utils.toolRouter.queryTools.invalidate();
+          void utils.toolGroupRouter.queryToolGroups.invalidate();
+        }
         if (marketItem.type === 'plugin') void utils.pluginRouter.listPlugins.invalidate();
+        if (marketItem.type === 'hook' && projectId) void utils.hookConfigurationRouter.listDotAgentsHookFiles.invalidate({ projectId });
       })
       .catch((error) => {
         setInstallError(error instanceof Error ? error.message : uiText('console.failed.to.install.the.marketplace.item.538231'));
@@ -708,6 +746,11 @@ export function MarketplaceLayout() {
     executeInstall(pendingInstallItem, projectId);
   };
 
+  const handleProjectPickerSelectGlobal = () => {
+    if (!pendingInstallItem) return;
+    executeInstall(pendingInstallItem, null);
+  };
+
   const executeRemoval = async () => {
     const target = pendingRemoval?.removalTarget;
     if (!target) return;
@@ -715,21 +758,23 @@ export function MarketplaceLayout() {
       if (target.kind === 'theme') await removeMarketplaceTheme.mutateAsync({ id: target.id, expectedMarketplaceId: target.marketplaceId });
       else if (target.kind === 'iconTheme') await removeMarketplaceIcon.mutateAsync({ id: target.id, expectedMarketplaceId: target.marketplaceId });
       else if (target.kind === 'plugin') await removeMarketplacePlugin.mutateAsync({ pluginId: target.pluginId });
-      else if (target.kind === 'toolPack') await removeMarketplacePack.mutateAsync({ projectId: target.projectId, packRef: target.ref, force: false });
-      else await removeMarketplaceTool.mutateAsync({ projectId: target.projectId, toolRef: target.ref, force: false });
-      if (pendingRemoval?.marketplaceCatalogId) {
+      else if (target.kind === 'officialToolPack')
+        await uninstallToolPack.mutateAsync({ packSlug: target.packSlug, scope: target.scope, projectId: target.projectId ?? null });
+      else if (target.kind === 'toolPack') await removeMarketplacePack.mutateAsync({ projectId: target.projectId ?? null, packRef: target.ref, force: false });
+      else await removeMarketplaceTool.mutateAsync({ projectId: target.projectId ?? null, toolRef: target.ref, force: false });
+      if (target.kind !== 'officialToolPack' && pendingRemoval?.marketplaceCatalogId) {
         await forgetInstallation.mutateAsync({
           catalog: 'public',
           artifactType: pendingRemoval.type,
           catalogId: pendingRemoval.marketplaceCatalogId,
-          projectId: 'projectId' in target ? target.projectId : undefined,
+          projectId: 'projectId' in target ? (target.projectId ?? undefined) : undefined,
         });
       } else if (pendingRemoval?.paidListingVersionId) {
         await forgetInstallation.mutateAsync({
           catalog: 'paid',
           artifactType: pendingRemoval.type,
           catalogId: pendingRemoval.artifactRef ?? pendingRemoval.paidListingVersionId,
-          projectId: 'projectId' in target ? target.projectId : undefined,
+          projectId: 'projectId' in target ? (target.projectId ?? undefined) : undefined,
         });
       }
       await Promise.all([
@@ -739,6 +784,10 @@ export function MarketplaceLayout() {
         utils.appearanceIconRouter.queryActiveAppearanceIcon.invalidate(),
         utils.pluginRouter.listPlugins.invalidate(),
         utils.customToolRouter.list.invalidate(),
+        utils.toolRouter.listOfficialPacks.invalidate(),
+        utils.toolRouter.listScopedTools.invalidate(),
+        utils.toolRouter.queryTools.invalidate(),
+        utils.toolGroupRouter.queryToolGroups.invalidate(),
         utils.marketplaceCatalogRouter.listMarketplaceInstallations.invalidate(),
       ]);
       setSelectedId(null);
@@ -785,6 +834,7 @@ export function MarketplaceLayout() {
     saveAppearanceIcon.isPending ||
     saveRemoteSkill.isPending ||
     installCatalogSkill.isPending ||
+    installOfficialPack.isPending ||
     importPackage.isPending;
 
   return (
@@ -874,6 +924,13 @@ export function MarketplaceLayout() {
           <ProjectPickerDialog
             title={uiText('console.install.in.project.8c8001')}
             description={uiText('console.select.the.project.where.you.want.to.install.df7aa7', { value0: pendingInstallItem.title })}
+            allowGlobal={
+              !pendingInstallItem.paidListingVersionId &&
+              (pendingInstallItem.type === 'tool' || pendingInstallItem.type === 'toolPack' || pendingInstallItem.type === 'plugin')
+            }
+            globalLabel={pendingInstallItem.type === 'plugin' ? 'Global (~/.agents/plugins)' : 'Global (~/.agents/tools)'}
+            globalDescription="Disponível em todos os projetos, editável diretamente em ~/.agents/"
+            onSelectGlobal={handleProjectPickerSelectGlobal}
             onSelect={handleProjectPickerSelect}
             onClose={() => setPendingInstallItem(null)}
             isPending={Boolean(installingItemId)}
@@ -892,6 +949,7 @@ export function MarketplaceLayout() {
           isPending={
             removeMarketplaceTool.isPending ||
             removeMarketplacePack.isPending ||
+            uninstallToolPack.isPending ||
             removeMarketplacePlugin.isPending ||
             removeMarketplaceTheme.isPending ||
             removeMarketplaceIcon.isPending
@@ -976,11 +1034,23 @@ export function MarketplaceExplorer({
           </InlineStatus>
         </div>
       )}
-      {sourceWarnings.length > 0 && <details style={{ padding: '6px 10px' }}>
-        <summary role="status">{uiText('harness.implementation.catalogStatus', { count: sourceWarnings.length })}</summary>
-        {sourceWarnings.map((warning) => <InlineStatus key={warning} tone="warning" compact>{warning}</InlineStatus>)}
-        {!hasError && <Button size="sm" onClick={onReload} disabled={isLoading}>{uiText('console.retry.catalog.refresh.e8a149')}</Button>}
-      </details>}
+      {sourceWarnings.length > 0 && (
+        <details style={{ padding: '6px 10px' }}>
+          <summary>
+            <span role="status">{uiText('harness.implementation.catalogStatus', { count: sourceWarnings.length })}</span>
+          </summary>
+          {sourceWarnings.map((warning) => (
+            <InlineStatus key={warning} tone="warning" compact>
+              {warning}
+            </InlineStatus>
+          ))}
+          {!hasError && (
+            <Button size="sm" onClick={onReload} disabled={isLoading}>
+              {uiText('console.retry.catalog.refresh.e8a149')}
+            </Button>
+          )}
+        </details>
+      )}
       {isLoading && (
         <div style={{ padding: 20, textAlign: 'center' }}>
           <InlineStatus icon="Refresh" compact role="status">

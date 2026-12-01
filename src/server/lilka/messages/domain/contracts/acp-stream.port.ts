@@ -1,11 +1,11 @@
-import type { JournalTranscriptRetention } from '../services/journal-transcript-retention';
+import type { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
-import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import type { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
+import type { JournalTranscriptRetention } from '../services/journal-transcript-retention';
 
 // --- ACP types ---
 

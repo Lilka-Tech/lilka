@@ -39,6 +39,14 @@ export class LocalSecretVaultService {
     return this.create(this.userProjectCacheKey(principalId, projectId), name, value);
   }
 
+  async upsertUserProjectSecret(principalId: string, projectId: string, name: string, value: string): Promise<LocalSecretMeta> {
+    const cacheKey = this.userProjectCacheKey(principalId, projectId);
+    const existing = await this.vault.findOneBy({ cacheKey, name });
+    if (!existing) return this.create(cacheKey, name, value);
+    await this.cache.store(cacheKey, existing.id, value);
+    return { id: existing.id, name: existing.name };
+  }
+
   async revokeUserProjectSecret(principalId: string, projectId: string, secretId: string): Promise<void> {
     await this.revoke(this.userProjectCacheKey(principalId, projectId), secretId);
   }

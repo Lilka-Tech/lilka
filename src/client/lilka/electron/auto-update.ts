@@ -44,7 +44,10 @@ export function startAutoUpdates(
   };
 
   if (!isPackaged || !updateMetadataAvailable || process.env.LILKA_DISABLE_AUTO_UPDATE === '1') {
-    state = { status: 'unavailable', disabledReason: !updateMetadataAvailable || process.env.LILKA_DISABLE_AUTO_UPDATE === '1' ? 'environment' : 'development' };
+    state = {
+      status: 'unavailable',
+      disabledReason: !updateMetadataAvailable || process.env.LILKA_DISABLE_AUTO_UPDATE === '1' ? 'environment' : 'development',
+    };
     return {
       getState: () => state,
       restartToUpdate: () => false,

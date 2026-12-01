@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { CreateAgentSchema, UpdateAgentSchema } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
-import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
+import { emptyDecisionGraphFallback } from '@/server/shared/types/decision-graph-legacy';
 import { createTestApp, modules } from '../setup';
 
 let app: any;
@@ -35,13 +35,13 @@ describe('AgentRouter integration', () => {
   it('does not expose removed Action Surface fields on agent API responses', async () => {
     const created = await agentRouter.createAgent({ name: 'Action Surface API' });
     expect((created as { actionSurface?: unknown }).actionSurface).toBeUndefined();
-    expect((await agentRouter.queryAgentById({ id: created.id }) as { actionSurface?: unknown }).actionSurface).toBeUndefined();
+    expect(((await agentRouter.queryAgentById({ id: created.id })) as { actionSurface?: unknown }).actionSurface).toBeUndefined();
   });
 
   it('does not expose removed decision graph fields on agent API responses', async () => {
     const created = await agentRouter.createAgent({ name: 'Graph revisions' });
     expect((created as { decisionGraph?: unknown }).decisionGraph).toBeUndefined();
-    expect((await agentRouter.queryAgentById({ id: created.id }) as { decisionGraph?: unknown }).decisionGraph).toBeUndefined();
+    expect(((await agentRouter.queryAgentById({ id: created.id })) as { decisionGraph?: unknown }).decisionGraph).toBeUndefined();
   });
 
   it('strips legacy decision graph keys from create/update schemas', async () => {

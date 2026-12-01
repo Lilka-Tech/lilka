@@ -26,7 +26,6 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { useProjectAgencySelection } from '@/client/lilka/features/projects/hooks/useProjectAgencySelection';
-import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
   isWorkSidebarRail,
@@ -34,6 +33,7 @@ import {
   SIDEBAR_RAIL_MIN_WIDTH,
   WORK_SIDEBAR_MAX_WIDTH,
 } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
+import { projectHarnessPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 
 // Task execution and history are intentionally deferred. This leaves the
 // project navigation responsive while the active agency is being resolved.

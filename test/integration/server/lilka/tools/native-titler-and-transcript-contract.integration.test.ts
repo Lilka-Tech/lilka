@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { expect, it } from 'bun:test';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
@@ -15,7 +16,6 @@ import { ConversationEntity } from '@/server/lilka/conversations/domain/entities
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { ConversationTools } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';

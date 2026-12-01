@@ -41,7 +41,14 @@ it('executes registered tools through real HTTP transport with trusted binding, 
       if (url.pathname.endsWith('/test')) return Response.json({ canonicalInput: { text: 'SENSITIVE_PREVIEW' } });
       if (url.pathname.endsWith('listProjectSecrets')) return Response.json({ result: { data: [{ id: 'secret-id', name: 'KEY' }] } });
       if (url.pathname.endsWith('createProjectSecret')) return Response.json({ result: { data: { id: 'secret-id' } } });
-      if (url.pathname === '/v1/cloud/secrets/maintenance-status') return Response.json({ counts: { reserved: 2, promoted: 3, retired: 4 }, cleanupFailures: 1, lastCheckedAt: null, vaultRef: 'PRIVATE_REF', value: 'NEVER_RETURN' });
+      if (url.pathname === '/v1/cloud/secrets/maintenance-status')
+        return Response.json({
+          counts: { reserved: 2, promoted: 3, retired: 4 },
+          cleanupFailures: 1,
+          lastCheckedAt: null,
+          vaultRef: 'PRIVATE_REF',
+          value: 'NEVER_RETURN',
+        });
       if (url.pathname === '/v1/cloud/secrets')
         return Response.json(
           request.method === 'GET'
@@ -106,7 +113,11 @@ it('executes registered tools through real HTTP transport with trusted binding, 
       'not owned',
     );
     expect(await execute('webhook_admin', { action: 'preview', id: 'owned', payload: {} })).toEqual({ valid: true, mappedKeys: ['text'] });
-    expect(await execute('cloud_admin', { action: 'getSecretMaintenanceStatus' })).toEqual({ counts: { reserved: 2, promoted: 3, retired: 4 }, cleanupFailures: 1, lastCheckedAt: null });
+    expect(await execute('cloud_admin', { action: 'getSecretMaintenanceStatus' })).toEqual({
+      counts: { reserved: 2, promoted: 3, retired: 4 },
+      cleanupFailures: 1,
+      lastCheckedAt: null,
+    });
     expect(requests.at(-1).tenant).toBe('tenant');
     expect(requests.at(-1).method).toBe('GET');
     await expect(execute('cloud_admin', { action: 'getSecretMaintenanceStatus', tenantId: 'forged' })).rejects.toThrow();

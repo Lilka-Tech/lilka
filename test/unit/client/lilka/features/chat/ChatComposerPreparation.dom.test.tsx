@@ -3,7 +3,13 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
-mock.module('@/client/lilka/service', () => ({ trpcClient: {}, trpc: { useUtils: () => ({ messageRouter: { queryExecutorReadiness: { fetch: async () => ({ status: 'configured' }) } } }), commandRouter: { queryCommands: { useQuery: () => ({ data: [] }) } } } }));
+mock.module('@/client/lilka/service', () => ({
+  trpcClient: {},
+  trpc: {
+    useUtils: () => ({ messageRouter: { queryExecutorReadiness: { fetch: async () => ({ status: 'configured' }) } } }),
+    commandRouter: { queryCommands: { useQuery: () => ({ data: [] }) } },
+  },
+}));
 mock.module('@/client/lilka/components/molecules/AttachmentPicker', () => ({ AttachmentPicker: () => null }));
 mock.module('@/client/lilka/components/molecules/PromptAssist', () => ({
   usePromptAssist: () => ({ isOpen: false, options: [], apply: () => '' }),
@@ -43,8 +49,10 @@ it('keeps the draft editable while preparation blocks Enter and send, then submi
     expect(sendButton().disabled).toBe(false);
     await act(async () => sendButton().click());
     expect(send).toHaveBeenCalledWith('draft written before agent arrives', [], undefined);
-    await act(async () => root.render(<ChatComposer value="" onSend={send} generating queuedMessages={[{ id: 'queued-1', userPrompt: 'next real message' }]} />));
-    expect([...container.querySelectorAll('[role="status"]')].some(node => node.textContent === uiText('chat.progress.queued', { count: 1 }))).toBe(true);
+    await act(async () =>
+      root.render(<ChatComposer value="" onSend={send} generating queuedMessages={[{ id: 'queued-1', userPrompt: 'next real message' }]} />),
+    );
+    expect([...container.querySelectorAll('[role="status"]')].some((node) => node.textContent === uiText('chat.progress.queued', { count: 1 }))).toBe(true);
     await act(async () => root.render(<ChatComposer value="" onSend={send} queuedMessages={[]} />));
     expect(container.textContent).not.toContain(uiText('chat.progress.queued', { count: 1 }));
   } finally {

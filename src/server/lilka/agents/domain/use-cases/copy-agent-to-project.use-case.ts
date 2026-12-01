@@ -5,10 +5,10 @@ import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
-import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { CloneSkillToProjectUseCase } from '@/server/lilka/skills/domain/use-cases/clone-skill-to-project.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
@@ -17,8 +17,8 @@ import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
-import { progressiveCapabilityModes } from '../services/agent-capability-mode.policy';
 import { AgentRepository } from '../repositories/agent.repository';
+import { progressiveCapabilityModes } from '../services/agent-capability-mode.policy';
 import { CreateAgentUseCase } from './create-agent.use-case';
 
 @Injectable()

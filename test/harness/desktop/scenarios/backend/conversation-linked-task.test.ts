@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import path from 'node:path';
 import { EntitySchema } from 'typeorm';
-import { initializeLilkaDataSource } from '@/server/lilka/database/initialize-lilka-data-source';
+import { initializeLilkaDataSource } from '@/server/lilka/bootstrap/initialize-lilka-data-source';
 import { ConversationLinkedTaskService } from '@/server/lilka/conversations/domain/services/conversation-linked-task.service';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';

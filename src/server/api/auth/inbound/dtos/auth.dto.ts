@@ -35,8 +35,8 @@ export const SignOutResponseSchema = z.object({
 });
 
 export {
-  StartDesktopSignInSchema,
   ExchangeDesktopSignInSchema,
+  StartDesktopSignInSchema,
 } from '../../domain/dtos/desktop-sign-in.input';
 export const StartDesktopSignInResponseSchema = z.object({
   requestId: z.string(),

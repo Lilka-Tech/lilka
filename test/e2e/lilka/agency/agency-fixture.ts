@@ -52,20 +52,30 @@ export type StepExecution = {
 export const test = base.extend<{ agencyApi: AgencyMockApi }>({
   page: async ({ page }, use, testInfo) => {
     const readiness: unknown[] = [];
-    page.on('response', async response => {
+    page.on('response', async (response) => {
       if (!/messageRouter\.(?:queryExecutorReadiness|startConversationGeneration)/.test(response.url())) return;
       try {
         const url = new URL(response.url());
         const input = response.request().method() === 'POST' ? response.request().postDataJSON() : JSON.parse(url.searchParams.get('input') ?? '{}');
         const body = await response.json();
-        readiness.push({ procedure: url.pathname.split('/').at(-1), agentId: input?.agentId, projectId: input?.projectId, status: response.status(), diagnostic: body?.result?.data?.resources ?? null });
+        readiness.push({
+          procedure: url.pathname.split('/').at(-1),
+          agentId: input?.agentId,
+          projectId: input?.projectId,
+          status: response.status(),
+          diagnostic: body?.result?.data?.resources ?? null,
+        });
       } catch {}
     });
     // Local fixture authentication only; never imports a personal browser session.
-    await page.addInitScript(() => localStorage.setItem('lilka:mock-user', JSON.stringify({ name: 'Agency QA', email: 'agency-qa@example.invalid', provider: 'email' })));
+    await page.addInitScript(() =>
+      localStorage.setItem('lilka:mock-user', JSON.stringify({ name: 'Agency QA', email: 'agency-qa@example.invalid', provider: 'email' })),
+    );
     await use(page);
-    if (testInfo.status !== testInfo.expectedStatus) writeFileSync(testInfo.outputPath('executor-readiness-diagnostics.json'), JSON.stringify(readiness, null, 2));
-    if (testInfo.status !== testInfo.expectedStatus) await testInfo.attach('executor-readiness-diagnostics', { body: JSON.stringify(readiness, null, 2), contentType: 'application/json' });
+    if (testInfo.status !== testInfo.expectedStatus)
+      writeFileSync(testInfo.outputPath('executor-readiness-diagnostics.json'), JSON.stringify(readiness, null, 2));
+    if (testInfo.status !== testInfo.expectedStatus)
+      await testInfo.attach('executor-readiness-diagnostics', { body: JSON.stringify(readiness, null, 2), contentType: 'application/json' });
   },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright fixture that depends on no other fixtures.
   agencyApi: async ({}, use) => {

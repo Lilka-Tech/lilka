@@ -72,7 +72,7 @@ describe('CreateSideChatUseCase', () => {
     const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, buildScope() as never);
     await useCase.execute({ parentConversationId: parentId });
 
-    expect(findContextHistoryByConversationId).toHaveBeenCalledWith(parentId);
+    expect(findContextHistoryByConversationId).toHaveBeenCalledWith(parentId, expect.anything());
     expect(conversationRepository.createConversation).toHaveBeenCalledWith(
       expect.objectContaining({ sessionContext: expect.stringContaining('User: Investigate the failure') }),
     );
@@ -185,7 +185,7 @@ describe('CreateSideChatUseCase', () => {
     // Reparented to the root, not the intermediate side chat.
     expect(created?.parentConversationId).toBe(rootId);
     // Snapshot cloned from the root's context, not the intermediate side chat.
-    expect(findContextHistoryByConversationId).toHaveBeenCalledWith(rootId);
+    expect(findContextHistoryByConversationId).toHaveBeenCalledWith(rootId, expect.anything());
   });
 
   it('defaults parentHistoryAccess to true and injects the parent transcript', async () => {
@@ -205,7 +205,7 @@ describe('CreateSideChatUseCase', () => {
     await useCase.execute({ parentConversationId: parentId });
 
     expect(created?.parentHistoryAccess).toBe(true);
-    expect(findContextHistoryByConversationId).toHaveBeenCalledWith(parentId);
+    expect(findContextHistoryByConversationId).toHaveBeenCalledWith(parentId, expect.anything());
     expect(created?.sessionContext).toContain('User: Investigate the failure');
   });
 

@@ -12,7 +12,6 @@ import { OAuthConnectionFormatter } from './inbound/formatters/oauth-connection.
 import { OAuthConnectionRouter } from './inbound/routers/oauth-connection.router';
 import { OAuthConnectionsRepositoryAdapter } from './outbound/adapters/oauth-connections.repository.adapter';
 import { OAuthProviderAdapter } from './outbound/adapters/oauth-provider.adapter';
-import { OAuthConnectionSchemaMigrationSeed } from './outbound/seed/oauth-connection-schema-migration.seed';
 
 @Module({
   imports: [TypeOrmModule.forFeature([OAuthConnectionEntity])],
@@ -30,7 +29,6 @@ import { OAuthConnectionSchemaMigrationSeed } from './outbound/seed/oauth-connec
     OAuthConnectionRouter,
     OAuthProviderAdapter,
     GitHubCopilotRuntimeService,
-    OAuthConnectionSchemaMigrationSeed,
   ],
   exports: [
     OAuthProviderAdapter,

@@ -74,7 +74,8 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
     try {
       const value = await remote.mutateAsync({ projectId, group, input });
       apply?.(value);
-      if (!['list', 'listDeployments', 'listRevisions', 'listRuns', 'listSecrets', 'getSecretMaintenanceStatus'].includes(String(input.action))) setResult(value);
+      if (!['list', 'listDeployments', 'listRevisions', 'listRuns', 'listSecrets', 'getSecretMaintenanceStatus'].includes(String(input.action)))
+        setResult(value);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t('remote.admin.failed'));
     }
@@ -115,11 +116,20 @@ function RemoteAdministrationBody({ projectId }: { projectId: string }) {
         <Button onClick={() => void execute('cloud', { action: 'getSecretMaintenanceStatus' }, (value) => setMaintenance(value as Metadata))}>
           {t('remote.admin.credentialMaintenance')}
         </Button>
-        {maintenance ? <dl aria-label={t('remote.admin.credentialMaintenance')}>
-          {(['reserved', 'promoted', 'retired'] as const).map((state) => <div key={state}><dt>{t(`remote.admin.maintenance.${state}`)}</dt><dd>{Number((maintenance.counts as Metadata)?.[state] ?? 0)}</dd></div>)}
-          <dt>{t('remote.admin.maintenance.cleanupFailures')}</dt><dd>{Number(maintenance.cleanupFailures ?? 0)}</dd>
-          <dt>{t('remote.admin.maintenance.lastCheckedAt')}</dt><dd>{typeof maintenance.lastCheckedAt === 'string' ? maintenance.lastCheckedAt : t('remote.admin.maintenance.notChecked')}</dd>
-        </dl> : null}
+        {maintenance ? (
+          <dl aria-label={t('remote.admin.credentialMaintenance')}>
+            {(['reserved', 'promoted', 'retired'] as const).map((state) => (
+              <div key={state}>
+                <dt>{t(`remote.admin.maintenance.${state}`)}</dt>
+                <dd>{Number((maintenance.counts as Metadata)?.[state] ?? 0)}</dd>
+              </div>
+            ))}
+            <dt>{t('remote.admin.maintenance.cleanupFailures')}</dt>
+            <dd>{Number(maintenance.cleanupFailures ?? 0)}</dd>
+            <dt>{t('remote.admin.maintenance.lastCheckedAt')}</dt>
+            <dd>{typeof maintenance.lastCheckedAt === 'string' ? maintenance.lastCheckedAt : t('remote.admin.maintenance.notChecked')}</dd>
+          </dl>
+        ) : null}
         {cloudSecrets.map((secret) => (
           <div key={String(secret.id)} className="lk-remote-admin-run">
             <span>

@@ -1,17 +1,16 @@
-import { CloneLocalProjectUseCase } from './domain/use-cases/clone-local-project.use-case';
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
 import { AcpProviderEntity } from '../acps/domain/entities/acp-provider.entity';
 import { AgencyModule } from '../agencies/agencies.module';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { ProjectAgencyLinkContract } from '../agencies/domain/contracts/project-agency-link.contract';
-import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
 import { ProjectLinkContract } from '../agents/domain/contracts/project-link.contract';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
-import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
-import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
+import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
 import { HookActionEntity } from '../hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '../hooks/domain/entities/hook-migration-diagnostic.entity';
@@ -23,8 +22,8 @@ import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
 import { PluginsModule } from '../plugins/plugins.module';
 import { ProvidersModule } from '../providers/providers.module';
-import { SecretsModule } from '../secrets/secrets.module';
 import { RecordingEntity } from '../recordings/domain/entities/recording.entity';
+import { SecretsModule } from '../secrets/secrets.module';
 import { SkillEntity } from '../skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '../skills/domain/entities/skill-file.entity';
 import { SkillsModule } from '../skills/skills.module';
@@ -59,6 +58,7 @@ import { ProjectWorkspacePolicyService } from './domain/services/project-workspa
 import { AddConversationToProjectUseCase } from './domain/use-cases/add-conversation-to-project.use-case';
 import { ApplyProjectSnapshotUseCase } from './domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from './domain/use-cases/build-project-snapshot.use-case';
+import { CloneLocalProjectUseCase } from './domain/use-cases/clone-local-project.use-case';
 import { CloneProjectGitOriginsUseCase } from './domain/use-cases/clone-project-git-origins.use-case';
 import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
@@ -77,6 +77,13 @@ import { UnlinkAgencyFromProjectUseCase } from './domain/use-cases/unlink-agency
 import { UnlinkAgentFromProjectUseCase } from './domain/use-cases/unlink-agent-from-project.use-case';
 import { UpdateProjectUseCase } from './domain/use-cases/update-project.use-case';
 import { UpdateProjectGitOriginsUseCase } from './domain/use-cases/update-project-git-origins.use-case';
+import { GitServiceContract } from './git-status/domain/contracts/git-service.contract';
+import { GitStatusEntity } from './git-status/domain/entities/git-status.entity';
+import { GetGitStatusUseCase } from './git-status/domain/use-cases/get-git-status.use-case';
+import { GetWorkspaceGitStatusUseCase } from './git-status/domain/use-cases/get-workspace-git-status.use-case';
+import { GitStatusRouter } from './git-status/inbound/routers/git-status.router';
+import { GitServiceAdapter } from './git-status/outbound/adapters/git-service.adapter';
+import { ProjectGitBoundaryService } from './git-status/services/project-git-boundary.service';
 import { ProjectRouter } from './inbound/routers/project.router';
 import { AgencyLookupAdapter } from './outbound/adapters/agency-lookup.adapter';
 import { AgencyProjectLinkAdapter } from './outbound/adapters/agency-project-link.adapter';
@@ -86,19 +93,17 @@ import { ConversationProjectAdapter } from './outbound/adapters/conversation-pro
 import { ProjectRepositoryAdapter } from './outbound/adapters/project.repository.adapter';
 import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from './outbound/adapters/typeorm-project-snapshot-unit-of-work.adapter';
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
-import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
-import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
-import { ProjectMemoryInjectionSeed } from './outbound/seed/project-memory-injection.seed';
-import { ProjectSystemOneSettingsSeed } from './outbound/seed/project-system-one-settings.seed';
-import { ProjectWorkspaceSnapshotMigrationSeed } from './outbound/seed/project-workspace-snapshot-migration.seed';
-import { ResourceNameUniquenessMigrationSeed } from './outbound/seed/resource-name-uniqueness-migration.seed';
-import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-links.seed';
+import { DiffParserService } from './worktrees/domain/services/diff-parser.service';
+import { WorktreeService } from './worktrees/domain/services/worktree.service';
+import { WorktreeRouter } from './worktrees/inbound/routers/worktree.router';
 
 @Module({
   imports: [
     forwardRef(() => HooksModule),
     TypeOrmModule.forFeature([
       AcpProviderEntity,
+      ConversationEntity,
+      GitStatusEntity,
       ProjectEntity,
       ProjectSyncMappingEntity,
       ProjectWorkspaceBundleEntity,
@@ -127,9 +132,8 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     ]),
     forwardRef(() => AgencyCoreModule),
     forwardRef(() => AgencyModule),
-    AgencyVersionsModule,
     forwardRef(() => AgentsModule),
-    ConversationsModule,
+    forwardRef(() => ConversationsModule),
     CommandsModule,
     McpsModule,
     KnowledgeLabsModule,
@@ -146,6 +150,14 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     { provide: ProjectSyncMappingRepository, useClass: TypeOrmProjectSyncMappingRepository },
     { provide: ProjectSnapshotUnitOfWorkContract, useClass: TypeOrmProjectSnapshotUnitOfWorkAdapter },
     ProjectWorkspaceSnapshotRepository,
+    DiffParserService,
+    WorktreeService,
+    WorktreeRouter,
+    GitStatusRouter,
+    GetGitStatusUseCase,
+    GetWorkspaceGitStatusUseCase,
+    ProjectGitBoundaryService,
+    { provide: GitServiceContract, useClass: GitServiceAdapter },
     HarnessRefResolverService,
     ProjectWorkspacePolicyService,
     HarnessRepositoryPolicyService,
@@ -178,17 +190,11 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     { provide: ProjectAgencyLinkContract, useClass: AgencyProjectLinkAdapter },
     { provide: ProjectLinkContract, useClass: AgentProjectLinkAdapter },
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
-    AssignOrphansToDefaultProjectSeed,
-    ProjectMemoryInjectionSeed,
-    ProjectSystemOneSettingsSeed,
     ProjectSystemOneConnectionService,
-    ProjectGitOriginsMigrationSeed,
-    ProjectWorkspaceSnapshotMigrationSeed,
-    ResourceNameUniquenessMigrationSeed,
-    SyncProjectAgencyLinksSeed,
   ],
   exports: [
     ProjectRepository,
+    WorktreeService,
     ProjectWorkspacePolicyService,
     HarnessRepositoryPolicyService,
     HarnessRefResolverService,
@@ -209,7 +215,6 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     ImportRemoteProjectsUseCase,
     ProjectAgencyLinkContract,
     ProjectLinkContract,
-    AssignOrphansToDefaultProjectSeed,
   ],
 })
 export class ProjectsModule {}

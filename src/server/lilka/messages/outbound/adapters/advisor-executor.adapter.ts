@@ -9,6 +9,14 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
+import {
+  childAdvisorEvent,
+  childDeniedEngines,
+  childRuntimeModel,
+  childRuntimeTextStream,
+  prepareChildContext,
+  snapshotChildAgent,
+} from '@/server/lilka/messages/domain/services/cognitive-child-stream';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
@@ -43,14 +51,6 @@ import { AgentCapabilityResolverService, type ResolvedAgentCapabilities } from '
 import { resolveAgentExecutionEntries } from '../../domain/services/agent-execution-sequence';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { AcpStreamAdapter } from './acp-stream.adapter';
-import {
-  childAdvisorEvent,
-  childDeniedEngines,
-  childRuntimeModel,
-  childRuntimeTextStream,
-  prepareChildContext,
-  snapshotChildAgent,
-} from './cognitive-child-stream';
 
 @Injectable()
 export class AdvisorExecutorAdapter implements AdvisorExecutorContract {

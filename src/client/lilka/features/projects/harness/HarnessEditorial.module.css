@@ -453,7 +453,6 @@ button.entityRow:hover {
   }
 }
 
-
 .linkedResourceGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
@@ -476,7 +475,10 @@ button.entityRow:hover {
 .linkedResourceCard:focus-within {
   border-color: var(--lk-border-strong);
 }
-.linkedResourceBody { flex: 1; min-width: 0; }
+.linkedResourceBody {
+  flex: 1;
+  min-width: 0;
+}
 .linkedResourceTitle {
   margin: 0;
   font-size: 15px;

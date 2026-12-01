@@ -6,6 +6,54 @@ import { resolve } from 'node:path';
 const force = process.env.LILKA_DEV_FORCE_PREFLIGHT === 'true';
 const cachePath = resolve('.lilka/cache/dev-preflight.json');
 
+async function loadDevStackManager() {
+  try {
+    return await import('../../src/infrastructure/tooling/dev-stack-manager.mjs');
+  } catch (error) {
+    if (error?.code === 'ERR_MODULE_NOT_FOUND') return null;
+    throw error;
+  }
+}
+
+async function assertDevPortsAvailable() {
+  if (process.env.LILKA_DEV_SKIP_PORT_CHECK === 'true') return;
+
+  const devStack = await loadDevStackManager();
+  if (!devStack) return;
+  const { getDevStackStatus, reclaimStaleOwnedDevStack } = devStack;
+
+  const status = await getDevStackStatus();
+  if (status.occupiedPorts.length === 0) return;
+
+  const currentRunnerPid = status.state?.runnerPid;
+  const currentOwnerPid = Number(process.env.LILKA_DEV_OWNER_PID ?? 0);
+  const ownedByCurrentInvocation = currentRunnerPid && currentOwnerPid > 1 && currentRunnerPid === currentOwnerPid;
+
+  if (!ownedByCurrentInvocation && status.healthyReusable) {
+    console.error(
+      `[dev-preflight] dev stack is already running cleanly (pid=${currentRunnerPid}, ports=${status.occupiedPorts.map((entry) => entry.port).join(',')}); reuse it or run "bun run dev:restart" / "bun run dev:stop"`,
+    );
+    process.exit(1);
+  }
+
+  if (status.externalListeners.length === 0 && (status.ownedListeners.length > 0 || status.state !== null)) {
+    const excludePids = [process.pid, process.ppid, currentOwnerPid].filter((pid) => Number.isInteger(pid) && pid > 1);
+    const reclaim = await reclaimStaleOwnedDevStack(process.env, process.cwd(), { excludePids });
+    if (reclaim.reclaimed && reclaim.status.occupiedPorts.length === 0) {
+      console.log('[dev-preflight] reclaimed stale dev stack processes holding development ports');
+      return;
+    }
+  }
+
+  const finalStatus = await getDevStackStatus();
+  for (const entry of finalStatus.occupiedPorts) {
+    console.error(
+      `[dev-preflight] port ${entry.port} (${entry.label}) is already in use; stop the existing process first: lsof -nP -iTCP:${entry.port} -sTCP:LISTEN`,
+    );
+  }
+  process.exit(1);
+}
+
 function newestMtime(paths) {
   let newest = 0;
   for (const filePath of paths) {
@@ -30,6 +78,8 @@ function runBunScript(script, label) {
   if (result.status !== 0) process.exit(result.status ?? 1);
   console.log(`[dev-preflight] ran ${label}`);
 }
+
+await assertDevPortsAvailable();
 
 const generateInputs = [resolve('scripts/ci/prepare-trpc.mjs'), resolve('src/server/lilka/app.module.ts'), resolve('src/server/api/app.module.ts')];
 const generateOutputs = [resolve('src/client/lilka/trpc/server.ts'), resolve('src/client/lilka/trpc/api.ts')];

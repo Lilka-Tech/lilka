@@ -4,7 +4,7 @@ import type { Duplex } from 'node:stream';
 import { createTRPCClient, createWSClient, wsLink } from '@trpc/client';
 import { initTRPC } from '@trpc/server';
 import WebSocket from 'ws';
-import { attachLocalSubscriptions } from '../../../../src/server/lilka/transport/local-subscriptions';
+import { attachLocalSubscriptions } from '../../../../src/server/shared/helpers/http/local-subscriptions';
 
 const cleanup: Array<() => Promise<unknown> | undefined> = [];
 afterEach(async () => {

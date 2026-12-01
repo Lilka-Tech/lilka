@@ -5,6 +5,7 @@ import { ModuleRef } from '@nestjs/core';
 import { DataSource } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { updateConversationState } from '@/server/lilka/conversations/domain/services/update-conversation-state';
@@ -23,30 +24,33 @@ import { MemoryEngineStoreService } from '@/server/lilka/memories/domain/service
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
-import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 import { type HookActionConfig, HookActionConfigSchema } from '@/server/shared/hooks';
 import { resolveAgentPromptTemplate } from '@/server/shared/hooks/agent-prompt-template';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
+import {
+  CONTEXT_COMPRESSION_CONTRACT_ID,
+  encodeCompressionPayload,
+  parseCompressionAgentOutput,
+} from '@/server/shared/specialized-agents/context-compression.contract';
+import { materializeSpecializedAssistantOutput } from '@/server/shared/specialized-agents/materialize-agent-output';
+import { assertSpecializedAgentPreflight } from '@/server/shared/specialized-agents/preflight';
 import type { UUID } from '@/server/shared/types/uuid';
 import { FileContentContract } from '../../domain/contracts/file-content.contract';
 import { KnowledgeContextContract } from '../../domain/contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../../domain/contracts/memory-context.contract';
 import { UserSettingsContract } from '../../domain/contracts/user-settings.contract';
 import { encodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
-import { CONTEXT_COMPRESSION_CONTRACT_ID, encodeCompressionPayload, parseCompressionAgentOutput } from '@/server/shared/specialized-agents/context-compression.contract';
-import { materializeSpecializedAssistantOutput } from '@/server/shared/specialized-agents/materialize-agent-output';
-import { assertSpecializedAgentPreflight } from '@/server/shared/specialized-agents/preflight';
 import { HookContentStore } from '../../domain/services/hook-content-store';
 import { type EmittableLifecycleEvent, resolveEventName } from '../../domain/services/stable-agent-lifecycle';
 import { GenerateConversationStreamUseCase } from '../../domain/use-cases/generate-conversation-stream.use-case';
@@ -440,7 +444,9 @@ export class HookLifecycleActionExecutor {
     const permissions = await this.dataSource
       .getRepository(ToolCallPermissionEntity)
       .find({ where: { agentId: agentId as UUID, kind: ToolCallPermissionKind.TOOL }, relations: { tool: true } });
-    return permissions.flatMap((permission) => [permission.tool?.ref, permission.tool?.runtimeName, permission.tool?.name]).filter((ref): ref is string => Boolean(ref));
+    return permissions
+      .flatMap((permission) => [permission.tool?.ref, permission.tool?.runtimeName, permission.tool?.name])
+      .filter((ref): ref is string => Boolean(ref));
   }
 
   private async executeAgency(

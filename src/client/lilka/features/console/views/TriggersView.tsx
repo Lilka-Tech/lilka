@@ -1,11 +1,9 @@
-import { ConversationDebugger } from '@/client/lilka/features/conversation-debugger/ConversationDebugger';
-import { Link } from 'react-router-dom';
-import { projectAgencyTaskPath, projectWorkConversationPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { Bolt } from 'lucide-react';
 import type React from 'react';
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -34,9 +32,11 @@ import {
   triggerTypeLabel,
   triggerTypeSectionLabel,
 } from '@/client/lilka/features/console/triggerPresentation';
+import { ConversationDebugger } from '@/client/lilka/features/conversation-debugger/ConversationDebugger';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { RemoteAdministrationPanel } from '@/client/lilka/features/projects/harness/sections/RemoteAdministrationPanel';
 import { t as uiText } from '@/client/lilka/i18n';
+import { projectAgencyTaskPath, projectWorkConversationPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import type { TriggerResponse } from '@/server/lilka/triggers/inbound/dtos/trigger.dto';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';

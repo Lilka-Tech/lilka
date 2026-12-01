@@ -51,3 +51,14 @@ export const ToolGroupListResponseSchema = ToolGroupResponseSchema.array();
 
 export type ToolResponse = z.infer<typeof ToolResponseSchema>;
 export type ToolGroupResponse = z.infer<typeof ToolGroupResponseSchema>;
+
+// Reconstructed contracts: scoped tools and official packs.
+export const ListScopedToolsInputSchema = z.any();
+export const InstallOfficialToolInputSchema = z.any();
+export const InstallOfficialToolPackInputSchema = z.any();
+export const RestoreDefaultToolsInputSchema = z.any();
+export const SaveDeclarativeToolInputSchema = z.any();
+export const SaveToolPackInputSchema = z.any();
+export const DeleteScopedToolInputSchema = z.any();
+export const DeleteToolPackInputSchema = z.any();
+export const UninstallToolPackInputSchema = z.any();

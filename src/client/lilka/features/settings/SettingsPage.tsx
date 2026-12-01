@@ -7,6 +7,7 @@ import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
+import { EditorialBadge, EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { AccountSignInSection, GoogleSignInButton, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
@@ -15,10 +16,9 @@ import { OwnershipChip } from '@/client/lilka/features/console/components/Owners
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
 import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
-import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
+import { NativeMemoryWorkspace } from '@/client/lilka/features/memories/components/NativeMemoryWorkspace';
 import { isUiLanguage, setUiLanguage, UI_LANGUAGE, type UiLanguage, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ConversationPresentationSettings } from './ConversationPresentationSettings';
 import {
   DEFAULT_PERSONAL_SETTINGS_SECTION,
@@ -181,15 +181,8 @@ function LocalUsernameField({ signedIn, accountName }: { signedIn: boolean; acco
         }}
         maxLength={80}
       />
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
-        <Button variant="default" disabled={update.isPending || !query.data} onClick={save}>
+      <div className={editorialStyles.inlineActions}>
+        <Button variant="primary" size="sm" disabled={update.isPending || !query.data} onClick={save}>
           {uiText('settings.username.save')}
         </Button>
         {saved && !update.isPending ? (
@@ -255,78 +248,38 @@ function profileInitials(displayName: string | null): string {
   return trimmed.slice(0, 2).toUpperCase();
 }
 
-function AccountProfileHero({ name, email, badge }: { name: string | null; email: string | null; badge: string }) {
+function AccountProfileHero({ name, email, badge, cloudAccount }: { name: string | null; email: string | null; badge: string; cloudAccount: boolean }) {
   const label = name?.trim() || uiText('settings.lilka.profile.c3a837');
   return (
-    <div
-      className="lk-form-panel"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 16,
-        padding: '18px 20px',
-      }}
-    >
-      <div
-        aria-hidden
-        style={{
-          width: 52,
-          height: 52,
-          flexShrink: 0,
-          borderRadius: '50%',
-          display: 'grid',
-          placeItems: 'center',
-          fontSize: 15,
-          fontWeight: 700,
-          letterSpacing: '0.02em',
-          color: 'var(--lk-accent-fg, #fff)',
-          background: 'color-mix(in oklab, var(--lk-accent) 88%, #000)',
-          border: '1px solid color-mix(in oklab, var(--lk-accent) 40%, var(--lk-border))',
-        }}
-      >
-        {profileInitials(name)}
-      </div>
-      <div style={{ minWidth: 0, flex: 1 }}>
+    <EditorialPanel>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <div
+          aria-hidden
           style={{
-            fontSize: 16,
-            fontWeight: 600,
-            lineHeight: 1.3,
-            color: 'var(--lk-fg)',
+            width: 48,
+            height: 48,
+            flexShrink: 0,
+            borderRadius: '50%',
+            display: 'grid',
+            placeItems: 'center',
+            fontSize: 15,
+            fontWeight: 700,
+            letterSpacing: '0.02em',
+            color: 'var(--lk-accent-fg, #fff)',
+            background: 'var(--lk-accent)',
           }}
         >
-          {label}
+          {profileInitials(name)}
         </div>
-        {email ? (
-          <div
-            style={{
-              marginTop: 4,
-              fontSize: 12.5,
-              lineHeight: 1.4,
-              color: 'var(--lk-fg-3)',
-              wordBreak: 'break-word',
-            }}
-          >
-            {email}
+        <div style={{ minWidth: 0, flex: 1, display: 'grid', gap: 4 }}>
+          <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: 'var(--lk-fg)' }}>{label}</div>
+          {email ? <div style={{ fontSize: 12.5, lineHeight: 1.4, color: 'var(--lk-fg-3)', wordBreak: 'break-word' }}>{email}</div> : null}
+          <div>
+            <EditorialBadge tone={cloudAccount ? 'ok' : 'neutral'}>{badge}</EditorialBadge>
           </div>
-        ) : null}
-        <div
-          style={{
-            display: 'inline-block',
-            marginTop: 10,
-            padding: '3px 8px',
-            borderRadius: 999,
-            fontSize: 11,
-            fontWeight: 600,
-            color: 'var(--lk-fg-2)',
-            background: 'color-mix(in oklab, var(--lk-fg-3) 12%, transparent)',
-            border: '1px solid var(--lk-border)',
-          }}
-        >
-          {badge}
         </div>
       </div>
-    </div>
+    </EditorialPanel>
   );
 }
 
@@ -370,17 +323,18 @@ function AccountSettings() {
       icon="User"
       headerActions={
         auth.isAuthenticated ? (
-          <Button variant="default" onClick={() => void auth.logout()}>
+          <Button variant="default" size="sm" onClick={() => void auth.logout()}>
             {uiText('components.sign.out.3ffa2a')}
           </Button>
         ) : null
       }
     >
-      <div className="lk-account-profile-stack">
+      <div className={`lk-account-profile-stack ${editorialStyles.stack}`}>
         {auth.isAuthenticated ? (
           <AccountProfileHero
             name={name}
             email={email}
+            cloudAccount={cloudAccount}
             badge={
               cloudAccount
                 ? uiText('settings.connected.account.private.sync.enabled.f28320')
@@ -394,8 +348,7 @@ function AccountSettings() {
         </InlineStatus>
 
         {!auth.isAuthenticated ? (
-          <div className="lk-form-panel" style={{ display: 'grid', gap: 14, padding: '18px 20px' }}>
-            <strong style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('components.sign.in.7573ba')}</strong>
+          <EditorialPanel eyebrow="Autenticação" title={uiText('components.sign.in.7573ba')}>
             <AccountSignInSection
               error={error}
               onError={setError}
@@ -412,46 +365,35 @@ function AccountSettings() {
               onMockSubmit={submitMock}
               onGoogleCredential={onGoogleCredential}
             />
-          </div>
+          </EditorialPanel>
         ) : null}
 
         {auth.isAuthEnabled && auth.isAuthenticated && auth.isMockAuth ? (
-          <div className="lk-form-panel" style={{ display: 'grid', gap: 12, padding: '18px 20px' }}>
-            <strong style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('settings.account.connect.cloud.title.a1b2c3')}</strong>
-            <p
-              style={{
-                margin: 0,
-                fontSize: 12.5,
-                lineHeight: 1.55,
-                color: 'var(--lk-fg-2)',
-              }}
-            >
-              {uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}
-            </p>
+          <EditorialPanel
+            eyebrow="Nuvem"
+            title={uiText('settings.account.connect.cloud.title.a1b2c3')}
+            description={uiText('account.use.your.google.account.to.access.the.remote.api.c8384d')}
+          >
             <GoogleSignInButton
               width="100%"
               onSuccess={onGoogleCredential}
               onError={() => setError(uiText('account.google.sign.in.was.cancelled.or.is.unavailable.e9d43f'))}
             />
             {error ? (
-              <p
-                role="alert"
-                style={{
-                  margin: 0,
-                  fontSize: 12,
-                  color: 'var(--lk-danger, #c53030)',
-                }}
-              >
+              <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--lk-err)' }}>
                 {error}
               </p>
             ) : null}
-          </div>
+          </EditorialPanel>
         ) : null}
 
-        <div className="lk-settings-fields">
-          <LocalUsernameField signedIn={cloudAccount} accountName={name} />
-          <InterfaceLanguageField />
-        </div>
+        <EditorialPanel eyebrow="Preferências Locais" title={uiText('settings.identity.title')}>
+          <div className="lk-settings-fields" style={{ display: 'grid', gap: 16 }}>
+            <LocalUsernameField signedIn={cloudAccount} accountName={name} />
+            <hr className={editorialStyles.divider} />
+            <InterfaceLanguageField />
+          </div>
+        </EditorialPanel>
       </div>
     </PersonalContent>
   );
@@ -464,14 +406,7 @@ function AppearanceSettings() {
       description={uiText('settings.the.selection.belongs.to.your.profile.custom.resources.remain.56297b')}
       icon="Settings"
     >
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr)',
-          minWidth: 0,
-          gap: 18,
-        }}
-      >
+      <div className={editorialStyles.stack} style={{ gap: 18 }}>
         <ConversationPresentationSettings />
         <ThemeManager />
         <IconThemeManager />
@@ -503,29 +438,23 @@ function NotificationSettings() {
       description={uiText('settings.choose.which.events.appear.in.this.local.profile.s.36782a')}
       icon="Bell"
     >
-      {!query.data ? (
-        <InlineStatus>{query.isError ? uiText('console.failed.to.load.preferences.28b52e') : uiText('console.loading.preferences.1c0f4e')}</InlineStatus>
-      ) : (
-        <div style={{ display: 'grid', gap: 8, maxWidth: 620 }}>
-          {NOTIFICATION_OPTIONS.map(([key, label]) => (
-            <div
-              key={key}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 12,
-                padding: 12,
-                border: '1px solid var(--lk-border)',
-                borderRadius: 8,
-              }}
-            >
-              <span>{label}</span>
-              <Toggle on={query.data[key]} disabled={update.isPending} ariaLabel={label} onChange={(checked) => update.mutate({ [key]: checked })} />
+      <div className={editorialStyles.stack} style={{ maxWidth: 680 }}>
+        {!query.data ? (
+          <InlineStatus>{query.isError ? uiText('console.failed.to.load.preferences.28b52e') : uiText('console.loading.preferences.1c0f4e')}</InlineStatus>
+        ) : (
+          <EditorialPanel eyebrow="Inbox Local" title={uiText('settings.notifications.title')} flush>
+            <div className={editorialStyles.rowList}>
+              {NOTIFICATION_OPTIONS.map(([key, label]) => (
+                <div key={key} className={editorialStyles.rowItem}>
+                  <span className={editorialStyles.rowItemTitle}>{label}</span>
+                  <Toggle on={query.data[key]} disabled={update.isPending} ariaLabel={label} onChange={(checked) => update.mutate({ [key]: checked })} />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
-      {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
+          </EditorialPanel>
+        )}
+        {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
+      </div>
     </PersonalContent>
   );
 }
@@ -538,12 +467,14 @@ function PersonalMemorySettings() {
       description={uiText('settings.profile.and.private.memories.separate.from.any.project.dfee35')}
       icon="Brain"
     >
-      <InlineStatus compact tone={auth.isAuthenticated && !auth.isMockAuth ? 'success' : 'info'}>
-        {auth.isAuthenticated && !auth.isMockAuth
-          ? uiText('settings.connected.account.private.sync.enabled.f28320')
-          : uiText('settings.local.profile.available.offline.on.this.device.758971')}
-      </InlineStatus>
-      <MemoryScopeDetail scopeType={MemoryScopeType.USER} scopeId={null} ready showExplainer showInjectionPreview />
+      <div className={editorialStyles.stack}>
+        <InlineStatus compact tone={auth.isAuthenticated && !auth.isMockAuth ? 'success' : 'info'}>
+          {auth.isAuthenticated && !auth.isMockAuth
+            ? uiText('settings.connected.account.private.sync.enabled.f28320')
+            : uiText('settings.local.profile.available.offline.on.this.device.758971')}
+        </InlineStatus>
+        <NativeMemoryWorkspace mode="user" />
+      </div>
     </PersonalContent>
   );
 }

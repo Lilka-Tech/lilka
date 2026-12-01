@@ -6,11 +6,7 @@ import type { ProjectDetailResponse, ProjectListItemResponse } from '../dtos/pro
 export function toProjectListItemResponse(entity: ProjectEntity, workspace?: GitWorkspaceInspection): ProjectListItemResponse {
   const workspaceKind =
     workspace?.kind ??
-    (entity.localFolderPath
-      ? entity.localFolderPath === homedir()
-        ? GitWorkspaceKind.Home
-        : GitWorkspaceKind.PlainFolder
-      : GitWorkspaceKind.Unconfigured);
+    (entity.localFolderPath ? (entity.localFolderPath === homedir() ? GitWorkspaceKind.Home : GitWorkspaceKind.PlainFolder) : GitWorkspaceKind.Unconfigured);
   return {
     id: entity.id,
     name: entity.name,

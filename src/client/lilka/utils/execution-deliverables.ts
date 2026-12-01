@@ -35,7 +35,13 @@ export function executionDeliverables(calls: AgentMsgToolCall[]): ExecutionDeliv
     const input = object(call.input);
     const output = object(call.out);
     const inferred = inferToolOutputStatus(call.out);
-    const failed = call.status === 'error' || call.status === 'denied' || Boolean(call.errorMessage) || inferred === 'error' || inferred === 'denied';
+    const failed =
+      call.status === 'error' ||
+      call.status === 'denied' ||
+      Boolean(call.errorMessage) ||
+      inferred === 'error' ||
+      inferred === 'denied' ||
+      output.success === false;
     const finished = call.status === 'done' && call.out !== undefined && !call.awaitingConfirmation;
     if (call.name === 'run_validation') {
       const passed = finished && !failed && output.passed === true && output.exitCode === 0;

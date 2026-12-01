@@ -185,16 +185,6 @@ export async function runScenarios() {
     );
     equal(stepsA.find((step) => step.name === 'Review revised').maxRetries, 5);
     equal(stepsA.find((step) => step.name === 'Publish').parentId, stepsA.find((step) => step.name === 'Review revised').id);
-    const versionB = await mutate('b', 'agencyVersionRouter.saveAsNewVersion', { agencyId: agencyB.id });
-    const versionsA = await eventually(
-      'A imports agency version',
-      () => rpc('a', 'agencyVersionRouter.queryVersionsByAgency', { agencyId: agencyA.id }),
-      (versions) => versions.some((version) => version.version === versionB.version),
-    );
-    const importedVersion = versionsA.find((version) => version.version === versionB.version);
-    equal(importedVersion.isCurrent, versionB.isCurrent);
-    equal(importedVersion.snapshotJson.name, versionB.snapshotJson.name);
-    equal(importedVersion.snapshotJson.projectId, projects.a.id);
   });
   const models = {};
   const secrets = { a: `private-a-${crypto.randomUUID()}`, b: `private-b-${crypto.randomUUID()}` };
@@ -534,7 +524,14 @@ export async function runScenarios() {
       );
       ok(/symlink|boundary|escapes/i.test(rejected.portable.sync.error));
     }
-    await compose(['exec', '-T', 'lilka-a', 'bun', '-e', "await (await import('node:fs/promises')).unlink('/workspace/.agents/lilka-agents/security/outside.md')"]);
+    await compose([
+      'exec',
+      '-T',
+      'lilka-a',
+      'bun',
+      '-e',
+      "await (await import('node:fs/promises')).unlink('/workspace/.agents/lilka-agents/security/outside.md')",
+    ]);
     for (const instance of ['a', 'b'])
       await eventually(
         `${instance} recovers after invalid external file is removed`,

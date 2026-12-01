@@ -8,6 +8,9 @@ export class ConfiguredCloudArtifactDeletionAdapter implements CloudArtifactDele
     const root = process.env.CLOUD_ARTIFACT_PATH;
     const encodedKey = process.env.CLOUD_ARTIFACT_SIGNING_KEY;
     if (!root || !encodedKey) throw Object.assign(new Error('Artifact store is not configured for deletion'), { code: 'ARTIFACT_STORE_UNCONFIGURED' });
-    await new LocalCloudArtifactStore(root, Buffer.from(encodedKey, 'base64')).delete(objectKey, tenantId);
+    await new LocalCloudArtifactStore(root, Buffer.from(encodedKey, 'base64'), process.env.CLOUD_TENANT_ARTIFACT_PARTITIONS === 'true').delete(
+      objectKey,
+      tenantId,
+    );
   }
 }

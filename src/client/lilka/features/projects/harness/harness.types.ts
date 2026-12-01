@@ -31,7 +31,7 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
   { id: 'commands', label: uiText('components.commands.0c3e00'), icon: 'Terminal', category: 'resources', path: 'resources/commands' },
   { id: 'memories', label: uiText('projects.memories.51bd01'), icon: 'Brain', category: 'resources', path: 'resources/memories' },
   { id: 'skills', label: 'Skills', icon: 'Sparkles', category: 'resources', path: 'resources/skills' },
-  { id: 'chronicles', label: uiText('projects.harness.chronicles.a1b2dd'), icon: 'Book', category: 'resources', path: 'resources/chronicles' },
+  { id: 'tools', label: 'Tools', icon: 'Tool', category: 'resources', path: 'resources/tools' },
   { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles', category: 'resources', path: 'resources/knowledge' },
   { id: 'secrets', label: uiText('secrets.harness.section.label.2b7e51'), icon: 'Lock', category: 'resources', path: 'resources/secrets' },
   { id: 'recordings', label: uiText('components.recordings.af7ab8'), icon: 'PlayO', category: 'resources', path: 'resources/recordings' },
@@ -42,6 +42,7 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
   { id: 'workshop-agents', label: uiText('components.agents.9930c6'), icon: 'Agents', category: 'workshop', path: 'workshop/agents' },
   { id: 'workshop-agencies', label: uiText('components.agencies.24a882'), icon: 'Agency', category: 'workshop', path: 'workshop/agencies' },
   { id: 'workshop-commands', label: uiText('components.commands.0c3e00'), icon: 'Terminal', category: 'workshop', path: 'workshop/commands' },
+  { id: 'workshop-tools', label: 'Tools', icon: 'Tool', category: 'workshop', path: 'workshop/tools' },
 
   // Settings
   { id: 'general', label: uiText('chat.settings.cfe85a'), icon: 'Settings', category: 'settings', path: 'settings/general' },

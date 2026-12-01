@@ -6,7 +6,10 @@ let createCalls: Array<Record<string, unknown>> = [];
 const modelId = '20000000-0000-4000-8000-000000000002';
 mock.module('@/client/lilka/service', () => ({
   trpc: {
-    useUtils: () => ({ agentRouter: { queryAgents: { invalidate: async () => undefined }, queryAgentsByProject: { invalidate: async () => undefined } } }),
+    useUtils: () => ({
+      agentRouter: { queryAgents: { invalidate: async () => undefined }, queryAgentsByProject: { invalidate: async () => undefined } },
+      projectRouter: { queryProjectById: { invalidate: async () => undefined }, queryProjects: { invalidate: async () => undefined } },
+    }),
     modelRouter: {
       queryModels: {
         useQuery: () => ({
@@ -18,6 +21,7 @@ mock.module('@/client/lilka/service', () => ({
       },
     },
     acpRouter: { queryAcpProviders: { useQuery: () => ({ data: [] }) } },
+    freeSetupRouter: { describeFreeSetup: { useQuery: () => ({ data: undefined }) } },
     agentRouter: {
       createAgent: {
         useMutation: ({ onSuccess }: { onSuccess: (agent: { id: string }) => void }) => ({

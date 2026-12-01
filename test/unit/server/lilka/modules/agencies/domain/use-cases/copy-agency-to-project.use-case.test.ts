@@ -22,7 +22,6 @@ describe('CopyAgencyToProjectUseCase', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
       { linkAgencyToProject: async () => links++ } as never,
     );
 
@@ -57,7 +56,6 @@ describe('CopyAgencyToProjectUseCase', () => {
       { ensureTerminalSteps: async () => ({ finalStep: { id: 'new-final' }, failStep: { id: 'new-fail' } }), classifyTerminalStep: () => null } as never,
       { execute: async () => ({ id: 'agent-copy' }) } as never,
       { findAgentById: async () => ({ id: 'foreign-agent', scopeProjectId: 'project-a' }), deleteAgent: async () => undefined } as never,
-      { createVersion: async () => undefined } as never,
       { linkAgencyToProject: async () => undefined, unlinkAgencyFromAllProjects: async () => undefined } as never,
     );
 
@@ -93,7 +91,6 @@ describe('CopyAgencyToProjectUseCase', () => {
       } as never,
       {} as never,
       {} as never,
-      { createVersion: async () => undefined } as never,
     );
 
     await useCase.execute('source' as never, 'project-b' as never);
@@ -121,7 +118,7 @@ describe('CopyAgencyToProjectUseCase', () => {
       } as never,
       {} as never,
       {} as never,
-      {} as never,
+      { linkAgencyToProject: async () => undefined, unlinkAgencyFromAllProjects: async () => undefined } as never,
     );
 
     await expect(useCase.execute('source' as never, 'project-b' as never)).rejects.toThrow('create failed');
@@ -161,7 +158,6 @@ describe('CopyAgencyToProjectUseCase', () => {
       { ensureTerminalSteps: async () => ({ finalStep: { id: 'final' }, failStep: { id: 'fail' } }) } as never,
       {} as never,
       {} as never,
-      { createVersion: async () => undefined } as never,
       { linkAgencyToProject: async () => undefined, unlinkAgencyFromAllProjects: async () => undefined } as never,
       undefined,
       refs as never,

@@ -1,5 +1,5 @@
-import { boundTaskCacheRows } from '@/client/lilka/features/task-workflow/hooks/task-cache-presentation';
 import type { StatusKind } from '@/client/lilka/components/molecules/StatusChip';
+import { boundTaskCacheRows } from '@/client/lilka/features/task-workflow/hooks/task-cache-presentation';
 import { buildSpawnedTaskGroups } from '@/client/lilka/features/task-workflow/utils/spawnedTaskGroups';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -73,8 +73,6 @@ export interface TaskLike {
   targetStepId?: string | null;
   completedStepIds?: string[] | null | undefined;
   stepExecutions?: StepExecutionRecord[] | null | undefined;
-  agencyVersionId?: string | null;
-  agencyVersionLabel?: string | null;
   agentVersions?: AgentVersionSnapshot[] | null | undefined;
   useWorktree?: boolean;
   worktreeBaseBranch?: string | null;
@@ -365,7 +363,6 @@ export function buildCardForStep(
     error: status === 'error' ? (output ?? uiText('console.run.error.d1f9c6')) : null,
     agentName: record?.agentName ?? agentVersion?.agentName ?? agent?.name ?? null,
     agentId: record?.agentId ?? agentVersion?.agentId ?? step.agentId ?? null,
-    agencyVersionLabel: task.agencyVersionLabel ?? 'draft',
     agentVersionLabel: record?.agentVersionLabel ?? agentVersion?.agentVersionLabel ?? null,
     validationStatus,
     executionVenue: task.executionVenue === 'cloud' ? 'cloud' : null,

@@ -72,14 +72,10 @@ describe('SubagentTab', () => {
   it('offers "show activity" in the 3-dot menu and emits the action', async () => {
     const actions: Array<{ id: string; action: SubagentTabAction }> = [];
     await act(async () => root.render(<SubagentTab {...baseProps} onAction={(id, action) => actions.push({ id, action })} />));
-    const menuButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.getAttribute('aria-haspopup') === 'menu',
-    );
+    const menuButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-haspopup') === 'menu');
     expect(menuButton).not.toBeNull();
     await act(async () => menuButton?.click());
-    const showActivity = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((button) =>
-      button.textContent?.includes('Show activity'),
-    );
+    const showActivity = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((button) => button.textContent?.includes('Show activity'));
     expect(showActivity).not.toBeNull();
     await act(async () => showActivity?.click());
     expect(actions).toContainEqual({ id: 'child-1', action: 'show-activity' });
@@ -87,12 +83,8 @@ describe('SubagentTab', () => {
 
   it('offers "show conversation" when already in activity mode', async () => {
     const actions: Array<{ id: string; action: SubagentTabAction }> = [];
-    await act(async () =>
-      root.render(<SubagentTab {...baseProps} viewMode="activity" onAction={(id, action) => actions.push({ id, action })} />),
-    );
-    const menuButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.getAttribute('aria-haspopup') === 'menu',
-    );
+    await act(async () => root.render(<SubagentTab {...baseProps} viewMode="activity" onAction={(id, action) => actions.push({ id, action })} />));
+    const menuButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-haspopup') === 'menu');
     await act(async () => menuButton?.click());
     const showConversation = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((button) =>
       button.textContent?.includes('Show conversation'),

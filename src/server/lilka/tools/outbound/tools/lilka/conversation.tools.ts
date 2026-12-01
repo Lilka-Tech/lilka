@@ -164,6 +164,7 @@ export class ConversationTools {
             to: { type: 'string', description: 'Optional inclusive ISO date.' },
             offset: { type: 'number', description: 'Pagination offset, default 0.' },
             limit: { type: 'number', description: 'Page size, default 20, max 50.' },
+            includeArchived: { type: 'boolean', description: 'Include archived conversations. Default false.' },
           },
           required: ['projectId'],
         },
@@ -175,6 +176,7 @@ export class ConversationTools {
           to,
           offset,
           limit,
+          includeArchived,
           __activeProjectId,
         }: {
           projectId: string;
@@ -185,6 +187,7 @@ export class ConversationTools {
           to?: string;
           offset?: number;
           limit?: number;
+          includeArchived?: boolean;
           __activeProjectId?: string | null;
         }) => {
           const projectId = this.activeProjectId(__activeProjectId);
@@ -196,6 +199,7 @@ export class ConversationTools {
           if (normalizedTerms.join(' ').length > 500) throw new Error('Search terms must contain at most 500 normalized characters');
 
           const builder = this.conversationRepo.createQueryBuilder('conversation').where('conversation.projectId = :projectId', { projectId });
+          if (!includeArchived) builder.andWhere('conversation.archived = false');
           if (from) builder.andWhere('conversation.updatedAt >= :from', { from: new Date(from) });
           if (to) builder.andWhere('conversation.updatedAt <= :to', { to: new Date(to) });
           const candidates = await builder.orderBy('conversation.updatedAt', 'DESC').addOrderBy('conversation.id', 'ASC').getMany();
@@ -294,7 +298,17 @@ export class ConversationTools {
           },
           required: ['conversationId', 'message'],
         },
-        execute: async ({ conversationId, message, __activeProjectId, __activeConversationId }: { conversationId: string; message: string; __activeProjectId?: string | null; __activeConversationId?: string | null }) => {
+        execute: async ({
+          conversationId,
+          message,
+          __activeProjectId,
+          __activeConversationId,
+        }: {
+          conversationId: string;
+          message: string;
+          __activeProjectId?: string | null;
+          __activeConversationId?: string | null;
+        }) => {
           const projectId = this.activeProjectId(__activeProjectId);
           const prompt = message.trim();
           if (!prompt) throw new Error('Message must not be empty');

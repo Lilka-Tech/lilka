@@ -4,10 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
-import { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
-import { ContextCheckpointPointerEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint-pointer.entity';
-import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
+import { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
+import { ContextCheckpointPointerEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint-pointer.entity';
+import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function matches(record: Record<string, unknown>, where: Record<string, unknown> | undefined): boolean {

@@ -1,4 +1,3 @@
-import { historyCapturePorts, selectedHistoryCapture } from './history-selected-capture';
 import { exec, execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -22,6 +21,7 @@ import { historyMacBrowserOrigin } from './history-mac-browser-context';
 import { historyMacContext, isLilkaCaptureContext } from './history-mac-context';
 import { historyMacDocumentPath } from './history-mac-document';
 import { HistorySegmentBuffer } from './history-segment-buffer';
+import { historyCapturePorts, selectedHistoryCapture } from './history-selected-capture';
 import { HistoryStatusOutbox } from './history-status-outbox';
 import { historyWindowsContext } from './history-windows-context';
 

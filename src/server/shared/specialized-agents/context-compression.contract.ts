@@ -25,12 +25,7 @@ export const ContextCompressionV1Schema = z
 
 export type ContextCompressionV1 = z.infer<typeof ContextCompressionV1Schema>;
 
-export type ContextCompressionValidationCode =
-  | 'OUTPUT_EMPTY'
-  | 'OUTPUT_TOO_LARGE'
-  | 'OUTPUT_RATIO_EXCEEDED'
-  | 'V1_MALFORMED'
-  | 'V1_UNKNOWN_KIND';
+export type ContextCompressionValidationCode = 'OUTPUT_EMPTY' | 'OUTPUT_TOO_LARGE' | 'OUTPUT_RATIO_EXCEEDED' | 'V1_MALFORMED' | 'V1_UNKNOWN_KIND';
 
 export type ContextCompressionValidationResult =
   | { ok: true; summary: string; contract: 'legacy-text' | typeof CONTEXT_COMPRESSION_CONTRACT_V1; meta?: ContextCompressionV1['meta'] }

@@ -1,17 +1,17 @@
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 /**
  * Seeds a persisted agent chat with a ready-made A2UI v0.9 example (for local dev review).
  * Run while `bun run start:dev` is up (uses the same DB as the Lilka server).
  */
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CreateNestAppHelper } from '@/server/shared/helpers/create-nest-app.helper';
+import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { AppModule } from '@/server/lilka/app.module';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { MessagesRepository } from '@/server/lilka/messages/domain/repositories/messages.repository';
-import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { CreateNestAppHelper } from '@/server/shared/helpers/create-nest-app.helper';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -90,19 +90,17 @@ async function main() {
   let assistantDemoId: UUID | undefined;
   try {
     const history = await messages.findHistoryByConversationId(conversation.id as UUID, sourceOwner);
-    assistantDemoId = history.find(message => message.role === 'assistant' && message.streamParts?.some(part => part.type === 'a2ui-message'))?.id;
-  } finally { sourceOwner.close(); }
+    assistantDemoId = history.find((message) => message.role === 'assistant' && message.streamParts?.some((part) => part.type === 'a2ui-message'))?.id;
+  } finally {
+    sourceOwner.close();
+  }
   const demoPayload = {
     text: 'Segue um cartão interativo gerado via A2UI (Markdown + superfície abaixo).',
     streamParts: demoStreamParts(),
   };
 
   if (!assistantDemoId) {
-    await messages.createUserConversationMessage(
-      conversation.id as UUID,
-      [{ type: 'text', text: 'Mostre um exemplo de interface A2UI.' }],
-      null,
-    );
+    await messages.createUserConversationMessage(conversation.id as UUID, [{ type: 'text', text: 'Mostre um exemplo de interface A2UI.' }], null);
     await messages.createAssistantConversationMessage(conversation.id as UUID, demoPayload, null);
   } else {
     await messages.updateMessage(assistantDemoId, demoPayload);
@@ -114,10 +112,7 @@ async function main() {
 
   mkdirSync(join(process.cwd(), 'temp'), { recursive: true });
   const metaPath = join(process.cwd(), 'temp/a2ui-demo.json');
-  writeFileSync(
-    metaPath,
-    JSON.stringify({ url, conversationId: conversation.id, projectId: project.id, agentId: agent.id, title: DEMO_TITLE }, null, 2),
-  );
+  writeFileSync(metaPath, JSON.stringify({ url, conversationId: conversation.id, projectId: project.id, agentId: agent.id, title: DEMO_TITLE }, null, 2));
 
   console.log(`A2UI demo seeded.\nOpen: ${url}\nMeta: ${metaPath}`);
 

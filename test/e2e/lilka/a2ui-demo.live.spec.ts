@@ -1,6 +1,6 @@
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 const metaPath = join(process.cwd(), 'temp/a2ui-demo.json');
 

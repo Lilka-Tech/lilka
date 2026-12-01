@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { projectWorkspaceHeading, projectWorkspaceTabLabel } from '@/client/lilka/features/projects/projectWorkspacePresentation';
+import { AGENCY_SECTIONS } from '@/client/lilka/features/workshop/workshop.types';
 import {
   projectAgenciesPath,
   projectAgencyTaskPath,
   projectWorkspacePath,
   readProjectLastTab,
   writeProjectLastTab,
-} from '@/client/lilka/features/projects/projectWorkspaceStorage';
-import { AGENCY_SECTIONS } from '@/client/lilka/features/workshop/workshop.types';
+} from '@/client/lilka/lib/projectWorkspaceStorage';
 
 describe('project agencies workspace', () => {
   it('builds agencies tab paths with optional agency query', () => {

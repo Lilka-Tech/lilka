@@ -8,22 +8,22 @@ import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify';
 import { DataSource } from 'typeorm';
 import { SqliteDriver } from 'typeorm/driver/sqlite/SqliteDriver';
 import type { Database } from 'sqlite3';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
-import { ResponsePartBatchEntity } from '@/server/lilka/execution-traces/domain/entities/response-part-batch.entity';
-import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
-import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
+import { ResponsePartBatchEntity } from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
+import { TraceEventEntity } from '@/server/lilka/messages/journal/domain/entities/trace-event.entity';
+import { TraceRedactionService } from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
 import { ConversationGenerationRunRepository } from '@/server/lilka/messages/domain/repositories/conversation-generation-run.repository';
 import type { ConversationGenerationRunEntity } from '@/server/lilka/messages/domain/entities/conversation-generation-run.entity';
 import type { UUID } from '@/server/shared/types/uuid';
 import { desktopStreamBudget, replayStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
-import { installHttpOwnership } from '@/server/lilka/transport/install-http-ownership';
-import { wrapTransportTransformer } from '@/server/lilka/transport/http-frame-ledger';
-import { TransportResourceMiddleware } from '@/server/lilka/transport/transport-resource.middleware';
-import { TransportOwner, transportOwner, transportSnapshot } from '@/server/lilka/transport/transport-owner';
+import { installHttpOwnership } from '@/server/shared/helpers/http/install-http-ownership';
+import { wrapTransportTransformer } from '@/server/shared/helpers/http/http-frame-ledger';
+import { TransportResourceMiddleware } from '@/server/shared/helpers/http/transport-resource.middleware';
+import { TransportOwner, transportOwner, transportSnapshot } from '@/server/shared/helpers/http/transport-owner';
 
 function gate() { let release!: () => void; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; }
 /** Inert collaborators fail if the actual readReplayPage calls unrelated inference/memory paths. */
@@ -226,7 +226,7 @@ test('actual SQLite result callback held before decode retains page credit throu
 });
 
 test('native HTTP queue disposal is distinct from ack; late callback is idempotent and never frees unsettled source finalizer', async () => {
-  const { transportOwnerUsage } = await import('@/server/lilka/transport/transport-budget-state');
+  const { transportOwnerUsage } = await import('@/server/shared/helpers/http/transport-budget-state');
   const baseline = desktopStreamBudget.snapshot().usedBytes, before = transportOwnerUsage();
   const f = await fixture({ holdWriteAcknowledgement: true }), abort = new AbortController();
   try {

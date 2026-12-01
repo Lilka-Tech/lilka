@@ -43,11 +43,7 @@ export default defineConfig({
     },
     {
       name: 'hooks',
-      testMatch: [
-        'hooks/scoped-hooks.e2e.test.ts',
-        'hooks/hook-action-runtime.e2e.test.ts',
-        'hooks/system-one-hooks.e2e.test.ts',
-      ],
+      testMatch: ['hooks/scoped-hooks.e2e.test.ts', 'hooks/hook-action-runtime.e2e.test.ts', 'hooks/system-one-hooks.e2e.test.ts'],
       retries: 0,
       use: { baseURL: 'http://localhost:5177' },
     },

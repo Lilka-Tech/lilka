@@ -30,9 +30,13 @@ export interface UseAcpWarmSessionReturn {
 export function isWarmSessionProcedureUnsupported(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const record = error as { message?: unknown; data?: { code?: unknown } };
-  return (record.data?.code === 'NOT_FOUND' || record.data?.code === 'METHOD_NOT_SUPPORTED') &&
-    typeof record.message === 'string' && record.message.includes('acpRouter.ensureWarmSession') &&
-    /procedure/i.test(record.message) && /no |not found/i.test(record.message);
+  return (
+    (record.data?.code === 'NOT_FOUND' || record.data?.code === 'METHOD_NOT_SUPPORTED') &&
+    typeof record.message === 'string' &&
+    record.message.includes('acpRouter.ensureWarmSession') &&
+    /procedure/i.test(record.message) &&
+    /no |not found/i.test(record.message)
+  );
 }
 
 const HEARTBEAT_MS = 30_000;
@@ -62,7 +66,14 @@ function releaseDeferredSessions(releases: WarmSessionReleases) {
   for (const [sessionId, identity] of releases.deferred) releaseUnusedSession(releases, sessionId, identity);
 }
 
-export function useAcpWarmSession({ projectId, conversationId, agentId, workspaceCwd, enabled = true, warmOnMount = false }: UseAcpWarmSessionOptions): UseAcpWarmSessionReturn {
+export function useAcpWarmSession({
+  projectId,
+  conversationId,
+  agentId,
+  workspaceCwd,
+  enabled = true,
+  warmOnMount = false,
+}: UseAcpWarmSessionOptions): UseAcpWarmSessionReturn {
   const [providerName, setProviderName] = useState<string | null>(null);
   const [warmSessionId, setWarmSessionId] = useState<string | null>(null);
   const [status, setStatus] = useState<AcpWarmSessionStatus>('idle');

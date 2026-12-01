@@ -1,9 +1,9 @@
 import 'reflect-metadata';
 import { expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
-import { ContextSnapshotEntity } from '@/server/lilka/execution-traces/domain/entities/context-snapshot.entity';
-import { ContextSnapshotBodyEntity } from '@/server/lilka/execution-traces/domain/entities/context-snapshot-body.entity';
 import { removeUnreferencedHistorySnapshotBodies } from '@/server/lilka/memories/domain/services/history-orphan-snapshot-bodies';
+import { ContextSnapshotEntity } from '@/server/lilka/messages/journal/domain/entities/context-snapshot.entity';
+import { ContextSnapshotBodyEntity } from '@/server/lilka/messages/journal/domain/entities/context-snapshot-body.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 it('removes only selected unreferenced bodies and preserves shared or unrelated payloads', async () => {

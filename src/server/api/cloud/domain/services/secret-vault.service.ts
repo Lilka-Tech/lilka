@@ -12,7 +12,9 @@ export { SecretVaultPort } from '@/server/shared/ports/secret-vault.port';
 export class EncryptedEnvironmentVault extends SecretVaultPort {
   private readonly values = new Map<string, string>();
 
-  referenceFor(tenantId: string, storageId: string, version: number): string { return `vault://${tenantId}/${storageId}/${version}`; }
+  referenceFor(tenantId: string, storageId: string, version: number): string {
+    return `vault://${tenantId}/${storageId}/${version}`;
+  }
 
   async put(tenantId: string, secretId: string, version: number, plaintext: string): Promise<string> {
     const key = this.key();

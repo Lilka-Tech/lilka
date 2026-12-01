@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
-import { SqliteVecExtensionService } from '@/server/lilka/database/sqlite-vec.service';
 import { KnowledgeVectorStoreService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-vector-store.service';
+import { SqliteVecExtensionService } from '@/server/shared/database/sqlite-vec.service';
 
 const databases: DataSource[] = [];
 afterEach(async () => {

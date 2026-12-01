@@ -41,10 +41,7 @@ const StaticMetadataPathSchema = z.enum([
   'engine.capabilities.tools',
   'engine.capabilities.structuredResult',
 ]);
-const MetadataPathSchema = z.union([
-  StaticMetadataPathSchema,
-  z.string().refine(isDecisionMetadataPath, 'HOOK_CONDITION_DECISION_PATH_INVALID'),
-]);
+const MetadataPathSchema = z.union([StaticMetadataPathSchema, z.string().refine(isDecisionMetadataPath, 'HOOK_CONDITION_DECISION_PATH_INVALID')]);
 const ScalarSchema = z.union([z.string().max(2_000), z.number().finite().min(-1_000_000_000).max(1_000_000_000), z.boolean(), z.null()]);
 type ConditionInput =
   | { op: 'all' | 'any'; conditions: ConditionInput[] }

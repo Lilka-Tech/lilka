@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { AgentCapabilitiesModule } from '@/server/lilka/agents/capabilities/agent-capabilities.module';
 import { IMPROVEMENT_PROPOSAL_CREATOR } from '@/server/lilka/improvements/domain/contracts/improvement-proposal-creator.port';
 import { LEARNING_SIGNAL_EXECUTOR } from '@/server/lilka/improvements/domain/contracts/learning-signal-executor.port';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
@@ -10,7 +11,6 @@ import { NotificationsModule } from '@/server/lilka/notifications/notifications.
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
-import { ToolCallPermissionsModule } from '@/server/lilka/tool-call-permissions/tool-call-permissions.module';
 import { ImprovementProposalEntity } from './domain/entities/improvement-proposal.entity';
 import { ImprovementProposalRepository } from './domain/repositories/improvement-proposal.repository';
 import { ImprovementApprovalPolicyService } from './domain/services/improvement-approval-policy.service';
@@ -31,7 +31,6 @@ import { QueryImprovementProposalByIdUseCase } from './domain/use-cases/query-im
 import { QueryImprovementProposalsUseCase } from './domain/use-cases/query-improvement-proposals.use-case';
 import { RejectImprovementProposalUseCase } from './domain/use-cases/reject-improvement-proposal.use-case';
 import { ImprovementRouter } from './inbound/routers/improvement.router';
-import { ImprovementProposalSourceMigrationSeed } from './outbound/seed/improvement-proposal-source-migration.seed';
 
 @Module({
   imports: [
@@ -43,7 +42,7 @@ import { ImprovementProposalSourceMigrationSeed } from './outbound/seed/improvem
     SkillsModule,
     AgencyModule,
     StepsModule,
-    ToolCallPermissionsModule,
+    AgentCapabilitiesModule,
     ProjectsModule,
   ],
   providers: [
@@ -57,7 +56,6 @@ import { ImprovementProposalSourceMigrationSeed } from './outbound/seed/improvem
     MemoryEngineEvolutionService,
     MemoryEngineIsolatedEvaluatorService,
     MemoryEngineProposalAuthorityService,
-    ImprovementProposalSourceMigrationSeed,
     ImprovementProposalRepository,
     ImprovementApprovalPolicyService,
     ImprovementProjectScopeService,

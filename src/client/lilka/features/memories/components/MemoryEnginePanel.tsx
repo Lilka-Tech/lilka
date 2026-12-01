@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t } from '@/client/lilka/i18n';
+import { projectHarnessPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import { MemoryCandidateInputSchema } from '@/server/lilka/memories/domain/memory-candidate.types';
 import { MemoryEngineDocumentSchema } from '@/server/lilka/memories/domain/memory-engine.types';
@@ -41,7 +41,7 @@ function MemoryEngineScopePanel({ target, editable }: { target: NativeMemoryTarg
   const migration = trpc.memoryEngineRouter.previewEngineMigration.useQuery(target);
   const sharing = trpc.memoryEngineRouter.engineSyncStatus.useQuery(target);
   const domains = trpc.memoryEngineRouter.listMemoryDomains.useQuery(target);
-  const skills = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true,}, { enabled: target.scopeType === 'project' });
+  const skills = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true }, { enabled: target.scopeType === 'project' });
   const [offset, setOffset] = useState(0);
   const [candidateState, setCandidateState] = useState<'pending' | 'consolidated' | 'discarded' | 'awaiting-resolution' | ''>('');
   const candidates = trpc.memoryEngineRouter.listEngineCandidates.useQuery({

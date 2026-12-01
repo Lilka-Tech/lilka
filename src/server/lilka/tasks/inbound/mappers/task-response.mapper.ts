@@ -51,8 +51,6 @@ export function toTaskResponse(entity: TaskEntity): TaskResponse {
     spawnedByTaskId: entity.spawnedByTaskId ?? null,
     completedStepIds: entity.completedStepIds ?? null,
     stepExecutions: entity.stepExecutions ?? null,
-    agencyVersionId: entity.agencyVersionId ?? null,
-    agencyVersionLabel: entity.agencyVersionLabel ?? null,
     agentVersions: entity.agentVersions ?? null,
     context: entity.context ?? null,
     useWorktree: entity.useWorktree ?? false,

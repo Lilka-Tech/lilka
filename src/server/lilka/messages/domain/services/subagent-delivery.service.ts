@@ -1,10 +1,9 @@
-import { recoverOrphanSubagentReceipts, releaseDeferredReceiptRecovery } from './subagent-receipt-recovery';
 import { createHash, randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { DataSource, type EntityManager, MoreThanOrEqual, Not } from 'typeorm';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -12,6 +11,7 @@ import type { ConversationMessageProvenance, SubagentDeliveryReceipt } from '@/s
 import type { UUID } from '@/server/shared/types/uuid';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessageEntity } from '../entities/message.entity';
+import { recoverOrphanSubagentReceipts, releaseDeferredReceiptRecovery } from './subagent-receipt-recovery';
 
 const executionInstance = randomUUID();
 const activeExecutions = new Set<string>();

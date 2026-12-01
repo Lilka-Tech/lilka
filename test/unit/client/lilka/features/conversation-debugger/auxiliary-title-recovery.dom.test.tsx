@@ -4,7 +4,12 @@ import { act } from 'react';
 
 const updates: unknown[] = [];
 let invalidations = 0;
+const trpcClientStub: any = new Proxy(() => Promise.resolve({ items: [], nextCursor: null }), {
+  get: () => trpcClientStub,
+  apply: () => Promise.resolve({ items: [], nextCursor: null }),
+});
 mock.module('@/client/lilka/service', () => ({
+  trpcClient: trpcClientStub,
   trpc: {
     useUtils: () => ({
       conversationRouter: {

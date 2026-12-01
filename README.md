@@ -96,8 +96,9 @@ live in `.agents/` at the project root — git-friendly files you can version an
 share with your team.
 
 **Local installation state** — SQLite database, credentials cache, worktrees, and
-similar runtime data — lives in `~/.lilka/` on your machine. That path is not
-the same as a project's `.agents/` folder.
+similar runtime data — lives in `~/.config/lilkatech/lilka/` for new
+installations. Installations created before the unified Lilka Tech config root
+keep using `~/.lilka/`. That path is not the same as a project's `.agents/` folder.
 
 In v0 preview there is no project-level `.lilka/` directory; use **sync** in
 project settings to populate `.agents/` from the local database (and reconcile

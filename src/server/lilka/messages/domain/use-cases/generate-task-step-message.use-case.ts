@@ -1,20 +1,13 @@
-import { retainTranscriptValue } from '../services/journal-transcript-retention';
 import { randomUUID } from 'node:crypto';
-import { JournalTranscriptSourceService, type JournalTranscriptOwner } from '../services/journal-transcript-source.service';
-import { JournalTranscriptRetention } from '../services/journal-transcript-retention';
-import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
-import { ContextSourceOwner } from '../services/context-source-owner';
-import { StreamRunRetention } from '@/server/lilka/messages/domain/services/stream-resource-budget';
-import { buildDelegatedTaskContext } from '../services/delegated-task-context';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
-import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
-import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { MemoryEngineExecutionSnapshotService } from '@/server/lilka/memories/domain/services/memory-engine-execution-snapshot.service';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
+import { ExecutionJournalService } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
+import type { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
@@ -22,7 +15,12 @@ import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/servi
 import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME, isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { resolveGenerationCostModel } from '@/server/shared/helpers/generation-cost-model.helper';
+import { StreamRunRetention } from '@/server/shared/helpers/http/stream-resource-budget';
+import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
+import { AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
+import { acceptSpecializedOutputForConsumer } from '@/server/shared/specialized-agents/specialized-output-consumer';
+import { applySpecializedMaterializationToGeneration } from '@/server/shared/specialized-agents/specialized-run-materialization';
 import type {
   AssistantGenerationResult,
   LocalAttachmentRef,
@@ -32,9 +30,6 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AgentIoProfileSchema } from '@/server/shared/specialized-agents/agent-io-profile.schema';
-import { applySpecializedMaterializationToGeneration } from '@/server/shared/specialized-agents/specialized-run-materialization';
-import { acceptSpecializedOutputForConsumer } from '@/server/shared/specialized-agents/specialized-output-consumer';
 import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
 import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
@@ -51,8 +46,12 @@ import { AgentCapabilityResolverService } from '../services/agent-capability-res
 import { resolveAgentExecutionEntries } from '../services/agent-execution-sequence';
 import { AssistantStreamCollectorService } from '../services/assistant-stream-collector.service';
 import { explicitSkillDelivery } from '../services/capability-context';
+import { ContextSourceOwner } from '../services/context-source-owner';
 import { resolveEffectiveContextWindow } from '../services/context-window-policy';
+import { buildDelegatedTaskContext } from '../services/delegated-task-context';
 import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
+import { JournalTranscriptRetention, retainTranscriptValue } from '../services/journal-transcript-retention';
+import { type JournalTranscriptOwner, JournalTranscriptSourceService } from '../services/journal-transcript-source.service';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
 import { ObservedGenerationMetrics } from '../services/observed-generation-metrics';
@@ -186,6 +185,7 @@ export class GenerateTaskStepMessageUseCase {
     stepName?: string;
     stepDescription?: string | null;
     input: string;
+    userPrompt?: string;
     originalTaskInput?: string;
     delegatedAgencyExecution?: boolean;
     inputSource?: 'user-input' | 'previous-step-output';
@@ -278,12 +278,21 @@ export class GenerateTaskStepMessageUseCase {
       input.commandId as UUID | null | undefined,
     );
 
-    const taskMissionContext = !input.delegatedAgencyExecution && input.originalTaskInput && input.inputSource !== 'user-input' ? input.originalTaskInput : undefined;
+    const taskMissionContext =
+      !input.delegatedAgencyExecution && input.originalTaskInput && input.inputSource !== 'user-input' ? input.originalTaskInput : undefined;
     const localPrompt = this.formatTaskPrompt({
       userPrompt: resolvedPrompt.prompt,
       inputSource: input.inputSource,
     });
-    const taskPrompt = input.delegatedAgencyExecution ? buildDelegatedTaskContext({ taskId: input.taskId, stepId: step.id, stepName: step.name, originalObjective: input.originalTaskInput, receivedInput: localPrompt }) : localPrompt;
+    const taskPrompt = input.delegatedAgencyExecution
+      ? buildDelegatedTaskContext({
+          taskId: input.taskId,
+          stepId: step.id,
+          stepName: step.name,
+          originalObjective: input.originalTaskInput,
+          receivedInput: localPrompt,
+        })
+      : localPrompt;
 
     const model = agent.model;
     const attachmentParts = await this.localAttachmentResolver.resolve(input.attachments ?? [], model);
@@ -352,8 +361,18 @@ export class GenerateTaskStepMessageUseCase {
         })
       : undefined;
     const taskTrace = await this.executionTraces?.ensureTaskTrace(input.taskId);
-    const transcriptOwner:JournalTranscriptOwner={principalId:privateMemoryPrincipal,ownerKind:'task',taskId:input.taskId,taskInputMessageId:userTaskMessage.id,taskStepKey:step.id};
-    const resolveJournalTranscript=async()=>{if(!this.transcriptSources||!taskTrace)throw new Error('JOURNAL_TRANSCRIPT_SOURCE_UNAVAILABLE');await journalState.buffer?.flush();return this.transcriptSources.materializeForContext(taskTrace.id,transcriptOwner,contextOwner,input.abortSignal);};
+    const transcriptOwner: JournalTranscriptOwner = {
+      principalId: privateMemoryPrincipal,
+      ownerKind: 'task',
+      taskId: input.taskId,
+      taskInputMessageId: userTaskMessage.id,
+      taskStepKey: step.id,
+    };
+    const resolveJournalTranscript = async () => {
+      if (!this.transcriptSources || !taskTrace) throw new Error('JOURNAL_TRANSCRIPT_SOURCE_UNAVAILABLE');
+      await journalState.buffer?.flush();
+      return this.transcriptSources.materializeForContext(taskTrace.id, transcriptOwner, contextOwner, input.abortSignal);
+    };
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!taskTrace || !this.executionJournal) return null;
       const call = await this.executionJournal.startModelCall({
@@ -445,7 +464,8 @@ export class GenerateTaskStepMessageUseCase {
           if (entry.type === 'acp') {
             await markJournalCallSent();
             resultStream = this.acpStream.generateStream({
-              transcriptRetention: taskTrace ? transcriptRetention : undefined, resolveJournalTranscript,
+              transcriptRetention: taskTrace ? transcriptRetention : undefined,
+              resolveJournalTranscript,
               memoryPrincipal: privateMemoryPrincipal,
               agent: { ...agent, systemPrompt },
               engine: { kind: 'acp', id: entry.entity.id },
@@ -526,7 +546,8 @@ export class GenerateTaskStepMessageUseCase {
             usedModelEntity = entry.entity;
             const handoffHistory = this.fallbackContinuation.prependHandoffHistory([], continuationHandoff);
             resultStream = this.aiContract.generateStream({
-              transcriptRetention: taskTrace ? transcriptRetention : undefined, resolveJournalTranscript,
+              transcriptRetention: taskTrace ? transcriptRetention : undefined,
+              resolveJournalTranscript,
               userProfileId: privateMemoryPrincipal ?? undefined,
               projectId: input.projectId ?? undefined,
               traceId: taskTrace?.id,
@@ -586,7 +607,8 @@ export class GenerateTaskStepMessageUseCase {
               observedMetrics.capture(chunk);
               (taskTrace && transcriptRetention ? transcriptRetention : runRetention).append(observedStreamParts, chunk as StoredStreamPart);
               await journalState.buffer?.append(chunk);
-              if (chunk.type !== 'text-delta') (taskTrace && transcriptRetention ? transcriptRetention : runRetention).append(partialStreamParts, chunk as StoredStreamPart);
+              if (chunk.type !== 'text-delta')
+                (taskTrace && transcriptRetention ? transcriptRetention : runRetention).append(partialStreamParts, chunk as StoredStreamPart);
               this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
               input.onChunk?.(chunk);
             },
@@ -615,11 +637,16 @@ export class GenerateTaskStepMessageUseCase {
           }
           const canRetry = !input.abortSignal?.aborted && !this.isAbortError(error) && nextEntry !== undefined && this.isRetryableError(error, entry.type);
           if (canRetry) {
-            continuationState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, transcriptRetention?.externalized ? await resolveJournalTranscript() : partialStreamParts, {
-              name: entryName,
-              type: entry.type,
-              reason: this.errorMessage(error),
-            });
+            continuationState = this.fallbackContinuation.mergeAttempt(
+              continuationState,
+              partialText,
+              transcriptRetention?.externalized ? await resolveJournalTranscript() : partialStreamParts,
+              {
+                name: entryName,
+                type: entry.type,
+                reason: this.errorMessage(error),
+              },
+            );
             this.acpUserPromptCoordinator.cancelPending(generationRunId);
             this.subagentDialogueCoordinator?.cancelAll(generationRunId, 'cancelled');
             const mergedParts = continuationState.partialStreamParts;
@@ -702,11 +729,11 @@ export class GenerateTaskStepMessageUseCase {
         }
       }
       await journalState.buffer?.flush();
-      const controlParts=generation.streamParts;
-      if(transcriptRetention?.externalized && taskTrace && this.transcriptSources){
-        const captured=await this.transcriptSources.capture(taskTrace.id,transcriptOwner,value=>retainTranscriptValue(runRetention,value));
-        generation.streamParts=captured.streamParts;
-        if(journalTranscriptReferenceFromParts(captured.streamParts)&&captured.anchor)generation.journalTranscriptAnchor=captured.anchor;
+      const controlParts = generation.streamParts;
+      if (transcriptRetention?.externalized && taskTrace && this.transcriptSources) {
+        const captured = await this.transcriptSources.capture(taskTrace.id, transcriptOwner, (value) => retainTranscriptValue(runRetention, value));
+        generation.streamParts = captured.streamParts;
+        if (journalTranscriptReferenceFromParts(captured.streamParts) && captured.anchor) generation.journalTranscriptAnchor = captured.anchor;
       }
 
       const streamError = controlParts.find((part) => part.type === 'error') as { error?: unknown } | undefined;
@@ -747,7 +774,7 @@ export class GenerateTaskStepMessageUseCase {
       applySpecializedMaterializationToGeneration({
         ioProfile: agent.ioProfile,
         generationRunId,
-        userPrompt: input.userPrompt,
+        userPrompt: input.userPrompt ?? input.input,
         generation,
       });
       if (agent.ioProfile && AgentIoProfileSchema.safeParse(agent.ioProfile).data?.outputContract) {
@@ -760,7 +787,13 @@ export class GenerateTaskStepMessageUseCase {
         persistedStepId,
         generation,
         activeAccountId as UUID | null,
-        {id:assistantId,lifecycleStatus:'completed',executionId:taskTrace?.id??null,modelCallId:generation.journalTranscriptAnchor?.modelCallId??journalState.call?.id??null,at:new Date()},
+        {
+          id: assistantId,
+          lifecycleStatus: 'completed',
+          executionId: taskTrace?.id ?? null,
+          modelCallId: generation.journalTranscriptAnchor?.modelCallId ?? journalState.call?.id ?? null,
+          at: new Date(),
+        },
       );
       assistantPersisted = true;
       if (journalState.call && taskTrace) {
@@ -780,9 +813,7 @@ export class GenerateTaskStepMessageUseCase {
       );
 
       const sendTasks = controlParts
-        .filter(
-          (part): part is SendTaskStreamPart => this.isSendTaskStreamPart(part) && hasSuccessfulCorrelatedToolResult(controlParts, part, 'send_task'),
-        )
+        .filter((part): part is SendTaskStreamPart => this.isSendTaskStreamPart(part) && hasSuccessfulCorrelatedToolResult(controlParts, part, 'send_task'))
         .map((part) => ({
           instruction: typeof part.input.instruction === 'string' ? part.input.instruction : '',
           targetStepId: typeof part.input.targetStepId === 'string' ? part.input.targetStepId : null,
@@ -793,18 +824,32 @@ export class GenerateTaskStepMessageUseCase {
     } catch (error) {
       await journalState.buffer?.settleFailure(error);
       const runCancelled = Boolean(input.abortSignal?.aborted || this.isAbortError(error));
-      if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, runCancelled ? 'cancelled' : 'failed', { error }).catch(() => undefined);
+      if (journalState.call)
+        await this.executionJournal?.closeModelCall(journalState.call.id, runCancelled ? 'cancelled' : 'failed', { error }).catch(() => undefined);
       await this.recordTraceFailure(input.taskId, persistedStepId, error);
       if (
         !assistantPersisted &&
         (partialText.trim().length > 0 || partialStreamParts.length > 0 || continuationState.partialStreamParts.length > 0 || error instanceof Error)
       ) {
-        let interrupted:AssistantGenerationResult={text:`${continuationState.partialText}${partialText}`||this.errorMessage(error),streamParts:mergePersistableStreamParts([...continuationState.partialStreamParts,...partialStreamParts])};
-        if(taskTrace&&this.transcriptSources){
-          const captured=await this.transcriptSources.capture(taskTrace.id,transcriptOwner,value=>retainTranscriptValue(runRetention,value));
-          interrupted={text:captured.text,streamParts:captured.streamParts,...(journalTranscriptReferenceFromParts(captured.streamParts)&&captured.anchor?{journalTranscriptAnchor:captured.anchor}:{})};
+        let interrupted: AssistantGenerationResult = {
+          text: `${continuationState.partialText}${partialText}` || this.errorMessage(error),
+          streamParts: mergePersistableStreamParts([...continuationState.partialStreamParts, ...partialStreamParts]),
+        };
+        if (taskTrace && this.transcriptSources) {
+          const captured = await this.transcriptSources.capture(taskTrace.id, transcriptOwner, (value) => retainTranscriptValue(runRetention, value));
+          interrupted = {
+            text: captured.text,
+            streamParts: captured.streamParts,
+            ...(journalTranscriptReferenceFromParts(captured.streamParts) && captured.anchor ? { journalTranscriptAnchor: captured.anchor } : {}),
+          };
         }
-        await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID,persistedStepId,interrupted,activeAccountId as UUID|null,{id:assistantId,lifecycleStatus:runCancelled?'cancelled':'failed',executionId:taskTrace?.id??null,modelCallId:interrupted.journalTranscriptAnchor?.modelCallId??journalState.call?.id??null,at:new Date()});
+        await this.messagesRepository.createAssistantTaskMessage(input.taskId as UUID, persistedStepId, interrupted, activeAccountId as UUID | null, {
+          id: assistantId,
+          lifecycleStatus: runCancelled ? 'cancelled' : 'failed',
+          executionId: taskTrace?.id ?? null,
+          modelCallId: interrupted.journalTranscriptAnchor?.modelCallId ?? journalState.call?.id ?? null,
+          at: new Date(),
+        });
       }
       this.logger.error(`Failed to generate task message stream: ${JSON.stringify({ taskId: input.taskId, error: this.errorMessage(error) })}`);
       throw error;
@@ -880,9 +925,7 @@ export class GenerateTaskStepMessageUseCase {
     const configuredDestinations = input.allowedNextStepIds?.length
       ? input.allowedNextStepIds
       : input.completionMode === 'handoff'
-        ? (input.agencyWorkflow?.members ?? [])
-            .map((member) => member.stepId)
-            .filter((id) => id !== input.finalStepId && id !== input.failStepId)
+        ? (input.agencyWorkflow?.members ?? []).map((member) => member.stepId).filter((id) => id !== input.finalStepId && id !== input.failStepId)
         : [];
     const nextStepLabels = (exposeNextSteps ? configuredDestinations : []).map((id) => {
       const member = input.agencyWorkflow?.members.find((candidate) => candidate.stepId === id);

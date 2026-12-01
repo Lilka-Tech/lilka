@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { executeWorkBrowserCommand, startWorkBrowserBridge, type StartedWorkBrowserBridge } from '@/client/lilka/electron/work-browser-bridge';
+import { executeWorkBrowserCommand, type StartedWorkBrowserBridge, startWorkBrowserBridge } from '@/client/lilka/electron/work-browser-bridge';
 import { registerWorkBrowserTab } from '@/client/lilka/electron/work-browser-tab-registry';
 
 describe('work-browser bridge HTTP (integration)', () => {

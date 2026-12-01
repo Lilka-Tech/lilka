@@ -7,7 +7,7 @@ let routeParams = new URLSearchParams();
 const updateRouteParams = mock((next: URLSearchParams) => {
   routeParams = next;
 });
-mock.module('react-router-dom', () => ({ useSearchParams: () => [routeParams, updateRouteParams] }));
+mock.module('react-router-dom', () => ({ useSearchParams: () => [routeParams, updateRouteParams], useNavigate: () => () => {} }));
 mock.module('@/client/lilka/features/chat/sideChatTargets', () => ({ registerSideChatPanelActivator: () => {} }));
 mock.module('@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel', () => ({ ChangesPanel: () => <div>changes</div> }));
 mock.module('@/client/lilka/features/code/contexts/ProjectContext', () => ({

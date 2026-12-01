@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/projects/worktrees/inbound/dtos/worktree.dto';
 import { TASK_COMMENT_AUTHOR_TYPES } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
-import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { TaskExecutionEventSchema, TaskExecutionMessageSchema } from '../../domain/dtos/task-execution.dto';
@@ -55,13 +55,6 @@ export namespace TaskDto {
       agentName: z.string().nullable(),
       agentVersionId: z.string().nullable().optional(),
       agentVersionLabel: z.string().nullable().optional(),
-    })
-    .strict();
-  export const AgencyVersionRecord = z
-    .object({
-      id: z.string(),
-      versionLabel: z.string(),
-      isCurrent: z.boolean(),
     })
     .strict();
   export const WorkspaceContext = z
@@ -282,8 +275,6 @@ export namespace TaskDto {
       spawnedByTaskId: z.string().nullable().optional(),
       completedStepIds: z.string().array().nullish(),
       stepExecutions: StepExecutionRecord.array().nullish(),
-      agencyVersionId: z.string().nullable().optional(),
-      agencyVersionLabel: z.string().nullable().optional(),
       agentVersions: AgentVersionSnapshot.array().nullish(),
       context: WorkspaceContext.nullish(),
       useWorktree: z.boolean().optional(),
@@ -377,8 +368,22 @@ export const DeleteTaskResponseSchema = TaskResponseSchema.nullable();
 export type TaskResponse = z.infer<typeof TaskResponseSchema>;
 export type TaskExecutionTimelineResponse = z.infer<typeof TaskExecutionTimelineResponseSchema>;
 
-export const TaskMetadataResponseSchema = TaskResponseSchema.extend({ presentation: z.object({ detailAvailable: z.literal(true), originalBytes: z.number().nonnegative(), taskId: z.string() }) });
+export const TaskMetadataResponseSchema = TaskResponseSchema.extend({
+  presentation: z.object({ detailAvailable: z.literal(true), originalBytes: z.number().nonnegative(), taskId: z.string() }),
+});
 export const TaskMetadataListResponseSchema = z.array(TaskMetadataResponseSchema);
 
-export const QueryTaskFieldRangeInputSchema = z.object({ id: z.uuid(), field: z.enum(['input','output','stepExecutions','terminalOutcome']), offset: z.number().int().nonnegative().optional(), limitBytes: z.number().int().min(4).max(16384).optional() });
-export const TaskFieldRangeSchema = z.object({ field: z.string(), offset: z.number().int().nonnegative(), nextOffset: z.number().int().nonnegative().nullable(), totalCharacters: z.number().int().nonnegative(), text: z.string(), offsetUnit: z.literal('unicode-code-points') });
+export const QueryTaskFieldRangeInputSchema = z.object({
+  id: z.uuid(),
+  field: z.enum(['input', 'output', 'stepExecutions', 'terminalOutcome']),
+  offset: z.number().int().nonnegative().optional(),
+  limitBytes: z.number().int().min(4).max(16384).optional(),
+});
+export const TaskFieldRangeSchema = z.object({
+  field: z.string(),
+  offset: z.number().int().nonnegative(),
+  nextOffset: z.number().int().nonnegative().nullable(),
+  totalCharacters: z.number().int().nonnegative(),
+  text: z.string(),
+  offsetUnit: z.literal('unicode-code-points'),
+});

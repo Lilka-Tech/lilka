@@ -10,9 +10,13 @@ const MCP_TOOL_GROUP = 'mcp';
 const INSTRUCTION_SOURCE = 'instruction';
 const RUNTIME_TOOL_NAMES = new Set([
   'search_tools',
+  'call_tool',
   'execute_tool',
   'find_mcp',
   'execute_mcp',
+  'execute',
+  'find',
+  'exec-mcp',
   'progressive_tool_instructions',
   'progressive_skill_instructions',
   'progressive_mcp_instructions',
@@ -36,7 +40,6 @@ function isHiddenCatalogTool(tool: ConsoleToolCatalogItem, mcpPrefixes: Set<stri
 }
 
 function isMcpToolCatalogItem(tool: ConsoleToolCatalogItem, mcpPrefixes: Set<string>): boolean {
-  if (tool.name === 'find_mcp' || tool.name === 'execute_mcp') return true;
   if (tool.source?.toLowerCase() === MCP_TOOL_GROUP) return true;
   if (tool.group?.slug?.toLowerCase() === MCP_TOOL_GROUP) return true;
   if (tool.groupId || tool.group?.id) return false;

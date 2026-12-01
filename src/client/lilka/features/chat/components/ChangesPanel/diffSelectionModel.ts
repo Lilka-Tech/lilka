@@ -1,4 +1,4 @@
-import type { DiffLine } from '@/server/lilka/worktrees/domain/file-change.types';
+import type { DiffLine } from '@/server/lilka/projects/worktrees/domain/file-change.types';
 
 export type SelectionPoint = { line: number; offset: number };
 export type DiffSelection = { start: SelectionPoint; end: SelectionPoint };

@@ -423,4 +423,3 @@ export class ProjectHookDefaultsService {
 }
 
 /** @deprecated Use {@link ProjectHookDefaultsService}. */
-export { ProjectHookDefaultsService as LegacyHookStateMigrationSeed };

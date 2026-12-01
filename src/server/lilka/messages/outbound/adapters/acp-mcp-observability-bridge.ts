@@ -1,7 +1,7 @@
-import {listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
+import { listenOwnedLoopback } from '@/shared/helpers/owned-loopback-endpoints';
 import type { AcpPermittedMcp } from '../../domain/contracts/acp-stream.port';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 

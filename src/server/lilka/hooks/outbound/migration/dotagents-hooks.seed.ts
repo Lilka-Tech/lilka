@@ -1,0 +1,44 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { HookDotAgentsService } from '../../application/services/hook-dotagents.service';
+
+/**
+ * Imports `.agents/hooks/*.yaml` on startup so a cloned or pulled project runs
+ * with the hooks committed alongside it. SQLite receives a runtime index; the
+ * YAML stays the shareable source of truth.
+ */
+@Injectable()
+export class DotAgentsHooksSeed {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly hooks: HookDotAgentsService,
+  ) {}
+
+  async runBootstrap(): Promise<void> {
+    const projects = await this.dataSource.getRepository(ProjectEntity).find();
+    for (const project of projects) {
+      try {
+        const result = await this.hooks.importAll(project.id, { userOwnerId: project.ownerId ?? null });
+        if (result.diagnostics.length > 0) {
+          console.error(
+            JSON.stringify({
+              event: 'lilka-dotagents-hooks-invalid',
+              projectId: project.id,
+              diagnostics: result.diagnostics,
+            }),
+          );
+        }
+      } catch (error) {
+        console.error(
+          JSON.stringify({
+            event: 'lilka-dotagents-hooks-import-failed',
+            projectId: project.id,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    }
+  }
+}

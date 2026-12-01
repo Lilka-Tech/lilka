@@ -95,8 +95,12 @@ export class HistoryCurationService implements OnModuleDestroy {
     const current = await this.history.setting(input.projectId);
     if (!input.modelId && current.chroniclesEnabled) throw new Error('Disable Chronicles before removing its runtime binding');
     const personal = input.projectId ? await this.history.setting() : current;
-    const images = current.chroniclesEnabled && personal.policy.enabled && (!input.projectId || personal.rules.some((rule) => rule.authorized && rule.projectId === input.projectId));
-    if (input.modelId) await this.validateAgency('chronicle', images, undefined, input.modelId, { type: current.scopeType, id: current.scopeId }, input.expectedPrincipal);
+    const images =
+      current.chroniclesEnabled &&
+      personal.policy.enabled &&
+      (!input.projectId || personal.rules.some((rule) => rule.authorized && rule.projectId === input.projectId));
+    if (input.modelId)
+      await this.validateAgency('chronicle', images, undefined, input.modelId, { type: current.scopeType, id: current.scopeId }, input.expectedPrincipal);
     if ((await this.history.principal()) !== input.expectedPrincipal) throw new Error('History account changed');
     const saved = await this.history.configure({ projectId: input.projectId, chronicleModelId: input.modelId }, current.version, current.id);
     return { modelId: saved.chronicleModelId ?? null, chroniclesEnabled: saved.chroniclesEnabled };
@@ -106,12 +110,14 @@ export class HistoryCurationService implements OnModuleDestroy {
     purpose: 'memory' | 'chronicle',
     images: boolean,
     memoryAgencyId?: string,
-    modelRef?: string | null,
+    requestedModelRef?: string | null,
     memoryScope?: { type: 'user' | 'project'; id: string },
     expectedPrincipal?: string,
   ): Promise<CurationStageBindings> {
+    let modelRef = requestedModelRef;
     if (expectedPrincipal && (await this.history.principal()) !== expectedPrincipal) throw new Error('History account changed');
-    if (purpose === 'chronicle' && memoryScope?.type === 'user' && (await this.history.principal()) !== memoryScope.id) throw new Error('History account changed');
+    if (purpose === 'chronicle' && memoryScope?.type === 'user' && (await this.history.principal()) !== memoryScope.id)
+      throw new Error('History account changed');
     if (purpose === 'chronicle' && modelRef === undefined) {
       const setting = await this.history.setting(memoryScope?.type === 'project' ? memoryScope.id : undefined);
       modelRef = setting.chronicleModelId;
@@ -443,7 +449,14 @@ export class HistoryCurationService implements OnModuleDestroy {
             stageBindings =
               engineRun?.snapshot.executionBindings || engineRun?.checkpoint.executorBindings
                 ? CurationStageBindingsSchema.parse(engineRun.snapshot.executionBindings ?? engineRun.checkpoint.executorBindings)
-                : await this.validateAgency(purpose, !!image, memoryAgencyId, purpose === 'chronicle' ? setting.chronicleModelId ?? null : extraction?.modelRef, batch.authority.target, batch.authority.principalId);
+                : await this.validateAgency(
+                    purpose,
+                    !!image,
+                    memoryAgencyId,
+                    purpose === 'chronicle' ? (setting.chronicleModelId ?? null) : extraction?.modelRef,
+                    batch.authority.target,
+                    batch.authority.principalId,
+                  );
           } catch {
             // Dependency failures occur before a lease/task exists. Keep the batch
             // pending so preparation can unblock it without spending an attempt.

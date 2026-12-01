@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto';
 import { expect, it } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { getOAuthConfig } from '@/server/lilka/oauth-connections/domain/config/oauth-providers.config';
 import { OAuthFlowService } from '@/server/lilka/oauth-connections/domain/services/oauth-flow.service';
+
 const logger = { info() {}, warn() {} } as any;
 it('retains early callback, enforces PKCE/state/path and consumes the code once', async () => {
   const config = getOAuthConfig('openai')!,

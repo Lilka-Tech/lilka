@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { childAdvisorEvent, childRuntimeTextStream } from '@/server/lilka/messages/outbound/adapters/cognitive-child-stream';
+import { childAdvisorEvent, childRuntimeTextStream } from '@/server/lilka/messages/domain/services/cognitive-child-stream';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 
 async function* child(chunks: MessageStreamChunk[], failure?: Error): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult> {

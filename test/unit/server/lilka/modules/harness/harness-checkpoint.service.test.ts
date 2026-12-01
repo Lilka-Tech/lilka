@@ -271,8 +271,16 @@ it('does not journal an improvement when sharing is disabled', async () => {
 it('does not invoke the lazy conversation history loader when sharing is disabled', async () => {
   const { service, append } = fixture({ sharingEnabled: false });
   let reads = 0;
-  await service.conversationCompleted({ projectId: 'project', conversationId: 'conversation', title: 'private', kind: 'agent', surface: 'chat',
-    withMessages: async () => { reads++; throw new Error('must not hydrate'); },
+  await service.conversationCompleted({
+    projectId: 'project',
+    conversationId: 'conversation',
+    title: 'private',
+    kind: 'agent',
+    surface: 'chat',
+    withMessages: async () => {
+      reads++;
+      throw new Error('must not hydrate');
+    },
   });
   expect(reads).toBe(0);
   expect(append.mock.calls).toHaveLength(0);
@@ -280,8 +288,16 @@ it('does not invoke the lazy conversation history loader when sharing is disable
 it('does not publish an incomplete snapshot when the lazy history loader rejects capacity', async () => {
   const { service, append } = fixture();
   let reads = 0;
-  await service.conversationCompleted({ projectId: 'project', conversationId: 'conversation', title: 'private', kind: 'agent', surface: 'chat',
-    withMessages: async () => { reads++; throw new Error('CONTEXT_SOURCE_CAPACITY'); },
+  await service.conversationCompleted({
+    projectId: 'project',
+    conversationId: 'conversation',
+    title: 'private',
+    kind: 'agent',
+    surface: 'chat',
+    withMessages: async () => {
+      reads++;
+      throw new Error('CONTEXT_SOURCE_CAPACITY');
+    },
   });
   expect(reads).toBe(1);
   expect(append.mock.calls).toHaveLength(0);

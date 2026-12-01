@@ -2,12 +2,11 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
-import { existingDefaultProjectId } from '@/server/lilka/shared/domain/default-project-ownership';
-import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { existingDefaultProjectId } from '@/server/lilka/projects/domain/default-project-ownership';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AgencyVersionContract } from '../contracts/agency-version.contract';
 import { ProjectAgencyLinkContract } from '../contracts/project-agency-link.contract';
 import type { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
@@ -18,7 +17,6 @@ export class CreateAgencyUseCase {
     @InjectPinoLogger(CreateAgencyUseCase.name)
     private readonly logger: PinoLogger,
     private readonly agencyRepository: AgencyRepository,
-    private readonly agencyVersionContract: AgencyVersionContract,
     private readonly agencyFinalStepService: AgencyFinalStepService,
     @Optional()
     @Inject(ProjectAgencyLinkContract)
@@ -48,7 +46,6 @@ export class CreateAgencyUseCase {
     const saved = await this.agencyRepository.create(agencyData);
 
     try {
-      await this.agencyVersionContract.createVersion(saved);
       await this.agencyFinalStepService.ensureTerminalSteps(saved.id);
 
       if (saved.projectId && this.projectAgencyLinkContract) {

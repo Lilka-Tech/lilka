@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { emptyDecisionGraphFallback, type LegacyDecisionGraph } from '@/server/shared/types/decision-graph-legacy';
 import { AgentSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { emptyDecisionGraphFallback, type LegacyDecisionGraph } from '@/server/shared/types/decision-graph-legacy';
 
 describe('portable Agent snapshot (legacy decision graph)', () => {
   it('keeps a legacy decision graph in the Agent snapshot for retrocompat read', () => {

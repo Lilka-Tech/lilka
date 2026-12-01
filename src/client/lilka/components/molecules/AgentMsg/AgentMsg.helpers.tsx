@@ -104,8 +104,7 @@ export type MarkdownRenderSurface = 'chat' | 'document';
 export function buildMarkdownComponents(compact: boolean, surface: MarkdownRenderSurface = 'chat'): Components {
   const isDocument = surface === 'document';
   const baseFont = compact ? 12 : isDocument ? 15 : 13;
-  const scaled = (size: number) =>
-    isDocument ? `${size}px` : `calc(${size}px * var(--lk-chat-font-scale, 1))`;
+  const scaled = (size: number) => (isDocument ? `${size}px` : `calc(${size}px * var(--lk-chat-font-scale, 1))`);
   const paragraph: CSSProperties = isDocument
     ? { margin: '0 0 1.15em', fontSize: scaled(baseFont), lineHeight: 1.75, overflowWrap: 'anywhere' }
     : { margin: 0, fontSize: scaled(baseFont), lineHeight: 1.58, overflowWrap: 'anywhere' };
@@ -119,9 +118,7 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
     overflowWrap: 'anywhere',
     textWrap: 'pretty',
   };
-  const heading: CSSProperties = isDocument
-    ? { ...headingBase, margin: '1.35em 0 0.55em' }
-    : { ...headingBase, margin: '8px 0 3px' };
+  const heading: CSSProperties = isDocument ? { ...headingBase, margin: '1.35em 0 0.55em' } : { ...headingBase, margin: '8px 0 3px' };
   const codeInline: CSSProperties = {
     fontFamily: 'var(--lk-ff-mono)',
     fontSize: scaled(baseFont - 1),
@@ -180,17 +177,9 @@ export function buildMarkdownComponents(compact: boolean, surface: MarkdownRende
         <div style={{ ...heading, fontSize: scaled(15) }}>{children}</div>
       ),
     h2: ({ children }) =>
-      isDocument ? (
-        <h2 style={{ ...heading, fontSize: scaled(20) }}>{children}</h2>
-      ) : (
-        <div style={{ ...heading, fontSize: scaled(13.5) }}>{children}</div>
-      ),
+      isDocument ? <h2 style={{ ...heading, fontSize: scaled(20) }}>{children}</h2> : <div style={{ ...heading, fontSize: scaled(13.5) }}>{children}</div>,
     h3: ({ children }) =>
-      isDocument ? (
-        <h3 style={{ ...heading, fontSize: scaled(17) }}>{children}</h3>
-      ) : (
-        <div style={{ ...heading, fontSize: scaled(12.5) }}>{children}</div>
-      ),
+      isDocument ? <h3 style={{ ...heading, fontSize: scaled(17) }}>{children}</h3> : <div style={{ ...heading, fontSize: scaled(12.5) }}>{children}</div>,
     blockquote: ({ children }) => (
       <blockquote
         style={{

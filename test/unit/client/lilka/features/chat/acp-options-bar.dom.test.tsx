@@ -937,15 +937,48 @@ it('ignores a previous agent config result after the conversation switches ACP b
 
 it('reports a live option saved only in session and retries persistence without repeating live apply', async () => {
   const browser = new Window();
-  Object.assign(globalThis, { window: browser, document: browser.document, HTMLElement: browser.HTMLElement, Node: browser.Node, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
   const container = document.createElement('div');
   const root = createRoot(container);
-  setWarmSessionConfigOption.mockClear(); updateConversation.mockClear();
+  setWarmSessionConfigOption.mockClear();
+  updateConversation.mockClear();
   updateConversation.mockRejectedValueOnce(new Error('fixture persistence unavailable'));
-  const discovery = { ok: true, configOptions: [{ id: 'model', type: 'select', name: 'Modelo', currentValue: 'qwen', options: [{ value: 'qwen', name: 'Qwen' }, { value: 'fable', name: 'Fable' }] }], modes: null, availableCommands: [] };
+  const discovery = {
+    ok: true,
+    configOptions: [
+      {
+        id: 'model',
+        type: 'select',
+        name: 'Modelo',
+        currentValue: 'qwen',
+        options: [
+          { value: 'qwen', name: 'Qwen' },
+          { value: 'fable', name: 'Fable' },
+        ],
+      },
+    ],
+    modes: null,
+    availableCommands: [],
+  };
   try {
-    await act(async () => root.render(<AcpOptionsBar {...{ agentId: 'agent', conversationId: 'conversation', warmSessionId: 'warm', discovery, warmStatus: 'ready', onRefresh: mock() } as any} />));
-    await act(async () => { const select = container.querySelector('select')!; select.value = 'fable'; select.dispatchEvent(new browser.Event('change', { bubbles: true })); });
+    await act(async () =>
+      root.render(
+        <AcpOptionsBar
+          {...({ agentId: 'agent', conversationId: 'conversation', warmSessionId: 'warm', discovery, warmStatus: 'ready', onRefresh: mock() } as any)}
+        />,
+      ),
+    );
+    await act(async () => {
+      const select = container.querySelector('select')!;
+      select.value = 'fable';
+      select.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('applied to the session but not saved');
     const retry = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Save again');
     expect(retry).toBeDefined();
@@ -954,5 +987,8 @@ it('reports a live option saved only in session and retries persistence without 
     expect(setWarmSessionConfigOption).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).not.toContain('Save again');
-  } finally { await act(async () => root.unmount()); browser.happyDOM.abort(); }
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
 });

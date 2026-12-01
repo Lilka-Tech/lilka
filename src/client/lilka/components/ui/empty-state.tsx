@@ -1,8 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Reveal } from '@/client/lilka/components/motion';
+import { cn } from '@/client/lilka/lib/utils';
+import styles from './empty-state.module.css';
 
 export interface EmptyStateAction {
   label: string;
@@ -20,128 +22,64 @@ export interface EmptyStateProps {
   actions?: EmptyStateAction[];
   /** Extra content rendered below actions. */
   children?: ReactNode;
+  className?: string;
 }
 
-const toneStyles: Record<NonNullable<EmptyStateProps['tone']>, { background: string; color: string; border: string }> = {
-  neutral: {
-    background: 'var(--lk-bg-2)',
-    color: 'var(--lk-fg-3)',
-    border: 'var(--lk-border)',
-  },
-  info: {
-    background: 'var(--lk-info-soft)',
-    color: 'var(--lk-info)',
-    border: 'color-mix(in oklab, var(--lk-info) 26%, var(--lk-border))',
-  },
-  warning: {
-    background: 'var(--lk-warn-soft)',
-    color: 'var(--lk-warn)',
-    border: 'color-mix(in oklab, var(--lk-warn) 30%, var(--lk-border))',
-  },
-  error: {
-    background: 'var(--lk-err-soft)',
-    color: 'var(--lk-err)',
-    border: 'color-mix(in oklab, var(--lk-err) 30%, var(--lk-border))',
-  },
+const TONE_CLASS: Record<NonNullable<EmptyStateProps['tone']>, string> = {
+  neutral: styles.toneNeutral,
+  info: styles.toneInfo,
+  warning: styles.toneWarning,
+  error: styles.toneError,
 };
 
-const densityStyles: Record<NonNullable<EmptyStateProps['density']>, CSSProperties> = {
-  panel: {
-    padding: '36px 20px',
-  },
-  inline: {
-    alignItems: 'flex-start',
-    padding: 12,
-    textAlign: 'left',
-    border: '1px dashed var(--lk-border-strong)',
-    borderRadius: 'var(--lk-r-sm)',
-    background: 'var(--lk-bg-2)',
-  },
-  fill: {
-    flex: 1,
-    minHeight: 0,
-    padding: '36px 20px',
-  },
+const DENSITY_CLASS: Record<NonNullable<EmptyStateProps['density']>, string> = {
+  panel: styles.densityPanel,
+  inline: styles.densityInline,
+  fill: styles.densityFill,
 };
 
-const baseContainerStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 12,
-  textAlign: 'center',
-  color: 'var(--lk-fg-3)',
-  minWidth: 0,
-};
-
-const iconWrapperStyle: CSSProperties = {
-  width: 42,
-  height: 42,
-  borderRadius: 12,
-  display: 'grid',
-  placeItems: 'center',
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-  border: '1px solid color-mix(in oklab, var(--lk-accent) 24%, var(--lk-border))',
-};
-
-const titleStyle: CSSProperties = {
-  fontSize: 14,
-  fontWeight: 650,
-  color: 'var(--lk-fg)',
-  margin: 0,
-};
-
-const descStyle: CSSProperties = {
-  fontSize: 13,
-  lineHeight: 1.5,
-  color: 'var(--lk-fg-2)',
-  margin: 0,
-  maxWidth: 360,
-};
-
-const actionsRowStyle: CSSProperties = {
-  display: 'flex',
-  gap: 8,
-  flexWrap: 'wrap',
-  justifyContent: 'center',
-  marginTop: 4,
-};
-
-function renderIcon(icon: EmptyStateProps['icon']) {
-  if (typeof icon === 'string') return <Icon name={icon} size="md" />;
+function renderIcon(icon: EmptyStateProps['icon'], compact: boolean) {
+  if (typeof icon === 'string') return <Icon name={icon} size={compact ? 'sm' : 'md'} />;
   const IconComponent = icon;
-  return <IconComponent size={28} strokeWidth={1.5} />;
+  return <IconComponent size={compact ? 14 : 18} strokeWidth={1.75} />;
 }
 
-export function EmptyState({ icon, title, description, tone = 'neutral', density = 'panel', role, actions, children }: EmptyStateProps) {
-  const toneStyle = toneStyles[tone];
-  const densityStyle = densityStyles[density];
+export function EmptyState({ icon, title, description, tone = 'neutral', density = 'panel', role, actions, children, className }: EmptyStateProps) {
+  const isInline = density === 'inline';
+
+  const iconNode = <div className={styles.iconBox}>{renderIcon(icon, isInline)}</div>;
+  const textNode = (
+    <div className={styles.textGroup}>
+      <h3 className={styles.title}>{title}</h3>
+      {description ? <p className={styles.description}>{description}</p> : null}
+    </div>
+  );
+  const actionsNode =
+    actions && actions.length > 0 ? (
+      <div className={styles.actions}>
+        {actions.map((action) => (
+          <Button key={action.label} variant={action.variant === 'primary' ? 'primary' : 'default'} size="sm" onClick={action.onClick}>
+            {action.label}
+          </Button>
+        ))}
+      </div>
+    ) : null;
 
   return (
-    <Reveal as="div" style={{ ...baseContainerStyle, ...densityStyle }} role={role}>
-      <div style={{ ...iconWrapperStyle, background: toneStyle.background, color: toneStyle.color, border: `1px solid ${toneStyle.border}` }}>
-        {renderIcon(icon)}
-      </div>
-      <h3 style={titleStyle}>{title}</h3>
-      {description ? <p style={descStyle}>{description}</p> : null}
-      {actions && actions.length > 0 && (
-        <div style={actionsRowStyle}>
-          {actions.map((action) => (
-            <Button
-              key={action.label}
-              variant={action.variant === 'primary' ? 'accent' : 'default'}
-              size="sm"
-              style={{ minHeight: 44 }}
-              onClick={action.onClick}
-            >
-              {action.label}
-            </Button>
-          ))}
+    <Reveal as="div" className={cn(styles.root, DENSITY_CLASS[density], TONE_CLASS[tone], className)} role={role}>
+      {isInline ? (
+        <div className={styles.inlineBody}>
+          {iconNode}
+          {textNode}
         </div>
+      ) : (
+        <>
+          {iconNode}
+          {textNode}
+        </>
       )}
-      {children}
+      {actionsNode}
+      {children ? <div className={styles.extra}>{children}</div> : null}
     </Reveal>
   );
 }

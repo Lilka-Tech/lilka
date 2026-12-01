@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { resolveDomPoint } from '@/client/lilka/features/chat/components/ChangesPanel/diffSelectionModel';
-import type { DiffLine } from '@/server/lilka/worktrees/domain/file-change.types';
+import type { DiffLine } from '@/server/lilka/projects/worktrees/domain/file-change.types';
 
 const lines: DiffLine[] = [
   { type: '+', content: 'const value = 1;', newLineNumber: 1 },

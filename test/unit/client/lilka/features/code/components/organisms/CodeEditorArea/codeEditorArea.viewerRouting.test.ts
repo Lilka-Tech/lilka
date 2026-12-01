@@ -8,7 +8,11 @@ import { readFileSync } from 'node:fs';
  * the regression-critical behaviour: binary files must never be pushed into
  * Monaco.
  */
-const source = () => readFileSync(new URL('../../../../../../../../../src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx', import.meta.url), 'utf-8');
+const source = () =>
+  readFileSync(
+    new URL('../../../../../../../../../src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx', import.meta.url),
+    'utf-8',
+  );
 
 describe('CodeEditorArea document viewer routing', () => {
   it('resolves the active strategy and only uses Monaco for monaco-text files', () => {

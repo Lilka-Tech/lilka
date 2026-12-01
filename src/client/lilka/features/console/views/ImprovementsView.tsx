@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
+import { MemorySection } from '@/client/lilka/components/molecules/MemorySection';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { TopBar } from '@/client/lilka/components/molecules/TopBar';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -15,7 +16,6 @@ import {
   improvementPanelStyle,
   improvementScrollStyle,
 } from '@/client/lilka/features/improvements/improvementUiShared';
-import { MemorySection } from '@/client/lilka/features/memories/components/MemorySection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
@@ -181,7 +181,6 @@ function ImprovementsWorkspace({
   const applyProposal = trpc.improvementRouter.applyProposal.useMutation({
     onSuccess: (result) => {
       utils.improvementRouter.queryProposals.invalidate();
-      if (result.proposal.targetType === ImprovementTargetType.MEMORY_ENGINE) void utils.memoryEngineRouter.invalidate();
       setReviewProposalId(result.proposal.id);
       setActionError(null);
       setActionSuccess(result.applyResult.summary);

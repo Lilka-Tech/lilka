@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, writeFile, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const temporary = await mkdtemp(join(tmpdir(), 'lilka-record-window-'));
 const title = `Lilka synthetic recording QA ${randomUUID()}`;
@@ -64,7 +65,9 @@ try {
       recorder.start(200);
       await new Promise((done) => setTimeout(done, 1400));
       const blob = await qaCapture.stopMediaRecorder(recorder, chunks);
-      stream.getTracks().forEach((track) => track.stop());
+      stream.getTracks().forEach((track) => {
+        track.stop();
+      });
       const video = document.createElement('video');
       video.muted = true;
       video.src = URL.createObjectURL(blob);
@@ -106,7 +109,9 @@ try {
           { id: sourceId, name: document.title, thumbnail: '', appIcon: null, isScreen: false },
           'exclude',
         );
-        stream.getTracks().forEach((t) => t.stop());
+        stream.getTracks().forEach((t) => {
+          t.stop();
+        });
         return false;
       } catch {
         return true;

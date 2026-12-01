@@ -66,7 +66,11 @@ export class UpdateConversationUseCase {
       }
 
       if (appendTransition) {
-        transitionLog = this.transitions.append(baseConversation(), { ...appendTransition, afterMessageId: appendTransition.afterMessageId ?? await transitionAnchor() }, []);
+        transitionLog = this.transitions.append(
+          baseConversation(),
+          { ...appendTransition, afterMessageId: appendTransition.afterMessageId ?? (await transitionAnchor()) },
+          [],
+        );
       }
 
       if (transitionLog.length !== this.transitions.list(prior).length) {

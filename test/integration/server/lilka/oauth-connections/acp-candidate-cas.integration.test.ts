@@ -17,5 +17,7 @@ it('commits an ACP candidate atomically and refuses a stale configuration snapsh
     await db.query(`CREATE TRIGGER reject_candidate BEFORE UPDATE ON "${table}" BEGIN SELECT RAISE(ABORT, 'fixture failure'); END`);
     await expect(adapter.updateIfUnchanged(original.id, replacement, { envData: { KEY: 'failed' } })).rejects.toThrow('fixture failure');
     expect((await adapter.findById(original.id)).envData).toEqual({ KEY: 'replacement' });
-  } finally { await db.destroy(); }
+  } finally {
+    await db.destroy();
+  }
 });

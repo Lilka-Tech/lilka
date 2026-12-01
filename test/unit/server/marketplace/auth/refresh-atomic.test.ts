@@ -1,10 +1,11 @@
 import { expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
 import { AuthSessionEntity } from '@/server/api/auth/domain/entities/auth-session.entity';
-import { UserEntity } from '@/server/api/users/domain/entities/user.entity';
-import { TypeOrmAuthSessionRepository } from '@/server/api/auth/outbound/adapters/typeorm-auth-session.repository';
-import { RefreshAuthSessionUseCase } from '@/server/api/auth/domain/use-cases/refresh-auth-session.use-case';
 import { hashAuthToken } from '@/server/api/auth/domain/services/auth-token.helpers';
+import { RefreshAuthSessionUseCase } from '@/server/api/auth/domain/use-cases/refresh-auth-session.use-case';
+import { TypeOrmAuthSessionRepository } from '@/server/api/auth/outbound/adapters/typeorm-auth-session.repository';
+import { UserEntity } from '@/server/api/users/domain/entities/user.entity';
+
 it('atomically consumes one refresh token across concurrent requests and rejects replay', async () => {
   const db = await new DataSource({
     type: 'sqlite',

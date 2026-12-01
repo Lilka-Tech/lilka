@@ -1,6 +1,6 @@
-import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { HookExecutionInspection } from '@/client/lilka/features/hooks/inspection/HookExecutionInspection';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import './context-window-control.css';
@@ -209,7 +209,12 @@ export function ContextWindowControl({
                     })}
               </div>
             )}
-            {projectId && <details><summary>{uiText('hooks.inspection.title')}</summary><HookExecutionInspection projectId={projectId} conversationId={conversationId} /></details>}
+            {projectId && (
+              <details>
+                <summary>{uiText('hooks.inspection.title')}</summary>
+                <HookExecutionInspection projectId={projectId} conversationId={conversationId} />
+              </details>
+            )}
             {compactNow.error && (
               <div role="alert" style={{ padding: '0 10px 8px', fontSize: 11, color: 'var(--lk-err)' }}>
                 {compactNow.error.message}

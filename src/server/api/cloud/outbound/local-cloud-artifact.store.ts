@@ -13,6 +13,7 @@ export class LocalCloudArtifactStore {
   constructor(
     private readonly root: string,
     private readonly signingKey: Buffer,
+    private readonly partitionByTenant = false,
   ) {
     if (!path.isAbsolute(root)) throw new Error('Artifact root must be absolute');
     if (signingKey.length < 32) throw new Error('Artifact signing key must contain at least 32 bytes');
@@ -58,7 +59,11 @@ export class LocalCloudArtifactStore {
   }
 
   private pathFor(objectKey: string) {
-    return path.join(this.root, createHash('sha256').update(objectKey).digest('hex'));
+    const digest = createHash('sha256').update(objectKey).digest('hex');
+    if (!this.partitionByTenant) return path.join(this.root, digest);
+    const tenantId = objectKey.split('/', 1)[0];
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(tenantId)) throw new Error('Invalid artifact tenant');
+    return path.join(this.root, tenantId, digest);
   }
   private mac(payload: string) {
     return createHmac('sha256', this.signingKey).update(payload).digest('base64url');

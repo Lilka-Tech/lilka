@@ -9,7 +9,6 @@ import { AcpsModule } from '@/server/lilka/acps/acps.module';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
-import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
@@ -38,7 +37,6 @@ export async function createTestApp(modules: any[] = []) {
       TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
 
       GlobalModule,
-      DatabaseModule,
       TriggersModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },

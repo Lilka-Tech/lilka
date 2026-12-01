@@ -58,6 +58,7 @@ export const PortableProjectHookActionSchema = z
     kind: z.enum(['agent', 'agency', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform']),
     enabled: z.boolean(),
     order: z.number().int(),
+    parallel: z.boolean().default(false),
     condition: z.json().nullable(),
     reference: PortableHookReferenceSchema.nullable(),
     config: z.record(z.string(), z.json()),
@@ -460,16 +461,6 @@ export const AgencySnapshotSchema = z.preprocess(
       entryStepRef: RefSchema.nullable(),
       conversationProcessing: PortableConversationProcessingPolicySchema.nullable().optional(),
       steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
-      versions: z
-        .array(
-          z.object({
-            version: z.number().int().nonnegative(),
-            snapshotJson: z.record(z.string(), z.unknown()).transform(omitLegacyEntityEmoji),
-            isCurrent: z.boolean(),
-          }),
-        )
-        .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
-        .default([]),
     })
     .strict(),
 );
@@ -923,6 +914,7 @@ function legacyRtkToolHook(): PortableProjectHook {
         kind: 'tool',
         enabled: true,
         order: 0,
+        parallel: false,
         condition: null,
         reference: { type: 'tool', ref: 'tool:rtk_filter_text' },
         config: { inputTemplate: '{"text":"{{tool.output}}"}' },
@@ -952,6 +944,7 @@ function legacyFlagHook(
         kind,
         enabled: true,
         order: 0,
+        parallel: false,
         condition: null,
         reference: { type: kind, ref: reference },
         config: {},

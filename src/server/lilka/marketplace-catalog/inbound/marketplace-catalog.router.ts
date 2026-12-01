@@ -50,7 +50,7 @@ export class MarketplaceCatalogRouter {
   @Mutation({
     input: z.object({
       catalog: z.enum(['public', 'paid']),
-      artifactType: z.enum(['agent', 'agency', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack']),
+      artifactType: z.enum(['agent', 'agency', 'skill', 'plugin', 'theme', 'iconTheme', 'tool', 'toolPack', 'hook']),
       catalogId: z.string().min(1),
       version: z.string().min(1),
       digest: z.string(),

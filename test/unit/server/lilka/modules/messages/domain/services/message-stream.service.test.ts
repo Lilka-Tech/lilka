@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { MessageStreamService } from '@/server/lilka/messages/domain/services/message-stream.service';
-import { desktopStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { desktopStreamBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function createJournal(pages: Array<Record<string, unknown>>) {

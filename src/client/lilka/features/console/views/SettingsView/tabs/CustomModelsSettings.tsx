@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isLilkaFreeConfigured } from '@/client/lilka/utils/lilka-free-setup.client';
 import { isLilkaFreeModel } from '@/server/shared/helpers/lilka-free-model';
@@ -124,13 +125,11 @@ export function CustomModelsSettings() {
   };
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label="Modelos personalizados">
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label={uiText('settings.customModels.title')}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ flex: 1 }}>
-          <strong>Modelos personalizados</strong>
-          <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
-            Crie quantos modelos precisar: sequências com alternativas ou routers com respostas paralelas e um decisor.
-          </div>
+          <strong>{uiText('settings.customModels.title')}</strong>
+          <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.customModels.description')}</div>
         </div>
         <Button
           size="sm"
@@ -143,14 +142,14 @@ export function CustomModelsSettings() {
           }}
           disabled={busy}
         >
-          Criar modelo
+          {uiText('settings.customModels.create')}
         </Button>
       </div>
       {models.isError ? <InlineStatus tone="error">{models.error.message}</InlineStatus> : null}
       {models.isLoading ? (
-        <div>Carregando modelos personalizados…</div>
+        <div>{uiText('settings.customModels.loading')}</div>
       ) : customList.length === 0 ? (
-        <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>Nenhum modelo personalizado criado.</div>
+        <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('settings.customModels.empty')}</div>
       ) : (
         customList.map((model) => (
           <div
@@ -213,7 +212,7 @@ export function CustomModelsSettings() {
                 }
               }}
             >
-              Editar
+              {uiText('common.edit')}
             </Button>
             {!isLilkaFreeModel(model) ? (
               <Button
@@ -225,7 +224,7 @@ export function CustomModelsSettings() {
                   setPendingDelete(model);
                 }}
               >
-                Remover
+                {uiText('common.remove')}
               </Button>
             ) : null}
           </div>
@@ -245,7 +244,7 @@ export function CustomModelsSettings() {
           }}
         >
           <label>
-            Nome do modelo
+            {uiText('settings.customModels.nameLabel')}
             <input
               className={INPUT_CLASS}
               value={draft.name}
@@ -254,18 +253,18 @@ export function CustomModelsSettings() {
             />
           </label>
           <label>
-            Tipo de modelo
+            {uiText('settings.customModels.typeLabel')}
             <select
               className={INPUT_CLASS}
-              aria-label="Tipo de modelo"
+              aria-label={uiText('settings.customModels.typeLabel')}
               value={draft.strategy ?? 'sequence'}
               disabled={busy || customList.some((model) => model.id === draft.id && isLilkaFreeModel(model))}
               onChange={(event) =>
                 setDraft({ ...draft, strategy: event.target.value as 'sequence' | 'router', routerConfig: draft.routerConfig ?? createRouterConfig() })
               }
             >
-              <option value="sequence">Sequência com alternativas</option>
-              <option value="router">Router com decisão a cada interação</option>
+              <option value="sequence">{uiText('settings.customModels.type.sequence')}</option>
+              <option value="router">{uiText('settings.customModels.type.router')}</option>
             </select>
           </label>
           {draft.strategy === 'router' && draft.routerConfig ? (
@@ -307,8 +306,8 @@ export function CustomModelsSettings() {
                       })
                     }
                   >
-                    <option value="model">Modelo</option>
-                    <option value="acp">Conexão ACP</option>
+                    <option value="model">{uiText('settings.customModels.step.model')}</option>
+                    <option value="acp">{uiText('settings.customModels.step.acp')}</option>
                   </select>
                   <select
                     className={INPUT_CLASS}
@@ -323,9 +322,9 @@ export function CustomModelsSettings() {
                       })
                     }
                   >
-                    <option value="">Selecione…</option>
+                    <option value="">{uiText('settings.customModels.step.select')}</option>
                     {step.id && !(step.type === 'model' ? catalog : acpList).some((entry) => entry.id === step.id) ? (
-                      <option value={step.id}>Destino indisponível — selecione outro</option>
+                      <option value={step.id}>{uiText('settings.customModels.step.destinationUnavailable')}</option>
                     ) : null}
                     {step.type === 'model'
                       ? catalog.map((model) => (
@@ -353,9 +352,9 @@ export function CustomModelsSettings() {
                         })
                       }
                     >
-                      <option value="">Chave principal</option>
+                      <option value="">{uiText('settings.router.primaryKey')}</option>
                       {step.credentialId && !credentials.some((credential) => credential.id === step.credentialId) ? (
-                        <option value={step.credentialId}>Chave indisponível</option>
+                        <option value={step.credentialId}>{uiText('settings.customModels.step.keyUnavailable')}</option>
                       ) : null}
                       {credentials.map((credential) => (
                         <option key={credential.id} value={credential.id}>
@@ -366,10 +365,10 @@ export function CustomModelsSettings() {
                     </select>
                   ) : null}
                   <Button size="sm" variant="ghost" disabled={busy || index === 0} onClick={() => moveStep(index, -1)}>
-                    Subir
+                    {uiText('common.moveUp')}
                   </Button>
                   <Button size="sm" variant="ghost" disabled={busy || index === draft.executionSequence.length - 1} onClick={() => moveStep(index, 1)}>
-                    Descer
+                    {uiText('common.moveDown')}
                   </Button>
                   <Button
                     size="sm"
@@ -382,13 +381,13 @@ export function CustomModelsSettings() {
                       })
                     }
                   >
-                    Remover etapa
+                    {uiText('settings.customModels.step.remove')}
                   </Button>
                 </div>
               );
             })}
           {models.isError || providers.isError || (draft.strategy !== 'router' && acps.isError) ? (
-            <InlineStatus tone="error">Não foi possível carregar os destinos. Atualize as configurações antes de salvar.</InlineStatus>
+            <InlineStatus tone="error">{uiText('settings.customModels.loadError')}</InlineStatus>
           ) : null}
           <div style={{ display: 'flex', gap: 8 }}>
             {draft.strategy !== 'router' ? (
@@ -397,7 +396,7 @@ export function CustomModelsSettings() {
                 disabled={busy}
                 onClick={() => setDraft({ ...draft, executionSequence: [...draft.executionSequence, { type: 'model', id: '' }] })}
               >
-                Adicionar etapa
+                {uiText('settings.customModels.step.add')}
               </Button>
             ) : null}
             <Button
@@ -409,7 +408,7 @@ export function CustomModelsSettings() {
               {busy ? 'Salvando…' : 'Salvar modelo'}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(null)}>
-              Cancelar
+              {uiText('common.cancel')}
             </Button>
           </div>
           {error ? <InlineStatus tone="error">{error}</InlineStatus> : null}
@@ -417,7 +416,7 @@ export function CustomModelsSettings() {
       ) : null}
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
-        title="Remover modelo personalizado"
+        title={uiText('settings.customModels.delete.title')}
         message={`Remover “${pendingDelete?.name ?? ''}”? Modelos em uso precisam ser substituídos antes da remoção.`}
         confirmLabel="Remover"
         cancelLabel="Cancelar"

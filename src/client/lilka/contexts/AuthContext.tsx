@@ -449,9 +449,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let disposed = false;
     const generation = authGenerationRef.current;
     const subject = user && 'sub' in user ? user.sub : null;
-    const current = () => !disposed && generation === authGenerationRef.current &&
-      (sessionRef.current?.user.sub ?? null) === subject;
-    const assertCurrent = () => { if (!current()) throw new Error('PREFERENCE_SESSION_CHANGED'); };
+    const current = () => !disposed && generation === authGenerationRef.current && (sessionRef.current?.user.sub ?? null) === subject;
+    const assertCurrent = () => {
+      if (!current()) throw new Error('PREFERENCE_SESSION_CHANGED');
+    };
     const captureLocal = async (principal: string) => {
       assertCurrent();
       const settings = await trpcClient.userSettingsRouter.queryUserSettings.query();
@@ -503,15 +504,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       preferencesRevisionRef.current = 0;
       if (preferencePrincipalRef.current !== 'offline') {
         const previous = preferencePrincipalRef.current;
-        void captureLocal(previous).then(async () => {
-          assertCurrent();
-          const offline = readLocalPreferenceSnapshot('offline');
-          if (offline) await applyLocal(offline);
-          assertCurrent();
-          preferencePrincipalRef.current = 'offline';
-        }).catch(() => undefined);
+        void captureLocal(previous)
+          .then(async () => {
+            assertCurrent();
+            const offline = readLocalPreferenceSnapshot('offline');
+            if (offline) await applyLocal(offline);
+            assertCurrent();
+            preferencePrincipalRef.current = 'offline';
+          })
+          .catch(() => undefined);
       }
-      return () => { disposed = true; };
+      return () => {
+        disposed = true;
+      };
     }
     const applyRemotePreferences = async (remote: Awaited<ReturnType<typeof apiTrpcClient.userRouter.getPreferences.query>>) => {
       assertCurrent();
@@ -619,7 +624,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       window.clearInterval(interval);
       if (preferencesSyncPromiseRef.current === initialization) preferencesSyncPromiseRef.current = null;
     };
-  }, [isAuthenticated, isLoading, isMockAuth, user && 'sub' in user ? user.sub : null, boundAccountSubject]);
+  }, [isAuthenticated, isLoading, isMockAuth, user, boundAccountSubject]);
 
   const value = useMemo(
     () => ({

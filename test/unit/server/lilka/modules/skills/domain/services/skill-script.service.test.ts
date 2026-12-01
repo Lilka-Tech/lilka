@@ -1,9 +1,9 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'bun:test';
+import { execFile } from 'node:child_process';
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -70,14 +70,35 @@ describe('SkillScriptService', () => {
     mkdirSync(join(skillDir, 'scripts'), { recursive: true });
     writeFileSync(join(skillDir, 'scripts', 'run.js'), 'console.log(process.argv[2])', { mode: 0o600 });
     try {
-      const service = new SkillScriptService(createPinoLoggerMock() as never,
+      const service = new SkillScriptService(
+        createPinoLoggerMock() as never,
         { findById: async () => ({ id: 'skill-1', name: 'my-skill', originProjectId: 'project-1' }) } as never,
-        { findBySkillId: async () => [{ path: 'manifest.json', content: JSON.stringify({ scripts: [{ name: 'run', description: 'Marker only', entrypoint: 'scripts/run.js', arguments: [{ name: 'message', type: 'string', required: true, description: 'Marker' }] }] }) }] } as never,
+        {
+          findBySkillId: async () => [
+            {
+              path: 'manifest.json',
+              content: JSON.stringify({
+                scripts: [
+                  {
+                    name: 'run',
+                    description: 'Marker only',
+                    entrypoint: 'scripts/run.js',
+                    arguments: [{ name: 'message', type: 'string', required: true, description: 'Marker' }],
+                  },
+                ],
+              }),
+            },
+          ],
+        } as never,
         { syncToFilesystem: async () => {} } as never,
-        { execAsync: (command: string, args: string[]) => promisify(execFile)(command, args) } as never);
+        { execAsync: (command: string, args: string[]) => promisify(execFile)(command, args) } as never,
+      );
       const result = await service.executeScript('skill-1', 'run', { message: 'QA_MARKER_á_$(literal)' });
       expect(result.stdout.trim()).toBe('QA_MARKER_á_$(literal)');
-    } finally { if (previous === undefined) delete process.env.LILKA_DATA_DIR; else process.env.LILKA_DATA_DIR = previous; }
+    } finally {
+      if (previous === undefined) delete process.env.LILKA_DATA_DIR;
+      else process.env.LILKA_DATA_DIR = previous;
+    }
   });
   it('passes runtime env with resolved project secrets to the script executor', async () => {
     skillRoot = join(tmpdir(), `lilka-skill-${crypto.randomUUID()}`);

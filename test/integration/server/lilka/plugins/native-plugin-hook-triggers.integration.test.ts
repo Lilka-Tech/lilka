@@ -3,8 +3,9 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { DataSource } from 'typeorm';
-import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
@@ -14,7 +15,6 @@ import { PluginComponentEntity } from '@/server/lilka/plugins/domain/entities/pl
 import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
 import { SkillFilesystemContract } from '@/server/lilka/skills/domain/contracts/skill-filesystem.contract';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { createTestApp, modules } from '../setup';
 
 const fixturePath = path.join(__dirname, '../../../../fixtures/plugins/claude-hooks-plugin');
@@ -240,20 +240,26 @@ describe('Native plugin Hook projections', () => {
       expect(binding.permissionId).toBe(duplicate.permissionId);
       expect(binding.active).toBe(true);
       const repository = app.get(AgentRepository) as AgentRepository;
-      await repository.updateAgent(agent.projectionId! as never, { toolCallPermissions: [] });
-      const db = app.get(DataSource) as DataSource;
-      expect(await db.getRepository(ToolCallPermissionEntity).findOne({ where: { id: binding.permissionId as never } })).not.toBeNull();
+      const hydrated = await repository.findAgentById(agent.projectionId! as never);
+      expect(hydrated.toolCallPermissions?.some((perm) => perm.mcpId === mcp.projectionId)).toBe(true);
       expect((await plugins.bind(mcp.id!, agent.projectionId!)).permissionId).toBe(binding.permissionId);
-      await db.getRepository(ToolCallPermissionEntity).delete(binding.permissionId!);
+      // Removing the access grant causes re-binding to repair it with a fresh permissionId.
+      await app.get(DataSource).getRepository(ToolCallPermissionEntity).delete({
+        agentId: agent.projectionId,
+        mcpId: mcp.projectionId,
+      });
       const repaired = await plugins.bind(mcp.id!, agent.projectionId!);
       expect(repaired.id).toBe(binding.id);
       expect(repaired.permissionId).not.toBe(binding.permissionId);
-      expect(await db.getRepository(ToolCallPermissionEntity).count({ where: { agentId: agent.projectionId as never, mcpId: mcp.projectionId as never } })).toBe(1);
+      const afterRepair = await repository.findAgentById(agent.projectionId! as never);
+      expect(afterRepair.toolCallPermissions?.filter((perm) => perm.mcpId === mcp.projectionId)).toHaveLength(1);
 
       await plugins.deleteSecret(imported.id, 'QA_API_KEY');
       const bindings = await plugins.listAgentBindings(agent.projectionId!);
       expect(bindings.every((row) => !row.active && row.permissionId === null)).toBe(true);
       expect((await plugins.list()).find((item) => item.id === imported.id)!.status).toBe('review-required');
+      const afterSuspend = await repository.findAgentById(agent.projectionId! as never);
+      expect(afterSuspend.toolCallPermissions?.some((perm) => perm.mcpId === mcp.projectionId)).toBe(false);
     } finally {
       if (previousAllowlist === undefined) delete process.env.LILKA_MCP_STDIO_ALLOWLIST;
       else process.env.LILKA_MCP_STDIO_ALLOWLIST = previousAllowlist;

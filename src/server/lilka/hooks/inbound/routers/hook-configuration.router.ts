@@ -5,6 +5,11 @@ import { z } from 'zod';
 import {
   HookDefinitionListSchema,
   HookDefinitionResponseSchema,
+  HookDotAgentsFileListSchema,
+  HookDotAgentsFileSchema,
+  HookDotAgentsImportResultSchema,
+  HookDotAgentsProjectInputSchema,
+  HookDotAgentsWriteInputSchema,
   HookExecutionInputSchema,
   HookExecutionPageSchema,
   HookIdInputSchema,
@@ -64,6 +69,34 @@ export class HookConfigurationRouter {
   @Query({ input: HookExecutionInputSchema, output: HookExecutionPageSchema })
   inspectHookExecutions(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookExecutionInputSchema>) {
     return this.hooks.executions(requireActor(ctx), input.projectId, input.cursor, input.limit, input).catch(throwHookError);
+  }
+
+  @Query({ input: HookDotAgentsProjectInputSchema, output: HookDotAgentsFileListSchema })
+  listDotAgentsHookFiles(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookDotAgentsProjectInputSchema>) {
+    return this.hooks.listDotAgentsFiles(requireActor(ctx), input.projectId).catch(throwHookError);
+  }
+
+  @Mutation({
+    input: HookDotAgentsProjectInputSchema,
+    output: z.object({ exported: z.number().int().nonnegative(), files: z.array(HookDotAgentsFileSchema) }),
+  })
+  exportDotAgentsProject(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookDotAgentsProjectInputSchema>) {
+    return this.hooks.exportDotAgentsProject(requireActor(ctx), input.projectId).catch(throwHookError);
+  }
+
+  @Mutation({ input: HookDotAgentsProjectInputSchema, output: HookDotAgentsImportResultSchema })
+  importDotAgentsHooks(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookDotAgentsProjectInputSchema>) {
+    return this.hooks.importDotAgentsHooks(requireActor(ctx), input.projectId).catch(throwHookError);
+  }
+
+  @Mutation({ input: HookDotAgentsWriteInputSchema, output: HookDotAgentsFileSchema.extend({ imported: z.object({ created: z.boolean(), id: z.uuid() }) }) })
+  writeDotAgentsHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookDotAgentsWriteInputSchema>) {
+    return this.hooks.writeDotAgentsHook(requireActor(ctx), input.projectId, input.name, input.yaml, input.expectedYaml).catch(throwHookError);
+  }
+
+  @Mutation({ input: HookIdInputSchema, output: HookDotAgentsFileSchema })
+  exportHookToDotAgents(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookIdInputSchema>) {
+    return this.hooks.exportDotAgentsHook(requireActor(ctx), input.id).catch(throwHookError);
   }
 
   @Query({ input: HookMigrationDiagnosticsInputSchema, output: HookMigrationDiagnosticsSchema })

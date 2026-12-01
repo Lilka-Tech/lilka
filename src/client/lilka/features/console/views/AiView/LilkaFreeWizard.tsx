@@ -60,6 +60,14 @@ type LoginReport = {
   oauth: { provider: string; connected: boolean };
 };
 
+type FreeAcpSetupStep = {
+  registryId: string;
+  name: string;
+  distributionType: string;
+  installed: boolean;
+  healthy: boolean;
+};
+
 export function LilkaFreeWizard() {
   const [open, setOpen] = useState(false);
   const setup = trpc.freeSetupRouter.describeFreeSetup.useQuery();
@@ -114,6 +122,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
   const [connecting, setConnecting] = useState(false);
   const [guided, setGuided] = useState(true);
   const [savedKeyCount, setSavedKeyCount] = useState(0);
+  const [installConfirm, setInstallConfirm] = useState<FreeAcpSetupStep | null>(null);
   const busy = connecting || applyKey.isPending || installAcp.isPending;
 
   const invalidate = () => {
@@ -211,7 +220,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
       setError(errorMessage(cause));
     }
   };
-  const retryAcp = async (registryId: string) => {
+  const installAgent = async (registryId: string) => {
     setError(null);
     try {
       const result = await installAcp.mutateAsync({ registryId });
@@ -226,6 +235,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                       installed: true,
                       healthy: result.healthy,
                       loginStarted: false,
+                      installError: undefined,
                       loginError: result.error ?? undefined,
                     }
                   : agent,
@@ -237,6 +247,22 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
     } catch (cause) {
       setError(errorMessage(cause));
     }
+  };
+
+  const confirmAndInstall = (agent: FreeAcpSetupStep) => {
+    if (busy) return;
+    if (agent.installed) {
+      void installAgent(agent.registryId);
+      return;
+    }
+    setInstallConfirm(agent);
+  };
+
+  const runConfirmedInstall = async () => {
+    const agent = installConfirm;
+    if (!agent) return;
+    setInstallConfirm(null);
+    await installAgent(agent.registryId);
   };
 
   const hasResource =
@@ -270,6 +296,36 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
           {phase === 'intro' && setup.data && (
             <>
               <p style={{ margin: 0 }}>{uiText('lilkaFree.guidedIntro')}</p>
+              <div style={cardStyle}>
+                <strong>{uiText('lilkaFree.acpAgents')}</strong>
+                <p style={{ margin: 0, fontSize: 13 }}>{uiText('lilkaFree.acpHelp')}</p>
+                {setup.data.acps.map((agent) => (
+                  <div key={agent.registryId} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ flex: 1, minWidth: 120 }}>{agent.name}</span>
+                    <Chip tone={agent.healthy ? 'ok' : 'default'}>
+                      {uiText(agent.healthy ? 'components.connected.ef40db' : agent.installed ? 'lilkaFree.loginPending' : 'lilkaFree.notInstalled')}
+                    </Chip>
+                    {(!agent.installed || !agent.healthy) && (
+                      <Button size="sm" disabled={busy || installConfirm !== null} onClick={() => confirmAndInstall(agent)}>
+                        {uiText(installAcp.isPending ? 'lilkaFree.installing' : agent.installed ? 'lilkaFree.retry' : 'lilkaFree.installAgent')}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                {installConfirm && (
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <InlineStatus compact>{uiText('lilkaFree.installConsent', { name: installConfirm.name })}</InlineStatus>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                      <Button variant="ghost" size="sm" disabled={installAcp.isPending} onClick={() => setInstallConfirm(null)}>
+                        {uiText('lilkaFree.skip')}
+                      </Button>
+                      <Button variant="primary" size="sm" disabled={installAcp.isPending} onClick={() => void runConfirmedInstall()}>
+                        {uiText(installAcp.isPending ? 'lilkaFree.installing' : 'lilkaFree.continue')}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
               <Button variant="primary" disabled={busy} onClick={() => void startConnections()}>
                 {uiText('lilkaFree.startSetup')}
               </Button>
@@ -307,11 +363,19 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                         >
                           <span style={{ flex: 1 }}>{setup.data?.acps.find((step) => step.registryId === agent.registryId)?.name ?? agent.registryId}</span>
                           <Chip tone={agent.healthy ? 'ok' : 'default'}>
-                            {uiText(agent.healthy ? 'components.connected.ef40db' : 'lilkaFree.loginPending')}
+                            {uiText(agent.healthy ? 'components.connected.ef40db' : agent.installed ? 'lilkaFree.loginPending' : 'lilkaFree.notInstalled')}
                           </Chip>
                           {!agent.healthy && (
-                            <Button size="sm" disabled={busy} onClick={() => void retryAcp(agent.registryId)}>
-                              {uiText('lilkaFree.retry')}
+                            <Button
+                              size="sm"
+                              disabled={busy || installConfirm !== null}
+                              onClick={() => {
+                                const step = setup.data?.acps.find((entry) => entry.registryId === agent.registryId);
+                                if (step) confirmAndInstall(step);
+                                else void installAgent(agent.registryId);
+                              }}
+                            >
+                              {uiText(agent.installed ? 'lilkaFree.retry' : 'lilkaFree.installAgent')}
                             </Button>
                           )}
                         </div>
@@ -323,6 +387,19 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                       </div>
                     ))}
                   </div>
+                  {installConfirm && (
+                    <div style={{ ...cardStyle, marginTop: 0 }}>
+                      <InlineStatus compact>{uiText('lilkaFree.installConsent', { name: installConfirm.name })}</InlineStatus>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                        <Button variant="ghost" size="sm" disabled={installAcp.isPending} onClick={() => setInstallConfirm(null)}>
+                          {uiText('lilkaFree.skip')}
+                        </Button>
+                        <Button variant="primary" size="sm" disabled={installAcp.isPending} onClick={() => void runConfirmedInstall()}>
+                          {uiText(installAcp.isPending ? 'lilkaFree.installing' : 'lilkaFree.continue')}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   <div style={cardStyle}>
                     <span>{setup.data?.oauth.find((step) => step.provider === report.oauth.provider)?.displayName ?? report.oauth.provider}</span>
                     {report.oauth.connected ? (

@@ -90,6 +90,8 @@ async function mount(run: (root: HTMLDivElement, browser: Window) => Promise<voi
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   const { createRoot } = await import('react-dom/client');
+  const { setUiLanguage } = await import('@/client/lilka/i18n');
+  setUiLanguage('pt');
   const { CustomModelsSettings } = await import('@/client/lilka/features/console/views/SettingsView/tabs/CustomModelsSettings');
   const { ModelsTab } = await import('@/client/lilka/features/console/views/SettingsView/tabs/ModelsTab');
   const root = document.createElement('div');

@@ -23,13 +23,13 @@ import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
-import { LocalBootstrapState } from '@/server/lilka/database/local-bootstrap-state.service';
 import { DesktopHealthController } from '@/server/lilka/desktop-health.controller';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
+import { LocalBootstrapState } from '@/server/shared/database/local-bootstrap-state.service';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 

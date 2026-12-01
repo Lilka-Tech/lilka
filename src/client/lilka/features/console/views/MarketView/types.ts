@@ -1,4 +1,4 @@
-export type ListingType = 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack';
+export type ListingType = 'agent' | 'agency' | 'skill' | 'plugin' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'hook';
 
 export interface ListingSummary {
   id: string;
@@ -20,6 +20,13 @@ export interface ListingSummary {
 export type MarketFilterId = 'all' | ListingType;
 export type MarketSortId = 'recent' | 'trending' | 'famous';
 
+export type OfficialToolPreview = {
+  name: string;
+  slug: string;
+  description: string;
+  readOnly?: boolean;
+};
+
 export type MarketItem = ListingSummary & {
   apiCatalogRef?: string;
   appearanceExtensionId?: string;
@@ -34,6 +41,9 @@ export type MarketItem = ListingSummary & {
   paidDigest?: string;
   artifactRef?: string;
   skillCatalogRef?: string;
+  officialPackSlug?: string;
+  isDefaultPack?: boolean;
+  officialTools?: OfficialToolPreview[];
   sourceLabel?: string;
   installed?: boolean;
   installable?: boolean;
@@ -49,8 +59,9 @@ export type MarketItem = ListingSummary & {
     availableVersions: string[];
   };
   removalTarget?:
-    | { kind: 'tool'; projectId: string; ref: string }
-    | { kind: 'toolPack'; projectId: string; ref: string }
+    | { kind: 'officialToolPack'; packSlug: string; scope: 'user' | 'project'; projectId?: string | null }
+    | { kind: 'tool'; projectId: string | null; ref: string }
+    | { kind: 'toolPack'; projectId: string | null; ref: string }
     | { kind: 'plugin'; pluginId: string }
     | { kind: 'theme'; id: string; marketplaceId: string }
     | { kind: 'iconTheme'; id: string; marketplaceId: string };

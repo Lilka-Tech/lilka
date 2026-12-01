@@ -5,12 +5,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DataSource } from 'typeorm';
 import { SecretVaultJournalEntity } from '@/server/api/cloud/domain/entities/secret-vault-journal.entity';
-import { SecretVaultJournalService } from '@/server/api/cloud/domain/services/secret-vault-journal.service';
 import { EncryptedFileVault } from '@/server/api/cloud/domain/services/secret-vault.service';
+import { SecretVaultJournalService } from '@/server/api/cloud/domain/services/secret-vault-journal.service';
 import { ManagedProjectSecrets1730000002700 } from '@/server/api/database/migrations/1730000002700-ManagedProjectSecrets';
-import { ProjectSecretMetadataEntity } from '@/server/api/projects/domain/entities/project-secret-metadata.entity';
 import { ProjectSecretAuditEventEntity } from '@/server/api/projects/domain/entities/project-secret-audit-event.entity';
+import { ProjectSecretMetadataEntity } from '@/server/api/projects/domain/entities/project-secret-metadata.entity';
 import { ProjectSecretService } from '@/server/api/projects/domain/services/project-secret.service';
+
 const suite = process.env.DATABASE_URL ? describe : describe.skip;
 suite('managed secrets on migrated PostgreSQL and encrypted disk', () => {
   let db: DataSource, root: string, vault: EncryptedFileVault, journal: SecretVaultJournalService, service: ProjectSecretService;

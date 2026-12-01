@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Card } from '@/client/lilka/components/molecules/Card';
@@ -14,10 +14,6 @@ import {
 } from '@/server/shared/schemas/appearance-schemas';
 
 const DEFAULT_ACTIVE_BACKGROUND_NAME = 'O meu passado';
-
-export const BACKGROUNDS_STORAGE_KEY = 'lilka:background-presets';
-export const ACTIVE_BACKGROUND_STORAGE_KEY = 'lilka:active-background';
-export const BACKGROUNDS_MIGRATION_KEY = 'lilka:background-presets-migrated-v2';
 
 type BackgroundRecord = {
   id: string;
@@ -87,28 +83,7 @@ export function BackgroundManager() {
   const activeId = typeof activeQuery.data?.id === 'string' ? activeQuery.data.id : backgrounds.find((item) => item.isActive)?.id;
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const migrationStarted = useRef(false);
   const busy = activateMutation.isPending;
-
-  const refresh = async () => {
-    await Promise.all([
-      utils.appearanceBackgroundRouter.queryAppearanceBackgrounds.invalidate(),
-      utils.appearanceBackgroundRouter.queryActiveAppearanceBackground.invalidate(),
-    ]);
-  };
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: migration runs once per mount.
-  useEffect(() => {
-    if (backgroundsQuery.isLoading || migrationStarted.current || backgrounds.length === 0) return;
-    migrationStarted.current = true;
-    void migrateLegacyBackgrounds(backgrounds, (id) => activateMutation.mutateAsync({ id }))
-      .then((migrated) => {
-        if (migrated) return refresh();
-      })
-      .catch(() => {
-        migrationStarted.current = false;
-      });
-  }, [backgrounds.length, backgroundsQuery.isLoading]);
 
   const apply = async (item: BackgroundRecord) => {
     setError(null);
@@ -128,11 +103,7 @@ export function BackgroundManager() {
     id: item.id,
     ...nativeBackgroundCopy(item),
     meta: `${EFFECT_LABELS[item.definition.effect] ?? item.definition.effect} · ${uiText('components.native.fc6624')}`,
-    badges: (
-      <>
-        {activeId === item.id ? <Chip tone="ok">{uiText('components.active.4d5335')}</Chip> : null}
-      </>
-    ),
+    badges: <>{activeId === item.id ? <Chip tone="ok">{uiText('components.active.4d5335')}</Chip> : null}</>,
     footer: (
       <Button size="sm" variant={activeId === item.id ? 'default' : 'primary'} disabled={busy || activeId === item.id} onClick={() => void apply(item)}>
         {activeId === item.id ? uiText('components.selected.995a3d') : uiText('components.apply.4ac3b3')}
@@ -166,25 +137,4 @@ export function BackgroundManager() {
       />
     </Card>
   );
-}
-
-export async function migrateLegacyBackgrounds(backgrounds: BackgroundRecord[], activate: (id: string) => Promise<unknown>): Promise<boolean> {
-  try {
-    if (localStorage.getItem(BACKGROUNDS_MIGRATION_KEY) === 'true') return false;
-    const hadLegacy = localStorage.getItem(BACKGROUNDS_STORAGE_KEY) !== null || localStorage.getItem(ACTIVE_BACKGROUND_STORAGE_KEY) !== null;
-    if (!hadLegacy) {
-      localStorage.setItem(BACKGROUNDS_MIGRATION_KEY, 'true');
-      return false;
-    }
-
-    const preferred = backgrounds.find((item) => item.name === DEFAULT_ACTIVE_BACKGROUND_NAME) ?? backgrounds.find((item) => item.isActive) ?? backgrounds[0];
-    if (preferred) await activate(preferred.id);
-
-    localStorage.setItem(BACKGROUNDS_MIGRATION_KEY, 'true');
-    localStorage.removeItem(BACKGROUNDS_STORAGE_KEY);
-    localStorage.removeItem(ACTIVE_BACKGROUND_STORAGE_KEY);
-    return true;
-  } catch {
-    throw new Error(uiText('console.could.not.migrate.local.backgrounds.f5bafa'));
-  }
 }

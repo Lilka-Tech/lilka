@@ -4,8 +4,8 @@ import { Card } from '@/client/lilka/components/molecules/Card';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { findProjectsUsingAgency } from '@/client/lilka/features/agencies/agencyPresentation';
-import { projectWorkspacePath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t as uiText } from '@/client/lilka/i18n';
+import { projectWorkspacePath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 
 export interface AgencyHarnessUsageCardProps {

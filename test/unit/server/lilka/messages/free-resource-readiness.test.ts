@@ -150,7 +150,15 @@ it('discards OpenCode HTTP models restricted to the OpenCode client', () => {
 
 it('classifies an upstream FreeTier ACP restriction as model availability and provides compatible guidance', async () => {
   const error = new Error("ACP session/prompt failed: OpenCode's free tier can only be used from within OpenCode.");
-  const service = new FreeResourceReadinessService({ generateStream: async function* () { throw error; } } as never, {} as never);
+  const service = new FreeResourceReadinessService(
+    {
+      // biome-ignore lint/correctness/useYield: fixture fails before yielding.
+      generateStream: async function* () {
+        throw error;
+      },
+    } as never,
+    {} as never,
+  );
   await expect(service.checkAcp(agent, provider)).rejects.toThrow('modelo gratuito não está disponível');
   expect(service.reports()[0]?.reason).toBe('model-unavailable');
   expect(service.available('acp', provider.id, [provider, true, null])).toBe(false);

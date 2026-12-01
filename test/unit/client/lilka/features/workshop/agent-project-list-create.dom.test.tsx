@@ -22,8 +22,13 @@ mock.module('@/client/lilka/service', () => ({
           invalidate: ({ projectId }: { projectId: string }) => cache.invalidateQueries({ queryKey: ['project', projectId] }),
         },
       },
+      projectRouter: {
+        queryProjectById: { invalidate: () => {} },
+        queryProjects: { invalidate: () => {} },
+      },
     }),
     modelRouter: { queryModels: { useQuery: () => ({ data: [] }) } },
+    freeSetupRouter: { describeFreeSetup: { useQuery: () => ({ data: undefined }) } },
     agentRouter: {
       createAgent: {
         useMutation: ({ onSuccess }: { onSuccess: (agent: { id: string }) => void }) => ({

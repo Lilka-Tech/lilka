@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { parseHookYaml } from '@/server/shared/dotagents';
 import { canonicalToolArtifactValue, ToolArtifactV1Schema, ToolPackArtifactV1Schema } from '@/server/shared/schemas/custom-tool.schema';
 import { type PublishFreePackageInput, PublishFreePackageInputSchema } from '../domain/free-publication.schema';
 import { type MarketplaceCatalogEntryV2, MarketplaceCatalogEntryV2Schema, MarketplaceCatalogV2Schema } from '../domain/marketplace-catalog.schema';
@@ -81,6 +82,16 @@ export function prepareFreePublication(input: PublishFreePackageInput): { files:
     throw new BadRequestException('Icon package requires a definition.');
   if (input.type === 'tool') ToolArtifactV1Schema.parse(manifest);
   if (input.type === 'toolPack') ToolPackArtifactV1Schema.parse(manifest);
+  if (input.type === 'hook') {
+    const hooks = Array.isArray(manifest.hooks) ? manifest.hooks : typeof manifest.yaml === 'string' ? [{ name: manifest.name, yaml: manifest.yaml }] : [];
+    if (hooks.length === 0) throw new BadRequestException('Hook package requires a yaml field or a hooks list.');
+    for (const hook of hooks) {
+      if (!hook || typeof hook !== 'object' || typeof (hook as { yaml?: unknown }).yaml !== 'string') {
+        throw new BadRequestException('Every hook package entry requires a yaml field.');
+      }
+      parseHookYaml((hook as { yaml: string }).yaml);
+    }
+  }
   const digestValue = input.type === 'tool' || input.type === 'toolPack' ? canonicalToolArtifactValue(manifest) : manifest;
   return { files, digest: `sha256:${createHash('sha256').update(JSON.stringify(digestValue)).digest('hex')}` };
 }

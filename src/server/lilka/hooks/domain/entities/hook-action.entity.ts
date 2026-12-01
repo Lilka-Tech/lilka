@@ -13,6 +13,8 @@ export class HookActionEntity {
   @Column({ type: 'varchar' }) kind!: HookActionConfig['kind'];
   @Column({ type: 'boolean', default: true }) enabled!: boolean;
   @Column({ type: 'integer', default: 0 }) order!: number;
+  /** Joins this step with the previous step in the same parallel group. */
+  @Column({ type: 'boolean', default: false }) parallel!: boolean;
   @Column({ type: 'simple-json', nullable: true }) condition!: HookCondition | null;
   @Column({ type: 'simple-json' }) config!: HookActionConfig;
   @Column({ type: 'simple-json' }) failurePolicy!: ActionFailurePolicy;

@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AcpProviderTools } from './lilka/acp-provider.tools';
 import { AgencyTools } from './lilka/agency.tools';
-import { AgencyVersionTools } from './lilka/agency-version.tools';
 import { AgentTools } from './lilka/agent.tools';
 import { AgentMigrationTools } from './lilka/agent-migration.tools';
 import { CommandTools } from './lilka/command.tools';
@@ -53,7 +52,6 @@ export class LilkaToolsOrchestrator {
     private readonly validationTools: ValidationTools,
     private readonly hookTools: HookTools,
     private readonly harnessTools: HarnessTools,
-    private readonly agencyVersionTools: AgencyVersionTools,
     private readonly userHookTools: UserHookTools,
   ) {}
 
@@ -82,7 +80,6 @@ export class LilkaToolsOrchestrator {
     this.validationTools.registerAll();
     this.hookTools.registerAll();
     this.harnessTools.registerAll();
-    this.agencyVersionTools.registerAll();
     this.userHookTools.registerAll();
   }
 }

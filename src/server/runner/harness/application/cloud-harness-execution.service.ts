@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { RunnerExecutionPort, type RunnerExecutionResult } from '@/server/runner/domain/runner-execution.port';
+import { RunnerExecutionPort, type RunnerExecutionResult, type RunnerModelUsageRecorder } from '@/server/runner/domain/runner-execution.port';
 import { assertTrustedRunnerJob } from '@/server/runner/domain/runner-trust-policy';
 import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
 import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
@@ -26,7 +26,7 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
     super();
   }
 
-  async execute(job: CloudJobEnvelope, signal: AbortSignal): Promise<RunnerExecutionResult> {
+  async execute(job: CloudJobEnvelope, signal: AbortSignal, recordUsage?: RunnerModelUsageRecorder): Promise<RunnerExecutionResult> {
     assertTrustedRunnerJob(job);
     if (signal.aborted) throw new Error('Execution aborted');
     const startedAt = Date.now();
@@ -68,10 +68,18 @@ export class CloudHarnessExecutionService extends RunnerExecutionPort {
         });
       }
 
+      let modelCalls = 0;
       const result = await this.traversal.execute({
         snapshot,
         input: context.input,
-        model: context.model,
+        model: {
+          generate: async (request) => {
+            const call = ++modelCalls;
+            const response = await context.model.generate(request);
+            if (response.usage && recordUsage) await recordUsage(call, response.usage);
+            return response;
+          },
+        },
         tools: bundleTools,
         knownSecrets: context.knownSecrets,
         resolveTools: mcpSession

@@ -3,8 +3,8 @@ import type { ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
-import { isStreamInterceptedToolName } from '@/server/shared/types/message-generation.type';
 import type { AttachedSkillMetadata, SubagentDiscoveryContext } from '@/server/shared/types/message-generation.type';
+import { isStreamInterceptedToolName } from '@/server/shared/types/message-generation.type';
 import { BackgroundProcessRegistry } from '../../domain/services/background-process-registry.service';
 import { ToolDiscoveryService } from '../../domain/services/tool-discovery.service';
 import type { ToolDefinition } from '../../domain/types/tool.types';
@@ -30,7 +30,8 @@ export class DiscoveryToolSetBuilder {
     private readonly backgroundProcessRegistry: BackgroundProcessRegistry,
   ) {}
 
-  async build(permittedNames: string[], permittedMcpNames: string[] = [], options: DiscoveryToolSetBuildOptions = {}): Promise<ToolSet> {
+  async build(permittedNamesInput: string[], permittedMcpNames: string[] = [], options: DiscoveryToolSetBuildOptions = {}): Promise<ToolSet> {
+    let permittedNames = permittedNamesInput;
     const { jsonSchema, tool } = await loadAiRuntime();
     this.logger.debug(`input=permittedNames.length=${permittedNames.length}, permittedMcpNames.length=${permittedMcpNames.length}`);
     const tools: ToolSet = {};
@@ -46,8 +47,7 @@ export class DiscoveryToolSetBuilder {
       tools.search_tools = tool({
         description: DiscoveryTools.search_tools.description,
         inputSchema: jsonSchema(SEARCH_TOOLS_SCHEMA),
-        execute: async ({ query, include_schema }) =>
-          this.discoveryService.search(query, include_schema ?? false, permittedNames, discoveryContext),
+        execute: async ({ query, include_schema }) => this.discoveryService.search(query, include_schema ?? false, permittedNames, discoveryContext),
       });
 
       const executeToolSchema = isAsync

@@ -5,10 +5,10 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import { t as uiText } from '@/client/lilka/i18n';
+import { projectAgencyTaskPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { useWorkCtrlTShortcut } from '../hooks/useWorkCtrlTShortcut';
 import { projectHasGitWorkspace } from '../projectGitWorkspace';
-import { projectAgencyTaskPath } from '../projectWorkspaceStorage';
 import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
 import { WorkspaceFilesPanel } from './WorkspaceFilesPanel';
 import type { WorkSection } from './work-section';

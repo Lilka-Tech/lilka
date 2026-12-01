@@ -5,14 +5,13 @@ import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent
 import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
-import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AgencyVersionContract } from '../contracts/agency-version.contract';
 import { ProjectAgencyLinkContract } from '../contracts/project-agency-link.contract';
 import { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
@@ -30,7 +29,6 @@ export class CopyAgencyToProjectUseCase {
     private readonly agencyFinalStepService: AgencyFinalStepService,
     private readonly copyAgentToProject: CopyAgentToProjectUseCase,
     private readonly agentRepository: AgentRepository,
-    private readonly agencyVersionContract: AgencyVersionContract,
     @Optional()
     @Inject(ProjectAgencyLinkContract)
     private readonly projectAgencyLinkContract?: ProjectAgencyLinkContract,
@@ -265,8 +263,6 @@ export class CopyAgencyToProjectUseCase {
       if (this.projectAgencyLinkContract) {
         await this.projectAgencyLinkContract.linkAgencyToProject(targetProjectId, copy.id as UUID);
       }
-
-      await this.agencyVersionContract.createVersion(await this.agencyRepository.findById(copy.id));
 
       await this.copyRefs?.registerMapping({
         projectId: targetProjectId,

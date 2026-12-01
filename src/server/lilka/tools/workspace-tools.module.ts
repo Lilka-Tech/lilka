@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AgentCapabilitiesModule } from '@/server/lilka/agents/capabilities/agent-capabilities.module';
 import { AgencyModule } from '../agencies/agencies.module';
 import { ConversationProcessingService } from '../agencies/application/services/conversation-processing.service';
 import { ConversationProcessingRouter } from '../agencies/inbound/routers/conversation-processing.router';
 import { ConversationProcessingSeedService } from '../agencies/outbound/seed/conversation-processing.seed';
-import { ConversationProcessingMigrationSeed } from '../agencies/outbound/seed/conversation-processing-migration.seed';
-import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
@@ -24,22 +23,19 @@ import { ProvidersModule } from '../providers/providers.module';
 import { SecretsModule } from '../secrets/secrets.module';
 import { SkillsModule } from '../skills/skills.module';
 import { StepsModule } from '../steps/steps.module';
-import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { TaskCommentsModule } from '../task-comments/task-comments.module';
+import { TaskEntity } from '../tasks/domain/entities/task.entity';
 import { TasksModule } from '../tasks/tasks.module';
-import { ToolCallPermissionsModule } from '../tool-call-permissions/tool-call-permissions.module';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { ToolBootstrapService } from './outbound/bootstrap/tool-bootstrap.service';
 import { ToolGroupsSeed } from './outbound/bootstrap/tool-groups.seed';
 import { ToolMetadataSyncSeed } from './outbound/bootstrap/tool-metadata-sync.seed';
 import { ToolPermissionAuditSeed } from './outbound/bootstrap/tool-permission-audit.seed';
-import { VideoEditorToolsPermissionsSeed } from './outbound/bootstrap/video-editor-tools-permissions.seed';
 import { WorkspaceToolsPermissionsSeed } from './outbound/bootstrap/workspace-tools-permissions.seed';
 import { RemoteAdminRouter } from './outbound/remote/remote-admin.router';
 import { RemoteAdministrationService } from './outbound/remote/remote-administration.service';
 import { AcpProviderTools } from './outbound/tools/lilka/acp-provider.tools';
 import { AgencyTools } from './outbound/tools/lilka/agency.tools';
-import { AgencyVersionTools } from './outbound/tools/lilka/agency-version.tools';
 import { AgentTools } from './outbound/tools/lilka/agent.tools';
 import { AgentMigrationTools } from './outbound/tools/lilka/agent-migration.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
@@ -71,7 +67,6 @@ import { ToolsModule } from './tools.module';
   imports: [
     SecretsModule,
     HarnessModule,
-    AgencyVersionsModule,
     ToolsModule,
     HooksModule,
     TypeOrmModule.forFeature([ConversationEntity, MessageEntity, ProjectEntity, TaskEntity]),
@@ -90,7 +85,7 @@ import { ToolsModule } from './tools.module';
     TasksModule,
     TaskCommentsModule,
     ProjectsModule,
-    ToolCallPermissionsModule,
+    AgentCapabilitiesModule,
     UserSettingsModule,
   ],
   providers: [
@@ -98,10 +93,8 @@ import { ToolsModule } from './tools.module';
     RemoteAdministrationService,
     RemoteAdminRouter,
     HarnessTools,
-    AgencyVersionTools,
     ConversationProcessingService,
     ConversationProcessingRouter,
-    ConversationProcessingMigrationSeed,
     ConversationProcessingSeedService,
     ConversationProcessingTools,
     LilkaToolsOrchestrator,
@@ -133,7 +126,6 @@ import { ToolsModule } from './tools.module';
     ToolBootstrapService,
     ToolPermissionAuditSeed,
     WorkspaceToolsPermissionsSeed,
-    VideoEditorToolsPermissionsSeed,
   ],
 })
 export class WorkspaceToolsModule {}

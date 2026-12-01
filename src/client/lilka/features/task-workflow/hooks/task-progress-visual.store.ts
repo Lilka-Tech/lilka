@@ -1,6 +1,6 @@
-import { TaskExecutionEpochFence } from './task-execution-epoch';
 import { t as uiText } from '@/client/lilka/i18n';
 import { createStreamUpdateScheduler } from '@/client/lilka/utils/stream-update-scheduler';
+import { TaskExecutionEpochFence } from './task-execution-epoch';
 import { isTerminalExecutionEvent, type TaskLiveSubscriptionManager, taskLiveSubscriptionManager } from './task-live-subscription.manager';
 import {
   buildLiveTaskProgressLinesFromTimeline,

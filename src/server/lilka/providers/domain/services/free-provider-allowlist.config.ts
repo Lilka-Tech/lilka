@@ -39,13 +39,7 @@ export const FREE_OAUTH_ACCOUNT_PROVIDERS: readonly string[] = ['github-copilot-
  * official ACP registry (https://cdn.agentclientprotocol.com/registry). All
  * ship a usable free path (subscription-backed or free tier) behind their CLIs.
  */
-export const FREE_ACP_REGISTRY_IDS: readonly string[] = [
-  'kilo',
-  'grok-build',
-  'antigravity-acp',
-  'mistral-vibe',
-  'opencode',
-] as const;
+export const FREE_ACP_REGISTRY_IDS: readonly string[] = ['kilo', 'grok-build', 'antigravity-acp', 'mistral-vibe', 'opencode'] as const;
 
 /**
  * Login argv per free ACP registry id, for CLIs that expose a NON-interactive

@@ -77,7 +77,6 @@ function formatArgs(args: string[] | null | undefined): string {
   return (args ?? []).join(', ');
 }
 
-
 function draftFromProvider(provider: AcpProvider): AcpDraft {
   return {
     name: provider.name,
@@ -321,14 +320,27 @@ export function AcpEditorPanel({ provider, panelMode, onCreated, onDeleted, onOp
             </label>
           </div>
 
-          {(provider?.envKeys?.length ?? 0) > 0 ? <fieldset disabled={isSaving} style={{ display: 'grid', gap: 8 }}>
-            <legend>{uiText('qa.acp.env.stored')}</legend>
-            <p>{uiText('qa.acp.env.help')}</p>
-            {provider!.envKeys!.map((key) => <label key={key} style={{ display: 'flex', gap: 8 }}>
-              <input type="checkbox" checked={draft.preserveEnvKeys.includes(key)} onChange={(event) => setDraft((current) => ({ ...current, preserveEnvKeys: event.target.checked ? [...current.preserveEnvKeys, key] : current.preserveEnvKeys.filter((item) => item !== key) }))} />
-              <code>{key} · ••••••••</code>
-            </label>)}
-          </fieldset> : null}
+          {(provider?.envKeys?.length ?? 0) > 0 ? (
+            <fieldset disabled={isSaving} style={{ display: 'grid', gap: 8 }}>
+              <legend>{uiText('qa.acp.env.stored')}</legend>
+              <p>{uiText('qa.acp.env.help')}</p>
+              {provider!.envKeys!.map((key) => (
+                <label key={key} style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={draft.preserveEnvKeys.includes(key)}
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        preserveEnvKeys: event.target.checked ? [...current.preserveEnvKeys, key] : current.preserveEnvKeys.filter((item) => item !== key),
+                      }))
+                    }
+                  />
+                  <code>{key} · ••••••••</code>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           <label style={labelStyle}>
             <span style={labelTextStyle}>{uiText('qa.acp.env.replacements')}</span>
             <textarea

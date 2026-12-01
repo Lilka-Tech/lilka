@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProjectHookDefaultsService } from '@/server/lilka/hooks/domain/services/project-hook-defaults.service';
-import { assertUniqueProjectName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { assertUniqueProjectName } from '@/server/shared/domain/resource-name-uniqueness';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { ProjectDefaultKnowledgeLabContract } from '../contracts/project-default-knowledge-lab.contract';

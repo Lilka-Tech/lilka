@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { desktopCapturer, nativeImage } from 'electron';
@@ -9,11 +9,7 @@ type Image = { isEmpty(): boolean; toPNG(): Buffer };
 type Source = { id: string; name: string; thumbnail: Image };
 export type HistoryCapturePorts = {
   platform: string;
-  enumerate(options: {
-    types: Array<'window' | 'screen'>;
-    thumbnailSize: { width: number; height: number };
-    fetchWindowIcons: boolean;
-  }): Promise<Source[]>;
+  enumerate(options: { types: Array<'window' | 'screen'>; thumbnailSize: { width: number; height: number }; fetchWindowIcons: boolean }): Promise<Source[]>;
   windowImage?(id: string, size: { width: number; height: number }): Promise<Image>;
 };
 /** Enumeration collects no thumbnails when the OS can capture the selected window directly. */
@@ -46,11 +42,7 @@ export function historyCapturePorts(dataDirectory: string): HistoryCapturePorts 
         const info = await stat(destination);
         if (info.size > 8 * 1024 * 1024) throw new Error('HISTORY_CAPTURE_IMAGE_BYTE_BUDGET');
         const bytes = await readFile(destination);
-        if (
-          bytes.length < 24 ||
-          bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
-          bytes.readUInt32BE(16) * bytes.readUInt32BE(20) > 32_000_000
-        )
+        if (bytes.length < 24 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' || bytes.readUInt32BE(16) * bytes.readUInt32BE(20) > 32_000_000)
           throw new Error('HISTORY_CAPTURE_IMAGE_PIXEL_BUDGET');
         const image = nativeImage.createFromBuffer(bytes);
         const actual = image.getSize();

@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/services/agent-capability-resolver.service';
+import { ExecutionTraceService } from '@/server/lilka/messages/journal/application/services/execution-trace.service';
+import { WorktreeService } from '@/server/lilka/projects/worktrees/domain/services/worktree.service';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { AgencyGraphTopologyService } from '@/server/lilka/steps/domain/services/agency-graph-topology.service';
-import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import type { AgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -15,7 +15,6 @@ import { assertGenerationAllowed } from '@/server/shared/modules/ai/generation-e
 import type { WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyContract } from '../contracts/agency.contract';
-import { AgencyVersionQueryContract } from '../contracts/agency-version-query.contract';
 import { MessageContract } from '../contracts/message.contract';
 import { TaskLifecycleNotifierContract } from '../contracts/task-lifecycle-notifier.contract';
 import { TaskEntity } from '../entities/task.entity';
@@ -68,7 +67,6 @@ export class ExecuteTaskUseCase {
     private readonly taskLifecycleNotifier: TaskLifecycleNotifierContract,
     private readonly abortRegistry: TaskAbortRegistryService,
     private readonly liveEvents: TaskLiveEventService,
-    private readonly agencyVersionQuery: AgencyVersionQueryContract,
     private readonly qualityGateEvaluator: QualityGateEvaluator,
     private readonly stepPrep: StepPreparationService,
     private readonly taskStepTraversal: TaskStepTraversalService,
@@ -744,8 +742,6 @@ export class ExecuteTaskUseCase {
   }
 
   private async persistVersionSnapshot(taskId: string, agencyId: string, steps: ExecutableAgencyStep[]): Promise<void> {
-    const versions = await this.agencyVersionQuery.queryByAgency(agencyId);
-    const current = versions.find((version) => version.isCurrent) ?? versions[0] ?? null;
     const agentVersions: AgentVersionSnapshot[] = steps.map((step) => ({
       stepId: step.id,
       agentId: step.agent?.id ?? null,
@@ -755,8 +751,6 @@ export class ExecuteTaskUseCase {
     }));
     await this.repo.update({
       id: taskId,
-      agencyVersionId: current?.id ?? null,
-      agencyVersionLabel: current?.versionLabel ?? 'draft',
       agentVersions,
     });
   }

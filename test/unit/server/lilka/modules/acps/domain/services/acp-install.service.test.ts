@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { LoggerModule } from 'nestjs-pino';
 
 const testHome = mkdtempSync(join(tmpdir(), 'lilka-acp-install-'));
+const testDataRoot = join(testHome, '.config', 'lilkatech', 'lilka');
+const originalLilkaDataDirectory = process.env.LILKA_DATA_DIR;
 
 const homedirMock = mock(() => testHome);
 
@@ -103,12 +105,15 @@ describe('AcpInstallService', () => {
   beforeEach(() => {
     originalFetch = globalThis.fetch;
     spawnSyncMock.mockClear();
-    rmSync(join(testHome, '.lilka'), { recursive: true, force: true });
+    process.env.LILKA_DATA_DIR = testDataRoot;
+    rmSync(testDataRoot, { recursive: true, force: true });
   });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
     spawnMock.mockClear();
+    if (originalLilkaDataDirectory === undefined) delete process.env.LILKA_DATA_DIR;
+    else process.env.LILKA_DATA_DIR = originalLilkaDataDirectory;
   });
 
   it('rejects traversal and symlink roots before touching external files', async () => {
@@ -119,8 +124,8 @@ describe('AcpInstallService', () => {
     const outside = join(testHome, 'outside');
     mkdirSync(join(outside, 'fixture'), { recursive: true });
     writeFileSync(join(outside, 'fixture', 'sentinel'), 'preserved');
-    mkdirSync(join(testHome, '.lilka'), { recursive: true });
-    symlinkSync(outside, join(testHome, '.lilka', 'acp'));
+    mkdirSync(testDataRoot, { recursive: true });
+    symlinkSync(outside, join(testDataRoot, 'acp'));
     await expect(service.removeInstall('fixture')).rejects.toThrow('links simbólicos');
     expect(readFileSync(join(outside, 'fixture', 'sentinel'), 'utf8')).toBe('preserved');
     rmSync(outside, { recursive: true, force: true });
@@ -138,16 +143,16 @@ describe('AcpInstallService', () => {
       }),
     ).rejects.toThrow('injected database commit failure');
     expect(readFileSync(join(install, 'sentinel'), 'utf8')).toBe('preserved');
-    expect(readdirSync(join(testHome, '.lilka', 'acp'))).toEqual(['owned-rollback']);
+    expect(readdirSync(join(testDataRoot, 'acp'))).toEqual(['owned-rollback']);
     expect(await service.removeInstallAtomically('owned-rollback', async () => 'committed')).toBe('committed');
     expect(existsSync(install)).toBe(false);
-    expect(readdirSync(join(testHome, '.lilka', 'acp'))).toEqual([]);
+    expect(readdirSync(join(testDataRoot, 'acp'))).toEqual([]);
   });
 
-  it('getInstallRoot returns ~/.lilka/acp/<registryId>', async () => {
+  it('getInstallRoot returns <data dir>/acp/<registryId>', async () => {
     const service = await createService();
 
-    expect(service.getInstallRoot('codex-acp')).toBe(join(homedir(), '.lilka', 'acp', 'codex-acp'));
+    expect(service.getInstallRoot('codex-acp')).toBe(join(testDataRoot, 'acp', 'codex-acp'));
   });
 
   it('installBinary throws when sha256 does not match downloaded bytes', async () => {
@@ -176,7 +181,7 @@ describe('AcpInstallService', () => {
       env: { FOO: 'bar' },
     });
 
-    expect(result.command).toBe(join(testHome, '.lilka', 'acp', 'codex-acp', 'bin', 'agent'));
+    expect(result.command).toBe(join(testDataRoot, 'acp', 'codex-acp', 'bin', 'agent'));
     expect(result.args).toEqual(['--serve']);
     expect(result.envData).toEqual({ FOO: 'bar' });
     expect(spawnSyncMock).toHaveBeenCalledWith('tar', expect.arrayContaining(['-xf', expect.any(String), '-C', expect.any(String)]), {
@@ -199,7 +204,7 @@ describe('AcpInstallService', () => {
       args: ['acp'],
     });
 
-    expect(result.command).toBe(join(testHome, '.lilka', 'acp', 'cursor', 'dist-package', 'cursor-agent'));
+    expect(result.command).toBe(join(testDataRoot, 'acp', 'cursor', 'dist-package', 'cursor-agent'));
     expect(result.args).toEqual(['acp']);
   });
 
@@ -218,7 +223,7 @@ describe('AcpInstallService', () => {
       sha256: fixtureSha256,
     });
 
-    expect(result.command).toBe(join(testHome, '.lilka', 'acp', 'kiro-cli', 'agent.exe'));
+    expect(result.command).toBe(join(testDataRoot, 'acp', 'kiro-cli', 'agent.exe'));
     expect(spawnSyncMock).toHaveBeenCalledWith('unzip', expect.arrayContaining(['-o', expect.any(String), '-d', expect.any(String)]), {
       stdio: 'pipe',
       encoding: 'utf8',

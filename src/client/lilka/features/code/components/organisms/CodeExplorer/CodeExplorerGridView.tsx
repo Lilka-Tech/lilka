@@ -4,10 +4,10 @@ import { type CSSProperties, type DragEvent, type MouseEvent } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { WorkspaceGitStatusBadge } from '@/client/lilka/features/workspace-files';
-import { CodeExplorerGridSkeleton } from './CodeExplorerLoadingSkeleton';
 import { LILKA_FILE_CONTEXT_MIME } from '@/client/lilka/hooks/useAttachments';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ResolvedIcon } from '@/server/shared/schemas/appearance-schemas';
+import { CodeExplorerGridSkeleton } from './CodeExplorerLoadingSkeleton';
 
 const gridBodyStyle: CSSProperties = {
   padding: '10px 12px 12px',

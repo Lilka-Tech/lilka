@@ -1,13 +1,7 @@
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
-const LOCAL_PROVIDERS = new Set<string>([
-  ProviderName.OLLAMA,
-  ProviderName.LMSTUDIO,
-  ProviderName.LLAMACPP,
-  ProviderName.VLLM,
-  'laya-local',
-]);
+const LOCAL_PROVIDERS = new Set<string>([ProviderName.OLLAMA, ProviderName.LMSTUDIO, ProviderName.LLAMACPP, ProviderName.VLLM, 'laya-local']);
 const UNAUTHENTICATED_PROVIDERS = new Set([
   ProviderName.LMSTUDIO,
   ProviderName.OPENCODE,

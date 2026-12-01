@@ -1,8 +1,8 @@
 /** Private fixture: complements REAL adapter tests, not a substitute for them. */
 import { expect, test } from 'bun:test';
 import { desktopStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
-import { TransportOwner, transportSnapshot } from '@/server/lilka/transport/transport-owner';
-import { frameLedger, wrapTransportTransformer } from '@/server/lilka/transport/http-frame-ledger';
+import { TransportOwner, transportSnapshot } from '@/server/shared/helpers/http/transport-owner';
+import { frameLedger, wrapTransportTransformer } from '@/server/shared/helpers/http/http-frame-ledger';
 
 function fixture(kind: 'sse' | 'jsonl') { const owner = new TransportOwner(), ledger = frameLedger(owner); ledger.kind = kind; return { owner, ledger }; }
 

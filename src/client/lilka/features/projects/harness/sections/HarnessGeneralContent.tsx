@@ -6,8 +6,10 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPickerDialog';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
+import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
 import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/RecordingsTtlSelect/RecordingsTtlSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
+import { EditorialBadge, EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
@@ -16,108 +18,8 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
-const fieldGroupStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-  width: '100%',
-  minWidth: 0,
-};
-
-const labelStyle: CSSProperties = {
-  display: 'block',
-  maxWidth: '100%',
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: '20px',
-  color: 'var(--lk-fg-2)',
-  overflowWrap: 'anywhere',
-};
-
-const helperStyle: CSSProperties = {
-  margin: 0,
-  maxWidth: '65ch',
-  fontSize: 11.5,
-  lineHeight: '20px',
-  color: 'var(--lk-fg-3)',
-  overflowWrap: 'anywhere',
-};
-
-const inputStyle: CSSProperties = {
-  minHeight: 0,
-  minWidth: 0,
-  borderRadius: 'var(--lk-r-sm)',
-  border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  padding: '0 10px',
-  fontSize: 12.5,
-  lineHeight: '20px',
-  color: 'var(--lk-fg)',
-  outline: 'none',
-  height: 34,
-  width: '100%',
-  boxSizing: 'border-box',
-};
-
-const folderRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  minWidth: 0,
-};
-
-const compactButtonStyle: CSSProperties = { minHeight: 32, height: 32 };
-
 const AUTO_SAVE_DELAY_MS = 800;
-
-const dangerCardStyle: CSSProperties = {
-  border: '1px solid color-mix(in oklab, var(--lk-err) 40%, var(--lk-border))',
-  borderRadius: 10,
-  background: 'var(--lk-panel)',
-  padding: 16,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-};
-
-const dangerRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 12,
-  minWidth: 0,
-};
-
-const dangerSeparatorStyle: CSSProperties = {
-  borderTop: '1px solid var(--lk-border)',
-  marginTop: 12,
-  paddingTop: 20,
-};
-
-const harnessGitCardStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
-  borderRadius: 10,
-  background: 'var(--lk-panel)',
-  padding: 16,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 12,
-};
-
-const advancedSectionStyle: CSSProperties = {
-  borderTop: '1px solid var(--lk-border)',
-  paddingTop: 12,
-  marginTop: 4,
-};
-
-const advancedSummaryStyle: CSSProperties = {
-  cursor: 'pointer',
-  fontSize: 12,
-  fontWeight: 600,
-  color: 'var(--lk-fg-2)',
-  listStyle: 'none',
-  userSelect: 'none',
-};
+const compactButtonStyle: CSSProperties = { minHeight: 34, height: 34 };
 
 type HarnessGeneralContentProps = {
   headerActionsTarget?: HTMLElement | null;
@@ -125,7 +27,10 @@ type HarnessGeneralContentProps = {
 
 /**
  * Inner content for the General harness section.
- * Combines project config and danger zone — HarnessContentShell provides the outer card/header.
+ * Organized into 3 editorial panels:
+ * 1. Identity & Workspace
+ * 2. Agent Control Folder (.agents) & Subprojects (memory + skills only)
+ * 3. Danger Zone
  */
 export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGeneralContentProps) {
   const utils = trpc.useUtils();
@@ -143,6 +48,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   const [orphanedHarnessPath, setOrphanedHarnessPath] = useState<string | null>(null);
   const [preservedHarnessPath, setPreservedHarnessPath] = useState<string | null>(null);
   const [formHydrated, setFormHydrated] = useState(false);
+  const [newSubprojectName, setNewSubprojectName] = useState('');
+  const [newSubprojectRelPath, setNewSubprojectRelPath] = useState('');
+  const [subprojectError, setSubprojectError] = useState<string | null>(null);
 
   const isDirty = Boolean(
     formHydrated &&
@@ -156,8 +64,16 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   const updateMutation = trpc.projectRouter.updateProject.useMutation({
     onSuccess: async (updated) => {
       setOrphanedHarnessPath(updated?.orphanedHarnessPath ?? null);
-      await Promise.all([refetch(), utils.harnessRouter.status.invalidate({ id: projectId })]);
+      setSubprojectError(null);
+      await Promise.all([
+        refetch(),
+        utils.harnessRouter.status.invalidate({ id: projectId }),
+        utils.projectRouter?.listProjectFolderCandidates?.invalidate?.({ id: projectId }),
+      ]);
       setLastSavedAt(Date.now());
+    },
+    onError: (err) => {
+      setSubprojectError(err.message);
     },
   });
   const { mutate: updateProject, isPending: isUpdatePending, isError: isUpdateError, reset: resetUpdateMutation } = updateMutation;
@@ -174,16 +90,14 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setFormHydrated(true);
   }, [project]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset mutation status when switching projects.
   useEffect(() => {
     if (!project?.id) return;
     resetUpdateMutation();
+    setSubprojectError(null);
   }, [project, resetUpdateMutation]);
 
   const deleteMutation = trpc.projectRouter.deleteProject.useMutation({
     onSuccess: async () => {
-      // Drop the deleted project from the shared projects cache before leaving,
-      // otherwise the list page renders it again from stale React Query data.
       await utils.projectRouter.queryProjects.invalidate();
       navigate('/projects');
     },
@@ -193,6 +107,11 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     { id: projectId },
     { enabled: Boolean(projectId && (project?.localFolderPath || project?.harnessRepositoryPath)) },
   );
+  const folderCandidatesQuery = trpc.projectRouter.listProjectFolderCandidates?.useQuery?.(
+    { id: projectId },
+    { enabled: Boolean(projectId && project?.localFolderPath && project?.workspaceKind !== 'home') },
+  );
+
   const requiredAcps = harnessStatus.data?.reconciliation?.acpBindings ?? [];
   const hasUnboundAcp = requiredAcps.some((item) => !item.localId);
   const setSharing = trpc.harnessRouter.setSharing.useMutation({
@@ -215,7 +134,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   const setHarnessRepository = trpc.harnessRouter.setHarnessRepository.useMutation({
     onSuccess: async (result) => {
       setOrphanedHarnessPath(result.orphanedHarnessPath ?? null);
-      await harnessStatus.refetch();
+      await Promise.all([harnessStatus.refetch(), utils.projectRouter?.listProjectFolderCandidates?.invalidate?.({ id: projectId })]);
       refetch();
     },
   });
@@ -224,7 +143,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setHarnessRepoPath(project?.harnessRepositoryPath ?? '');
   }, [project?.harnessRepositoryPath]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: allow one disk adoption attempt per project.
   useEffect(() => {
     if (!projectId) return;
     ensureSharingAttemptedRef.current = null;
@@ -273,7 +191,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
     const trimmedFolderPath = localFolderPath.trim();
     const folderPathChanged = trimmedFolderPath !== (project.localFolderPath ?? '').trim();
-    // Never autosave clearing the workspace folder — that requires an explicit save after hydration.
     if (folderPathChanged && !trimmedFolderPath) return;
     updateProject({
       id: projectId,
@@ -331,59 +248,131 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   if (!project) return null;
 
   const isHomeProject = project.workspaceKind === 'home';
+  const registeredSubprojects = project.subprojects ?? [];
+  const folderCandidates = folderCandidatesQuery?.data ?? [];
+  const discoveredUnregisteredSubprojects = folderCandidates.filter((c) => c.hasDotAgents && !c.isRegisteredSubproject && !c.isControlFolder);
+
+  const handleAddSubproject = (nameInput: string, relPathInput: string) => {
+    const cleanRel = relPathInput
+      .trim()
+      .replaceAll('\\', '/')
+      .replace(/^\.\//, '')
+      .replace(/^\/+|\/+$/g, '');
+    if (!cleanRel) return;
+    setSubprojectError(null);
+    const label = nameInput.trim() || cleanRel.split('/').pop() || cleanRel;
+    const next = [...registeredSubprojects.filter((s) => s.relativePath !== cleanRel), { name: label, relativePath: cleanRel }];
+    updateProject({ id: projectId, subprojects: next });
+    setNewSubprojectName('');
+    setNewSubprojectRelPath('');
+  };
+
+  const handleRemoveSubproject = (relativePath: string) => {
+    setSubprojectError(null);
+    const next = registeredSubprojects.filter((s) => s.relativePath !== relativePath);
+    updateProject({ id: projectId, subprojects: next });
+  };
+
+  const localFolderHelper =
+    project.workspaceKind === 'repository_container'
+      ? uiText('projects.logical.workspace.with.repository.repositories.each.chat.or.1832f8', { value0: project.gitRepositories.length })
+      : project.workspaceKind === 'plain_folder'
+        ? uiText('projects.plain.folder.workspace.no.git.features.a7f3c2')
+        : uiText('components.select.a.git.repository.root.or.a.folder.whose.57d779');
 
   return (
-    <>
+    <div className={editorialStyles.stack}>
       {headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
 
-      {/* Config section */}
-      <FormField
-        id={`${fieldPrefix}-name`}
-        label={uiText('components.project.name.2d2fe8')}
-        placeholder={uiText('components.e.g.q3.planning.95a7a6')}
-        value={name}
-        onChange={(e) => {
-          clearSaveError();
-          setName(e.target.value);
-        }}
-        maxLength={100}
-      />
-
-      <div style={fieldGroupStyle}>
-        <label htmlFor={`${fieldPrefix}-localFolderPath`}>
-          <span style={labelStyle}>{uiText('components.local.folder.d596fa')}</span>
-        </label>
-        <div style={folderRowStyle}>
-          <input
-            id={`${fieldPrefix}-localFolderPath`}
-            placeholder={uiText('projects.e.g.projects.myapp.b73888')}
-            value={localFolderPath}
+      {/* Panel 1: Identity & Workspace */}
+      <EditorialPanel
+        eyebrow="Projeto"
+        title={uiText('harness.general.identity.title')}
+        description={uiText('harness.general.identity.description')}
+        badge={
+          <EditorialBadge tone={isHomeProject ? 'accent' : 'neutral'}>
+            {isHomeProject ? 'Home (~/.agents)' : project.workspaceKind === 'repository_container' ? 'Multi-repo' : 'Workspace local'}
+          </EditorialBadge>
+        }
+      >
+        <div className={editorialStyles.grid2}>
+          <FormField
+            id={`${fieldPrefix}-name`}
+            label={uiText('components.project.name.2d2fe8')}
+            placeholder={uiText('components.e.g.q3.planning.95a7a6')}
+            value={name}
             onChange={(e) => {
               clearSaveError();
-              setLocalFolderPath(e.target.value);
+              setName(e.target.value);
             }}
-            style={{ ...inputStyle, flex: 1 }}
+            maxLength={100}
           />
+
+          <RecordingsTtlSelect
+            id={`${fieldPrefix}-recordingsTtlDays`}
+            label={uiText('projects.recording.retention.a1b2e0')}
+            value={recordingsTtl}
+            disabled={updateMutation.isPending}
+            onChange={(next) => {
+              clearSaveError();
+              setRecordingsTtl(next);
+            }}
+            helperText={uiText('projects.optional.number.of.days.to.keep.recordings.before.automatically.092f95')}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <FormField
+              id={`${fieldPrefix}-localFolderPath`}
+              label={uiText('components.local.folder.d596fa')}
+              placeholder={uiText('projects.e.g.projects.myapp.b73888')}
+              value={localFolderPath}
+              helperText={localFolderHelper}
+              onChange={(e) => {
+                clearSaveError();
+                setLocalFolderPath(e.target.value);
+              }}
+            />
+          </div>
           <Button
             type="button"
             variant="default"
             size="sm"
             iconOnly
-            style={{ ...compactButtonStyle, width: 34 }}
+            style={{ ...compactButtonStyle, width: 34, marginBottom: 22 }}
             onClick={() => setFolderPickerOpen(true)}
             aria-label={uiText('components.choose.folder.7753c1')}
           >
             <Icon name="FolderOpen" size="sm" />
           </Button>
         </div>
-        <p style={helperStyle}>
-          {project.workspaceKind === 'repository_container'
-            ? uiText('projects.logical.workspace.with.repository.repositories.each.chat.or.1832f8', { value0: project.gitRepositories.length })
-            : project.workspaceKind === 'plain_folder'
-              ? uiText('projects.plain.folder.workspace.no.git.features.a7f3c2')
-              : uiText('components.select.a.git.repository.root.or.a.folder.whose.57d779')}
-        </p>
-      </div>
+
+        <div style={{ display: 'grid', gap: 6 }}>
+          <label htmlFor={`${fieldPrefix}-description`} style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>
+            {uiText('components.description.469768')}
+          </label>
+          <textarea
+            id={`${fieldPrefix}-description`}
+            className={editorialStyles.textarea}
+            placeholder={uiText('projects.what.does.this.project.bring.together.c3caa6')}
+            value={description}
+            onChange={(e) => {
+              clearSaveError();
+              setDescription(e.target.value);
+            }}
+            maxLength={500}
+            rows={3}
+          />
+          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('projects.optional.up.to.500.characters.4a8b1e')}</p>
+        </div>
+
+        {saveStatus === 'error' ? (
+          <InlineStatus tone="error" compact role="alert">
+            {updateMutation.error?.message ?? uiText('projects.could.not.save.changes.f2ac73')}
+          </InlineStatus>
+        ) : null}
+      </EditorialPanel>
 
       <FolderPickerDialog
         isOpen={folderPickerOpen}
@@ -398,7 +387,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
       <FolderPickerDialog
         isOpen={harnessRepoPickerOpen}
-        initialPath={harnessRepoPath || undefined}
+        initialPath={harnessRepoPath || localFolderPath || undefined}
         onSelect={(path) => {
           setHarnessRepoPath(path);
           setHarnessRepoPickerOpen(false);
@@ -406,51 +395,18 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         onCancel={() => setHarnessRepoPickerOpen(false)}
       />
 
-      <RecordingsTtlSelect
-        id={`${fieldPrefix}-recordingsTtlDays`}
-        label={uiText('projects.recording.retention.a1b2e0')}
-        value={recordingsTtl}
-        disabled={updateMutation.isPending}
-        onChange={(next) => {
-          clearSaveError();
-          setRecordingsTtl(next);
-        }}
-        helperText={uiText('projects.optional.number.of.days.to.keep.recordings.before.automatically.092f95')}
-      />
-
-      <div style={fieldGroupStyle}>
-        <label htmlFor={`${fieldPrefix}-description`}>
-          <span style={labelStyle}>{uiText('components.description.469768')}</span>
-        </label>
-        <textarea
-          id={`${fieldPrefix}-description`}
-          placeholder={uiText('projects.what.does.this.project.bring.together.c3caa6')}
-          value={description}
-          onChange={(e) => {
-            clearSaveError();
-            setDescription(e.target.value);
-          }}
-          maxLength={500}
-          rows={3}
-          style={{
-            ...inputStyle,
-            height: 'auto',
-            minHeight: 86,
-            resize: 'none',
-            padding: '8px 10px',
-          }}
-        />
-        <p style={helperStyle}>{uiText('projects.optional.up.to.500.characters.4a8b1e')}</p>
-      </div>
-
-      {saveStatus === 'error' ? (
-        <InlineStatus tone="error" compact role="alert">
-          {updateMutation.error?.message ?? uiText('projects.could.not.save.changes.f2ac73')}
-        </InlineStatus>
-      ) : null}
-
-      {!isHomeProject && (
-        <div style={harnessGitCardStyle}>
+      {/* Panel 2: Control Folder (.agents) & Subprojects */}
+      {!isHomeProject ? (
+        <EditorialPanel
+          eyebrow="DotAgents"
+          title={uiText('harness.general.controlFolder.title')}
+          description={uiText('harness.general.controlFolder.description')}
+          badge={
+            <EditorialBadge tone={project.harnessRepositoryPath ? 'ok' : 'neutral'}>
+              {project.harnessRepositoryPath ? 'Pasta dedicada' : 'Padrão (.agents)'}
+            </EditorialBadge>
+          }
+        >
           <Toggle
             on={project.harnessSharingEnabled}
             disabled={setSharing.isPending || ensureSharingFromDisk.isPending}
@@ -490,11 +446,12 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           ) : null}
 
           {harnessStatus.data?.harnessPath ? (
-            <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-              {harnessStatus.data.harnessMode === 'dedicated'
-                ? uiText('components.dedicated.harness.root.920f7f')
-                : uiText('projects.harness.embedded.in.project.9311fe')}
-              : <code>{harnessStatus.data.harnessPath}</code>
+            <div
+              className={editorialStyles.scopePath}
+              style={{ padding: '7px 10px', borderRadius: 'var(--lk-r-sm)', background: 'var(--lk-bg)', border: '1px solid var(--lk-border-soft)' }}
+            >
+              {harnessStatus.data.harnessMode === 'dedicated' ? 'Pasta de Controle: ' : `${uiText('projects.harness.embedded.in.project.9311fe')}: `}
+              {harnessStatus.data.harnessPath}
             </div>
           ) : null}
 
@@ -517,93 +474,217 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
             </InlineStatus>
           ) : null}
 
-          <details style={advancedSectionStyle}>
-            <summary style={advancedSummaryStyle}>{uiText('projects.dedicated.harness.repository.223c2f')}</summary>
-            <div style={{ ...fieldGroupStyle, marginTop: 12 }}>
-              <div style={folderRowStyle}>
-                <input
+          <hr className={editorialStyles.divider} />
+
+          <div style={{ display: 'grid', gap: 10 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('harness.general.controlFolder.heading')}</div>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
+              {uiText('harness.general.controlFolder.help.prefix')} <code>{uiText('paths.dotAgents')}</code>{' '}
+              {uiText('harness.general.controlFolder.help.suffix')}
+            </p>
+
+            {folderCandidates.length > 0 ? (
+              <FormSelect
+                id={`${fieldPrefix}-control-folder-select`}
+                label={uiText('harness.general.controlFolder.selectLabel')}
+                value={folderCandidates.find((c) => c.absolutePath === harnessRepoPath.trim())?.absolutePath ?? ''}
+                disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
+                onChange={(event) => setHarnessRepoPath(event.target.value)}
+              >
+                <option value="">{uiText('harness.general.controlFolder.defaultOption')}</option>
+                {folderCandidates.map((candidate) => (
+                  <option key={candidate.absolutePath} value={candidate.absolutePath}>
+                    {candidate.relativePath}
+                    {candidate.isControlFolder ? ' (atual)' : ''}
+                  </option>
+                ))}
+              </FormSelect>
+            ) : null}
+
+            <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <FormField
                   id={`${fieldPrefix}-harness-repo`}
-                  style={inputStyle}
+                  label={uiText('harness.general.controlFolder.pathLabel')}
                   value={harnessRepoPath}
-                  placeholder={uiText('components.empty.harness.embedded.in.lilka.8bc03f')}
+                  placeholder={uiText('harness.general.controlFolder.pathPlaceholder')}
                   onChange={(event) => setHarnessRepoPath(event.target.value)}
                 />
-                <Button size="sm" variant="default" style={compactButtonStyle} onClick={() => setHarnessRepoPickerOpen(true)}>
-                  {uiText('components.choose.dbbdb9')}
-                </Button>
               </div>
-              <p style={helperStyle}>
-                {uiText('projects.point.to.a.separate.git.repository.to.share.the.f60048')} <code>.agents/</code>.
-              </p>
-              {harnessRepoPath.trim() || project?.harnessRepositoryPath ? (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {harnessRepoPath.trim() ? (
-                    <Button
-                      size="sm"
-                      variant="accent"
-                      style={compactButtonStyle}
-                      disabled={
-                        project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')
-                      }
-                      onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() })}
-                    >
-                      {uiText('projects.link.repository.16018c')}
-                    </Button>
-                  ) : null}
-                  {project?.harnessRepositoryPath ? (
-                    <Button
-                      size="sm"
-                      variant="default"
-                      style={compactButtonStyle}
-                      disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
-                      onClick={() => {
-                        setHarnessRepoPath('');
-                        setHarnessRepository.mutate({ projectId, repositoryPath: null });
-                      }}
-                    >
-                      {uiText('components.unlink.cfb7f1')}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-              {setHarnessRepository.isError ? (
-                <InlineStatus tone="error" compact role="alert">
-                  {setHarnessRepository.error?.message ?? uiText('projects.could.not.link.the.harness.repository.b12e5a')}
-                </InlineStatus>
-              ) : null}
-              {project?.harnessRepositoryPath && harnessStatus.data && !harnessStatus.data.configured ? (
-                <InlineStatus tone="info" compact>
-                  {uiText('projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e')}
-                </InlineStatus>
-              ) : null}
-            </div>
-          </details>
-        </div>
-      )}
-
-      {/* Danger zone */}
-      {!isHomeProject && (
-        <div style={dangerSeparatorStyle}>
-          <div style={dangerCardStyle}>
-            <div style={dangerRowStyle}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('projects.delete.project.05e1fb')}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
-                  {uiText('projects.linked.resources.block.deletion.remove.them.through.their.own.35598f')}
-                </div>
-              </div>
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setConfirmDeleteOpen(true)}
-                style={{ ...compactButtonStyle, color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}
-              >
-                {uiText('projects.delete.project.05e1fb')}
+              <Button size="sm" variant="default" style={compactButtonStyle} onClick={() => setHarnessRepoPickerOpen(true)}>
+                {uiText('components.choose.dbbdb9')}
               </Button>
             </div>
+
+            {project.harnessSharingEnabled ? (
+              <InlineStatus tone="info" compact>
+                {uiText('harness.general.controlFolder.sharingDisabled')}
+              </InlineStatus>
+            ) : null}
+
+            {harnessRepoPath.trim() || project?.harnessRepositoryPath ? (
+              <div className={editorialStyles.inlineActions}>
+                {harnessRepoPath.trim() ? (
+                  <Button
+                    size="sm"
+                    variant="accent"
+                    style={compactButtonStyle}
+                    disabled={
+                      project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')
+                    }
+                    onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() })}
+                  >
+                    {uiText('harness.general.controlFolder.apply')}
+                  </Button>
+                ) : null}
+                {project?.harnessRepositoryPath ? (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    style={compactButtonStyle}
+                    disabled={project.harnessSharingEnabled || setHarnessRepository.isPending}
+                    onClick={() => {
+                      setHarnessRepoPath('');
+                      setHarnessRepository.mutate({ projectId, repositoryPath: null });
+                    }}
+                  >
+                    {uiText('harness.general.controlFolder.useDefault')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {setHarnessRepository.isError ? (
+              <InlineStatus tone="error" compact role="alert">
+                {setHarnessRepository.error?.message ?? uiText('projects.could.not.link.the.harness.repository.b12e5a')}
+              </InlineStatus>
+            ) : null}
+            {project?.harnessRepositoryPath && harnessStatus.data && !harnessStatus.data.configured ? (
+              <InlineStatus tone="info" compact>
+                {uiText('projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e')}
+              </InlineStatus>
+            ) : null}
           </div>
-        </div>
-      )}
+
+          {project.localFolderPath ? (
+            <>
+              <hr className={editorialStyles.divider} />
+              <div style={{ display: 'grid', gap: 10 }}>
+                <div className={editorialStyles.panelTitleRow} style={{ justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('harness.general.subprojects.title')}</span>
+                  <EditorialBadge mono>{uiText('harness.general.subprojects.count', { count: registeredSubprojects.length })}</EditorialBadge>
+                </div>
+                <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
+                  {uiText('harness.general.subprojects.help.prefix')}
+                  <code>{uiText('paths.agentsMd')}</code>, <code>{uiText('paths.domains')}</code>, <code>{uiText('paths.facts')}</code>,{' '}
+                  <code>{uiText('paths.chronicles')}</code>, <code>{uiText('paths.work')}</code>
+                  {uiText('harness.general.subprojects.help.andSkills')} <code>{uiText('paths.skills')}</code> {uiText('harness.general.subprojects.help.in')}{' '}
+                  <code>{uiText('paths.subprojectAgents')}</code>
+                  {uiText('harness.general.subprojects.help.trailing')}
+                </p>
+
+                {registeredSubprojects.length > 0 ? (
+                  <div className={editorialStyles.rowList} style={{ border: '1px solid var(--lk-border-soft)', borderRadius: 'var(--lk-r-md)' }}>
+                    {registeredSubprojects.map((sub) => (
+                      <div key={sub.relativePath} className={editorialStyles.rowItem}>
+                        <div className={editorialStyles.rowItemText}>
+                          <span className={editorialStyles.rowItemTitle}>{sub.name}</span>
+                          <span className={editorialStyles.rowItemMono}>{`${sub.relativePath}/.agents`}</span>
+                        </div>
+                        <Button size="sm" variant="ghost" disabled={updateMutation.isPending} onClick={() => handleRemoveSubproject(sub.relativePath)}>
+                          {uiText('common.remove')}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('harness.general.subprojects.empty')}</div>
+                )}
+
+                {discoveredUnregisteredSubprojects.length > 0 ? (
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('harness.general.subprojects.discovered')}</span>
+                    <div className={editorialStyles.rowList} style={{ border: '1px solid var(--lk-border-soft)', borderRadius: 'var(--lk-r-md)' }}>
+                      {discoveredUnregisteredSubprojects.map((candidate) => (
+                        <div key={candidate.relativePath} className={editorialStyles.rowItem}>
+                          <div className={editorialStyles.rowItemText}>
+                            <span className={editorialStyles.rowItemTitle}>{candidate.name}</span>
+                            <span className={editorialStyles.rowItemMono}>{`${candidate.relativePath}/.agents`}</span>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="default"
+                            disabled={updateMutation.isPending}
+                            onClick={() => handleAddSubproject(candidate.name, candidate.relativePath)}
+                          >
+                            {uiText('harness.general.subprojects.register')}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+                    <FormField
+                      label={uiText('common.name')}
+                      placeholder={uiText('harness.general.subprojects.namePlaceholder')}
+                      value={newSubprojectName}
+                      onChange={(e) => setNewSubprojectName(e.target.value)}
+                    />
+                  </div>
+                  <div style={{ flex: '2 1 220px', minWidth: 0 }}>
+                    <FormField
+                      label={uiText('harness.general.subprojects.pathLabel')}
+                      placeholder={uiText('harness.general.subprojects.pathPlaceholder')}
+                      value={newSubprojectRelPath}
+                      onChange={(e) => setNewSubprojectRelPath(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="default"
+                    style={compactButtonStyle}
+                    disabled={updateMutation.isPending || !newSubprojectRelPath.trim()}
+                    onClick={() => handleAddSubproject(newSubprojectName, newSubprojectRelPath)}
+                  >
+                    {uiText('harness.general.subprojects.add')}
+                  </Button>
+                </div>
+
+                {subprojectError ? (
+                  <InlineStatus tone="error" compact role="alert">
+                    {subprojectError}
+                  </InlineStatus>
+                ) : null}
+              </div>
+            </>
+          ) : null}
+        </EditorialPanel>
+      ) : null}
+
+      {/* Panel 3: Danger Zone */}
+      {!isHomeProject ? (
+        <EditorialPanel
+          eyebrow="Zona de Perigo"
+          title={uiText('projects.delete.project.05e1fb')}
+          description={uiText('projects.linked.resources.block.deletion.remove.them.through.their.own.35598f')}
+          tone="danger"
+          actions={
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => setConfirmDeleteOpen(true)}
+              style={{ ...compactButtonStyle, color: '#fff', background: 'var(--lk-err)', borderColor: 'var(--lk-err)' }}
+            >
+              {uiText('projects.delete.project.05e1fb')}
+            </Button>
+          }
+        >
+          <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('harness.general.danger.description')}</span>
+        </EditorialPanel>
+      ) : null}
 
       <ConfirmDialog
         isOpen={confirmDeleteOpen}
@@ -617,6 +698,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         onConfirm={handleDelete}
         onCancel={() => setConfirmDeleteOpen(false)}
       />
-    </>
+    </div>
   );
 }

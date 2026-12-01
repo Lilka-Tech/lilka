@@ -1,4 +1,5 @@
 import { UI_LANGUAGE, type UiLanguage } from '@/client/lilka/i18n';
+
 /** Only product-owned diagnostics are translated. Vendor/user text is preserved. */
 const diagnostics = [
   [

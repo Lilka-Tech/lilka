@@ -46,10 +46,7 @@ export function SkillsLayout() {
     },
   });
 
-  const skillsQuery = trpc.skillRouter.querySkillCatalog.useQuery(
-    { cursor: cursors.at(-1), limit: 100, search: catalogSearch || undefined },
-    { gcTime: 0 },
-  );
+  const skillsQuery = trpc.skillRouter.querySkillCatalog.useQuery({ cursor: cursors.at(-1), limit: 100, search: catalogSearch || undefined }, { gcTime: 0 });
   const groupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
   const skills = skillsQuery.data?.items ?? [];
   const groups = groupsQuery.data ?? [];
@@ -180,11 +177,7 @@ export function SkillsLayout() {
           </form>
         )}
         <div style={{ display: 'flex', gap: 8 }}>
-          <Button
-            variant="ghost"
-            disabled={cursors.length === 1 || skillsQuery.isFetching}
-            onClick={() => setCursors((values) => values.slice(0, -1))}
-          >
+          <Button variant="ghost" disabled={cursors.length === 1 || skillsQuery.isFetching} onClick={() => setCursors((values) => values.slice(0, -1))}>
             {uiText('performance.catalog.previous.page')}
           </Button>
           <Button

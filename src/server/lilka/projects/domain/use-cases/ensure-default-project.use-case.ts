@@ -1,8 +1,8 @@
 import * as os from 'node:os';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectSystemSeedContract } from '../contracts/project-system-seed.contract';
+import type { ProjectEntity } from '../entities/project.entity';
 import { ProjectRepository } from '../repositories/project.repository';
 
 /**

@@ -3,10 +3,9 @@ import { type INestApplication, Injectable } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import type { LanguageModel } from 'ai';
 import { LoggerModule } from 'nestjs-pino';
 import { AppRouterHost, TRPCModule } from 'nestjs-trpc';
-import { attachLocalSubscriptions } from '@/server/lilka/transport/local-subscriptions';
-import { installHttpOwnership } from '@/server/lilka/transport/install-http-ownership';
 import { AcpsModule } from '@/server/lilka/acps/acps.module';
 import { AgencyModule } from '@/server/lilka/agencies/agencies.module';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
@@ -14,11 +13,8 @@ import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { ContextCompressorAgentSeed } from '@/server/lilka/agents/outbound/seed/context-compressor-agent.seed';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
-import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
-import type { LanguageModel } from 'ai';
-import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
@@ -37,6 +33,9 @@ import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.modul
 import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
+import { installHttpOwnership } from '@/server/shared/helpers/http/install-http-ownership';
+import { attachLocalSubscriptions } from '@/server/shared/helpers/http/local-subscriptions';
+import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
 import { MockAiAdapter } from '../chat/mocks/mock-ai.adapter';
@@ -54,7 +53,9 @@ export interface AgencyE2EContext {
   mockAi: MockAiAdapter;
 }
 
-export async function createAgencyE2EServer(options: { databasePath?: string; nativeModel?: LanguageModel; realAcp?: boolean } = {}): Promise<AgencyE2EContext> {
+export async function createAgencyE2EServer(
+  options: { databasePath?: string; nativeModel?: LanguageModel; realAcp?: boolean } = {},
+): Promise<AgencyE2EContext> {
   const mockAi = new MockAiAdapter();
 
   const builder = Test.createTestingModule({
@@ -62,7 +63,6 @@ export async function createAgencyE2EServer(options: { databasePath?: string; na
       TypeOrmModule.forRoot({ ...lilkaSqliteTypeOrmRoot(), database: options.databasePath ?? ':memory:' }),
       TRPCModule.forRoot({ context: DesktopTrpcContext }),
       GlobalModule,
-      DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: process.env.LILKA_E2E_LOG_LEVEL ?? 'silent' } }),
       ProvidersModule,
       ModelsModule,
@@ -86,16 +86,17 @@ export async function createAgencyE2EServer(options: { databasePath?: string; na
 
   if (options.nativeModel) builder.overrideProvider(AiPort).useValue({ getModelInstanceAsync: async () => options.nativeModel });
   else builder.overrideProvider(AiContract).useValue(mockAi);
-  if (!options.realAcp) builder.overrideProvider(AcpStreamAdapter).useFactory({
-    factory: () => ({
-      generateStream: (params: Parameters<AcpStreamAdapter['generateStream']>[0]) =>
-        mockAi.generateStream({
-          agent: params.agent,
-          taskContext: undefined,
-          abortSignal: params.abortSignal,
-        }),
-    }),
-  });
+  if (!options.realAcp)
+    builder.overrideProvider(AcpStreamAdapter).useFactory({
+      factory: () => ({
+        generateStream: (params: Parameters<AcpStreamAdapter['generateStream']>[0]) =>
+          mockAi.generateStream({
+            agent: params.agent,
+            taskContext: undefined,
+            abortSignal: params.abortSignal,
+          }),
+      }),
+    });
   builder.overrideProvider(ProvidersSeed).useClass(NoOpSeed);
   builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
   builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
@@ -158,12 +159,11 @@ export async function createAgencyE2EServer(options: { databasePath?: string; na
   });
 
   await app.init();
-  const subscriptions = attachLocalSubscriptions(
-    app.getHttpServer(),
-    app.get(AppRouterHost).appRouter,
-    () => app.get(DesktopTrpcContext).create(),
-  );
-  app.getHttpAdapter().getInstance().addHook('preClose', async () => subscriptions.close());
+  const subscriptions = attachLocalSubscriptions(app.getHttpServer(), app.get(AppRouterHost).appRouter, () => app.get(DesktopTrpcContext).create());
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('preClose', async () => subscriptions.close());
   await app.get(ContextCompressorAgentSeed).runBootstrap();
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address() as { port: number };

@@ -86,10 +86,12 @@ export class TriggerRepository {
     const columns = await this.repo.manager.query('PRAGMA table_info(trigger_attempt_journal)');
     if (columns.some((column: { name: string; notnull: number }) => column.name === 'projectId' && column.notnull === 1)) {
       await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
-      await manager.query('ALTER TABLE trigger_attempt_journal RENAME TO trigger_attempt_journal_required_project');
-      await manager.query(`CREATE TABLE trigger_attempt_journal (id TEXT PRIMARY KEY,triggerId TEXT NOT NULL,projectId TEXT,firedAt TEXT NOT NULL,outcome TEXT NOT NULL,taskId TEXT,runId TEXT,conversationId TEXT,errorCode TEXT)`);
-      await manager.query('INSERT INTO trigger_attempt_journal SELECT * FROM trigger_attempt_journal_required_project');
-      await manager.query('DROP TABLE trigger_attempt_journal_required_project');
+        await manager.query('ALTER TABLE trigger_attempt_journal RENAME TO trigger_attempt_journal_required_project');
+        await manager.query(
+          `CREATE TABLE trigger_attempt_journal (id TEXT PRIMARY KEY,triggerId TEXT NOT NULL,projectId TEXT,firedAt TEXT NOT NULL,outcome TEXT NOT NULL,taskId TEXT,runId TEXT,conversationId TEXT,errorCode TEXT)`,
+        );
+        await manager.query('INSERT INTO trigger_attempt_journal SELECT * FROM trigger_attempt_journal_required_project');
+        await manager.query('DROP TABLE trigger_attempt_journal_required_project');
       });
     }
     await this.repo.manager.query('CREATE INDEX IF NOT EXISTS idx_trigger_attempt_latest ON trigger_attempt_journal(projectId,triggerId,firedAt)');

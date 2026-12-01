@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
-import type { WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 
 // ─── Repository / worktree shapes (subset consumed by the bar) ───────────────────

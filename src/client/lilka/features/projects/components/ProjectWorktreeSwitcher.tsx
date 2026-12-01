@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import type { WorkspaceSelection, WorkspaceSelectionMember, WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
+import type { WorkspaceSelection, WorkspaceSelectionMember, WorktreeDescriptor } from '@/server/lilka/projects/worktrees/domain/workspace-selection';
 import { repositoryFolderLabel, resolveWorkspaceRepository, workspaceRepositoryFolderLabel } from '../projectGitWorkspace';
 import { selectProjectWorkspace, toWorkspaceSelectionInput } from '../views/workspace-selection-input';
 
@@ -179,7 +179,7 @@ export function ProjectWorktreeSwitcher({ projectId, projectName }: ProjectWorkt
 
   useEffect(() => {
     if (open) void worktrees.refetch();
-  }, [open, projectId]);
+  }, [open, worktrees.refetch]);
 
   const repositories = worktrees.data?.repositories ?? [];
   const repositoryInputs = useMemo(

@@ -1,8 +1,8 @@
-import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { type CSSProperties, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
@@ -202,8 +202,11 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
     });
   }, []);
 
-  const validSourceIds = new Set(sources.sources.map(source => source.id));
-  const canStart = (electron ? !desktopSources.loading && !desktopSources.error && desktopSources.hasAccess && [...selectedSourceIds].some(id => validSourceIds.has(id)) : true) && Boolean(selectedProjectId);
+  const validSourceIds = new Set(sources.sources.map((source) => source.id));
+  const canStart =
+    (electron
+      ? !desktopSources.loading && !desktopSources.error && desktopSources.hasAccess && [...selectedSourceIds].some((id) => validSourceIds.has(id))
+      : true) && Boolean(selectedProjectId);
 
   const handleStart = useCallback(() => {
     if (!selectedProjectId || !canStart) return;
@@ -236,7 +239,9 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
         style={modalStyle}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
-        ref={modalRef} tabIndex={-1} role="dialog"
+        ref={modalRef}
+        tabIndex={-1}
+        role="dialog"
         aria-modal="true"
         aria-label={uiText('projects.configure.recording.f99d3d')}
       >
@@ -278,8 +283,14 @@ export function RecordingSetupModal({ projectId: initialProjectId, onClose }: Re
                 <div style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>{uiText('projects.loading.available.sources.fc0b6f')}</div>
               ) : desktopSources.error || !desktopSources.hasAccess || sources.sources.length === 0 ? (
                 <div role={desktopSources.error ? 'alert' : 'status'} style={{ fontSize: 12, color: 'var(--lk-fg-3)', padding: 8 }}>
-                  <p>{uiText(desktopSources.error ? 'recording.sources.error' : !desktopSources.hasAccess ? 'recording.sources.denied' : 'recording.sources.empty')}</p>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => void desktopSources.refresh()}>{uiText('recording.sources.retry')}</Button>
+                  <p>
+                    {uiText(
+                      desktopSources.error ? 'recording.sources.error' : !desktopSources.hasAccess ? 'recording.sources.denied' : 'recording.sources.empty',
+                    )}
+                  </p>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void desktopSources.refresh()}>
+                    {uiText('recording.sources.retry')}
+                  </Button>
                 </div>
               ) : (
                 <div style={gridStyle}>

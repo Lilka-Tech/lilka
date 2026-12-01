@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CONVERSATION_TITLER_AGENT_ID } from '@/server/shared/constants/conversation-titler.constants';
+import { resolveUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';

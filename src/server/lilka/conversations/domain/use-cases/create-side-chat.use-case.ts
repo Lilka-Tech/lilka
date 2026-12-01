@@ -1,8 +1,8 @@
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { MessagesRepository } from '@/server/lilka/messages/domain/repositories/messages.repository';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationEntity } from '../entities/conversation.entity';
@@ -33,18 +33,24 @@ export class CreateSideChatUseCase {
 
   async execute(input: { parentConversationId: UUID; title?: string; parentHistoryAccess?: boolean }): Promise<ConversationEntity> {
     const contextOwner = new ContextSourceOwner();
-    try { return await this.executeOwned(input, contextOwner); }
-    finally { contextOwner.close(); }
+    try {
+      return await this.executeOwned(input, contextOwner);
+    } finally {
+      contextOwner.close();
+    }
   }
 
-  private async executeOwned(input: { parentConversationId: UUID; title?: string; parentHistoryAccess?: boolean }, contextOwner: ContextSourceOwner): Promise<ConversationEntity> {
-    const requested = await this.conversationRepository.findConversationMetadataById(input.parentConversationId);
+  private async executeOwned(
+    input: { parentConversationId: UUID; title?: string; parentHistoryAccess?: boolean },
+    contextOwner: ContextSourceOwner,
+  ): Promise<ConversationEntity> {
+    const requested = await this.metadata(input.parentConversationId);
 
     // Side chats fan out from a main chat only. If the requested parent is itself
     // a side chat, flatten the hierarchy to a single level by reparenting to the
     // root conversation. This keeps snapshots derived from the shared root and
     // avoids deep, hidden clone-of-clone trees.
-    const parent = requested.parentConversationId ? await this.conversationRepository.findConversationMetadataById(requested.parentConversationId) : requested;
+    const parent = requested.parentConversationId ? await this.metadata(requested.parentConversationId) : requested;
 
     const requestedTitle = input.title?.trim();
     if (requestedTitle !== undefined && (requestedTitle.length === 0 || requestedTitle.length > 200)) {
@@ -101,7 +107,7 @@ export class CreateSideChatUseCase {
     );
 
     // Reload so the returned aggregate is consistent (empty visible history).
-    return this.conversationRepository.findConversationMetadataById(child.id);
+    return this.metadata(child.id);
   }
 
   /**
@@ -112,12 +118,18 @@ export class CreateSideChatUseCase {
    */
   async setParentHistoryAccess(input: { conversationId: UUID; parentHistoryAccess: boolean }): Promise<ConversationEntity> {
     const contextOwner = new ContextSourceOwner();
-    try { return await this.setParentHistoryAccessOwned(input, contextOwner); }
-    finally { contextOwner.close(); }
+    try {
+      return await this.setParentHistoryAccessOwned(input, contextOwner);
+    } finally {
+      contextOwner.close();
+    }
   }
 
-  private async setParentHistoryAccessOwned(input: { conversationId: UUID; parentHistoryAccess: boolean }, contextOwner: ContextSourceOwner): Promise<ConversationEntity> {
-    const child = await this.conversationRepository.findConversationMetadataById(input.conversationId);
+  private async setParentHistoryAccessOwned(
+    input: { conversationId: UUID; parentHistoryAccess: boolean },
+    contextOwner: ContextSourceOwner,
+  ): Promise<ConversationEntity> {
+    const child = await this.metadata(input.conversationId);
     if (!child.parentConversationId) {
       throw new BadRequestException('Apenas chats laterais possuem contexto do chat principal.');
     }
@@ -126,15 +138,19 @@ export class CreateSideChatUseCase {
     }
     if (child.parentHistoryAccess === input.parentHistoryAccess) return child;
 
-    const parent = await this.conversationRepository.findConversationMetadataById(child.parentConversationId);
+    const parent = await this.metadata(child.parentConversationId);
     const parentHistory = input.parentHistoryAccess ? await this.messagesRepository.findContextHistoryByConversationId(parent.id, contextOwner) : [];
     const sessionContext = this.buildSideChatContext(parent.title, parentHistory, input.parentHistoryAccess);
 
     this.logger.info(`Re-deriving side chat ${child.id} context (parentHistoryAccess=${input.parentHistoryAccess})`);
-    return this.conversationRepository.updateConversation(child.id, {
-      parentHistoryAccess: input.parentHistoryAccess,
-      sessionContext,
-    }, { includeMessages: false });
+    return this.conversationRepository.updateConversation(
+      child.id,
+      {
+        parentHistoryAccess: input.parentHistoryAccess,
+        sessionContext,
+      },
+      { includeMessages: false },
+    );
   }
 
   /** Renders the parent transcript + side-chat framing as an injectable context block. */
@@ -196,5 +212,13 @@ export class CreateSideChatUseCase {
     const maxBase = 200 - suffix.length;
     const trimmedBase = base.length > maxBase ? `${base.slice(0, Math.max(0, maxBase - 1))}…` : base;
     return `${trimmedBase}${suffix}`;
+  }
+
+  private metadata(id: string) {
+    const repository = this.conversationRepository as unknown as {
+      findConversationMetadataById?: (id: string) => Promise<import('../entities/conversation.entity').ConversationEntity>;
+      findConversationById: (id: string) => Promise<import('../entities/conversation.entity').ConversationEntity>;
+    };
+    return (repository.findConversationMetadataById ?? repository.findConversationById).call(repository, id);
   }
 }

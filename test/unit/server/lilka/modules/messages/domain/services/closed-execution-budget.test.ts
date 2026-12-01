@@ -52,10 +52,11 @@ async function run(overrides: Record<string, unknown> = {}) {
 import {
   CLOSED_EXECUTION_LIMITS,
   closedStateBytes,
-  retainClosedRunState,
   releaseClosedRunState,
+  retainClosedRunState,
 } from '@/server/lilka/messages/domain/services/closed-execution-budget';
-import { desktopStreamBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { desktopStreamBudget } from '@/server/shared/helpers/http/stream-resource-budget';
+
 it('caps closed loop configuration before effects and rejects oversized resumed trace before cloning', async () => {
   for (const field of ['maxSteps', 'maxEffects', 'maxNoProgress']) {
     const result = await run({

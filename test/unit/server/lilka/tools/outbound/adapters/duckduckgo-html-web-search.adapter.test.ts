@@ -1,6 +1,6 @@
+import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'bun:test';
 import { parseDuckDuckGoHtml } from '@/server/lilka/tools/outbound/adapters/duckduckgo-html-web-search.adapter';
 
 const fixture = readFileSync(join(import.meta.dir, '../../../../../../fixtures/web-search/duckduckgo-sample.html'), 'utf8');

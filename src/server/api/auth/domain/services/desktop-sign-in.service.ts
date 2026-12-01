@@ -1,9 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException, Logger, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, type OnModuleDestroy, type OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import type { z } from 'zod';
-import { StartDesktopSignInSchema, ExchangeDesktopSignInSchema, CompleteDesktopSignInSchema } from '../dtos/desktop-sign-in.input';
+import { CompleteDesktopSignInSchema, ExchangeDesktopSignInSchema, StartDesktopSignInSchema } from '../dtos/desktop-sign-in.input';
 import { DesktopSignInEntity } from '../entities/desktop-sign-in.entity';
 import { SignInWithGoogleUseCase } from '../use-cases/sign-in-with-google.use-case';
 import { GoogleIdTokenVerifierService } from './google-id-token-verifier.service';

@@ -99,7 +99,9 @@ export function AgentOverviewSection({ agent, onNavigate }: AgentOverviewSection
 
   return (
     <div style={rootStyle}>
-      <p role="note" style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>{uiText('harness.implementation.ui.33')}</p>
+      <p role="note" style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+        {uiText('harness.implementation.ui.33')}
+      </p>
       {/* Identity card */}
       <div style={cardStyle}>
         <div style={cardHeaderStyle}>

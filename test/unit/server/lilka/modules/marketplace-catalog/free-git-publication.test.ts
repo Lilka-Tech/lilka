@@ -24,6 +24,11 @@ function input(type = 'agent') {
             type,
             name: 'Smoke',
             version: '1.0.0',
+            ...(type === 'hook'
+              ? {
+                  yaml: 'schema: 1\nname: smoke\nevent: user_message_before\nsteps:\n  - action:\n      kind: command\n      argv: [bun, run, check]\n',
+                }
+              : {}),
             ...(type === 'agent'
               ? { agent: { name: 'Smoke', systemPrompt: 'A user prompt.' } }
               : type === 'agency'
@@ -201,4 +206,11 @@ describe('free Git publication', () => {
     gh.failProposal = false;
     expect((await publisher.publish(input())).status).toBe('proposed');
   });
+});
+
+it('accepts a hook package whose YAML parses and rejects an invalid hook definition', () => {
+  expect(() => prepareFreePublication(input('hook'))).not.toThrow();
+  const invalid = input('hook');
+  invalid.files[0].content = JSON.stringify({ type: 'hook', name: 'Smoke', version: '1.0.0', yaml: 'schema: 1\nsteps: []\n' });
+  expect(() => prepareFreePublication(invalid)).toThrow();
 });

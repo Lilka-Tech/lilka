@@ -2,13 +2,14 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { DataSource } from 'typeorm';
-import { API_ENTITIES } from '@/server/api/database/entities.registry';
-import { BillingPlanEntity } from '@/server/api/billing/domain/entities/billing-plan.entity';
 import { BillingCustomerEntity } from '@/server/api/billing/domain/entities/billing-customer.entity';
+import { BillingPlanEntity } from '@/server/api/billing/domain/entities/billing-plan.entity';
 import { BillingSubscriptionEntity } from '@/server/api/billing/domain/entities/billing-subscription.entity';
 import { TypeOrmBillingRepository } from '@/server/api/billing/outbound/adapters/typeorm-billing.repository';
+import { API_ENTITIES } from '@/server/api/database/entities.registry';
+
 const fixture = JSON.parse(await readFile(process.env.LILKA_RELOAD_SESSION_FILE!, 'utf8'));
 const address = new URL(process.env.DATABASE_URL!);
 assert.equal(address.hostname, '127.0.0.1');
@@ -46,16 +47,14 @@ try {
   assert.equal(tenant?.name, 'Synthetic reload QA');
   await new TypeOrmBillingRepository(db.getRepository(BillingCustomerEntity), db.getRepository(BillingPlanEntity), db).currentPlan(fixture.tenantId);
   const pro = await db.getRepository(BillingPlanEntity).findOneByOrFail({ code: 'pro', active: true });
-  await db
-    .getRepository(BillingSubscriptionEntity)
-    .insert({
-      id: subscriptionId,
-      tenantId: fixture.tenantId,
-      planId: pro.id,
-      status: 'active',
-      effectiveAt: new Date(),
-      currentPeriodEnd: new Date(Date.now() + 3600000),
-    });
+  await db.getRepository(BillingSubscriptionEntity).insert({
+    id: subscriptionId,
+    tenantId: fixture.tenantId,
+    planId: pro.id,
+    status: 'active',
+    effectiveAt: new Date(),
+    currentPeriodEnd: new Date(Date.now() + 3600000),
+  });
   await db.query('INSERT INTO marketplace_user_entity (id,"auth0Id","displayName",email) VALUES ($1,$2,$3,$4)', [
     otherUser,
     `managed-owner-${otherUser}`,

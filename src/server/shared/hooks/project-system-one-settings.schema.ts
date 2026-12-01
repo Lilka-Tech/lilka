@@ -1,3 +1,4 @@
+// nestjs-doctor-ignore-file security/no-hardcoded-secrets
 import { z } from 'zod';
 
 export const PROJECT_SYSTEM_ONE_SETTINGS_VERSION = 1 as const;

@@ -6,6 +6,8 @@ import { UserSettingsModule } from '../user-settings/user-settings.module';
 import { HistoryTriggerContract } from './domain/contracts/history-trigger.contract';
 import { ChronicleEntity } from './domain/entities/chronicle.entity';
 import { CurationBatchEntity } from './domain/entities/curation-batch.entity';
+import { HistoryCaptureCoverageEntity } from './domain/entities/history-capture-coverage.entity';
+import { HistoryCaptureSegmentEntity } from './domain/entities/history-capture-segment.entity';
 import { HistoryDeletionEntity } from './domain/entities/history-deletion.entity';
 import { HistorySettingEntity } from './domain/entities/history-setting.entity';
 import { HistorySourceEntity } from './domain/entities/history-source.entity';
@@ -54,13 +56,6 @@ import { HistoryRouter } from './inbound/routers/history.router';
 import { HistoryDeletionRouter } from './inbound/routers/history-deletion.router';
 import { MemoryRouter } from './inbound/routers/memory.router';
 import { MemoryEngineRouter } from './inbound/routers/memory-engine.router';
-import { CurationStageSchemaMigrationSeed } from './outbound/seed/curation-stage-schema-migration.seed';
-import { HistoryDeletionSchemaMigrationSeed } from './outbound/seed/history-deletion-schema-migration.seed';
-import { HistorySchemaMigrationSeed } from './outbound/seed/history-schema-migration.seed';
-import { HistorySourceSchemaMigrationSeed } from './outbound/seed/history-source-schema-migration.seed';
-import { HistoryTriggerSchemaMigrationSeed } from './outbound/seed/history-trigger-schema-migration.seed';
-import { HistoryWriteSchemaMigrationSeed } from './outbound/seed/history-write-schema-migration.seed';
-import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curation-schema-migration.seed';
 @Module({
   controllers: [HistoryCaptureController],
   imports: [
@@ -73,6 +68,8 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
       HistorySettingEntity,
       HistorySourceEntity,
       HistoryDeletionEntity,
+      HistoryCaptureCoverageEntity,
+      HistoryCaptureSegmentEntity,
     ]),
     UserSettingsModule,
   ],
@@ -84,11 +81,6 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
     HistoryDeletionRouter,
     CurationBatchService,
     ChroniclePublicationService,
-    HistorySchemaMigrationSeed,
-    HistorySourceSchemaMigrationSeed,
-    HistoryWriteSchemaMigrationSeed,
-    CurationStageSchemaMigrationSeed,
-    HistoryTriggerSchemaMigrationSeed,
     HistoryTriggerService,
     HistoryCaptureCredentialService,
     HistoryRecoveryService,
@@ -99,7 +91,6 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
     HistoryDeletionService,
     HistoryDeletionWorkerService,
     HistoryProviderDeletionService,
-    HistoryDeletionSchemaMigrationSeed,
     { provide: HistoryTriggerContract, useExisting: HistoryTriggerService },
     HistoryService,
     HistoryLilkaSourceService,
@@ -127,7 +118,6 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
     ScopedMemoryMcpGateway,
     BuildMemoryContextUseCase,
     MemoryCurationAuditService,
-    MemoryCurationSchemaMigrationSeed,
   ],
   exports: [
     NativeMemoryStoreService,
@@ -152,7 +142,6 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
     CurationSourceAccessService,
     HistoryReassessmentService,
     CurationTaskToolPolicyService,
-    HistoryTriggerSchemaMigrationSeed,
     HistoryTriggerService,
     HistoryCurationService,
   ],

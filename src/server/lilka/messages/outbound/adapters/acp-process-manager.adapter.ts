@@ -1,11 +1,11 @@
-import { spawnWindowsJob, type WindowsJobLaunch } from '@/server/shared/helpers/windows-job-process';
-import { OwnedAcpProcessTree } from './owned-acp-process-tree';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { spawnWindowsJob, type WindowsJobLaunch } from '@/server/shared/helpers/windows-job-process';
 import { prepareIsolatedAcpLaunch } from './acp-isolated-launch';
+import { OwnedAcpProcessTree } from './owned-acp-process-tree';
 import { terminateAcpProcess } from './terminate-acp-process';
 
 /**
@@ -36,10 +36,13 @@ export class AcpProcessManager implements OnApplicationShutdown {
   private static readonly ownedTerminations = new Set<() => Promise<void>>();
   private static activeProcesses = 0;
   static readonly maxProcesses = 8;
-  static resourceSnapshot() { return { active: this.activeProcesses, limit: this.maxProcesses }; }
+  static resourceSnapshot() {
+    return { active: AcpProcessManager.activeProcesses, limit: AcpProcessManager.maxProcesses };
+  }
   private readonly shutdownCleanupErrors: Error[] = [];
   recordShutdownCleanupFailure(error: unknown): void {
-    if (this.shutdownCleanupErrors.length < 8) this.shutdownCleanupErrors.push(new Error(error instanceof Error ? error.message.slice(0, 4096) : String(error).slice(0, 4096)));
+    if (this.shutdownCleanupErrors.length < 8)
+      this.shutdownCleanupErrors.push(new Error(error instanceof Error ? error.message.slice(0, 4096) : String(error).slice(0, 4096)));
   }
   constructor(
     @InjectPinoLogger(AcpProcessManager.name)
@@ -72,32 +75,60 @@ export class AcpProcessManager implements OnApplicationShutdown {
     // array, so no shell is needed.
     AcpProcessManager.activeProcesses++;
     let counted = true;
-    const release = () => { if (counted) { counted = false; AcpProcessManager.activeProcesses--; } };
+    const release = () => {
+      if (counted) {
+        counted = false;
+        AcpProcessManager.activeProcesses--;
+      }
+    };
     let child: ChildProcess;
     let windowsJob: WindowsJobLaunch | undefined;
-    const processOptions = { stdio: ['pipe', 'pipe', 'pipe'], env, cwd: isolated?.cwd ?? resolveAcpSpawnCwd(command), detached: process.platform !== 'win32' || !!isolated, windowsHide: true } as const;
-    try { if (process.platform === 'win32') {
-      windowsJob = spawnWindowsJob(isolated?.command ?? command, isolated?.args ?? args, { ...processOptions, stdio: ['pipe', 'pipe', 'pipe'] });
-      child = windowsJob.child;
-    } else child = spawn(isolated?.command ?? command, isolated?.args ?? args, {
+    const processOptions = {
       stdio: ['pipe', 'pipe', 'pipe'],
       env,
       cwd: isolated?.cwd ?? resolveAcpSpawnCwd(command),
-      detached: true,
+      detached: process.platform !== 'win32' || !!isolated,
       windowsHide: true,
-    }); } catch (error) { release(); isolated?.cleanup(); throw error; }
+    } as const;
+    try {
+      if (process.platform === 'win32') {
+        windowsJob = spawnWindowsJob(isolated?.command ?? command, isolated?.args ?? args, { ...processOptions, stdio: ['pipe', 'pipe', 'pipe'] });
+        child = windowsJob.child;
+      } else
+        child = spawn(isolated?.command ?? command, isolated?.args ?? args, {
+          stdio: ['pipe', 'pipe', 'pipe'],
+          env,
+          cwd: isolated?.cwd ?? resolveAcpSpawnCwd(command),
+          detached: true,
+          windowsHide: true,
+        });
+    } catch (error) {
+      release();
+      isolated?.cleanup();
+      throw error;
+    }
     let ownedTree: OwnedAcpProcessTree | undefined;
-    try { if (child.pid && process.platform !== 'win32') ownedTree = new OwnedAcpProcessTree(child); }
-    catch (error) {
+    try {
+      if (child.pid && process.platform !== 'win32') ownedTree = new OwnedAcpProcessTree(child);
+    } catch (error) {
       // Ownership inspection failed: never expose this process to callers. Keep its
       // admission lease until direct-child exit is confirmed, including cleanup retries.
       child.on('error', (failure) => this.logger.error(`ACP failed ownership process error: ${failure.message}`));
       let cleanup: Promise<void> | undefined;
-      const cleanupUnverified = (): Promise<void> => cleanup ??= terminateAcpProcess(child)
-        .then(() => { release(); isolated?.cleanup(); AcpProcessManager.ownedTerminations.delete(cleanupUnverified); })
-        .finally(() => { cleanup = undefined; });
+      const cleanupUnverified = (): Promise<void> =>
+        (cleanup ??= terminateAcpProcess(child)
+          .then(() => {
+            release();
+            isolated?.cleanup();
+            AcpProcessManager.ownedTerminations.delete(cleanupUnverified);
+          })
+          .finally(() => {
+            cleanup = undefined;
+          }));
       AcpProcessManager.ownedTerminations.add(cleanupUnverified);
-      void cleanupUnverified().catch((failure) => this.logger.error(`ACP failed ownership cleanup: ${failure instanceof Error ? failure.message : String(failure)}`));
+      void cleanupUnverified().catch((failure) =>
+        this.logger.error(`ACP failed ownership cleanup: ${failure instanceof Error ? failure.message : String(failure)}`),
+      );
       throw error;
     }
 
@@ -131,7 +162,11 @@ export class AcpProcessManager implements OnApplicationShutdown {
       );
     };
 
-    if (windowsJob) void windowsJob.ready.catch(error => { this.logger.error({ code: 'WINDOWS_JOB_SETUP_FAILED', error: error.message }, 'ACP Windows job setup failed'); kill(); });
+    if (windowsJob)
+      void windowsJob.ready.catch((error) => {
+        this.logger.error({ code: 'WINDOWS_JOB_SETUP_FAILED', error: error.message }, 'ACP Windows job setup failed');
+        kill();
+      });
 
     child.once('close', () => {
       // Closing inherited stdio does not prove grandchildren have exited.
@@ -170,10 +205,11 @@ export class AcpProcessManager implements OnApplicationShutdown {
   }
 
   async onApplicationShutdown(): Promise<void> {
-    const settled = await Promise.allSettled([...AcpProcessManager.ownedTerminations].map(terminate => terminate()));
+    const settled = await Promise.allSettled([...AcpProcessManager.ownedTerminations].map((terminate) => terminate()));
     const failures = settled.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
     const cleanupErrors = this.shutdownCleanupErrors.splice(0);
-    if (failures.length || cleanupErrors.length) throw new AggregateError([...failures.map(result=>result.reason), ...cleanupErrors], 'ACP process-tree or resource shutdown incomplete');
+    if (failures.length || cleanupErrors.length)
+      throw new AggregateError([...failures.map((result) => result.reason), ...cleanupErrors], 'ACP process-tree or resource shutdown incomplete');
   }
 
   private parseArgs(rawArgs?: string | null): string[] {

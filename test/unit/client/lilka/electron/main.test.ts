@@ -26,6 +26,7 @@ let allWindowsReturnValue: unknown[] = [];
 const appPaths = new Map<string, string>();
 
 const mockApp = {
+  setName: mock((_name: string) => {}),
   isPackaged: false,
   commandLine: {
     appendSwitch: mock((_switch: string, _value?: string) => {}),
@@ -61,8 +62,11 @@ function MockBrowserWindow(options: Record<string, unknown>) {
     loadURL: mock(async (_url: string) => {}),
     loadFile: mock(async (_filePath: string) => {}),
     webContents: {
+      id: 1,
       openDevTools: mock((_opts?: { mode?: string }) => {}),
       on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
+      send: mock((_channel: string, _payload: unknown) => {}),
+      isDestroyed: () => false,
       setWindowOpenHandler: mock((_handler: (details: { url: string }) => unknown) => {}),
     },
   };
@@ -92,6 +96,7 @@ const mockBrowserSession = {
   cookies: {
     set: mock(async (_cookie: unknown) => {}),
   },
+  on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
 };
 
 const mockSession = {
@@ -149,6 +154,7 @@ mock.module('electron', () => ({
     webContents: mockWebContents,
     screen: mockScreen,
     powerMonitor: mockPowerMonitor,
+    nativeImage: { createFromBuffer: () => ({}), createFromPath: () => ({}) },
   },
   app: mockApp,
   BrowserWindow: MockBrowserWindow,
@@ -163,6 +169,7 @@ mock.module('electron', () => ({
   webContents: mockWebContents,
   screen: mockScreen,
   powerMonitor: mockPowerMonitor,
+  nativeImage: { createFromBuffer: () => ({}), createFromPath: () => ({}) },
 }));
 
 // --- Helpers ---
@@ -340,11 +347,15 @@ describe('Electron Main Process', () => {
       willAttach?.({}, { partition: 'persist:lilka-project-browser:project-123' }, {});
       const hostWebContents = { send: mock((_channel: string, _payload: unknown) => {}), isDestroyed: () => false };
       const webviewContents = {
+        id: 7,
         session: mockBrowserSession,
         hostWebContents,
         loadURL: mock((_url: string) => {}),
         setWindowOpenHandler: mock((_handler: (details: { url: string }) => { action: string }) => {}),
         on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
+        once: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
+        isDestroyed: () => false,
+        isCurrentlyAudible: () => false,
       };
 
       attachHandler?.({}, webviewContents);

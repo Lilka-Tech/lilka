@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DeepPartial } from 'typeorm';
-import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { assertUniqueResourceName } from '@/server/shared/domain/resource-name-uniqueness';
 import type { CommandEntity } from '../entities/command.entity';
 import { CommandRepository } from '../repositories/command.repository';
 

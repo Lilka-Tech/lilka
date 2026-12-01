@@ -42,8 +42,7 @@ export async function querySkillCatalogPage(dataSource: DataSource, input: Skill
         : 'skill.originProjectId=:projectId',
       { projectId: input.projectId },
     );
-  else if (input.includeGlobal === false || input.includeReadOnly === false)
-    query.andWhere("skill.originProjectId IS NOT NULL AND skill.originProjectId!=''");
+  else if (input.includeGlobal === false || input.includeReadOnly === false) query.andWhere("skill.originProjectId IS NOT NULL AND skill.originProjectId!=''");
   if (input.includeReadOnly === false) query.andWhere("(skill.originCapabilityId IS NULL OR skill.originCapabilityId='')");
   if (input.search) {
     if (input.search.length > 200) throw new Error('SKILL_CATALOG_SEARCH_LIMIT');
@@ -62,10 +61,7 @@ export async function querySkillCatalogPage(dataSource: DataSource, input: Skill
         const { files: _files, ...summary } = toSkillResponse({
           ...skill,
           clonedAt: skill.clonedAt
-            ? dataSource.driver.prepareHydratedValue(
-                skill.clonedAt,
-                dataSource.getRepository(SkillEntity).metadata.findColumnWithPropertyName('clonedAt')!,
-              )
+            ? dataSource.driver.prepareHydratedValue(skill.clonedAt, dataSource.getRepository(SkillEntity).metadata.findColumnWithPropertyName('clonedAt')!)
             : null,
           group: skill.groupId ? { id: skill.groupId, name: skill.groupName } : null,
         } as SkillEntity);

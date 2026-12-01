@@ -1,6 +1,6 @@
 import type { EntityManager } from 'typeorm';
-import { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
-import { ContextCheckpointPointerEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint-pointer.entity';
+import { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
+import { ContextCheckpointPointerEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint-pointer.entity';
 import { historyPrivateTaskInventory } from './history-private-task-inventory';
 
 /** Bounded internal stage. Retains identity/provenance, not physical-erasure proof.

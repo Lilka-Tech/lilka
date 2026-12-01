@@ -1,5 +1,5 @@
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { describe, expect, it, mock } from 'bun:test';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { ConversationHistoryWindowService } from '@/server/lilka/messages/domain/services/conversation-history-window.service';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
 import { PrepareConversationContextUseCase } from '@/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case';
@@ -47,7 +47,7 @@ function fixture(tokens: number, actualBudget = false, checkpoint: any = null, l
     currentPrompt: [],
     model: { contextWindow: 10000 } as any,
   };
-  Object.defineProperty(input, "durableHistory", { enumerable: true, get: () => input.history });
+  Object.defineProperty(input, 'durableHistory', { enumerable: true, get: () => input.history });
   return { service, input, events, compact, bound };
 }
 

@@ -89,7 +89,9 @@ it('rejects an explicit collision and allocates a distinct omitted default befor
     { notifyCreated: (data: unknown) => notifications.push(data) } as any,
     { assertTargets: async () => {} } as any,
   );
-  await expect(useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, agentId: 'agent-1', cronExpression: '0 9 * * *', name: ' cron TRIGGER ', isActive: true })).rejects.toThrow('already exists');
+  await expect(
+    useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, agentId: 'agent-1', cronExpression: '0 9 * * *', name: ' cron TRIGGER ', isActive: true }),
+  ).rejects.toThrow('already exists');
   expect(writes).toEqual([]);
   expect(notifications).toEqual([]);
   await useCase.execute({ projectId: 'p-1', type: TriggerType.CRON, agentId: 'agent-1', cronExpression: '0 9 * * *', isActive: false });

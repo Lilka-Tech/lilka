@@ -4,10 +4,10 @@ import {seedRawOrphanPressure} from '../../fixtures/datasets/raw-orphan-pressure
 import {assertRawOrphanRecovered,readRawOrphanState} from '../raw-orphan-pressure.mjs';
 import {createNativePressureJournalOracle} from '../acp-native-pressure.mjs';
 import {visitNativePressureJournal} from '../acp-native-pressure-journal.mjs';
-import {ExecutionJournalService} from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import {ExecutionModelCallEntity} from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
-import {ResponsePartBatchEntity} from '@/server/lilka/execution-traces/domain/entities/response-part-batch.entity';
-import {TraceRedactionService} from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
+import {ExecutionJournalService} from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import {ExecutionModelCallEntity} from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
+import {ResponsePartBatchEntity} from '@/server/lilka/messages/journal/domain/entities/response-part-batch.entity';
+import {TraceRedactionService} from '@/server/lilka/messages/journal/domain/services/trace-redaction.service';
 import {JournalTranscriptSourceService} from '@/server/lilka/messages/domain/services/journal-transcript-source.service';
 import {ConversationOrphanPrefixRecoveryService} from '@/server/lilka/messages/domain/services/conversation-orphan-prefix-recovery.service';
 import {streamResourceSnapshot} from '@/server/lilka/messages/domain/services/stream-resource-budget';

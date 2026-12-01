@@ -64,18 +64,13 @@ it('toggling the control persists the preference and applies the micro-interacti
       <ConversationPresentationSettings />
     </ConversationPresentationProvider>,
   );
-  // Flush the Reveal entry timer so its state settles inside act.
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  const label = view.container.querySelector('.lk-checkbox-label') as HTMLElement;
-  expect(label.getAttribute('data-motion')).toBe('control');
-  // entry motion present on the section wrapper
-  expect(view.container.querySelector('section[data-motion="reveal"]')).not.toBeNull();
-  const checkbox = view.container.querySelector('input[type="checkbox"]') as HTMLInputElement;
-  expect(checkbox.checked).toBe(false);
-  await act(async () => checkbox.click());
-  expect(checkbox.checked).toBe(true);
+  const toggle = view.container.querySelector('[role="switch"]') as HTMLButtonElement;
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
   const persisted = JSON.parse(globalThis.localStorage.getItem('lilka:conversation-presentation:settings-motion') ?? '{}');
   expect(persisted.showMetrics).toBe(true);
   await view.unmount();
@@ -91,11 +86,10 @@ it('drops the micro-interaction under reduced-motion while persistence still wor
       <ConversationPresentationSettings />
     </ConversationPresentationProvider>,
   );
-  const label = view.container.querySelector('.lk-checkbox-label') as HTMLElement;
-  expect(label.getAttribute('data-motion')).toBe('static');
-  expect(view.container.querySelector('section[data-motion="reveal"]')).toBeNull();
-  const checkbox = view.container.querySelector('input[type="checkbox"]') as HTMLInputElement;
-  await act(async () => checkbox.click());
+  const thumb = view.container.querySelector('[role="switch"] span span') as HTMLElement;
+  expect(thumb.style.transition).toBe('none');
+  const toggle = view.container.querySelector('[role="switch"]') as HTMLButtonElement;
+  await act(async () => toggle.click());
   const persisted = JSON.parse(globalThis.localStorage.getItem('lilka:conversation-presentation:settings-motion-rm') ?? '{}');
   expect(persisted.showMetrics).toBe(true);
   await view.unmount();

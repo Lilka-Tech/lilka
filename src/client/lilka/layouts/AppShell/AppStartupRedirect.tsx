@@ -33,7 +33,6 @@ export function AppStartupRedirect() {
     navigate(projectsHubPath('console', 'providers'), { replace: true });
   }, [
     authLoading,
-    location.hash,
     location.pathname,
     location.search,
     navigate,

@@ -15,8 +15,11 @@ describe('stable lifecycle call-site wiring', () => {
     const l = lifecycle();
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
     useCase.agentService = { queryAgentById: async () => ({ id: 'a1', cognitivePolicy: null }) };
-    useCase.conversationService = { create: async (data: any) => ({ ...data, id: 'conversation-1' }), queryById: async () => ({ id: 'conversation-1', projectId: null }) };
-    useCase.messagesRepository = { findHistoryByConversationId: async () => [] };
+    useCase.conversationService = {
+      create: async (data: any) => ({ ...data, id: 'conversation-1' }),
+      queryById: async () => ({ id: 'conversation-1', projectId: null }),
+    };
+    useCase.messagesRepository = { findHistoryByConversationId: async () => [], countUserMessages: async () => 0 };
     useCase.stableLifecycle = l.service;
     useCase.executeForAgent = async function* () {
       yield { type: 'text-delta', text: 'ok' };
@@ -30,8 +33,11 @@ describe('stable lifecycle call-site wiring', () => {
     const l = lifecycle();
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
     useCase.agentService = { queryAgentById: async () => ({ id: 'a1', cognitivePolicy: null }) };
-    useCase.conversationService = { create: async (data: any) => ({ ...data, id: 'conversation-1' }), queryById: async () => ({ id: 'conversation-1', projectId: null }) };
-    useCase.messagesRepository = { findHistoryByConversationId: async () => [] };
+    useCase.conversationService = {
+      create: async (data: any) => ({ ...data, id: 'conversation-1' }),
+      queryById: async () => ({ id: 'conversation-1', projectId: null }),
+    };
+    useCase.messagesRepository = { findHistoryByConversationId: async () => [], countUserMessages: async () => 0 };
     useCase.stableLifecycle = l.service;
     useCase.executeForAgent = // biome-ignore lint/correctness/useYield: Fixture completes a stream without emitting chunks.
       async function* () {
@@ -44,8 +50,11 @@ describe('stable lifecycle call-site wiring', () => {
     const l = lifecycle();
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
     useCase.agentService = { queryAgentById: async () => ({ id: 'a1', cognitivePolicy: null }) };
-    useCase.conversationService = { create: async (data: any) => ({ ...data, id: 'conversation-1' }), queryById: async () => ({ id: 'conversation-1', projectId: null }) };
-    useCase.messagesRepository = { findHistoryByConversationId: async () => [] };
+    useCase.conversationService = {
+      create: async (data: any) => ({ ...data, id: 'conversation-1' }),
+      queryById: async () => ({ id: 'conversation-1', projectId: null }),
+    };
+    useCase.messagesRepository = { findHistoryByConversationId: async () => [], countUserMessages: async () => 0 };
     useCase.stableLifecycle = l.service;
     useCase.executeForAgent = // biome-ignore lint/correctness/useYield: Fixture completes a stream without emitting chunks.
       async function* () {
@@ -58,8 +67,11 @@ describe('stable lifecycle call-site wiring', () => {
     const l = lifecycle();
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
     useCase.agentService = { queryAgentById: async () => ({ id: 'a1', cognitivePolicy: null }) };
-    useCase.conversationService = { create: async (data: any) => ({ ...data, id: 'conversation-1' }), queryById: async () => ({ id: 'conversation-1', projectId: null }) };
-    useCase.messagesRepository = { findHistoryByConversationId: async () => [] };
+    useCase.conversationService = {
+      create: async (data: any) => ({ ...data, id: 'conversation-1' }),
+      queryById: async () => ({ id: 'conversation-1', projectId: null }),
+    };
+    useCase.messagesRepository = { findHistoryByConversationId: async () => [], countUserMessages: async () => 0 };
     useCase.stableLifecycle = l.service;
     useCase.executeForAgent = // biome-ignore lint/correctness/useYield: Fixture completes a stream without emitting chunks.
       async function* () {

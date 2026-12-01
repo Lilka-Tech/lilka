@@ -18,5 +18,7 @@ export function buildDelegatedTaskContext(input: DelegatedTaskContext): string {
     input.originalObjective ? `<original_objective_background>\n${input.originalObjective}\n</original_objective_background>` : '',
     `<received_input>\n${input.receivedInput}\n</received_input>`,
     '</delegated_workflow_execution>',
-  ].filter(Boolean).join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

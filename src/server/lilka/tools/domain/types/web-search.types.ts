@@ -34,12 +34,7 @@ export type WebSearchResponse = {
   truncated?: boolean;
 };
 
-export type WebSearchFailureCode =
-  | 'web_search_disabled'
-  | 'invalid_query'
-  | 'rate_limited'
-  | 'provider_error'
-  | 'provider_misconfigured';
+export type WebSearchFailureCode = 'web_search_disabled' | 'invalid_query' | 'rate_limited' | 'provider_error' | 'provider_misconfigured';
 
 export type WebSearchFailure = {
   error: string;

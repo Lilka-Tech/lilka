@@ -18,7 +18,7 @@ export interface MarketplacePublishDialogProps {
   onPublished?: (listingId: string) => void;
 }
 
-type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'plugin';
+type ListingType = 'agency' | 'agent' | 'skill' | 'theme' | 'iconTheme' | 'tool' | 'toolPack' | 'plugin' | 'hook';
 type VisualPublishMode = 'new' | 'existing';
 type AppearanceThemeEntityLike = {
   name: string;
@@ -209,6 +209,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
   const iconThemesQuery = trpc.appearanceIconRouter.queryAppearanceIcons.useQuery();
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery();
   const toolCatalog = trpc.customToolRouter.list.useQuery({ projectId }, { enabled: Boolean(projectId) && (type === 'tool' || type === 'toolPack') });
+  const hookFilesQuery = trpc.hookConfigurationRouter.listDotAgentsHookFiles.useQuery({ projectId }, { enabled: Boolean(projectId) && type === 'hook' });
 
   const busy = isPackaging || isPublishing;
   const busyRef = useRef(busy);
@@ -315,6 +316,11 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
             agents: agents.map((agent) => buildAgentPublication(agent, tools)),
           };
         }
+      } else if (type === 'hook') {
+        if (!projectId) throw new Error(uiText('console.select.the.artifact.s.owning.project.de5074'));
+        const file = hookFilesQuery.data?.files.find((candidate) => candidate.name === trimmedEntityId);
+        if (!file) throw new Error('Select a .agents/hooks YAML file.');
+        artifact = { yaml: file.yaml };
       } else if (type === 'plugin') {
         if (!pluginFiles.length) throw new Error(uiText('marketplace.publication.chooseFiles'));
         files = pluginFiles;
@@ -435,6 +441,7 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
     { id: 'plugin', label: 'Plugin' },
     { id: 'tool', label: 'Tool' },
     { id: 'toolPack', label: 'Tool pack' },
+    { id: 'hook', label: 'Hook (.agents/hooks)' },
     { id: 'skill', label: 'Skill' },
     { id: 'theme', label: uiText('components.theme.6ae1bc') },
     { id: 'iconTheme', label: uiText('console.icons.3cd9b3') },
@@ -730,6 +737,41 @@ export function MarketplacePublishDialog({ onClose, onPublished, initialTheme }:
                   />
                   <span>{uiText('marketplace.publication.filesCount', { count: pluginFiles.length })}</span>
                 </label>
+              ) : type === 'hook' ? (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <select
+                    className="lk-select lk-control-compact"
+                    value={projectId}
+                    onChange={(event) => {
+                      setProjectId(event.target.value);
+                      setEntityId('');
+                    }}
+                    style={controlStyle}
+                  >
+                    <option value="">{uiText('console.select.a.project.4e671f')}</option>
+                    {(projectsQuery.data ?? []).map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="lk-select lk-control-compact"
+                    value={entityId}
+                    onChange={(event) => setEntityId(event.target.value)}
+                    disabled={!projectId || hookFilesQuery.isLoading}
+                    style={controlStyle}
+                  >
+                    <option value="">
+                      {hookFilesQuery.isLoading ? uiText('components.loading.bca482') : uiText('console.select.bb8d3f', { value0: '.agents/hooks file' })}
+                    </option>
+                    {(hookFilesQuery.data?.files ?? []).map((file) => (
+                      <option key={file.name} value={file.name}>
+                        {file.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               ) : type === 'tool' || type === 'toolPack' ? (
                 <div style={{ display: 'grid', gap: 8 }}>
                   <select
@@ -1029,7 +1071,7 @@ function EntityPicker({
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, {
     enabled: type === 'agency',
   });
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true,}, { enabled: type === 'skill' });
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ metadataOnly: true }, { enabled: type === 'skill' });
 
   const options = (() => {
     if (type === 'agent')
@@ -1323,6 +1365,7 @@ function artifactLabel(type: ListingType): string {
   if (type === 'theme') return uiText('components.theme.6ae1bc');
   if (type === 'tool') return 'Tool';
   if (type === 'toolPack') return 'Tool pack';
+  if (type === 'hook') return 'Hook';
   return uiText('console.icon.theme.c290a9');
 }
 

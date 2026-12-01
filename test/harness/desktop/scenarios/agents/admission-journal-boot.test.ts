@@ -96,7 +96,7 @@ test('real application DataSource initializer awaits old-epoch reconciliation be
     await old.record('old-suspended', scope, 'suspended');
     const database = f.db.options.database;
     await f.db.destroy();
-    const { initializeLilkaDataSource } = await import('@/server/lilka/database/initialize-lilka-data-source');
+    const { initializeLilkaDataSource } = await import('@/server/lilka/bootstrap/initialize-lilka-data-source');
     reopened = await initializeLilkaDataSource({ type: 'sqlite', database: database as string, entities: [], synchronize: false });
     expect(await reopened.query('SELECT requestId,state FROM execution_admission_state ORDER BY requestId')).toEqual([
       { requestId: 'old-running', state: 'interrupted' },

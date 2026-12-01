@@ -11,8 +11,12 @@ export class QueryTaskByIdUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async metadata(id: string) { return this.taskRepository.findMetadataById(id); }
-  async fieldRange(id: string, field: string, offset?: number, limitBytes?: number) { return this.taskRepository.getStoredFieldRange(id, field, offset, limitBytes); }
+  async metadata(id: string) {
+    return this.taskRepository.findMetadataById(id);
+  }
+  async fieldRange(id: string, field: string, offset?: number, limitBytes?: number) {
+    return this.taskRepository.getStoredFieldRange(id, field, offset, limitBytes);
+  }
   async execute(id: string): Promise<TaskEntity | null> {
     this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {

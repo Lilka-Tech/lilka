@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
-import { StreamResourceBudget } from '@/server/lilka/messages/domain/services/stream-resource-budget';
+import { JournalPartBuffer } from '@/server/lilka/messages/journal/application/services/journal-part-buffer';
+import { StreamResourceBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 
 describe('JournalPartBuffer', () => {
   it('queues tool progress without waiting for volume or final stream flush', async () => {

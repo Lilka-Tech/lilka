@@ -125,9 +125,29 @@ describe('QueryTaskExecutionTimelineUseCase', () => {
 });
 
 it('U09 presentation-only timeline reads SQL metadata and journal replay owns messages, without calling full hydration', async () => {
-  let fullReads=0,historyReads=0;
-  const task={id:'fixture-task',status:'running',input:'metadata',createdAt:new Date(),updatedAt:new Date(),stepExecutions:[]};
-  const useCase=new QueryTaskExecutionTimelineUseCase({debug(){}} as never,{findMetadataById:async()=>task,findById:async()=>{fullReads++;return task;}} as never,{queryTaskHistory:async()=>{historyReads++;return[];}} as never);
-  const result=await useCase.execute(task.id,true);
-  expect(result?.messages).toEqual([]);expect(result?.isLive).toBe(true);expect(result?.task).toBe(task);expect(fullReads).toBe(0);expect(historyReads).toBe(0);
+  let fullReads = 0,
+    historyReads = 0;
+  const task = { id: 'fixture-task', status: 'running', input: 'metadata', createdAt: new Date(), updatedAt: new Date(), stepExecutions: [] };
+  const useCase = new QueryTaskExecutionTimelineUseCase(
+    { debug() {} } as never,
+    {
+      findMetadataById: async () => task,
+      findById: async () => {
+        fullReads++;
+        return task;
+      },
+    } as never,
+    {
+      queryTaskHistory: async () => {
+        historyReads++;
+        return [];
+      },
+    } as never,
+  );
+  const result = await useCase.execute(task.id, true);
+  expect(result?.messages).toEqual([]);
+  expect(result?.isLive).toBe(true);
+  expect(result?.task).toBe(task);
+  expect(fullReads).toBe(0);
+  expect(historyReads).toBe(0);
 });

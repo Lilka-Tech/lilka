@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test';
 import { buildScriptSkillFiles, type ScriptSkillDraft } from '@/client/lilka/features/console/views/SkillsView/script-skill-draft';
-const draft: ScriptSkillDraft = { enabled: true, name: 'marker', runtime: 'sh', arguments: 'message', effects: 'Prints a QA marker only.', content: 'printf "%s\\n" "$1"' };
+
+const draft: ScriptSkillDraft = {
+  enabled: true,
+  name: 'marker',
+  runtime: 'sh',
+  arguments: 'message',
+  effects: 'Prints a QA marker only.',
+  content: 'printf "%s\\n" "$1"',
+};
 test('creates a manifest and matching entrypoint together without manual JSON', () => {
   const files = buildScriptSkillFiles(draft, 'QA marker', 'Inert QA skill');
   const manifest = JSON.parse(files[0]!.content);

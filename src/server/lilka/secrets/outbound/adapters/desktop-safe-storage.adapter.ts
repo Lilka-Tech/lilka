@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SafeStoragePort } from '../../domain/ports/safe-storage.port';
-import { decryptWithLocalAesKey, isLocalAesCiphertext } from './local-aes-safe-storage.helper';
-import { LocalAesSafeStorageAdapter } from './local-aes-safe-storage.helper';
 import { ElectronSafeStorageAdapter } from './electron-safe-storage.adapter';
+import { decryptWithLocalAesKey, isLocalAesCiphertext, LocalAesSafeStorageAdapter } from './local-aes-safe-storage.helper';
 
 /**
  * Prefers Electron OS keychain encryption; when unavailable (Bun dev server, tests), falls back to

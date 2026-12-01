@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+
 const ready = new WeakSet<DataSource>();
 /** SQLite owns revision changes, including legacy/raw writers. No file content is read to compare versions. */
 export async function ensureSkillPackageRevisions(db: DataSource): Promise<void> {

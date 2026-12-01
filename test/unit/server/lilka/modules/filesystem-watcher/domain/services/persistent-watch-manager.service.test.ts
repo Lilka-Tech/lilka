@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { type FileChangeEvent, FileChangeHandlerContract } from '@/server/lilka/filesystem-watcher/domain/contracts/file-change-handler.contract';
-import { type FolderFileChangeEvent, PersistentFolderWatchContract } from '@/server/lilka/filesystem-watcher/domain/contracts/persistent-folder-watch.contract';
-import { WatchFilePatternError } from '@/server/lilka/filesystem-watcher/domain/policies/watch-file-pattern.policy';
-import { PersistentWatchManagerService } from '@/server/lilka/filesystem-watcher/domain/services/persistent-watch-manager.service';
+import { type FileChangeEvent, FileChangeHandlerContract } from '@/server/lilka/triggers/domain/filesystem-watcher/contracts/file-change-handler.contract';
+import {
+  type FolderFileChangeEvent,
+  PersistentFolderWatchContract,
+} from '@/server/lilka/triggers/domain/filesystem-watcher/contracts/persistent-folder-watch.contract';
+import { WatchFilePatternError } from '@/server/lilka/triggers/domain/filesystem-watcher/policies/watch-file-pattern.policy';
+import { PersistentWatchManagerService } from '@/server/lilka/triggers/domain/filesystem-watcher/services/persistent-watch-manager.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 class FakePersistentFolderWatchAdapter extends PersistentFolderWatchContract {

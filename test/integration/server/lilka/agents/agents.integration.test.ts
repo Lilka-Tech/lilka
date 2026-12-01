@@ -93,9 +93,11 @@ describe('AgentService integration', () => {
     expect(agent.fallbackModels?.map((model) => model.id)).toEqual([_fallbackModelId]);
 
     const updated = await updateAgent.execute(agent.id, {
+      modelId: _fallbackModelId,
       fallbackModelIds: [_modelId],
     } as any);
 
+    expect(updated.model?.id).toBe(_fallbackModelId);
     expect(updated.fallbackModelIds).toEqual([_modelId]);
     expect(updated.fallbackModels?.map((model) => model.id)).toEqual([_modelId]);
   });

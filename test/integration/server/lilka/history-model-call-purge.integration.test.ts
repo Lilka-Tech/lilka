@@ -2,8 +2,8 @@ import 'reflect-metadata';
 import { expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { purgeHistoryTaskModelCalls } from '@/server/lilka/memories/domain/services/history-task-model-call-purge';
+import { ExecutionModelCallEntity } from '@/server/lilka/messages/journal/domain/entities/execution-model-call.entity';
 
 it('bounds model metadata cleanup, rolls back and preserves foreign and active tasks', async () => {
   const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [ExecutionModelCallEntity], synchronize: true }).initialize();

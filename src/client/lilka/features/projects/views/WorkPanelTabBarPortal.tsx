@@ -1,11 +1,17 @@
-import { type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   editorTabsBarDockedStyle,
   editorTabsBarStyle,
   editorTabsScrollStyleFor,
 } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
-import { type WorkPanelTabsDockView, useWorkPanelTabsHost, workPanelTabsHostForView } from './workPanelTabsHostContext';
+import {
+  auxiliaryViewSupportsDockedTabs,
+  type ReviewAuxiliaryView,
+  useWorkPanelTabsHost,
+  type WorkPanelTabsDockView,
+  workPanelTabsHostForView,
+} from './workPanelTabsHostContext';
 
 export function useWorkPanelTabBarDock(dockView: WorkPanelTabsDockView, dockActive: boolean) {
   const host = useWorkPanelTabsHost();
@@ -13,7 +19,24 @@ export function useWorkPanelTabBarDock(dockView: WorkPanelTabsDockView, dockActi
   return { target, docked: Boolean(target) };
 }
 
-/** Renders a tab strip inline or inside the active work aux menu segment in the title band. */
+/** Full-width 40px top band of the work side panel that hosts browser-style tabs for the active view. */
+export function WorkPanelTopTabBar({ view, title, ariaLabel }: { view: ReviewAuxiliaryView; title: string; ariaLabel: string }) {
+  const host = useWorkPanelTabsHost();
+  const hasTabs = view === 'files' || view === 'terminal' || view === 'browser';
+
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: navigation/tab header container, not a form fieldset.
+    <div className="lk-worktree-bar-band" data-has-tabs={hasTabs ? 'true' : 'false'} role="group" aria-label={ariaLabel}>
+      <div className="lk-work-panel-tabstrip__slot" data-active={view === 'files' ? 'true' : 'false'} ref={host?.setFilesHostEl} />
+      <div className="lk-work-panel-tabstrip__slot" data-active={view === 'terminal' ? 'true' : 'false'} ref={host?.setTerminalHostEl} />
+      <div className="lk-work-panel-tabstrip__slot" data-active={view === 'browser' ? 'true' : 'false'} ref={host?.setBrowserHostEl} />
+      <div className="lk-work-panel-tabstrip__slot" data-active={view === 'subagents' ? 'true' : 'false'} ref={host?.setSubagentsHostEl} />
+      {!hasTabs || !auxiliaryViewSupportsDockedTabs(view) ? <span className="lk-worktree-bar-band__title">{title}</span> : null}
+    </div>
+  );
+}
+
+/** Renders a browser-style tab strip inline or inside the work side-panel top bar. */
 export function WorkPanelTabBarPortal({
   dockView,
   dockActive,

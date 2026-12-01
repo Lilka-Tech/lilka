@@ -1,12 +1,12 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import type { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { assertSkillMemorySources } from '@/server/lilka/skills/domain/services/skill-memory-source-guard';
 import { SkillValidatorService } from '@/server/lilka/skills/domain/services/skill-validator.service';
-import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 

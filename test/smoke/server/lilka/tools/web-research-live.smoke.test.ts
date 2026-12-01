@@ -3,10 +3,10 @@ import { WebFetchService } from '@/server/lilka/tools/application/services/web-f
 import { WebSearchService } from '@/server/lilka/tools/application/services/web-search.service';
 import { HtmlContentExtractorService } from '@/server/lilka/tools/domain/services/html-content-extractor.service';
 import { HttpValidationService } from '@/server/lilka/tools/domain/services/http-validation.service';
-import { WebSearchConfigService } from '@/server/lilka/tools/domain/services/web-search-config.service';
 import { WebOutboundRateLimiterService } from '@/server/lilka/tools/domain/services/web-outbound-rate-limiter.service';
-import { HttpFetchAdapter } from '@/server/lilka/tools/outbound/adapters/http-fetch.adapter';
+import { WebSearchConfigService } from '@/server/lilka/tools/domain/services/web-search-config.service';
 import { DuckDuckGoHtmlWebSearchAdapter } from '@/server/lilka/tools/outbound/adapters/duckduckgo-html-web-search.adapter';
+import { HttpFetchAdapter } from '@/server/lilka/tools/outbound/adapters/http-fetch.adapter';
 import { SearxngWebSearchAdapter } from '@/server/lilka/tools/outbound/adapters/searxng-web-search.adapter';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';

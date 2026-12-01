@@ -1,11 +1,16 @@
+import { FileText, Loader2, Save, Sparkles } from 'lucide-react';
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle';
+import { EditorialBadge, EditorialPanel, EditorialScopeBar, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI, isElectron } from '@/client/lilka/lib/electron';
+import { cn } from '@/client/lilka/lib/utils';
 import { trpc } from '@/client/lilka/service';
 import { HarnessSection } from '../../components/HarnessSection';
 import { RecordingPanel } from '../../components/RecordingPanel';
@@ -16,7 +21,6 @@ import {
   harnessRecordingCardStyle,
   harnessRecordingGridStyle,
   harnessRecordingSecondaryActionsStyle,
-  harnessScopeChipStyle,
   harnessScopeChipsStyle,
 } from '../../harnessUiShared';
 import { useSendRecordingToChat } from '../../hooks/useSendRecordingToChat';
@@ -24,7 +28,7 @@ import { getRecordingPlaybackUrl } from '../../recordingUrls';
 import { globalRecordingSessionManager } from '../../state/globalRecordingSessionManager';
 
 const cardTitleStyle: CSSProperties = {
-  fontSize: 13,
+  fontSize: 13.5,
   fontWeight: 600,
   color: 'var(--lk-fg)',
   lineHeight: 1.35,
@@ -34,7 +38,7 @@ const metaRowStyle: CSSProperties = { display: 'flex', gap: 12, fontSize: 12, co
 const sourcesRowStyle: CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap' };
 const sourceChipStyle: CSSProperties = {
   fontSize: 11,
-  padding: '3px 8px',
+  padding: '2px 8px',
   borderRadius: 999,
   background: 'var(--lk-bg-3)',
   color: 'var(--lk-fg-2)',
@@ -61,10 +65,99 @@ function directoryOf(filePath: string): string {
   return idx > 0 ? filePath.slice(0, idx) : filePath;
 }
 
+function RecordingTranscriptDrawer({ recordingId, projectId, onSaved }: { recordingId: string; projectId: string; onSaved: () => void }) {
+  const transcriptQuery = trpc.recordingRouter.getTranscript.useQuery({ id: recordingId, projectId });
+  const [draft, setDraft] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (transcriptQuery.data) {
+      setDraft(transcriptQuery.data.content ?? '');
+      setDirty(false);
+    }
+  }, [transcriptQuery.data]);
+
+  const saveMutation = trpc.recordingRouter.saveTranscript.useMutation({
+    onSuccess: () => {
+      setDirty(false);
+      setFeedback('transcript.md salvo.');
+      void transcriptQuery.refetch();
+      onSaved();
+    },
+  });
+
+  if (transcriptQuery.isLoading) {
+    return <InlineStatus compact>{uiText('projects.recordings.transcript.loading')}</InlineStatus>;
+  }
+
+  return (
+    <EditorialPanel
+      title={<span className={editorialStyles.mono}>{uiText('paths.transcriptMd')}</span>}
+      badge={<EditorialBadge tone={dirty ? 'warn' : 'ok'}>{dirty ? 'Alterado' : 'Salvo'}</EditorialBadge>}
+      actions={
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={!dirty || saveMutation.isPending}
+          onClick={() => saveMutation.mutate({ id: recordingId, projectId, content: draft })}
+        >
+          <Save size={12} /> {uiText('common.save')}
+        </Button>
+      }
+    >
+      <textarea
+        className={cn(editorialStyles.textarea, editorialStyles.textareaMono)}
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setDirty(true);
+          setFeedback(null);
+        }}
+        placeholder={uiText('projects.recordings.transcript.placeholder')}
+      />
+      {saveMutation.error ? (
+        <InlineStatus tone="error" compact>
+          {saveMutation.error.message}
+        </InlineStatus>
+      ) : feedback ? (
+        <InlineStatus tone="success" compact>
+          {feedback}
+        </InlineStatus>
+      ) : null}
+    </EditorialPanel>
+  );
+}
+
 export function ProjectRecordingsSection({ embedded = false }: { embedded?: boolean } = {}) {
   const { projectId, project } = useActiveProject();
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId });
+  const settingsQuery = trpc.recordingRouter.getSettings.useQuery({ projectId }, { enabled: Boolean(projectId) });
+  const updateSettings = trpc.recordingRouter.updateSettings.useMutation({
+    onSuccess: () => void settingsQuery.refetch(),
+  });
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
+  const [transcriptOpenId, setTranscriptOpenId] = useState<string | null>(null);
+  const [transcribingId, setTranscribingId] = useState<string | null>(null);
+  const [transcriptionError, setTranscriptionError] = useState<string | null>(null);
+
+  const transcribeMutation = trpc.recordingRouter.transcribeRecording.useMutation({
+    onSuccess: async (result, variables) => {
+      setTranscribingId(null);
+      if (result.status !== 'completed') {
+        setTranscriptionError(result.error ?? 'Falha ao transcrever gravação.');
+      } else {
+        setTranscriptionError(null);
+        setTranscriptOpenId(String(variables.id));
+      }
+      await recordingsQuery.refetch();
+    },
+    onError: (err) => {
+      setTranscribingId(null);
+      setTranscriptionError(err.message);
+    },
+  });
+
   const deleteMutation = trpc.recordingRouter.deleteRecording.useMutation({
     onSuccess: async () => {
       setPendingDelete(null);
@@ -82,6 +175,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
   );
 
   const recordings = recordingsQuery.data ?? [];
+  const autoTranscribe = settingsQuery.data?.autoTranscribe ?? false;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: managerVersion intentionally triggers re-sync from the external store
   useEffect(() => {
@@ -105,23 +199,60 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
   const handleSaved = (sessionKey: string) => (recordingId: string) => {
     removeSession(sessionKey);
     setPlayingId(recordingId);
+    void recordingsQuery.refetch();
   };
 
-  const openFolder = (filePath: string) => {
-    void getElectronAPI()?.openPath?.(directoryOf(filePath));
+  const openFolder = (targetPath: string) => {
+    void getElectronAPI()?.openPath?.(targetPath);
   };
 
   const content = (
-    <>
-      {recordingsQuery.isError ? <div role="alert">{uiText('harness.implementation.ui.08')} <button type="button" onClick={() => void recordingsQuery.refetch()}>{uiText('harness.implementation.ui.01')}</button></div> : recordingsQuery.isLoading ? <div role="status">{uiText('harness.implementation.ui.09')}</div> : null}
+    <div className={editorialStyles.stack}>
+      {recordingsQuery.isError ? (
+        <div role="alert">
+          <InlineStatus tone="error">
+            {uiText('harness.implementation.ui.08')}{' '}
+            <button type="button" onClick={() => void recordingsQuery.refetch()}>
+              {uiText('harness.implementation.ui.01')}
+            </button>
+          </InlineStatus>
+        </div>
+      ) : recordingsQuery.isLoading ? (
+        <div role="status">
+          <InlineStatus compact>{uiText('harness.implementation.ui.09')}</InlineStatus>
+        </div>
+      ) : null}
       {setupModalOpen ? <RecordingSetupModal projectId={projectId} onClose={() => setSetupModalOpen(false)} /> : null}
 
-      {embedded && (recordings.length > 0 || sessions.length > 0) ? (
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button variant="default" size="sm" onClick={addSession}>
-            <Icon name="Plus" size="sm" /> {uiText('projects.new.recording.7353bb')}
-          </Button>
-        </div>
+      <EditorialScopeBar
+        title={uiText('projects.recordings.scopeTitle')}
+        path={settingsQuery.data?.recordingsDir ?? null}
+        badges={[
+          { label: `${recordings.length} gravação(ões)`, tone: 'neutral' },
+          { label: autoTranscribe ? 'Transcrição automática' : 'Transcrição sob demanda', tone: autoTranscribe ? 'ok' : 'neutral' },
+        ]}
+        actions={
+          <>
+            <Toggle
+              on={autoTranscribe}
+              disabled={updateSettings.isPending || !projectId}
+              onChange={(checked) => updateSettings.mutate({ projectId, autoTranscribe: checked })}
+              label={uiText('projects.recordings.autoTranscribe')}
+              ariaLabel="Transcrição automática ao encerrar gravação"
+            />
+            {embedded ? (
+              <Button variant="primary" size="sm" onClick={addSession}>
+                <Icon name="Plus" size="sm" /> {uiText('projects.new.recording.7353bb')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+
+      {transcriptionError ? (
+        <InlineStatus tone="error" compact>
+          {transcriptionError}
+        </InlineStatus>
       ) : null}
 
       {sessions.map((id) => (
@@ -135,6 +266,9 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
             const displaySources = rec.sources?.filter((source) => source.type === 'display') ?? [];
             const audioSources = rec.sources?.filter((source) => source.type === 'audio') ?? [];
             const originText = displaySources.map((source) => source.label).join(' · ') || null;
+            const isTranscribing = transcribingId === rec.id && transcribeMutation.isPending;
+            const isTranscriptOpen = transcriptOpenId === rec.id;
+            const folderToOpen = rec.folderPath ?? directoryOf(rec.filePath);
             return (
               <div key={rec.id} style={harnessRecordingCardStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
@@ -143,9 +277,8 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                       {rec.name}
                     </div>
                     <div style={{ ...harnessScopeChipsStyle, marginTop: 6 }}>
-                      <span style={harnessScopeChipStyle} title={project?.name ?? uiText('projects.current.project.dae5e5')}>
-                        {uiText('console.this.project.1bdb3a')}
-                      </span>
+                      <EditorialBadge tone="neutral">{project?.name ?? uiText('console.this.project.1bdb3a')}</EditorialBadge>
+                      <EditorialBadge tone={rec.hasTranscript ? 'ok' : 'neutral'}>{rec.hasTranscript ? 'transcript.md ✓' : 'Sem transcrição'}</EditorialBadge>
                     </div>
                   </div>
                   <button
@@ -200,12 +333,35 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                   </video>
                 )}
 
+                {isTranscriptOpen && <RecordingTranscriptDrawer recordingId={rec.id} projectId={projectId} onSaved={() => void recordingsQuery.refetch()} />}
+
                 <div style={harnessRecordingActionsStyle}>
                   <Button variant={playingId === rec.id ? 'ghost' : 'default'} size="sm" onClick={() => setPlayingId(playingId === rec.id ? null : rec.id)}>
                     <Icon name={playingId === rec.id ? 'Stop' : 'PlayO'} size="sm" />{' '}
                     {playingId === rec.id ? uiText('components.close.7b2006') : uiText('components.watch.3c8d6f')}
                   </Button>
                   <div style={harnessRecordingSecondaryActionsStyle}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={isTranscribing}
+                      onClick={() => {
+                        setTranscriptionError(null);
+                        setTranscribingId(rec.id);
+                        transcribeMutation.mutate({ id: rec.id, projectId });
+                      }}
+                      title={uiText('projects.recordings.transcribeHint')}
+                    >
+                      {isTranscribing ? <Loader2 size={13} /> : <Sparkles size={13} />} {rec.hasTranscript ? 'Retranscrever' : 'Transcrever'}
+                    </Button>
+                    <Button
+                      variant={isTranscriptOpen ? 'primary' : 'ghost'}
+                      size="sm"
+                      onClick={() => setTranscriptOpenId(isTranscriptOpen ? null : rec.id)}
+                      title={uiText('projects.recordings.openTranscriptTitle')}
+                    >
+                      <FileText size={13} /> {uiText('projects.recordings.transcript')}
+                    </Button>
                     <Button variant="ghost" size="sm" onClick={() => void sendToChat(rec)} title={uiText('projects.send.to.chat.6313a8')}>
                       <Icon name="Chat" size="sm" /> Chat
                     </Button>
@@ -213,7 +369,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                       <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
                     </LinkButton>
                     {isElectron() && (
-                      <Button variant="ghost" size="sm" onClick={() => openFolder(rec.filePath)} title={uiText('projects.open.folder.in.finder.2918ee')}>
+                      <Button variant="ghost" size="sm" onClick={() => openFolder(folderToOpen)} title={uiText('projects.open.folder.in.finder.2918ee')}>
                         <Icon name="FolderOpen" size="sm" /> {uiText('components.folder.ea6752')}
                       </Button>
                     )}
@@ -229,7 +385,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
           title={uiText('projects.no.recordings.45168b')}
           description={uiText('projects.start.a.new.session.to.capture.your.screen.and.91ce44')}
           actions={[{ label: uiText('projects.new.recording.7353bb'), variant: 'primary', onClick: addSession }]}
-          density="inline"
+          density="panel"
         />
       ) : null}
       <ConfirmDialog
@@ -246,7 +402,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
           if (!deleteMutation.isPending) setPendingDelete(null);
         }}
       />
-    </>
+    </div>
   );
 
   if (embedded) return content;

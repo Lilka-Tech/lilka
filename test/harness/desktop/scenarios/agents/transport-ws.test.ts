@@ -3,11 +3,11 @@ import { expect, test } from 'bun:test';
 import { createServer } from 'node:http';
 import { initTRPC } from '@trpc/server';
 import WebSocket from 'ws';
-import { attachLocalSubscriptions } from '@/server/lilka/transport/local-subscriptions';
-import { BoundedWsSession, WS_SESSION } from '@/server/lilka/transport/bounded-ws-session';
-import { TransportResourceMiddleware } from '@/server/lilka/transport/transport-resource.middleware';
+import { attachLocalSubscriptions } from '@/server/shared/helpers/http/local-subscriptions';
+import { BoundedWsSession, WS_SESSION } from '@/server/shared/helpers/http/bounded-ws-session';
+import { TransportResourceMiddleware } from '@/server/shared/helpers/http/transport-resource.middleware';
 import { desktopStreamBudget, replayStreamBudget, reserveStreamBytes } from '@/server/lilka/messages/domain/services/stream-resource-budget';
-import { transportSnapshot, transportOwner, type TransportOwner } from '@/server/lilka/transport/transport-owner';
+import { transportSnapshot, transportOwner, type TransportOwner } from '@/server/shared/helpers/http/transport-owner';
 
 function gate() { let release!: () => void; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; }
 function listen(server: ReturnType<typeof createServer>) { return new Promise<number>((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', () => { const address = server.address(); if (!address || typeof address === 'string') reject(Error('ADDRESS')); else resolve(address.port); }); }); }

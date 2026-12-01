@@ -133,7 +133,7 @@ export class HistoryReassessmentService {
           taskId: task.id,
           deletionId: authority.reassessment!.deletionId,
           writeId: authority.reassessment!.writeId,
-          agencyVersion: task.agencyVersionId ?? 'seed-v1',
+          agencyVersion: 'git',
           promptVersion: curationPromptVersion(task.input),
           publishedAt: new Date().toISOString(),
         };

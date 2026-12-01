@@ -1,10 +1,11 @@
-import { describe, test, expect, spyOn } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import lockfile from 'proper-lockfile';
 import { WhisperModelStore } from '@/server/lilka/tools/application/services/whisper-model-store';
+
 const payload = new TextEncoder().encode('synthetic public checkpoint');
 const hash = createHash('sha256').update(payload).digest('hex');
 const catalog = { tiny: `https://official.invalid/${hash}/tiny.pt`, alias: `https://official.invalid/${hash}/tiny.pt` };
@@ -27,7 +28,10 @@ test('a compromised publication lock reports failure and preserves the existing 
     expect(state.error).toBeTruthy();
     expect(await readFile(join(dir, 'tiny.pt'), 'utf8')).toBe('original corrupt checkpoint');
     expect(await readdir(dir)).toEqual(['tiny.pt']);
-  } finally { lock.mockRestore(); await rm(dir, { recursive: true, force: true }); }
+  } finally {
+    lock.mockRestore();
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 async function settled(store: WhisperModelStore) {
   for (let i = 0; i < 200; i++) {

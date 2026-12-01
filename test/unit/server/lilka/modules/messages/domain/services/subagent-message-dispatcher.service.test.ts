@@ -89,7 +89,16 @@ describe('SubagentMessageDispatcherService', () => {
       message: 'please investigate',
     });
 
-    expect(result).toEqual({ text: 'child answer', conversationMessage: { sourceConversationId: 'parent-1', sourceConversationTitle: 'Parent chat', targetConversationId: 'child-1', targetConversationTitle: 'child-1', message: 'please investigate' } });
+    expect(result).toEqual({
+      text: 'child answer',
+      conversationMessage: {
+        sourceConversationId: 'parent-1',
+        sourceConversationTitle: 'Parent chat',
+        targetConversationId: 'child-1',
+        targetConversationTitle: 'child-1',
+        message: 'please investigate',
+      },
+    });
     expect(captured?.conversationMessage).toEqual(result.conversationMessage);
     expect(captured).toMatchObject({
       conversationId: 'child-1',

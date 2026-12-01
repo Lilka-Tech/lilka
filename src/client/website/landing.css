@@ -860,6 +860,12 @@ html:has(.landing) {
   color: var(--ink-3);
   font-size: 15px;
 }
+.download-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  font-size: 14px;
+}
 .landing-footer {
   display: flex;
   flex-wrap: wrap;

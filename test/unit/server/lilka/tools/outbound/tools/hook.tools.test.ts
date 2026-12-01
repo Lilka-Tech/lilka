@@ -107,6 +107,7 @@ describe('native hook workspace tools', () => {
             inputTemplate: '{}',
           },
           failurePolicy: { kind: 'stop' },
+          parallel: false,
         },
       ],
     };

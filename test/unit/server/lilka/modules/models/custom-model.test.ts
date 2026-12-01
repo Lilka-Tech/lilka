@@ -41,7 +41,6 @@ test('custom models reject recursive, automatic and choice targets', () => {
   expect(() => assertCustomModelTarget(model())).not.toThrow();
 });
 
-
 test('an unconfigured imported credential cannot use the provider default key', () => {
   const source = model();
   source.provider.credentials![0].apiKey = '';
@@ -50,7 +49,6 @@ test('an unconfigured imported credential cannot use the provider default key', 
   expect(selected.provider.configurationRequired).toBe(true);
   expect(source.provider.apiKey).toBe('default');
 });
-
 
 test('a missing primary key cannot borrow a configured named key', () => {
   const source = model();

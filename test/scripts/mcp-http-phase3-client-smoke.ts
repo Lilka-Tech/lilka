@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
-import { McpConnectionAdapter } from '../../src/server/lilka/mcps/outbound/adapters/mcp-connection.adapter';
 import { McpSecurityPolicyService } from '../../src/server/lilka/mcps/domain/services/mcp-security-policy.service';
+import { McpConnectionAdapter } from '../../src/server/lilka/mcps/outbound/adapters/mcp-connection.adapter';
 import { McpTransport } from '../../src/server/shared/enums/tools/mcp-transport.enum';
 import { withoutGeneration } from '../../src/server/shared/modules/ai/generation-execution-policy';
+
 const url = process.argv[2];
 assert.match(url, /^https:\/\/127\.0\.0\.1:\d+\/mcp$/);
 const adapter = new McpConnectionAdapter({ info() {}, error() {}, debug() {}, warn() {} } as never, new McpSecurityPolicyService(), {

@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createServer } from 'node:net';
 import { chromium } from '@playwright/test';
 import { createTRPCClient, httpLink } from '@trpc/client';
+
 let fixture = JSON.parse(await readFile(process.env.LILKA_RELOAD_SESSION_FILE, 'utf8'));
 assert.equal(fixture.apiOrigin, 'http://127.0.0.1:59401');
 const temp = await mkdtemp(path.join(tmpdir(), 'lilka-auth-reload-'));
@@ -139,9 +140,9 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!localStorage.getItem('lilka:api-auth-session'));
   const refreshDeadline = Date.now() + 30_000;
-  while (!refreshStatuses.includes(503) && Date.now() < refreshDeadline) await new Promise(r => setTimeout(r, 100));
+  while (!refreshStatuses.includes(503) && Date.now() < refreshDeadline) await new Promise((r) => setTimeout(r, 100));
   assert(refreshStatuses.includes(503), 'Expired access did not attempt real refresh during API outage');
-  await new Promise(r => setTimeout(r, 500));
+  await new Promise((r) => setTimeout(r, 500));
   assert.equal(ready, false);
   const preserved = await page.evaluate(() => JSON.parse(localStorage.getItem('lilka:api-auth-session')));
   assert(preserved.refreshToken === fixture.refreshToken, 'Transient refresh failure must preserve the renewable credential');
@@ -155,7 +156,7 @@ try {
   assert(refreshStatuses.includes(200), 'Retry did not perform a real refresh');
   const refreshed = await page.evaluate(() => JSON.parse(localStorage.getItem('lilka:api-auth-session')));
   assert(refreshed.refreshToken !== fixture.refreshToken, 'Real refresh must rotate the persisted credential');
-  const sessionState = await fetch(`${fixture.apiOrigin}/__qa/session-state`, { headers: { 'x-qa-control': fixture.controlToken } }).then(r => r.json());
+  const sessionState = await fetch(`${fixture.apiOrigin}/__qa/session-state`, { headers: { 'x-qa-control': fixture.controlToken } }).then((r) => r.json());
   assert.equal(sessionState.active, 1);
   assert(sessionState.total >= 2);
   const revocation = await fetch(`${fixture.apiOrigin}/__qa/revoke-session`, { method: 'POST', headers: { 'x-qa-control': fixture.controlToken } });
@@ -169,7 +170,8 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => localStorage.getItem('lilka:api-auth-session') === null, { timeout: 30_000 });
   const revokeDeadline = Date.now() + 30_000;
-  while ((await client.userSettingsRouter.queryUserSettings.query()).activeAccountId !== null && Date.now() < revokeDeadline) await new Promise(r => setTimeout(r, 100));
+  while ((await client.userSettingsRouter.queryUserSettings.query()).activeAccountId !== null && Date.now() < revokeDeadline)
+    await new Promise((r) => setTimeout(r, 100));
   assert.equal((await client.userSettingsRouter.queryUserSettings.query()).activeAccountId, null);
   assert(refreshStatuses.includes(401), 'Revoked refresh did not fail with real API 401');
   assert.equal(ready, false);

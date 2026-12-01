@@ -45,7 +45,15 @@ export type AxNode = {
 
 export type AccessibilityTreeResult =
   | { ok: true; source: 'ax'; app: string; tree: AxNode }
-  | { ok: false; source: 'ax'; app: string; error: string; errorCode?: 'AX_TIMEOUT' | 'AX_COLLECTION_LIMIT' | 'AX_NO_WINDOW' | 'AX_PROCESS_FAILED'; durationMs?: number; coverageIncomplete?: boolean };
+  | {
+      ok: false;
+      source: 'ax';
+      app: string;
+      error: string;
+      errorCode?: 'AX_TIMEOUT' | 'AX_COLLECTION_LIMIT' | 'AX_NO_WINDOW' | 'AX_PROCESS_FAILED';
+      durationMs?: number;
+      coverageIncomplete?: boolean;
+    };
 
 export type MouseButton = 'left' | 'right' | 'middle';
 

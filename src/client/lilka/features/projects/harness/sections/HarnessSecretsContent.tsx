@@ -1,5 +1,9 @@
-import { type CSSProperties, type FormEvent, useState } from 'react';
+import { Copy, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
+import { EditorialBadge, EditorialPanel, editorialStyles } from '@/client/lilka/components/ui/EditorialSurface';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { RemoteSessionControls } from '@/client/lilka/features/account/RemoteSessionControls';
@@ -9,67 +13,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ManagedProjectSecretsPanel } from './ManagedProjectSecretsPanel';
 
-const stackStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: 14,
-  width: '100%',
-  minWidth: 0,
-};
-
-const fieldStyle: CSSProperties = {
-  display: 'grid',
-  gap: 6,
-  minWidth: 0,
-  flex: '1 1 200px',
-};
-
-const fieldLabelStyle: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: 'var(--lk-fg-2)',
-  lineHeight: '20px',
-};
-
-const inputStyle: CSSProperties = {
-  width: '100%',
-  minWidth: 0,
-  minHeight: 36,
-  boxSizing: 'border-box',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 'var(--lk-r-sm)',
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  padding: '0 10px',
-  fontSize: 12.5,
-};
-
-const formGridStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 10,
-  alignItems: 'end',
-  width: '100%',
-};
-
-const fullWidthStatusStyle: CSSProperties = { width: '100%', boxSizing: 'border-box' };
-
-const rowStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  minWidth: 0,
-  boxSizing: 'border-box',
-  gap: 10,
-  alignItems: 'center',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  padding: '10px 12px',
-  background: 'var(--lk-bg-2)',
-};
-
-const sectionStyle: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, width: '100%', minWidth: 0 };
-
-/** Project-scoped secrets: create and use in this harness; team secrets need Lilka Cloud sync. */
+/** Project-scoped secrets managed directly in `.agents/.env`, plus optional Lilka Cloud team secrets. */
 export function HarnessSecretsContent() {
   const auth = useAuth();
   const project = useOptionalActiveProject();
@@ -85,17 +29,25 @@ function ScopedHarnessSecrets() {
   const remoteProjectId = useOptionalActiveProject()?.remoteId ?? null;
   const utils = trpc.useUtils();
 
+  const envInfo = trpc.localSecretRouter.getProjectEnvInfo?.useQuery?.({ projectId: localProjectId ?? '' }, { enabled: Boolean(localProjectId) });
   const projectSecrets = trpc.localSecretRouter.listUserProjectSecrets.useQuery({ projectId: localProjectId ?? '' }, { enabled: Boolean(localProjectId) });
 
-  const createProject = trpc.localSecretRouter.createUserProjectSecret.useMutation({
-    onSuccess: () => void utils.localSecretRouter.listUserProjectSecrets.invalidate(),
+  const upsertProject = trpc.localSecretRouter.upsertUserProjectSecret.useMutation({
+    onSuccess: () => {
+      void utils.localSecretRouter.listUserProjectSecrets.invalidate();
+      void utils.localSecretRouter?.getProjectEnvInfo?.invalidate?.();
+    },
   });
   const revokeProject = trpc.localSecretRouter.revokeUserProjectSecret.useMutation({
-    onSuccess: () => void utils.localSecretRouter.listUserProjectSecrets.invalidate(),
+    onSuccess: () => {
+      void utils.localSecretRouter.listUserProjectSecrets.invalidate();
+      void utils.localSecretRouter?.getProjectEnvInfo?.invalidate?.();
+    },
   });
   const revealProject = trpc.localSecretRouter.revealUserProjectSecret.useMutation();
 
   const [revealed, setRevealed] = useState<Record<string, string>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
   const subscriptionPath = `/projects/${localProjectId}/harness/settings/subscription`;
@@ -110,12 +62,24 @@ function ScopedHarnessSecrets() {
     setRevealed((current) => ({ ...current, [secretId]: result.value }));
   };
 
+  const copySecret = async (secretId: string) => {
+    if (!localProjectId) return;
+    let secretValue = revealed[secretId];
+    if (!secretValue) {
+      const result = await revealProject.mutateAsync({ projectId: localProjectId, secretId });
+      secretValue = result.value;
+    }
+    await navigator.clipboard?.writeText(secretValue);
+    setCopiedId(secretId);
+    setTimeout(() => setCopiedId((cur) => (cur === secretId ? null : cur)), 1600);
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!localProjectId || !value) return;
     const trimmedName = name.trim();
     if (!trimmedName) return;
-    void createProject.mutateAsync({ projectId: localProjectId, name: trimmedName, value }).then(() => {
+    void upsertProject.mutateAsync({ projectId: localProjectId, name: trimmedName, value }).then(() => {
       setName('');
       setValue('');
     });
@@ -123,113 +87,169 @@ function ScopedHarnessSecrets() {
 
   const loading = Boolean(localProjectId) && projectSecrets.isLoading;
   const queryError = projectSecrets.error;
+  const existingNames = new Set((projectSecrets.data ?? []).map((item) => item.name));
+  const isUpdating = Boolean(name.trim() && existingNames.has(name.trim()));
 
   if (!localProjectId) {
     return (
-      <InlineStatus compact tone="info" style={fullWidthStatusStyle}>
+      <InlineStatus compact tone="info">
         {uiText('secrets.local.project.scope.needs.active.project.c9e2a1')}
       </InlineStatus>
     );
   }
 
   return (
-    <div style={stackStyle}>
+    <div className={editorialStyles.stack}>
       {cloudVaultReady ? <RemoteSessionControls /> : null}
-      <p style={{ margin: 0, maxWidth: '65ch', fontSize: 12.5, color: 'var(--lk-fg-2)', lineHeight: 1.5 }}>
-        {uiText('secrets.harness.resource.description.7c1a90')}
-      </p>
+
+      <EditorialPanel
+        eyebrow="DotAgents · .env"
+        title={`${uiText('secrets.harness.scope.project.secrets.b2e8f1')} (.env)`}
+        description={
+          <>
+            {uiText('harness.secrets.help.lead')} <code>{uiText('paths.dotAgentsEnv')}</code> {uiText('harness.secrets.help.permission')} <code>0600</code>
+            {uiText('harness.secrets.help.outsideSqlite')} <code>{'${NOME_DA_VARIAVEL}'}</code> {uiText('harness.secrets.help.usage')}
+          </>
+        }
+        badge={
+          <EditorialBadge mono tone="accent">
+            {uiText('harness.secrets.count', { count: projectSecrets.data?.length ?? 0 })}
+          </EditorialBadge>
+        }
+      >
+        {envInfo?.data?.envPath ? (
+          <div
+            className={editorialStyles.scopePath}
+            style={{ padding: '7px 10px', borderRadius: 'var(--lk-r-sm)', background: 'var(--lk-bg)', border: '1px solid var(--lk-border-soft)' }}
+          >
+            {envInfo.data.envPath}
+          </div>
+        ) : null}
+
+        {envInfo?.data?.missingKeys && envInfo.data.missingKeys.length > 0 ? (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <InlineStatus compact tone="info">
+              {uiText('harness.secrets.missing.prefix')} <code>{uiText('paths.envExample')}</code> {uiText('harness.secrets.missing.suffix')}{' '}
+              <code>{uiText('paths.env')}</code> {uiText('harness.secrets.missing.hint')}
+            </InlineStatus>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {envInfo.data.missingKeys.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setName(key)}
+                  style={{
+                    fontSize: 11,
+                    fontFamily: 'var(--lk-font-mono)',
+                    padding: '3px 9px',
+                    borderRadius: 999,
+                    border: '1px solid color-mix(in srgb, var(--lk-warn) 45%, var(--lk-border))',
+                    background: 'var(--lk-warn-bg)',
+                    color: 'var(--lk-warn)',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                  }}
+                >
+                  + {key}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <form onSubmit={submit} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+            <FormField
+              label={uiText('secrets.name')}
+              aria-label={uiText('secrets.projectPersonal.name')}
+              value={name}
+              placeholder={uiText('secrets.name.placeholder')}
+              onChange={(event) => setName(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <FormField
+              label={uiText('secrets.value')}
+              aria-label={uiText('secrets.projectPersonal.value')}
+              type="password"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          </div>
+          <Button type="submit" variant="primary" size="sm" style={{ height: 34 }} disabled={upsertProject.isPending || !name.trim() || !value}>
+            {isUpdating ? 'Atualizar' : uiText('secrets.create')}
+          </Button>
+        </form>
+
+        {upsertProject.error ? <InlineStatus tone="error">{upsertProject.error.message}</InlineStatus> : null}
+      </EditorialPanel>
 
       {loading ? (
-        <InlineStatus compact style={fullWidthStatusStyle}>
-          {uiText('secrets.harness.loading.b8e330')}
-        </InlineStatus>
+        <InlineStatus compact>{uiText('secrets.harness.loading.b8e330')}</InlineStatus>
       ) : queryError ? (
-        <InlineStatus compact tone="error" style={fullWidthStatusStyle}>
+        <InlineStatus compact tone="error">
           {queryError.message}
         </InlineStatus>
       ) : (
         <>
-          <section style={sectionStyle}>
-            <strong style={fieldLabelStyle}>{uiText('secrets.harness.scope.project.secrets.b2e8f1')}</strong>
-            <form style={formGridStyle} onSubmit={submit}>
-              <label style={fieldStyle}>
-                <span style={fieldLabelStyle}>{uiText('secrets.name')}</span>
-                <input
-                  aria-label={uiText('secrets.projectPersonal.name')}
-                  value={name}
-                  placeholder={uiText('secrets.name.placeholder')}
-                  onChange={(event) => setName(event.target.value)}
-                  style={inputStyle}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-              </label>
-              <label style={fieldStyle}>
-                <span style={fieldLabelStyle}>{uiText('secrets.value')}</span>
-                <input
-                  aria-label={uiText('secrets.projectPersonal.value')}
-                  type="password"
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                  style={inputStyle}
-                />
-              </label>
-              <button type="submit" className="lk-btn" style={{ minHeight: 36 }} disabled={createProject.isPending || !name.trim() || !value}>
-                {uiText('secrets.create')}
-              </button>
-            </form>
-            {createProject.error ? (
-              <InlineStatus tone="error" style={fullWidthStatusStyle}>
-                {createProject.error.message}
-              </InlineStatus>
-            ) : null}
+          <EditorialPanel eyebrow="Variáveis Armazenadas" title={uiText('harness.secrets.activeTitle')} flush>
             {projectSecrets.data?.length === 0 ? (
-              <InlineStatus compact style={fullWidthStatusStyle}>
-                {uiText('secrets.harness.empty.scope.a1d6e9')}
-              </InlineStatus>
+              <div style={{ padding: 16 }}>
+                <InlineStatus compact>{uiText('secrets.harness.empty.scope.a1d6e9')}</InlineStatus>
+              </div>
             ) : (
-              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8, width: '100%' }}>
+              <ul className={editorialStyles.rowList} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {(projectSecrets.data ?? []).map((secret) => (
-                  <li key={secret.id} style={rowStyle}>
-                    <code
-                      style={{
-                        flex: '1 1 220px',
-                        minWidth: 0,
-                        overflowWrap: 'anywhere',
-                        wordBreak: 'break-word',
-                        whiteSpace: 'pre-wrap',
-                        fontFamily: 'var(--lk-ff-mono, monospace)',
-                        fontSize: 13,
-                      }}
-                    >
-                      {secret.name}
-                    </code>
-                    <code style={{ flex: '1 1 100px', minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', color: 'var(--lk-fg-3)', fontSize: 12 }}>
-                      {revealed[secret.id] ?? uiText('secrets.masked')}
-                    </code>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minWidth: 0 }}>
-                      <button type="button" className="lk-btn-ghost" onClick={() => void toggleReveal(secret.id)}>
+                  <li key={secret.id} className={editorialStyles.rowItem} style={{ flexWrap: 'wrap' }}>
+                    <div className={editorialStyles.rowItemText} style={{ flex: '1 1 220px' }}>
+                      <code className={editorialStyles.mono} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)', overflowWrap: 'anywhere' }}>
+                        {secret.name}
+                      </code>
+                      <code className={editorialStyles.rowItemMono} style={{ overflowWrap: 'anywhere' }}>
+                        {revealed[secret.id] ?? uiText('secrets.masked')}
+                      </code>
+                    </div>
+                    <div className={editorialStyles.inlineActions}>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => void toggleReveal(secret.id)}>
+                        {revealed[secret.id] ? <EyeOff size={13} /> : <Eye size={13} />}
                         {revealed[secret.id] ? uiText('secrets.hide') : uiText('secrets.reveal')}
-                      </button>
-                      <button
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => void copySecret(secret.id)} title={uiText('harness.secrets.copyValue')}>
+                        <Copy size={13} /> {copiedId === secret.id ? 'Copiado' : 'Copiar'}
+                      </Button>
+                      <Button
                         type="button"
-                        className="lk-btn-ghost"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setName(secret.name);
+                          setValue('');
+                        }}
+                      >
+                        <Pencil size={13} /> {uiText('common.edit')}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
                         disabled={revokeProject.isPending}
                         onClick={() => revokeProject.mutate({ projectId: localProjectId, secretId: secret.id })}
                       >
-                        {uiText('secrets.revoke')}
-                      </button>
+                        <Trash2 size={13} /> {uiText('secrets.revoke')}
+                      </Button>
                     </div>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+          </EditorialPanel>
 
           {cloudVaultReady && remoteProjectId ? (
             <ManagedProjectSecretsPanel remoteProjectId={remoteProjectId} />
           ) : (
-            <InlineStatus compact tone="info" style={fullWidthStatusStyle}>
+            <InlineStatus compact tone="info">
               {uiText('secrets.harness.team.scope.needs.cloud.link.e5c8b3')}
             </InlineStatus>
           )}

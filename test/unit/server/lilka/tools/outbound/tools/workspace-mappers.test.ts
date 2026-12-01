@@ -15,12 +15,34 @@ describe('WorkspaceToolsMappers.mapModelSummary', () => {
       contextWindow: 200_000,
     } as any);
 
-    expect(summary).toEqual({ id: 'model-1', name: 'gpt-5', provider: 'openai', supportsTools: true, contextWindow: 200_000 });
+    expect(summary).toEqual({
+      id: 'model-1',
+      name: 'gpt-5',
+      provider: 'openai',
+      supportsTools: true,
+      contextWindow: 200_000,
+      interactionKind: undefined,
+      supportsStreaming: undefined,
+      pricePerMTokensIn: null,
+      pricePerMTokensOut: null,
+      pricePerMTokensCachedIn: null,
+    });
   });
 
   it('falls back to "Unknown" provider and null context window', () => {
     const summary = mappers.mapModelSummary({ id: 'model-2', name: 'local-model', provider: null, supportsTools: false, contextWindow: null } as any);
-    expect(summary).toEqual({ id: 'model-2', name: 'local-model', provider: 'Unknown', supportsTools: false, contextWindow: null });
+    expect(summary).toEqual({
+      id: 'model-2',
+      name: 'local-model',
+      provider: 'Unknown',
+      supportsTools: false,
+      contextWindow: null,
+      interactionKind: undefined,
+      supportsStreaming: undefined,
+      pricePerMTokensIn: null,
+      pricePerMTokensOut: null,
+      pricePerMTokensCachedIn: null,
+    });
   });
 });
 

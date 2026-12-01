@@ -475,7 +475,7 @@ h3 {
 	background: var(--lk-panel);
 }
 .legal-footer-inner {
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: 1fr 1fr 1fr;
 	gap: 32px;
 	padding: 32px 0 24px;
 	color: var(--lk-muted);

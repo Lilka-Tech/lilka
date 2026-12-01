@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { initTRPC } from '@trpc/server';
-import { attachLocalSubscriptions } from '../../src/server/lilka/transport/local-subscriptions';
+import { attachLocalSubscriptions } from '../../src/server/shared/helpers/http/local-subscriptions';
 
 const temporary = mkdtempSync(path.join(tmpdir(), 'lilka-subscription-latency-'));
 const output = path.resolve('output/playwright/subscription-latency-electron/proof.json');

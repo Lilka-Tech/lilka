@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 
 export const criticalRoots = [
   'src/server/lilka/messages/',
-  'src/server/lilka/database/',
+  'src/server/shared/database/',
   'src/server/lilka/filesystem/',
   'src/server/api/marketplace/',
   'src/server/api/billing/',

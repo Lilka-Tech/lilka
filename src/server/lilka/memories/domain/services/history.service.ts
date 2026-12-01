@@ -146,7 +146,14 @@ export class HistoryService {
   }
 
   async configure(
-    input: { projectId?: string; policy?: HistoryPolicy; chroniclesEnabled?: boolean; chronicleModelId?: string | null; trainingDataConsent?: boolean; rules?: ProjectHistoryRule[] },
+    input: {
+      projectId?: string;
+      policy?: HistoryPolicy;
+      chroniclesEnabled?: boolean;
+      chronicleModelId?: string | null;
+      trainingDataConsent?: boolean;
+      rules?: ProjectHistoryRule[];
+    },
     expectedVersion?: number,
     expectedSettingId?: string,
   ): Promise<HistorySettingEntity> {

@@ -11,43 +11,57 @@ export type PageSeo = {
   structuredData?: Record<string, unknown> | Record<string, unknown>[];
 };
 
-const HOME_DESCRIPTION =
+const COMPANY_TITLE = 'Lilka Tech — Software and AI systems that do the work';
+const COMPANY_DESCRIPTION = 'Lilka Tech builds custom software and integrated AI agencies that run real work, with human control over critical changes.';
+const LILKA_TITLE = 'Lilka — Turn intent into systems that run';
+const LILKA_DESCRIPTION =
   'Tell Lilka how you want something to work. Lilka turns it into an agentic system and runs it — no magic, everything you can see, control, and refine.';
+const GITHUB_ORG = 'https://github.com/Lilka-Tech';
 
-const HOME_STRUCTURED_DATA: Record<string, unknown>[] = [
+const COMPANY_STRUCTURED_DATA: Record<string, unknown>[] = [
   {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'Lilka',
+    name: 'Lilka Tech',
     url: SITE_ORIGIN,
     logo: DEFAULT_OG_IMAGE,
-    sameAs: ['https://github.com/Lilka-Tech/lilka'],
-  },
-  {
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: 'Lilka',
-    url: SITE_ORIGIN,
-    applicationCategory: 'DeveloperApplication',
-    operatingSystem: 'macOS, Windows',
-    description: HOME_DESCRIPTION,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    sameAs: [GITHUB_ORG],
   },
   {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'Lilka',
+    name: 'Lilka Tech',
     url: SITE_ORIGIN,
+  },
+];
+
+const LILKA_STRUCTURED_DATA: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Lilka',
+    url: `${SITE_ORIGIN}/lilka`,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'macOS, Windows, Linux',
+    description: LILKA_DESCRIPTION,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   },
 ];
 
 const pageSeoByPath: Record<string, PageSeo> = {
   '/': {
-    title: 'Lilka — Turn intent into systems that run',
-    description: HOME_DESCRIPTION,
+    title: COMPANY_TITLE,
+    description: COMPANY_DESCRIPTION,
     lang: 'en',
     canonicalPath: '/',
-    structuredData: HOME_STRUCTURED_DATA,
+    structuredData: COMPANY_STRUCTURED_DATA,
+  },
+  '/lilka': {
+    title: LILKA_TITLE,
+    description: LILKA_DESCRIPTION,
+    lang: 'en',
+    canonicalPath: '/lilka',
+    structuredData: LILKA_STRUCTURED_DATA,
   },
   '/security': {
     title: 'Security and trust — Lilka',
@@ -152,7 +166,7 @@ export function applyPageSeo(pathname: string) {
   setMeta('og:url', canonicalUrl, true);
   setMeta('og:image', DEFAULT_OG_IMAGE, true);
   setMeta('og:type', 'website', true);
-  setMeta('og:site_name', 'Lilka', true);
+  setMeta('og:site_name', seo.canonicalPath === '/' ? 'Lilka Tech' : 'Lilka', true);
   setMeta('og:locale', ogLocale, true);
   setMeta('twitter:card', 'summary_large_image');
   setMeta('twitter:title', seo.title);

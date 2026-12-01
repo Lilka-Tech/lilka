@@ -1,22 +1,22 @@
-import {contextSourceBudget} from '@/server/lilka/messages/domain/services/stream-resource-budget';
 import { NormalizedTeamStore } from '@/server/lilka/messages/domain/services/normalized-team-store';
+import { contextSourceBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 import 'reflect-metadata';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
+import { ToolCallPermissionEntity } from '@/server/lilka/agents/capabilities/domain/entities/tool-call-permission.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
-import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { SubagentMessageDispatcherContract } from '@/server/lilka/messages/domain/contracts/subagent-message-dispatcher.contract';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { AcpTeamCoordinatorService, type AcpTeamPlan } from '@/server/lilka/messages/domain/services/acp-team-coordinator.service';
 import { PersistedSubagentService } from '@/server/lilka/messages/domain/services/persisted-subagent.service';
 import { SubagentDeliveryService } from '@/server/lilka/messages/domain/services/subagent-delivery.service';
 import { MessagesRepositoryAdapter } from '@/server/lilka/messages/outbound/adapters/messages.repository.adapter';
-import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
-import { SubagentMessageDispatcherContract } from '@/server/lilka/messages/domain/contracts/subagent-message-dispatcher.contract';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createLilkaSqliteDataSource } from '../../../../shared/lilka-sqlite-test-db';
 
@@ -282,7 +282,9 @@ async function fixture() {
     workerCalls,
     leaderCalls,
     coordinator,
-    setLeaderStream: (generate: any) => { ai.generateStream = generate; },
+    setLeaderStream: (generate: any) => {
+      ai.generateStream = generate;
+    },
     dispatcher,
     deliveries,
     setFailBeforeSubmit: (value = true) => {
@@ -563,14 +565,12 @@ it('deduplicates repeated worker sends within one leader turn while allowing ide
     expect((await f.coordinator().start({ ...f.plan, generationRunId: randomUUID() as UUID })).success).toBe(true);
     f.setRepeatFollowup();
     for (let turn = 0; turn < 2; turn++) {
-      const result = await f
-        .coordinator()
-        .continueTeam({
-          callerConversationId: f.root.id,
-          subagentId: f.plan.leaderConversationId,
-          message: 'Same intentional root follow-up',
-          accountUserId: f.account,
-        });
+      const result = await f.coordinator().continueTeam({
+        callerConversationId: f.root.id,
+        subagentId: f.plan.leaderConversationId,
+        message: 'Same intentional root follow-up',
+        accountUserId: f.account,
+      });
       expect(result.success).toBe(true);
       expect(f.workerCalls).toHaveLength(4 + turn * 2);
     }
@@ -598,16 +598,14 @@ it('recovers failed leader synthesis with its original USER and completed worker
     });
     expect(claim.mode).toBe('retry');
     f.setFailBeforeSubmit(false);
-    const recovered = await f
-      .coordinator()
-      .continueTeam({
-        callerConversationId: f.root.id,
-        subagentId: f.plan.leaderConversationId,
-        accountUserId: f.account,
-        message: f.plan.objective,
-        generationRunId: claim.generationRunId,
-        resumedReceipt: claim.receipt,
-      });
+    const recovered = await f.coordinator().continueTeam({
+      callerConversationId: f.root.id,
+      subagentId: f.plan.leaderConversationId,
+      accountUserId: f.account,
+      message: f.plan.objective,
+      generationRunId: claim.generationRunId,
+      resumedReceipt: claim.receipt,
+    });
     expect(recovered.success).toBe(true);
     expect(recovered.attempt).toBe(2);
     expect(recovered.attemptHistory).toHaveLength(1);
@@ -629,14 +627,12 @@ it('SC17 revoking a worker grant between turns blocks the next action before wor
     const calls = f.workerCalls.length;
     await f.db.getRepository(ToolCallPermissionEntity).delete({ agentId: f.leader.id, advisorAgentId: f.workers[0].id });
     await expect(
-      f
-        .coordinator()
-        .continueTeam({
-          callerConversationId: f.root.id,
-          subagentId: f.plan.leaderConversationId,
-          message: 'must reject revoked worker',
-          accountUserId: f.account,
-        }),
+      f.coordinator().continueTeam({
+        callerConversationId: f.root.id,
+        subagentId: f.plan.leaderConversationId,
+        message: 'must reject revoked worker',
+        accountUserId: f.account,
+      }),
     ).rejects.toThrow('ACP_TEAM_LEADER_WORKER_NOT_GRANTED');
     expect(f.workerCalls.length).toBe(calls);
   } finally {
@@ -658,14 +654,54 @@ it('SC16 concurrent receipt inspection cannot regress completed worker to stale 
   }
 });
 
-it('holds leader context until actual provider return settles after receiver throws, including cleanup rejection',async()=>{
- const f=await fixture(),baseline=contextSourceBudget.snapshot().usedBytes;
- await f.db.getRepository(ConversationEntity).save({id:f.plan.leaderConversationId,parentConversationId:f.root.id,targetId:f.leader.id,projectId:f.plan.projectId,title:'Coordenador',kind:'agent',surface:'chat'} as never);
- const messages=new MessagesRepositoryAdapter(f.db.getRepository(MessageEntity),logger);
- await messages.createUserConversationMessage(f.plan.leaderConversationId,[{type:'text',text:'owned leader history'}],f.account);
- let release!:()=>void,entered!:()=>void;const held=new Promise<void>(resolve=>{release=resolve;}),cleanupEntered=new Promise<void>(resolve=>{entered=resolve;});
- f.setLeaderStream(async function*(){try{yield{type:'text-delta',text:'leader prefix'};}finally{entered();await held;throw Error('provider-cleanup-failed');}});
- const operation=f.coordinator().start({...f.plan,generationRunId:randomUUID() as UUID,emit:chunk=>{if(chunk.type==='subagent-text-delta')throw Error('receiver-capacity');}});
- try{await Promise.race([cleanupEntered,new Promise((_,reject)=>setTimeout(()=>reject(Error('PROVIDER_RETURN_NOT_CALLED')),2000))]);expect(contextSourceBudget.snapshot().usedBytes).toBeGreaterThan(baseline);release();const result=await operation;expect(result.success).toBe(false);expect(result.error).toBe('receiver-capacity');expect(contextSourceBudget.snapshot().usedBytes).toBe(baseline);}
- finally{release();await operation.catch(()=>undefined);}
+it('holds leader context until actual provider return settles after receiver throws, including cleanup rejection', async () => {
+  const f = await fixture(),
+    baseline = contextSourceBudget.snapshot().usedBytes;
+  await f.db.getRepository(ConversationEntity).save({
+    id: f.plan.leaderConversationId,
+    parentConversationId: f.root.id,
+    targetId: f.leader.id,
+    projectId: f.plan.projectId,
+    title: 'Coordenador',
+    kind: 'agent',
+    surface: 'chat',
+  } as never);
+  const messages = new MessagesRepositoryAdapter(f.db.getRepository(MessageEntity), logger);
+  await messages.createUserConversationMessage(f.plan.leaderConversationId, [{ type: 'text', text: 'owned leader history' }], f.account);
+  let release!: () => void, entered!: () => void;
+  const held = new Promise<void>((resolve) => {
+      release = resolve;
+    }),
+    cleanupEntered = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+  f.setLeaderStream(async function* () {
+    try {
+      yield { type: 'text-delta', text: 'leader prefix' };
+    } finally {
+      entered();
+      await held;
+      // biome-ignore lint/correctness/noUnsafeFinally: fixture must fail cleanup after signalling entry.
+      throw Error('provider-cleanup-failed');
+    }
+  });
+  const operation = f.coordinator().start({
+    ...f.plan,
+    generationRunId: randomUUID() as UUID,
+    emit: (chunk) => {
+      if (chunk.type === 'subagent-text-delta') throw Error('receiver-capacity');
+    },
+  });
+  try {
+    await Promise.race([cleanupEntered, new Promise((_, reject) => setTimeout(() => reject(Error('PROVIDER_RETURN_NOT_CALLED')), 2000))]);
+    expect(contextSourceBudget.snapshot().usedBytes).toBeGreaterThan(baseline);
+    release();
+    const result = await operation;
+    expect(result.success).toBe(false);
+    expect(result.error).toBe('receiver-capacity');
+    expect(contextSourceBudget.snapshot().usedBytes).toBe(baseline);
+  } finally {
+    release();
+    await operation.catch(() => undefined);
+  }
 });

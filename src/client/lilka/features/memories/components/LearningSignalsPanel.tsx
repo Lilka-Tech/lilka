@@ -1,7 +1,7 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t } from '@/client/lilka/i18n';
+import { projectHarnessPath } from '@/client/lilka/lib/projectWorkspaceStorage';
 import { trpc } from '@/client/lilka/service';
 import type { NativeMemoryTargetInput } from '@/server/lilka/memories/inbound/dtos/memory.dto';
 import { MemorySection } from './MemorySection';

@@ -18,5 +18,6 @@ export abstract class RunnerJobRepository {
     outcome: Record<string, unknown>,
     usage: Record<string, number>,
   ): Promise<void>;
+  abstract recordModelUsage(runId: string, attemptId: string, runnerId: string, call: number, usage: Record<string, number>): Promise<void>;
   abstract recoverStale(now?: Date): Promise<number>;
 }

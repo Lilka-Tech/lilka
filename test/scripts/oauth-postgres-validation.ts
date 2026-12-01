@@ -3,14 +3,15 @@ import 'reflect-metadata';
 import { strict as assert } from 'node:assert';
 import { createHash, randomBytes } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { DesktopSignInEntity } from '@/server/api/auth/domain/entities/desktop-sign-in.entity';
 import { AuthSessionEntity } from '@/server/api/auth/domain/entities/auth-session.entity';
-import { UserEntity } from '@/server/api/users/domain/entities/user.entity';
+import { DesktopSignInEntity } from '@/server/api/auth/domain/entities/desktop-sign-in.entity';
+import { hashAuthToken } from '@/server/api/auth/domain/services/auth-token.helpers';
 import { DesktopSignInService } from '@/server/api/auth/domain/services/desktop-sign-in.service';
 import { GoogleIdTokenVerifierService } from '@/server/api/auth/domain/services/google-id-token-verifier.service';
-import { TypeOrmAuthSessionRepository } from '@/server/api/auth/outbound/adapters/typeorm-auth-session.repository';
 import { RefreshAuthSessionUseCase } from '@/server/api/auth/domain/use-cases/refresh-auth-session.use-case';
-import { hashAuthToken } from '@/server/api/auth/domain/services/auth-token.helpers';
+import { TypeOrmAuthSessionRepository } from '@/server/api/auth/outbound/adapters/typeorm-auth-session.repository';
+import { UserEntity } from '@/server/api/users/domain/entities/user.entity';
+
 const provision = await Bun.file(`${process.env.CLOUD_FIXTURE_OUTPUT}/provision.json`).json();
 if (provision.fixture !== true || !process.env.DATABASE_URL) throw Error('Isolated fixture required');
 const db = await new DataSource({

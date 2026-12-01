@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'bun:test';
 import { DataSource } from 'typeorm';
-import { SqliteVecExtensionService } from '@/server/lilka/database/sqlite-vec.service';
+import { SqliteVecExtensionService } from '@/server/shared/database/sqlite-vec.service';
 
 const databases: DataSource[] = [];
 afterEach(async () => {

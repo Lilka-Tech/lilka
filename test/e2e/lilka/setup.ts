@@ -11,7 +11,6 @@ import { AppearanceIconsModule } from '@/server/lilka/appearance-icons/appearanc
 import { AppearanceThemesModule } from '@/server/lilka/appearance-themes/appearance-themes.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
-import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
@@ -26,6 +25,7 @@ import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/boo
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
 import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
+import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
@@ -48,10 +48,10 @@ export async function createE2EApp(modules: any[] = [], options: E2EAppOptions =
   const builder = Test.createTestingModule({
     imports: [
       TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
-      TRPCModule.forRoot({}),
+      TRPCModule.forRoot({ context: DesktopTrpcContext }),
 
       GlobalModule,
-      DatabaseModule,
+      UserSettingsModule,
       ProjectsModule,
       LoggerModule.forRoot({
         pinoHttp: {
@@ -60,6 +60,7 @@ export async function createE2EApp(modules: any[] = [], options: E2EAppOptions =
       }),
       ...modules,
     ],
+    providers: [DesktopTrpcContext],
   });
 
   try {

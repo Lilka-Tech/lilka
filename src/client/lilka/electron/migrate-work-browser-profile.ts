@@ -1,10 +1,7 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { app, session } from 'electron';
-import {
-  getLegacyWorkBrowserPartition,
-  getWorkBrowserPartition,
-} from '../features/projects/views/browser/workBrowserPartition';
+import { getLegacyWorkBrowserPartition, getWorkBrowserPartition } from '../features/projects/views/browser/workBrowserPartition';
 
 const MIGRATIONS_FILE = 'lilka-work-browser-profile-migrations.json';
 

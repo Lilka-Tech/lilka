@@ -41,8 +41,14 @@ export function UsageTab() {
   if (usage.isError)
     return (
       <InlineStatus tone="error">
-        {uiText('console.could.not.load.usage.652e8c')} <button type="button" onClick={() => void usage.refetch()}>{uiText('harness.implementation.ui.01')}</button>
-        <details><summary>{uiText('harness.implementation.ui.23')}</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{usage.error?.message}</pre></details>
+        {uiText('console.could.not.load.usage.652e8c')}{' '}
+        <button type="button" onClick={() => void usage.refetch()}>
+          {uiText('harness.implementation.ui.01')}
+        </button>
+        <details>
+          <summary>{uiText('harness.implementation.ui.23')}</summary>
+          <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{usage.error?.message}</pre>
+        </details>
       </InlineStatus>
     );
   if (!usage.data || usage.data.calls === 0) {

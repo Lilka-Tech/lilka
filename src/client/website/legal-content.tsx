@@ -146,7 +146,8 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
           <>
             <p>
               <strong>Lilka Desktop</strong> stores projects, agents, agencies, memories, conversations, and settings primarily on the local device (including
-              an SQLite database in <code>~/.lilka/</code> and workspace folders you designate).
+              an SQLite database in <code>~/.config/lilkatech/lilka/</code> — or <code>~/.lilka/</code> for installations created before the unified config root
+              — and workspace folders you designate).
             </p>
             <p>
               <strong>Work and Harness</strong> organize conversations, files, changes, and shared project resources. Sharing harness via Git replicates only
@@ -345,10 +346,11 @@ export const legalDocuments: Record<LegalKind, LegalDocument> = {
           <>
             <p>
               The local database, caches, recordings, and app state remain on the device. Uninstalling Lilka Desktop does not automatically remove project
-              folders or the <code>~/.lilka/</code> directory.
+              folders or the local data directory (<code>~/.config/lilkatech/lilka/</code> for new installations, <code>~/.lilka/</code> for existing ones).
             </p>
             <p>
-              To delete local data, remove projects in the app, delete associated folders, and optionally delete <code>~/.lilka/</code> manually after backup.
+              To delete local data, remove projects in the app, delete associated folders, and optionally delete the local data directory (
+              <code>~/.config/lilkatech/lilka/</code> or <code>~/.lilka/</code>) manually after backup.
             </p>
           </>
         ),

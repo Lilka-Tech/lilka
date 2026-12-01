@@ -1,10 +1,10 @@
-import { type CSSProperties, type ReactNode, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { RetainedLazySurface } from '@/client/lilka/components/molecules/RetainedLazySurface';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
 import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editor-surface-contract';
-import { RetainedLazySurface } from '@/client/lilka/components/molecules/RetainedLazySurface';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
 import { EditorTerminalSessionLifetimeOwner } from '@/client/lilka/features/code/components/TerminalSessionLifetimeOwner';
 import { EditorProvider, useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
@@ -22,12 +22,15 @@ import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelVi
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { resolveReviewFilePath } from './reviewWorkspacePaths';
 import { SubagentsPanel } from './SubagentsPanel';
+import { WorkPanelTopTabBar } from './WorkPanelTabBarPortal';
 import { useWorkAuxiliaryNavigation } from './workAuxiliaryNavigation';
 import { useWorkConversationIndexHost } from './workConversationIndexHostContext';
-import { toWorkspaceSelectionInput } from './workspace-selection-input';
 import { resolveWorkspaceFilesRoot } from './workspace-files-root';
+import { toWorkspaceSelectionInput } from './workspace-selection-input';
 
-const CodeEditorArea = lazy(() => import('@/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.js').then(module => ({ default: module.CodeEditorArea })));
+const CodeEditorArea = lazy(() =>
+  import('@/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.js').then((module) => ({ default: module.CodeEditorArea })),
+);
 
 const explorerShellStyle: CSSProperties = {
   flex: 1,
@@ -264,10 +267,131 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
     </div>
   );
 
+  const sectionLabel = uiText(
+    (
+      {
+        files: 'projects.workspace.files.705374',
+        terminal: 'work.terminal',
+        subagents: 'subagents.title',
+        browser: 'components.browser.d4fd11',
+        conversations: 'components.conversations.86d0e6',
+        tasks: 'projects.tasks.and.runs.1c0514',
+        changes: 'chat.changes.bf529a',
+      } as Record<string, string>
+    )[auxiliaryView] ?? 'harness.implementation.ui.28',
+  );
+
   return (
     <>
-      {/* biome-ignore lint/a11y/useSemanticElements: this is a navigation toolbar container, not a form fieldset. */}
-      <div className="lk-worktree-bar-band" role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
+      <div className="lk-work-side-panel-main">
+        <WorkPanelTopTabBar view={auxiliaryView} title={sectionLabel} ariaLabel={uiText('projects.side.panel.view.f35076')} />
+        <div
+          role="region"
+          aria-label={sectionLabel}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          {auxiliaryView === 'tasks' ? <AgencyTasksPanel /> : null}
+          {showConversationsOption ? (
+            <nav
+              aria-label={uiText('work.threads')}
+              data-chat-conversation-index
+              ref={conversationIndexHost?.setHostEl}
+              style={{
+                flex: 1,
+                minHeight: 0,
+                minWidth: 0,
+                flexDirection: 'column',
+                display: auxiliaryView === 'conversations' ? 'flex' : 'none',
+              }}
+            />
+          ) : null}
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              minWidth: 0,
+              display: auxiliaryView === 'files' || auxiliaryView === 'changes' ? 'flex' : 'none',
+            }}
+          >
+            <RetainedLazySurface active={auxiliaryView === 'files' || auxiliaryView === 'changes'}>
+              <Suspense fallback={null}>
+                <CodeEditorArea
+                  surfaceActive={auxiliaryView === 'files' || auxiliaryView === 'changes'}
+                  workspaceChange={workspaceChange}
+                  auxiliaryActive={auxiliaryView === 'changes'}
+                  auxiliaryContent={
+                    auxiliaryView === 'changes' ? (
+                      <ChangesPanel
+                        changes={visibleChanges}
+                        isLoading={changesQuery.isLoading}
+                        error={(changesQuery.error ?? null) as Error | null}
+                        showHeader={false}
+                        showRepositoryGroups={false}
+                        parentConversationId={activeConversationId}
+                        onOpenFile={handleOpenChange}
+                      />
+                    ) : null
+                  }
+                  onEditorTabActivate={activateFiles}
+                  onFileSaved={() => void changesQuery.refetch()}
+                  permanentExplorerTab
+                  explorerContent={explorerContent}
+                  separateTerminalTabs
+                  onTerminalShortcut={() => void handleNewTerminal()}
+                  dockTabsInTitleBar={auxiliaryView === 'files' ? 'files' : null}
+                />
+              </Suspense>
+            </RetainedLazySurface>
+          </div>
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              minWidth: 0,
+              display: auxiliaryView === 'terminal' ? 'flex' : 'none',
+            }}
+          >
+            <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} onRequestCreateTerminal={handleNewTerminal} />
+          </div>
+          {activeConversationId ? (
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                minWidth: 0,
+                display: auxiliaryView === 'subagents' ? 'flex' : 'none',
+              }}
+            >
+              <SubagentsPanel
+                key={activeConversationId}
+                parentConversationId={activeConversationId}
+                parentAgentId={parentAgentId}
+                workspaceCwd={projectRoot}
+                visible={auxiliaryView === 'subagents'}
+                onBack={() => setAuxiliaryView(showConversationsOption ? 'conversations' : 'files')}
+              />
+            </div>
+          ) : null}
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              minWidth: 0,
+              display: auxiliaryView === 'browser' ? 'flex' : 'none',
+            }}
+          >
+            <WorkBrowserPanel projectId={projectId ?? ''} visible={auxiliaryView === 'browser'} />
+          </div>
+        </div>
+      </div>
+      <div className="lk-work-aux-rail">
+        <div className="lk-work-aux-rail__top" aria-hidden="true" />
         <ReviewPanelViewToggle
           view={auxiliaryView}
           onViewChange={selectAuxiliaryView}
@@ -276,123 +400,6 @@ function WorkspaceFilesPanelContent({ showChangesOption, showConversationsOption
           onNavigateToFilesRoot={navigateToFilesRoot}
           expandToFill
         />
-      </div>
-      <div
-        role="region"
-        aria-label={uiText(
-          (
-            {
-              files: 'projects.workspace.files.705374',
-              terminal: 'work.terminal',
-              subagents: 'subagents.title',
-              browser: 'components.browser.d4fd11',
-              conversations: 'components.conversations.86d0e6',
-              tasks: 'projects.tasks.and.runs.1c0514',
-              changes: 'chat.changes.bf529a',
-            } as Record<string, string>
-          )[auxiliaryView] ?? 'harness.implementation.ui.28',
-        )}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        {auxiliaryView === 'tasks' ? <AgencyTasksPanel /> : null}
-        {showConversationsOption ? (
-          <nav
-            aria-label={uiText('work.threads')}
-            data-chat-conversation-index
-            ref={conversationIndexHost?.setHostEl}
-            style={{
-              flex: 1,
-              minHeight: 0,
-              minWidth: 0,
-              flexDirection: 'column',
-              display: auxiliaryView === 'conversations' ? 'flex' : 'none',
-            }}
-          />
-        ) : null}
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            minWidth: 0,
-            display: auxiliaryView === 'files' || auxiliaryView === 'changes' ? 'flex' : 'none',
-          }}
-        >
-          <RetainedLazySurface active={auxiliaryView === 'files' || auxiliaryView === 'changes'}>
-          <Suspense fallback={null}>
-          <CodeEditorArea
-            surfaceActive={auxiliaryView === 'files' || auxiliaryView === 'changes'}
-            workspaceChange={workspaceChange}
-            auxiliaryActive={auxiliaryView === 'changes'}
-            auxiliaryContent={
-              auxiliaryView === 'changes' ? (
-                <ChangesPanel
-                  changes={visibleChanges}
-                  isLoading={changesQuery.isLoading}
-                  error={(changesQuery.error ?? null) as Error | null}
-                  showHeader={false}
-                  showRepositoryGroups={false}
-                  parentConversationId={activeConversationId}
-                  onOpenFile={handleOpenChange}
-                />
-              ) : null
-            }
-            onEditorTabActivate={activateFiles}
-            onFileSaved={() => void changesQuery.refetch()}
-            permanentExplorerTab
-            hideExplorerTab
-            explorerContent={explorerContent}
-            separateTerminalTabs
-            onTerminalShortcut={() => void handleNewTerminal()}
-            dockTabsInTitleBar={auxiliaryView === 'files' ? 'files' : null}
-          />
-          </Suspense>
-          </RetainedLazySurface>
-        </div>
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            minWidth: 0,
-            display: auxiliaryView === 'terminal' ? 'flex' : 'none',
-          }}
-        >
-          <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} onRequestCreateTerminal={handleNewTerminal} />
-        </div>
-        {activeConversationId ? (
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              minWidth: 0,
-              display: auxiliaryView === 'subagents' ? 'flex' : 'none',
-            }}
-          >
-            <SubagentsPanel
-              key={activeConversationId}
-              parentConversationId={activeConversationId}
-              parentAgentId={parentAgentId}
-              workspaceCwd={projectRoot}
-              visible={auxiliaryView === 'subagents'}
-              onBack={() => setAuxiliaryView(showConversationsOption ? 'conversations' : 'files')}
-            />
-          </div>
-        ) : null}
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            minWidth: 0,
-            display: auxiliaryView === 'browser' ? 'flex' : 'none',
-          }}
-        >
-          <WorkBrowserPanel projectId={projectId ?? ''} visible={auxiliaryView === 'browser'} />
-        </div>
       </div>
     </>
   );
@@ -421,12 +428,13 @@ export function WorkspaceFilesProviders({ projectId, localFolderPath, children }
   const [searchParams] = useSearchParams();
   const requestedRepository = searchParams.get('repository');
   const filesWorkspace = useMemo(
-    () => resolveWorkspaceFilesRoot({
-      localFolderPath,
-      repositories: worktrees.data?.repositories,
-      selection: worktrees.data?.selection,
-      requestedRepositoryPath: requestedRepository,
-    }),
+    () =>
+      resolveWorkspaceFilesRoot({
+        localFolderPath,
+        repositories: worktrees.data?.repositories,
+        selection: worktrees.data?.selection,
+        requestedRepositoryPath: requestedRepository,
+      }),
     [localFolderPath, worktrees.data?.repositories, worktrees.data?.selection, requestedRepository],
   );
 
@@ -454,13 +462,13 @@ export function WorkspaceFilesPanel({
   return (
     <WorkspaceFilesProviders projectId={projectId} localFolderPath={localFolderPath}>
       <aside
-        className="lk-work-side-panel-surface"
+        className="lk-work-side-panel-surface lk-work-side-panel-shell"
         style={{
           flex: 1,
           width: '100%',
           minWidth: 0,
           display: 'flex',
-          flexDirection: 'column',
+          flexDirection: 'row',
           minHeight: 0,
           background: 'transparent',
         }}

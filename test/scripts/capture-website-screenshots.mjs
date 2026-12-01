@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { connect as netConnect } from 'node:net';
@@ -189,8 +190,10 @@ await waitForVite();
 
 if (process.env.LILKA_SCREENSHOT_ACTIVATE_TRIGGERS === '1') {
   const { execFileSync } = await import('node:child_process');
+  const unifiedRoot = `${process.env.HOME}/.config/lilkatech/lilka`;
+  const dataRoot = process.env.LILKA_DATA_DIR ?? (existsSync(unifiedRoot) ? unifiedRoot : `${process.env.HOME}/.lilka`);
   execFileSync('sqlite3', [
-    process.env.LILKA_DB_PATH ?? `${process.env.HOME}/.lilka/lilka.db`,
+    process.env.LILKA_DB_PATH ?? `${dataRoot}/lilka.db`,
     `UPDATE trigger_entity SET isActive = 1 WHERE id = '${TRIGGER_MEMORY_EXTRACTION}';`,
   ]);
 }

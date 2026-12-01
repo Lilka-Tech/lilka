@@ -1,5 +1,5 @@
-import { TaskExecutionEpochFence } from './task-execution-epoch';
 import { trpcClient } from '@/client/lilka/service';
+import { TaskExecutionEpochFence } from './task-execution-epoch';
 
 type EventListener = (event: Record<string, unknown>) => void;
 
@@ -248,7 +248,13 @@ export class TaskLiveSubscriptionManager {
           }
           const sequence = typeof event.sequence === 'number' ? event.sequence : null;
           const partIndex = typeof event.partIndex === 'number' ? event.partIndex : undefined;
-          if (sequence !== null && partIndex !== undefined && (sequence < entry.lastMessageSequence || (sequence === entry.lastMessageSequence && entry.lastMessagePartIndex !== undefined && partIndex <= entry.lastMessagePartIndex))) return;
+          if (
+            sequence !== null &&
+            partIndex !== undefined &&
+            (sequence < entry.lastMessageSequence ||
+              (sequence === entry.lastMessageSequence && entry.lastMessagePartIndex !== undefined && partIndex <= entry.lastMessagePartIndex))
+          )
+            return;
           // Advance only after every semantic observer applied this event.
           for (const listener of entry.messageListeners) listener(event);
           if (sequence !== null) {

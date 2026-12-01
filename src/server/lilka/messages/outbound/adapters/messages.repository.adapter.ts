@@ -1,25 +1,25 @@
-import { materializeJournalHistory, visitJournalMessageParts } from '@/server/lilka/messages/domain/services/journal-history-materializer';
-import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
-import { preflightMessageJournalReference } from '@/server/lilka/messages/domain/services/message-journal-reference.service';
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, In, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { assertHistoryDiagnosticWriteAllowed } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
+import { materializeJournalHistory, visitJournalMessageParts } from '@/server/lilka/messages/domain/services/journal-history-materializer';
+import { preflightMessageJournalReference } from '@/server/lilka/messages/domain/services/message-journal-reference.service';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import { journalTranscriptReferenceFromParts } from '@/server/shared/helpers/journal-transcript-reference';
 import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { AssistantGenerationResult, ParsedUserPrompt, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { MessageEntity } from '../../domain/entities/message.entity';
 import {
   type InterruptedAssistantPersistence,
-  type MessageStoredField,
   type MessageFieldRange,
   type MessageHistoryCursor,
   type MessageHistoryPage,
-  type PresentedHistoryMessage,
+  type MessageStoredField,
   MessagesRepository,
+  type PresentedHistoryMessage,
 } from '../../domain/repositories/messages.repository';
 
 const MESSAGE_PAYLOAD_FIELDS = [
@@ -94,8 +94,16 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     }
   }
 
-  async visitDurableMessageJournalParts(conversationId: UUID, messageId: UUID, consume: (part: StoredStreamPart) => Promise<void>, signal?: AbortSignal): Promise<void> {
-    const [row] = await this.messageRepo.query('SELECT id,conversationId,CASE WHEN length(CAST(streamParts AS BLOB))<=2048 THEN streamParts ELSE NULL END streamParts FROM message_entity WHERE id=? AND conversationId=?', [messageId, conversationId]);
+  async visitDurableMessageJournalParts(
+    conversationId: UUID,
+    messageId: UUID,
+    consume: (part: StoredStreamPart) => Promise<void>,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const [row] = await this.messageRepo.query(
+      'SELECT id,conversationId,CASE WHEN length(CAST(streamParts AS BLOB))<=2048 THEN streamParts ELSE NULL END streamParts FROM message_entity WHERE id=? AND conversationId=?',
+      [messageId, conversationId],
+    );
     if (!row || typeof row.streamParts !== 'string') throw new Error('JOURNAL_TRANSCRIPT_REFERENCE_REQUIRED');
     const message = { id: row.id, conversationId: row.conversationId, streamParts: JSON.parse(row.streamParts) } as MessageEntity;
     await visitJournalMessageParts(this.messageRepo.manager, message, consume, signal);
@@ -180,15 +188,22 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
   }
 
   async findContextMessageById(id: UUID, owner: ContextSourceOwner): Promise<MessageEntity> {
-    return runSerializedManagerTransaction(this.messageRepo.manager, async (manager) => owner.hydrate(async () => {
-      const fields = this.messageRepo.metadata.columns.map((column) => `COALESCE(length(CAST("${column.databaseName.replaceAll('"', '""')}" AS BLOB)),0)`).join(' + ');
-      const [row] = await manager.query(`SELECT COUNT(*) rows,COALESCE(SUM(${fields}),0) bytes FROM message_entity WHERE id=?`, [id]);
-      return { rows: Number(row.rows), bytes: Number(row.bytes) };
-    }, async () => {
-      const row = await manager.getRepository(MessageEntity).findOneBy({ id });
-      if (!row) throw new NotFoundException(`Message not found: ${id}`);
-      return row;
-    }));
+    return runSerializedManagerTransaction(this.messageRepo.manager, async (manager) =>
+      owner.hydrate(
+        async () => {
+          const fields = this.messageRepo.metadata.columns
+            .map((column) => `COALESCE(length(CAST("${column.databaseName.replaceAll('"', '""')}" AS BLOB)),0)`)
+            .join(' + ');
+          const [row] = await manager.query(`SELECT COUNT(*) rows,COALESCE(SUM(${fields}),0) bytes FROM message_entity WHERE id=?`, [id]);
+          return { rows: Number(row.rows), bytes: Number(row.bytes) };
+        },
+        async () => {
+          const row = await manager.getRepository(MessageEntity).findOneBy({ id });
+          if (!row) throw new NotFoundException(`Message not found: ${id}`);
+          return row;
+        },
+      ),
+    );
   }
 
   async hasConversationMessages(conversationId: UUID): Promise<boolean> {
@@ -207,22 +222,37 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
    * discarded: compaction hooks and ACP receive the entire source or an error. */
   private async readBoundedConversationSource(conversationId: UUID, mode: 'all' | 'active' | 'canonical', owner: ContextSourceOwner): Promise<MessageEntity[]> {
     return runSerializedManagerTransaction(this.messageRepo.manager, async (manager) => {
-      const condition = mode === 'active' ? ' AND contextExcluded = 0' : mode === 'canonical'
-        ? " AND supersededAt IS NULL AND (contextExclusionReason IS NULL OR contextExclusionReason != 'superseded_by_revision')" : '';
-      const byteExpression = this.messageRepo.metadata.columns.map((column) => `COALESCE(length(CAST("${column.databaseName.replaceAll('"', '""')}" AS BLOB)),0)`).join(' + ');
-      return owner.hydrate(async () => {
-        const [inventory] = await manager.query(
-          `SELECT COUNT(*) rows, COALESCE(SUM(${byteExpression}),0) bytes FROM message_entity WHERE conversationId=?${condition}`, [conversationId]);
-        return { rows: Number(inventory.rows), bytes: Number(inventory.bytes) };
-      }, async () => {
-      const query = manager.getRepository(MessageEntity).createQueryBuilder('message')
-        .where('message.conversationId = :conversationId', { conversationId });
-      if (mode === 'active') query.andWhere('message.contextExcluded = :excluded', { excluded: false });
-      if (mode === 'canonical') query.andWhere('message.supersededAt IS NULL')
-        .andWhere('(message.contextExclusionReason IS NULL OR message.contextExclusionReason != :reason)', { reason: 'superseded_by_revision' });
-      const messages = await query.orderBy('message.createdAt', 'ASC').addOrderBy('message.id', 'ASC').getMany();
-      return materializeJournalHistory(manager, messages, owner);
-      });
+      const condition =
+        mode === 'active'
+          ? ' AND contextExcluded = 0'
+          : mode === 'canonical'
+            ? " AND supersededAt IS NULL AND (contextExclusionReason IS NULL OR contextExclusionReason != 'superseded_by_revision')"
+            : '';
+      const byteExpression = this.messageRepo.metadata.columns
+        .map((column) => `COALESCE(length(CAST("${column.databaseName.replaceAll('"', '""')}" AS BLOB)),0)`)
+        .join(' + ');
+      return owner.hydrate(
+        async () => {
+          const [inventory] = await manager.query(
+            `SELECT COUNT(*) rows, COALESCE(SUM(${byteExpression}),0) bytes FROM message_entity WHERE conversationId=?${condition}`,
+            [conversationId],
+          );
+          return { rows: Number(inventory.rows), bytes: Number(inventory.bytes) };
+        },
+        async () => {
+          const query = manager
+            .getRepository(MessageEntity)
+            .createQueryBuilder('message')
+            .where('message.conversationId = :conversationId', { conversationId });
+          if (mode === 'active') query.andWhere('message.contextExcluded = :excluded', { excluded: false });
+          if (mode === 'canonical')
+            query
+              .andWhere('message.supersededAt IS NULL')
+              .andWhere('(message.contextExclusionReason IS NULL OR message.contextExclusionReason != :reason)', { reason: 'superseded_by_revision' });
+          const messages = await query.orderBy('message.createdAt', 'ASC').addOrderBy('message.id', 'ASC').getMany();
+          return materializeJournalHistory(manager, messages, owner);
+        },
+      );
     });
   }
 
@@ -364,29 +394,44 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       throw new Error('JOURNAL_TRANSCRIPT_ANCHOR_INVALID');
     if (interrupted) {
       if (!generationRunId) throw new Error('Interrupted assistant requires a generation owner');
-      return runSerializedManagerTransaction(this.messageRepo.manager, async manager => {
+      return runSerializedManagerTransaction(this.messageRepo.manager, async (manager) => {
         const repository = manager.getRepository(MessageEntity);
         // Identity-only reconciliation handles a save that committed before its
         // caller observed failure, without hydrating an existing transcript.
-        const existing = await repository.findOne({ where: [
-          { id: interrupted.id }, { generationRunId, role: MessageRole.ASSISTANT },
-        ], select: { id: true, conversationId: true, role: true, generationRunId: true, lifecycleStatus: true } });
+        const existing = await repository.findOne({
+          where: [{ id: interrupted.id }, { generationRunId, role: MessageRole.ASSISTANT }],
+          select: { id: true, conversationId: true, role: true, generationRunId: true, lifecycleStatus: true },
+        });
         if (existing) {
           if (existing.conversationId !== conversationId || existing.role !== MessageRole.ASSISTANT || existing.generationRunId !== generationRunId)
             throw new Error('Interrupted assistant identity owner mismatch');
-          if (['completed','failed','cancelled'].includes(existing.lifecycleStatus)) return existing;
+          if (['completed', 'failed', 'cancelled'].includes(existing.lifecycleStatus)) return existing;
           throw new Error('Interrupted assistant identity is not terminal');
         }
         const at = interrupted.at;
-        const saved = await repository.save({ id: interrupted.id, role: MessageRole.ASSISTANT,
-          actorUserId: actorUserId ?? null, generationRunId, content: normalizedText, output: normalizedText,
-          streamParts: result.streamParts, usage: result.usage, finishReason: result.finishReason,
-          providerMetadata: result.providerMetadata, conversationId, conversation: { id: conversationId },
-          generationStartedAt: this.streamBoundary(result.streamParts, 'first'), firstPartAt: this.streamBoundary(result.streamParts, 'first'),
-          createdAt: at, persistedAt: at, completedAt: interrupted.lifecycleStatus === 'completed' ? at : null, lifecycleStatus: interrupted.lifecycleStatus,
+        const saved = await repository.save({
+          id: interrupted.id,
+          role: MessageRole.ASSISTANT,
+          actorUserId: actorUserId ?? null,
+          generationRunId,
+          content: normalizedText,
+          output: normalizedText,
+          streamParts: result.streamParts,
+          usage: result.usage,
+          finishReason: result.finishReason,
+          providerMetadata: result.providerMetadata,
+          conversationId,
+          conversation: { id: conversationId },
+          generationStartedAt: this.streamBoundary(result.streamParts, 'first'),
+          firstPartAt: this.streamBoundary(result.streamParts, 'first'),
+          createdAt: at,
+          persistedAt: at,
+          completedAt: interrupted.lifecycleStatus === 'completed' ? at : null,
+          lifecycleStatus: interrupted.lifecycleStatus,
           failedAt: interrupted.lifecycleStatus === 'failed' ? at : null,
           cancelledAt: interrupted.lifecycleStatus === 'cancelled' ? at : null,
-          executionId: interrupted.executionId, modelCallId: interrupted.modelCallId,
+          executionId: interrupted.executionId,
+          modelCallId: interrupted.modelCallId,
         });
         if (reference) await preflightMessageJournalReference(manager, { messageId: saved.id, conversationId });
         return saved;
@@ -399,26 +444,26 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     const firstPartAt = this.streamBoundary(result.streamParts, 'first');
     const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
     const values: DeepPartial<MessageEntity> = {
-        role: MessageRole.ASSISTANT,
-        actorUserId: actorUserId ?? null,
-        generationRunId: generationRunId ?? null,
-        content: normalizedText,
-        output: normalizedText,
-        streamParts: result.streamParts,
-        usage: result.usage,
-        finishReason: result.finishReason,
-        providerMetadata: result.providerMetadata,
-        conversationId: conversationId,
-        conversation: { id: conversationId },
-        generationStartedAt: firstPartAt,
-        firstPartAt,
-        completedAt,
-        createdAt: new Date(),
-        lifecycleStatus: 'completed',
-        ...(reference ? { executionId: anchor!.executionId, modelCallId: anchor!.modelCallId } : {}),
+      role: MessageRole.ASSISTANT,
+      actorUserId: actorUserId ?? null,
+      generationRunId: generationRunId ?? null,
+      content: normalizedText,
+      output: normalizedText,
+      streamParts: result.streamParts,
+      usage: result.usage,
+      finishReason: result.finishReason,
+      providerMetadata: result.providerMetadata,
+      conversationId: conversationId,
+      conversation: { id: conversationId },
+      generationStartedAt: firstPartAt,
+      firstPartAt,
+      completedAt,
+      createdAt: new Date(),
+      lifecycleStatus: 'completed',
+      ...(reference ? { executionId: anchor!.executionId, modelCallId: anchor!.modelCallId } : {}),
     };
     const message = reference
-      ? await runSerializedManagerTransaction(this.messageRepo.manager, async manager => {
+      ? await runSerializedManagerTransaction(this.messageRepo.manager, async (manager) => {
           const saved = await manager.getRepository(MessageEntity).save(values);
           await preflightMessageJournalReference(manager, { messageId: saved.id, conversationId });
           return saved;
@@ -464,7 +509,13 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return result;
   }
 
-  async createAssistantTaskMessage(taskId: UUID, stepId: UUID | null, result: AssistantGenerationResult, actorUserId?: UUID | null, terminal?: InterruptedAssistantPersistence): Promise<MessageEntity> {
+  async createAssistantTaskMessage(
+    taskId: UUID,
+    stepId: UUID | null,
+    result: AssistantGenerationResult,
+    actorUserId?: UUID | null,
+    terminal?: InterruptedAssistantPersistence,
+  ): Promise<MessageEntity> {
     const normalizedText = this.normalizeAssistantText(result.text);
     const reference = journalTranscriptReferenceFromParts(result.streamParts);
     const anchor = result.journalTranscriptAnchor;
@@ -478,31 +529,43 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const firstPartAt = this.streamBoundary(result.streamParts, 'first');
     const completedAt = this.streamBoundary(result.streamParts, 'last') ?? new Date();
-    const message = await this.saveTaskMessage(taskId, {
-      role: MessageRole.ASSISTANT,
-      actorUserId: actorUserId ?? null,
-      content: normalizedText,
-      output: normalizedText,
-      streamParts: result.streamParts,
-      usage: result.usage,
-      finishReason: result.finishReason,
-      providerMetadata: result.providerMetadata,
+    const message = await this.saveTaskMessage(
       taskId,
-      task: { id: taskId },
-      stepId,
-      ...(stepId ? { step: { id: stepId } } : {}),
-      generationStartedAt: firstPartAt,
-      firstPartAt,
-      completedAt,
-      createdAt: new Date(),
-      lifecycleStatus: 'completed',
-      ...(reference ? { executionId: anchor!.executionId, modelCallId: anchor!.modelCallId } : {}),
-      ...(terminal ? { id: terminal.id, executionId: terminal.executionId, modelCallId: terminal.modelCallId,
-        lifecycleStatus: terminal.lifecycleStatus, createdAt: terminal.at, persistedAt: terminal.at,
-        completedAt: terminal.lifecycleStatus === 'completed' ? terminal.at : null,
-        failedAt: terminal.lifecycleStatus === 'failed' ? terminal.at : null,
-        cancelledAt: terminal.lifecycleStatus === 'cancelled' ? terminal.at : null } : {}),
-    }, terminal);
+      {
+        role: MessageRole.ASSISTANT,
+        actorUserId: actorUserId ?? null,
+        content: normalizedText,
+        output: normalizedText,
+        streamParts: result.streamParts,
+        usage: result.usage,
+        finishReason: result.finishReason,
+        providerMetadata: result.providerMetadata,
+        taskId,
+        task: { id: taskId },
+        stepId,
+        ...(stepId ? { step: { id: stepId } } : {}),
+        generationStartedAt: firstPartAt,
+        firstPartAt,
+        completedAt,
+        createdAt: new Date(),
+        lifecycleStatus: 'completed',
+        ...(reference ? { executionId: anchor!.executionId, modelCallId: anchor!.modelCallId } : {}),
+        ...(terminal
+          ? {
+              id: terminal.id,
+              executionId: terminal.executionId,
+              modelCallId: terminal.modelCallId,
+              lifecycleStatus: terminal.lifecycleStatus,
+              createdAt: terminal.at,
+              persistedAt: terminal.at,
+              completedAt: terminal.lifecycleStatus === 'completed' ? terminal.at : null,
+              failedAt: terminal.lifecycleStatus === 'failed' ? terminal.at : null,
+              cancelledAt: terminal.lifecycleStatus === 'cancelled' ? terminal.at : null,
+            }
+          : {}),
+      },
+      terminal,
+    );
     message.persistedAt = new Date();
     await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.update(message.id, { persistedAt: message.persistedAt }));
 
@@ -541,8 +604,9 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return runSerializedManagerTransaction(this.messageRepo.manager, async (manager) => {
       await assertHistoryDiagnosticWriteAllowed(manager, taskId);
       if (terminal) {
-        const existing = await manager.getRepository(MessageEntity).findOne({ where: { id: terminal.id },
-          select: { id: true, taskId: true, stepId: true, role: true, lifecycleStatus: true } });
+        const existing = await manager
+          .getRepository(MessageEntity)
+          .findOne({ where: { id: terminal.id }, select: { id: true, taskId: true, stepId: true, role: true, lifecycleStatus: true } });
         if (existing) {
           if (existing.taskId !== taskId || (existing.stepId ?? null) !== (data.stepId ?? null) || existing.role !== MessageRole.ASSISTANT)
             throw new Error('Interrupted task assistant identity owner mismatch');
@@ -551,8 +615,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
         }
       }
       const saved = await manager.getRepository(MessageEntity).save(data);
-      if (journalTranscriptReferenceFromParts(data.streamParts))
-        await preflightMessageJournalReference(manager, { messageId: saved.id, taskId });
+      if (journalTranscriptReferenceFromParts(data.streamParts)) await preflightMessageJournalReference(manager, { messageId: saved.id, taskId });
       return saved;
     });
   }

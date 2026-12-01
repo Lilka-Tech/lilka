@@ -8,7 +8,6 @@ export interface SubagentActivity {
   unreadIds: ReadonlySet<string>;
 }
 
-
 /**
  * useSubagentActivity — mirrors the main chat sidebar's activity model for the
  * subagents list. It polls the server for which child conversations have a live

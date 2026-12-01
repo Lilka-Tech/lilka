@@ -14,8 +14,6 @@ import {
 } from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
-import { streamingMarkdownBlocks } from './streaming-markdown-blocks';
-import { ToolInputPresentationCache } from './tool-input-presentation-cache';
 import remarkGfm from 'remark-gfm';
 import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { ActionSurfaceDetails } from '@/client/lilka/components/molecules/ActionSurfaceDetails';
@@ -24,6 +22,7 @@ import { ConversationMessageLabel } from '@/client/lilka/components/molecules/Co
 import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
+import { A2uiPartHost } from '@/client/lilka/features/chat/components/A2uiPart/A2uiPartHost';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { conversationMessageIdentity, sentConversationMessages } from '@/client/lilka/utils/conversation-message';
@@ -36,7 +35,6 @@ import { Icon } from '../../atoms/Icon';
 import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
 import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
 import { resolveStreamingStatusPhrases } from '../StreamingIndicator/streaming-status-phrases';
-import { A2uiPartHost } from '@/client/lilka/features/chat/components/A2uiPart/A2uiPartHost';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
@@ -52,7 +50,9 @@ import {
 } from './ExecutionPresentation';
 import { GenerationMetricsView } from './GenerationMetricsView';
 import { OperationalResultView, parseOperationalResult } from './OperationalResultView';
+import { streamingMarkdownBlocks } from './streaming-markdown-blocks';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
+import { ToolInputPresentationCache } from './tool-input-presentation-cache';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
 
@@ -209,12 +209,16 @@ export const AgentMsg = memo(function AgentMsg({
 
   const toolPresentationCache = useRef(new ToolInputPresentationCache()).current;
   const toolPresentationKeys = new Set<string>();
-  const presentationSecrets = [...new Set(renderParts.flatMap((part, index) => {
-    if (part.type !== 'tool-call') return [];
-    const key = part.toolCall.id ?? `${part.toolCall.name}:${index}`;
-    toolPresentationKeys.add(key);
-    return toolPresentationCache.read(key, part.toolCall.input);
-  }))].sort((a, b) => b.length - a.length);
+  const presentationSecrets = [
+    ...new Set(
+      renderParts.flatMap((part, index) => {
+        if (part.type !== 'tool-call') return [];
+        const key = part.toolCall.id ?? `${part.toolCall.name}:${index}`;
+        toolPresentationKeys.add(key);
+        return toolPresentationCache.read(key, part.toolCall.input);
+      }),
+    ),
+  ].sort((a, b) => b.length - a.length);
   toolPresentationCache.retain(toolPresentationKeys);
   const disclosureKeys = useMemo(
     () => (executionKey ? new Map(renderParts.map((part, index) => [part, `${executionKey}:${partDisclosureId(part, index)}`])) : undefined),
@@ -267,14 +271,29 @@ export const AgentMsg = memo(function AgentMsg({
           style={{ marginBottom: 8, padding: '8px 12px', border: '1px solid var(--lk-border)', borderRadius: 8, overflowWrap: 'anywhere' }}
         >
           <div style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>
-            <ConversationMessageLabel direction="outgoing" conversationId={message.targetConversationId} title={message.targetConversationTitle} projectId={projectId} />
+            <ConversationMessageLabel
+              direction="outgoing"
+              conversationId={message.targetConversationId}
+              title={message.targetConversationTitle}
+              projectId={projectId}
+            />
           </div>
           <div style={{ whiteSpace: 'pre-wrap' }}>{message.message}</div>
           {message.deliveryReceipt && (
-            <div style={{ marginTop: 6, fontSize: 12, color: 'var(--lk-fg-2)' }} data-testid="subagent-delivery-receipt" data-execution-status={message.deliveryReceipt.executionStatus}>
-              <div>{uiText('chat.delivery.received')} · {uiText(`chat.delivery.${message.deliveryReceipt.executionStatus}`)}</div>
+            <div
+              style={{ marginTop: 6, fontSize: 12, color: 'var(--lk-fg-2)' }}
+              data-testid="subagent-delivery-receipt"
+              data-execution-status={message.deliveryReceipt.executionStatus}
+            >
+              <div>
+                {uiText('chat.delivery.received')} · {uiText(`chat.delivery.${message.deliveryReceipt.executionStatus}`)}
+              </div>
               {message.deliveryReceipt.text && <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{message.deliveryReceipt.text}</div>}
-              {message.deliveryReceipt.error && <div role="status" style={{ whiteSpace: 'pre-wrap', marginTop: 4, color: 'var(--lk-err)' }}>{message.deliveryReceipt.error}</div>}
+              {message.deliveryReceipt.error && (
+                <div role="status" style={{ whiteSpace: 'pre-wrap', marginTop: 4, color: 'var(--lk-err)' }}>
+                  {message.deliveryReceipt.error}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -776,14 +795,7 @@ function PartView({
   onA2uiUserMessage?: (text: string) => void;
 }) {
   if (part.type === 'a2ui') {
-    return (
-      <A2uiPartHost
-        messages={part.messages}
-        conversationId={conversationId}
-        agentId={agentId}
-        onUserMessage={onA2uiUserMessage}
-      />
-    );
+    return <A2uiPartHost messages={part.messages} conversationId={conversationId} agentId={agentId} onUserMessage={onA2uiUserMessage} />;
   }
   if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} segmentKey={segmentKey} embedded={embedded} />;
   if (part.type === 'activity') return <ActivityPart activity={part.activity} segmentKey={segmentKey} />;
@@ -958,7 +970,7 @@ function ResponsePart({
   isStreaming?: boolean;
 }) {
   const displayText = stripInlineReasoningTags(text).trim();
-  const blocks = useMemo(() => isStreaming ? streamingMarkdownBlocks(displayText) : null, [displayText, isStreaming]);
+  const blocks = useMemo(() => (isStreaming ? streamingMarkdownBlocks(displayText) : null), [displayText, isStreaming]);
   if (!displayText) {
     return <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.response.has.no.visible.text.b15d0b')}</span>;
   }
@@ -976,10 +988,17 @@ function ResponsePart({
     >
       {isStreaming ? (
         <>
-          {blocks?.completed.map((content, index) => <MemoizedMarkdown key={index} content={content} components={markdownComponents} />)}
-          {blocks?.active && (blocks.active.length > 16_384
-            ? <div style={{ whiteSpace: 'pre-wrap' }} data-markdown-pending="large-active-region">{blocks.active}</div>
-            : <MemoizedMarkdown content={blocks.active} components={markdownComponents} />)}
+          {blocks?.completed.map((content, index) => (
+            <MemoizedMarkdown key={index} content={content} components={markdownComponents} />
+          ))}
+          {blocks?.active &&
+            (blocks.active.length > 16_384 ? (
+              <div style={{ whiteSpace: 'pre-wrap' }} data-markdown-pending="large-active-region">
+                {blocks.active}
+              </div>
+            ) : (
+              <MemoizedMarkdown content={blocks.active} components={markdownComponents} />
+            ))}
         </>
       ) : (
         <MemoizedMarkdown content={displayText} components={markdownComponents} />

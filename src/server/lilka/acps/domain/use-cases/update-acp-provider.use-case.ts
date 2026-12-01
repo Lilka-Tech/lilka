@@ -33,7 +33,8 @@ export class UpdateAcpProviderUseCase {
     const revision = Symbol(id);
     const original = await this.acpProviderRepository.findById(id);
     if (preserveEnvKeys !== undefined) {
-      if (preserveEnvKeys.some((key) => !Object.hasOwn(original.envData ?? {}, key))) throw new BadRequestException('A preserved ACP environment key no longer exists. Reload before saving.');
+      if (preserveEnvKeys.some((key) => !Object.hasOwn(original.envData ?? {}, key)))
+        throw new BadRequestException('A preserved ACP environment key no longer exists. Reload before saving.');
       data = { ...data, envData: { ...Object.fromEntries(preserveEnvKeys.map((key) => [key, original.envData![key]])), ...(data.envData ?? {}) } };
     }
     this.edits.set(id, revision);
@@ -45,19 +46,41 @@ export class UpdateAcpProviderUseCase {
         let timeout: ReturnType<typeof setTimeout> | undefined;
         try {
           const result = await Promise.race([
-            this.acpStream.discoverOptions({ allowAuthentication: false, abortSignal: controller.signal, authenticationTimeoutMs: 20_000, acpCommand: candidate.command!, acpArgs: candidate.args?.length ? JSON.stringify(candidate.args) : null, acpEnv: candidate.envData ? JSON.stringify(candidate.envData) : null }),
-            new Promise<never>((_, reject) => { timeout = setTimeout(() => { controller.abort(); reject(new Error('ACP candidate timeout')); }, 20_000); }),
+            this.acpStream.discoverOptions({
+              allowAuthentication: false,
+              abortSignal: controller.signal,
+              authenticationTimeoutMs: 20_000,
+              acpCommand: candidate.command!,
+              acpArgs: candidate.args?.length ? JSON.stringify(candidate.args) : null,
+              acpEnv: candidate.envData ? JSON.stringify(candidate.envData) : null,
+            }),
+            new Promise<never>((_, reject) => {
+              timeout = setTimeout(() => {
+                controller.abort();
+                reject(new Error('ACP candidate timeout'));
+              }, 20_000);
+            }),
           ]);
           if (!result.ok) throw new Error('ACP candidate rejected');
         } catch {
           throw new BadRequestException('A nova conexão ACP não foi validada. A configuração anterior foi preservada.');
-        } finally { clearTimeout(timeout); controller.abort(); }
+        } finally {
+          clearTimeout(timeout);
+          controller.abort();
+        }
       }
       const current = await this.acpProviderRepository.findById(id);
-      if (this.edits.get(id) !== revision || JSON.stringify([current.command, current.args, current.envData, current.updatedAt]) !== JSON.stringify([original.command, original.args, original.envData, original.updatedAt])) {
+      if (
+        this.edits.get(id) !== revision ||
+        JSON.stringify([current.command, current.args, current.envData, current.updatedAt]) !==
+          JSON.stringify([original.command, original.args, original.envData, original.updatedAt])
+      ) {
         throw new ConflictException('A conexão ACP mudou durante a validação. Reabra a configuração.');
       }
-      updated = await this.acpProviderRepository.updateIfUnchanged(id, original, { ...data, ...(shouldResetTestStatus ? { lastTestStatus: 'ok' as const, lastTestError: null, lastTestedAt: new Date() } : {}) });
+      updated = await this.acpProviderRepository.updateIfUnchanged(id, original, {
+        ...data,
+        ...(shouldResetTestStatus ? { lastTestStatus: 'ok' as const, lastTestError: null, lastTestedAt: new Date() } : {}),
+      });
     } finally {
       if (this.edits.get(id) === revision) this.edits.delete(id);
     }

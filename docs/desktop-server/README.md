@@ -9,7 +9,6 @@ Servidor local NestJS em `src/server/lilka/`. Expõe procedures tRPC ao cliente 
 | Agents | [agents.md](agent-orchestration/agents.md) |
 | Agencies | [agencies.md](agent-orchestration/agencies.md) |
 | **Workflow model** | [workflow-model.md](agent-orchestration/workflow-model.md) |
-| Agency Versions | [agency-versions.md](agent-orchestration/agency-versions.md) |
 | Steps | [steps.md](agent-orchestration/steps.md) |
 | Tasks | [tasks.md](agent-orchestration/tasks.md) |
 | Task Comments | [task-comments.md](agent-orchestration/task-comments.md) |
@@ -17,6 +16,7 @@ Servidor local NestJS em `src/server/lilka/`. Expõe procedures tRPC ao cliente 
 | Commands | [commands.md](agent-orchestration/commands.md) |
 | Triggers | [triggers.md](agent-orchestration/triggers.md) |
 | Hooks + Actions | [hook-action-runtime.md](../hook-action-runtime.md) |
+| DotAgents hooks | [dotagents/hooks.md](dotagents/hooks.md) |
 
 ## Workspace e desenvolvimento
 
@@ -24,7 +24,6 @@ Servidor local NestJS em `src/server/lilka/`. Expõe procedures tRPC ao cliente 
 |--------|-----------|
 | Projects | [projects.md](workspace/projects.md) |
 | Conversations | [conversations.md](workspace/conversations.md) |
-| Conversation Templates | [conversation-templates.md](workspace/conversation-templates.md) |
 | Filesystem | [filesystem.md](workspace/filesystem.md) |
 | Filesystem Watcher | [filesystem-watcher.md](workspace/filesystem-watcher.md) |
 | Git Status | [git-status.md](workspace/git-status.md) |
@@ -49,7 +48,6 @@ Servidor local NestJS em `src/server/lilka/`. Expõe procedures tRPC ao cliente 
 | Workspace Tools | [workspace-tools.md](capabilities/workspace-tools.md) |
 | Tool Call Permissions | [tool-call-permissions.md](capabilities/tool-call-permissions.md) |
 | Skills | [skills.md](capabilities/skills.md) |
-| Video Editing | [video-editing.md](capabilities/video-editing.md) |
 
 ## Integrações externas
 
@@ -76,4 +74,3 @@ Servidor local NestJS em `src/server/lilka/`. Expõe procedures tRPC ao cliente 
 | Appearance | [appearance.md](platform/appearance.md) |
 | Marketplace Catalog | [marketplace-catalog.md](platform/marketplace-catalog.md) |
 | Execution Traces | [execution-traces.md](platform/execution-traces.md) |
-| DAP | [dap.md](platform/dap.md) |

@@ -1,6 +1,6 @@
-import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { type CSSProperties, useCallback, useEffect } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useModalFocus } from '@/client/lilka/hooks/useModalFocus';
 import { t as uiText } from '@/client/lilka/i18n';
 import { getProviderLabel, ProviderIcon } from './ProviderIcon';
 

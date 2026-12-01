@@ -54,14 +54,18 @@ it('removes execute_task and scopes task comments to the active project', async 
     __activeProjectId: task.projectId,
     __activeAgentId: 'agent-external',
   });
-  expect(append).toHaveBeenCalledWith(expect.objectContaining({
-    taskId: task.id,
-    authorType: 'agent',
-    authorId: 'agent-external',
-    externalAgent: true,
-  }));
+  expect(append).toHaveBeenCalledWith(
+    expect.objectContaining({
+      taskId: task.id,
+      authorType: 'agent',
+      authorId: 'agent-external',
+      externalAgent: true,
+    }),
+  );
 
-  await expect(definitions.get('list_task_comments').execute({ taskId: task.id, __activeProjectId: 'other-project' })).rejects.toThrow('not found in the active project');
+  await expect(definitions.get('list_task_comments').execute({ taskId: task.id, __activeProjectId: 'other-project' })).rejects.toThrow(
+    'not found in the active project',
+  );
   expect(list).not.toHaveBeenCalled();
 });
 

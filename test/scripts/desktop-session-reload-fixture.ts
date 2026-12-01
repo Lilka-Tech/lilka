@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+
 const root = process.env.LILKA_RELOAD_FIXTURE_DIR;
 if (!root || !path.isAbsolute(root)) throw new Error('An absolute private fixture directory is required');
 const database = new URL(process.env.DATABASE_URL || '');
@@ -30,7 +31,9 @@ const { UserEntity } = await import('@/server/api/users/domain/entities/user.ent
 const { TenantEntity } = await import('@/server/api/tenancy/domain/entities/tenant.entity');
 const { TenantMemberEntity } = await import('@/server/api/tenancy/domain/entities/tenant-member.entity');
 const { AuthSessionRepository } = await import('@/server/api/auth/domain/repositories/auth-session.repository');
-const { generateRefreshToken, hashAuthToken, getRefreshTokenTtlMs, getAccessTokenTtlSeconds } = await import('@/server/api/auth/domain/services/google-id-token-verifier.service');
+const { generateRefreshToken, hashAuthToken, getRefreshTokenTtlMs, getAccessTokenTtlSeconds } = await import(
+  '@/server/api/auth/domain/services/google-id-token-verifier.service'
+);
 const { ApiAccessTokenService } = await import('@/server/api/auth/domain/services/api-access-token.service');
 const app = await CreateNestAppHelper.create(AppModule);
 await app.init();
@@ -65,7 +68,16 @@ const renewSession = async () => {
   await sessions.revokeAllForUser(userId, new Date());
   await sessions.createSession({ userId, tokenHash: hashAuthToken(refreshToken), expiresAt: new Date(Date.now() + getRefreshTokenTtlMs()) });
   const accessToken = await app.get(ApiAccessTokenService).signAccessToken({ sub, name: 'Synthetic reload QA', email: `${sub}@example.invalid` });
-  const session = { userId, tenantId, accessToken, refreshToken, expiresIn: getAccessTokenTtlSeconds(), refreshExpiresIn: Math.floor(getRefreshTokenTtlMs() / 1000), controlToken, apiOrigin: 'http://127.0.0.1:59401' };
+  const session = {
+    userId,
+    tenantId,
+    accessToken,
+    refreshToken,
+    expiresIn: getAccessTokenTtlSeconds(),
+    refreshExpiresIn: Math.floor(getRefreshTokenTtlMs() / 1000),
+    controlToken,
+    apiOrigin: 'http://127.0.0.1:59401',
+  };
   await writeFile(sessionFile, JSON.stringify(session), { mode: 0o600 });
   return session;
 };
@@ -80,7 +92,10 @@ http.post('/__qa/revoke-session', async (request: any, reply: any) => {
 });
 http.get('/__qa/session-state', async (request: any, reply: any) => {
   if (request.headers['x-qa-control'] !== controlToken) return reply.code(403).send({ denied: true });
-  const [counts] = await db.query('SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE "revokedAt" IS NULL AND "expiresAt">NOW())::int AS active FROM api_auth_session WHERE "userId"=$1', [userId]);
+  const [counts] = await db.query(
+    'SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE "revokedAt" IS NULL AND "expiresAt">NOW())::int AS active FROM api_auth_session WHERE "userId"=$1',
+    [userId],
+  );
   return counts;
 });
 await renewSession();

@@ -1,14 +1,13 @@
-import { DesktopSignInService } from '../../domain/services/desktop-sign-in.service';
-import { StartDesktopSignInSchema, ExchangeDesktopSignInSchema } from '../../domain/dtos/desktop-sign-in.input';
-import { z } from 'zod';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Router } from 'nestjs-trpc';
+import { z } from 'zod';
+import { ExchangeDesktopSignInSchema, StartDesktopSignInSchema } from '../../domain/dtos/desktop-sign-in.input';
+import { DesktopSignInService } from '../../domain/services/desktop-sign-in.service';
 import { RefreshAuthSessionUseCase } from '../../domain/use-cases/refresh-auth-session.use-case';
 import { SignInWithGoogleUseCase } from '../../domain/use-cases/sign-in-with-google.use-case';
 import { SignOutUseCase } from '../../domain/use-cases/sign-out.use-case';
 import {
   AuthSessionResponseSchema,
-  StartDesktopSignInResponseSchema,
   ExchangeDesktopSignInResponseSchema,
   type RefreshAuthSessionInput,
   RefreshAuthSessionInputSchema,
@@ -17,6 +16,7 @@ import {
   type SignOutInput,
   SignOutInputSchema,
   SignOutResponseSchema,
+  StartDesktopSignInResponseSchema,
 } from '../dtos/auth.dto';
 
 @Router()

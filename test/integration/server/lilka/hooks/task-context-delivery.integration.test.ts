@@ -222,7 +222,7 @@ describe('task context assembly and transport', () => {
           }),
         },
         localAttachmentResolver: { resolve: async () => [] },
-        userSettingsService: { getOrCreateDefault: async () => ({ id: user }) },
+        userSettingsService: { getOrCreateDefault: async () => ({ id: user, defaultTimeout: 30_000 }) },
         userPromptParser: { parse: (text: string) => [{ type: 'text', text }] },
         memoryContext: memories,
         knowledgeContext: {
@@ -239,7 +239,7 @@ describe('task context assembly and transport', () => {
         },
         streamCollector: new AssistantStreamCollectorService(),
         messageStream: { publishTaskChunk() {} },
-        streamIdlePauseTracker: { clear() {}, enter() {}, exit() {} },
+        streamIdlePauseTracker: { clear() {}, enter() {}, exit() {}, isPaused: () => false },
         messagesRepository: {
           createUserTaskMessage: async () => ({ id: randomUUID() }),
           createAssistantTaskMessage: async () => ({ id: randomUUID() }),

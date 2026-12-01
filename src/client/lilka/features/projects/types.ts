@@ -20,6 +20,7 @@ export type ProjectHarnessAgency = {
 
 export type ProjectWithRemoteMeta = ProjectListItemResponse & {
   remoteId?: string | null;
+  subprojects?: Array<{ name: string; relativePath: string }>;
 };
 
 export type ProjectScope = {

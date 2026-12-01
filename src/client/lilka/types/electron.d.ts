@@ -70,9 +70,7 @@ export interface ElectronAPI {
   injectCookies?: (input: BrowserCookieImportRequest) => Promise<{ success: boolean }>;
   /** Migrates legacy work-browser partition data into the canonical per-project profile. */
   ensureWorkBrowserProfile?: (projectId: string) => Promise<{ migrated: boolean }>;
-  onWorkBrowserOpenUrl?: (
-    listener: (payload: { projectId: string; url: string; openInNewTab: boolean }) => void,
-  ) => () => void;
+  onWorkBrowserOpenUrl?: (listener: (payload: { projectId: string; url: string; openInNewTab: boolean }) => void) => () => void;
   getWorkBrowserGuestProtection?: (id: number) => Promise<import('../electron/work-browser-guest-lifecycle').WorkBrowserGuestProtection | null>;
   onWorkBrowserGuestProtection?: (listener: (state: import('../electron/work-browser-guest-lifecycle').WorkBrowserGuestProtection) => void) => () => void;
   registerWorkBrowserTab?: (payload: {
@@ -94,9 +92,7 @@ export interface ElectronAPI {
   unregisterWorkBrowserTab?: (payload: { projectId: string; tabId: string }) => Promise<{ ok: boolean }>;
   onWorkBrowserAgentOpenTab?: (listener: (payload: { projectId: string; url: string; activate?: boolean }) => void) => () => void;
   onWorkBrowserAgentFocusTab?: (listener: (payload: { projectId: string; tabId: string }) => void) => () => void;
-  onWorkBrowserAgentActivity?: (
-    listener: (payload: { projectId: string; command: string; tabId?: string }) => void,
-  ) => () => void;
+  onWorkBrowserAgentActivity?: (listener: (payload: { projectId: string; command: string; tabId?: string }) => void) => () => void;
   captureWebview?: (webContentsId: number) => Promise<string>;
   getAutoUpdateState?: () => Promise<AutoUpdateState>;
   onAutoUpdateState?: (listener: (state: AutoUpdateState) => void) => () => void;

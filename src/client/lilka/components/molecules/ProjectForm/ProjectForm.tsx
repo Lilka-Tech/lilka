@@ -188,9 +188,13 @@ export function ProjectForm({ initialValues, onSubmit, onCancel }: ProjectFormPr
 
       values.recordingsTtlDays = recordingsTtlToDays(recordingsTtl);
 
-      try { await onSubmit(values); }
-      catch (error) { setSubmitError(error instanceof Error ? error.message : uiText('projects.failed.to.create.project.4674e3')); }
-      finally { setSubmitting(false); }
+      try {
+        await onSubmit(values);
+      } catch (error) {
+        setSubmitError(error instanceof Error ? error.message : uiText('projects.failed.to.create.project.4674e3'));
+      } finally {
+        setSubmitting(false);
+      }
     },
     [name, description, localFolderPath, recordingsTtl, validate, onSubmit, submitting],
   );

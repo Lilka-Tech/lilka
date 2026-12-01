@@ -25,12 +25,7 @@ interface CommandHistorySectionProps {
 export function CommandHistorySection({ command: _command }: CommandHistorySectionProps) {
   return (
     <div style={rootStyle}>
-      <EmptyState
-        icon="Clock"
-        title={uiText('workshop.command.history.31c9c8')}
-        description={uiText('harness.implementation.ui.25')}
-        density="panel"
-      />
+      <EmptyState icon="Clock" title={uiText('workshop.command.history.31c9c8')} description={uiText('harness.implementation.ui.25')} density="panel" />
     </div>
   );
 }

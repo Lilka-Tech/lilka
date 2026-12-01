@@ -160,15 +160,19 @@ test('SC28 a durable terminal timeline latches status while late message chunks 
 });
 
 test('retired execution A cannot overwrite B text, cursor identity or terminal status', () => {
- const f=fixture(), seen:any[]=[];
- const off=f.store.subscribe('task',s=>seen.push(s));
- f.emit('task','message',{id:'A1',type:'text-delta',text:'A',executionId:'A'});
- f.emit('task','execution',{type:'step-start',executionId:'B'});
- f.emit('task','message',{id:'B1',type:'text-delta',text:'B',executionId:'B'});
- f.flush();const current=seen.at(-1);
- f.emit('task','message',{id:'A2',type:'text-delta',text:'STALE',executionId:'A'});
- f.emit('task','execution',{type:'done',executionId:'A'});f.flush();
- expect(seen.at(-1)).toBe(current);expect(current.status).toBe('running');
- expect(JSON.stringify(current)).not.toContain('STALE');
- off();
+  const f = fixture(),
+    seen: any[] = [];
+  const off = f.store.subscribe('task', (s) => seen.push(s));
+  f.emit('task', 'message', { id: 'A1', type: 'text-delta', text: 'A', executionId: 'A' });
+  f.emit('task', 'execution', { type: 'step-start', executionId: 'B' });
+  f.emit('task', 'message', { id: 'B1', type: 'text-delta', text: 'B', executionId: 'B' });
+  f.flush();
+  const current = seen.at(-1);
+  f.emit('task', 'message', { id: 'A2', type: 'text-delta', text: 'STALE', executionId: 'A' });
+  f.emit('task', 'execution', { type: 'done', executionId: 'A' });
+  f.flush();
+  expect(seen.at(-1)).toBe(current);
+  expect(current.status).toBe('running');
+  expect(JSON.stringify(current)).not.toContain('STALE');
+  off();
 });

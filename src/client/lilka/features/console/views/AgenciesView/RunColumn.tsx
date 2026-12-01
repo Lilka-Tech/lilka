@@ -25,7 +25,6 @@ export interface StepExecutionCardData {
   error?: string | null;
   agentName: string | null;
   agentId: string | null;
-  agencyVersionLabel: string | null;
   agentVersionLabel: string | null;
   validationStatus: 'pending' | 'approved' | 'changes_requested';
   executionVenue?: 'cloud' | null;
@@ -516,7 +515,7 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 12.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={data.taskLabel}>
               {data.taskLabel}
-            {data.presentationDeferred && <small style={{ display: 'block' }}>{uiText('chat.history.detail.open')}</small>}
+              {data.presentationDeferred && <small style={{ display: 'block' }}>{uiText('chat.history.detail.open')}</small>}
             </div>
             <div className="lk-mono" style={{ fontSize: 10.5, color: 'var(--lk-fg-4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {data.shortId} · {data.startedLabel}
@@ -530,8 +529,6 @@ export function ExecutionCard({ data, variant = 'full', onOpen, onOpenMember, on
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--lk-fg-3)' }}>
           <Icon name={data.validationStatus === 'approved' ? 'Check' : data.validationStatus === 'changes_requested' ? 'Flag' : 'Eye'} size="sm" />
           <span style={{ whiteSpace: 'nowrap' }}>{validationLabel}</span>
-          <span style={{ color: 'var(--lk-fg-4)' }}>·</span>
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.agencyVersionLabel ?? 'draft'}</span>
         </div>
 
         {preview && !data.error && (

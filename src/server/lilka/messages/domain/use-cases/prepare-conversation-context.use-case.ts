@@ -1,27 +1,27 @@
-import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import { admissionJournalFor } from '../services/admission-journal';
-import { admittedLanguageModel } from '../services/execution-admission';
 import { Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
-import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
+import { DataSource } from 'typeorm';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { ContextSourceOwner } from '@/server/lilka/messages/domain/services/context-source-owner';
+import { ContextCheckpointService } from '@/server/lilka/messages/journal/application/services/context-checkpoint.service';
+import type { ContextCheckpointEntity } from '@/server/lilka/messages/journal/domain/entities/context-checkpoint.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { decodeCompressionHookPayload, validateContextCompressionSummary } from '@/server/shared/specialized-agents/context-compression.contract';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../entities/message.entity';
 import { MessagesRepository } from '../repositories/messages.repository';
+import { admissionJournalFor } from '../services/admission-journal';
 import { decodeCompressionHookSelection } from '../services/compression-hook-selection';
-import { decodeCompressionHookPayload, validateContextCompressionSummary } from '@/server/shared/specialized-agents/context-compression.contract';
 import { contextCompactionThreshold } from '../services/context-window-policy';
 import { ConversationCompactionService } from '../services/conversation-compaction.service';
 import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
+import { admittedLanguageModel } from '../services/execution-admission';
 import { HookContentStore } from '../services/hook-content-store';
 import type { EmittableLifecycleEvent } from '../services/stable-agent-lifecycle';
 
@@ -58,13 +58,22 @@ export class PrepareConversationContextUseCase {
     generationRunId?: string;
   }): Promise<ContextCheckpointEntity | null> {
     const contextOwner = new ContextSourceOwner();
-    try { return await this.compactNowOwned(input, contextOwner); }
-    finally { contextOwner.close(); }
+    try {
+      return await this.compactNowOwned(input, contextOwner);
+    } finally {
+      contextOwner.close();
+    }
   }
 
-  private async compactNowOwned(input: Parameters<PrepareConversationContextUseCase['compactNow']>[0], contextOwner: ContextSourceOwner): Promise<ContextCheckpointEntity | null> {
+  private async compactNowOwned(
+    input: Parameters<PrepareConversationContextUseCase['compactNow']>[0],
+    contextOwner: ContextSourceOwner,
+  ): Promise<ContextCheckpointEntity | null> {
     const capturedHistory = await this.messagesRepository.findHistoryByConversationId(input.conversationId, contextOwner);
-    const activeCheckpoint = this.usableCheckpoint(await this.checkpoints.findActiveBounded('conversation', input.conversationId, contextOwner), capturedHistory);
+    const activeCheckpoint = this.usableCheckpoint(
+      await this.checkpoints.findActiveBounded('conversation', input.conversationId, contextOwner),
+      capturedHistory,
+    );
     const durableHistory = capturedHistory.filter(
       (message) =>
         !message.supersededAt &&
@@ -137,7 +146,9 @@ export class PrepareConversationContextUseCase {
     return this.executeOwned(input);
   }
 
-  private async executeOwned(input: Parameters<PrepareConversationContextUseCase['execute']>[0] & { contextOwner: ContextSourceOwner }): Promise<{ history: MessageEntity[]; conversationContext?: string; checkpoint?: ContextCheckpointEntity; checkpointCreated?: boolean }> {
+  private async executeOwned(
+    input: Parameters<PrepareConversationContextUseCase['execute']>[0] & { contextOwner: ContextSourceOwner },
+  ): Promise<{ history: MessageEntity[]; conversationContext?: string; checkpoint?: ContextCheckpointEntity; checkpointCreated?: boolean }> {
     const backend = input.backend ?? 'model';
     const strategy = input.strategy;
     this.logger.info(
@@ -152,7 +163,9 @@ export class PrepareConversationContextUseCase {
         this.contextTokenCount(input, input.history, null) >= automaticLimit,
     );
     const hasHookCheckpoint =
-      this.hookSink && backend === 'model' && !hookLimitReached ? Boolean(await this.checkpoints.findActiveBounded('conversation', input.conversationId, input.contextOwner)) : false;
+      this.hookSink && backend === 'model' && !hookLimitReached
+        ? Boolean(await this.checkpoints.findActiveBounded('conversation', input.conversationId, input.contextOwner))
+        : false;
     if (strategy === AgentContextStrategy.COMPACTION || hookLimitReached || hasHookCheckpoint) {
       return this.prepareCompactionContext(input);
     }

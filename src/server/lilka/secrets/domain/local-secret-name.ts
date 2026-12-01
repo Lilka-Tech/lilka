@@ -6,5 +6,9 @@ export function normalizeLocalSecretName(raw: string): string {
 
 export function isValidLocalSecretName(name: string): boolean {
   const trimmed = name.trim();
-  return trimmed.length > 0 && trimmed.length <= MAX_LOCAL_SECRET_NAME_LENGTH && !/[\u0000-\u001F\u007F]/.test(trimmed);
+  return (
+    trimmed.length > 0 &&
+    trimmed.length <= MAX_LOCAL_SECRET_NAME_LENGTH &&
+    ![...trimmed].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f)
+  );
 }

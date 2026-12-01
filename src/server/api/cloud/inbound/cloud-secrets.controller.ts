@@ -1,8 +1,8 @@
-import { SecretVaultJournalService } from '../domain/services/secret-vault-journal.service';
 import { BadRequestException, Body, Controller, Get, Headers, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
 import { SecretManagementService } from '../domain/services/secret-management.service';
+import { SecretVaultJournalService } from '../domain/services/secret-vault-journal.service';
 import { RestTenantContextService } from './rest-tenant-context.service';
 
 const valueSchema = z.string().min(1).max(100_000);

@@ -12,6 +12,7 @@ export const HookActionDraftSchema = z
   .object({
     config: HookActionConfigSchema,
     failurePolicy: ActionFailurePolicySchema,
+    parallel: z.boolean().default(false),
   })
   .strict();
 export const HookDefinitionDraftSchema = z
@@ -23,7 +24,7 @@ export const HookDefinitionDraftSchema = z
     order: z.number().int(),
     condition: HookConditionSchema.nullable(),
     decisionPrelude: z.null().optional(),
-    actions: z.array(HookActionDraftSchema).length(1),
+    actions: z.array(HookActionDraftSchema).min(1).max(128),
   })
   .strict()
   .superRefine((draft, context) => {
@@ -73,11 +74,28 @@ export const HookExecutionInputSchema = z
   })
   .strict();
 export const HookMigrationDiagnosticsInputSchema = z.object({ owner: HookOwnerSchema }).strict();
+export const HookDotAgentsProjectInputSchema = z.object({ projectId: z.uuid() }).strict();
+export const HookDotAgentsFileSchema = z.object({ name: z.string(), path: z.string(), yaml: z.string() });
+export const HookDotAgentsFileListSchema = z.object({ files: z.array(HookDotAgentsFileSchema) });
+export const HookDotAgentsImportResultSchema = z.object({
+  imported: z.number().int().nonnegative(),
+  created: z.number().int().nonnegative(),
+  diagnostics: z.array(z.object({ name: z.string(), error: z.string() })),
+});
+export const HookDotAgentsWriteInputSchema = z
+  .object({
+    projectId: z.uuid(),
+    name: z.string().min(1).max(160),
+    yaml: z.string().min(1).max(1_000_000),
+    expectedYaml: z.string().min(1).max(1_000_000).optional(),
+  })
+  .strict();
 
 const HookActionResponseSchema = z.object({
   id: z.uuid(),
   enabled: z.boolean(),
   order: z.number(),
+  parallel: z.boolean().default(false),
   config: HookActionConfigSchema,
   failurePolicy: ActionFailurePolicySchema,
 });

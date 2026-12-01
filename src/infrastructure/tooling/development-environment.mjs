@@ -12,10 +12,13 @@ function canonical(candidate) {
 export function developmentEnvironment(env = process.env, home = homedir()) {
   const data = env.LILKA_DEV_DATA_DIR?.trim() || path.join(home, '.lilka-dev');
   if (!path.isAbsolute(data)) throw new Error('LILKA_DEV_DATA_DIR must be an absolute path');
-  const production = canonical(path.join(home, '.lilka'));
+  const dailyUseRoots = [path.join(home, '.lilka'), path.join(home, '.config', 'lilkatech', 'lilka')].map((root) => canonical(root));
   const resolved = canonical(data);
-  if (resolved === production || resolved.startsWith(`${production}${path.sep}`) || production.startsWith(`${resolved}${path.sep}`)) {
-    throw new Error('Development data must be separate from ~/.lilka');
+  const overlapsDailyUse = dailyUseRoots.some(
+    (root) => resolved === root || resolved.startsWith(`${root}${path.sep}`) || root.startsWith(`${resolved}${path.sep}`),
+  );
+  if (overlapsDailyUse) {
+    throw new Error('Development data must be separate from the daily-use profile');
   }
   return {
     ...env,

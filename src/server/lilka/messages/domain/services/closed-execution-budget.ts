@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { desktopStreamBudget } from './stream-resource-budget';
+import { desktopStreamBudget } from '@/server/shared/helpers/http/stream-resource-budget';
 
 export const CLOSED_EXECUTION_LIMITS = Object.freeze({
   steps: 256,

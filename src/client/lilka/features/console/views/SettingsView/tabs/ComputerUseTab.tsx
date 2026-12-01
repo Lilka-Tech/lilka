@@ -51,8 +51,21 @@ export function ComputerUseTab() {
       <section aria-label={uiText('device.permissions.title')}>
         <strong>{uiText('device.permissions.title')}</strong>
         <p>{uiText('device.permissions.help')}</p>
-        {system.data ? <dl>{Object.entries(system.data.capabilities).map(([key, state]) => <div key={key}><dt>{uiText(key === 'accessibility' ? 'device.permissions.accessibility' : 'device.permissions.screen')}</dt><dd>{uiText(`device.permissions.${state}`)}</dd></div>)}</dl> : <InlineStatus compact>{uiText('device.permissions.unknown')}</InlineStatus>}
-        <Button variant="ghost" size="sm" onClick={() => void system.refetch()} disabled={system.isFetching}>{uiText('device.permissions.refresh')}</Button>
+        {system.data ? (
+          <dl>
+            {Object.entries(system.data.capabilities).map(([key, state]) => (
+              <div key={key}>
+                <dt>{uiText(key === 'accessibility' ? 'device.permissions.accessibility' : 'device.permissions.screen')}</dt>
+                <dd>{uiText(`device.permissions.${state}`)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <InlineStatus compact>{uiText('device.permissions.unknown')}</InlineStatus>
+        )}
+        <Button variant="ghost" size="sm" onClick={() => void system.refetch()} disabled={system.isFetching}>
+          {uiText('device.permissions.refresh')}
+        </Button>
       </section>
       <div>
         <div style={{ fontWeight: 600, fontSize: 13 }}>{uiText('components.allowed.apps.30baa2')}</div>

@@ -608,7 +608,10 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
       : latestRecordForStep(context.task, context.card.stepId);
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
-  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: context.task.id, presentationOnly: true }, { enabled: !isCloudTask, gcTime: 0 });
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery(
+    { taskId: context.task.id, presentationOnly: true },
+    { enabled: !isCloudTask, gcTime: 0 },
+  );
   const { lines: progressLines, timelineTask } = useLiveTaskProgress({
     taskId: context.task.id,
     subscribe: context.task.status === 'running',
@@ -639,8 +642,7 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontWeight: 600, fontSize: 13, overflowWrap: 'anywhere' }}>{context.card.taskLabel}</div>
             <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-              {context.card.shortId} {uiText('components.current.step.3fea51')} {context.card.stepName} {uiText('chat.agency.cd4d92')}{' '}
-              {context.card.agencyVersionLabel ?? 'draft'}
+              {context.card.shortId} {uiText('components.current.step.3fea51')} {context.card.stepName}
             </div>
           </div>
           <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label={uiText('components.close.7b2006')} />

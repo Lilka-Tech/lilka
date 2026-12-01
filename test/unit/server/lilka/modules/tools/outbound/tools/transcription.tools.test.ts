@@ -15,9 +15,20 @@ function buildRealProvider(): TranscriptionToolsProvider {
 
 describe('TranscriptionToolsProvider', () => {
   it('exposes checkpoint inspection without acquisition or preference mutations', async () => {
-    const rows = [{ model: 'tiny', available: true }, { model: 'base', available: false }];
+    const rows = [
+      { model: 'tiny', available: true },
+      { model: 'base', available: false },
+    ];
     let acquisitions = 0;
-    const provider = new TranscriptionToolsProvider({ getConfiguration: async () => ({ model: 'tiny', language: 'pt' }), models: { list: async () => rows, start: async () => { acquisitions++; } } } as never);
+    const provider = new TranscriptionToolsProvider({
+      getConfiguration: async () => ({ model: 'tiny', language: 'pt' }),
+      models: {
+        list: async () => rows,
+        start: async () => {
+          acquisitions++;
+        },
+      },
+    } as never);
     const tools = provider.build();
     expect(await tools.list_transcription_models.execute!({})).toEqual({ configuration: { model: 'tiny', language: 'pt' }, models: rows });
     expect(acquisitions).toBe(0);

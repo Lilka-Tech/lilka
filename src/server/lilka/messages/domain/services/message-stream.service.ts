@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { ExecutionJournalService, JournalReplayCursorError } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
+import { ExecutionJournalService, JournalReplayCursorError } from '@/server/lilka/messages/journal/application/services/execution-journal.service';
+import { replayStreamBudget, reserveStreamBytes, waitForStreamOperation } from '@/server/shared/helpers/http/stream-resource-budget';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
-import { replayStreamBudget, reserveStreamBytes, waitForStreamOperation } from './stream-resource-budget';
 
 export type TaskMessageStreamEvent = MessageStreamChunk & {
   id: string;

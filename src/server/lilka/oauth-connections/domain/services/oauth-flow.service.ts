@@ -1,8 +1,8 @@
-import {configuredOwnedLoopbackPort,listenOwnedLoopback} from '@/shared/helpers/owned-loopback-endpoints';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { configuredOwnedLoopbackPort, listenOwnedLoopback } from '@/shared/helpers/owned-loopback-endpoints';
 import { getOAuthConfig, type OAuthProviderConfig } from '../config/oauth-providers.config';
 
 const CALLBACK_PATH = '/auth/callback';
@@ -145,13 +145,13 @@ export class OAuthFlowService implements OnModuleDestroy {
   }
 
   private async startLoopbackServer(): Promise<{ port: number; server: Server }> {
-    const ownedPort=configuredOwnedLoopbackPort('oauth');
-    for (const port of ownedPort===undefined?CALLBACK_PORTS:[ownedPort]) {
+    const ownedPort = configuredOwnedLoopbackPort('oauth');
+    for (const port of ownedPort === undefined ? CALLBACK_PORTS : [ownedPort]) {
       try {
-        const server = await this.listenOnPort(port,ownedPort!==undefined);
+        const server = await this.listenOnPort(port, ownedPort !== undefined);
         return { port, server };
       } catch (err) {
-        if(ownedPort!==undefined)throw err;
+        if (ownedPort !== undefined) throw err;
         this.logger.warn(`OAuth callback port ${port} unavailable: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
@@ -159,8 +159,12 @@ export class OAuthFlowService implements OnModuleDestroy {
     throw new Error(`OAuth callback ports unavailable: ${CALLBACK_PORTS.join(', ')}`);
   }
 
-  private async listenOnPort(port: number,owned=false): Promise<Server> {
-    if(owned){const server=createServer((req,res)=>this.handleCallback(req,res));await listenOwnedLoopback(server,'oauth');return server;}
+  private async listenOnPort(port: number, owned = false): Promise<Server> {
+    if (owned) {
+      const server = createServer((req, res) => this.handleCallback(req, res));
+      await listenOwnedLoopback(server, 'oauth');
+      return server;
+    }
     return new Promise((resolve, reject) => {
       const server = createServer((req, res) => this.handleCallback(req, res));
       const onError = (err: Error) => {

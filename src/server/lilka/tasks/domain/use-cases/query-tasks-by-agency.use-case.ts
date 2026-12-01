@@ -11,7 +11,9 @@ export class QueryTasksByAgencyUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async metadata(agencyId: string, limit?: number) { return this.taskRepository.findMetadataByAgencyWorkspace(agencyId, limit); }
+  async metadata(agencyId: string, limit?: number) {
+    return this.taskRepository.findMetadataByAgencyWorkspace(agencyId, limit);
+  }
 
   async execute(agencyId: string, limit?: number): Promise<TaskEntity[]> {
     this.logger.debug(`input=${JSON.stringify({ agencyId, limit })}`);

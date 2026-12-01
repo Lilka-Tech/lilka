@@ -32,7 +32,9 @@ interface AgentIdentitySectionProps {
 export function AgentIdentitySection({ agent, projectId }: AgentIdentitySectionProps) {
   return (
     <div style={rootStyle}>
-      <p role="note" style={{ padding: '0 20px', fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('harness.implementation.save.agent')}</p>
+      <p role="note" style={{ padding: '0 20px', fontSize: 12, color: 'var(--lk-fg-3)' }}>
+        {uiText('harness.implementation.save.agent')}
+      </p>
       {projectId ? (
         <div style={executionWrapStyle}>
           <CollapsibleCard defaultExpanded title={uiText('agentRuntime.selector.label')} subtitle={uiText('agentRuntime.selector.executionTypeHint')}>

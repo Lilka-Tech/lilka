@@ -1,8 +1,8 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { GitServiceContract } from '@/server/lilka/git-status/domain/contracts/git-service.contract';
-import type { GitStatusEntity } from '@/server/lilka/git-status/domain/entities/git-status.entity';
-import { GetGitStatusUseCase } from '@/server/lilka/git-status/domain/use-cases/get-git-status.use-case';
-import { GitStatusPorcelainParser } from '@/server/lilka/git-status/outbound/helpers/git.helper';
+import { GitServiceContract } from '@/server/lilka/projects/git-status/domain/contracts/git-service.contract';
+import type { GitStatusEntity } from '@/server/lilka/projects/git-status/domain/entities/git-status.entity';
+import { GetGitStatusUseCase } from '@/server/lilka/projects/git-status/domain/use-cases/get-git-status.use-case';
+import { GitStatusPorcelainParser } from '@/server/lilka/projects/git-status/outbound/helpers/git.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 
 const createLogger = () => ({ info: mock(() => {}), error: mock(() => {}), debug: mock(() => {}) }) as any;

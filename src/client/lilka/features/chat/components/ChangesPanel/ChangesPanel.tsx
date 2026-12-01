@@ -8,7 +8,7 @@ import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/comp
 import { dispatchReviewComment, getActiveParentConversationId } from '@/client/lilka/features/chat/sideChatTargets';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { t as uiText } from '@/client/lilka/i18n';
-import type { DiffLine, FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
+import type { DiffLine, FileChangeEntry } from '@/server/lilka/projects/worktrees/domain/file-change.types';
 import { type CommentTarget, DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
 import {
   computeDiffCommentPopoverPosition,
@@ -1036,7 +1036,11 @@ export function ChangesPanel({
   // File-level pagination: cap how many file cards mount at once, revealing more
   // as the user scrolls near the end. Reset whenever the change set identity shifts.
   const [visibleFileCount, setVisibleFileCount] = useState(INITIAL_FILE_LIMIT);
-  const changesFingerprint = useMemo(() => changes.map((change) => `${change.repositoryId ?? ''}:${change.changeArea ?? ''}:${change.path}`).join('|'), [changes]);
+  const changesFingerprint = useMemo(
+    () => changes.map((change) => `${change.repositoryId ?? ''}:${change.changeArea ?? ''}:${change.path}`).join('|'),
+    [changes],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fingerprint is the stable identity key; using `changes` would reset on unrelated array churn
   useEffect(() => {
     setVisibleFileCount(INITIAL_FILE_LIMIT);
   }, [changesFingerprint]);

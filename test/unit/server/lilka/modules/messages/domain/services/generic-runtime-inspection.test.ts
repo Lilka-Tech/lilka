@@ -37,9 +37,7 @@ describe('generic Agent runtime inspection', () => {
     const plan = await router.queryAgentEffectiveRuntime({ agentId: 'agent-1', projectId: 'project-1' });
     expect(plan.operations[0]?.engine?.interactionKind).toBe('choice');
     expect(plan.operations[0]?.contractStatus).toBe('unavailable');
-    expect(plan.compatibilityDiagnostics).toEqual(
-      expect.arrayContaining([expect.objectContaining({ code: 'system_one_removed' })]),
-    );
+    expect(plan.compatibilityDiagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'system_one_removed' })]));
     await expect(router.queryAgentEffectiveRuntime({ agentId: 'agent-1', projectId: 'other' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
   it('redacts credentials and default-response text while marking choice engines unavailable', async () => {

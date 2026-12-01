@@ -8,13 +8,24 @@ function fixture() {
   const repository = {
     findOneBy: async () => trace,
     create: (value: any) => ({ id: 'trace-1', ...value }),
-    save: async (value: any) => { trace = value; return value; },
-    update: async (_id: string, value: any) => { Object.assign(trace, value); },
+    save: async (value: any) => {
+      trace = value;
+      return value;
+    },
+    update: async (_id: string, value: any) => {
+      Object.assign(trace, value);
+    },
   };
-  const writer = new HookLifecycleTraceWriter({ getRepository: () => repository } as any, {
-    appendExecutionEvent: async (_id: string, event: any) => events.push(event),
-    closeExecution: async (id: string, status: string) => { closed.push({ id, status }); trace.status = status; },
-  } as any);
+  const writer = new HookLifecycleTraceWriter(
+    { getRepository: () => repository } as any,
+    {
+      appendExecutionEvent: async (_id: string, event: any) => events.push(event),
+      closeExecution: async (id: string, status: string) => {
+        closed.push({ id, status });
+        trace.status = status;
+      },
+    } as any,
+  );
   return { writer, events, closed, getTrace: () => trace };
 }
 const boundary: any = { boundary: 'turn', phase: 'before', projectId: 'project-a', runId: 'run-a', operationId: 'op-a' };
@@ -27,10 +38,10 @@ describe('hook lifecycle trace terminal state', () => {
       f.writer.record({ ...runtime, hookExecutionId: 'hook-one' }, { ...boundary, boundary: 'tool', operationId: 'tool-one' }),
       f.writer.record({ ...runtime, hookExecutionId: 'hook-two' }, { ...boundary, boundary: 'tool', operationId: 'tool-two' }),
     ]);
-    expect(f.events.map(event => event.toolCallId)).toEqual(['tool-one', 'tool-two']);
-    expect(f.events.map(event => event.payload.hookExecutionId)).toEqual(['hook-one', 'hook-two']);
+    expect(f.events.map((event) => event.toolCallId)).toEqual(['tool-one', 'tool-two']);
+    expect(f.events.map((event) => event.payload.hookExecutionId)).toEqual(['hook-one', 'hook-two']);
   });
-  it.each(['error', 'cancel', 'after'])('closes a preturn trace on run %s without inventing a conversation', async phase => {
+  it.each(['error', 'cancel', 'after'])('closes a preturn trace on run %s without inventing a conversation', async (phase) => {
     const f = fixture();
     await f.writer.record(runtime, boundary);
     await f.writer.flush({ ...boundary, boundary: 'run', phase });

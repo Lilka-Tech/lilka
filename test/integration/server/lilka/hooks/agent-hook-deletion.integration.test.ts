@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntitySchema, type Repository } from 'typeorm';
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
-import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { HookActionEntity, HookDefinitionEntity } from '@/server/lilka/hooks/domain';
+import { ExecutionTraceEntity } from '@/server/lilka/messages/journal/domain/entities/execution-trace.entity';
 import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from '@/server/lilka/projects/outbound/adapters/typeorm-project-snapshot-unit-of-work.adapter';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 

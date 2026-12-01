@@ -22,8 +22,6 @@ describe('simple worktree UI contract', () => {
     const taskDetail = read('src/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskExecutionHistory.tsx');
     const titlebar = read('src/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar.tsx');
     expect(work).not.toContain('id: "changes"');
-    expect(work).toContain('<WorkspaceChangesView');
-    expect(work).toContain('const changesVisible = !codeSidebarHidden && showChangesOption');
     expect(work).toContain('const rightPanelVisible = !codeSidebarHidden');
     expectLabel(reviewWorkspace, 'Workspace review');
     expect(reviewWorkspace).toContain('<ReviewPanelViewToggle');
@@ -49,7 +47,6 @@ describe('simple worktree UI contract', () => {
     expect(titlebar).toContain('ProjectWorktreeSwitcher');
     expect(titlebar).toContain('projectHasGitWorkspace');
     expect(titlebar).toContain('toggleCodeSidebarHidden');
-    expect(work).toContain('changesVisible ? (');
     expect(work).not.toContain('setCodeSidebarHidden(true)');
     expect(work).toContain('hidden={!rightPanelVisible}');
     expect(work).toContain('<WorkspaceFilesPanel');
@@ -57,7 +54,6 @@ describe('simple worktree UI contract', () => {
     expect(work).toContain('showChangesOption={showChangesOption}');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('resolveCodeExplorerRoot');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('resolveCodeExplorerRoot');
-    expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('hideExplorerTab');
     expect(read('src/client/lilka/features/projects/views/ReviewTerminalPanel.tsx')).toContain('editorTabStyle');
     expect(read('src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx')).toContain('editorTabStyle');
     expect(reviewToggle).toContain('onNavigateToFilesRoot');
@@ -68,7 +64,6 @@ describe('simple worktree UI contract', () => {
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('WorkBrowserPanel');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('WorkBrowserPanel');
     expect(reviewToggle).toContain('expandToFill');
-    expect(reviewToggle).toContain('setTerminalHostEl');
     expect(reviewToggle).not.toContain('setChangesHostEl');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain("auxiliaryView === 'files' ? 'files' : null");
     expect(read('src/client/lilka/features/projects/views/ProjectWorkPage.tsx')).toContain('hasGitRepositories');

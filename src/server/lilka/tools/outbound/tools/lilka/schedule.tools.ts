@@ -68,7 +68,8 @@ export class ScheduleTools {
               type: 'number',
               exclusiveMinimum: 0,
               maximum: MAX_DELAY_MINUTES,
-              description: 'Positive minutes (fractions supported; maximum 525600) from now to resume the conversation. Mutually exclusive with cronExpression.',
+              description:
+                'Positive minutes (fractions supported; maximum 525600) from now to resume the conversation. Mutually exclusive with cronExpression.',
             },
             cronExpression: {
               type: 'string',
